@@ -92,10 +92,9 @@ const reportSchema = z
   .object({
     version: z.literal(1),
     verdict: z.enum(["pass", "fail"]),
-    changeDescription: z
-      .string()
-      .max(MAX_CHANGE_DESCRIPTION_CHARACTERS)
-      .refine((value) => value.trim() !== "", "must not be blank"),
+    // GitHub issue 142. No length limit here: a long description is cut after the parse, because
+    // display text must never cost the verdict.
+    changeDescription: z.string().refine((value) => value.trim() !== "", "must not be blank"),
     whereToLook: z
       .array(
         z
@@ -140,8 +139,32 @@ export const REVIEW_REPORT_SCHEMA_TEXT = [
   "Write no other key. Write no comment.",
 ].join("\n");
 
+/**
+ * GitHub issue 142, DI-21.240. Cuts a description over the limit after its last sentence end within
+ * the limit: ".", "!" or "?" followed by white space or the end of the text. With no sentence end, it
+ * cuts hard at the limit.
+ */
+export const trimChangeDescription = (text: string): string => {
+  if (text.length <= MAX_CHANGE_DESCRIPTION_CHARACTERS) return text;
+  for (let index = MAX_CHANGE_DESCRIPTION_CHARACTERS - 1; index >= 0; index -= 1) {
+    const character = text[index];
+    if (character !== "." && character !== "!" && character !== "?") continue;
+    const next = text[index + 1];
+    if (next === undefined || /\s/.test(next)) {
+      const kept = text.slice(0, index + 1);
+      if (kept.trim() !== "") return kept;
+    }
+  }
+  return text.slice(0, MAX_CHANGE_DESCRIPTION_CHARACTERS);
+};
+
+/** A parsed report, and the length of its description before the cut, or null when nothing was cut. */
+export interface ParsedReviewReport extends ReviewReport {
+  changeDescriptionTrimmedFrom: number | null;
+}
+
 /** Parses the report text one fresh Reviewer session wrote. It decides nothing. */
-export const parseReviewReport = (text: string): ReviewReport => {
+export const parseReviewReport = (text: string): ParsedReviewReport => {
   let document: unknown;
   try {
     document = JSON.parse(text);
@@ -166,7 +189,12 @@ export const parseReviewReport = (text: string): ReviewReport => {
     seen.add(finding.id);
   }
 
-  return report;
+  const description = trimChangeDescription(report.changeDescription);
+  return {
+    ...report,
+    changeDescription: description,
+    changeDescriptionTrimmedFrom: description === report.changeDescription ? null : report.changeDescription.length,
+  };
 };
 
 /**

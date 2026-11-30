@@ -21,6 +21,7 @@ import {
   type PullRequestPort,
 } from "~/domain/publishing/pull-request.js";
 import { withOwnedBlock, type PullRequestBodyFacts } from "~/domain/publishing/pull-request-body.js";
+import { publishBranchName } from "~/domain/publishing/pull-request.js";
 import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
 import {
   bringCurrentOnTrustedCheckout,
@@ -60,8 +61,8 @@ export const workflowFilesOf = (changedFiles: readonly string[]): string[] =>
 export const publishTokenScope = (changedFiles: readonly string[]): GitHubTokenScope =>
   workflowFilesOf(changedFiles).length === 0 ? PUBLISH_TOKEN_SCOPE : { ...PUBLISH_TOKEN_SCOPE, workflows: "write" };
 
-/** The head branch of one Run. AT-35 requires a stable name, so a retry finds the same branch. */
-export const publishBranchName = (runId: string): string => `factoree/run-${runId}`;
+/** The head branch of one Run. GitHub issue 144 moved it to the domain, so a webhook can name it too. */
+export { publishBranchName };
 
 /**
  * docs/specs/pr-body-for-humans.md. The facts of the first body, before the proof pack exists. The

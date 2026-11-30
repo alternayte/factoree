@@ -71,6 +71,10 @@ const SESSION_MARGIN_MS = 5 * 60_000;
  * triage) is bounded by the remaining Run budget, heartbeats so a cancel reaches it, and runs
  * once: a failed attempt is a result, never a retry. The workflow waits for the cancelled
  * activity, so its evidence still reaches the AgentExecution row.
+ *
+ * GitHub issue 143, DI-21.241. The one exception is a worker shutdown: the activity then throws the
+ * retryable `AgentReattach`, and Temporal runs the session again on another worker. Every other
+ * error the activity throws is not retryable, and a retry that follows no clean stop fails at once.
  */
 export const buildSessionActivities = (budgetMs: number) =>
   proxyActivities<Activities>({
@@ -78,7 +82,7 @@ export const buildSessionActivities = (budgetMs: number) =>
     scheduleToCloseTimeout: `${budgetMs + SESSION_MARGIN_MS} milliseconds`,
     heartbeatTimeout: "120000 milliseconds",
     cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
-    retry: { maximumAttempts: 1 },
+    retry: { maximumAttempts: 3, initialInterval: "5 seconds", nonRetryableErrorTypes: [RUN_CONFIGURATION_ERROR_TYPE] },
   });
 
 /** The longest one verification pass can take. */

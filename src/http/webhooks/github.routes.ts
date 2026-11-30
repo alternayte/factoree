@@ -70,6 +70,11 @@ export interface GitHubWebhookDependencies {
    * or null before setup. A comment mentions Factoree by it, and Factoree skips its own comments.
    */
   factoreeAppSlug?: () => Promise<string | null>;
+  /**
+   * GitHub issue 144, DI-21.242. Records the pull request of a failed-run draft that has no record,
+   * from its DRAFT_PUBLISHED run target. True when it recorded one.
+   */
+  recordDraftPullRequest?: (tenantId: string, repositoryFullName: string, number: number) => Promise<boolean>;
 }
 
 /** The reply of a routed event. */
@@ -126,6 +131,29 @@ const logDiscoveryOutcome = (
 };
 
 export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: GitHubWebhookDependencies): void => {
+  /**
+   * Routes an event by its pull request number. GitHub issue 144: a failed-run draft opened before
+   * its PR workflow existed has no record, so its first event records it and is routed as for a
+   * recorded pull request. Signal-with-start then starts its PR workflow.
+   */
+  const byNumber = async (
+    events: NonNullable<GitHubWebhookDependencies["pullRequestEvents"]>,
+    tenantId: string,
+    repositoryFullName: string,
+    number: number,
+    event: PullRequestEvent,
+  ): Promise<PullRequestRouteOutcome> => {
+    const routed = await events.byNumber(tenantId, repositoryFullName, number, event);
+    if (routed !== "unmatched" || dependencies.recordDraftPullRequest === undefined) return routed;
+    if (!(await dependencies.recordDraftPullRequest(tenantId, repositoryFullName, number))) return routed;
+    dependencies.logger.info("recorded the pull request of a failed-run draft from its first event", {
+      tenant_id: tenantId,
+      pull_request: `${repositoryFullName}#${String(number)}`,
+      event: event.kind,
+    });
+    return await events.byNumber(tenantId, repositoryFullName, number, event);
+  };
+
   app.post("/webhooks/github", async (request, reply) => {
     const raw = request.rawBody ?? Buffer.alloc(0);
     const signature = request.headers["x-hub-signature-256"] as string | undefined;
@@ -320,7 +348,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       if (dependencies.pullRequestEvents !== undefined) {
-        const routed = await dependencies.pullRequestEvents.byNumber(tenantId, repository.full_name, number, routedEvent);
+        const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, number, routedEvent);
         if (routed !== "unmatched") return reply.code(200).send(routedReply(routed));
       }
       // A pull request with no record: a run published it before the PR workflow existed, or a
@@ -356,7 +384,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       // docs/specs/pr-feedback-loop.md. A review body that mentions Factoree is a human decision.
       const reviewAppSlug = (await dependencies.factoreeAppSlug?.()) ?? null;
-      const routed = await dependencies.pullRequestEvents.byNumber(tenantId, repository.full_name, pullRequest.number, {
+      const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, pullRequest.number, {
         kind: "review",
         deliveryId: deliveryIdOr(`pull_request_review:${repository.full_name}#${String(pullRequest.number)}:${String(review.id)}:${action}`),
         action: action as PullRequestReviewEvent["action"],
@@ -426,7 +454,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const body = comment.body ?? "";
-      const routed = await dependencies.pullRequestEvents.byNumber(tenantId, repository.full_name, issue.number, {
+      const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, issue.number, {
         kind: "comment",
         deliveryId: deliveryIdOr(`issue_comment:${repository.full_name}#${String(issue.number)}:${String(comment.id)}`),
         commentId: comment.id,
@@ -452,7 +480,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const body = comment.body ?? "";
-      const routed = await dependencies.pullRequestEvents.byNumber(tenantId, repository.full_name, pullRequest.number, {
+      const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, pullRequest.number, {
         kind: "review_comment",
         deliveryId: deliveryIdOr(`pull_request_review_comment:${repository.full_name}#${String(pullRequest.number)}:${String(comment.id)}`),
         commentId: comment.id,
@@ -481,7 +509,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const commentId = thread.comments?.[0]?.id ?? null;
-      const routed = await dependencies.pullRequestEvents.byNumber(tenantId, repository.full_name, pullRequest.number, {
+      const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, pullRequest.number, {
         kind: "review_thread",
         deliveryId: deliveryIdOr(`pull_request_review_thread:${repository.full_name}#${String(pullRequest.number)}:${String(commentId)}:${action}`),
         action,

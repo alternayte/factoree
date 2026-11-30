@@ -13,9 +13,11 @@ export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refin
 /**
  * How one session ended. `hung` means it wrote no output for the silence limit, and Factoree
  * stopped it. `unreachable` means the session could not reach the model provider, an
- * infrastructure fault (docs/specs/provider-unreachable.md). `failed` covers every other session that did not finish, a human stop included.
+ * infrastructure fault (docs/specs/provider-unreachable.md). `worker_stopped` means a worker shutdown
+ * stopped the session and Temporal ran it again (GitHub issue 143, DI-21.241). `failed` covers every
+ * other session that did not finish, a human stop included.
  */
-export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable"] as const;
+export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable", "worker_stopped"] as const;
 export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number];
 
 /**

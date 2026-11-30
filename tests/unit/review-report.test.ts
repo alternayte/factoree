@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReviewReport, ReviewReportInvalidError } from "~/domain/review/review-report.js";
+import { MAX_CHANGE_DESCRIPTION_CHARACTERS, parseReviewReport, ReviewReportInvalidError } from "~/domain/review/review-report.js";
 
 const finding = {
   id: "RV-1",
@@ -70,5 +70,36 @@ describe("parseReviewReport", () => {
     expect(() =>
       parseReviewReport(JSON.stringify({ version: 1, verdict: "fail", changeDescription: "The change adds the health endpoint.", findings: [bad] })),
     ).toThrow(/evidence/);
+  });
+
+  // GitHub issue 142. A long description cost a run whose checks all passed.
+  describe("a change description over the limit", () => {
+    const sentence = "The change adds a retry to the delivery queue so a failed message is sent again. ";
+    const long = sentence.repeat(11).trim();
+
+    it("keeps the verdict and cuts the description at the last sentence end within the limit", () => {
+      expect(long.length).toBeGreaterThan(850);
+      const report = parseReviewReport(JSON.stringify({ version: 1, verdict: "pass", changeDescription: long, findings: [finding] }));
+      expect(report.verdict).toBe("pass");
+      expect(report.findings).toHaveLength(1);
+      expect(report.changeDescription.length).toBeLessThanOrEqual(MAX_CHANGE_DESCRIPTION_CHARACTERS);
+      expect(report.changeDescription.endsWith(".")).toBe(true);
+      expect(long.startsWith(report.changeDescription)).toBe(true);
+      expect(report.changeDescriptionTrimmedFrom).toBe(long.length);
+    });
+
+    it("cuts hard at the limit when no sentence ends within it", () => {
+      const report = parseReviewReport(JSON.stringify({ version: 1, verdict: "pass", changeDescription: "a".repeat(900), findings: [] }));
+      expect(report.changeDescription).toBe("a".repeat(MAX_CHANGE_DESCRIPTION_CHARACTERS));
+    });
+
+    it("still refuses a broken verdict or a broken finding", () => {
+      expect(() => parseReviewReport(JSON.stringify({ version: 1, verdict: "maybe", changeDescription: long, findings: [] }))).toThrow(
+        ReviewReportInvalidError,
+      );
+      expect(() =>
+        parseReviewReport(JSON.stringify({ version: 1, verdict: "fail", changeDescription: long, findings: [{ ...finding, severity: "critical" }] })),
+      ).toThrow(ReviewReportInvalidError);
+    });
   });
 });

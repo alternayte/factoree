@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
+import { ApplicationFailure } from "@temporalio/common";
 import { stopSignal } from "~/workflows/agent-run.workflow.js";
 import { createWorkflowHarness, waitFor } from "./support/harness.js";
 
@@ -68,5 +69,33 @@ describe("the refiner in the Run workflow", () => {
       "REFINEMENT_UNAVAILABLE",
     );
     expect(harness.implementCalls.filter((entry) => entry.runId === "run-ref-dirty")).toEqual([]);
+  });
+
+  // GitHub issue 143. A worker restart during the refiner session retries it on another worker.
+  it("retries a refiner session the worker shutdown stopped, and reaches the Implementer", async () => {
+    let calls = 0;
+    harness.refinerErrors.set("run-ref-reattach", () => {
+      calls += 1;
+      return calls === 1 ? ApplicationFailure.retryable("The worker stopped during the refiner session.", "AgentReattach") : null;
+    });
+    await harness.runWorker(async () => {
+      const handle = await harness.start("ref-reattach");
+      await waitFor(() => harness.implementCalls.some((entry) => entry.runId === "run-ref-reattach"), "the Implementer of ref-reattach");
+      await handle.signal(stopSignal);
+      await handle.result();
+    });
+    expect(harness.refinerCalls.filter((entry) => entry.runId === "run-ref-reattach")).toHaveLength(2);
+  });
+
+  it("fails the run once, with no second refiner session, when the worker was lost", async () => {
+    harness.refinerErrors.set("run-ref-lost", () =>
+      ApplicationFailure.nonRetryable("The worker was lost during the refiner session, so Factoree could not continue it safely.", "AgentWorkerLost"),
+    );
+    await harness.runWorker(async () => (await harness.start("ref-lost")).result().catch(() => undefined));
+    const completion = harness.completions.filter((entry) => entry.runId === "run-ref-lost").at(-1);
+    expect(completion?.failureReason).toBe("INTERNAL_ERROR");
+    expect(completion?.failureMessage).toContain("The worker was lost during the refiner session");
+    expect(harness.refinerCalls.filter((entry) => entry.runId === "run-ref-lost")).toHaveLength(1);
+    expect(harness.implementCalls.filter((entry) => entry.runId === "run-ref-lost")).toEqual([]);
   });
 });

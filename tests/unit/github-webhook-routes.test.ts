@@ -82,6 +82,9 @@ const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}
   const pushes: { tenantId: string; repositoryFullName: string }[] = [];
   const closes: { tenantId: string; deliveryId: string; repositoryFullName: string; number: number; merged: boolean }[] = [];
   const routed: { by: string; tenantId: string; repositoryFullName: string; key: string | number; event: PullRequestEvent }[] = [];
+  // GitHub issue 144. Pull request 9 is a failed-run draft with no record until its first event.
+  const recordedNumbers = new Set([12]);
+  const draftsRecorded: number[] = [];
 
   const app: FastifyInstance = Fastify({ logger: false });
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
@@ -120,7 +123,7 @@ const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}
     // docs/specs/pr-review-merge-and-deploy.md. Only pull request 12, with head commit pr-head-sha, has a record.
     pullRequestEvents: {
       byNumber: (tenantId, repositoryFullName, number, event) => {
-        if (number !== 12) return Promise.resolve("unmatched");
+        if (!recordedNumbers.has(number)) return Promise.resolve("unmatched");
         routed.push({ by: "number", tenantId, repositoryFullName, key: number, event });
         return Promise.resolve("routed");
       },
@@ -142,10 +145,16 @@ const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}
         return Promise.resolve("routed");
       },
     },
+    recordDraftPullRequest: (_tenantId, _repositoryFullName, number) => {
+      if (number !== 9) return Promise.resolve(false);
+      draftsRecorded.push(number);
+      recordedNumbers.add(number);
+      return Promise.resolve(true);
+    },
     logger,
   });
 
-  return { app, synced: discovery.synced, absent: discovery.absent, logger, discovery, started, previews, pushes, closes, routed };
+  return { app, synced: discovery.synced, absent: discovery.absent, logger, discovery, started, previews, pushes, closes, routed, draftsRecorded };
 };
 
 describe("GitHub webhook route", () => {
@@ -557,6 +566,32 @@ describe("GitHub webhook route", () => {
     expect(routed.map((entry) => entry.event)).toEqual([
       expect.objectContaining({ kind: "comment", commentId: 1, authorLogin: "dana", mentions: true }),
       expect.objectContaining({ kind: "comment", commentId: 2, mentions: false }),
+    ]);
+  });
+
+  // GitHub issue 144. A mention on a failed-run draft with no record records it and reaches its PR workflow.
+  it("records a draft pull request from its first mention and routes the mention", async () => {
+    const { app, routed, draftsRecorded } = build({});
+    const mention = (number: number, id: number) =>
+      app.inject({
+        method: "POST",
+        url: "/webhooks/github",
+        headers: { "x-github-event": "issue_comment", "x-github-delivery": `delivery-d${String(id)}` },
+        payload: {
+          action: "created",
+          issue: { number, pull_request: { url: "https://api.github.com/x" } },
+          comment: { id, body: "@factoreetemp fix S-1", html_url: `https://github.com/Acme/API/pull/${String(number)}#issuecomment-${String(id)}`, user: { login: "dana", type: "User" } },
+          repository: { full_name: "Acme/API" },
+          installation: { id: 42 },
+        },
+      });
+    expect((await mention(9, 1)).json()).toEqual({ status: "handled" });
+    expect((await mention(9, 2)).json()).toEqual({ status: "handled" });
+    expect((await mention(10, 3)).json()).toEqual({ status: "ignored", reason: "no run published this pull request" });
+    expect(draftsRecorded).toEqual([9]);
+    expect(routed.map((entry) => [entry.key, entry.event.kind, (entry.event as { mentions?: boolean }).mentions])).toEqual([
+      [9, "comment", true],
+      [9, "comment", true],
     ]);
   });
 

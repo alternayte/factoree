@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
+import { ActivityCancellationDetails, ApplicationFailure } from "@temporalio/common";
 import { createRefinementActivities } from "~/activities/refinement.activities.js";
 import type {
   ProposeRefinementActivityInput,
@@ -376,5 +377,101 @@ describe("the proposeRefinement activity, targets and edges (docs/specs/change-s
     const output = await run(activities, { ...siblingInput, targetsOpen: false });
     expect(output.addedTargets).toBeUndefined();
     expect(output.decisions.some((decision) => decision.kind === "target")).toBe(false);
+  });
+});
+
+// GitHub issue 143. A worker restart during a refiner session failed the run as "wrote no proposal".
+describe("the proposeRefinement activity across a worker shutdown (GitHub issue 143)", () => {
+  const killedUsage = {
+    inputTokens: 1_000,
+    outputTokens: 100,
+    reasoningTokens: null,
+    cacheReadTokens: null,
+    cacheWriteTokens: null,
+    costUsd: 0.25,
+    turns: 3,
+    longestTurnMs: 2_000,
+  };
+
+  const failureOf = (running: Promise<unknown>): Promise<unknown> =>
+    running.then(
+      () => null,
+      (failure: unknown) => failure,
+    );
+
+  /** The worker shuts down while the session runs. The runner reports the killed CLI as cancelled. */
+  const shutdownDuringSession = async (proposal: string | null | ((path: string) => string | null) = null) => {
+    const built = build({ trees: ["a".repeat(40)], proposal });
+    const release = built.runner.holdRun();
+    built.runner.setResult({ completed: false, cancelled: true, exitCode: 143, usage: killedUsage });
+    const environment = new MockActivityEnvironment();
+    const running = environment.run((entry: ProposeRefinementActivityInput) => built.activities.proposeRefinement(entry), input);
+    for (let tries = 0; built.runner.runs.length === 0 && tries < 200; tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    environment.cancel("WORKER_SHUTDOWN", new ActivityCancellationDetails({ workerShutdown: true }));
+    release();
+    return { ...built, error: await failureOf(running) };
+  };
+
+  it("throws the retryable AgentReattach, returns no unavailable result and keeps the cost of the killed session", async () => {
+    const { error, runner, recorded, sessions } = await shutdownDuringSession();
+    expect(error).toBeInstanceOf(ApplicationFailure);
+    expect((error as ApplicationFailure).type).toBe("AgentReattach");
+    expect((error as ApplicationFailure).nonRetryable).toBeFalsy();
+    // The CLI is stopped, so no orphan runs on, and the dead session gets no reminder.
+    expect(runner.cancelled).toHaveLength(1);
+    expect(runner.resumes).toHaveLength(0);
+    expect(recorded).toEqual([]);
+    expect(sessions.rows.map((row) => row.outcome)).toEqual(["worker_stopped"]);
+    expect(sessions.rows[0]?.usage?.costUsd).toBe(0.25);
+  });
+
+  it("runs the retry after a clean stop as a session with its own row", async () => {
+    const { activities, runner, sessions } = await shutdownDuringSession();
+    runner.setResult({ completed: true, cancelled: false, exitCode: 0, usage: null });
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
+      (entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry),
+      input,
+    );
+    // The fixture holds no proposal, so the retry reports its own session, not a lost worker.
+    expect(output.status).toBe("unavailable");
+    expect(runner.runs).toHaveLength(2);
+    expect(sessions.rows.map((row) => [row.idempotencyKey.startsWith("worker-stopped:"), row.outcome])).toEqual([
+      [true, "worker_stopped"],
+      [false, "finished"],
+    ]);
+    expect(sessions.rows[1]?.idempotencyKey).toBe(`worker-retry-2:${agentSessionKey("run-1", "refiner", null, false)}`);
+  });
+
+  it("removes the stopped session's proposal before the retry, so a retry that writes nothing wrote no proposal", async () => {
+    // The stopped session left a complete proposal. It stays until Factoree removes it.
+    let removed = false;
+    const { activities, runner, sandbox } = await shutdownDuringSession(() => (removed ? null : PROPOSAL));
+    const answer = sandbox.onExec!;
+    sandbox.onExec = (command) => {
+      if (command.file === "rm") {
+        removed = command.args.includes("/workspace/refinement/proposal.json");
+        return { exitCode: 0, stdout: "", stderr: "" };
+      }
+      return answer(command);
+    };
+    runner.setResult({ completed: true, cancelled: false, exitCode: 0, usage: null });
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
+      (entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry),
+      input,
+    );
+    expect(removed).toBe(true);
+    expect(output.status).toBe("unavailable");
+    expect(output.reason).toBe("The refiner wrote no proposal.");
+  });
+
+  it("fails without a retry when the attempt before left no clean stop", async () => {
+    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    const error = await failureOf(
+      new MockActivityEnvironment({ attempt: 2 }).run((entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry), input),
+    );
+    expect(error).toBeInstanceOf(ApplicationFailure);
+    expect((error as ApplicationFailure).nonRetryable).toBe(true);
+    expect((error as ApplicationFailure).message).toBe("The worker was lost during the refiner session, so Factoree could not continue it safely.");
+    expect(runner.runs).toHaveLength(0);
   });
 });

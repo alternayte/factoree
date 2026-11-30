@@ -40,6 +40,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { readSandboxPeak, reportSandboxFault, SandboxFaultError, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
@@ -504,6 +505,23 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
    * guarantee.
    */
   async userValidate(input: UserValidateActivityInput): Promise<UserValidateActivityOutput> {
+    const uv = dependencies.userValidation;
+    if (uv === undefined) return await userValidateOf(dependencies)(input);
+    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
+    return await runSessionAttempt(
+      { sessions: uv.sessions, logger: dependencies.logger, events: dependencies.events },
+      { tenantId: input.tenantId, runId: input.runId, role: "validator", attempt: input.attempt, runner: input.runnerName, stage: "USER_VALIDATING", label: "validator" },
+      () => userValidateOf(dependencies)(input),
+    );
+  },
+});
+
+/**
+ * GitHub issue 143. One attempt of `userValidate`. `runSessionAttempt` decides what a worker
+ * shutdown and a retry mean.
+ */
+const userValidateOf = (dependencies: ValidationActivityDependencies) =>
+  async (input: UserValidateActivityInput): Promise<UserValidateActivityOutput> => {
     const started = Date.now();
     const labels = { tenant_id: input.tenantId, product_id: input.productId };
     // The heartbeat covers the whole activity. The preview build and the browser run after the
@@ -658,6 +676,12 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
       // A hung session can leave a partial plan, and the fresh session must never read it.
       const planBase = validatorPlanName(afterHang, unreachableRetry);
       const planPath = `${validationDirectory}/${planBase}.json`;
+      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's plans.
+      await removeStoppedSessionOutputs(uv.sandbox, ref, [
+        planPath,
+        `${validationDirectory}/${planBase}-corrected.json`,
+        `${validationDirectory}/${selectorRecheckDirectoryName(afterHang, unreachableRetry)}`,
+      ]);
       const validatorInput = buildUserValidatorInput({
         goal: input.goal,
         validationContract: storedContract.document,
@@ -808,6 +832,8 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             timeoutMs: input.timeoutMs,
           }),
         );
+        // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
+        throwIfWorkerShutdown([sessionResult]);
 
         // Step 7. One AgentExecution row per validator pass.
         await uv.executions.record({
@@ -825,7 +851,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             cancelled: sessionResult.cancelled,
             summary: sessionResult.summary,
           },
-          idempotencyKey: agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry),
+          idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry)),
         });
         invocations = [sessionResult];
         passSessionId = sessionResult.session.sessionId;
@@ -854,6 +880,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
           invocations.push(reminder);
           planResult = await uv.sandbox.exec(ref, { file: "cat", args: [planPath] });
         }
+        throwIfWorkerShutdown(invocations);
 
         await recordAgentSession(
           { sessions: uv.sessions, logger: dependencies.logger, stages: uv.stages, events: dependencies.events },
@@ -864,7 +891,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry),
+            idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry)),
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -1001,7 +1028,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
               cancelled: fresh.cancelled,
               summary: fresh.summary,
             },
-            idempotencyKey: round.key,
+            idempotencyKey: retryScopedKey(round.key),
           });
           read = await round.read();
         }
@@ -1080,6 +1107,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             logFields,
           }),
         );
+        throwIfWorkerShutdown(correctionInvocations);
 
         await recordAgentSession(
           { sessions: uv.sessions, logger: dependencies.logger, stages: uv.stages, events: dependencies.events },
@@ -1090,7 +1118,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: correctionKey,
+            idempotencyKey: retryScopedKey(correctionKey),
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -1238,7 +1266,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: recheckKey,
+            idempotencyKey: retryScopedKey(recheckKey),
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -1356,6 +1384,8 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
             },
           ),
       ).catch(sandboxFaultOf);
+      // GitHub issue 143. Checks the worker shutdown stopped prove nothing, so none is persisted.
+      throwIfWorkerShutdown([]);
 
       // docs/specs/provider-unreachable.md. The selector re-check could not reach the provider, so
       // the stood-down failure is not evidence. The pass reports the outage and persists no bogus
@@ -1491,5 +1521,4 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
       }
       metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
     }
-  },
-});
+  };

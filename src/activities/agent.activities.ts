@@ -12,6 +12,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
@@ -209,8 +210,12 @@ const activeSessionOf = (runner: AgentRunner, runId: string): AgentSessionRef | 
   return candidate.activeSession(runId);
 };
 
-export const createAgentActivities = (dependencies: AgentActivityDependencies) => ({
-  async implement(input: ImplementActivityInput): Promise<ImplementActivityOutput> {
+/**
+ * GitHub issue 143. One attempt of `implement`. `runSessionAttempt` decides what a worker
+ * shutdown and a retry mean.
+ */
+const implementOf = (dependencies: AgentActivityDependencies) =>
+  async (input: ImplementActivityInput): Promise<ImplementActivityOutput> => {
     // SDD section 60: every Project secret must reach the redactor before any output is captured.
     await registerProjectSecrets(
       dependencies.redactor,
@@ -239,7 +244,11 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
     const resultPath = input.egress === undefined || input.egress === null ? null : implementerResultPath(input.workspacePath, input.attempt, unreachableRetry);
     if (resultPath !== null) {
       await dependencies.sandbox.exec(sandboxRef, { file: "mkdir", args: ["-p", `${input.workspacePath}/implementer`], cwd: "/" });
+      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's result file.
+      await removeStoppedSessionOutputs(dependencies.sandbox, sandboxRef, [resultPath]);
     }
+    // DI-21.241. The worktree edits of a stopped implementer stay, as after a hang (DI-14.46): the
+    // retry session continues from them, and verification checks whatever the patch becomes.
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
     const implementerInput = buildImplementerInput({
       goal: input.goal,
@@ -388,6 +397,8 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
       if (pendingTimer !== null) clearTimeout(pendingTimer);
       context.cancellationSignal.removeEventListener("abort", onCancel);
     }
+    // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
+    throwIfWorkerShutdown([result]);
 
     // The evidence of a cancelled run is kept. The activity returns the result of the runner
     // rather than a cancellation error, so the AgentExecution row still holds the summary.
@@ -409,7 +420,7 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
       // A Temporal retry presents the same Run, the same role, and the same attempt ordinal, so
       // it upserts the one row. A later attempt carries a different ordinal and writes its own
       // row.
-      idempotencyKey: `run:${input.runId}:implementer:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
+      idempotencyKey: retryScopedKey(`run:${input.runId}:implementer:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`),
     });
 
     // SDD section 39. An implementation that did not finish leaves one immutable artifact, so the
@@ -457,7 +468,7 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
         role: "implementer",
         attempt: input.attempt,
         runner: runner.name,
-        idempotencyKey: agentSessionKey(input.runId, "implementer", input.attempt, false, unreachableRetry),
+        idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "implementer", input.attempt, false, unreachableRetry)),
         sandboxId: input.spriteId,
         egress: { sandbox: dependencies.sandbox, ref: sandboxRef, allowList: input.egress?.allowed ?? null },
       },
@@ -548,6 +559,24 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
       missingHosts,
       ...(missingRepositories.length === 0 ? {} : { missingRepositories }),
     };
+  };
+
+export const createAgentActivities = (dependencies: AgentActivityDependencies) => ({
+  async implement(input: ImplementActivityInput): Promise<ImplementActivityOutput> {
+    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
+    return await runSessionAttempt(
+      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
+      {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: "implementer",
+        attempt: input.attempt,
+        runner: input.runnerName,
+        stage: "IMPLEMENTING",
+        label: "implementer",
+      },
+      () => implementOf(dependencies)(input),
+    );
   },
 
   async cancelImplementer(input: { runnerName: string; session: AgentSessionRef }): Promise<void> {
