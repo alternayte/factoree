@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-11-30
+
 ### Changed
 
 - An agent session survives the worker that started it. On a worker shutdown, crash or lost heartbeat, the implementer, user validator, reviewer, refiner or finding triage activity leaves its process running in the Kiln, E2B or Sprites sandbox, and the next attempt, on any worker, waits on the same process and reports its result. Only the steps after the one it takes over run again, the run page shows an `agent_reattached` event, and the session row is `running` with its process id while the process runs. A stop, a hang resume and the cancel of an orphan work on any worker, and a run whose agent activity fails for good cancels the process its attempts left. This replaces the worker-stop retry of 0.25.2 (GitHub issues 12 and 13, docs/specs/agent-reattach.md, DI-21.260 to DI-21.266).
