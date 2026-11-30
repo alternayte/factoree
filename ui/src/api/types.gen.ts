@@ -2492,6 +2492,20 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "agent_reattached";
+            message: string;
+            detail: {
+              what: string;
+              processId: string;
+              activityAttempt: number;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "review_report_trimmed";
             message: string;
             detail: {
@@ -2561,7 +2575,7 @@ export type GetRunResponses = {
       model: string | null;
       effort: string | null;
       outcome: string;
-      durationMs: number;
+      durationMs: number | null;
       inputTokens: number | null;
       outputTokens: number | null;
       reasoningTokens: number | null;
@@ -2886,6 +2900,20 @@ export type ListRunEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "agent_reattached";
+          message: string;
+          detail: {
+            what: string;
+            processId: string;
+            activityAttempt: number;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "review_report_trimmed";
           message: string;
           detail: {
@@ -3061,8 +3089,8 @@ export type ListProductAgentSessionsResponses = {
     runner: string;
     model: string | null;
     effort: string | null;
-    outcome: "finished" | "hung" | "failed" | "unreachable" | "worker_stopped";
-    durationMs: number;
+    outcome: "finished" | "hung" | "failed" | "unreachable" | "worker_stopped" | "running";
+    durationMs: number | null;
     createdAt: string;
   }>;
 };
@@ -3462,6 +3490,20 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "agent_reattached";
+          message: string;
+          detail: {
+            what: string;
+            processId: string;
+            activityAttempt: number;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "review_report_trimmed";
           message: string;
           detail: {
@@ -3741,6 +3783,20 @@ export type ListRepositorySetupHistoryResponses = {
             detail: {
               what: string;
               reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "agent_reattached";
+            message: string;
+            detail: {
+              what: string;
+              processId: string;
+              activityAttempt: number;
             };
             createdAt: string;
           }

@@ -380,6 +380,11 @@ export class SettingsSandbox implements Sandbox {
     return (await this.forRef(ref)).writeFile(ref, path, content);
   }
 
+  /** docs/specs/agent-reattach.md. The capabilities of the provider the ref names. */
+  async capabilitiesOf(ref: SandboxRef): Promise<SandboxCapabilities> {
+    return (await this.forRef(ref)).capabilities;
+  }
+
   async startProcess(ref: SandboxRef, command: Command): Promise<ProcessRef> {
     return (await this.forRef(ref)).startProcess(ref, command);
   }
@@ -534,6 +539,10 @@ class ProviderSandbox implements Sandbox {
 
   writeFile(ref: SandboxRef, path: string, content: string): Promise<void> {
     return this.parent.writeFile(ref, path, content);
+  }
+
+  capabilitiesOf(ref: SandboxRef): Promise<SandboxCapabilities> {
+    return this.parent.capabilitiesOf(ref);
   }
 
   startProcess(ref: SandboxRef, command: Command): Promise<ProcessRef> {

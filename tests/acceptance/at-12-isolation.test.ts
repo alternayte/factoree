@@ -70,7 +70,7 @@ describe("AT-12 — isolation", () => {
           promptVersion: "implementer/1",
           environment: { FACTOREE_STUB_TARGET: "target.txt" },
           actionPolicy: buildActionPolicy(),
-          timeoutMs: 20_000,
+          deadline: Date.now() + 20_000,
         }),
       ),
     );

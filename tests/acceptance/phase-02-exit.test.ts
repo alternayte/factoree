@@ -84,7 +84,7 @@ describe("Phase 2 exit condition — an isolated fixture change without publishi
       promptVersion: implementerInput.promptVersion,
       environment: { ...implementerInput.environment, FACTOREE_STUB_TARGET: "target.txt" },
       actionPolicy: buildActionPolicy(),
-      timeoutMs: 30_000,
+      deadline: Date.now() + 30_000,
     });
 
     expect(result.completed).toBe(true);

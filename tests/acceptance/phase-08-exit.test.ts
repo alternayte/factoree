@@ -16,12 +16,10 @@ import { createEvidencePersistence } from "~/activities/evidence.activities.js";
 import type { ImplementActivityInput } from "~/activities/agent.activities.js";
 import { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type {
-  AgentCancelOutcome,
   AgentResumeInput,
   AgentRunInput,
   AgentRunResult,
   AgentRunner,
-  AgentSessionRef,
 } from "~/domain/runs/agent-runner.js";
 import { DEFAULT_PROJECT_RUNTIME_CONFIG } from "~/domain/runs/project-runtime-config.js";
 import { hashValidationContract } from "~/domain/validation/validation-contract.js";
@@ -184,14 +182,13 @@ class ScriptedValidatorRunner implements AgentRunner {
     };
   }
 
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    void session;
+  resume(input: AgentResumeInput): Promise<AgentRunResult> {
     void input;
     throw new Error("The Phase 8 exit test never resumes a validator session.");
   }
 
-  cancel(): Promise<AgentCancelOutcome> {
-    return Promise.resolve("no-live-session");
+  cancel(): Promise<void> {
+    return Promise.resolve();
   }
 }
 
@@ -232,14 +229,13 @@ class ScriptedReviewerRunner implements AgentRunner {
     };
   }
 
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    void session;
+  resume(input: AgentResumeInput): Promise<AgentRunResult> {
     void input;
     throw new Error("The Phase 8 exit test never resumes a Reviewer session.");
   }
 
-  cancel(): Promise<AgentCancelOutcome> {
-    return Promise.resolve("no-live-session");
+  cancel(): Promise<void> {
+    return Promise.resolve();
   }
 }
 

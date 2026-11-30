@@ -15,7 +15,7 @@ const runInput = (sandbox: FakeSandbox, ref: Awaited<ReturnType<FakeSandbox["cre
   promptVersion: "implementer/1",
   environment: { TEST_API_KEY: "super-secret-value" },
   actionPolicy: buildActionPolicy(),
-  timeoutMs: 5_000,
+  deadline: Date.now() + 5_000,
 });
 
 /**
@@ -162,27 +162,27 @@ describe("OpenCodeRunner", () => {
     expect(result.summary).toContain("[REDACTED]");
   });
 
-  it("cancels the sandbox process for a session and reports the outcome", async () => {
+  it("cancels the sandbox process by its id, from a runner that did not start it", async () => {
+    // docs/specs/agent-reattach.md. A stop on worker B must end the process worker A started.
     const sandbox = new FakeSandbox();
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
-    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
-    const started = runner.run(runInput(sandbox, ref));
-    await waitUntil(() => runner.activeSession("run-1") !== undefined);
-    const outcome = await runner.cancel({ sessionId: "ses_1", processId: "process-2", runner: "opencode" });
+    const starter = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    let processId: string | null = null;
+    let stopped = false;
+    const started = starter.run({
+      ...runInput(sandbox, ref),
+      onProcess: (process) => {
+        processId = process.processId;
+        return Promise.resolve();
+      },
+      cancelled: () => stopped,
+    });
+    await waitUntil(() => processId !== null);
+    stopped = true;
+    await new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 }).cancel({ sandbox, ref, processId: processId! });
     const result = await started;
     expect(sandbox.calls).toContain("cancelProcess");
     expect(result.cancelled).toBe(true);
-    expect(outcome).toBe("cancelled");
-  });
-
-  it("reports no-live-session for a process id this runner does not hold", async () => {
-    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
-    const outcome = await runner.cancel({
-      sessionId: "ses_unknown",
-      processId: "process-unknown",
-      runner: "opencode",
-    });
-    expect(outcome).toBe("no-live-session");
   });
 
   it("resumes a session with the opencode session flag", async () => {
@@ -194,7 +194,7 @@ describe("OpenCodeRunner", () => {
     sandbox.finishProcess("process-2", { exitCode: 0, stdout: '{"type":"session.start","session":{"id":"ses_1"}}' });
     const initial = await first;
 
-    const resumed = runner.resume(initial.session, { prompt: "Fix the lint failure.", timeoutMs: 5_000 });
+    const resumed = runner.resume({ ...runInput(sandbox, ref), cliSessionId: initial.session.sessionId, prompt: "Fix the lint failure." });
     await waitUntil(() => sandbox.started.length === 2);
     const command = sandbox.started.at(-1);
     expect(command?.args.join(" ")).toContain("--session");
@@ -203,44 +203,29 @@ describe("OpenCodeRunner", () => {
     expect((await resumed).summary).toBe("fixed");
   });
 
-  it("keeps the previous session entry so a retried resume can still find its sandbox", async () => {
-    // Factoree runs resume as a Temporal activity. Temporal retries an activity with its
-    // original arguments unchanged, so a retry presents the same AgentSessionRef as the first
-    // attempt. The runner must not have deleted the entry that reference points to.
+  it("resumes a session another runner instance started, so a resume works on any worker", async () => {
+    // docs/specs/agent-reattach.md, DI-14.46. The CLI keeps its session in the sandbox.
     const sandbox = new FakeSandbox();
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
-    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
-    const first = runner.run(runInput(sandbox, ref));
+    const first = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 }).run(runInput(sandbox, ref));
     await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
     sandbox.finishProcess("process-2", { exitCode: 0, stdout: '{"type":"session.start","session":{"id":"ses_1"}}' });
     const initial = await first;
 
-    const originalReadProcess = sandbox.readProcess.bind(sandbox);
-    let failedOnce = false;
-    sandbox.readProcess = (readRef, process) => {
-      if (!failedOnce && process.id === "process-3") {
-        failedOnce = true;
-        return Promise.reject(new Error("transient sandbox fault"));
-      }
-      return originalReadProcess(readRef, process);
-    };
-
-    const failingAttempt = runner.resume(initial.session, { prompt: "Fix the lint failure.", timeoutMs: 5_000 });
-    await expect(failingAttempt).rejects.toThrow("transient sandbox fault");
-
-    sandbox.readProcess = originalReadProcess;
-    const retriedAttempt = runner.resume(initial.session, { prompt: "Fix the lint failure.", timeoutMs: 5_000 });
-    await waitUntil(() => sandbox.started.length === 3);
-    sandbox.finishProcess("process-4", { exitCode: 0, stdout: '{"type":"message","text":"fixed on retry"}' });
-    const result = await retriedAttempt;
-    expect(result.summary).toBe("fixed on retry");
+    const other = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    const resumed = other.resume({ ...runInput(sandbox, ref), cliSessionId: initial.session.sessionId, prompt: "Fix the lint failure." });
+    await waitUntil(() => sandbox.started.length === 2);
+    expect(sandbox.started.at(-1)?.env?.FACTOREE_OPENCODE_SESSION).toBe("ses_1");
+    sandbox.finishProcess("process-3", { exitCode: 0, stdout: '{"type":"message","text":"fixed"}' });
+    const result = await resumed;
+    expect(result.session.sessionId).toBe("ses_1");
   });
 
   it("cancels the process and reports a timeout when the process outlives its budget", async () => {
     const sandbox = new FakeSandbox();
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
     const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
-    const result = await runner.run({ ...runInput(sandbox, ref), timeoutMs: 5 });
+    const result = await runner.run({ ...runInput(sandbox, ref), deadline: Date.now() + 5 });
     expect(result.completed).toBe(false);
     expect(sandbox.calls).toContain("cancelProcess");
   });
@@ -328,7 +313,7 @@ describe("CliAgentRunner, the idle deadline of a session", () => {
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
     const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1, silenceLimitMs: 60_000 });
 
-    const result = await runner.run({ ...runInput(sandbox, ref), timeoutMs: 20 });
+    const result = await runner.run({ ...runInput(sandbox, ref), deadline: Date.now() + 20 });
 
     expect(result.completed).toBe(false);
     expect(result.outcome).toBe("failed");
@@ -389,7 +374,7 @@ describe("OpenCodeRunner, the permission to read across the workspace", () => {
     sandbox.finishProcess("process-2", { stdout: '{"type":"session.start","session":{"id":"ses_1"}}' });
     const first = await started;
 
-    const resumed = runner.resume(first.session, { ...runInput(sandbox, ref), prompt: "carry on" });
+    const resumed = runner.resume({ ...runInput(sandbox, ref), cliSessionId: first.session.sessionId, prompt: "carry on" });
     await waitUntil(() => sandbox.started.length > 1);
 
     expect(configOf(sandbox.started.at(-1)).permission?.external_directory).toBe("allow");
@@ -453,7 +438,7 @@ describe("OpenCodeRunner, the repository the session configures itself from", ()
     sandbox.finishProcess("process-2", { stdout: '{"type":"session.start","session":{"id":"ses_1"}}' });
     const first = await started;
 
-    const resumed = runner.resume(first.session, { ...runInput(sandbox, ref), prompt: "carry on" });
+    const resumed = runner.resume({ ...runInput(sandbox, ref), repositoryPath: "/workspace/primary", cliSessionId: first.session.sessionId, prompt: "carry on" });
     await waitUntil(() => sandbox.started.length > 1);
 
     expect(argsOf(sandbox.started.at(-1)).slice(-2)).toEqual(["--dir", "/workspace/primary"]);
@@ -554,14 +539,15 @@ describe("OpenCodeRunner, the usage of a session", () => {
     let calls = ["a1"];
     sandbox.onExec = () => ({ exitCode: 0, stdout: exportText(calls), stderr: "" });
 
-    const started = runner.run(runInput(sandbox, ref));
+    const counted = new Set<string>();
+    const started = runner.run({ ...runInput(sandbox, ref), counted });
     await waitUntil(() => sandbox.started.length === 1);
     sandbox.finishProcess("process-2", { stdout: '{"type":"session.start","session":{"id":"ses_1"}}' });
     const first = await started;
     expect(first.usage?.turns).toBe(1);
 
     calls = ["a1", "a2", "a3"];
-    const resumed = runner.resume(first.session, { prompt: "continue", timeoutMs: 5_000 });
+    const resumed = runner.resume({ ...runInput(sandbox, ref), cliSessionId: first.session.sessionId, prompt: "continue", counted });
     await waitUntil(() => sandbox.started.length === 2);
     sandbox.finishProcess("process-3", { stdout: '{"type":"message","text":"done"}' });
     const second = await resumed;
@@ -603,7 +589,7 @@ describe("CliAgentRunner, the CPU time of a silent session", () => {
       return { exitCode: 1, stdout: "", stderr: "" };
     };
     const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1, silenceLimitMs: 60_000, cpuSampleWindowMs: 30_000, clock: () => now });
-    const started = runner.run({ ...runInput(sandbox, ref), timeoutMs: 24 * 60 * 60_000 });
+    const started = runner.run({ ...runInput(sandbox, ref), deadline: 24 * 60 * 60_000 });
     await waitUntil(() => sandbox.started.some((command) => command.env?.["FACTOREE_AGENT_SESSION"] !== undefined));
     sandbox.updateProcess("process-2", { running: true, stdout: '{"type":"step_start","sessionID":"ses_1"}' });
     await new Promise((resolve) => setTimeout(resolve, 3));

@@ -3,7 +3,6 @@ import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { CreateRunInput, RunRepository } from "~/domain/runs/run-repository.js";
 import type { RunFailureReason, RunStatus } from "~/domain/runs/run-status.js";
-import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type { AgentSessionPort } from "~/domain/runs/ports.js";
 import type { RunSlotClaim, RunSlots } from "~/domain/runs/run-slots.js";
 import { metrics } from "~/telemetry/metrics.js";
@@ -17,7 +16,6 @@ export interface RunActivityDependencies {
   /** docs/specs/release-0-1-0.md, DI-15.13. The maxConcurrentRuns slots of each Product. */
   slots: RunSlots;
   logger: Logger;
-  runners: AgentRunnerRegistry;
   agentSession: AgentSessionPort;
   /** docs/specs/run-failure-detail.md. A failure message holds error text, so it is redacted. */
   redactor: Redactor;
@@ -192,9 +190,6 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
         idempotencyKey: `run:${run.id}:ended`,
       });
     }
-    // The Run reached a terminal state. Every runner session of this Run is now dead, so the
-    // runner must not keep it. This bounds `CliAgentRunner.sessions` by the Runs in flight.
-    for (const runner of dependencies.runners.all()) runner.releaseRun?.(input.runId);
     dependencies.logger.info("run completed", {
       tenant_id: run.tenantId,
       product_id: run.productId,

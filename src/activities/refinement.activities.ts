@@ -1,8 +1,7 @@
-import { Context } from "@temporalio/activity";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
-import type { AgentRunResult, AgentRunner, AgentRunnerRegistry, AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import type { AgentRunResult, AgentRunner, AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import {
   agentSessionKey,
   refinerLimitCorrectionSessionKey,
@@ -17,7 +16,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { AgentSessionUnavailableError, UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
+import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
@@ -67,7 +66,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
-import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
 
 export interface RefineActivityInput {
   runId: string;
@@ -167,6 +166,8 @@ export interface ProposeRefinementActivityInput {
   /** docs/specs/proof-pack-and-visual-evidence.md. True when the repository has an enabled preview. */
   previewConfigured: boolean;
   timeoutMs: number;
+  /** docs/specs/agent-reattach.md. The absolute Run deadline. Absent in an older history. */
+  deadline?: number;
   /**
    * docs/specs/agent-session-usage-and-hangs.md. True for the one fresh session that follows a
    * hung one. It writes its own proposal file and its own rows.
@@ -250,17 +251,6 @@ export interface ProposeRefinementActivityOutput {
    */
   decisionAnswers?: DecisionAnswer[];
 }
-
-const REFINER_HEARTBEAT_INTERVAL_MS = 10_000;
-
-interface RunnerWithActiveSession {
-  activeSession(runId: string): AgentSessionRef | undefined;
-}
-
-const activeSessionOf = (runner: AgentRunner, runId: string): AgentSessionRef | undefined => {
-  const candidate = runner as Partial<RunnerWithActiveSession>;
-  return typeof candidate.activeSession === "function" ? candidate.activeSession(runId) : undefined;
-};
 
 /**
  * docs/specs/change-sets.md, DI-21.139. One cited line of a file in a checkout, or null when the
@@ -360,21 +350,35 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
     if (agent === undefined) {
       throw new Error("the refiner activity needs the agent ports, and this worker holds none");
     }
-    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
-    return await runSessionAttempt(
-      { sessions: agent.sessions, logger: dependencies.logger, events: dependencies.events },
-      { tenantId: input.tenantId, runId: input.runId, role: "refiner", attempt: 1, runner: input.runnerName, stage: "REFINING", label: "refiner" },
-      () => proposeRefinementOf(dependencies)(input, agent),
+    // docs/specs/agent-reattach.md. A worker shutdown leaves the process to the next attempt.
+    return await runAgentActivity(
+      { sessions: agent.sessions, sandbox: agent.sandbox, logger: dependencies.logger, events: dependencies.events },
+      {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: "refiner",
+        attempt: 1,
+        runner: input.runnerName,
+        stage: "REFINING",
+        label: "refiner",
+        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
+      },
+      (steps) => proposeRefinementOf(dependencies)(input, agent, steps),
     );
   },
 });
 
 /**
- * GitHub issue 143. One attempt of `proposeRefinement`. `runSessionAttempt` decides what a worker
- * shutdown and a retry mean.
+ * docs/specs/agent-reattach.md. One attempt of `proposeRefinement`. `runAgentActivity` decides what a
+ * worker shutdown and a retry mean, and `steps` runs only the steps after the one an earlier attempt
+ * left running.
  */
 const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
-  async (input: ProposeRefinementActivityInput, agent: NonNullable<RefinementActivityDependencies["agent"]>): Promise<ProposeRefinementActivityOutput> => {
+  async (
+    input: ProposeRefinementActivityInput,
+    agent: NonNullable<RefinementActivityDependencies["agent"]>,
+    steps: AgentSessionSteps,
+  ): Promise<ProposeRefinementActivityOutput> => {
     await registerProjectSecrets(agent.redactor, agent.secrets, input.tenantId, input.productId, dependencies.logger);
 
     let runner: AgentRunner;
@@ -400,8 +404,6 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     // A hung session can leave a partial proposal, and the fresh session must never read it.
     const proposalBase = refinerProposalName(afterHang, unreachableRetry);
     const proposalPath = `${directory}/${proposalBase}.json`;
-    // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's proposal.
-    await removeStoppedSessionOutputs(agent.sandbox, ref, [proposalPath, `${directory}/${proposalBase}-corrected.json`]);
     const fingerprint = { sandbox: agent.sandbox, redactor: agent.redactor };
     // docs/specs/change-sets.md. The refiner must not change any target of a change set.
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
@@ -409,7 +411,8 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
       setTargets === null
         ? worktreeFingerprint(fingerprint, { ref, primaryPath: input.primaryPath })
         : setFingerprintOf(setTargets, (path) => worktreeFingerprint(fingerprint, { ref, primaryPath: path }));
-    const before = await treeOf();
+    // docs/specs/agent-reattach.md. A later attempt reads the tree the first attempt took.
+    const before = await steps.fact("tree", treeOf);
 
     const repository = { previewConfigured: input.previewConfigured };
     const actionPolicy = buildActionPolicy({ role: "refiner" });
@@ -436,184 +439,185 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
       });
     const prompt = promptFor(proposalPath);
 
-    const context = Context.current();
-    const heartbeat = setInterval(() => context.heartbeat(), REFINER_HEARTBEAT_INTERVAL_MS);
-    const onCancel = (): void => {
-      const session = activeSessionOf(runner, input.runId);
-      if (session !== undefined) void runner.cancel(session).catch(() => undefined);
+    const deadline = sessionDeadlineOf(input);
+    const sessionKey = agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry);
+    const invocation = {
+      runId: input.runId,
+      tenantId: input.tenantId,
+      role: "refiner" as const,
+      sandbox: agent.sandbox,
+      ref,
+      workingDirectory: directory,
+      repositoryPath: input.primaryPath,
+      environment: {},
+      actionPolicy,
+      deadline,
     };
-    if (context.cancellationSignal.aborted) onCancel();
-    else context.cancellationSignal.addEventListener("abort", onCancel, { once: true });
+    /** docs/specs/agent-reattach.md. One resume of the CLI session, as a step of the pass row. */
+    const resumeStep = (name: string, cliSessionId: string, prompt: string): Promise<AgentRunResult> =>
+      steps.step(name, { key: sessionKey, continues: cliSessionId }, (control) => runner.resume({ ...invocation, ...control, cliSessionId, prompt }));
+    const cliSessionOf = (result: AgentRunResult): string | null =>
+      result.session.sessionId === result.session.processId ? null : result.session.sessionId;
 
     const invocations: AgentRunResult[] = [];
     // Issue #39. A fresh session that corrects an over-limit proposal writes its own rows.
     const correctionInvocations: AgentRunResult[] = [];
     const correctionKey = refinerLimitCorrectionSessionKey(input.runId, afterHang, unreachableRetry);
-    try {
-      const result = await runner.run({
-        runId: input.runId,
-        tenantId: input.tenantId,
-        role: "refiner",
-        sandbox: agent.sandbox,
-        ref,
-        workingDirectory: directory,
-        repositoryPath: input.primaryPath,
-        prompt,
-        promptVersion: REFINER_PROMPT_VERSION,
-        environment: {},
-        actionPolicy,
-        timeoutMs: input.timeoutMs,
+    const result = await steps.step("pass", { key: sessionKey, continues: null }, (control) =>
+      runner.run({ ...invocation, ...control, prompt, promptVersion: REFINER_PROMPT_VERSION }),
+    );
+    invocations.push(result);
+    // A reminder is pointless once the session hung. The workflow decides what follows.
+    const live = (): boolean =>
+      !steps.stopRequested &&
+      hangOf([...invocations, ...correctionInvocations]) === null &&
+      providerUnreachableOf([...invocations, ...correctionInvocations]) === null;
+    let read = await agent.sandbox.exec(ref, { file: "cat", args: [proposalPath] });
+    const firstSession = cliSessionOf(result);
+    if (read.exitCode !== 0 && live() && firstSession !== null) {
+      // A session can answer in a message and forget the file. One reminder recovers it.
+      invocations.push(
+        await resumeStep(
+          "reminder",
+          firstSession,
+          `You wrote no proposal. Write it now, as one JSON document, to ${proposalPath}. Write the file and nothing else.`,
+        ),
+      );
+      read = await agent.sandbox.exec(ref, { file: "cat", args: [proposalPath] });
+    }
+    // Issue #39, DI-21.66. A proposal whose only fault is too many criteria or questions gets
+    // one correction round: the same session when it resumes, one fresh session otherwise. The
+    // corrected proposal goes to a new file, so a session that writes nothing leaves the first.
+    let currentPath = proposalPath;
+    const over = read.exitCode === 0 && live() ? proposalOverLimitOf(read.stdout, criteriaLimit) : null;
+    if (over !== null) {
+      const correctedPath = `${directory}/${proposalBase}-corrected.json`;
+      const correction = renderRefinerLimitCorrectionPrompt({ ...over, proposalPath: correctedPath });
+      dependencies.logger.warn("the refiner proposal is over its limits; asking the refiner to correct it", {
+        tenant_id: input.tenantId,
+        run_id: input.runId,
+        step: "propose_refinement",
+        criteria: over.criteria?.count ?? null,
+        questions: over.questions?.count ?? null,
+        criteria_limit: criteriaLimit,
       });
-      invocations.push(result);
-      // A reminder is pointless once the session hung. The workflow decides what follows.
-      const live = (): boolean => !context.cancellationSignal.aborted && hangOf([...invocations, ...correctionInvocations]) === null &&
-        providerUnreachableOf([...invocations, ...correctionInvocations]) === null;
-      let read = await agent.sandbox.exec(ref, { file: "cat", args: [proposalPath] });
-      if (read.exitCode !== 0 && live()) {
-        // A session can answer in a message and forget the file. One reminder recovers it.
-        invocations.push(
-          await runner.resume(result.session, {
-            prompt: `You wrote no proposal. Write it now, as one JSON document, to ${proposalPath}. Write the file and nothing else.`,
-            timeoutMs: input.timeoutMs,
-          }),
-        );
-        read = await agent.sandbox.exec(ref, { file: "cat", args: [proposalPath] });
+      // The last invocation is the live CLI session. A runner that never learned a CLI session
+      // identifier names the session by its process, and that cannot be resumed.
+      const last = cliSessionOf(invocations.at(-1)!) ?? firstSession;
+      let resumed: AgentRunResult | null = null;
+      if (last !== null) {
+        resumed = await resumeStep("correction", last, correction);
+        invocations.push(resumed);
       }
-      // Issue #39, DI-21.66. A proposal whose only fault is too many criteria or questions gets
-      // one correction round: the same session when it resumes, one fresh session otherwise. The
-      // corrected proposal goes to a new file, so a session that writes nothing leaves the first.
-      let currentPath = proposalPath;
-      const over = read.exitCode === 0 && live() ? proposalOverLimitOf(read.stdout, criteriaLimit) : null;
-      if (over !== null) {
-        const correctedPath = `${directory}/${proposalBase}-corrected.json`;
-        const correction = renderRefinerLimitCorrectionPrompt({ ...over, proposalPath: correctedPath });
-        dependencies.logger.warn("the refiner proposal is over its limits; asking the refiner to correct it", {
+      let corrected = await agent.sandbox.exec(ref, { file: "cat", args: [correctedPath] });
+      // docs/specs/provider-unreachable.md. An outage is not a session that cannot be resumed.
+      // It leaves the fallback, so a fresh correction is not started and then thrown away by the
+      // outage the workflow retries on.
+      const resumeFailed =
+        resumed === null ||
+        (!resumed.completed && !resumed.cancelled && resumed.outcome !== "hung" && resumed.outcome !== "unreachable");
+      if (resumeFailed && corrected.exitCode !== 0 && !steps.stopRequested) {
+        await recordRunEvent(dependencies.events, {
+          tenantId: input.tenantId,
+          subject: { runId: input.runId },
+          stage: "REFINING",
+          attempt: 1,
+          role: "refiner",
+          kind: "retry_started",
+          message: "The refiner session could not be resumed, so Factoree started one fresh session to correct the proposal.",
+          detail: { what: "refiner correction session", reason: "the session could not be resumed" },
+          idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}fresh-correction`,
+        });
+        dependencies.logger.warn("the refiner session cannot be resumed; starting one fresh session to correct the proposal", {
           tenant_id: input.tenantId,
           run_id: input.runId,
           step: "propose_refinement",
-          criteria: over.criteria?.count ?? null,
-          questions: over.questions?.count ?? null,
-          criteria_limit: criteriaLimit,
+          resumed: resumed !== null,
         });
-        // The last invocation is the live CLI session. A runner that never learned a CLI session
-        // identifier names the session by its process, and that cannot be resumed.
-        const last = invocations.at(-1)!.session;
-        let resumed: AgentRunResult | null = null;
-        if (last.sessionId !== last.processId) {
-          try {
-            resumed = await runner.resume(last, { prompt: correction, timeoutMs: input.timeoutMs });
-            invocations.push(resumed);
-          } catch (error) {
-            // Another worker holds the session, so this one cannot resume it.
-            if (!(error instanceof AgentSessionUnavailableError)) throw error;
-          }
-        }
-        let corrected = await agent.sandbox.exec(ref, { file: "cat", args: [correctedPath] });
-        // docs/specs/provider-unreachable.md. An outage is not a session that cannot be resumed.
-        // It leaves the fallback, so a fresh correction is not started and then thrown away by the
-        // outage the workflow retries on.
-        const resumeFailed =
-          resumed === null ||
-          (!resumed.completed && !resumed.cancelled && resumed.outcome !== "hung" && resumed.outcome !== "unreachable");
-        if (resumeFailed && corrected.exitCode !== 0 && !context.cancellationSignal.aborted) {
-          await recordRunEvent(dependencies.events, {
-            tenantId: input.tenantId,
-            subject: { runId: input.runId },
-            stage: "REFINING",
-            attempt: 1,
-            role: "refiner",
-            kind: "retry_started",
-            message: "The refiner session could not be resumed, so Factoree started one fresh session to correct the proposal.",
-            detail: { what: "refiner correction session", reason: "the session could not be resumed" },
-            idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}fresh-correction`,
-          });
-          dependencies.logger.warn("the refiner session cannot be resumed; starting one fresh session to correct the proposal", {
-            tenant_id: input.tenantId,
-            run_id: input.runId,
-            step: "propose_refinement",
-            resumed: resumed !== null,
-          });
-          // The fresh session reads the normal prompt, with the corrected proposal path, and then
-          // the same correction message.
-          const promptVersion = `${REFINER_PROMPT_VERSION}+${REFINER_LIMIT_CORRECTION_VERSION}`;
-          const fresh = await runner.run({
-            runId: input.runId,
-            tenantId: input.tenantId,
-            role: "refiner",
-            sandbox: agent.sandbox,
-            ref,
-            workingDirectory: directory,
-            repositoryPath: input.primaryPath,
-            prompt: `${promptFor(correctedPath)}\n\n${correction}`,
-            promptVersion,
-            environment: {},
-            actionPolicy,
-            timeoutMs: input.timeoutMs,
-          });
-          correctionInvocations.push(fresh);
-          await agent.executions.record({
-            tenantId: input.tenantId,
-            runId: input.runId,
-            role: "refiner",
-            runner: runner.name,
-            model: null,
-            sessionRef: fresh.session.sessionId,
-            promptVersion,
-            durationMs: fresh.durationMs,
-            finalResult: {
-              completed: fresh.completed,
-              exitCode: fresh.exitCode,
-              cancelled: fresh.cancelled,
-              summary: fresh.summary,
-            },
-            idempotencyKey: retryScopedKey(correctionKey),
-          });
-          corrected = await agent.sandbox.exec(ref, { file: "cat", args: [correctedPath] });
-        }
-        if (corrected.exitCode === 0) {
-          read = corrected;
-          currentPath = correctedPath;
-        }
+        // The fresh session reads the normal prompt, with the corrected proposal path, and then
+        // the same correction message.
+        const promptVersion = `${REFINER_PROMPT_VERSION}+${REFINER_LIMIT_CORRECTION_VERSION}`;
+        const fresh = await steps.step("fresh-correction", { key: correctionKey, continues: null }, (control) =>
+          runner.run({ ...invocation, ...control, prompt: `${promptFor(correctedPath)}\n\n${correction}`, promptVersion }),
+        );
+        correctionInvocations.push(fresh);
+        await agent.executions.record({
+          tenantId: input.tenantId,
+          runId: input.runId,
+          role: "refiner",
+          runner: runner.name,
+          model: null,
+          sessionRef: fresh.session.sessionId,
+          promptVersion,
+          durationMs: fresh.durationMs,
+          finalResult: {
+            completed: fresh.completed,
+            exitCode: fresh.exitCode,
+            cancelled: fresh.cancelled,
+            summary: fresh.summary,
+          },
+          idempotencyKey: correctionKey,
+        });
+        corrected = await agent.sandbox.exec(ref, { file: "cat", args: [correctedPath] });
       }
-      // docs/specs/proof-pack-and-visual-evidence.md. A visible criterion in a repository with a
-      // preview needs a browser check. One reminder asks for it before the gap reaches a human.
-      if (read.exitCode === 0 && input.previewConfigured && live()) {
-        const first = gateOrNull(read.stdout, input.workItemText, repository, criteriaLimit);
-        if (first !== null && first.visualEvidenceGap !== null) {
-          const reminder = await runner.resume(result.session, {
-            prompt:
-              `${first.visualEvidenceGap} The repository has a preview, so give each visible criterion ` +
-              'the method "browser" and a target route that starts with "/". Rewrite ' +
-              `${currentPath} with the whole proposal. Write the file and nothing else.`,
-            timeoutMs: input.timeoutMs,
-          });
-          invocations.push(reminder);
-          read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
-        }
+      if (corrected.exitCode === 0) {
+        read = corrected;
+        currentPath = correctedPath;
       }
-      // GitHub issue 143. A session the worker shutdown killed wrote no proposal of its own.
-      throwIfWorkerShutdown([...invocations, ...correctionInvocations]);
-      const hang = hangOf([...invocations, ...correctionInvocations]);
-      const providerUnreachable = providerUnreachableOf([...invocations, ...correctionInvocations]);
+    }
+    // docs/specs/proof-pack-and-visual-evidence.md. A visible criterion in a repository with a
+    // preview needs a browser check. One reminder asks for it before the gap reaches a human.
+    if (read.exitCode === 0 && input.previewConfigured && live() && firstSession !== null) {
+      const first = gateOrNull(read.stdout, input.workItemText, repository, criteriaLimit);
+      if (first !== null && first.visualEvidenceGap !== null) {
+        const reminder = await resumeStep(
+          "visual-reminder",
+          firstSession,
+          `${first.visualEvidenceGap} The repository has a preview, so give each visible criterion ` +
+            'the method "browser" and a target route that starts with "/". Rewrite ' +
+            `${currentPath} with the whole proposal. Write the file and nothing else.`,
+        );
+        invocations.push(reminder);
+        read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
+      }
+    }
+    const hang = hangOf([...invocations, ...correctionInvocations]);
+    const providerUnreachable = providerUnreachableOf([...invocations, ...correctionInvocations]);
 
-      await agent.executions.record({
+    await agent.executions.record({
+      tenantId: input.tenantId,
+      runId: input.runId,
+      role: "refiner",
+      runner: runner.name,
+      model: null,
+      sessionRef: result.session.sessionId,
+      promptVersion: REFINER_PROMPT_VERSION,
+      durationMs: result.durationMs,
+      finalResult: {
+        completed: result.completed,
+        exitCode: result.exitCode,
+        cancelled: result.cancelled,
+        summary: result.summary,
+      },
+      idempotencyKey: sessionKey,
+    });
+    // The refiner runs before the first Implementer attempt, so its row carries attempt 1.
+    await recordAgentSession(
+      { sessions: agent.sessions, logger: dependencies.logger, stages: agent.stages, events: dependencies.events },
+      {
         tenantId: input.tenantId,
+        productId: input.productId,
         runId: input.runId,
         role: "refiner",
+        attempt: 1,
         runner: runner.name,
-        model: null,
-        sessionRef: result.session.sessionId,
-        promptVersion: REFINER_PROMPT_VERSION,
-        durationMs: result.durationMs,
-        finalResult: {
-          completed: result.completed,
-          exitCode: result.exitCode,
-          cancelled: result.cancelled,
-          summary: result.summary,
-        },
-        idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry)),
-      });
-      // The refiner runs before the first Implementer attempt, so its row carries attempt 1.
+        idempotencyKey: sessionKey,
+        sandboxId: input.spriteId,
+        egress: { sandbox: agent.sandbox, ref, allowList: input.egress?.allowed ?? null },
+      },
+      invocations,
+    );
+    if (correctionInvocations.length > 0) {
       await recordAgentSession(
         { sessions: agent.sessions, logger: dependencies.logger, stages: agent.stages, events: dependencies.events },
         {
@@ -623,148 +627,128 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
           role: "refiner",
           attempt: 1,
           runner: runner.name,
-          idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry)),
+          idempotencyKey: correctionKey,
           sandboxId: input.spriteId,
           egress: { sandbox: agent.sandbox, ref, allowList: input.egress?.allowed ?? null },
         },
-        invocations,
+        correctionInvocations,
       );
-      if (correctionInvocations.length > 0) {
-        await recordAgentSession(
-          { sessions: agent.sessions, logger: dependencies.logger, stages: agent.stages, events: dependencies.events },
-          {
-            tenantId: input.tenantId,
-            productId: input.productId,
-            runId: input.runId,
-            role: "refiner",
-            attempt: 1,
-            runner: runner.name,
-            idempotencyKey: retryScopedKey(correctionKey),
-            sandboxId: input.spriteId,
-            egress: { sandbox: agent.sandbox, ref, allowList: input.egress?.allowed ?? null },
-          },
-          correctionInvocations,
-        );
-      }
+    }
 
-      const after = await treeOf();
-      const empty = { accepted: [], decisions: [], visualEvidenceGap: null, hang: null };
-      if (after !== before) {
-        return {
-          status: "worktree_changed",
-          ...empty,
-          reason: `The refiner changed the primary worktree. Tree before: ${before}. Tree after: ${after}.`,
-        };
+    const after = await treeOf();
+    const empty = { accepted: [], decisions: [], visualEvidenceGap: null, hang: null };
+    if (after !== before) {
+      return {
+        status: "worktree_changed",
+        ...empty,
+        reason: `The refiner changed the primary worktree. Tree before: ${before}. Tree after: ${after}.`,
+      };
+    }
+    // docs/specs/agent-session-usage-and-hangs.md. A hung session proves nothing, even when a
+    // partial proposal exists. The workflow starts one fresh session.
+    if (hang !== null) {
+      return { status: "unavailable", ...empty, hang, reason: "The refiner session wrote no output for the silence limit." };
+    }
+    // docs/specs/provider-unreachable.md. The session could not reach the model provider, so it
+    // wrote no proposal. The workflow retries it.
+    if (providerUnreachable !== null) {
+      return { status: "unavailable", ...empty, providerUnreachable, reason: "The refiner session could not reach the model provider." };
+    }
+    if (read.exitCode !== 0) {
+      return { status: "unavailable", ...empty, reason: "The refiner wrote no proposal." };
+    }
+    let gated;
+    let parsed;
+    try {
+      parsed = parseRefinerProposal(read.stdout, criteriaLimit);
+      gated = gateRefinerProposal(parsed, input.workItemText, repository);
+    } catch (error) {
+      // Issue #39. Still over a cap after the correction round: the human splits the Work Item
+      // or raises the limit, so the message names that and not the schema.
+      const problem =
+        error instanceof RefinerProposalError && error.overLimit !== null ? overLimitMessage(error.overLimit) : agent.redactor.redactText(String(error));
+      await recordRunEvent(dependencies.events, {
+        tenantId: input.tenantId,
+        subject: { runId: input.runId },
+        stage: "REFINING",
+        attempt: 1,
+        role: "refiner",
+        kind: "proposal_rejected",
+        message: `Factoree could not use the refiner proposal: ${problem}`,
+        detail: { problem },
+        idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}proposal-rejected`,
+      });
+      if (error instanceof RefinerProposalError && error.overLimit !== null) {
+        return { status: "unavailable", ...empty, reason: problem, message: problem };
       }
-      // docs/specs/agent-session-usage-and-hangs.md. A hung session proves nothing, even when a
-      // partial proposal exists. The workflow starts one fresh session.
-      if (hang !== null) {
-        return { status: "unavailable", ...empty, hang, reason: "The refiner session wrote no output for the silence limit." };
-      }
-      // docs/specs/provider-unreachable.md. The session could not reach the model provider, so it
-      // wrote no proposal. The workflow retries it.
-      if (providerUnreachable !== null) {
-        return { status: "unavailable", ...empty, providerUnreachable, reason: "The refiner session could not reach the model provider." };
-      }
-      if (read.exitCode !== 0) {
-        return { status: "unavailable", ...empty, reason: "The refiner wrote no proposal." };
-      }
-      let gated;
-      let parsed;
-      try {
-        parsed = parseRefinerProposal(read.stdout, criteriaLimit);
-        gated = gateRefinerProposal(parsed, input.workItemText, repository);
-      } catch (error) {
-        // Issue #39. Still over a cap after the correction round: the human splits the Work Item
-        // or raises the limit, so the message names that and not the schema.
-        const problem =
-          error instanceof RefinerProposalError && error.overLimit !== null ? overLimitMessage(error.overLimit) : agent.redactor.redactText(String(error));
-        await recordRunEvent(dependencies.events, {
-          tenantId: input.tenantId,
-          subject: { runId: input.runId },
-          stage: "REFINING",
-          attempt: 1,
-          role: "refiner",
-          kind: "proposal_rejected",
-          message: `Factoree could not use the refiner proposal: ${problem}`,
-          detail: { problem },
-          idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}proposal-rejected`,
-        });
-        if (error instanceof RefinerProposalError && error.overLimit !== null) {
-          return { status: "unavailable", ...empty, reason: problem, message: problem };
-        }
-        return { status: "unavailable", ...empty, reason: problem };
-      }
-      // DI-21.48. A host the allow list already holds is a misread fault, not a missing host.
-      const hosts = gateMissingHosts(gated.missingHosts, input.egress?.allowed ?? []);
-      if (hosts.dropped.length > 0) {
-        dependencies.logger.warn("the refiner named hosts the allow list already holds, and Factoree dropped them", {
-          tenant_id: input.tenantId,
-          run_id: input.runId,
-          step: "propose_refinement",
-          hosts: hosts.dropped.map((entry) => entry.host).join(", "),
-        });
-      }
-      // docs/specs/change-sets.md, DI-21.139. Each citation is read from the clone it names before the
-      // gate decides, so the gate itself stays a pure function of the proposal and the lines.
-      let targetGate: GatedTargets | null = null;
-      if (input.targetsOpen === true) {
-        const primaryName = input.primaryRepository ?? null;
-        const targetRoots = setTargets ?? (primaryName === null ? [] : [{ repository: primaryName, path: input.primaryPath }]);
-        const roots = new Map<string, { repository: string; path: string }>();
-        for (const root of [...targetRoots, ...(input.siblings ?? [])]) roots.set(root.repository.toLowerCase(), root);
-        const citations = new Map<string, string | null>();
-        const wanted = [
-          ...parsed.targets.map((target) => ({ repository: target.repository, file: target.file, line: target.line })),
-          ...parsed.edges.map((edge) => ({ repository: edge.consumer, file: edge.file, line: edge.line })),
-        ];
-        for (const citation of wanted) {
-          const root = roots.get(citation.repository.trim().toLowerCase());
-          const key = citationKey(citation.repository.trim(), citation.file, citation.line);
-          if (root === undefined || citations.has(key)) continue;
-          const text = await readCitation(agent.sandbox, ref, root.path, citation.file, citation.line);
-          citations.set(key, text === null ? null : agent.redactor.redactText(text));
-        }
-        targetGate = gateTargetProposals(parsed, {
-          targets: targetRoots.map((root) => root.repository),
-          siblings: (input.siblings ?? []).map((sibling) => ({ repository: sibling.repository, commitSha: sibling.commitSha })),
-          cited: (name, file, line) => citations.get(citationKey(name, file, line)) ?? null,
-        });
-      }
-      dependencies.logger.info("refinement proposed", {
+      return { status: "unavailable", ...empty, reason: problem };
+    }
+    // DI-21.48. A host the allow list already holds is a misread fault, not a missing host.
+    const hosts = gateMissingHosts(gated.missingHosts, input.egress?.allowed ?? []);
+    if (hosts.dropped.length > 0) {
+      dependencies.logger.warn("the refiner named hosts the allow list already holds, and Factoree dropped them", {
         tenant_id: input.tenantId,
         run_id: input.runId,
         step: "propose_refinement",
-        accepted: gated.accepted.length,
-        implied: gated.implied.length,
-        not_built: gated.notBuilt.length,
-        for_your_eye: gated.forYourEye.length,
-        targets_added: targetGate?.added.length ?? 0,
-        edges: targetGate?.edges.length ?? 0,
-        conflicts: parsed.conflicts.length,
+        hosts: hosts.dropped.map((entry) => entry.host).join(", "),
       });
-      return {
-        status: "proposed",
-        accepted: gated.accepted,
-        decisions: [...refinementDecisions(gated), ...(targetGate?.refused ?? [])],
-        visualEvidenceGap: gated.visualEvidenceGap,
-        forYourEye: gated.forYourEye,
-        reason: "",
-        hang: null,
-        missingHosts: hosts.missing,
-        ...(targetGate === null ? {} : { addedTargets: targetGate.added, edges: targetGate.edges }),
-        ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
-        ...((input.humanDecisions ?? []).length === 0
-          ? {}
-          : {
-              decisionAnswers: gateDecisionAnswers(
-                parsed.decisionAnswers.map((answer) => ({ ...answer, answer: agent.redactor.redactText(answer.answer) })),
-                (input.humanDecisions ?? []).map((decision) => decision.key),
-              ),
-            }),
-      };
-    } finally {
-      clearInterval(heartbeat);
-      context.cancellationSignal.removeEventListener("abort", onCancel);
     }
+    // docs/specs/change-sets.md, DI-21.139. Each citation is read from the clone it names before the
+    // gate decides, so the gate itself stays a pure function of the proposal and the lines.
+    let targetGate: GatedTargets | null = null;
+    if (input.targetsOpen === true) {
+      const primaryName = input.primaryRepository ?? null;
+      const targetRoots = setTargets ?? (primaryName === null ? [] : [{ repository: primaryName, path: input.primaryPath }]);
+      const roots = new Map<string, { repository: string; path: string }>();
+      for (const root of [...targetRoots, ...(input.siblings ?? [])]) roots.set(root.repository.toLowerCase(), root);
+      const citations = new Map<string, string | null>();
+      const wanted = [
+        ...parsed.targets.map((target) => ({ repository: target.repository, file: target.file, line: target.line })),
+        ...parsed.edges.map((edge) => ({ repository: edge.consumer, file: edge.file, line: edge.line })),
+      ];
+      for (const citation of wanted) {
+        const root = roots.get(citation.repository.trim().toLowerCase());
+        const key = citationKey(citation.repository.trim(), citation.file, citation.line);
+        if (root === undefined || citations.has(key)) continue;
+        const text = await readCitation(agent.sandbox, ref, root.path, citation.file, citation.line);
+        citations.set(key, text === null ? null : agent.redactor.redactText(text));
+      }
+      targetGate = gateTargetProposals(parsed, {
+        targets: targetRoots.map((root) => root.repository),
+        siblings: (input.siblings ?? []).map((sibling) => ({ repository: sibling.repository, commitSha: sibling.commitSha })),
+        cited: (name, file, line) => citations.get(citationKey(name, file, line)) ?? null,
+      });
+    }
+    dependencies.logger.info("refinement proposed", {
+      tenant_id: input.tenantId,
+      run_id: input.runId,
+      step: "propose_refinement",
+      accepted: gated.accepted.length,
+      implied: gated.implied.length,
+      not_built: gated.notBuilt.length,
+      for_your_eye: gated.forYourEye.length,
+      targets_added: targetGate?.added.length ?? 0,
+      edges: targetGate?.edges.length ?? 0,
+      conflicts: parsed.conflicts.length,
+    });
+    return {
+      status: "proposed",
+      accepted: gated.accepted,
+      decisions: [...refinementDecisions(gated), ...(targetGate?.refused ?? [])],
+      visualEvidenceGap: gated.visualEvidenceGap,
+      forYourEye: gated.forYourEye,
+      reason: "",
+      hang: null,
+      missingHosts: hosts.missing,
+      ...(targetGate === null ? {} : { addedTargets: targetGate.added, edges: targetGate.edges }),
+      ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
+      ...((input.humanDecisions ?? []).length === 0
+        ? {}
+        : {
+            decisionAnswers: gateDecisionAnswers(
+              parsed.decisionAnswers.map((answer) => ({ ...answer, answer: agent.redactor.redactText(answer.answer) })),
+              (input.humanDecisions ?? []).map((decision) => decision.key),
+            ),
+          }),
+    };
   };

@@ -17,11 +17,11 @@ import { validateValidationContract } from "~/domain/validation/validation-contr
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import {
-  AgentSessionUnavailableError,
   type AgentRunResult,
   type AgentRunner,
   type AgentRunnerRegistry,
   type AgentSessionRef,
+  AgentWaitAbortedError,
 } from "~/domain/runs/agent-runner.js";
 import {
   agentSessionKey,
@@ -40,7 +40,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { readSandboxPeak, reportSandboxFault, SandboxFaultError, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
@@ -151,6 +151,8 @@ export interface UserValidateActivityInput {
   goal: string;
   preview: PreviewConfig | null;
   timeoutMs: number;
+  /** docs/specs/agent-reattach.md. The absolute Run deadline. Absent in an older history. */
+  deadline?: number;
   /** The user validation pass. The first pass is 1, and a repair raises it. */
   attempt: number;
   /**
@@ -250,28 +252,6 @@ export interface UserValidateActivityOutput {
   /** docs/specs/change-sets.md, DI-21.148. One "Needs your attention" line per pair that ran alone. */
   setCheckNotes?: string[];
 }
-
-/** The interval between two heartbeats. See `agent.activities.ts` for the same rule. */
-const VALIDATOR_HEARTBEAT_INTERVAL_MS = 30_000;
-
-/** The time the cancel path waits for the live session to appear. */
-const VALIDATOR_SESSION_LOOKUP_TIMEOUT_MS = 60_000;
-
-/** The delay between two lookups of the live session. */
-const VALIDATOR_SESSION_LOOKUP_INTERVAL_MS = 100;
-
-/** The time one call of `cancel` on the runner gets before the activity gives up on it. */
-const VALIDATOR_CANCEL_TIMEOUT_MS = 30_000;
-
-interface RunnerWithActiveSession {
-  activeSession(runId: string): AgentSessionRef | undefined;
-}
-
-const activeValidatorSessionOf = (runner: AgentRunner, runId: string): AgentSessionRef | undefined => {
-  const candidate = runner as Partial<RunnerWithActiveSession>;
-  if (typeof candidate.activeSession !== "function") return undefined;
-  return candidate.activeSession(runId);
-};
 
 const QUESTION_ID = "VAL-Q-1";
 
@@ -506,27 +486,38 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
    */
   async userValidate(input: UserValidateActivityInput): Promise<UserValidateActivityOutput> {
     const uv = dependencies.userValidation;
-    if (uv === undefined) return await userValidateOf(dependencies)(input);
-    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
-    return await runSessionAttempt(
-      { sessions: uv.sessions, logger: dependencies.logger, events: dependencies.events },
-      { tenantId: input.tenantId, runId: input.runId, role: "validator", attempt: input.attempt, runner: input.runnerName, stage: "USER_VALIDATING", label: "validator" },
-      () => userValidateOf(dependencies)(input),
+    if (uv === undefined) {
+      throw new Error("userValidate requires ValidationActivityDependencies.userValidation, and none was supplied.");
+    }
+    // docs/specs/agent-reattach.md. A worker shutdown leaves the process to the next attempt.
+    return await runAgentActivity(
+      { sessions: uv.sessions, sandbox: uv.sandbox, logger: dependencies.logger, events: dependencies.events },
+      {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: "validator",
+        attempt: input.attempt,
+        runner: input.runnerName,
+        stage: "USER_VALIDATING",
+        label: "validator",
+        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
+      },
+      (steps) => userValidateOf(dependencies)(input, steps),
     );
   },
 });
 
 /**
- * GitHub issue 143. One attempt of `userValidate`. `runSessionAttempt` decides what a worker
- * shutdown and a retry mean.
+ * docs/specs/agent-reattach.md. One attempt of `userValidate`. `runAgentActivity` decides what a
+ * worker shutdown and a retry mean, and its steps heartbeat for the whole activity: the preview build
+ * and the browser run after the validator session, and a Next.js build outlasted the heartbeat
+ * timeout on the FAC-41 run. A reattach runs the checks again and only the sessions after the one an
+ * earlier attempt left running.
  */
 const userValidateOf = (dependencies: ValidationActivityDependencies) =>
-  async (input: UserValidateActivityInput): Promise<UserValidateActivityOutput> => {
+  async (input: UserValidateActivityInput, steps: AgentSessionSteps): Promise<UserValidateActivityOutput> => {
     const started = Date.now();
     const labels = { tenant_id: input.tenantId, product_id: input.productId };
-    // The heartbeat covers the whole activity. The preview build and the browser run after the
-    // validator session, and a Next.js build outlasted the heartbeat timeout on the FAC-41 run.
-    let heartbeat: NodeJS.Timeout | undefined;
     // DI-14.41. The preview build that runs beside the validator session, until the pass owns it.
     let earlyPreview: Promise<PreviewHandle> | undefined;
     // docs/specs/run-speed.md. The write of the preview build stage row, which ends with the build.
@@ -676,12 +667,6 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // A hung session can leave a partial plan, and the fresh session must never read it.
       const planBase = validatorPlanName(afterHang, unreachableRetry);
       const planPath = `${validationDirectory}/${planBase}.json`;
-      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's plans.
-      await removeStoppedSessionOutputs(uv.sandbox, ref, [
-        planPath,
-        `${validationDirectory}/${planBase}-corrected.json`,
-        `${validationDirectory}/${selectorRecheckDirectoryName(afterHang, unreachableRetry)}`,
-      ]);
       const validatorInput = buildUserValidatorInput({
         goal: input.goal,
         validationContract: storedContract.document,
@@ -715,63 +700,23 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         );
       }
       const context = Context.current();
-
-      heartbeat = setInterval(() => {
-        context.heartbeat();
-      }, VALIDATOR_HEARTBEAT_INTERVAL_MS);
-
-      let running = false;
-      let pendingTimer: NodeJS.Timeout | null = null;
-
-      const cancelLiveSession = async (): Promise<void> => {
-        const deadline = Date.now() + VALIDATOR_SESSION_LOOKUP_TIMEOUT_MS;
-        while (running && Date.now() < deadline) {
-          const session = activeValidatorSessionOf(runner, input.runId);
-          if (session !== undefined) {
-            try {
-              await Promise.race([
-                runner.cancel(session),
-                new Promise((_resolve, reject) =>
-                  setTimeout(
-                    () => reject(new Error("the runner did not answer the cancel")),
-                    VALIDATOR_CANCEL_TIMEOUT_MS,
-                  ).unref(),
-                ),
-              ]);
-            } catch (error) {
-              dependencies.logger.error("the cancellation of the User Validator session failed", {
-                tenant_id: input.tenantId,
-                run_id: input.runId,
-                runner: runner.name,
-                error: String(error),
-              });
-            }
-            return;
-          }
-          await new Promise((resolve) => {
-            pendingTimer = setTimeout(resolve, VALIDATOR_SESSION_LOOKUP_INTERVAL_MS);
-            pendingTimer.unref();
-          });
-        }
+      // docs/specs/agent-reattach.md. Every session of the pass is one step. A stop cancels the live
+      // process of the step through `steps`.
+      const invocation = {
+        runId: input.runId,
+        tenantId: input.tenantId,
+        role: "validator" as const,
+        sandbox: uv.sandbox,
+        ref,
+        workingDirectory: validationDirectory,
+        // The session reads its model and its provider timeouts from the repository.
+        repositoryPath: input.primaryPath,
+        actionPolicy,
+        deadline: sessionDeadlineOf(input),
       };
-
-      const onCancel = (): void => {
-        void cancelLiveSession();
-      };
-      // A stop cancels the live session of each agent part: the first session, and the one
-      // correction round of DI-15.23.
-      const cancellable = async <T>(part: () => Promise<T>): Promise<T> => {
-        running = true;
-        if (context.cancellationSignal.aborted) onCancel();
-        else context.cancellationSignal.addEventListener("abort", onCancel, { once: true });
-        try {
-          return await part();
-        } finally {
-          running = false;
-          if (pendingTimer !== null) clearTimeout(pendingTimer);
-          context.cancellationSignal.removeEventListener("abort", onCancel);
-        }
-      };
+      const passKey = agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry);
+      const cliSessionOf = (result: AgentRunResult): string | null =>
+        result.session.sessionId === result.session.processId ? null : result.session.sessionId;
 
       // DI-14.41. The contract already says whether a preview is needed, so its build starts now
       // and runs while the validator writes its plan. The rejection is observed at once, so a
@@ -815,25 +760,15 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         const stored = dependencies.plans === undefined ? null : await dependencies.plans.passingPlan(input.tenantId, input.runId);
         replayText = stored === null ? null : JSON.stringify(stored);
       } else {
-        const sessionResult: AgentRunResult = await cancellable(() =>
+        const sessionResult: AgentRunResult = await steps.step("pass", { key: passKey, continues: null }, (control) =>
           runner.run({
-            runId: input.runId,
-            tenantId: input.tenantId,
-            role: "validator",
-            sandbox: uv.sandbox,
-            ref,
-            workingDirectory: validationDirectory,
-            // The session reads its model and its provider timeouts from the repository.
-            repositoryPath: input.primaryPath,
+            ...invocation,
+            ...control,
             prompt: validatorInput.prompt,
             promptVersion: validatorInput.promptVersion,
             environment: validatorInput.environment,
-            actionPolicy,
-            timeoutMs: input.timeoutMs,
           }),
         );
-        // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
-        throwIfWorkerShutdown([sessionResult]);
 
         // Step 7. One AgentExecution row per validator pass.
         await uv.executions.record({
@@ -851,7 +786,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             cancelled: sessionResult.cancelled,
             summary: sessionResult.summary,
           },
-          idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry)),
+          idempotencyKey: passKey,
         });
         invocations = [sessionResult];
         passSessionId = sessionResult.session.sessionId;
@@ -864,23 +799,28 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         // the file on one pass and not on the next, from the same prompt. One reminder costs a few
         // seconds and recovers the pass, so the session is asked once more before the Run gives up.
         // A hung session gets no reminder. The workflow starts one fresh session instead.
-        if (planResult.exitCode !== 0 && sessionResult.outcome !== "hung" && providerUnreachableOf(invocations) === null) {
+        const passSession = cliSessionOf(sessionResult);
+        if (planResult.exitCode !== 0 && sessionResult.outcome !== "hung" && providerUnreachableOf(invocations) === null && passSession !== null && !steps.stopRequested) {
           dependencies.logger.warn("the validator wrote no plan, asking once more", {
             tenant_id: input.tenantId,
             product_id: input.productId,
             run_id: input.runId,
             step: "user_validate",
           });
-          const reminder = await runner.resume(sessionResult.session, {
-            prompt:
-              `You wrote no Validation Plan. Write the plan now, as one JSON document, to ${planPath}. ` +
-              "Write the file and nothing else. Do not answer with the plan in a message.",
-            timeoutMs: input.timeoutMs,
-          });
+          const reminder = await steps.step("reminder", { key: passKey, continues: passSession }, (control) =>
+            runner.resume({
+              ...invocation,
+              ...control,
+              environment: validatorInput.environment,
+              cliSessionId: passSession,
+              prompt:
+                `You wrote no Validation Plan. Write the plan now, as one JSON document, to ${planPath}. ` +
+                "Write the file and nothing else. Do not answer with the plan in a message.",
+            }),
+          );
           invocations.push(reminder);
           planResult = await uv.sandbox.exec(ref, { file: "cat", args: [planPath] });
         }
-        throwIfWorkerShutdown(invocations);
 
         await recordAgentSession(
           { sessions: uv.sessions, logger: dependencies.logger, stages: uv.stages, events: dependencies.events },
@@ -891,7 +831,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "validator", input.attempt, afterHang, unreachableRetry)),
+            idempotencyKey: passKey,
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -941,6 +881,8 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
        * session gets the normal prompt and then the same message.
        */
       const askOnce = async (round: {
+        /** The step name of the round's resume. Its fresh session adds "-fresh". */
+        name: string;
         /** The live CLI session. A runner that never learned a CLI session identifier names it by its process, and that cannot be resumed. */
         last: AgentSessionRef;
         message: { prompt: string; promptVersion: string };
@@ -953,14 +895,13 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         logFields: Record<string, unknown>;
       }): Promise<CommandResult> => {
         let resumed: AgentRunResult | null = null;
-        if (round.last.sessionId !== round.last.processId) {
-          try {
-            resumed = await runner.resume(round.last, { prompt: round.message.prompt, timeoutMs: input.timeoutMs });
-            round.into.push(resumed);
-          } catch (error) {
-            // Another worker holds the session, so this one cannot resume it.
-            if (!(error instanceof AgentSessionUnavailableError)) throw error;
-          }
+        const last = round.last.sessionId === round.last.processId ? null : round.last.sessionId;
+        if (last !== null) {
+          // docs/specs/agent-reattach.md, DI-15.24. The CLI keeps its session in the sandbox, so any worker resumes it.
+          resumed = await steps.step(round.name, { key: round.key, continues: last }, (control) =>
+            runner.resume({ ...invocation, ...control, environment: validatorInput.environment, cliSessionId: last, prompt: round.message.prompt }),
+          );
+          round.into.push(resumed);
         }
         let read = await round.read();
         // docs/specs/provider-unreachable.md. A resume that could not reach the model provider
@@ -969,7 +910,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         const resumeFailed =
           resumed === null ||
           (!resumed.completed && !resumed.cancelled && resumed.outcome !== "hung" && resumed.outcome !== "unreachable");
-        if (resumeFailed && read.exitCode !== 0 && !context.cancellationSignal.aborted) {
+        if (resumeFailed && read.exitCode !== 0 && !steps.stopRequested) {
           dependencies.logger.warn(round.freshLog, { ...round.logFields, resumed: resumed !== null });
           await recordRunEvent(dependencies.events, {
             tenantId: input.tenantId,
@@ -998,20 +939,15 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             verifyCommands,
           });
           const promptVersion = `${freshInput.promptVersion}+${round.message.promptVersion}`;
-          const fresh = await runner.run({
-            runId: input.runId,
-            tenantId: input.tenantId,
-            role: "validator",
-            sandbox: uv.sandbox,
-            ref,
-            workingDirectory: validationDirectory,
-            repositoryPath: input.primaryPath,
-            prompt: `${freshInput.prompt}\n\n${round.message.prompt}`,
-            promptVersion,
-            environment: freshInput.environment,
-            actionPolicy,
-            timeoutMs: input.timeoutMs,
-          });
+          const fresh = await steps.step(`${round.name}-fresh`, { key: round.key, continues: null }, (control) =>
+            runner.run({
+              ...invocation,
+              ...control,
+              prompt: `${freshInput.prompt}\n\n${round.message.prompt}`,
+              promptVersion,
+              environment: freshInput.environment,
+            }),
+          );
           round.into.push(fresh);
           await uv.executions.record({
             tenantId: input.tenantId,
@@ -1028,7 +964,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
               cancelled: fresh.cancelled,
               summary: fresh.summary,
             },
-            idempotencyKey: retryScopedKey(round.key),
+            idempotencyKey: round.key,
           });
           read = await round.read();
         }
@@ -1056,7 +992,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // the exact reasons, inside this pass. The frozen contract and the plan rules stay as they
       // are, and the repair budget is not touched. A stop gets no correction round.
       const firstRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands);
-      const stopped = context.cancellationSignal.aborted || invocations.some((result) => result.cancelled);
+      const stopped = steps.stopRequested || invocations.some((result) => result.cancelled);
       // A replayed plan passed once, so it gets no correction round: a rejection blocks the pass.
       if (firstRejection !== null && !stopped && !replay) {
         const reasons = firstRejection.map((reason) => uv.redactor.redactText(reason));
@@ -1095,8 +1031,8 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         const readCorrectedPlan = () => uv.sandbox.exec(ref, { file: "cat", args: [correctedPlanPath] });
 
         const correctionInvocations: AgentRunResult[] = [];
-        const correctedResult = await cancellable(() =>
-          askOnce({
+        const correctedResult = await askOnce({
+            name: "correction",
             last: invocations.at(-1)!.session,
             message: correction,
             freshPlanPath: correctedPlanPath,
@@ -1105,9 +1041,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             into: correctionInvocations,
             freshLog: "the validator session cannot be resumed; starting one fresh session to correct the plan",
             logFields,
-          }),
-        );
-        throwIfWorkerShutdown(correctionInvocations);
+          });
 
         await recordAgentSession(
           { sessions: uv.sessions, logger: dependencies.logger, stages: uv.stages, events: dependencies.events },
@@ -1118,7 +1052,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: retryScopedKey(correctionKey),
+            idempotencyKey: correctionKey,
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -1245,8 +1179,8 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         const recheck = buildSelectorRecheck({ failures, answerPath });
         const recheckKey = selectorRecheckSessionKey(input.runId, input.attempt, afterHang, unreachableRetry);
         const recheckInvocations: AgentRunResult[] = [];
-        const read = await cancellable(() =>
-          askOnce({
+        const read = await askOnce({
+            name: "selector-recheck",
             last: liveSession,
             message: recheck,
             freshPlanPath: planPath,
@@ -1255,8 +1189,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             into: recheckInvocations,
             freshLog: "the validator session cannot be resumed; starting one fresh session for the selector re-check",
             logFields,
-          }),
-        );
+          });
         await recordAgentSession(
           { sessions: uv.sessions, logger: dependencies.logger, stages: uv.stages, events: dependencies.events },
           {
@@ -1266,7 +1199,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             role: "validator",
             attempt: input.attempt,
             runner: runner.name,
-            idempotencyKey: retryScopedKey(recheckKey),
+            idempotencyKey: recheckKey,
             sandboxId: input.spriteId,
             egress: { sandbox: uv.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -1384,8 +1317,9 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             },
           ),
       ).catch(sandboxFaultOf);
-      // GitHub issue 143. Checks the worker shutdown stopped prove nothing, so none is persisted.
-      throwIfWorkerShutdown([]);
+      // docs/specs/agent-reattach.md. Checks that a worker shutdown stopped prove nothing, so none is
+      // persisted: the next attempt runs them again.
+      if (context.cancellationSignal.aborted && !steps.stopRequested) throw new AgentWaitAbortedError("checks");
 
       // docs/specs/provider-unreachable.md. The selector re-check could not reach the provider, so
       // the stood-down failure is not evidence. The pass reports the outage and persists no bogus
@@ -1510,7 +1444,6 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         ...(setOutcome === null || setOutcome.notes.length === 0 ? {} : { setCheckNotes: setOutcome.notes }),
       };
     } finally {
-      clearInterval(heartbeat);
       await previewStage;
       // A failure before the pass leaves the early preview with nobody to stop it.
       const orphan = earlyPreview;

@@ -240,20 +240,27 @@ model AgentSession {
   cacheWriteTokens Int?     @map("cache_write_tokens")
   costUsd          Float?   @map("cost_usd")
   turns            Int?
-  durationMs       Int      @map("duration_ms")
+  // docs/specs/agent-reattach.md. Null while the session runs.
+  durationMs       Int?     @map("duration_ms")
   longestTurnMs    Int?     @map("longest_turn_ms")
   // docs/specs/run-speed.md. The time the session spent in model calls and in tool calls.
   modelMs          Int?     @map("model_ms")
   toolMs           Int?     @map("tool_ms")
-  // finished, hung, failed or unreachable (docs/specs/provider-unreachable.md).
+  // finished, hung, failed or unreachable (docs/specs/provider-unreachable.md), worker_stopped in
+  // an older row (DI-21.241), or running while the process of the session runs
+  // (docs/specs/agent-reattach.md).
   outcome          String
   // One key per session. A Temporal retry of the activity upserts the same row.
   idempotencyKey   String   @map("idempotency_key")
+  // docs/specs/agent-reattach.md. The last process of the session and the sandbox it runs in.
+  processId        String?  @map("process_id")
+  sandboxId        String?  @map("sandbox_id")
   createdAt        DateTime @default(now()) @map("created_at")
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
   @@index([runId])
+  @@index([runId, outcome])
 }
 
 // docs/specs/run-diagnostics.md. One fault or one Factoree decision of a run or a setup run, in

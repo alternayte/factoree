@@ -1,9 +1,7 @@
-import { Context } from "@temporalio/activity";
 import type { Logger } from "~/telemetry/logger.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
-import type { AgentRunResult, AgentRunner, AgentRunnerRegistry, AgentSessionRef } from "~/domain/runs/agent-runner.js";
-import { AgentSessionUnavailableError } from "~/domain/runs/agent-runner.js";
-import { agentSessionKey, type AgentSessionStore } from "~/domain/runs/agent-session.js";
+import type { AgentRunResult, AgentRunnerRegistry, AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import { agentSessionKey, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
 import {
   hangOf,
   providerUnreachableOf,
@@ -12,9 +10,9 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
-import type { Sandbox } from "~/domain/runs/sandbox.js";
+import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import { buildImplementerInput } from "~/domain/runs/implementer-input.js";
@@ -112,6 +110,12 @@ export interface ImplementActivityInput {
 
   timeoutMs: number;
   /**
+   * docs/specs/agent-reattach.md. The absolute Run deadline, in epoch milliseconds. Every attempt of
+   * the activity waits until it, so a retry gets no second budget. Absent in an older history, where
+   * the schedule time plus `timeoutMs` stands in.
+   */
+  deadline?: number;
+  /**
    * The ordinal of this Implementer attempt within the Run. The workflow counts it, so the
    * value stays the same across every Temporal retry of one activity and changes only for a
    * genuinely distinct attempt, for example a later repair loop attempt.
@@ -145,7 +149,7 @@ export interface ImplementActivityOutput {
   cancelled: boolean;
   summary: string;
   durationMs: number;
-  /** True when this activity really cancelled the live session of the runner. */
+  /** True when this activity really cancelled its live process for a stop. */
   cancelledSession: boolean;
   /** docs/specs/agent-session-usage-and-hangs.md. Set when the session wrote no output for the silence limit. */
   hang: AgentHang;
@@ -178,44 +182,11 @@ export const implementerResultPath = (workspacePath: string, attempt: number, un
 export const CONTINUE_PROMPT = "continue";
 
 /**
- * The interval between two heartbeats. A heartbeat is the only way Temporal can deliver a
- * cancellation to a long activity, so the Implementer activity must send one.
- */
-const HEARTBEAT_INTERVAL_MS = 30_000;
-
-/**
- * The time the cancel path waits for the live session to appear. A cancellation can arrive
- * before the runner has started the process, so the first lookup can give nothing.
- */
-const SESSION_LOOKUP_TIMEOUT_MS = 60_000;
-
-/** The delay between two lookups of the live session. */
-const SESSION_LOOKUP_INTERVAL_MS = 100;
-
-/** The time one call of `cancel` on the runner gets before the activity gives up on it. */
-const CANCEL_TIMEOUT_MS = 30_000;
-
-/**
- * A runner that can name the live session of one Run. SDD section 33 fixes the `AgentRunner`
- * port, so this capability stays outside it. `OpenCodeRunner` provides it, and the activity
- * uses it only when the runner has it.
- */
-interface RunnerWithActiveSession {
-  activeSession(runId: string): AgentSessionRef | undefined;
-}
-
-const activeSessionOf = (runner: AgentRunner, runId: string): AgentSessionRef | undefined => {
-  const candidate = runner as Partial<RunnerWithActiveSession>;
-  if (typeof candidate.activeSession !== "function") return undefined;
-  return candidate.activeSession(runId);
-};
-
-/**
- * GitHub issue 143. One attempt of `implement`. `runSessionAttempt` decides what a worker
- * shutdown and a retry mean.
+ * docs/specs/agent-reattach.md. One attempt of `implement`. `runAgentActivity` decides what a worker
+ * shutdown, a stop and a retry mean, and `steps` takes over the process an earlier attempt left.
  */
 const implementOf = (dependencies: AgentActivityDependencies) =>
-  async (input: ImplementActivityInput): Promise<ImplementActivityOutput> => {
+  async (input: ImplementActivityInput, steps: AgentSessionSteps): Promise<ImplementActivityOutput> => {
     // SDD section 60: every Project secret must reach the redactor before any output is captured.
     await registerProjectSecrets(
       dependencies.redactor,
@@ -244,11 +215,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     const resultPath = input.egress === undefined || input.egress === null ? null : implementerResultPath(input.workspacePath, input.attempt, unreachableRetry);
     if (resultPath !== null) {
       await dependencies.sandbox.exec(sandboxRef, { file: "mkdir", args: ["-p", `${input.workspacePath}/implementer`], cwd: "/" });
-      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's result file.
-      await removeStoppedSessionOutputs(dependencies.sandbox, sandboxRef, [resultPath]);
     }
-    // DI-21.241. The worktree edits of a stopped implementer stay, as after a hang (DI-14.46): the
-    // retry session continues from them, and verification checks whatever the patch becomes.
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
     const implementerInput = buildImplementerInput({
       goal: input.goal,
@@ -276,129 +243,38 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     // SDD section 30. The runner credential is attached again here, because the attachment lives
     // in the worker process that made it, and another worker can run this activity. It reaches
     // the agent process environment, never the prompt and never `ImplementerInput`.
-    await attachRunnerEnvironment(
-      dependencies.sandbox,
-      { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
-      dependencies.secrets,
-      input.tenantId,
-      input.productId,
-    );
+    await attachRunnerEnvironment(dependencies.sandbox, sandboxRef, dependencies.secrets, input.tenantId, input.productId);
 
     const runner = dependencies.runners.get(input.runnerName);
-    const context = Context.current();
-
-    // Only a heartbeat lets Temporal reach this activity with a cancellation.
-    const heartbeat = setInterval(() => {
-      context.heartbeat();
-    }, HEARTBEAT_INTERVAL_MS);
-
-    // SDD section 50: a stop must cancel the active agent process. The workflow cancels this
-    // activity, and the cancellation reaches the live session here, while the run still holds.
-    let running = true;
-    let cancelledSession = false;
-    let pendingTimer: NodeJS.Timeout | null = null;
-
-    const cancelLiveSession = async (): Promise<void> => {
-      // The session appears only after the runner has started the process. A cancellation can
-      // arrive before that moment, so the lookup repeats for a bounded time. The loop also ends
-      // as soon as the run itself ends, and then there is nothing left to cancel.
-      const deadline = Date.now() + SESSION_LOOKUP_TIMEOUT_MS;
-      while (running && Date.now() < deadline) {
-        const session = activeSessionOf(runner, input.runId);
-        if (session !== undefined) {
-          try {
-            // A runner that never answers must not hold this activity open.
-            const outcome = await Promise.race([
-              runner.cancel(session),
-              new Promise<never>((_resolve, reject) =>
-                setTimeout(() => reject(new Error("the runner did not answer the cancel")), CANCEL_TIMEOUT_MS).unref(),
-              ),
-            ]);
-            // This path runs in the same process that started the session, so the lookup above
-            // already proves the session is live here. The outcome is "cancelled" in practice.
-            cancelledSession = outcome === "cancelled";
-          } catch (error) {
-            dependencies.logger.error("the cancellation of the Implementer session failed", {
-              tenant_id: input.tenantId,
-              run_id: input.runId,
-              runner: runner.name,
-              error: String(error),
-            });
-          }
-          return;
-        }
-        await new Promise((resolve) => {
-          pendingTimer = setTimeout(resolve, SESSION_LOOKUP_INTERVAL_MS);
-          pendingTimer.unref();
-        });
-      }
-      if (running) {
-        dependencies.logger.warn("no live Implementer session appeared for the cancellation", {
-          tenant_id: input.tenantId,
-          run_id: input.runId,
-          runner: runner.name,
-        });
-      }
+    const deadline = sessionDeadlineOf(input);
+    const sessionKey = agentSessionKey(input.runId, "implementer", input.attempt, false, unreachableRetry);
+    const invocation = {
+      runId: input.runId,
+      tenantId: input.tenantId,
+      role: "implementer" as const,
+      sandbox: dependencies.sandbox,
+      ref: sandboxRef,
+      // docs/specs/change-sets.md. A change set works from the folder that holds every target.
+      workingDirectory: setTargets === null ? input.primaryPath : `${input.workspacePath}/targets`,
+      repositoryPath: input.primaryPath,
+      environment: implementerInput.environment,
+      actionPolicy,
+      deadline,
     };
 
-    const onCancel = (): void => {
-      void cancelLiveSession();
-    };
-    // A listener never fires on a signal that is already aborted, so the aborted case runs the
-    // cancel path at once.
-    if (context.cancellationSignal.aborted) onCancel();
-    else context.cancellationSignal.addEventListener("abort", onCancel, { once: true });
-
-    const runFresh = (): Promise<AgentRunResult> =>
-      runner.run({
-        runId: input.runId,
-        tenantId: input.tenantId,
-        role: "implementer",
-        sandbox: dependencies.sandbox,
-        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
-        // docs/specs/change-sets.md. A change set works from the folder that holds every target.
-        workingDirectory: setTargets === null ? input.primaryPath : `${input.workspacePath}/targets`,
-        repositoryPath: input.primaryPath,
-        prompt: implementerInput.prompt,
-        promptVersion: implementerInput.promptVersion,
-        environment: implementerInput.environment,
-        actionPolicy,
-        timeoutMs: input.timeoutMs,
-      });
-
-    // docs/specs/agent-session-usage-and-hangs.md. After a hang the Implementer resumes its own
-    // session with "continue", so the work it already did stays in its context. A session the
-    // CLI never named, or one this worker does not hold, cannot resume, so a fresh session with
-    // the whole prompt takes its place. DI-14.46.
-    const resumeAfterHang = async (session: AgentSessionRef): Promise<AgentRunResult> => {
-      if (session.sessionId === session.processId) return await runFresh();
-      try {
-        return await runner.resume(session, { prompt: CONTINUE_PROMPT, timeoutMs: input.timeoutMs });
-      } catch (error) {
-        if (!(error instanceof AgentSessionUnavailableError)) throw error;
-        dependencies.logger.warn("the hung Implementer session cannot resume here, starting a fresh one", {
-          tenant_id: input.tenantId,
-          run_id: input.runId,
-          runner: runner.name,
-          session_id: session.sessionId,
-        });
-        return await runFresh();
-      }
-    };
-
-    let result: AgentRunResult;
-    try {
-      const hung = input.continueSession ?? null;
-      await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "implementer", attempt: input.attempt, stage: "IMPLEMENTING", afterHang: hung !== null, unreachableRetry });
-      result = hung === null ? await runFresh() : await resumeAfterHang(hung);
-    } finally {
-      running = false;
-      clearInterval(heartbeat);
-      if (pendingTimer !== null) clearTimeout(pendingTimer);
-      context.cancellationSignal.removeEventListener("abort", onCancel);
-    }
-    // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
-    throwIfWorkerShutdown([result]);
+    // docs/specs/agent-session-usage-and-hangs.md, docs/specs/agent-reattach.md. After a hang the
+    // Implementer resumes its own session with "continue", so the work it already did stays in its
+    // context. The CLI keeps its session in the sandbox, so any worker resumes it. Only a session
+    // the CLI never named starts fresh with the whole prompt. DI-14.46.
+    const hung = input.continueSession ?? null;
+    const continues = hung === null || hung.sessionId === hung.processId ? null : hung.sessionId;
+    await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "implementer", attempt: input.attempt, stage: "IMPLEMENTING", afterHang: hung !== null, unreachableRetry });
+    const result: AgentRunResult = await steps.step(continues === null ? "pass" : "continue", { key: sessionKey, continues }, (control) =>
+      continues === null
+        ? runner.run({ ...invocation, ...control, prompt: implementerInput.prompt, promptVersion: implementerInput.promptVersion })
+        : runner.resume({ ...invocation, ...control, cliSessionId: continues, prompt: CONTINUE_PROMPT }),
+    );
+    const cancelledSession = steps.cancelledSession;
 
     // The evidence of a cancelled run is kept. The activity returns the result of the runner
     // rather than a cancellation error, so the AgentExecution row still holds the summary.
@@ -420,7 +296,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       // A Temporal retry presents the same Run, the same role, and the same attempt ordinal, so
       // it upserts the one row. A later attempt carries a different ordinal and writes its own
       // row.
-      idempotencyKey: retryScopedKey(`run:${input.runId}:implementer:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`),
+      idempotencyKey: `run:${input.runId}:implementer:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
     });
 
     // SDD section 39. An implementation that did not finish leaves one immutable artifact, so the
@@ -468,7 +344,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
         role: "implementer",
         attempt: input.attempt,
         runner: runner.name,
-        idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "implementer", input.attempt, false, unreachableRetry)),
+        idempotencyKey: sessionKey,
         sandboxId: input.spriteId,
         egress: { sandbox: dependencies.sandbox, ref: sandboxRef, allowList: input.egress?.allowed ?? null },
       },
@@ -563,9 +439,9 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
 
 export const createAgentActivities = (dependencies: AgentActivityDependencies) => ({
   async implement(input: ImplementActivityInput): Promise<ImplementActivityOutput> {
-    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
-    return await runSessionAttempt(
-      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
+    // docs/specs/agent-reattach.md. A worker shutdown leaves the process to the next attempt.
+    return await runAgentActivity(
+      { sessions: dependencies.sessions, sandbox: dependencies.sandbox, logger: dependencies.logger, events: dependencies.events },
       {
         tenantId: input.tenantId,
         runId: input.runId,
@@ -574,45 +450,39 @@ export const createAgentActivities = (dependencies: AgentActivityDependencies) =
         runner: input.runnerName,
         stage: "IMPLEMENTING",
         label: "implementer",
+        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
       },
-      () => implementOf(dependencies)(input),
+      (steps) => implementOf(dependencies)(input, steps),
     );
   },
 
-  async cancelImplementer(input: { runnerName: string; session: AgentSessionRef }): Promise<void> {
-    // SDD section 50: a stop signal must cancel the active agent process. The task queue holds
-    // more than one worker, and `CliAgentRunner` keeps its live sessions in process memory, so
-    // this activity can run on a worker that never started the session. See SDD section 33.
-    const outcome = await dependencies.runners.get(input.runnerName).cancel(input.session);
-    if (outcome === "no-live-session") {
-      dependencies.logger.error("this worker holds no live session for the cancellation", {
-        runner: input.runnerName,
-        session_id: input.session.sessionId,
-        process_id: input.session.processId,
-        message:
-          "this worker holds no live session, so the agent process can still run on another worker",
-      });
-      // `cancelActivities` retries up to three attempts, so a retry can reach the worker that
-      // owns the session. Both call sites wrap this activity in `notify()`, which swallows the
-      // final exception, so a Run still reaches its terminal state and is never stranded. The
-      // throw buys a real remediation attempt and costs nothing.
-      throw new LiveSessionNotFoundError(input.runnerName, input.session);
-    }
-    dependencies.logger.info("the cancellation reached the live session", {
-      runner: input.runnerName,
-      session_id: input.session.sessionId,
-      process_id: input.session.processId,
+  /**
+   * docs/specs/agent-reattach.md, SDD section 50. Cancels one agent process of any role, on any
+   * worker: the sandbox holds the process, not the worker that started it. With `run`, the running
+   * session row of the process ends as `failed`.
+   */
+  async cancelAgentProcess(input: { sandboxRef: SandboxRef; processId: string; run?: { tenantId: string; runId: string } }): Promise<void> {
+    await dependencies.sandbox.cancelProcess(input.sandboxRef, { id: input.processId });
+    dependencies.logger.info("the cancel reached the agent process", {
+      ...(input.run === undefined ? {} : { tenant_id: input.run.tenantId, run_id: input.run.runId }),
+      sandbox_id: input.sandboxRef.id,
+      process_id: input.processId,
     });
+    if (input.run !== undefined) await dependencies.sessions.closeRunning(input.run.tenantId, input.run.runId, input.processId);
+  },
+
+  /**
+   * docs/specs/agent-reattach.md. The process of the newest running session of one role and attempt,
+   * or null. The workflow cancels it when the activity failed for good or a stop came between two
+   * attempts.
+   */
+  async findRunningAgentProcess(input: {
+    tenantId: string;
+    runId: string;
+    role: AgentSessionRole;
+    attempt: number;
+  }): Promise<{ processId: string; sandboxId: string | null } | null> {
+    const running = await dependencies.sessions.newestRunning(input.tenantId, input.runId, input.role, input.attempt);
+    return running === null ? null : { processId: running.processId, sandboxId: running.sandboxId };
   },
 });
-
-/** SDD section 50 obligation 1. This worker holds no live session for the given process id. */
-export class LiveSessionNotFoundError extends Error {
-  constructor(runnerName: string, session: AgentSessionRef) {
-    super(
-      `The runner "${runnerName}" holds no live session for process "${session.processId}" ` +
-        `on this worker. The agent process can still run on another worker.`,
-    );
-    this.name = "LiveSessionNotFoundError";
-  }
-}

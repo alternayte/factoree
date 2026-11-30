@@ -1,10 +1,9 @@
-import { Context } from "@temporalio/activity";
 import type { Logger } from "~/telemetry/logger.js";
 import { metrics } from "~/telemetry/metrics.js";
 import type { ValidationContractStore } from "~/domain/validation/validation-contract-store.js";
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
-import type { AgentRunResult, AgentRunner, AgentRunnerRegistry, AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import type { AgentRunResult, AgentRunner, AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import {
   agentSessionKey,
   describeSilenceLimit,
@@ -21,7 +20,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
@@ -87,6 +86,8 @@ export interface ReviewActivityInput {
   validationEvidence?: string[];
   repositoryInstructions: string;
   timeoutMs: number;
+  /** docs/specs/agent-reattach.md. The absolute Run deadline. Absent in an older history. */
+  deadline?: number;
   /** The review pass this attempt belongs to. The first pass is 1. SDD section 42. */
   attempt: number;
   /**
@@ -165,6 +166,8 @@ export interface TriageActivityInput {
   findings: PrReviewFinding[];
   repositoryInstructions: string;
   timeoutMs: number;
+  /** docs/specs/agent-reattach.md. The absolute Run deadline. Absent in an older history. */
+  deadline?: number;
   afterHang?: boolean;
   /**
    * docs/specs/provider-unreachable.md. 1 or 2 for the fresh session that follows an unreachable
@@ -200,28 +203,6 @@ export interface ReviewActivityDependencies {
   logger: Logger;
 }
 
-/** The interval between two heartbeats. See `agent.activities.ts` for the same rule. */
-const REVIEWER_HEARTBEAT_INTERVAL_MS = 30_000;
-
-/** The time the cancel path waits for the live session to appear. */
-const REVIEWER_SESSION_LOOKUP_TIMEOUT_MS = 60_000;
-
-/** The delay between two lookups of the live session. */
-const REVIEWER_SESSION_LOOKUP_INTERVAL_MS = 100;
-
-/** The time one call of `cancel` on the runner gets before the activity gives up on it. */
-const REVIEWER_CANCEL_TIMEOUT_MS = 30_000;
-
-interface RunnerWithActiveSession {
-  activeSession(runId: string): AgentSessionRef | undefined;
-}
-
-const activeReviewerSessionOf = (runner: AgentRunner, runId: string): AgentSessionRef | undefined => {
-  const candidate = runner as Partial<RunnerWithActiveSession>;
-  if (typeof candidate.activeSession !== "function") return undefined;
-  return candidate.activeSession(runId);
-};
-
 const NO_REPORT = "The Reviewer wrote no report.";
 
 /**
@@ -255,80 +236,40 @@ interface ReviewerSessionInput {
   promptVersion: string;
   environment: Record<string, string>;
   actionPolicy: ActionPolicy;
-  timeoutMs: number;
+  deadline: number;
   attempt: number;
   idempotencyKey: string;
 }
 
-/**
- * SDD section 40. Runs one fresh reviewer session under a heartbeat, cancels its live process when
- * Temporal cancels the activity, and writes its AgentExecution row and its AgentSession row. Factoree
- * never resumes a reviewer session and never carries a session reference between sessions.
- */
-const runReviewerSession = async (
-  dependencies: ReviewActivityDependencies,
-  input: ReviewerSessionInput,
-): Promise<AgentRunResult> => {
-  // SDD section 49. An unregistered reviewer runner is a fault in the product settings, not a
-  // fault in the infrastructure. `RunConfigurationError` routes the Run to `FAILED_CONFIGURATION`,
-  // so an operator can repair the name.
-  let runner: AgentRunner;
+/** SDD section 49. An unregistered reviewer runner is a fault in the product settings. */
+const reviewerRunnerOf = (dependencies: ReviewActivityDependencies, runnerName: string): AgentRunner => {
   try {
-    runner = dependencies.runners.get(input.runnerName);
+    return dependencies.runners.get(runnerName);
   } catch (error) {
     if (!(error instanceof UnknownAgentRunnerError)) throw error;
+    // `RunConfigurationError` routes the Run to `FAILED_CONFIGURATION`, so an operator can repair the name.
     throw new RunConfigurationError(
-      `The Product selects the reviewer runner "${input.runnerName}", which is not registered. ` +
+      `The Product selects the reviewer runner "${runnerName}", which is not registered. ` +
         `Registered runners: ${dependencies.runners.names().join(", ")}. Repair the reviewer runner on the product page.`,
     );
   }
-  const context = Context.current();
+};
 
-  const heartbeat = setInterval(() => {
-    context.heartbeat();
-  }, REVIEWER_HEARTBEAT_INTERVAL_MS);
-
-  let running = true;
-  let pendingTimer: NodeJS.Timeout | null = null;
-
-  const cancelLiveSession = async (): Promise<void> => {
-    const deadline = Date.now() + REVIEWER_SESSION_LOOKUP_TIMEOUT_MS;
-    while (running && Date.now() < deadline) {
-      const session = activeReviewerSessionOf(runner, input.runId);
-      if (session !== undefined) {
-        try {
-          await Promise.race([
-            runner.cancel(session),
-            new Promise((_resolve, reject) =>
-              setTimeout(() => reject(new Error("the runner did not answer the cancel")), REVIEWER_CANCEL_TIMEOUT_MS).unref(),
-            ),
-          ]);
-        } catch (error) {
-          dependencies.logger.error("the cancellation of the Reviewer session failed", {
-            tenant_id: input.tenantId,
-            run_id: input.runId,
-            runner: runner.name,
-            error: String(error),
-          });
-        }
-        return;
-      }
-      await new Promise((resolve) => {
-        pendingTimer = setTimeout(resolve, REVIEWER_SESSION_LOOKUP_INTERVAL_MS);
-        pendingTimer.unref();
-      });
-    }
-  };
-
-  const onCancel = (): void => {
-    void cancelLiveSession();
-  };
-  if (context.cancellationSignal.aborted) onCancel();
-  else context.cancellationSignal.addEventListener("abort", onCancel, { once: true });
-
-  let sessionResult: AgentRunResult;
-  try {
-    sessionResult = await runner.run({
+/**
+ * SDD section 40. Runs one fresh reviewer session as one step, and writes its AgentExecution row
+ * and its AgentSession row. A stop cancels its process through `steps`, and a worker shutdown leaves
+ * the process to the next attempt (docs/specs/agent-reattach.md). Factoree never resumes a reviewer
+ * session and never carries a session reference between sessions.
+ */
+const runReviewerSession = async (
+  dependencies: ReviewActivityDependencies,
+  steps: AgentSessionSteps,
+  input: ReviewerSessionInput,
+): Promise<AgentRunResult> => {
+  const runner = reviewerRunnerOf(dependencies, input.runnerName);
+  const sessionResult = await steps.step("pass", { key: input.idempotencyKey, continues: null }, (control) =>
+    runner.run({
+      ...control,
       runId: input.runId,
       tenantId: input.tenantId,
       role: "reviewer",
@@ -341,16 +282,9 @@ const runReviewerSession = async (
       promptVersion: input.promptVersion,
       environment: input.environment,
       actionPolicy: input.actionPolicy,
-      timeoutMs: input.timeoutMs,
-    });
-  } finally {
-    running = false;
-    clearInterval(heartbeat);
-    if (pendingTimer !== null) clearTimeout(pendingTimer);
-    context.cancellationSignal.removeEventListener("abort", onCancel);
-  }
-  // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
-  throwIfWorkerShutdown([sessionResult]);
+      deadline: input.deadline,
+    }),
+  );
 
   await dependencies.executions.record({
     tenantId: input.tenantId,
@@ -367,7 +301,7 @@ const runReviewerSession = async (
       cancelled: sessionResult.cancelled,
       summary: sessionResult.summary,
     },
-    idempotencyKey: retryScopedKey(input.idempotencyKey),
+    idempotencyKey: input.idempotencyKey,
   });
   await recordAgentSession(
     { sessions: dependencies.sessions, logger: dependencies.logger, stages: dependencies.stages, events: dependencies.events },
@@ -378,7 +312,7 @@ const runReviewerSession = async (
       role: "reviewer",
       attempt: input.attempt,
       runner: runner.name,
-      idempotencyKey: retryScopedKey(input.idempotencyKey),
+      idempotencyKey: input.idempotencyKey,
       sandboxId: input.spriteId,
       // The review activity names no allow list, so its sessions get no host hints.
       egress: { sandbox: dependencies.sandbox, ref: input.ref, allowList: null },
@@ -387,6 +321,14 @@ const runReviewerSession = async (
   );
   return sessionResult;
 };
+
+/** The dependencies of `runAgentActivity` for a reviewer session. */
+const stepDependencies = (dependencies: ReviewActivityDependencies) => ({
+  sessions: dependencies.sessions,
+  sandbox: dependencies.sandbox,
+  logger: dependencies.logger,
+  events: dependencies.events,
+});
 
 /** SDD section 63 names this file. */
 export const createReviewActivities = (dependencies: ReviewActivityDependencies) => ({
@@ -397,11 +339,20 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
    * decides `passed`; the agent `verdict` never decides it. See SDD principle P-01.
    */
   async review(input: ReviewActivityInput): Promise<ReviewActivityOutput> {
-    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
-    return await runSessionAttempt(
-      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
-      { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, runner: input.runnerName, stage: "REVIEWING", label: "reviewer" },
-      () => reviewOf(dependencies)(input),
+    // docs/specs/agent-reattach.md. A worker shutdown leaves the process to the next attempt.
+    return await runAgentActivity(
+      stepDependencies(dependencies),
+      {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: "reviewer",
+        attempt: input.attempt,
+        runner: input.runnerName,
+        stage: "REVIEWING",
+        label: "reviewer",
+        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
+      },
+      (steps) => reviewOf(dependencies)(input, steps),
     );
   },
 
@@ -412,20 +363,29 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
    * report or wrote an invalid one proves nothing, so the answer is not usable.
    */
   async triagePullRequestFindings(input: TriageActivityInput): Promise<TriageActivityOutput> {
-    return await runSessionAttempt(
-      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
-      { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, runner: input.runnerName, stage: "REVIEWING", label: "triage" },
-      () => triageOf(dependencies)(input),
+    return await runAgentActivity(
+      stepDependencies(dependencies),
+      {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: "reviewer",
+        attempt: 0,
+        runner: input.runnerName,
+        stage: "REVIEWING",
+        label: "triage",
+        ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath },
+      },
+      (steps) => triageOf(dependencies)(input, steps),
     );
   },
 });
 
 /**
- * GitHub issue 143. One attempt of `review`. `runSessionAttempt` decides what a worker
+ * docs/specs/agent-reattach.md. One attempt of `review`. `runAgentActivity` decides what a worker
  * shutdown and a retry mean.
  */
 const reviewOf = (dependencies: ReviewActivityDependencies) =>
-  async (input: ReviewActivityInput): Promise<ReviewActivityOutput> => {
+  async (input: ReviewActivityInput, steps: AgentSessionSteps): Promise<ReviewActivityOutput> => {
     const started = Date.now();
     const labels = { tenant_id: input.tenantId, product_id: input.productId };
 
@@ -494,13 +454,14 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       // Step 6. The staged tree object of the primary worktree, before the Reviewer session
       // runs. The activity compares this to the same fingerprint taken after the session
       // returns. A Reviewer write to the tracked content of the primary worktree is a fact
-      // Factoree can detect.
-      const beforeFingerprint = await treeFingerprint();
+      // Factoree can detect. docs/specs/agent-reattach.md: a later attempt reads the value the
+      // first attempt took, so a write before the worker stopped is still caught.
+      const beforeFingerprint = await steps.fact("tree", treeFingerprint);
 
       // The tree object cannot see `HEAD` or the ref set. A Reviewer that commits, resets, or
       // creates a branch changes the base the patch is taken against, and no tree comparison
       // catches that. SDD section 40 requires an independent review, not an edit.
-      const beforeGitState = await gitStateFingerprint();
+      const beforeGitState = await steps.fact("git-state", gitStateFingerprint);
 
       // Step 7. The Project test secrets marked for injection. Same rule as the Implementer,
       // SDD section 30.
@@ -522,8 +483,6 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       const afterHang = input.afterHang === true || unreachableRetry > 0;
       await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
       const reportPath = `${reviewDirectory}/${reviewerReportName(input.attempt, afterHang, unreachableRetry)}`;
-      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's report.
-      await removeStoppedSessionOutputs(dependencies.sandbox, ref, [reportPath]);
       const reviewerInput = buildReviewerInput({
         goal: input.goal,
         validationContract: storedContract.document,
@@ -541,7 +500,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       });
 
       // Steps 9 to 11. A fresh session, its AgentExecution row and its AgentSession row.
-      const sessionResult = await runReviewerSession(dependencies, {
+      const sessionResult = await runReviewerSession(dependencies, steps, {
         runId: input.runId,
         tenantId: input.tenantId,
         productId: input.productId,
@@ -554,7 +513,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         promptVersion: reviewerInput.promptVersion,
         environment: reviewerInput.environment,
         actionPolicy,
-        timeoutMs: input.timeoutMs,
+        deadline: sessionDeadlineOf(input),
         attempt: input.attempt,
         idempotencyKey: agentSessionKey(input.runId, "reviewer", input.attempt, afterHang, unreachableRetry),
       });
@@ -806,11 +765,11 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
   };
 
 /**
- * GitHub issue 143. One attempt of `triagePullRequestFindings`. `runSessionAttempt` decides what a worker
- * shutdown and a retry mean.
+ * docs/specs/agent-reattach.md. One attempt of `triagePullRequestFindings`. `runAgentActivity`
+ * decides what a worker shutdown and a retry mean.
  */
 const triageOf = (dependencies: ReviewActivityDependencies) =>
-  async (input: TriageActivityInput): Promise<TriageActivityOutput> => {
+  async (input: TriageActivityInput, steps: AgentSessionSteps): Promise<TriageActivityOutput> => {
     await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
     const unusable = (problem: string, hang: AgentHang = null, providerUnreachable: AgentProviderUnreachable = null): TriageActivityOutput => ({
       decisions: [],
@@ -827,14 +786,13 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
 
     const gitDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
     const diff = await captureSourceDiff(gitDependencies, { ref, primaryPath: input.primaryPath, baseSha: input.baseSha });
-    const beforeFingerprint = await worktreeFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath });
-    const beforeGitState = await worktreeGitStateFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath });
+    // docs/specs/agent-reattach.md. A later attempt reads the values the first attempt took.
+    const beforeFingerprint = await steps.fact("tree", () => worktreeFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath }));
+    const beforeGitState = await steps.fact("git-state", () => worktreeGitStateFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath }));
 
     const unreachableRetry = input.unreachableRetry ?? 0;
     const afterHang = input.afterHang === true || unreachableRetry > 0;
     const reportPath = `${triageDirectory}/${triageReportName(afterHang, unreachableRetry)}`;
-    // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's report.
-    await removeStoppedSessionOutputs(dependencies.sandbox, ref, [reportPath]);
     // docs/specs/run-diagnostics.md. Triage has no attempt, so its events use 0.
     await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
     const prompt = renderTriagePrompt({
@@ -850,7 +808,7 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
       reportSchema: TRIAGE_REPORT_SCHEMA_TEXT,
     });
     // The triage reads no secret, so its session gets no project test secret.
-    const sessionResult = await runReviewerSession(dependencies, {
+    const sessionResult = await runReviewerSession(dependencies, steps, {
       runId: input.runId,
       tenantId: input.tenantId,
       productId: input.productId,
@@ -863,7 +821,7 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
       promptVersion: TRIAGE_PROMPT_VERSION,
       environment: {},
       actionPolicy,
-      timeoutMs: input.timeoutMs,
+      deadline: sessionDeadlineOf(input),
       attempt: 0,
       idempotencyKey: triageSessionKey(input.runId, afterHang, unreachableRetry),
     });

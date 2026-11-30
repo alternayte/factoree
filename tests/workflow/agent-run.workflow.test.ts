@@ -186,10 +186,7 @@ describe("agentRunWorkflow", () => {
       await handle.signal(stopSignal);
       return handle.result();
     });
-    expect(cancelledSessions.at(-1)).toMatchObject({
-      runnerName: DEFAULT_PROJECT_RUNTIME_CONFIG.implementerRunner,
-      session: { sessionId: "ses_fake" },
-    });
+    expect(cancelledSessions.at(-1)).toMatchObject({ processId: "process-fake" });
     expect(result.status).toBe("CANCELLED");
   });
 

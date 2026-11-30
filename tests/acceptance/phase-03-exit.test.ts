@@ -125,7 +125,7 @@ describe("Phase 3 exit condition — a false agent success claim cannot bypass a
       promptVersion: implementerInput.promptVersion,
       environment: implementerInput.environment,
       actionPolicy: buildActionPolicy(),
-      timeoutMs: 30_000,
+      deadline: Date.now() + 30_000,
     });
 
     // The agent claims success. SDD section 35 says the claim does not decide.
@@ -176,7 +176,7 @@ describe("Phase 3 exit condition — a false agent success claim cannot bypass a
       promptVersion: "test",
       environment: { FACTOREE_STUB_TARGET: "target.txt" },
       actionPolicy: buildActionPolicy(),
-      timeoutMs: 30_000,
+      deadline: Date.now() + 30_000,
     });
 
     const outcome = await runVerification({

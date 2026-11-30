@@ -14,10 +14,12 @@ export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refin
  * How one session ended. `hung` means it wrote no output for the silence limit, and Factoree
  * stopped it. `unreachable` means the session could not reach the model provider, an
  * infrastructure fault (docs/specs/provider-unreachable.md). `worker_stopped` means a worker shutdown
- * stopped the session and Temporal ran it again (GitHub issue 143, DI-21.241). `failed` covers every
- * other session that did not finish, a human stop included.
+ * stopped the session and Temporal ran it again (GitHub issue 143, DI-21.241); release 0.27.0 writes it
+ * no more, and older rows keep it. `failed` covers every other session that did not finish, a human
+ * stop included. `running` means the process of the session started and its end is not recorded yet
+ * (docs/specs/agent-reattach.md).
  */
-export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable", "worker_stopped"] as const;
+export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable", "worker_stopped", "running"] as const;
 export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number];
 
 /**
@@ -57,19 +59,71 @@ export interface RecordAgentSessionInput {
   /** Null when the CLI left no usage record. The row is still written. */
   usage: AgentSessionUsage | null;
   durationMs: number;
-  outcome: AgentSessionOutcome;
+  outcome: Exclude<AgentSessionOutcome, "running">;
   /** One key per session, so a Temporal retry of the activity upserts the same row. */
   idempotencyKey: string;
+  /** docs/specs/agent-reattach.md. The last process of the session, and the sandbox it ran in. */
+  processId?: string | null;
+  sandboxId?: string | null;
 }
 
-export interface AgentSessionRecord extends RecordAgentSessionInput {
+/**
+ * docs/specs/agent-reattach.md. The row of a session whose process just started. A later process of
+ * the same session updates `processId`.
+ */
+export interface StartAgentSessionInput {
+  tenantId: string;
+  runId: string;
+  role: AgentSessionRole;
+  attempt: number;
+  runner: string;
+  idempotencyKey: string;
+  processId: string;
+  sandboxId: string;
+}
+
+export interface AgentSessionRecord extends Omit<RecordAgentSessionInput, "durationMs" | "outcome" | "processId" | "sandboxId"> {
   id: string;
+  /** Null while the session runs. */
+  durationMs: number | null;
+  outcome: AgentSessionOutcome;
+  processId: string | null;
+  sandboxId: string | null;
+  createdAt: Date;
+}
+
+/** docs/specs/agent-reattach.md. A session whose process started and whose end is not recorded. */
+export interface RunningAgentSession {
+  idempotencyKey: string;
+  processId: string;
+  sandboxId: string | null;
   createdAt: Date;
 }
 
 /** The `AgentSession` table. One row per agent session. */
 export interface AgentSessionStore {
+  /**
+   * Writes the final row of a session. A `running` row of the same key takes the outcome, the
+   * usage and the duration. A row that already ended stays as it is, so a retry writes nothing new.
+   */
   record(input: RecordAgentSessionInput): Promise<AgentSessionRecord>;
+  /**
+   * docs/specs/agent-reattach.md. Writes the row as `running` with the process id, or sets the
+   * process id of the running row of the same key. A row that already ended stays as it is.
+   */
+  start(input: StartAgentSessionInput): Promise<void>;
+  /** docs/specs/agent-reattach.md. The running row of one key, or null. */
+  findRunning(tenantId: string, idempotencyKey: string): Promise<RunningAgentSession | null>;
+  /**
+   * docs/specs/agent-reattach.md. The newest running row of one role and attempt of a run, or null.
+   * The workflow cancels its process when the activity failed for good.
+   */
+  newestRunning(tenantId: string, runId: string, role: AgentSessionRole, attempt: number): Promise<RunningAgentSession | null>;
+  /**
+   * docs/specs/agent-reattach.md. Ends every running row of a run that names the process as
+   * `failed`, with the time since the row was written. Factoree cancelled that process.
+   */
+  closeRunning(tenantId: string, runId: string, processId: string): Promise<void>;
   listForRun(tenantId: string, runId: string): Promise<AgentSessionRecord[]>;
 }
 
@@ -165,11 +219,16 @@ export interface AgentUsageTotals {
 
 const ROLE_ORDER: AgentSessionRole[] = ["setup", "refiner", "implementer", "validator", "reviewer"];
 
-/** The totals per role and for the whole Run, from the stored rows. */
-export const summarizeAgentSessions = (rows: ReadonlyArray<RecordAgentSessionInput>): AgentUsageTotals => {
+/**
+ * The totals per role and for the whole Run, from the stored rows. A running row has no duration
+ * and no usage yet, so it counts in no total (docs/specs/agent-reattach.md).
+ */
+export const summarizeAgentSessions = (
+  rows: ReadonlyArray<Pick<AgentSessionRecord, "role" | "outcome" | "durationMs" | "usage">>,
+): AgentUsageTotals => {
   const roles: AgentRoleTotals[] = [];
   for (const role of ROLE_ORDER) {
-    const own = rows.filter((row) => row.role === role);
+    const own = rows.filter((row) => row.role === role && row.outcome !== "running");
     if (own.length === 0) continue;
     const totals: AgentRoleTotals = {
       role,
@@ -186,7 +245,7 @@ export const summarizeAgentSessions = (rows: ReadonlyArray<RecordAgentSessionInp
       sessionsWithoutUsage: 0,
     };
     for (const row of own) {
-      totals.modelTimeMs += row.durationMs;
+      totals.modelTimeMs += row.durationMs ?? 0;
       const usage = row.usage;
       if (usage === null) {
         totals.sessionsWithoutUsage += 1;

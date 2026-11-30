@@ -10,12 +10,10 @@ import type { VerifyActivityInput, VerifyActivityOutput } from "~/activities/ver
 import { createEvidencePersistence } from "~/activities/evidence.activities.js";
 import { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type {
-  AgentCancelOutcome,
   AgentResumeInput,
   AgentRunInput,
   AgentRunResult,
   AgentRunner,
-  AgentSessionRef,
 } from "~/domain/runs/agent-runner.js";
 import { hashValidationContract } from "~/domain/validation/validation-contract.js";
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
@@ -105,14 +103,13 @@ class ScriptedValidatorRunner implements AgentRunner {
     };
   }
 
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    void session;
+  resume(input: AgentResumeInput): Promise<AgentRunResult> {
     void input;
     throw new Error("AT-20 never resumes the User Validator session.");
   }
 
-  cancel(): Promise<AgentCancelOutcome> {
-    return Promise.resolve("no-live-session");
+  cancel(): Promise<void> {
+    return Promise.resolve();
   }
 }
 

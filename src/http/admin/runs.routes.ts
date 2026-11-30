@@ -129,7 +129,8 @@ export const runDetailSchema = runListItemSchema.extend({
       model: z.string().nullable(),
       effort: z.string().nullable(),
       outcome: z.string(),
-      durationMs: z.number(),
+      /** docs/specs/agent-reattach.md. Null while the session runs. */
+      durationMs: z.number().nullable(),
       inputTokens: z.number().nullable(),
       outputTokens: z.number().nullable(),
       reasoningTokens: z.number().nullable(),

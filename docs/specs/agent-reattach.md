@@ -1,6 +1,6 @@
 # Agent reattach
 
-Amends SDD §33, §49, §50 and AT-35, `docs/specs/agent-session-usage-and-hangs.md` (the resume fallback), DI-12.3, DI-14.46, DI-14.47 and DI-15.24, and `docs/build/handover.md` H-5, H-6, H-9 and R-10. Closes GitHub issues #12 and #13.
+Amends SDD §33, §49, §50 and AT-35, `docs/specs/agent-session-usage-and-hangs.md` (the resume fallback), DI-12.3, DI-14.46, DI-14.47, DI-15.24 and DI-21.241, and `docs/build/handover.md` H-5, H-6, H-9 and R-10. Closes GitHub issues #12 and #13.
 
 ## What it does
 An agent session keeps its process when the worker that started it crashes or shuts down. The next attempt of the agent activity, on any worker, finds the running process, waits on it and reports its result. A stop, a hang resume and the cancel of an orphan work on any worker, because they read the sandbox and the database, not worker memory. A worker restart during the implementer, the user validator, the reviewer, the refiner or finding triage gives the same run end as no restart, with one agent process. This holds on Kiln, E2B and Sprites, where the process lives in the sandbox.
@@ -20,6 +20,7 @@ An agent session keeps its process when the worker that started it crashes or sh
 - `buildSessionActivities` retries with `maximumAttempts: 3`, `initialInterval: 5 seconds` and `RunConfigurationError` non-retryable. — A failed session is already a result, so a retry covers only a lost worker (SDD §49).
 - The pinned `@temporalio/activity` 1.22.0 exports `cancellationDetails()` with `workerShutdown`, `timedOut` and `cancelRequested`, and a shutdown cancel carries the reason `WORKER_SHUTDOWN`. — The activity can tell a stop from a shutdown without a custom signal.
 - The activity cancels the process only when `cancelRequested` is true. On `workerShutdown`, `timedOut` or `notFound`, it stops waiting, leaves the process, and throws `ApplicationFailure.retryable` of type `AgentReattach`. — Only a stop ends a session. Any other cancel means another attempt takes it over.
+- This replaces the worker-stop path of DI-21.241 (release 0.25.2). The kill of the CLI on a shutdown, the `worker_stopped` row, the refusal of a retry with no `worker_stopped` row before it, the `worker-retry-<attempt>:` keys and the removal of the role's output files before a retry go. The retry policy and the non-retryable wrap of every other error stay. — A retry that removed the files or refused to run would undo the reattach.
 - `shutdownGraceTime` stays at 8 seconds in `src/bin/worker.ts`. — An agent activity lasts up to the run budget, so it takes the reattach path and does not wait to drain.
 - When the last attempt fails, or a stop cancels the activity between attempts, the workflow reads the newest `running` row of that activity and calls `cancelAgentProcess` with its process id. — One lookup covers a timeout and every other failure, and no agent outlives its run.
 - A reattach records one run event of kind `agent_reattached` with the process id and the attempt. — The run page shows why one session spans two attempts.

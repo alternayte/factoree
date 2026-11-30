@@ -7,8 +7,8 @@ import type {
   ProposeRefinementActivityOutput,
 } from "~/activities/refinement.activities.js";
 import { RefinementEngine } from "~/domain/refinement/refinement-engine.js";
-import { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
-import type { AgentResumeInput, AgentRunInput, AgentRunResult, AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import { AgentRunnerRegistry, AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
+import type { AgentResumeInput, AgentRunInput, AgentRunResult } from "~/domain/runs/agent-runner.js";
 import { agentSessionKey, refinerLimitCorrectionSessionKey, refinerProposalName } from "~/domain/runs/agent-session.js";
 import type { AgentExecutionRecord, RecordAgentExecutionInput } from "~/domain/runs/agent-execution.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -17,6 +17,7 @@ import { FakeSandbox } from "../support/fake-sandbox.js";
 import { FakeRunner } from "../support/fake-runner.js";
 import { MemorySecretStore } from "../support/memory-secret-store.js";
 import { MemoryAgentSessionStore } from "../support/memory-agent-session-store.js";
+import { MemoryRunEventStore } from "../support/memory-run-event-store.js";
 
 const PROPOSAL = JSON.stringify({
   criteria: [
@@ -66,9 +67,12 @@ const build = (options: { trees: string[]; proposal: string | null | ((path: str
   const sessions = new MemoryAgentSessionStore();
   const recorded: RecordAgentExecutionInput[] = [];
   const redactor = new Redactor();
+  const logger = createLogger({ level: "error", redactor, sink: () => undefined });
+  const events = new MemoryRunEventStore();
   const activities = createRefinementActivities({
     refinement: new RefinementEngine(),
-    logger: createLogger({ level: "error", redactor, sink: () => undefined }),
+    logger,
+    events: { store: events, redactor, logger },
     agent: {
       sandbox,
       runners: new AgentRunnerRegistry([runner]),
@@ -84,7 +88,7 @@ const build = (options: { trees: string[]; proposal: string | null | ((path: str
       redactor,
     },
   });
-  return { activities, runner, recorded, sandbox, sessions };
+  return { activities, runner, recorded, sandbox, sessions, events };
 };
 
 /** A proposal with `count` stated criteria that quote the ticket. */
@@ -153,8 +157,8 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(output.status).toBe("proposed");
     expect(output.accepted).toHaveLength(3);
     expect(runner.resumes).toHaveLength(1);
-    expect(runner.resumes[0]?.input.prompt).toContain("4 criteria. The limit is 3.");
-    expect(runner.resumes[0]?.input.prompt).toContain("/workspace/refinement/proposal-corrected.json");
+    expect(runner.resumes[0]?.prompt).toContain("4 criteria. The limit is 3.");
+    expect(runner.resumes[0]?.prompt).toContain("/workspace/refinement/proposal-corrected.json");
     expect(runner.runs).toHaveLength(1);
   });
 
@@ -276,7 +280,7 @@ describe("the proposeRefinement activity, limit correction under an outage (docs
     expect(output.status).toBe("proposed");
     expect(output.accepted).toHaveLength(3);
     expect(runner.runs).toHaveLength(1);
-    expect(runner.resumes[0]!.input.prompt).toContain(`/workspace/refinement/${base}-corrected.json`);
+    expect(runner.resumes[0]!.prompt).toContain(`/workspace/refinement/${base}-corrected.json`);
     // A resume is the session of the first, so it writes no row of the correction key.
     const first = agentSessionKey("run-1", "refiner", null, afterHang, retry);
     expect(recorded.map((entry) => entry.idempotencyKey)).toEqual([first]);
@@ -324,8 +328,8 @@ describe("the proposeRefinement activity, limit correction under an outage (docs
 
   it("reports the outage of a correction resume, and starts no fresh session", async () => {
     class UnreachableResumeRunner extends FakeRunner {
-      override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-        return unreachable(await super.resume(session, resumeInput));
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        return unreachable(await super.resume(resumeInput));
       }
     }
     const runner = new UnreachableResumeRunner("claude");
@@ -381,97 +385,107 @@ describe("the proposeRefinement activity, targets and edges (docs/specs/change-s
 });
 
 // GitHub issue 143. A worker restart during a refiner session failed the run as "wrote no proposal".
-describe("the proposeRefinement activity across a worker shutdown (GitHub issue 143)", () => {
-  const killedUsage = {
-    inputTokens: 1_000,
-    outputTokens: 100,
-    reasoningTokens: null,
-    cacheReadTokens: null,
-    cacheWriteTokens: null,
-    costUsd: 0.25,
-    turns: 3,
-    longestTurnMs: 2_000,
-  };
-
+describe("the proposeRefinement activity across a worker shutdown (docs/specs/agent-reattach.md)", () => {
   const failureOf = (running: Promise<unknown>): Promise<unknown> =>
     running.then(
       () => null,
       (failure: unknown) => failure,
     );
 
-  /** The worker shuts down while the session runs. The runner reports the killed CLI as cancelled. */
-  const shutdownDuringSession = async (proposal: string | null | ((path: string) => string | null) = null) => {
-    const built = build({ trees: ["a".repeat(40)], proposal });
-    const release = built.runner.holdRun();
-    built.runner.setResult({ completed: false, cancelled: true, exitCode: 143, usage: killedUsage });
+  /** Runs attempt 1 until `stopAt` holds, then shuts the worker down. Returns the last heartbeat details. */
+  const shutdownAttempt = async (built: ReturnType<typeof build>, stopAt: () => boolean) => {
     const environment = new MockActivityEnvironment();
+    let details: unknown = undefined;
+    environment.on("heartbeat", (value: unknown) => {
+      details = value;
+    });
     const running = environment.run((entry: ProposeRefinementActivityInput) => built.activities.proposeRefinement(entry), input);
-    for (let tries = 0; built.runner.runs.length === 0 && tries < 200; tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    for (let tries = 0; !stopAt() && tries < 400; tries += 1) await new Promise((resolve) => setTimeout(resolve, 5));
     environment.cancel("WORKER_SHUTDOWN", new ActivityCancellationDetails({ workerShutdown: true }));
-    release();
-    return { ...built, error: await failureOf(running) };
+    return { error: await failureOf(running), details };
   };
 
-  it("throws the retryable AgentReattach, returns no unavailable result and keeps the cost of the killed session", async () => {
-    const { error, runner, recorded, sessions } = await shutdownDuringSession();
+  it("leaves the process running and throws the retryable AgentReattach, with the session row running", async () => {
+    const built = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    built.runner.holdRun();
+    const { error, details } = await shutdownAttempt(built, () => built.runner.runs.length > 0);
+
     expect(error).toBeInstanceOf(ApplicationFailure);
     expect((error as ApplicationFailure).type).toBe("AgentReattach");
     expect((error as ApplicationFailure).nonRetryable).toBeFalsy();
-    // The CLI is stopped, so no orphan runs on, and the dead session gets no reminder.
-    expect(runner.cancelled).toHaveLength(1);
-    expect(runner.resumes).toHaveLength(0);
-    expect(recorded).toEqual([]);
-    expect(sessions.rows.map((row) => row.outcome)).toEqual(["worker_stopped"]);
-    expect(sessions.rows[0]?.usage?.costUsd).toBe(0.25);
+    expect(built.sandbox.calls).not.toContain("cancelProcess");
+    expect(built.recorded).toEqual([]);
+    expect(built.sessions.rows.map((row) => [row.outcome, row.processId, row.sandboxId])).toEqual([["running", "process-fake", "sprite-1"]]);
+    expect(details).toMatchObject({ step: "pass", processId: "process-fake", index: 0, done: [] });
   });
 
-  it("runs the retry after a clean stop as a session with its own row", async () => {
-    const { activities, runner, sessions } = await shutdownDuringSession();
-    runner.setResult({ completed: true, cancelled: false, exitCode: 0, usage: null });
-    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
-      (entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry),
+  it("reattaches the next attempt to the same process, starts no second agent and ends the same row", async () => {
+    const built = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    const release = built.runner.holdRun();
+    const { details } = await shutdownAttempt(built, () => built.runner.runs.length > 0);
+    release();
+
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2, heartbeatDetails: details }).run(
+      (entry: ProposeRefinementActivityInput) => built.activities.proposeRefinement(entry),
       input,
     );
-    // The fixture holds no proposal, so the retry reports its own session, not a lost worker.
-    expect(output.status).toBe("unavailable");
-    expect(runner.runs).toHaveLength(2);
-    expect(sessions.rows.map((row) => [row.idempotencyKey.startsWith("worker-stopped:"), row.outcome])).toEqual([
-      [true, "worker_stopped"],
-      [false, "finished"],
+
+    expect(output.status).toBe("proposed");
+    expect(built.runner.runs).toHaveLength(2);
+    expect(built.runner.runs[1]?.attach?.processId).toBe("process-fake");
+    expect(built.sessions.rows.map((row) => [row.idempotencyKey, row.outcome])).toEqual([[agentSessionKey("run-1", "refiner", null, false), "finished"]]);
+    expect(built.events.events.filter((event) => event.kind === "agent_reattached").map((event) => event.detail)).toEqual([
+      { what: "refiner session", processId: "process-fake", activityAttempt: 2 },
     ]);
-    expect(sessions.rows[1]?.idempotencyKey).toBe(`worker-retry-2:${agentSessionKey("run-1", "refiner", null, false)}`);
   });
 
-  it("removes the stopped session's proposal before the retry, so a retry that writes nothing wrote no proposal", async () => {
-    // The stopped session left a complete proposal. It stays until Factoree removes it.
-    let removed = false;
-    const { activities, runner, sandbox } = await shutdownDuringSession(() => (removed ? null : PROPOSAL));
-    const answer = sandbox.onExec!;
-    sandbox.onExec = (command) => {
-      if (command.file === "rm") {
-        removed = command.args.includes("/workspace/refinement/proposal.json");
-        return { exitCode: 0, stdout: "", stderr: "" };
+  it("runs only the steps after the reattached one: an ended pass is not run again", async () => {
+    // The pass wrote no proposal, so the refiner got a reminder, and the worker stopped during it.
+    class ReminderRunner extends FakeRunner {
+      blockResume = true;
+      reminded = false;
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        if (!this.blockResume) {
+          const result = await super.resume(resumeInput);
+          this.reminded = true;
+          return result;
+        }
+        this.resumes.push(resumeInput);
+        await resumeInput.onProcess?.({ processId: "process-reminder", startedAt: Date.now(), marker: "m" });
+        await new Promise<void>((resolve) => resumeInput.signal?.addEventListener("abort", () => resolve(), { once: true }));
+        throw new AgentWaitAbortedError("process-reminder");
       }
-      return answer(command);
-    };
-    runner.setResult({ completed: true, cancelled: false, exitCode: 0, usage: null });
-    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
-      (entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry),
+    }
+    const runner = new ReminderRunner("claude", { session: { sessionId: "ses-1", processId: "process-pass", runner: "claude" } });
+    const built = build({ trees: ["a".repeat(40)], proposal: () => (runner.reminded ? PROPOSAL : null) }, runner);
+    const { details } = await shutdownAttempt(built, () => runner.resumes.length > 0);
+
+    expect(details).toMatchObject({ step: "reminder", index: 1, processId: "process-reminder", cliSessionId: "ses-1" });
+    expect((details as { done: Array<{ step: string }> }).done.map((memo) => memo.step)).toEqual(["pass"]);
+
+    runner.blockResume = false;
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2, heartbeatDetails: details }).run(
+      (entry: ProposeRefinementActivityInput) => built.activities.proposeRefinement(entry),
       input,
     );
-    expect(removed).toBe(true);
-    expect(output.status).toBe("unavailable");
-    expect(output.reason).toBe("The refiner wrote no proposal.");
+
+    expect(output.status).toBe("proposed");
+    // The pass ran once, in attempt 1. Attempt 2 waited on the reminder's process and started none.
+    expect(runner.runs).toHaveLength(1);
+    expect(runner.resumes).toHaveLength(2);
+    expect(runner.resumes[1]?.attach?.processId).toBe("process-reminder");
+    expect(built.sessions.rows.map((row) => [row.outcome, row.processId])).toEqual([["finished", "process-reminder"]]);
   });
 
-  it("fails without a retry when the attempt before left no clean stop", async () => {
-    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
-    const error = await failureOf(
-      new MockActivityEnvironment({ attempt: 2 }).run((entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry), input),
+  it("starts the session when an earlier attempt left no process to reattach to", async () => {
+    // A history of 0.25.2 killed its CLI and left no running row; the retry runs the session again.
+    const built = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
+      (entry: ProposeRefinementActivityInput) => built.activities.proposeRefinement(entry),
+      input,
     );
-    expect(error).toBeInstanceOf(ApplicationFailure);
-    expect((error as ApplicationFailure).nonRetryable).toBe(true);
-    expect((error as ApplicationFailure).message).toBe("The worker was lost during the refiner session, so Factoree could not continue it safely.");
-    expect(runner.runs).toHaveLength(0);
+    expect(output.status).toBe("proposed");
+    expect(built.runner.runs).toHaveLength(1);
+    expect(built.runner.runs[0]?.attach).toBeUndefined();
   });
 });

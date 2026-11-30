@@ -13,7 +13,50 @@ export interface AgentSessionRef {
   runner: string;
 }
 
-export interface AgentRunInput {
+/**
+ * docs/specs/agent-reattach.md. The process of one agent invocation, as an attempt of the activity
+ * records it. Another attempt, on any worker, waits on the process by these facts.
+ */
+export interface AgentProcessHandle {
+  processId: string;
+  /** When the process started, in epoch milliseconds. The duration of the invocation counts from it. */
+  startedAt: number;
+  /** The value of the session marker in the process environment, for the CPU samples. */
+  marker: string;
+}
+
+/**
+ * docs/specs/agent-reattach.md. What the activity of one invocation tells the runner, and hears from
+ * it. The runner keeps no session between two calls: each call carries what it needs.
+ */
+export interface AgentInvocationControl {
+  /**
+   * The process an earlier attempt started. The runner waits on it and starts nothing. A process
+   * the sandbox does not know is started again, with the same id when the provider takes a chosen id.
+   */
+  attach?: AgentProcessHandle;
+  /**
+   * Called once the process id is known: before the start when the provider takes a chosen id,
+   * else right after the start. A throw cancels a started process, and the call rethrows it.
+   */
+  onProcess?: (process: AgentProcessHandle) => Promise<void>;
+  /** Called once, when the output first names the CLI session. */
+  onCliSessionId?: (cliSessionId: string) => void;
+  /**
+   * Aborts the wait. The runner then leaves the process running and throws `AgentWaitAbortedError`,
+   * so another attempt can take the process over.
+   */
+  signal?: AbortSignal;
+  /** True once the activity cancelled the process for a stop. The result then reads as cancelled. */
+  cancelled?: () => boolean;
+  /**
+   * The model calls of this CLI session that an earlier invocation already reported. A resume
+   * shares the set, so each invocation reports only its own calls. The runner adds to it.
+   */
+  counted?: Set<string>;
+}
+
+export interface AgentRunInput extends AgentInvocationControl {
   runId: string;
   tenantId: string;
   role: AgentRole;
@@ -37,7 +80,11 @@ export interface AgentRunInput {
   /** Values placed in the process environment. Project test secrets only. See SDD section 30. */
   environment: Record<string, string>;
   actionPolicy: ActionPolicy;
-  timeoutMs: number;
+  /**
+   * docs/specs/agent-reattach.md. The absolute Run deadline, in epoch milliseconds. The runner
+   * cancels the process at this time, so a retry never gets a second full budget.
+   */
+  deadline: number;
   /**
    * docs/specs/retro-web-research.md. The one MCP server of the session, reached over HTTP with a
    * bearer token, and the CLI's own web tools turned off. Only a retro session has one.
@@ -51,13 +98,22 @@ export interface SessionMcpServer {
   bearerToken: string;
 }
 
-export interface AgentResumeInput {
-  prompt: string;
-  timeoutMs: number;
+/**
+ * docs/specs/agent-reattach.md, amending DI-14.46 and DI-15.24. A resume continues a CLI session by
+ * its id. The CLI keeps its session files in the sandbox, so any worker can resume it: the input
+ * is rebuilt from the activity input, and the runner reads the role settings again.
+ */
+export interface AgentResumeInput extends Omit<AgentRunInput, "mcpServer" | "promptVersion"> {
+  /** The CLI session the resume continues. */
+  cliSessionId: string;
 }
 
-/** What a cancel call actually did. SDD section 50 obligation 1 must not report a silent success. */
-export type AgentCancelOutcome = "cancelled" | "no-live-session";
+/** docs/specs/agent-reattach.md. A cancel names the process, not a session a worker holds. */
+export interface AgentCancelInput {
+  sandbox: Sandbox;
+  ref: SandboxRef;
+  processId: string;
+}
 
 export interface AgentRunResult {
   session: AgentSessionRef;
@@ -80,7 +136,7 @@ export interface AgentRunResult {
    * docs/specs/agent-session-usage-and-hangs.md. `hung` means the session wrote no output for
    * `silenceLimitMs`, and the runner stopped it.
    */
-  outcome: AgentSessionOutcome;
+  outcome: Exclude<AgentSessionOutcome, "running">;
   /**
    * docs/specs/provider-unreachable.md. Set when the session did not finish and its output names a
    * provider connectivity failure, for example `EAI_AGAIN`. The summary keeps the API error text.
@@ -126,14 +182,13 @@ export interface OpenToolCall {
 }
 
 /**
- * The runner holds no live sandbox for the session a caller asks it to resume. A runner keeps
- * its sessions in process memory, so another worker cannot resume one. The caller starts a fresh
- * session instead.
+ * docs/specs/agent-reattach.md. The activity aborted the wait of an invocation: the worker stops,
+ * or Temporal took the attempt away. The process keeps running, and another attempt reattaches.
  */
-export class AgentSessionUnavailableError extends Error {
-  constructor(runner: string, sessionId: string) {
-    super(`${runner} has no live sandbox for session ${sessionId}.`);
-    this.name = "AgentSessionUnavailableError";
+export class AgentWaitAbortedError extends Error {
+  constructor(readonly processId: string) {
+    super(`the wait on agent process ${processId} was aborted, and the process keeps running`);
+    this.name = "AgentWaitAbortedError";
   }
 }
 
@@ -141,14 +196,9 @@ export class AgentSessionUnavailableError extends Error {
 export interface AgentRunner {
   readonly name: string;
   run(input: AgentRunInput): Promise<AgentRunResult>;
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult>;
-  cancel(session: AgentSessionRef): Promise<AgentCancelOutcome>;
-  /**
-   * Disposes every session this runner holds for one Run. A Run has a known end, and the
-   * workflow reaches that end, so no timer and no size cap is needed. The member is optional,
-   * because a runner that holds no per-Run state has nothing to release.
-   */
-  releaseRun?(runId: string): void;
+  resume(input: AgentResumeInput): Promise<AgentRunResult>;
+  /** docs/specs/agent-reattach.md. Cancels the process on any worker, through the sandbox. */
+  cancel(input: AgentCancelInput): Promise<void>;
 }
 
 export class UnknownAgentRunnerError extends Error {

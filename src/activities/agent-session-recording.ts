@@ -74,7 +74,7 @@ export const recordAgentSession = async (
   const first = results[0];
   if (first === undefined) return;
   const usage = combineUsage(results.map((result) => result.usage));
-  const outcome: AgentSessionOutcome = results.some((result) => result.outcome === "hung")
+  const outcome: Exclude<AgentSessionOutcome, "running"> = results.some((result) => result.outcome === "hung")
     ? "hung"
     : (results.at(-1)?.outcome ?? first.outcome);
   // A runner names the session by its process when the CLI never named one, and that is no

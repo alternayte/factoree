@@ -262,7 +262,7 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
             promptVersion: RETRO_PROMPT_VERSION,
             environment: {},
             actionPolicy: buildActionPolicy({ role: "retro" }),
-            timeoutMs,
+            deadline: Date.now() + timeoutMs,
             ...(gatewaySession === null || !useGateway
               ? {}
               : { mcpServer: { name: GATEWAY_SERVER_NAME, url: gatewayUrlOf(gateway.publicUrl), bearerToken: gatewaySession.token } }),

@@ -851,7 +851,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           promptVersion: SETUP_PROMPT_VERSION,
           environment: {},
           actionPolicy: buildActionPolicy({ role: "setup" }),
-          timeoutMs,
+          deadline: Date.now() + timeoutMs,
         });
         const results: Array<Awaited<ReturnType<typeof startSession>>> = [];
         try {

@@ -25,6 +25,8 @@ const session = (outcome: AgentSessionOutcome): AgentSessionRecord => ({
   durationMs: 1_000,
   outcome,
   idempotencyKey: `run:run-1:implementer:1:${outcome}`,
+  processId: null,
+  sandboxId: null,
   createdAt: new Date("2026-11-19T08:00:00.000Z"),
 });
 

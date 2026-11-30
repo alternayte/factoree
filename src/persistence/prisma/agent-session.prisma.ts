@@ -6,6 +6,8 @@ import type {
   AgentSessionStore,
   ProductAgentSessionReader,
   RecordAgentSessionInput,
+  RunningAgentSession,
+  StartAgentSessionInput,
 } from "~/domain/runs/agent-session.js";
 
 /** docs/specs/agent-session-usage-and-hangs.md. The `AgentSession` table. */
@@ -13,10 +15,35 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
   constructor(private readonly prisma: PrismaClient) {}
 
   async record(input: RecordAgentSessionInput): Promise<AgentSessionRecord> {
+    const usage = input.usage;
+    const ended = {
+      cliSessionId: input.cliSessionId,
+      model: input.model,
+      effort: input.effort,
+      inputTokens: usage?.inputTokens ?? null,
+      outputTokens: usage?.outputTokens ?? null,
+      reasoningTokens: usage?.reasoningTokens ?? null,
+      cacheReadTokens: usage?.cacheReadTokens ?? null,
+      cacheWriteTokens: usage?.cacheWriteTokens ?? null,
+      costUsd: usage?.costUsd ?? null,
+      turns: usage?.turns ?? null,
+      durationMs: Math.round(input.durationMs),
+      longestTurnMs: usage?.longestTurnMs ?? null,
+      modelMs: usage?.modelMs ?? null,
+      toolMs: usage?.toolMs ?? null,
+      outcome: input.outcome,
+      ...(input.processId === undefined || input.processId === null ? {} : { processId: input.processId }),
+      ...(input.sandboxId === undefined || input.sandboxId === null ? {} : { sandboxId: input.sandboxId }),
+    };
+    // docs/specs/agent-reattach.md. The running row of the session takes its end. Only a running
+    // row changes, so a retry of an ended session writes nothing new.
+    await this.prisma.agentSession.updateMany({
+      where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey, outcome: "running" },
+      data: ended,
+    });
     // A retried Temporal activity records the same session again with the same key. The unique
     // constraint on (tenant, key) makes the write collide, and the upsert returns the row that
     // already exists rather than creating a second one.
-    const usage = input.usage;
     const row = await this.prisma.agentSession.upsert({
       where: { tenantId_idempotencyKey: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } },
       update: {},
@@ -26,25 +53,60 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
         role: input.role,
         attempt: input.attempt,
         runner: input.runner,
-        cliSessionId: input.cliSessionId,
-        model: input.model,
-        effort: input.effort,
-        inputTokens: usage?.inputTokens ?? null,
-        outputTokens: usage?.outputTokens ?? null,
-        reasoningTokens: usage?.reasoningTokens ?? null,
-        cacheReadTokens: usage?.cacheReadTokens ?? null,
-        cacheWriteTokens: usage?.cacheWriteTokens ?? null,
-        costUsd: usage?.costUsd ?? null,
-        turns: usage?.turns ?? null,
-        durationMs: Math.round(input.durationMs),
-        longestTurnMs: usage?.longestTurnMs ?? null,
-        modelMs: usage?.modelMs ?? null,
-        toolMs: usage?.toolMs ?? null,
-        outcome: input.outcome,
+        ...ended,
         idempotencyKey: input.idempotencyKey,
       },
     });
     return toRecord(row);
+  }
+
+  async start(input: StartAgentSessionInput): Promise<void> {
+    // A later process of the same session names itself on the running row.
+    const updated = await this.prisma.agentSession.updateMany({
+      where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey, outcome: "running" },
+      data: { processId: input.processId, sandboxId: input.sandboxId },
+    });
+    if (updated.count > 0) return;
+    // A row that already ended stays as it is: the upsert then changes nothing.
+    await this.prisma.agentSession.upsert({
+      where: { tenantId_idempotencyKey: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey } },
+      update: {},
+      create: {
+        tenantId: input.tenantId,
+        runId: input.runId,
+        role: input.role,
+        attempt: input.attempt,
+        runner: input.runner,
+        durationMs: null,
+        outcome: "running",
+        processId: input.processId,
+        sandboxId: input.sandboxId,
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+  }
+
+  async findRunning(tenantId: string, idempotencyKey: string): Promise<RunningAgentSession | null> {
+    const row = await this.prisma.agentSession.findFirst({ where: { tenantId, idempotencyKey, outcome: "running", processId: { not: null } } });
+    return row === null ? null : runningOf(row);
+  }
+
+  async newestRunning(tenantId: string, runId: string, role: AgentSessionRole, attempt: number): Promise<RunningAgentSession | null> {
+    const row = await this.prisma.agentSession.findFirst({
+      where: { tenantId, runId, role, attempt, outcome: "running", processId: { not: null } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    return row === null ? null : runningOf(row);
+  }
+
+  async closeRunning(tenantId: string, runId: string, processId: string): Promise<void> {
+    const rows = await this.prisma.agentSession.findMany({ where: { tenantId, runId, processId, outcome: "running" }, select: { id: true, createdAt: true } });
+    for (const row of rows) {
+      await this.prisma.agentSession.updateMany({
+        where: { id: row.id, outcome: "running" },
+        data: { outcome: "failed", durationMs: Math.max(0, Date.now() - row.createdAt.getTime()) },
+      });
+    }
   }
 
   async listForRun(tenantId: string, runId: string): Promise<AgentSessionRecord[]> {
@@ -84,14 +146,23 @@ interface Row {
   cacheWriteTokens: number | null;
   costUsd: number | null;
   turns: number | null;
-  durationMs: number;
+  durationMs: number | null;
   longestTurnMs: number | null;
   modelMs: number | null;
   toolMs: number | null;
   outcome: string;
   idempotencyKey: string;
+  processId: string | null;
+  sandboxId: string | null;
   createdAt: Date;
 }
+
+const runningOf = (row: Row): RunningAgentSession => ({
+  idempotencyKey: row.idempotencyKey,
+  processId: row.processId ?? "",
+  sandboxId: row.sandboxId,
+  createdAt: row.createdAt,
+});
 
 // This store is the only writer of the table, and it writes only the declared roles and
 // outcomes. The casts below assume that rather than check it at run time.
@@ -136,6 +207,8 @@ const toRecord = (row: Row): AgentSessionRecord => {
     durationMs: row.durationMs,
     outcome: row.outcome as AgentSessionOutcome,
     idempotencyKey: row.idempotencyKey,
+    processId: row.processId,
+    sandboxId: row.sandboxId,
     createdAt: row.createdAt,
   };
 };

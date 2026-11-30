@@ -4,7 +4,7 @@ import type { PrReviewFinding, TriagedFinding } from "~/domain/pull-requests/pr-
 import { activities, buildSessionActivities, cancelActivities, pullRequestReplyActivities } from "../activities.js";
 import { notify } from "../failures.js";
 import type { Run } from "../run.js";
-import { failHung, failProviderUnreachable, hangOf, providerUnreachableOf, runSession, spriteOf } from "../sessions.js";
+import { failHung, failProviderUnreachable, hangOf, providerUnreachableOf, runSession, sandboxRefOf, spriteOf } from "../sessions.js";
 import { oneOffSpriteInput, prepareOneOffSprite } from "./one-off-sprite.js";
 
 /** The review app findings a triage reads (a failed PR reviewer check in a history from before the review apps). */
@@ -74,9 +74,12 @@ export const triageReviewerFindings = async (
           findings: check.findings,
           repositoryInstructions: sprite.repositoryInstructions,
           timeoutMs: run.remainingMs(),
+          // docs/specs/agent-reattach.md. Every attempt of the activity waits until the Run deadline.
+          deadline: run.deadline,
           ...(afterHang ? { afterHang: true } : {}),
           ...(unreachableRetry > 0 ? { unreachableRetry } : {}),
         }),
+        { role: "reviewer", attempt: 0, ref: sandboxRefOf(sprite) },
       ),
     );
   } catch (error) {

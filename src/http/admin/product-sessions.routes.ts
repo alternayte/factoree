@@ -23,7 +23,8 @@ export const productAgentSessionSchema = z.object({
   model: z.string().nullable(),
   effort: z.string().nullable(),
   outcome: z.enum(AGENT_SESSION_OUTCOMES),
-  durationMs: z.number(),
+  /** docs/specs/agent-reattach.md. Null while the session runs. */
+  durationMs: z.number().nullable(),
   createdAt: z.string(),
 });
 

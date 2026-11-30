@@ -1,5 +1,6 @@
 import { ActivityCancellationType, proxyActivities } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
+import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
@@ -72,9 +73,9 @@ const SESSION_MARGIN_MS = 5 * 60_000;
  * once: a failed attempt is a result, never a retry. The workflow waits for the cancelled
  * activity, so its evidence still reaches the AgentExecution row.
  *
- * GitHub issue 143, DI-21.241. The one exception is a worker shutdown: the activity then throws the
- * retryable `AgentReattach`, and Temporal runs the session again on another worker. Every other
- * error the activity throws is not retryable, and a retry that follows no clean stop fails at once.
+ * docs/specs/agent-reattach.md, superseding the worker-stop path of DI-21.241. The one exception is
+ * a worker that stops or is lost: the activity then leaves its process running, and the next
+ * attempt, on any worker, reattaches to it. Every other error the activity throws is not retryable.
  */
 export const buildSessionActivities = (budgetMs: number) =>
   proxyActivities<Activities>({
@@ -127,3 +128,11 @@ export const bringCurrentActivities = proxyActivities<Activities>({ startToClose
 
 /** The cancel of a live session and the release of a sprite run after the budget, so they get their own timeout. */
 export const cancelActivities = proxyActivities<Activities>({ startToCloseTimeout: "1 minute", retry: retry(3, "1 second") });
+
+/**
+ * docs/specs/agent-reattach.md. The implementer cancel of release 0.26.0 and earlier. Only the replay
+ * of a history from before the `agent-reattach` patch schedules it; no worker registers it any more.
+ */
+export const legacyCancelActivities = proxyActivities<{
+  cancelImplementer(input: { runnerName: string; session: AgentSessionRef }): Promise<void>;
+}>({ startToCloseTimeout: "1 minute", retry: retry(3, "1 second") });

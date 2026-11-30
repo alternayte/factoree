@@ -9928,6 +9928,67 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "agent_reattached"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "what": {
+                                              "type": "string"
+                                            },
+                                            "processId": {
+                                              "type": "string"
+                                            },
+                                            "activityAttempt": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "what",
+                                            "processId",
+                                            "activityAttempt"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "review_report_trimmed"
                                           ]
                                         },
@@ -10263,7 +10324,10 @@
                             "type": "string"
                           },
                           "durationMs": {
-                            "type": "number"
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "inputTokens": {
                             "type": [
@@ -11716,6 +11780,67 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "agent_reattached"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "what": {
+                                    "type": "string"
+                                  },
+                                  "processId": {
+                                    "type": "string"
+                                  },
+                                  "activityAttempt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "what",
+                                  "processId",
+                                  "activityAttempt"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "review_report_trimmed"
                                 ]
                               },
@@ -12271,11 +12396,15 @@
                           "hung",
                           "failed",
                           "unreachable",
-                          "worker_stopped"
+                          "worker_stopped",
+                          "running"
                         ]
                       },
                       "durationMs": {
-                        "type": "number"
+                        "type": [
+                          "number",
+                          "null"
+                        ]
                       },
                       "createdAt": {
                         "type": "string"
@@ -13892,6 +14021,67 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "agent_reattached"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "what": {
+                                    "type": "string"
+                                  },
+                                  "processId": {
+                                    "type": "string"
+                                  },
+                                  "activityAttempt": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "what",
+                                  "processId",
+                                  "activityAttempt"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "review_report_trimmed"
                                 ]
                               },
@@ -15171,6 +15361,67 @@
                                             "required": [
                                               "what",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "agent_reattached"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "what": {
+                                                "type": "string"
+                                              },
+                                              "processId": {
+                                                "type": "string"
+                                              },
+                                              "activityAttempt": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "what",
+                                              "processId",
+                                              "activityAttempt"
                                             ]
                                           },
                                           "createdAt": {

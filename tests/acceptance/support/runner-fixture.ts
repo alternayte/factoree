@@ -134,7 +134,7 @@ export const driveFixtureToVerification = async (
         // The honest stub writes the prompt into this file. The liar stub ignores the value.
         environment: { ...implementerInput.environment, FACTOREE_STUB_TARGET: "target.txt" },
         actionPolicy: buildActionPolicy(),
-        timeoutMs: 30_000,
+        deadline: Date.now() + 30_000,
       });
 
       const verification = await runVerification({

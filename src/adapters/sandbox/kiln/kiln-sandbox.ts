@@ -14,7 +14,7 @@ import type {
   ServiceRef,
   WarmSnapshots,
 } from "~/domain/runs/sandbox.js";
-import { normalizeNetworkPolicy, SandboxError, type EgressRecord } from "~/domain/runs/sandbox.js";
+import { normalizeNetworkPolicy, ProcessNotFoundError, SandboxError, type EgressRecord } from "~/domain/runs/sandbox.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { DEFAULT_KILN_SANDBOX_SIZE, DEFAULT_SANDBOX_DISK_MB, type KilnSandboxSize, type SandboxSize } from "~/domain/settings/install-settings.js";
 import type { KilnClient, KilnTemplateRequest } from "./kiln-client.js";
@@ -93,6 +93,10 @@ export class KilnSandbox implements Sandbox {
     bindsCredentials: true,
     // docs/specs/preview-host-and-e2b-egress.md. The sandbox image holds the preview proxy.
     runsPreviewProxy: true,
+    // docs/specs/agent-reattach.md. A process lives in the Kiln guest, so another worker reads it.
+    // Kiln names the process itself until alternayte/kiln#34 lands.
+    processesOutliveWorker: true,
+    choosesProcessIds: false,
   };
   readonly image: string;
   readonly warmSnapshots: WarmSnapshots;
@@ -311,7 +315,14 @@ export class KilnSandbox implements Sandbox {
       exitCode: null,
     };
     for (;;) {
-      const page = await this.options.client.readProcess(ref.id, process.id, output.stdoutOffset, output.stderrOffset);
+      let page;
+      try {
+        page = await this.options.client.readProcess(ref.id, process.id, output.stdoutOffset, output.stderrOffset);
+      } catch (error) {
+        // docs/specs/agent-reattach.md. A process Kiln does not know never started, or has gone.
+        if (isKilnNotFound(error)) throw new ProcessNotFoundError(process.id, this.name, { cause: error });
+        throw error;
+      }
       if (strict && (page.stdout_lost > 0 || page.stderr_lost > 0)) {
         throw new SandboxError(
           `the command wrote more than Kiln keeps, and ${page.stdout_lost + page.stderr_lost} bytes were lost`,
