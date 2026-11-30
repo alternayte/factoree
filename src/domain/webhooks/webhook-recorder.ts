@@ -5,7 +5,7 @@ import type { WebhookHealthStore, WebhookSourceName } from "./webhook-health.js"
 const WRITE_INTERVAL_MS = 60_000;
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.261. The webhook route writes the time of the last accepted
+ * docs/specs/webhook-recovery.md, DI-21.253. The webhook route writes the time of the last accepted
  * delivery per source, and the time of the last 401, each at most once a minute. A write of one
  * kind is never held back after a write of the other kind, so the secret mismatch state is always
  * the order of the two last facts. A failed write costs only the fact: the delivery goes on.

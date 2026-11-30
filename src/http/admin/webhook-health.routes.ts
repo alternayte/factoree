@@ -48,7 +48,7 @@ export const webhookHealthSchema = z.object({
     lastAcceptedAt: z.string().nullable(),
     lastUnauthorizedAt: z.string().nullable(),
     secretMismatch: z.boolean(),
-    /** DI-21.264. True when no Linear delivery arrived for 24 hours. */
+    /** DI-21.256. True when no Linear delivery arrived for 24 hours. */
     silent: z.boolean(),
   }),
 });

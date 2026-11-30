@@ -17,7 +17,7 @@ export interface GitHubRedeliveryPassDependencies {
   /** Null when the install settings hold no GitHub App. */
   deliveries: () => Promise<AppWebhookDeliveries | null>;
   logger: Logger;
-  /** DI-21.265. Counts one redelivery request by event and result. */
+  /** DI-21.257. Counts one redelivery request by event and result. */
   counted: (event: string, result: "sent" | "refused") => void;
   now?: () => Date;
 }
@@ -35,7 +35,7 @@ export interface GitHubRedeliveryPassResult {
 }
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.261 to DI-21.263. One redelivery pass. It reads the App
+ * docs/specs/webhook-recovery.md, DI-21.253 to DI-21.255. One redelivery pass. It reads the App
  * webhook deliveries newest first, 100 a page, until it reaches the mark of the last pass, a
  * delivery older than 3 days, or 20 pages. It groups the attempts by GUID and redelivers each GUID
  * that `decideRedelivery` names. A redelivery enters the normal route with the same GUID, so a
@@ -62,7 +62,7 @@ export const runGitHubRedeliveryPass = async (dependencies: GitHubRedeliveryPass
     return result;
   }
   const facts = await dependencies.store.source("github");
-  // DI-21.261. The same secret gives the same 401. The mark stays, so the first pass after the fix
+  // DI-21.253. The same secret gives the same 401. The mark stays, so the first pass after the fix
   // reads the deliveries of the mismatch.
   if (secretMismatch(facts)) {
     result.skipped = "secret_mismatch";
@@ -79,7 +79,7 @@ export const runGitHubRedeliveryPass = async (dependencies: GitHubRedeliveryPass
     result.pages += 1;
     let reached = false;
     for (const delivery of page.deliveries) {
-      // DI-21.262. An attempt at the mark itself is read again: two deliveries of one second must
+      // DI-21.254. An attempt at the mark itself is read again: two deliveries of one second must
       // not fall between two passes. A GUID read twice is decided again, and the row keeps it once.
       if (delivery.deliveredAt.getTime() < horizon || (mark !== null && delivery.deliveredAt.getTime() < mark.getTime())) {
         reached = true;

@@ -76,7 +76,7 @@ export interface GitHubWebhookDependencies {
    * from its DRAFT_PUBLISHED run target. True when it recorded one.
    */
   recordDraftPullRequest?: (tenantId: string, repositoryFullName: string, number: number) => Promise<boolean>;
-  /** docs/specs/webhook-recovery.md, DI-21.261. The last accepted delivery and the last 401. */
+  /** docs/specs/webhook-recovery.md, DI-21.253. The last accepted delivery and the last 401. */
   webhookHealth?: Pick<WebhookDeliveryRecorder, "accepted" | "unauthorized">;
 }
 

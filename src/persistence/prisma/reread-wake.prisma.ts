@@ -1,7 +1,7 @@
 import type { FactoreePrismaClient } from "./client.js";
 import type { RereadWakeStore } from "~/domain/pull-requests/reread-wake.js";
 
-/** docs/specs/webhook-recovery.md, DI-21.267. The open pull requests whose PR workflow got no wake-up yet. */
+/** docs/specs/webhook-recovery.md, DI-21.259. The open pull requests whose PR workflow got no wake-up yet. */
 export class PrismaRereadWakeStore implements RereadWakeStore {
   constructor(private readonly prisma: FactoreePrismaClient) {}
 

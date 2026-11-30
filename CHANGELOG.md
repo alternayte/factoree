@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-11-30
+
+### Added
+
+- The worker serves `/healthz`, `/readyz` and `/metrics` on `FACTOREE_WORKER_PORT` (default 3001), on no Service or ingress. The chart gives the worker startup, liveness and readiness probes, an optional PodMonitor, and the compose file gives the worker and the API a healthcheck. `factoree_active_runs` reads the run table at scrape time, so a restart or a second worker no longer skews it. The quickstart lists the two scrape targets and three starter alerts (GitHub issue 129, docs/specs/worker-health-and-metrics.md, DI-21.247 to DI-21.251).
+- Missed GitHub webhooks are recovered. A Temporal Schedule `github-redelivery` asks GitHub every 15 minutes for failed deliveries and has GitHub send each one again, up to 3 times and within 3 days. Each open PR workflow also reads its pull request from GitHub every 6 hours, and a PR workflow from an earlier release gets one wake-up that starts this. Install settings show Webhook health per source, including a webhook secret mismatch, and Linear warns after 24 hours with no delivery (GitHub issue 130, docs/specs/webhook-recovery.md, DI-21.252 to DI-21.259).
+
+### Changed
+
+- `checks/migrations.sh` refuses an unreleased migration that drops, renames or sets NOT NULL on a column, drops a table or a type, renames an enum value, or adds a NOT NULL column with no default, unless a `-- contract:` marker proves that the release it names no longer reads the object. A column leaves the Prisma schema through `@ignore` first (GitHub issue 55, docs/specs/migration-expand-contract.md, DI-21.243 to DI-21.246).
+
 ## [0.25.2] - 2026-11-30
 
 ### Fixed

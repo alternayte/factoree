@@ -16,7 +16,7 @@ export interface WebhookSourceFacts {
   deliveriesNotReadAt: Date | null;
 }
 
-/** One failed GUID and the redeliveries Factoree sent of it (DI-21.262). */
+/** One failed GUID and the redeliveries Factoree sent of it (DI-21.254). */
 export interface WebhookRedeliveryRecord {
   guid: string;
   event: string;
@@ -47,7 +47,7 @@ export interface WebhookHealthStore {
 }
 
 /**
- * DI-21.261. A source is in the secret mismatch state when its last 401 is newer than its last
+ * DI-21.253. A source is in the secret mismatch state when its last 401 is newer than its last
  * accepted delivery. The same secret gives the same 401, so a redelivery would fail too.
  */
 export const secretMismatch = (facts: Pick<WebhookSourceFacts, "lastAcceptedAt" | "lastUnauthorizedAt">): boolean =>
@@ -59,11 +59,11 @@ export const REDELIVERY_WINDOW_MS = 3 * 24 * 60 * 60_000;
 export const MAX_DELIVERY_PAGES = 20;
 /** Factoree sends at most this many redeliveries of one GUID. */
 export const MAX_REDELIVERIES = 3;
-/** DI-21.263. Webhook health lists the failures of this window. */
+/** DI-21.255. Webhook health lists the failures of this window. */
 export const FAILURE_WINDOW_MS = 24 * 60 * 60_000;
-/** DI-21.264. The fallback of the Linear part: no Linear delivery for this long warns. */
+/** DI-21.256. The fallback of the Linear part: no Linear delivery for this long warns. */
 export const LINEAR_SILENCE_MS = 24 * 60 * 60_000;
-/** DI-21.262. A row whose newest fact is older than this is deleted by a pass. */
+/** DI-21.254. A row whose newest fact is older than this is deleted by a pass. */
 export const REDELIVERY_RETENTION_MS = 7 * 24 * 60 * 60_000;
 
 /** One entry of `GET /app/hook/deliveries`: one attempt of one delivery. */
@@ -96,7 +96,7 @@ export type RedeliveryDecision =
   | { kind: "skip"; reason: "too_old" | "attempt_limit" | "awaiting_result" };
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.262. Decides one GUID from the attempts of it that a pass
+ * docs/specs/webhook-recovery.md, DI-21.254. Decides one GUID from the attempts of it that a pass
  * read and the row of an earlier pass. A GUID is redelivered when no attempt read has a 2xx status,
  * it is less than 3 days old, Factoree sent fewer than 3 redeliveries of it, and the result of the
  * last redelivery Factoree sent has arrived: no attempt read is older than that redelivery.

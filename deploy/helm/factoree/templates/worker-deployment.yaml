@@ -38,7 +38,7 @@ spec:
             {{- include "factoree.env" . | nindent 12 }}
             - name: FACTOREE_WORKER_PORT
               value: {{ .Values.worker.metrics.port | quote }}
-          # DI-21.250. The boot (workflow bundle, replay check, warm snapshot template check, retro
+          # DI-21.247. The boot (workflow bundle, replay check, warm snapshot template check, retro
           # reconcile) runs before the worker polls. The startup probe gives it 5 minutes, and the
           # liveness probe starts after it.
           startupProbe:

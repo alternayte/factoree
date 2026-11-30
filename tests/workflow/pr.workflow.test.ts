@@ -415,7 +415,7 @@ describe("pullRequestWorkflow", () => {
 });
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.266. An open pull request with no event for 6 hours is read
+ * docs/specs/webhook-recovery.md, DI-21.258. An open pull request with no event for 6 hours is read
  * from GitHub. A lost merge ends the workflow as merged, with the deploy window from `merged_at`, and a
  * late real close after it closes nothing twice.
  */
@@ -513,7 +513,7 @@ describe("pullRequestWorkflow re-read", () => {
 });
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.267. A PR workflow that 0.25.0 started waits with no timer.
+ * docs/specs/webhook-recovery.md, DI-21.259. A PR workflow that 0.25.0 started waits with no timer.
  * The worker of this release replays it, the one wake-up passes the patch, and the re-read comes
  * 6 hours later. A second wake-up changes nothing.
  */

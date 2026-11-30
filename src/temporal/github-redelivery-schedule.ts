@@ -2,7 +2,7 @@ import { ScheduleNotFoundError, ScheduleOverlapPolicy, WorkflowNotFoundError, ty
 import { githubRedeliveryWorkflow } from "~/workflows/github-redelivery.workflow.js";
 import { rereadWakeSignal } from "~/workflows/pr.workflow.js";
 
-/** DI-21.267. Sends the one `rereadWake` signal of a PR workflow. "gone" when the workflow does not run. */
+/** DI-21.259. Sends the one `rereadWake` signal of a PR workflow. "gone" when the workflow does not run. */
 export const createRereadWakeSender =
   (client: Client) =>
   async (workflowId: string): Promise<"woken" | "gone"> => {

@@ -83,7 +83,7 @@ const github = (attempts: AppHookDelivery[], size = 100) => {
 const pass = (store: MemoryStore, api: AppWebhookDeliveries | null, counted: string[] = []) =>
   runGitHubRedeliveryPass({ store, deliveries: () => Promise.resolve(api), logger, counted: (event, result) => counted.push(`${event}:${result}`), now: () => NOW });
 
-/** docs/specs/webhook-recovery.md, DI-21.262. */
+/** docs/specs/webhook-recovery.md, DI-21.254. */
 describe("the GitHub redelivery pass", () => {
   it("redelivers each GUID with no 2xx attempt once, newest attempt, and counts it", async () => {
     const store = new MemoryStore();
@@ -151,7 +151,7 @@ describe("the GitHub redelivery pass", () => {
   });
 });
 
-/** DI-21.267. Each open PR workflow gets one wake-up, and a failed signal is sent again by the next pass. */
+/** DI-21.259. Each open PR workflow gets one wake-up, and a failed signal is sent again by the next pass. */
 describe("the wake-up of open PR workflows", () => {
   it("marks a woken or ended workflow once, and keeps a failed one for the next pass", async () => {
     const unwoken = new Map([

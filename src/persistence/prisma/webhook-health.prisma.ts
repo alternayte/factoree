@@ -28,7 +28,7 @@ const toRecord = (row: RedeliveryRow): WebhookRedeliveryRecord => ({
   lastAttemptAt: row.lastAttemptAt,
 });
 
-/** docs/specs/webhook-recovery.md, DI-21.261 and DI-21.262. */
+/** docs/specs/webhook-recovery.md, DI-21.253 and DI-21.254. */
 export class PrismaWebhookHealthStore implements WebhookHealthStore {
   constructor(private readonly prisma: FactoreePrismaClient) {}
 

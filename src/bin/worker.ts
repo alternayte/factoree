@@ -739,7 +739,7 @@ const worker = await Worker.create({
 
 // docs/specs/worker-health-and-metrics.md. The process that records the run metrics serves them,
 // with /healthz and /readyz, on its own port. It listens before the boot checks, so the startup
-// probe sees 503 rather than a refused connection while the worker is not yet polling (DI-21.250).
+// probe sees 503 rather than a refused connection while the worker is not yet polling (DI-21.247).
 setActiveRunsSource(
   () => runs.activeRunCounts(),
   (error) => logger.warn("factoree_active_runs could not read the run table", { step: "health", error: String(error) }),

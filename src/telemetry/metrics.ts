@@ -75,7 +75,7 @@ export const metrics = {
     buckets: [30, 60, 300, 900, 1800, 3600, 5400],
     registers: [registry],
   }),
-  // docs/specs/worker-health-and-metrics.md, DI-21.251. The gauge reads the run table at each scrape,
+  // docs/specs/worker-health-and-metrics.md, DI-21.248. The gauge reads the run table at each scrape,
   // so it survives a restart and a second replica. Only the worker sets a source. The API has none,
   // and its scrape holds no sample of this gauge.
   activeRuns: new Gauge({
@@ -180,7 +180,7 @@ export const metrics = {
     buckets: [0.1, 1, 5, 30, 120, 600],
     registers: [registry],
   }),
-  // docs/specs/webhook-recovery.md, DI-21.265. The result is GitHub's answer to the request: sent or refused.
+  // docs/specs/webhook-recovery.md, DI-21.257. The result is GitHub's answer to the request: sent or refused.
   webhookRedeliveries: new Counter({
     name: "factoree_webhook_redeliveries_total",
     help: "GitHub App webhook redeliveries that the worker requested, by event and result",

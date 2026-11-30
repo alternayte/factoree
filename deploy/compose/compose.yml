@@ -4,7 +4,7 @@
 #   docker compose up -d
 # PostgreSQL holds the Factoree database and the two Temporal databases. Temporal runs on it.
 # The migrate service applies the Factoree migrations once, before the API and the worker start.
-# Pin a release with FACTOREE_IMAGE, for example ghcr.io/alternayte/factoree:0.25.2.
+# Pin a release with FACTOREE_IMAGE, for example ghcr.io/alternayte/factoree:0.26.0.
 name: factoree
 
 x-factoree-env: &factoree-env
@@ -125,7 +125,7 @@ services:
     environment: *factoree-env
     # docs/specs/worker-health-and-metrics.md. /healthz on FACTOREE_WORKER_PORT (default 3001). The
     # port is not published: /metrics has no auth. A Prometheus on this compose network scrapes
-    # worker:3001. The 5-minute start period covers the boot checks before the worker polls (DI-21.250).
+    # worker:3001. The 5-minute start period covers the boot checks before the worker polls (DI-21.247).
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 20s
