@@ -1,6 +1,7 @@
 import { ApplicationFailure, CancelledFailure, Context, type Info } from "@temporalio/activity";
 import type { Logger } from "~/telemetry/logger.js";
 import type { AgentRunResult } from "~/domain/runs/agent-runner.js";
+import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { combineUsage, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "~/domain/runs/run-configuration-error.js";
@@ -61,6 +62,21 @@ export const throwIfWorkerShutdown = (invocations: readonly AgentRunResult[]): v
 export const retryScopedKey = (key: string): string => {
   const attempt = currentContext()?.info.attempt ?? 1;
   return attempt > 1 ? `worker-retry-${String(attempt)}:${key}` : key;
+};
+
+/**
+ * GitHub issue 143, DI-21.241. On a retry after a clean stop, removes the output files of the role
+ * that the stopped session may have written, before the retry session starts. A file of a stopped
+ * session is an agent claim of no session that finished, so the retry must never read it as its
+ * own. A first attempt removes nothing. A failed removal throws, so a stale file never decides.
+ */
+export const removeStoppedSessionOutputs = async (sandbox: Sandbox, ref: SandboxRef, paths: readonly string[]): Promise<void> => {
+  const attempt = currentContext()?.info.attempt ?? 1;
+  if (attempt <= 1 || paths.length === 0) return;
+  const removed = await sandbox.exec(ref, { file: "rm", args: ["-rf", "--", ...paths], cwd: "/" });
+  if (removed.exitCode !== 0) {
+    throw new Error(`Factoree could not remove the output of the stopped session before its retry: ${removed.stderr.trim()}`);
+  }
 };
 
 /** The key of the row that marks one attempt as stopped by a clean worker shutdown. */

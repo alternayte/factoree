@@ -40,7 +40,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { readSandboxPeak, reportSandboxFault, SandboxFaultError, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
@@ -676,6 +676,12 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // A hung session can leave a partial plan, and the fresh session must never read it.
       const planBase = validatorPlanName(afterHang, unreachableRetry);
       const planPath = `${validationDirectory}/${planBase}.json`;
+      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's plans.
+      await removeStoppedSessionOutputs(uv.sandbox, ref, [
+        planPath,
+        `${validationDirectory}/${planBase}-corrected.json`,
+        `${validationDirectory}/${selectorRecheckDirectoryName(afterHang, unreachableRetry)}`,
+      ]);
       const validatorInput = buildUserValidatorInput({
         goal: input.goal,
         validationContract: storedContract.document,

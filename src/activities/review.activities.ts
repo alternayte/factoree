@@ -21,7 +21,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
@@ -522,6 +522,8 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       const afterHang = input.afterHang === true || unreachableRetry > 0;
       await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
       const reportPath = `${reviewDirectory}/${reviewerReportName(input.attempt, afterHang, unreachableRetry)}`;
+      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's report.
+      await removeStoppedSessionOutputs(dependencies.sandbox, ref, [reportPath]);
       const reviewerInput = buildReviewerInput({
         goal: input.goal,
         validationContract: storedContract.document,
@@ -831,6 +833,8 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
     const unreachableRetry = input.unreachableRetry ?? 0;
     const afterHang = input.afterHang === true || unreachableRetry > 0;
     const reportPath = `${triageDirectory}/${triageReportName(afterHang, unreachableRetry)}`;
+    // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's report.
+    await removeStoppedSessionOutputs(dependencies.sandbox, ref, [reportPath]);
     // docs/specs/run-diagnostics.md. Triage has no attempt, so its events use 0.
     await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
     const prompt = renderTriagePrompt({

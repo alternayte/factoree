@@ -12,7 +12,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
-import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
@@ -244,7 +244,11 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     const resultPath = input.egress === undefined || input.egress === null ? null : implementerResultPath(input.workspacePath, input.attempt, unreachableRetry);
     if (resultPath !== null) {
       await dependencies.sandbox.exec(sandboxRef, { file: "mkdir", args: ["-p", `${input.workspacePath}/implementer`], cwd: "/" });
+      // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's result file.
+      await removeStoppedSessionOutputs(dependencies.sandbox, sandboxRef, [resultPath]);
     }
+    // DI-21.241. The worktree edits of a stopped implementer stay, as after a hang (DI-14.46): the
+    // retry session continues from them, and verification checks whatever the patch becomes.
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
     const implementerInput = buildImplementerInput({
       goal: input.goal,

@@ -67,7 +67,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
-import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
+import { removeStoppedSessionOutputs, retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 
 export interface RefineActivityInput {
   runId: string;
@@ -400,6 +400,8 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     // A hung session can leave a partial proposal, and the fresh session must never read it.
     const proposalBase = refinerProposalName(afterHang, unreachableRetry);
     const proposalPath = `${directory}/${proposalBase}.json`;
+    // GitHub issue 143, DI-21.241. A retry after a worker stop never reads the stopped session's proposal.
+    await removeStoppedSessionOutputs(agent.sandbox, ref, [proposalPath, `${directory}/${proposalBase}-corrected.json`]);
     const fingerprint = { sandbox: agent.sandbox, redactor: agent.redactor };
     // docs/specs/change-sets.md. The refiner must not change any target of a change set.
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;

@@ -400,8 +400,8 @@ describe("the proposeRefinement activity across a worker shutdown (GitHub issue 
     );
 
   /** The worker shuts down while the session runs. The runner reports the killed CLI as cancelled. */
-  const shutdownDuringSession = async () => {
-    const built = build({ trees: ["a".repeat(40)], proposal: null });
+  const shutdownDuringSession = async (proposal: string | null | ((path: string) => string | null) = null) => {
+    const built = build({ trees: ["a".repeat(40)], proposal });
     const release = built.runner.holdRun();
     built.runner.setResult({ completed: false, cancelled: true, exitCode: 143, usage: killedUsage });
     const environment = new MockActivityEnvironment();
@@ -440,6 +440,28 @@ describe("the proposeRefinement activity across a worker shutdown (GitHub issue 
       [false, "finished"],
     ]);
     expect(sessions.rows[1]?.idempotencyKey).toBe(`worker-retry-2:${agentSessionKey("run-1", "refiner", null, false)}`);
+  });
+
+  it("removes the stopped session's proposal before the retry, so a retry that writes nothing wrote no proposal", async () => {
+    // The stopped session left a complete proposal. It stays until Factoree removes it.
+    let removed = false;
+    const { activities, runner, sandbox } = await shutdownDuringSession(() => (removed ? null : PROPOSAL));
+    const answer = sandbox.onExec!;
+    sandbox.onExec = (command) => {
+      if (command.file === "rm") {
+        removed = command.args.includes("/workspace/refinement/proposal.json");
+        return { exitCode: 0, stdout: "", stderr: "" };
+      }
+      return answer(command);
+    };
+    runner.setResult({ completed: true, cancelled: false, exitCode: 0, usage: null });
+    const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment({ attempt: 2 }).run(
+      (entry: ProposeRefinementActivityInput) => activities.proposeRefinement(entry),
+      input,
+    );
+    expect(removed).toBe(true);
+    expect(output.status).toBe("unavailable");
+    expect(output.reason).toBe("The refiner wrote no proposal.");
   });
 
   it("fails without a retry when the attempt before left no clean stop", async () => {
