@@ -11,7 +11,10 @@ jobs:
     env:
       FACTOREE_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
     steps:
+      # The workflow replay tests read an earlier release's workflow source from its git tag.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
