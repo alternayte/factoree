@@ -62,6 +62,8 @@ export const pullRequestStateQuery = defineQuery<PullRequestWorkflowState>("pull
  * it back. Each other PR workflow of the set that waits reads the set again.
  */
 export const changeSetReleasedSignal = defineSignal("changeSetReleased");
+/** DI-21.267. Wakes a wait with no timer from before `pr-reread`, so the loop arms its re-read. It carries nothing. */
+export const rereadWakeSignal = defineSignal("rereadWake");
 
 export interface PullRequestWorkflowInput {
   tenantId: string;
@@ -158,16 +160,14 @@ const NO_COMMENT_AMENDMENTS_PATCH = "no-comment-amendments";
 /** docs/specs/pr-body-for-humans.md, DI-21.220. A history from before it writes no body after a deployment of the head. */
 const PREVIEW_LINK_PATCH = "pr-preview-link";
 
+/** docs/specs/webhook-recovery.md, DI-21.266. A history from before it re-reads nothing, and closes an ended record again. */
+const PR_REREAD_PATCH = "pr-reread";
+const REREAD_WAIT = "6 hours";
 /** DI-21.158. A waiting PR workflow reads the set again this often, in case a release signal was lost. */
 const SET_WAIT = "5 minutes";
-
-
 /** DI-21.115. GitHub computes the merge state after a push. The workflow reads it this often at most. */
 const MERGEABILITY_READS = 4;
 const MERGEABILITY_WAIT = "30 seconds";
-
-
-
 
 /**
  * docs/specs/pr-review-merge-and-deploy.md, DI-21.101. One workflow per published pull request, keyed
@@ -198,6 +198,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   setHandler(changeSetReleasedSignal, () => {
     setReleased = true;
   });
+  let woken = false;
+  setHandler(rereadWakeSignal, () => void (woken = true));
   const closeQueued = (): boolean => queue.some((queued) => queued.kind === "closed");
   // DI-21.209. The settle of the current head, and the human decisions held until its plan.
   let attention: ReviewSettle | null = input.attention ?? null;
@@ -660,6 +662,17 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
   };
 
+  /** DI-21.266. Queues the close, merge or new head that a GitHub read found. A failure costs only this re-read. */
+  const reread = async (): Promise<void> => {
+    try {
+      queue.push(...(await followUpActivities.rereadPullRequest({ tenantId: input.tenantId, pullRequestId: input.pullRequestId })).events);
+    } catch (error) {
+      if (isCancellation(error)) throw error;
+      log.warn("the pull request re-read failed", { error: String(error) });
+    }
+    view.pending = queue.length;
+  };
+
   // DI-21.121. A merged pull request takes deploys until this time, in milliseconds since the epoch.
   let mergedAt: number | null = input.mergedAt ?? null;
 
@@ -672,7 +685,16 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   for (;;) {
     if (mergedAt === null) {
       if (attention === null) {
-        await condition(() => queue.length > 0);
+        // DI-21.266. A lost merge, close or new head reaches the workflow after 6 hours at most. DI-21.267: a
+        // wake with no event loops once more, and the patch then arms the re-read.
+        if (!patched(PR_REREAD_PATCH)) {
+          await condition(() => queue.length > 0 || woken);
+          woken = false;
+          if (queue.length === 0) continue;
+        } else if (!(await condition(() => queue.length > 0, REREAD_WAIT))) {
+          await reread();
+          continue;
+        }
       } else {
         // DI-21.209. A settle exists only after the patch, so its timer is a command of new histories only.
         const quiet = attention.lastAt + SETTLE_QUIET_MS - Date.now();
@@ -700,6 +722,9 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     view.headSha = taken.headSha;
     if (!taken.isNew) {
       log.info("the pull request already took this delivery", { delivery_id: event.deliveryId, kind: event.kind });
+    } else if (event.kind === "closed" && taken.state !== "open" && patched(PR_REREAD_PATCH)) {
+      // DI-21.266. A late close after a re-read closed the record: no second close, no new deploy window.
+      log.info("the pull request already ended, so the close starts nothing", { delivery_id: event.deliveryId });
     } else if (taken.state === "merged" && event.kind !== "closed" && patched(DEPLOYS_PATCH)) {
       // Slice 5. A merged pull request takes only deploys. A workflow that a deploy started again
       // after its end takes the merge time from the record.
@@ -711,13 +736,15 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         pullRequestId: input.pullRequestId,
         merged: event.merged,
         mergeCommitSha: event.mergeCommitSha,
+        ...(event.mergedAt === undefined ? {} : { closedAt: event.mergedAt }),
       });
       // DI-21.155. A provider that merged or closed moves the status of each consumer of its set.
       if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
       // Slice 5, DI-21.121. A merge keeps the workflow open for the deploys of the merge commit. The
       // events that arrived with it stay in the queue and are taken as events of a merged pull request.
       if (view.state === "merged" && patched(DEPLOYS_PATCH)) {
-        mergedAt = Date.now();
+        // DI-21.266. A merge that a re-read found starts the window at GitHub's `merged_at`.
+        mergedAt = event.mergedAt === undefined ? Date.now() : Date.parse(event.mergedAt);
       } else {
         // The events that arrived with the close are recorded too, so none is lost.
         while (queue.length > 0) {

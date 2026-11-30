@@ -23031,6 +23031,199 @@
           }
         }
       }
+    },
+    "/admin/install/webhook-health": {
+      "get": {
+        "operationId": "getWebhookHealth",
+        "tags": [
+          "install"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "github": {
+                      "type": "object",
+                      "properties": {
+                        "lastAcceptedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastUnauthorizedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "secretMismatch": {
+                          "type": "boolean"
+                        },
+                        "lastPassAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "deliveriesNotReadAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "failed": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "guid": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "failedAt": {
+                                "type": "string"
+                              },
+                              "lastStatus": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "guid",
+                              "event",
+                              "action",
+                              "failedAt",
+                              "lastStatus",
+                              "attempts"
+                            ]
+                          }
+                        },
+                        "redeliveries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "guid": {
+                                "type": "string"
+                              },
+                              "event": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "attempts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "lastAttemptAt": {
+                                "type": "string"
+                              },
+                              "result": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "guid",
+                              "event",
+                              "action",
+                              "attempts",
+                              "lastAttemptAt",
+                              "result"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "lastAcceptedAt",
+                        "lastUnauthorizedAt",
+                        "secretMismatch",
+                        "lastPassAt",
+                        "deliveriesNotReadAt",
+                        "failed",
+                        "redeliveries"
+                      ]
+                    },
+                    "linear": {
+                      "type": "object",
+                      "properties": {
+                        "lastAcceptedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastUnauthorizedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "secretMismatch": {
+                          "type": "boolean"
+                        },
+                        "silent": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "lastAcceptedAt",
+                        "lastUnauthorizedAt",
+                        "secretMismatch",
+                        "silent"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "github",
+                    "linear"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

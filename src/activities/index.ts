@@ -58,6 +58,7 @@ import { createBuildAheadActivities } from "./build-ahead.activities.js";
 import { createSetupActivities } from "./setup.activities.js";
 import { createRetroActivities, type RetroActivities, type RetroActivityDependencies } from "./retro.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
+import { createWebhookRedeliveryActivities, type WebhookRedeliveryActivityDependencies } from "./webhook-redelivery.activities.js";
 import { createAppChangeActivities } from "./app-change.activities.js";
 import type { AppChangeIssuePort, AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
 import type { RepositorySetupMarks, RepositorySetupStore } from "~/domain/setup/repository-setup.js";
@@ -91,6 +92,8 @@ const NO_RETRO_ACTIVITIES: RetroActivities = {
 };
 
 export interface ActivityDependencies {
+  /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
+  webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
   retro?: RetroActivityDependencies | undefined;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
@@ -654,6 +657,9 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     redactText: (text: string) => dependencies.redactor.redactText(text),
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
+  ...(dependencies.webhookRedelivery === undefined
+    ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }
+    : createWebhookRedeliveryActivities(dependencies.webhookRedelivery)),
   /** docs/specs/drain-mode.md. A PR workflow waits before it starts a run while drain mode is on. */
   async isDrainModeOn(): Promise<boolean> {
     return (await dependencies.drainModeOn?.()) ?? false;

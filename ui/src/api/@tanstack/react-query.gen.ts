@@ -45,6 +45,7 @@ import {
   getSetupState,
   getSetupStatus,
   getSignalResult,
+  getWebhookHealth,
   getWebResult,
   listApiKeys,
   listContextSources,
@@ -191,6 +192,8 @@ import type {
   GetSignalResultData,
   GetSignalResultError,
   GetSignalResultResponse,
+  GetWebhookHealthData,
+  GetWebhookHealthResponse,
   GetWebResultData,
   GetWebResultError,
   GetWebResultResponse,
@@ -2107,3 +2110,25 @@ export const setDrainModeMutation = (
   };
   return mutationOptions;
 };
+
+export const getWebhookHealthQueryKey = (options?: Options<GetWebhookHealthData>) =>
+  createQueryKey("getWebhookHealth", options);
+
+export const getWebhookHealthOptions = (options?: Options<GetWebhookHealthData>) =>
+  queryOptions<
+    GetWebhookHealthResponse,
+    DefaultError,
+    GetWebhookHealthResponse,
+    ReturnType<typeof getWebhookHealthQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getWebhookHealth({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getWebhookHealthQueryKey(options),
+  });

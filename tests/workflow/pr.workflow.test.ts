@@ -1,13 +1,17 @@
 /* eslint-disable @typescript-eslint/require-await -- test activity doubles intentionally return immediately */
 import { randomUUID } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { defaultPayloadConverter } from "@temporalio/common";
 import { WorkflowNotFoundError } from "@temporalio/client";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { HELD_LINE } from "~/domain/runs/drain-mode.js";
-import { Worker } from "@temporalio/worker";
+import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
-import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
+import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow, rereadWakeSignal } from "~/workflows/pr.workflow.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
 import { waitFor } from "./support/harness.js";
@@ -407,6 +411,183 @@ describe("pullRequestWorkflow", () => {
     expect(planAt).toBeGreaterThanOrEqual(30);
     expect(planAt).toBeLessThanOrEqual(32);
     expect(planned).toEqual([[mention]]);
+  });
+});
+
+/**
+ * docs/specs/webhook-recovery.md, DI-21.266. An open pull request with no event for 6 hours is read
+ * from GitHub. A lost merge ends the workflow as merged, with the deploy window from `merged_at`, and a
+ * late real close after it closes nothing twice.
+ */
+describe("pullRequestWorkflow re-read", () => {
+  // The time-skipping clock runs ahead of the real one, so the re-read takes its time from the server.
+  const start = async (rereadEvents: (calls: number, serverNow: number) => PullRequestEvent[]) => {
+    const taskQueue = `pr-${randomUUID()}`;
+    const taken: string[] = [];
+    const closes: { merged: boolean; closedAt?: string }[] = [];
+    let state: PullRequestState = "open";
+    let rereads = 0;
+    const worker = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("../../src/workflows/pr.workflow.ts", import.meta.url).pathname,
+      activities: {
+        takePullRequestEvent: async (input: { event: PullRequestEvent }) => {
+          const isNew = !taken.includes(input.event.deliveryId);
+          if (isNew) taken.push(input.event.deliveryId);
+          return { isNew, state, headSha: "head-1", mergedAt: null };
+        },
+        closePullRequestOfRecord: async (input: { merged: boolean; closedAt?: string }) => {
+          closes.push(input);
+          state = input.merged ? "merged" : "closed";
+          return state;
+        },
+        steerAutoMerge: async () => ({ state: "off" }),
+        readPullRequestMergeability: async () => ({ mergeability: "clean" }),
+        rereadPullRequest: async () => {
+          rereads += 1;
+          return { events: rereadEvents(rereads, Context.current().info.currentAttemptScheduledTimestampMs) };
+        },
+      },
+    });
+    const edited: PullRequestEvent = { kind: "edited", deliveryId: "github:edit-1", headSha: "head-1", baseBranch: "main", baseChanged: false, mergeable: true, mergeableState: "clean" };
+    return { worker, taskQueue, taken, closes, edited, rereads: () => rereads };
+  };
+
+  it("ends as merged when the re-read finds a merge 4 days old, and closes the record at merged_at", async () => {
+    let mergedAt = "";
+    // The first re-read finds no change, so it queues nothing. The second finds a merge 4 days old.
+    const { worker, taskQueue, closes, edited, rereads } = await start((calls, serverNow) => {
+      if (calls === 1) return [];
+      mergedAt = new Date(serverNow - 4 * 24 * 60 * 60_000).toISOString();
+      return [{ kind: "closed", deliveryId: "reread:pr-9:closed", merged: true, mergeCommitSha: "merge-9", headSha: "head-1", mergedAt }];
+    });
+    let result: unknown = null;
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-9" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [edited],
+      });
+      await waitFor(async () => (await handle.query(pullRequestStateQuery)).taken === 1, "the edit");
+      await environment.sleep("6 hours");
+      await waitFor(() => rereads() === 1, "the first re-read");
+      await environment.sleep("6 hours");
+      await waitFor(async () => (await handle.query(pullRequestStateQuery)).state === "merged", "the merge the second re-read found");
+      // DI-21.121. The 14-day deploy window started at merged_at, 4 days before the re-read.
+      await environment.sleep("9 days");
+      expect((await handle.describe()).status.name).toBe("RUNNING");
+      await environment.sleep("1 day");
+      await waitFor(async () => (await handle.describe()).status.name === "COMPLETED", "the end of the deploy window");
+      result = await handle.result();
+    });
+    expect(result).toBe("merged");
+    expect(closes).toEqual([{ tenantId: "tenant-1", pullRequestId: "pr-9", merged: true, mergeCommitSha: "merge-9", closedAt: mergedAt }]);
+  });
+
+  it("closes nothing twice when the real close arrives after the re-read", async () => {
+    const { worker, taskQueue, closes, taken, edited } = await start((_, serverNow) => [
+      { kind: "closed", deliveryId: "reread:pr-10:closed", merged: true, mergeCommitSha: "merge-10", headSha: "head-1", mergedAt: new Date(serverNow).toISOString() },
+    ]);
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-10" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [edited],
+      });
+      await waitFor(() => taken.length === 1, "the edit");
+      await environment.sleep("6 hours");
+      await waitFor(async () => (await handle.query(pullRequestStateQuery)).state === "merged", "the merge the re-read found");
+      await handle.signal(pullRequestEventSignal, { ...merge, deliveryId: "github:close-10" });
+      await waitFor(() => taken.includes("github:close-10"), "the late close");
+      // The deploy window of the first close still runs.
+      expect((await handle.describe()).status.name).toBe("RUNNING");
+      await handle.terminate("test done");
+    });
+    expect(closes).toHaveLength(1);
+  });
+});
+
+/**
+ * docs/specs/webhook-recovery.md, DI-21.267. A PR workflow that 0.25.0 started waits with no timer.
+ * The worker of this release replays it, the one wake-up passes the patch, and the re-read comes
+ * 6 hours later. A second wake-up changes nothing.
+ */
+describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
+  /** The bundle of `pr.workflow.ts` at the tag v0.25.0, with its relative imports at today's modules. */
+  const bundleOf025 = async (): Promise<string> => {
+    const repository = new URL("../../", import.meta.url).pathname;
+    const source = execFileSync("git", ["show", "v0.25.0:src/workflows/pr.workflow.ts"], { cwd: repository, encoding: "utf8" })
+      .replaceAll('from "./', `from "${repository}src/workflows/`)
+      .replaceAll('from "../', `from "${repository}src/`);
+    const file = join(realpathSync(mkdtempSync(join(tmpdir(), "pr-0-25-0-"))), "pr.workflow.ts");
+    writeFileSync(file, source);
+    // The file sits outside the repository, so the packages resolve from its node_modules.
+    const modules = `${repository}node_modules`;
+    return (
+      await bundleWorkflowCode({
+        workflowsPath: file,
+        webpackConfigHook: (config) => ({ ...config, resolve: { ...config.resolve, modules: [modules, ...(config.resolve?.modules ?? ["node_modules"])] } }),
+      })
+    ).code;
+  };
+
+  it("arms the re-read of an old waiting workflow after one wake-up", async () => {
+    const taskQueue = `pr-${randomUUID()}`;
+    const taken: string[] = [];
+    let rereads = 0;
+    const activities = {
+      takePullRequestEvent: async (input: { event: PullRequestEvent }) => {
+        taken.push(input.event.deliveryId);
+        return { isNew: true, state: "open", headSha: "head-1", mergedAt: null };
+      },
+      steerAutoMerge: async () => ({ state: "off" }),
+      readPullRequestMergeability: async () => ({ mergeability: "clean" }),
+      rereadPullRequest: async () => {
+        rereads += 1;
+        return { events: [] };
+      },
+    };
+    const edited: PullRequestEvent = { kind: "edited", deliveryId: "github:edit-old", headSha: "head-1", baseBranch: "main", baseChanged: false, mergeable: true, mergeableState: "clean" };
+    const workflowId = `pr:tenant-1:acme/api#${randomUUID()}`;
+
+    // No sticky cache, so the next workflow task goes to the worker of this release.
+    const old = await Worker.create({ connection: environment.nativeConnection, taskQueue, workflowBundle: { code: await bundleOf025() }, activities, maxCachedWorkflows: 0 });
+    await old.runUntil(async () => {
+      await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-old" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [edited],
+      });
+      await waitFor(() => taken.length === 1, "the edit on 0.25.0");
+    });
+    const handle = environment.client.workflow.getHandle(workflowId);
+    const hasTimer = async (): Promise<boolean> => (await handle.fetchHistory()).events?.some((event) => event.timerStartedEventAttributes) === true;
+    expect(await hasTimer()).toBe(false);
+
+    const current = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("../../src/workflows/pr.workflow.ts", import.meta.url).pathname,
+      activities,
+    });
+    await current.runUntil(async () => {
+      await handle.signal(rereadWakeSignal);
+      await handle.signal(rereadWakeSignal);
+      await waitFor(hasTimer, "the re-read timer");
+      expect(rereads).toBe(0);
+      await environment.sleep("6 hours");
+      await waitFor(() => rereads === 1, "the re-read");
+      expect(taken).toEqual(["github:edit-old"]);
+      expect((await handle.describe()).status.name).toBe("RUNNING");
+      await handle.terminate("test done");
+    });
   });
 });
 

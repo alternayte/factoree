@@ -1243,6 +1243,9 @@ model PullRequest {
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?             @map("change_set_status_key")
   workflowId                  String              @map("workflow_id")
+  // docs/specs/webhook-recovery.md, DI-21.267. When the redelivery pass sent the one wake-up that
+  // arms the re-read of a PR workflow from before `pr-reread`. Null until then.
+  rereadWokenAt               DateTime?           @map("reread_woken_at")
   createdAt                   DateTime            @default(now()) @map("created_at")
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   events                      PullRequestEvent[]
@@ -1646,4 +1649,42 @@ model StoredArtifact {
   @@index([runId])
   @@index([tenantId, kind, createdAt])
   @@map("stored_artifact")
+}
+
+// docs/specs/webhook-recovery.md, DI-21.261. One row per webhook source, `github` or `linear`. The
+// webhook route writes the last accepted delivery and the last 401, each at most once a minute.
+// The GitHub redelivery pass keeps its mark and the time of the last pass that stopped at the page
+// limit on the `github` row.
+model WebhookSource {
+  source              String    @id
+  lastAcceptedAt      DateTime? @map("last_accepted_at")
+  lastUnauthorizedAt  DateTime? @map("last_unauthorized_at")
+  // The newest `delivered_at` the last redelivery pass read.
+  redeliveryMark      DateTime? @map("redelivery_mark")
+  lastPassAt          DateTime? @map("last_pass_at")
+  deliveriesNotReadAt DateTime? @map("deliveries_not_read_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@map("webhook_source")
+}
+
+// docs/specs/webhook-recovery.md, DI-21.262. One failed GitHub App webhook delivery, by its GUID,
+// and the redeliveries Factoree sent of it.
+model WebhookRedelivery {
+  guid          String    @id
+  event         String
+  action        String?
+  // The `delivered_at` of the oldest failed attempt of the GUID that a pass read.
+  failedAt      DateTime  @map("failed_at")
+  attempts      Int       @default(0)
+  // The status code and the time of the newest attempt of the GUID that a pass read.
+  lastStatus    Int       @map("last_status")
+  lastStatusAt  DateTime  @map("last_status_at")
+  lastAttemptAt DateTime? @map("last_attempt_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@index([failedAt])
+  @@index([lastAttemptAt])
+  @@map("webhook_redelivery")
 }

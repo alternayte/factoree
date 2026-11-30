@@ -196,6 +196,10 @@ describe("AT-33 tenant isolation", () => {
     // docs/specs/model-picker.md. The public models.dev catalog, one copy for the install. It
     // holds no tenant data.
     "model_catalog",
+    // docs/specs/webhook-recovery.md. One GitHub App and one Linear app serve the install: their
+    // webhook health and the App webhook redeliveries hold no tenant.
+    "webhook_redelivery",
+    "webhook_source",
   ];
 
   it("gives every other table a tenant column", async () => {
