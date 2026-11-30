@@ -105,6 +105,13 @@ services:
     environment: *factoree-env
     ports:
       - "${FACTOREE_HOST_PORT:-3000}:3000"
+    # docs/specs/worker-health-and-metrics.md. The image has no curl, so Node fetches /healthz.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
     restart: unless-stopped
 
   worker:
@@ -116,6 +123,15 @@ services:
       temporal:
         condition: service_healthy
     environment: *factoree-env
+    # docs/specs/worker-health-and-metrics.md. /healthz on FACTOREE_WORKER_PORT (default 3001). The
+    # port is not published: /metrics has no auth. A Prometheus on this compose network scrapes
+    # worker:3001. The 5-minute start period covers the boot checks before the worker polls (DI-21.250).
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 5m
     restart: unless-stopped
 
 volumes:

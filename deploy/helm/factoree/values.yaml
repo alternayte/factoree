@@ -60,6 +60,16 @@ worker:
   resources: {}
   #  requests: { cpu: 500m, memory: 1Gi }
   #  limits: { memory: 2Gi }
+  # docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics on
+  # this container port. /metrics has no auth, so no Service or ingress names the port.
+  metrics:
+    port: 3001
+    # A Prometheus operator PodMonitor that scrapes the worker port. It needs the
+    # monitoring.coreos.com CRDs.
+    podMonitor:
+      enabled: false
+      # Labels that the Prometheus podMonitorSelector matches, for example { release: prometheus }.
+      labels: {}
 
 migrate:
   # The Job runs as a pre-install and pre-upgrade hook, before the new pods start.

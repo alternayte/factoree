@@ -181,10 +181,11 @@ image:
         --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         -t factoree:dev .
 
-# Lint and render the Helm chart.
+# Lint and render the Helm chart, without and with the worker PodMonitor.
 chart:
     helm lint deploy/helm/factoree
     helm template factoree deploy/helm/factoree >/dev/null
+    helm template factoree deploy/helm/factoree --set worker.metrics.podMonitor.enabled=true >/dev/null
 
 # Run the live acceptance scenario against local infrastructure.
 live-local:

@@ -17,7 +17,8 @@ import { GitHubSkillProposals } from "~/adapters/github/github-skill-proposals.j
 import { Worker } from "@temporalio/worker";
 import { loadEnv } from "~/config/env.js";
 import { createLogger } from "~/telemetry/logger.js";
-import { metrics } from "~/telemetry/metrics.js";
+import { metrics, registry, setActiveRunsSource } from "~/telemetry/metrics.js";
+import { createWorkerHealth } from "~/telemetry/worker-health.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { createPrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
@@ -576,8 +577,10 @@ const validationContracts = new PrismaValidationContractStore(prisma, logger);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
 // request records and the change sets they form.
 const pullRequestRecords = new PrismaPullRequestStore(prisma);
+// docs/specs/worker-health-and-metrics.md. The health check calls Temporal through this connection.
+const workerConnection = await createWorkerConnection(env);
 const worker = await Worker.create({
-  connection: await createWorkerConnection(env),
+  connection: workerConnection,
   namespace: env.FACTOREE_TEMPORAL_NAMESPACE,
   taskQueue: env.FACTOREE_TEMPORAL_TASK_QUEUE,
   // A second workflow, `syncInstallationWorkflow`, joined `agentRunWorkflow` on this taskQueue.
@@ -718,6 +721,22 @@ const worker = await Worker.create({
       }),
   }),
 });
+
+// docs/specs/worker-health-and-metrics.md. The process that records the run metrics serves them,
+// with /healthz and /readyz, on its own port. It listens before the boot checks, so the startup
+// probe sees 503 rather than a refused connection while the worker is not yet polling (DI-21.250).
+setActiveRunsSource(
+  () => runs.activeRunCounts(),
+  (error) => logger.warn("factoree_active_runs could not read the run table", { step: "health", error: String(error) }),
+);
+const health = createWorkerHealth({
+  workerState: () => worker.getState(),
+  checkTemporal: (deadline) => workerConnection.withDeadline(deadline, () => workerConnection.workflowService.getSystemInfo({})),
+  checkDatabase: () => prisma.$queryRaw`SELECT 1`,
+  registry,
+  logger,
+});
+await health.start(env.FACTOREE_WORKER_PORT);
 
 // SDD section 51. The reaper deletes each sandbox after its retention window ends.
 const REAP_INTERVAL_MS = 15 * 60_000;
@@ -897,6 +916,7 @@ logger.info("worker started", {
 try {
   await worker.run();
 } finally {
+  await health.stop();
   clearInterval(reapTimer);
   clearInterval(retroRetentionTimer);
   clearInterval(blockerTimer);
