@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
+import type { ActiveRunCount } from "~/telemetry/metrics.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { DeliveredContextEntry } from "~/domain/context/context-delivery.js";
 import type {
@@ -580,6 +581,28 @@ export class PrismaRunRepository implements RunRepository {
 
   async countByProduct(tenantId: string, productId: string): Promise<number> {
     return this.prisma.run.count({ where: { tenantId, productId } });
+  }
+
+  /**
+   * docs/specs/worker-health-and-metrics.md, DI-21.251. The runs not in a terminal state, per tenant
+   * and product, for `factoree_active_runs`. Every product has a row, so a product whose last run
+   * ended reads 0 rather than no sample.
+   */
+  async activeRunCounts(): Promise<ActiveRunCount[]> {
+    const [products, groups] = await Promise.all([
+      this.prisma.product.findMany({ select: { id: true, tenantId: true } }),
+      this.prisma.run.groupBy({
+        by: ["tenantId", "productId"],
+        where: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+        _count: { _all: true },
+      }),
+    ]);
+    const counts = new Map(groups.map((group) => [`${group.tenantId}/${group.productId}`, group._count._all]));
+    return products.map((product) => ({
+      tenantId: product.tenantId,
+      productId: product.id,
+      count: counts.get(`${product.tenantId}/${product.id}`) ?? 0,
+    }));
   }
 
   async listExpiredSandboxes(now: Date, limit: number): Promise<ExpiredSandboxRun[]> {

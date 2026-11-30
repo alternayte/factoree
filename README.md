@@ -46,6 +46,7 @@ The environment holds only infrastructure. Factoree keeps every other setting in
 | `FACTOREE_TEMPORAL_API_KEY` | The API key of a Temporal Cloud namespace. Leave it empty for a self-hosted Temporal. |
 | `FACTOREE_PUBLIC_URL` | The external base URL of the API. |
 | `FACTOREE_PORT` | The port of the API. The default is `3000`. |
+| `FACTOREE_WORKER_PORT` | The port of the worker `/healthz`, `/readyz` and `/metrics`. The default is `3001`. It has no auth, so publish it to no public network. |
 | `FACTOREE_LOG_LEVEL` | `debug`, `info`, `warn` or `error`. |
 
 ## Quickstart

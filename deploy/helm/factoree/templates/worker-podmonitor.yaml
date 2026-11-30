@@ -1,0 +1,22 @@
+{{- if .Values.worker.metrics.podMonitor.enabled }}
+# docs/specs/worker-health-and-metrics.md. The worker holds the run metrics, so Prometheus scrapes
+# each worker pod. The API /metrics needs the admin bearer and is not part of this monitor.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "factoree.fullname" . }}-worker
+  labels:
+    {{- include "factoree.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+    {{- with .Values.worker.metrics.podMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "factoree.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: worker
+  podMetricsEndpoints:
+    - port: metrics
+      path: /metrics
+{{- end }}

@@ -29,8 +29,37 @@ spec:
           image: {{ include "factoree.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args: ["worker"]
+          # docs/specs/worker-health-and-metrics.md. /healthz, /readyz and /metrics. No Service and no
+          # ingress name this port: /metrics has no auth.
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.worker.metrics.port }}
           env:
             {{- include "factoree.env" . | nindent 12 }}
+            - name: FACTOREE_WORKER_PORT
+              value: {{ .Values.worker.metrics.port | quote }}
+          # DI-21.250. The boot (workflow bundle, replay check, warm snapshot template check, retro
+          # reconcile) runs before the worker polls. The startup probe gives it 5 minutes, and the
+          # liveness probe starts after it.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: metrics
+            periodSeconds: 10
+            failureThreshold: 3
+          # A worker that cannot reach Temporal for 60 seconds fails /healthz and restarts.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: metrics
+            periodSeconds: 20
+            failureThreshold: 3
           securityContext:
             {{- include "factoree.containerSecurityContext" . | nindent 12 }}
           volumeMounts:

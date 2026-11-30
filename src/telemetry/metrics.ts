@@ -3,6 +3,19 @@ import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from "prom
 export const registry = new Registry();
 collectDefaultMetrics({ register: registry });
 
+export interface ActiveRunCount {
+  tenantId: string;
+  productId: string;
+  count: number;
+}
+
+let activeRunsSource: { read: () => Promise<ActiveRunCount[]>; onError: (error: unknown) => void } | undefined;
+
+/** docs/specs/worker-health-and-metrics.md. The worker names the store `factoree_active_runs` reads. */
+export const setActiveRunsSource = (read: () => Promise<ActiveRunCount[]>, onError: (error: unknown) => void): void => {
+  activeRunsSource = { read, onError };
+};
+
 // Every metric now carries a Product id, because the Project entity no longer exists.
 const labelNames = ["tenant_id", "product_id"] as const;
 
@@ -62,11 +75,30 @@ export const metrics = {
     buckets: [30, 60, 300, 900, 1800, 3600, 5400],
     registers: [registry],
   }),
+  // docs/specs/worker-health-and-metrics.md, DI-21.251. The gauge reads the run table at each scrape,
+  // so it survives a restart and a second replica. Only the worker sets a source. The API has none,
+  // and its scrape holds no sample of this gauge.
   activeRuns: new Gauge({
     name: "factoree_active_runs",
     help: "Runs that are not in a terminal state",
     labelNames,
     registers: [registry],
+    async collect() {
+      if (activeRunsSource === undefined) return;
+      const { read, onError } = activeRunsSource;
+      let rows: ActiveRunCount[];
+      try {
+        rows = await read();
+      } catch (error) {
+        // A stale count is a wrong number, so the gauge has no sample. The scrape keeps every other metric.
+        this.reset();
+        onError(error);
+        return;
+      }
+      // One synchronous replace after the read, so two scrapes at once never see a half-set gauge.
+      this.reset();
+      for (const row of rows) this.set({ tenant_id: row.tenantId, product_id: row.productId }, row.count);
+    },
   }),
   implementationDuration: new Histogram({
     name: "factoree_implementation_duration_seconds",

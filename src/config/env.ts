@@ -28,6 +28,8 @@ const schema = z
       .url()
       .transform((value) => value.replace(/\/+$/, "")),
     FACTOREE_PORT: z.coerce.number().int().positive().default(3000),
+    // docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics here.
+    FACTOREE_WORKER_PORT: z.coerce.number().int().positive().default(3001),
     // docs/specs/run-visibility.md. The Temporal UI inside the stack, for example
     // http://temporal-ui:8080. Unset means /temporal answers 404.
     FACTOREE_TEMPORAL_UI_URL: z.string().url().optional(),
