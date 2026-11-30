@@ -21,7 +21,7 @@ A human can ask Factoree to publish the last patch of a failed run as a draft pu
 - Factoree posts a proof pack that marks each unmet assertion as not proven, and links the draft — the proof pack is the delivery record.
 - DRAFT_PUBLISHED is a new terminal status. It keeps `failureReason` and `failureMessage`, and it is not a success — the checks still failed.
 - A reply after DRAFT_PUBLISHED starts nothing. Factoree answers "Comment on the pull request (<url>) or put a further change in a new issue." — the pull request has its own review loop, as after READY_FOR_HUMAN.
-- After publication the draft behaves as any Factoree pull request does today. When `docs/specs/pr-review-merge-and-deploy.md` is built, its PR workflow treats the draft as any run pull request and never merges it — that spec is not built yet.
+- After publication the draft is a run pull request. Factoree records it at L2 and starts its PR workflow (`docs/specs/pr-review-merge-and-deploy.md`), which treats it as any run pull request and never merges it. A draft opened before 0.25.2 is recorded by its first pull request event (GitHub issue 144, DI-21.242).
 - The Linear issue stays in its started state — the work is not done.
 
 ## Out

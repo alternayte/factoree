@@ -1,9 +1,17 @@
-import { ApplicationFailure, proxyActivities } from "@temporalio/workflow";
+import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
+import { ApplicationFailure, ParentClosePolicy, patched, proxyActivities, startChild } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { PublishDraftActivityOutput } from "~/activities/publishing.activities.js";
 // The workflow bundler resolves a relative path only. Both modules import nothing at run time.
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../domain/runs/run-configuration-error.js";
 import { withCauseText } from "../domain/runs/failure-cause.js";
+import { pullRequestWorkflow } from "./pr.workflow.js";
+
+/**
+ * GitHub issue 144, DI-21.242. A draft records its pull request and starts its PR workflow. A history
+ * from before this patch did neither.
+ */
+const DRAFT_PR_WORKFLOW_PATCH = "draft-pr-workflow";
 
 const activities = proxyActivities<Activities>({
   startToCloseTimeout: "2 minutes",
@@ -110,6 +118,35 @@ export const draftRunWorkflow = async (input: DraftRunWorkflowInput): Promise<Dr
     commitSha: publication.commitSha,
     pullRequestUrl: publication.pullRequestUrl,
   });
+  // GitHub issue 144, DI-21.242. A draft is a run pull request: it has a record and a PR workflow, so
+  // a mention, a review app finding or a failed check on it reaches Factoree. L2 keeps auto-merge off.
+  if (patched(DRAFT_PR_WORKFLOW_PATCH)) {
+    await notify(async () => {
+      const recorded = await activities.recordPullRequest({
+        tenantId: input.tenantId,
+        runId: input.runId,
+        repositoryId: plan.repositoryId,
+        number: publication.pullRequestNumber,
+        url: publication.pullRequestUrl,
+        headBranch: publication.branch,
+        headSha: publication.commitSha,
+        baseBranch: plan.baseBranch,
+        autonomyLevel: "L2",
+        baseSha: plan.baseSha,
+      });
+      try {
+        await startChild(pullRequestWorkflow, {
+          workflowId: recorded.workflowId,
+          args: [{ tenantId: input.tenantId, pullRequestId: recorded.pullRequestId }],
+          parentClosePolicy: ParentClosePolicy.ABANDON,
+        });
+      } catch (error) {
+        // A webhook event already started it with signal-with-start.
+        if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+      }
+    });
+  }
+
   // The pull request exists, so the status says so before any Linear post. The issue state stays.
   await activities.completeDraft({ tenantId: input.tenantId, runId: input.runId, productId: plan.productId });
 

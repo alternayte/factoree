@@ -14,6 +14,46 @@ const synchronize = (deliveryId: string, headSha: string): PullRequestEvent => (
 
 /** docs/specs/pr-review-merge-and-deploy.md, D3, DI-21.99, DI-21.100. */
 describe("PrismaPullRequestStore", () => {
+  // GitHub issue 144, DI-21.242. A failed-run draft opened before 0.25.2 has no record.
+  it("records the pull request of a draft-published run from its run target, and no other", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const repository = await prisma.repository.create({
+        data: { tenantId, productId, fullName: "Acme/API", configSha: "c", githubInstallationId: "42", defaultBranch: "trunk" },
+      });
+      await prisma.runTarget.create({
+        data: {
+          tenantId,
+          runId,
+          repositoryId: repository.id,
+          selectionReason: "only",
+          baseSha: "base-1",
+          commitSha: "head-1",
+          pullRequestUrl: "https://github.com/Acme/API/pull/9",
+        },
+      });
+      const store = new PrismaPullRequestStore(prisma);
+      await prisma.run.update({ where: { id: runId }, data: { status: "FAILED" } });
+      expect(await store.recordDraftPullRequest(tenantId, "acme/api", 9)).toBeNull();
+
+      await prisma.run.update({ where: { id: runId }, data: { status: "DRAFT_PUBLISHED" } });
+      expect(await store.recordDraftPullRequest(tenantId, "acme/api", 19)).toBeNull();
+      expect(await store.recordDraftPullRequest("another-tenant", "acme/api", 9)).toBeNull();
+      const recorded = await store.recordDraftPullRequest(tenantId, "acme/api", 9);
+      expect(recorded).toMatchObject({
+        number: 9,
+        originRunId: runId,
+        headBranch: `factoree/run-${runId}`,
+        headSha: "head-1",
+        baseBranch: "trunk",
+        autonomyLevel: "L2",
+        verifiedBaseSha: "base-1",
+        workflowId: `pr:${tenantId}:Acme/API#9`,
+      });
+      expect((await store.findByNumber(tenantId, "Acme/API", 9))?.id).toBe(recorded?.id);
+    });
+  });
+
   it("records a published pull request, takes each delivery once, and closes through the origin run", async () => {
     await withDatabase(async (prisma) => {
       const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);

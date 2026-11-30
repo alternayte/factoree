@@ -1,5 +1,8 @@
 import { issueKeyOf, renderOwnedBlock, type PullRequestBodyFacts } from "./pull-request-body.js";
 
+/** The head branch of one Run. AT-35 requires a stable name, so a retry finds the same branch. */
+export const publishBranchName = (runId: string): string => `factoree/run-${runId}`;
+
 /** One pull request of the primary repository. */
 export interface PullRequestRecord {
   number: number;

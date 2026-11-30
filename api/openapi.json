@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Factoree",
-    "version": "0.25.1"
+    "version": "0.25.2"
   },
   "components": {
     "securitySchemes": {
@@ -9928,6 +9928,63 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "review_report_trimmed"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "originalLength": {
+                                              "type": "number"
+                                            },
+                                            "keptLength": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "originalLength",
+                                            "keptLength"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "repair_started"
                                           ]
                                         },
@@ -11659,6 +11716,63 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "review_report_trimmed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "originalLength": {
+                                    "type": "number"
+                                  },
+                                  "keptLength": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "originalLength",
+                                  "keptLength"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "repair_started"
                                 ]
                               },
@@ -12156,7 +12270,8 @@
                           "finished",
                           "hung",
                           "failed",
-                          "unreachable"
+                          "unreachable",
+                          "worker_stopped"
                         ]
                       },
                       "durationMs": {
@@ -13777,6 +13892,63 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "review_report_trimmed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "originalLength": {
+                                    "type": "number"
+                                  },
+                                  "keptLength": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "originalLength",
+                                  "keptLength"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "repair_started"
                                 ]
                               },
@@ -14999,6 +15171,63 @@
                                             "required": [
                                               "what",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "review_report_trimmed"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "originalLength": {
+                                                "type": "number"
+                                              },
+                                              "keptLength": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "originalLength",
+                                              "keptLength"
                                             ]
                                           },
                                           "createdAt": {

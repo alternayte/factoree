@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.25.2] - 2026-11-30
+
+### Fixed
+
+- A reviewer change description over 600 characters no longer fails a run whose checks passed. Factoree cuts it at the last sentence end within the limit and records a `review_report_trimmed` run event (GitHub issue 142, DI-21.240).
+- A worker shutdown during an implementer, validator, reviewer, refiner or triage session no longer fails the run as an agent fault. The session stops, its attempt is recorded as `worker_stopped`, and Temporal runs it again on another worker. A worker lost without a clean stop fails the run with an honest message (GitHub issue 143, DI-21.241).
+- A pull request published as a draft of a failed run has a record and a PR workflow, so mentions, review app findings and checks on it reach Factoree. A draft opened before this release is recorded by its first pull request event (GitHub issue 144, DI-21.242).
+
 ## [0.25.1] - 2026-11-30
 
 ### Fixed

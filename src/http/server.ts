@@ -138,6 +138,8 @@ export interface ServerDependencies {
   pullRequestClosed?: GitHubWebhookDependencies["pullRequestClosed"];
   /** docs/specs/pr-review-merge-and-deploy.md. Routes each event of a recorded pull request to its PR workflow. */
   pullRequestEvents?: GitHubWebhookDependencies["pullRequestEvents"];
+  /** GitHub issue 144. Records the pull request of a failed-run draft from its first event. */
+  recordDraftPullRequest?: GitHubWebhookDependencies["recordDraftPullRequest"];
   /** docs/specs/pr-review-merge-and-deploy.md. Reads what one GitHub App installation granted. */
   readGitHubAccess?: ProductRouteDependencies["readGitHubAccess"];
   /** docs/specs/pr-review-merge-and-deploy.md, D5. The L4 pull requests whose gate failed. */
@@ -212,6 +214,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       ...(dependencies.setupAfterPush === undefined ? {} : { setupAfterPush: dependencies.setupAfterPush }),
       ...(dependencies.pullRequestClosed === undefined ? {} : { pullRequestClosed: dependencies.pullRequestClosed }),
       ...(dependencies.pullRequestEvents === undefined ? {} : { pullRequestEvents: dependencies.pullRequestEvents }),
+      ...(dependencies.recordDraftPullRequest === undefined ? {} : { recordDraftPullRequest: dependencies.recordDraftPullRequest }),
       factoreeAppSlug: async () => (await dependencies.settings.read()).github.appSlug,
     });
 

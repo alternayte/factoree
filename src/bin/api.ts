@@ -291,6 +291,9 @@ const app = buildServer({
   recordPullRequestPreview,
   pullRequestClosed: (input) => pullRequestClose.handle(input),
   pullRequestEvents,
+  // GitHub issue 144, DI-21.242. A failed-run draft with no record is recorded by its first event.
+  recordDraftPullRequest: async (tenantId, repositoryFullName, number) =>
+    (await pullRequestRecords.recordDraftPullRequest(tenantId, repositoryFullName, number)) !== null,
   pullRequestRecords,
   readGitHubAccess: async (installationId) => readGitHubAppInstallation({ credentials: await readAppCredentials(), installationId }),
   setup: {

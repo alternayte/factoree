@@ -67,6 +67,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 
 export interface RefineActivityInput {
   runId: string;
@@ -359,6 +360,21 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
     if (agent === undefined) {
       throw new Error("the refiner activity needs the agent ports, and this worker holds none");
     }
+    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
+    return await runSessionAttempt(
+      { sessions: agent.sessions, logger: dependencies.logger, events: dependencies.events },
+      { tenantId: input.tenantId, runId: input.runId, role: "refiner", attempt: 1, runner: input.runnerName, stage: "REFINING", label: "refiner" },
+      () => proposeRefinementOf(dependencies)(input, agent),
+    );
+  },
+});
+
+/**
+ * GitHub issue 143. One attempt of `proposeRefinement`. `runSessionAttempt` decides what a worker
+ * shutdown and a retry mean.
+ */
+const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
+  async (input: ProposeRefinementActivityInput, agent: NonNullable<RefinementActivityDependencies["agent"]>): Promise<ProposeRefinementActivityOutput> => {
     await registerProjectSecrets(agent.redactor, agent.secrets, input.tenantId, input.productId, dependencies.logger);
 
     let runner: AgentRunner;
@@ -548,7 +564,7 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
               cancelled: fresh.cancelled,
               summary: fresh.summary,
             },
-            idempotencyKey: correctionKey,
+            idempotencyKey: retryScopedKey(correctionKey),
           });
           corrected = await agent.sandbox.exec(ref, { file: "cat", args: [correctedPath] });
         }
@@ -573,6 +589,8 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
           read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
         }
       }
+      // GitHub issue 143. A session the worker shutdown killed wrote no proposal of its own.
+      throwIfWorkerShutdown([...invocations, ...correctionInvocations]);
       const hang = hangOf([...invocations, ...correctionInvocations]);
       const providerUnreachable = providerUnreachableOf([...invocations, ...correctionInvocations]);
 
@@ -591,7 +609,7 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
           cancelled: result.cancelled,
           summary: result.summary,
         },
-        idempotencyKey: agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry),
+        idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry)),
       });
       // The refiner runs before the first Implementer attempt, so its row carries attempt 1.
       await recordAgentSession(
@@ -603,7 +621,7 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
           role: "refiner",
           attempt: 1,
           runner: runner.name,
-          idempotencyKey: agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry),
+          idempotencyKey: retryScopedKey(agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry)),
           sandboxId: input.spriteId,
           egress: { sandbox: agent.sandbox, ref, allowList: input.egress?.allowed ?? null },
         },
@@ -619,7 +637,7 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
             role: "refiner",
             attempt: 1,
             runner: runner.name,
-            idempotencyKey: correctionKey,
+            idempotencyKey: retryScopedKey(correctionKey),
             sandboxId: input.spriteId,
             egress: { sandbox: agent.sandbox, ref, allowList: input.egress?.allowed ?? null },
           },
@@ -747,5 +765,4 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
       clearInterval(heartbeat);
       context.cancellationSignal.removeEventListener("abort", onCancel);
     }
-  },
-});
+  };

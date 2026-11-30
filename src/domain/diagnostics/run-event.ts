@@ -83,6 +83,8 @@ export const runEventDetailSchemas = {
   selector_recheck: z.object({ assertionKeys: z.array(z.string()) }),
   check_unstable: z.object({ assertionKey: z.string(), reason: z.string() }),
   retry_started: z.object({ what: z.string(), reason: z.string() }),
+  /** GitHub issue 142, DI-21.240. Factoree cut the reviewer's change description to the limit. */
+  review_report_trimmed: z.object({ originalLength: z.number(), keptLength: z.number() }),
   repair_started: z.object({ repair: z.number(), reason: z.string() }),
   run_ended: z.object({
     status: z.string(),

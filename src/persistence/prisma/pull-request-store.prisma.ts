@@ -11,6 +11,7 @@ import type {
   RecordPublishedPullRequestInput,
 } from "~/domain/pull-requests/pull-request-store.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
+import { publishBranchName } from "~/domain/publishing/pull-request.js";
 import type { ChangeSet, ChangeSetLock, ChangeSetMember, ChangeSetStore } from "~/domain/pull-requests/change-set-status.js";
 import { deployKeyOf, type DeployIssueMoveState, type OpenDeployFailure, type PullRequestDeployRecord, type RecordDeployInput } from "~/domain/pull-requests/deploys.js";
 
@@ -269,6 +270,40 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
       include,
     });
     return row === null ? null : toRecord(row);
+  }
+
+  /**
+   * GitHub issue 144, DI-21.242. A failed-run draft opened before 0.25.2 has no record. The run target
+   * of a DRAFT_PUBLISHED run whose pull request is this one records it now, as `draftRunWorkflow`
+   * records a new draft: level L2, the run's head branch, the repository's default branch as base.
+   * It answers null when no such draft exists.
+   */
+  async recordDraftPullRequest(tenantId: string, repositoryFullName: string, number: number): Promise<PublishedPullRequest | null> {
+    const target = await this.prisma.runTarget.findFirst({
+      where: {
+        tenantId,
+        run: { tenantId, status: "DRAFT_PUBLISHED" },
+        repository: { tenantId, fullName: { equals: repositoryFullName, mode: "insensitive" } },
+        pullRequestUrl: { endsWith: `/pull/${String(number)}` },
+        commitSha: { not: null },
+        baseSha: { not: null },
+      },
+      include: { repository: { select: { defaultBranch: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (target === null || target.pullRequestUrl === null || target.commitSha === null || target.baseSha === null) return null;
+    return await this.recordPublished({
+      tenantId,
+      runId: target.runId,
+      repositoryId: target.repositoryId,
+      number,
+      url: target.pullRequestUrl,
+      headBranch: publishBranchName(target.runId),
+      headSha: target.commitSha,
+      baseBranch: target.repository.defaultBranch,
+      autonomyLevel: "L2",
+      baseSha: target.baseSha,
+    });
   }
 
   async findByCommit(tenantId: string, repositoryFullName: string, sha: string): Promise<PublishedPullRequest[]> {

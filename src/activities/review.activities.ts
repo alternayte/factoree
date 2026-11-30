@@ -21,6 +21,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
+import { retryScopedKey, runSessionAttempt, throwIfWorkerShutdown } from "./worker-stop.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
@@ -51,7 +52,7 @@ import type { RunStageStore } from "~/domain/runs/run-stage.js";
 import type { PrReviewFinding, TriagedFinding } from "~/domain/pull-requests/pr-follow-up.js";
 import { decideTriage, parseTriageReport, TRIAGE_REPORT_SCHEMA_TEXT, TriageReportInvalidError } from "~/domain/review/triage-report.js";
 import { renderTriagePrompt, TRIAGE_PROMPT_VERSION } from "~/prompts/triage.js";
-import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 
 /**
  * SDD section 40. The Reviewer runs in a fresh session, against the goal, the frozen Validation
@@ -348,6 +349,8 @@ const runReviewerSession = async (
     if (pendingTimer !== null) clearTimeout(pendingTimer);
     context.cancellationSignal.removeEventListener("abort", onCancel);
   }
+  // GitHub issue 143. A session the worker shutdown killed is retried, not reported.
+  throwIfWorkerShutdown([sessionResult]);
 
   await dependencies.executions.record({
     tenantId: input.tenantId,
@@ -364,7 +367,7 @@ const runReviewerSession = async (
       cancelled: sessionResult.cancelled,
       summary: sessionResult.summary,
     },
-    idempotencyKey: input.idempotencyKey,
+    idempotencyKey: retryScopedKey(input.idempotencyKey),
   });
   await recordAgentSession(
     { sessions: dependencies.sessions, logger: dependencies.logger, stages: dependencies.stages, events: dependencies.events },
@@ -375,7 +378,7 @@ const runReviewerSession = async (
       role: "reviewer",
       attempt: input.attempt,
       runner: runner.name,
-      idempotencyKey: input.idempotencyKey,
+      idempotencyKey: retryScopedKey(input.idempotencyKey),
       sandboxId: input.spriteId,
       // The review activity names no allow list, so its sessions get no host hints.
       egress: { sandbox: dependencies.sandbox, ref: input.ref, allowList: null },
@@ -394,6 +397,35 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
    * decides `passed`; the agent `verdict` never decides it. See SDD principle P-01.
    */
   async review(input: ReviewActivityInput): Promise<ReviewActivityOutput> {
+    // GitHub issue 143, DI-21.241. A worker shutdown retries the session; a lost worker fails it.
+    return await runSessionAttempt(
+      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
+      { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, runner: input.runnerName, stage: "REVIEWING", label: "reviewer" },
+      () => reviewOf(dependencies)(input),
+    );
+  },
+
+  /**
+   * docs/specs/pr-review-merge-and-deploy.md, DI-21.110. Runs one fresh reviewer session that keeps
+   * only the PR reviewer findings with a concrete defect, a rule and evidence (SDD section 41).
+   * Factoree decides each finding from the report. A session that changed the worktree, wrote no
+   * report or wrote an invalid one proves nothing, so the answer is not usable.
+   */
+  async triagePullRequestFindings(input: TriageActivityInput): Promise<TriageActivityOutput> {
+    return await runSessionAttempt(
+      { sessions: dependencies.sessions, logger: dependencies.logger, events: dependencies.events },
+      { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, runner: input.runnerName, stage: "REVIEWING", label: "triage" },
+      () => triageOf(dependencies)(input),
+    );
+  },
+});
+
+/**
+ * GitHub issue 143. One attempt of `review`. `runSessionAttempt` decides what a worker
+ * shutdown and a retry mean.
+ */
+const reviewOf = (dependencies: ReviewActivityDependencies) =>
+  async (input: ReviewActivityInput): Promise<ReviewActivityOutput> => {
     const started = Date.now();
     const labels = { tenant_id: input.tenantId, product_id: input.productId };
 
@@ -673,6 +705,21 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
         };
       }
 
+      // GitHub issue 142, DI-21.240. A description over the limit was cut, and the run says so.
+      if (report.changeDescriptionTrimmedFrom !== null) {
+        await recordRunEvent(dependencies.events, {
+          tenantId: input.tenantId,
+          subject: { runId: input.runId },
+          stage: "REVIEWING",
+          attempt: input.attempt,
+          role: "reviewer",
+          kind: "review_report_trimmed",
+          message: `The reviewer wrote a change description of ${String(report.changeDescriptionTrimmedFrom)} characters, so Factoree cut it to ${String(report.changeDescription.length)} at the end of a sentence.`,
+          detail: { originalLength: report.changeDescriptionTrimmedFrom, keptLength: report.changeDescription.length },
+          idempotencyKey: `${agentSessionKey(input.runId, "reviewer", input.attempt, afterHang, unreachableRetry)}:report-trimmed`,
+        });
+      }
+
       // Step 15. `ValidationContract.version` stays the literal `1` of SDD section 24, so the
       // stored row's numeric `version` column must be dropped here rather than passed through.
       const frozenContract: ValidationContract = {
@@ -754,15 +801,14 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
     } finally {
       metrics.reviewDuration.observe(labels, (Date.now() - started) / 1000);
     }
-  },
+  };
 
-  /**
-   * docs/specs/pr-review-merge-and-deploy.md, DI-21.110. Runs one fresh reviewer session that keeps
-   * only the PR reviewer findings with a concrete defect, a rule and evidence (SDD section 41).
-   * Factoree decides each finding from the report. A session that changed the worktree, wrote no
-   * report or wrote an invalid one proves nothing, so the answer is not usable.
-   */
-  async triagePullRequestFindings(input: TriageActivityInput): Promise<TriageActivityOutput> {
+/**
+ * GitHub issue 143. One attempt of `triagePullRequestFindings`. `runSessionAttempt` decides what a worker
+ * shutdown and a retry mean.
+ */
+const triageOf = (dependencies: ReviewActivityDependencies) =>
+  async (input: TriageActivityInput): Promise<TriageActivityOutput> => {
     await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
     const unusable = (problem: string, hang: AgentHang = null, providerUnreachable: AgentProviderUnreachable = null): TriageActivityOutput => ({
       decisions: [],
@@ -854,5 +900,4 @@ export const createReviewActivities = (dependencies: ReviewActivityDependencies)
       kept_count: redacted.filter((decision) => decision.kept).length,
     });
     return { decisions: redacted, reportUsable: true, reportProblem: null, hang: null };
-  },
-});
+  };

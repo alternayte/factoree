@@ -224,6 +224,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
    */
   const refinerProviderUnreachable = new Map<string, (call: ProposeRefinementActivityInput) => { summary: string } | null>();
   const refinerHangs = new Map<string, (call: ProposeRefinementActivityInput) => { silenceLimitMs: number } | null>();
+  // GitHub issue 143. An error the refiner activity throws for one call, or null to run on.
+  const refinerErrors = new Map<string, (call: ProposeRefinementActivityInput) => Error | null>();
   const userValidateProviderUnreachable = new Map<string, (call: UserValidateActivityInput) => { summary: string } | null>();
   const userValidateHangs = new Map<string, (call: UserValidateActivityInput) => { silenceLimitMs: number } | null>();
   const reviewProviderUnreachable = new Map<string, (call: ReviewActivityInput) => { summary: string } | null>();
@@ -732,6 +734,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     proposeRefinement: async (activityInput: ProposeRefinementActivityInput) => {
       activityOrder.push("proposeRefinement");
       refinerCalls.push(activityInput);
+      const thrown = refinerErrors.get(activityInput.runId)?.(activityInput) ?? null;
+      if (thrown !== null) throw thrown;
       const unreachable = refinerProviderUnreachable.get(activityInput.runId)?.(activityInput) ?? null;
       const hang = unreachable === null ? (refinerHangs.get(activityInput.runId)?.(activityInput) ?? null) : null;
       if (unreachable !== null || hang !== null) {
@@ -1287,6 +1291,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     implementProviderUnreachable,
     refinerProviderUnreachable,
     refinerHangs,
+    refinerErrors,
     userValidateProviderUnreachable,
     userValidateHangs,
     reviewProviderUnreachable,
