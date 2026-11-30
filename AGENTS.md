@@ -131,3 +131,7 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - crate: one run on the factory floor. Avoid: item, token, card.
 - session pulse: the throttled record of a running session's tool kind and last output time. Avoid: heartbeat, activity log, telemetry.
 - PR yard: the part of a line that holds open pull requests that wait for a review or a merge. Avoid: PR queue, review area.
+- base run: the run of the validation plan of the last passed attempt, once, in a base sprite with no agent, to see whether each check depends on the change. Avoid: baseline run, control run.
+- base sprite: a check sprite built from the base SHA plus only the test paths that a test criterion names. Avoid: base sandbox, baseline sprite.
+- probe: a named read-only command in .factoree/config.yaml that a plan entry polls to look at service state, proven by the setup run. Avoid: state query, observer, inspector.
+- not proven: the label of a criterion whose base result differs from the result the contract froze. Avoid: unproven, weak check, false pass.
