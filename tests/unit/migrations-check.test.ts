@@ -142,6 +142,26 @@ describe("checks/migrations.sh on an unreleased migration", () => {
     expect(out).toContain("still has an enum that maps to type Colour");
   });
 
+  it("refuses an enum value rename with no marker and proves its marker by the release's values", () => {
+    const unmarked = migration("ALTER TYPE \"Colour\" RENAME VALUE 'RED' TO 'CRIMSON';\n");
+    expect(unmarked.code).toBe(1);
+    expect(unmarked.out).toContain("-- contract: Colour.RED unused since vX.Y.Z");
+    const stillUsed = migration("-- contract: Colour.RED unused since v0.25.1\nALTER TYPE \"Colour\" RENAME VALUE 'RED' TO 'CRIMSON';\n");
+    expect(stillUsed.code).toBe(1);
+    expect(stillUsed.out).toContain("still has the value RED in the enum that maps to type Colour");
+    expect(migration("-- contract: Colour.GREEN unused since v0.25.1\nALTER TYPE \"Colour\" RENAME VALUE 'GREEN' TO 'G';\n").code).toBe(0);
+  });
+
+  it("refuses a type drop with no marker and while the release still has the enum", () => {
+    const unmarked = migration('DROP TYPE "Colour";\n');
+    expect(unmarked.code).toBe(1);
+    expect(unmarked.out).toContain("-- contract: Colour unused since vX.Y.Z");
+    expect(migration('-- contract: Colour unused since v0.25.1\nDROP TYPE IF EXISTS "Colour";\n').out).toContain(
+      "still has an enum that maps to type Colour",
+    );
+    expect(migration('-- contract: Shade unused since v0.25.1\nDROP TYPE "Shade";\n').code).toBe(0);
+  });
+
   it("proves SET NOT NULL by a required field", () => {
     expect(migration('-- contract: Run.done written since v0.25.1\nALTER TABLE "Run" ALTER COLUMN "done" SET NOT NULL;\n').code).toBe(0);
     const optional = migration('-- contract: Run.foo written since v0.25.1\nALTER TABLE "Run" ALTER COLUMN "foo" SET NOT NULL;\n');

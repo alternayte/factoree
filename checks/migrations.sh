@@ -7,10 +7,12 @@
 # A migration that is not in the latest release tag only expands the schema
 # (docs/specs/migration-expand-contract.md, DI-21.243 to DI-21.246). The Helm migrate Job runs
 # before the pods of the previous release stop, so those pods run on the new schema. An unreleased
-# DROP COLUMN, DROP TABLE, RENAME COLUMN, RENAME TO or SET NOT NULL needs a contract marker in the
-# same file, and the release that the marker names must prove it in its prisma/schema.prisma:
+# DROP COLUMN, DROP TABLE, DROP TYPE, RENAME COLUMN, RENAME TO, ALTER TYPE ... RENAME VALUE or
+# SET NOT NULL needs a contract marker in the same file, and the release that the marker names
+# must prove it in its prisma/schema.prisma:
 #   -- contract: <Table>.<column> unused since vX.Y.Z   a drop or a rename of a column
 #   -- contract: <Table> unused since vX.Y.Z            a drop or a rename of a table or a type
+#   -- contract: <Type>.<value> unused since vX.Y.Z     a rename of an enum value
 #   -- contract: <Table>.<column> written since vX.Y.Z  SET NOT NULL
 # An unreleased ADD COLUMN ... NOT NULL needs a DEFAULT. ALTER INDEX ... RENAME TO passes.
 set -euo pipefail
@@ -104,7 +106,7 @@ read_migration() {
           printf "fail\t%d\t%s\t%s\n", tline[a], stmt, "an insert of the previous release names no value for the new column"
       }
     }
-    function statement(    k, a, depth, table, head, r, s) {
+    function statement(    k, a, depth, table, head, r, s, value) {
       if (nt == 0) return
       # A statement in a DO block follows BEGIN, THEN or ELSE. It starts at its first ALTER or
       # DROP of a schema object.
@@ -129,7 +131,7 @@ read_migration() {
           else if (tok[k] == "," && depth == 0) { if (k > a) action(a, k - 1, table, head); a = k + 1 }
         }
         if (nt >= a) action(a, nt, table, head)
-      } else if (kw(1, "DROP") && kw(2, "TABLE")) {
+      } else if (kw(1, "DROP") && (kw(2, "TABLE") || kw(2, "TYPE"))) {
         k = 3
         if (kw(k, "IF") && kw(k + 1, "EXISTS")) k += 2
         while (k <= nt) {
@@ -138,6 +140,10 @@ read_migration() {
           if (tok[k] != ",") break
           k++
         }
+      } else if (kw(1, "ALTER") && kw(2, "TYPE") && (r = readname(3)) && kw(r, "RENAME") && kw(r + 1, "VALUE")) {
+        # ALTER TYPE <name> RENAME VALUE <old> TO <new>: the old pods read and write the old value.
+        value = tok[r + 2]; gsub(/^'\''|'\''$/, "", value)
+        need(tline[1], "unused", NAME "." value, text(1, nt))
       } else if (kw(1, "ALTER") && !kw(2, "INDEX")) {
         # ALTER TYPE, SEQUENCE, VIEW or MATERIALIZED VIEW ... <name> RENAME TO
         for (r = 3; r < nt; r++)
@@ -202,6 +208,7 @@ read_migration() {
 #   model <sql table> <ignored 0|1>
 #   enum <sql type>
 #   field <sql table> <sql column> <required 0|1> <ignored 0|1>
+#   value <sql type> <sql value>
 # A relation field has no column, so it prints no field record.
 read_schema() {
   awk '
@@ -217,6 +224,11 @@ read_schema() {
       if ($0 ~ /^[ \t]*\}/) { inblock = 0; next }
       if ($1 ~ /^@@map\(/) { s = $0; sub(/.*@@map\([ \t]*"/, "", s); sub(/".*/, "", s); bsql[nb] = s; next }
       if ($1 ~ /^@@ignore/) { bignored[nb] = 1; next }
+      if (bkind[nb] == "enum" && NF >= 1 && $1 !~ /^@/) {
+        nv++; vblock[nv] = nb; vsql[nv] = $1
+        if (match($0, /@map\([ \t]*"[^"]*"/)) { s = substr($0, RSTART, RLENGTH); sub(/^@map\([ \t]*"/, "", s); sub(/"$/, "", s); vsql[nv] = s }
+        next
+      }
       if ($1 ~ /^@@/ || NF < 2 || bkind[nb] == "enum") next
       nf++; fblock[nf] = nb; fname[nf] = $1; ftype[nf] = $2
       fsql[nf] = $1
@@ -228,6 +240,7 @@ read_schema() {
         if (bkind[b] == "enum") printf "enum\t%s\n", bsql[b]
         else printf "model\t%s\t%d\n", bsql[b], bignored[b]
       }
+      for (v = 1; v <= nv; v++) printf "value\t%s\t%s\n", bsql[vblock[v]], vsql[v]
       for (f = 1; f <= nf; f++) {
         base = ftype[f]; sub(/[?]$/, "", base); sub(/\[\]$/, "", base)
         if (isblock[base] == "model") continue
@@ -267,6 +280,13 @@ prove() {
     fi
     return 0
   fi
+  if printf '%s\n' "$schema" | awk -F'\t' -v t="$table" '$1 == "enum" && $2 == t { found = 1 } END { exit !found }'; then
+    # <Type>.<value>: PostgreSQL keeps tables and types in one namespace, so the name is an enum.
+    if printf '%s\n' "$schema" | awk -F'\t' -v t="$table" -v c="$column" '$1 == "value" && $2 == t && $3 == c { found = 1 } END { exit !found }'; then
+      echo "release $release still has the value $column in the enum that maps to type $table"; return 1
+    fi
+    return 0
+  fi
   if [ -z "$row" ] || [ "$(printf '%s' "$row" | cut -f3)" = "1" ]; then return 0; fi
   row=$(printf '%s\n' "$schema" | awk -F'\t' -v t="$table" -v c="$column" '$1 == "field" && $2 == t && $3 == c' | head -n 1)
   if [ -n "$row" ] && [ "$(printf '%s' "$row" | cut -f5)" != "1" ]; then
@@ -282,7 +302,7 @@ marker_help() {
   elif [ "${target%%.*}" = "$target" ]; then
     echo "-- contract: $target unused since vX.Y.Z, where release vX.Y.Z has no model or enum that maps to $target, or marks its model @@ignore"
   else
-    echo "-- contract: $target unused since vX.Y.Z, where release vX.Y.Z has no field that maps to $target, or marks it @ignore"
+    echo "-- contract: $target unused since vX.Y.Z, where release vX.Y.Z has no field or enum value that maps to $target, or marks the field @ignore"
   fi
 }
 
