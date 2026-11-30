@@ -119,7 +119,8 @@ import { completeBucket, effectiveBucket } from "~/domain/retro/transcript.js";
 import { S3ObjectStore, type ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import type { TranscriptSink } from "~/adapters/runners/cli-agent-runner.js";
 import { createRetroScheduler } from "~/temporal/retro-schedule.js";
-import { ensureGitHubRedeliverySchedule } from "~/temporal/github-redelivery-schedule.js";
+import { createRereadWakeSender, ensureGitHubRedeliverySchedule } from "~/temporal/github-redelivery-schedule.js";
+import { PrismaRereadWakeStore } from "~/persistence/prisma/reread-wake.prisma.js";
 import { PrismaWebhookHealthStore } from "~/persistence/prisma/webhook-health.prisma.js";
 import { GitHubAppWebhookDeliveries } from "~/adapters/github/app-webhook-deliveries.js";
 
@@ -601,6 +602,7 @@ const worker = await Worker.create({
         return new GitHubAppWebhookDeliveries({ appId: github.appId, privateKey: github.privateKey, apiBaseUrl: github.apiBaseUrl });
       },
       logger,
+      rereadWake: { store: new PrismaRereadWakeStore(prisma), signal: createRereadWakeSender(blockerClient) },
     },
     onSandboxFault,
     drainModeOn: () => drainMode.isOn(),

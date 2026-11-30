@@ -1243,6 +1243,9 @@ model PullRequest {
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?             @map("change_set_status_key")
   workflowId                  String              @map("workflow_id")
+  // docs/specs/webhook-recovery.md, DI-21.267. When the redelivery pass sent the one wake-up that
+  // arms the re-read of a PR workflow from before `pr-reread`. Null until then.
+  rereadWokenAt               DateTime?           @map("reread_woken_at")
   createdAt                   DateTime            @default(now()) @map("created_at")
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   events                      PullRequestEvent[]

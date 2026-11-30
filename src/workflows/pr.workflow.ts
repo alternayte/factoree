@@ -62,6 +62,8 @@ export const pullRequestStateQuery = defineQuery<PullRequestWorkflowState>("pull
  * it back. Each other PR workflow of the set that waits reads the set again.
  */
 export const changeSetReleasedSignal = defineSignal("changeSetReleased");
+/** DI-21.267. Wakes a wait with no timer from before `pr-reread`, so the loop arms its re-read. It carries nothing. */
+export const rereadWakeSignal = defineSignal("rereadWake");
 
 export interface PullRequestWorkflowInput {
   tenantId: string;
@@ -161,10 +163,8 @@ const PREVIEW_LINK_PATCH = "pr-preview-link";
 /** docs/specs/webhook-recovery.md, DI-21.266. A history from before it re-reads nothing, and closes an ended record again. */
 const PR_REREAD_PATCH = "pr-reread";
 const REREAD_WAIT = "6 hours";
-
 /** DI-21.158. A waiting PR workflow reads the set again this often, in case a release signal was lost. */
 const SET_WAIT = "5 minutes";
-
 /** DI-21.115. GitHub computes the merge state after a push. The workflow reads it this often at most. */
 const MERGEABILITY_READS = 4;
 const MERGEABILITY_WAIT = "30 seconds";
@@ -198,6 +198,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   setHandler(changeSetReleasedSignal, () => {
     setReleased = true;
   });
+  let woken = false;
+  setHandler(rereadWakeSignal, () => void (woken = true));
   const closeQueued = (): boolean => queue.some((queued) => queued.kind === "closed");
   // DI-21.209. The settle of the current head, and the human decisions held until its plan.
   let attention: ReviewSettle | null = input.attention ?? null;
@@ -683,9 +685,12 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   for (;;) {
     if (mergedAt === null) {
       if (attention === null) {
-        // DI-21.266. A lost merge, close or new head reaches the workflow after 6 hours at most.
+        // DI-21.266. A lost merge, close or new head reaches the workflow after 6 hours at most. DI-21.267: a
+        // wake with no event loops once more, and the patch then arms the re-read.
         if (!patched(PR_REREAD_PATCH)) {
-          await condition(() => queue.length > 0);
+          await condition(() => queue.length > 0 || woken);
+          woken = false;
+          if (queue.length === 0) continue;
         } else if (!(await condition(() => queue.length > 0, REREAD_WAIT))) {
           await reread();
           continue;
@@ -731,7 +736,6 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         pullRequestId: input.pullRequestId,
         merged: event.merged,
         mergeCommitSha: event.mergeCommitSha,
-        // DI-21.266. A merge that a re-read found closes the record at GitHub's merge time.
         ...(event.mergedAt === undefined ? {} : { closedAt: event.mergedAt }),
       });
       // DI-21.155. A provider that merged or closed moves the status of each consumer of its set.

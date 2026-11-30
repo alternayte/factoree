@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runGitHubRedeliveryPass } from "~/domain/webhooks/github-redelivery.js";
+import { wakeOpenPullRequestWorkflows } from "~/domain/pull-requests/reread-wake.js";
 import type {
   AppHookDelivery,
   AppWebhookDeliveries,
@@ -147,5 +148,34 @@ describe("the GitHub redelivery pass", () => {
     expect(redelivered).toEqual([]);
     expect(store.facts.redeliveryMark).toBeNull();
     expect((await pass(new MemoryStore(), null)).skipped).toBe("no_github_app");
+  });
+});
+
+/** DI-21.267. Each open PR workflow gets one wake-up, and a failed signal is sent again by the next pass. */
+describe("the wake-up of open PR workflows", () => {
+  it("marks a woken or ended workflow once, and keeps a failed one for the next pass", async () => {
+    const unwoken = new Map([
+      ["pr-1", "pr:t:a#1"],
+      ["pr-2", "pr:t:a#2"],
+      ["pr-3", "pr:t:a#3"],
+    ]);
+    const store = {
+      listUnwoken: () => Promise.resolve([...unwoken].map(([id, workflowId]) => ({ id, workflowId }))),
+      markWoken: (id: string) => {
+        unwoken.delete(id);
+        return Promise.resolve();
+      },
+    };
+    const signalled: string[] = [];
+    const signal = (workflowId: string): Promise<"woken" | "gone"> => {
+      signalled.push(workflowId);
+      if (workflowId.endsWith("#2")) return Promise.resolve("gone");
+      if (workflowId.endsWith("#3") && signalled.length <= 3) return Promise.reject(new Error("Temporal is unreachable"));
+      return Promise.resolve("woken");
+    };
+    expect(await wakeOpenPullRequestWorkflows({ store, signal, logger })).toEqual({ woken: 1, gone: 1, failed: 1 });
+    expect(await wakeOpenPullRequestWorkflows({ store, signal, logger })).toEqual({ woken: 1, gone: 0, failed: 0 });
+    expect(await wakeOpenPullRequestWorkflows({ store, signal, logger })).toEqual({ woken: 0, gone: 0, failed: 0 });
+    expect(signalled).toEqual(["pr:t:a#1", "pr:t:a#2", "pr:t:a#3", "pr:t:a#3"]);
   });
 });

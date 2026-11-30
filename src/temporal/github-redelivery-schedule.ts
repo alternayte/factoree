@@ -1,5 +1,19 @@
-import { ScheduleNotFoundError, ScheduleOverlapPolicy, type Client } from "@temporalio/client";
+import { ScheduleNotFoundError, ScheduleOverlapPolicy, WorkflowNotFoundError, type Client } from "@temporalio/client";
 import { githubRedeliveryWorkflow } from "~/workflows/github-redelivery.workflow.js";
+import { rereadWakeSignal } from "~/workflows/pr.workflow.js";
+
+/** DI-21.267. Sends the one `rereadWake` signal of a PR workflow. "gone" when the workflow does not run. */
+export const createRereadWakeSender =
+  (client: Client) =>
+  async (workflowId: string): Promise<"woken" | "gone"> => {
+    try {
+      await client.workflow.getHandle(workflowId).signal(rereadWakeSignal);
+      return "woken";
+    } catch (error) {
+      if (error instanceof WorkflowNotFoundError) return "gone";
+      throw error;
+    }
+  };
 
 export const GITHUB_REDELIVERY_SCHEDULE_ID = "github-redelivery";
 
