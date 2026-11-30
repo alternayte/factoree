@@ -58,6 +58,9 @@ import type { SandboxProviderStore } from "~/domain/settings/sandbox-providers.j
 import { registerModelCatalogRoutes } from "./admin/model-catalog.routes.js";
 import type { ModelCatalogService } from "~/domain/products/model-catalog-service.js";
 import { registerLinearWebhookRoutes } from "./webhooks/linear.routes.js";
+import { registerWebhookHealthRoutes } from "./admin/webhook-health.routes.js";
+import { PrismaWebhookHealthStore } from "~/persistence/prisma/webhook-health.prisma.js";
+import { WebhookDeliveryRecorder } from "~/domain/webhooks/webhook-recorder.js";
 import { registerGitHubWebhookRoutes, type GitHubWebhookDependencies } from "./webhooks/github.routes.js";
 import { PrismaContextSourceConfigurationStore } from "~/persistence/prisma/context-source-configuration.prisma.js";
 import { registerAdminGuard, resolvePrincipal } from "./auth/admin-guard.js";
@@ -174,6 +177,9 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
   const masterKey = dependencies.env.FACTOREE_MASTER_KEY;
   const localSandboxAllowed = dependencies.env.FACTOREE_UNSAFE_LOCAL_SANDBOX === "1";
   const sandboxProviders = dependencies.sandboxProviders ?? new PrismaSandboxProviderStore(dependencies.prisma, masterKey);
+  // docs/specs/webhook-recovery.md. Webhook health reads what the webhook routes write.
+  const webhookHealthStore = new PrismaWebhookHealthStore(dependencies.prisma);
+  const webhookHealth = new WebhookDeliveryRecorder({ store: webhookHealthStore, logger: dependencies.logger });
 
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
     const buffer = body as Buffer;
@@ -199,6 +205,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       secret: async () => (await dependencies.settings.read()).linear.webhookSecret,
       delegation: dependencies.delegation,
       logger: dependencies.logger,
+      webhookHealth,
     });
     registerGitHubWebhookRoutes(root, {
       discovery: dependencies.discovery,
@@ -216,6 +223,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       ...(dependencies.pullRequestEvents === undefined ? {} : { pullRequestEvents: dependencies.pullRequestEvents }),
       ...(dependencies.recordDraftPullRequest === undefined ? {} : { recordDraftPullRequest: dependencies.recordDraftPullRequest }),
       factoreeAppSlug: async () => (await dependencies.settings.read()).github.appSlug,
+      webhookHealth,
     });
 
     registerAuthRoutes(root, { auth: dependencies.auth, publicUrl });
@@ -450,6 +458,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         logger: dependencies.logger,
       });
       registerDrainRoutes(admin, dependencies.drain ?? NO_DRAIN);
+      registerWebhookHealthRoutes(admin, { store: webhookHealthStore });
       registerMetricsRoute(admin);
     });
   });

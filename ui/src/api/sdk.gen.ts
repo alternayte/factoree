@@ -104,6 +104,8 @@ import type {
   GetSignalResultData,
   GetSignalResultErrors,
   GetSignalResultResponses,
+  GetWebhookHealthData,
+  GetWebhookHealthResponses,
   GetWebResultData,
   GetWebResultErrors,
   GetWebResultResponses,
@@ -1877,4 +1879,24 @@ export const setDrainMode = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+export const getWebhookHealth = <ThrowOnError extends boolean = false>(
+  options?: Options<GetWebhookHealthData, ThrowOnError>,
+): RequestResult<GetWebhookHealthResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<GetWebhookHealthResponses, unknown, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/install/webhook-health",
+    ...options,
   });

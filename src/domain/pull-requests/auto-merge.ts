@@ -38,6 +38,10 @@ export interface PullRequestOnGitHub {
   nodeId: string;
   headSha: string;
   open: boolean;
+  /** docs/specs/webhook-recovery.md. True once GitHub merged it, with the time and the merge commit. */
+  merged: boolean;
+  mergedAt: string | null;
+  mergeCommitSha: string | null;
   draft: boolean;
   /** GitHub's mergeable state, such as clean, blocked, behind, dirty or unknown. */
   mergeableState: string | null;

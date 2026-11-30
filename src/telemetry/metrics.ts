@@ -148,6 +148,13 @@ export const metrics = {
     buckets: [0.1, 1, 5, 30, 120, 600],
     registers: [registry],
   }),
+  // docs/specs/webhook-recovery.md, DI-21.265. The result is GitHub's answer to the request: sent or refused.
+  webhookRedeliveries: new Counter({
+    name: "factoree_webhook_redeliveries_total",
+    help: "GitHub App webhook redeliveries that the worker requested, by event and result",
+    labelNames: ["event", "result"],
+    registers: [registry],
+  }),
   repairs: new Counter({
     name: "factoree_repairs_total",
     help: "Repair attempts started",

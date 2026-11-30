@@ -5969,3 +5969,49 @@ export type SetDrainModeResponses = {
 };
 
 export type SetDrainModeResponse = SetDrainModeResponses[keyof SetDrainModeResponses];
+
+export type GetWebhookHealthData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/install/webhook-health";
+};
+
+export type GetWebhookHealthResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    github: {
+      lastAcceptedAt: string | null;
+      lastUnauthorizedAt: string | null;
+      secretMismatch: boolean;
+      lastPassAt: string | null;
+      deliveriesNotReadAt: string | null;
+      failed: Array<{
+        guid: string;
+        event: string;
+        action: string | null;
+        failedAt: string;
+        lastStatus: number;
+        attempts: number;
+      }>;
+      redeliveries: Array<{
+        guid: string;
+        event: string;
+        action: string | null;
+        attempts: number;
+        lastAttemptAt: string;
+        result: number | null;
+      }>;
+    };
+    linear: {
+      lastAcceptedAt: string | null;
+      lastUnauthorizedAt: string | null;
+      secretMismatch: boolean;
+      silent: boolean;
+    };
+  };
+};
+
+export type GetWebhookHealthResponse = GetWebhookHealthResponses[keyof GetWebhookHealthResponses];

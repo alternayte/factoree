@@ -604,6 +604,42 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
   },
 
   /**
+   * docs/specs/webhook-recovery.md, DI-21.266. The re-read of an open pull request after 6 hours with
+   * no event. It answers the events to queue: a `closed` event when GitHub reports it closed or
+   * merged, a `synchronized` event when GitHub reports a head the record does not hold, or none. The
+   * fixed delivery ids let `pull_request_event` drop a second re-read of the same fact. The re-read
+   * rebuilds no review, check, comment, push, deployment or installation event.
+   */
+  async rereadPullRequest(input: { tenantId: string; pullRequestId: string }): Promise<{ events: PullRequestEvent[] }> {
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    if (record === null || record.state !== "open") return { events: [] };
+    const { githubInstallationId } = await dependencies.pullRequests.steeringFacts(input.tenantId, input.pullRequestId);
+    const live = await dependencies.autoMerge.pullRequest(record.repositoryFullName, record.number, githubInstallationId);
+    const label = `${record.repositoryFullName}#${String(record.number)}`;
+    if (!live.open) {
+      const event: PullRequestEvent = {
+        kind: "closed",
+        deliveryId: `reread:${record.id}:closed`,
+        merged: live.merged,
+        mergeCommitSha: live.merged ? live.mergeCommitSha : null,
+        headSha: live.headSha,
+        ...(live.merged && live.mergedAt !== null ? { mergedAt: live.mergedAt } : {}),
+      };
+      dependencies.logger.info("the re-read found the pull request ended", { pull_request: label, merged: live.merged, step: "pull_request_reread" });
+      return { events: [event] };
+    }
+    if (live.headSha !== record.headSha) {
+      dependencies.logger.info("the re-read found a new head", { pull_request: label, head_sha: live.headSha, step: "pull_request_reread" });
+      return {
+        events: [
+          { kind: "synchronized", deliveryId: `reread:${record.id}:synchronize:${live.headSha}`, headSha: live.headSha, beforeSha: record.headSha, senderLogin: null },
+        ],
+      };
+    }
+    return { events: [] };
+  },
+
+  /**
    * DI-21.51, D3. A merge or a close: the record takes the state, and the origin run moves the issue.
    * A retry writes the same state and decides again, and the issue move holds only while the issue is
    * in the state Factoree set.
@@ -613,11 +649,13 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     pullRequestId: string;
     merged: boolean;
     mergeCommitSha: string | null;
+    /** docs/specs/webhook-recovery.md, DI-21.266. GitHub's `merged_at` of a merge that a re-read found. */
+    closedAt?: string;
   }): Promise<PullRequestState> {
     const pullRequest = await dependencies.pullRequests.markClosed(input.tenantId, input.pullRequestId, {
       merged: input.merged,
       mergeCommitSha: input.mergeCommitSha,
-      closedAt: new Date(),
+      closedAt: input.closedAt === undefined ? new Date() : new Date(input.closedAt),
     });
     await dependencies.close.closeOfRecord({
       tenantId: input.tenantId,

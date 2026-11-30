@@ -19,6 +19,7 @@ import type { PullRequestEventRouter, PullRequestRouteOutcome } from "~/domain/p
 import type { DiscoveryOutcome, DiscoveryService } from "~/domain/products/discovery-service.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { Logger } from "~/telemetry/logger.js";
+import type { WebhookDeliveryRecorder } from "~/domain/webhooks/webhook-recorder.js";
 
 export interface GitHubWebhookDependencies {
   discovery: DiscoveryService;
@@ -75,6 +76,8 @@ export interface GitHubWebhookDependencies {
    * from its DRAFT_PUBLISHED run target. True when it recorded one.
    */
   recordDraftPullRequest?: (tenantId: string, repositoryFullName: string, number: number) => Promise<boolean>;
+  /** docs/specs/webhook-recovery.md, DI-21.261. The last accepted delivery and the last 401. */
+  webhookHealth?: Pick<WebhookDeliveryRecorder, "accepted" | "unauthorized">;
 }
 
 /** The reply of a routed event. */
@@ -158,8 +161,10 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
     const raw = request.rawBody ?? Buffer.alloc(0);
     const signature = request.headers["x-hub-signature-256"] as string | undefined;
     if (!(await dependencies.verifySignature(raw, signature ?? ""))) {
+      await dependencies.webhookHealth?.unauthorized("github");
       return reply.code(401).send({ error: "invalid_signature" });
     }
+    await dependencies.webhookHealth?.accepted("github");
 
     const event = request.headers["x-github-event"] as string | undefined;
     // GitHub always names the delivery. Without it, the event itself keys the marker.

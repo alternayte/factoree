@@ -3,6 +3,7 @@ import { verifyLinearSignature } from "~/adapters/linear/webhook-verifier.js";
 import { agentSessionEventSchema } from "~/adapters/linear/webhook-schemas.js";
 import type { DelegationService } from "~/domain/runs/delegation-service.js";
 import type { Logger } from "~/telemetry/logger.js";
+import type { WebhookDeliveryRecorder } from "~/domain/webhooks/webhook-recorder.js";
 
 export const registerLinearWebhookRoutes = (
   app: FastifyInstance,
@@ -11,6 +12,8 @@ export const registerLinearWebhookRoutes = (
     secret: () => Promise<string | null>;
     delegation: DelegationService;
     logger: Logger;
+    /** docs/specs/webhook-recovery.md, DI-21.261. The last accepted delivery and the last 401. */
+    webhookHealth?: Pick<WebhookDeliveryRecorder, "accepted" | "unauthorized">;
   },
 ): void => {
   app.post("/webhooks/linear", async (request, reply) => {
@@ -36,8 +39,10 @@ export const registerLinearWebhookRoutes = (
     });
     if (!verified.ok) {
       dependencies.logger.warn("rejected Linear webhook", { step: "receive", reason: verified.reason });
+      await dependencies.webhookHealth?.unauthorized("linear");
       return reply.code(401).send({ error: verified.reason });
     }
+    await dependencies.webhookHealth?.accepted("linear");
 
     const parsed = agentSessionEventSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(202).send({ status: "ignored", reason: "unsupported payload" });

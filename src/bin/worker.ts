@@ -119,6 +119,9 @@ import { completeBucket, effectiveBucket } from "~/domain/retro/transcript.js";
 import { S3ObjectStore, type ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import type { TranscriptSink } from "~/adapters/runners/cli-agent-runner.js";
 import { createRetroScheduler } from "~/temporal/retro-schedule.js";
+import { ensureGitHubRedeliverySchedule } from "~/temporal/github-redelivery-schedule.js";
+import { PrismaWebhookHealthStore } from "~/persistence/prisma/webhook-health.prisma.js";
+import { GitHubAppWebhookDeliveries } from "~/adapters/github/app-webhook-deliveries.js";
 
 // docs/specs/release-0-1-0.md. `factoree --version` answers before the environment loads, so it
 // works with no configuration.
@@ -589,6 +592,16 @@ const worker = await Worker.create({
   // session still ends at the shutdown: only a reattach (GitHub issue 13) can keep it.
   shutdownGraceTime: "8 seconds",
   activities: createActivities({
+    // docs/specs/webhook-recovery.md. The pass does nothing while the install settings hold no GitHub App.
+    webhookRedelivery: {
+      store: new PrismaWebhookHealthStore(prisma),
+      deliveries: async () => {
+        const { github } = await settings.read();
+        if (github.appId === null || github.privateKey === null) return null;
+        return new GitHubAppWebhookDeliveries({ appId: github.appId, privateKey: github.privateKey, apiBaseUrl: github.apiBaseUrl });
+      },
+      logger,
+    },
     onSandboxFault,
     drainModeOn: () => drainMode.isOn(),
     hostCredentials: { access: hostCredentials.access, hosts: hostCredentials.hosts, key: hostCredentials.key, bindings: credentialBindings, coverage: hostCredentials.coverage },
@@ -885,6 +898,13 @@ try {
   }
 } catch (error) {
   logger.warn("the worker did not reconcile the retro schedules", { step: "boot", error: String(error) });
+}
+
+// docs/specs/webhook-recovery.md. The GitHub redelivery schedule follows this release.
+try {
+  await ensureGitHubRedeliverySchedule(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE);
+} catch (error) {
+  logger.warn("the worker did not create or update the github-redelivery schedule", { step: "boot", error: String(error) });
 }
 
 logger.info("worker started", {
