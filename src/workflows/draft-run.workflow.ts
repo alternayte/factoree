@@ -88,6 +88,7 @@ export const draftRunWorkflow = async (input: DraftRunWorkflowInput): Promise<Dr
       workItemUrl: plan.workItemUrl,
       repairCount: plan.repairCount,
       warning: plan.warning,
+      ...(plan.commitTimestamp === undefined ? {} : { commitTimestamp: plan.commitTimestamp }),
     });
   } catch (error) {
     // DI-21.82. The run stays failed and opens nothing. The human reads why, and can ask again.

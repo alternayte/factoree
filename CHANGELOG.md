@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-11-30
+
+### Fixed
+
+- Factoree commits carry the time of the publication as the author date and the committer date, not 1 January 1970 (DI-21.239).
+
 ## [0.25.0] - 2026-11-26
 
 ### Added

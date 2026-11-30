@@ -7,6 +7,7 @@ import { isConfigurationFault, notify, publicationFailureReasonOf, withCause } f
 import { RunEnded, type Run, type RunEnding } from "../run.js";
 import { checkMerge } from "../stages/merge-check.js";
 import { isMember } from "../../../domain/products/membership.js";
+import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 
 export const bringCurrentEnding = (update: BringCurrentInput): RunEnding => ({
   failureNote: `This bring-current run pushed nothing to ${update.url}.`,
@@ -88,7 +89,9 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
     );
   }
   const setRepositories = await recordTargets(run, update, repository);
+  // The check and the push build the same merge commit, with one date that the workflow takes once.
   const mergeInput = {
+    commitTimestamp: gitCommitTimestamp(Date.now()),
     runId: run.id,
     tenantId: input.tenantId,
     productId: input.productId,

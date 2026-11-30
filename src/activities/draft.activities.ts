@@ -3,6 +3,7 @@ import type { Redactor } from "~/telemetry/redaction.js";
 import type { AgentSessionPort } from "~/domain/runs/ports.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import { gitCommitTimestamp } from "~/domain/publishing/commit-timestamp.js";
 import { metrics } from "~/telemetry/metrics.js";
 import {
   DRAFT_OFFER,
@@ -40,6 +41,8 @@ export interface DraftPlan {
   warning: string;
   /** DI-21.76. The attempt whose check sprite received the patch. */
   patchAttempt: number;
+  /** The commit date: the end of the failed run, so a second request builds the same commit. */
+  commitTimestamp?: string;
   reviewed: boolean;
   reviewPasses: number;
   reviewVerdict: "pass" | "fail";
@@ -94,6 +97,7 @@ export const createDraftActivities = (dependencies: DraftActivityDependencies) =
       workItemUrl: subject.workItemUrl,
       warning: dependencies.redactor.redactText(renderDraftWarning(facts)),
       patchAttempt: facts.patchAttempt,
+      ...(run.completedAt === null ? {} : { commitTimestamp: gitCommitTimestamp(run.completedAt.getTime()) }),
       reviewed: facts.reviewed,
       reviewPasses: facts.reviewed ? 1 : 0,
       reviewVerdict: blocking ? "fail" : "pass",

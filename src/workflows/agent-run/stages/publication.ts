@@ -4,6 +4,7 @@ import type { PublishActivityOutput } from "~/activities/publishing.activities.j
 import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-requests/pr-follow-up.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
+import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, withCause } from "../failures.js";
@@ -297,7 +298,10 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   if (checked === null) return await run.fail("COMPLETION_INVARIANT_UNMET", "Factoree has no check sandbox for this change, so it published nothing.");
   const primary = bases[0];
   if (primary === undefined) throw ApplicationFailure.nonRetryable("the Run has no target");
+  // Workflow time is stable on replay, so every retry of the publication builds the same commit.
+  const commitTimestamp = gitCommitTimestamp(Date.now());
   const publishInput = {
+    commitTimestamp,
     runId: run.id,
     tenantId: input.tenantId,
     productId: input.productId,
@@ -326,6 +330,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   if (run.stopped) await run.cancel();
 
   const setFacts = {
+    commitTimestamp,
     draft,
     worktreeSha: verified.worktreeSha,
     verificationSummary: verified.verificationSummary,

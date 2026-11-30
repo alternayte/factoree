@@ -2,6 +2,7 @@ import { ApplicationFailure } from "@temporalio/activity";
 import { GitHubApiError } from "~/adapters/github/github-pull-requests.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
+import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { GitHubTokenProvider, GitHubTokenScope } from "~/domain/products/github-token-provider.js";
 import {
@@ -59,13 +60,6 @@ export const workflowFilesOf = (changedFiles: readonly string[]): string[] =>
 export const publishTokenScope = (changedFiles: readonly string[]): GitHubTokenScope =>
   workflowFilesOf(changedFiles).length === 0 ? PUBLISH_TOKEN_SCOPE : { ...PUBLISH_TOKEN_SCOPE, workflows: "write" };
 
-/**
- * The author date and the committer date of every Factoree publication commit. The value is a
- * fixed constant, so two attempts of one Run build the identical commit object. The real
- * publication time stays visible in the pull request and in the Run row.
- */
-export const PUBLICATION_COMMIT_TIMESTAMP = "1970-01-01T00:00:00Z";
-
 /** The head branch of one Run. AT-35 requires a stable name, so a retry finds the same branch. */
 export const publishBranchName = (runId: string): string => `factoree/run-${runId}`;
 
@@ -102,6 +96,8 @@ const firstBodyFacts = (input: {
 });
 
 export interface PublishActivityInput {
+  /** The commit date, taken once by the workflow. Absent in a history scheduled before the field. */
+  commitTimestamp?: string;
   runId: string;
   tenantId: string;
   productId: string;
@@ -326,6 +322,8 @@ export interface PublishFollowUpActivityOutput {
 
 /** docs/specs/pr-review-merge-and-deploy.md, slice 4. The trusted merge of the base into a pull request branch. */
 export interface BringCurrentMergeActivityInput {
+  /** The commit date, taken once by the workflow. Absent in a history scheduled before the field. */
+  commitTimestamp?: string;
   runId: string;
   tenantId: string;
   productId: string;
@@ -358,6 +356,8 @@ export type PushBringCurrentMergeActivityOutput = { kind: "pushed"; commitSha: s
 
 /** docs/specs/draft-of-failed-run.md. The input of the draft publication of one failed run. */
 export interface PublishDraftActivityInput {
+  /** The commit date, taken once by the workflow. Absent in a history scheduled before the field. */
+  commitTimestamp?: string;
   runId: string;
   tenantId: string;
   productId: string;
@@ -649,7 +649,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         // AT-35. The commit must be deterministic. A retry that repeats the push must produce
         // the identical commit SHA, so the second push is a fast-forward no-op. A wall clock
         // value produces a new commit SHA on every attempt, and git then refuses the push.
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
         // The temporary directory holds a clone and a credentialed remote. A removal failure
@@ -772,7 +772,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         verifiedGitVersion: patch.gitVersion,
         commitMessage,
         // AT-35. A retry builds the identical commit, so its push changes nothing.
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
         parentSha: input.parentSha,
@@ -861,7 +861,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         headSha: input.headSha,
         baseBranch: input.baseBranch,
         commitMessage: bringCurrentMessage(input),
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
       });
@@ -913,7 +913,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         baseBranch: input.baseBranch,
         baseSha: input.baseSha,
         commitMessage: bringCurrentMessage(input),
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
       };
@@ -1023,7 +1023,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         verifiedPatchSha256: patchSha256,
         verifiedGitVersion: "the git of the work sprite that captured the stored patch",
         commitMessage,
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
         onCleanupFailure: (error: unknown) => {

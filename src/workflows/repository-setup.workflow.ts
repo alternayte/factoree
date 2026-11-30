@@ -1,6 +1,7 @@
 import { ActivityFailure, ApplicationFailure, log, proxyActivities, sleep, workflowInfo } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
+import { gitCommitTimestamp } from "../domain/publishing/commit-timestamp.js";
 
 /**
  * docs/specs/repository-setup-and-services.md. An agent session is expensive and not idempotent,
@@ -67,7 +68,7 @@ export const repositorySetupWorkflow = async (input: { setupId: string }): Promi
       await record.finishSetup({ setupId: input.setupId, status: "failed", pullRequestUrl: null, failureMessage: session.reason });
       return;
     }
-    const proof = await withSlot(() => activities.proveAndPublishSetup({ setupId: input.setupId, session }));
+    const proof = await withSlot(() => activities.proveAndPublishSetup({ setupId: input.setupId, session, commitTimestamp: gitCommitTimestamp(Date.now()) }));
     // DI-21.20. No pull request means no merge, so the app-change issues start now. They come
     // before the status, so a failed create leaves a failed setup, not a quiet unchanged one.
     if (proof.status === "unchanged") await record.createSetupAppChangeIssues({ setupId: input.setupId });
