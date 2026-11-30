@@ -40,7 +40,7 @@ const toDelivery = (entry: unknown): AppHookDelivery | null => {
 };
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.260. The App webhook deliveries, read with the App JWT
+ * docs/specs/webhook-recovery.md, DI-21.252. The App webhook deliveries, read with the App JWT
  * (GitHub REST docs "REST API endpoints for GitHub App webhooks", read 2026-11-30):
  * `GET /app/hook/deliveries?per_page=100&cursor=` answers the attempts newest first, and the Link
  * header names the cursor of the next page. `POST /app/hook/deliveries/{delivery_id}/attempts`

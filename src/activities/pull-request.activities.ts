@@ -604,7 +604,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
   },
 
   /**
-   * docs/specs/webhook-recovery.md, DI-21.266. The re-read of an open pull request after 6 hours with
+   * docs/specs/webhook-recovery.md, DI-21.258. The re-read of an open pull request after 6 hours with
    * no event. It answers the events to queue: a `closed` event when GitHub reports it closed or
    * merged, a `synchronized` event when GitHub reports a head the record does not hold, or none. The
    * fixed delivery ids let `pull_request_event` drop a second re-read of the same fact. The re-read
@@ -649,7 +649,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     pullRequestId: string;
     merged: boolean;
     mergeCommitSha: string | null;
-    /** docs/specs/webhook-recovery.md, DI-21.266. GitHub's `merged_at` of a merge that a re-read found. */
+    /** docs/specs/webhook-recovery.md, DI-21.258. GitHub's `merged_at` of a merge that a re-read found. */
     closedAt?: string;
   }): Promise<PullRequestState> {
     const pullRequest = await dependencies.pullRequests.markClosed(input.tenantId, input.pullRequestId, {

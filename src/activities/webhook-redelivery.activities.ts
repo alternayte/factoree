@@ -9,7 +9,7 @@ export interface WebhookRedeliveryActivityDependencies {
   /** Null when the install settings hold no GitHub App. */
   deliveries: () => Promise<AppWebhookDeliveries | null>;
   logger: Logger;
-  /** DI-21.267. The one wake-up of each open PR workflow from before `pr-reread`. */
+  /** DI-21.259. The one wake-up of each open PR workflow from before `pr-reread`. */
   rereadWake?: {
     store: RereadWakeStore;
     signal: (workflowId: string) => Promise<"woken" | "gone">;
@@ -19,7 +19,7 @@ export interface WebhookRedeliveryActivityDependencies {
 /** docs/specs/webhook-recovery.md. The activity of the `github-redelivery` schedule. */
 export const createWebhookRedeliveryActivities = (dependencies: WebhookRedeliveryActivityDependencies) => ({
   async redeliverGitHubWebhooks(): Promise<GitHubRedeliveryPassResult> {
-    // DI-21.267. The wake-ups need no GitHub App, and a failure of them costs only them.
+    // DI-21.259. The wake-ups need no GitHub App, and a failure of them costs only them.
     if (dependencies.rereadWake !== undefined) {
       try {
         await wakeOpenPullRequestWorkflows({ ...dependencies.rereadWake, logger: dependencies.logger });

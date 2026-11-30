@@ -12,7 +12,7 @@ export const registerLinearWebhookRoutes = (
     secret: () => Promise<string | null>;
     delegation: DelegationService;
     logger: Logger;
-    /** docs/specs/webhook-recovery.md, DI-21.261. The last accepted delivery and the last 401. */
+    /** docs/specs/webhook-recovery.md, DI-21.253. The last accepted delivery and the last 401. */
     webhookHealth?: Pick<WebhookDeliveryRecorder, "accepted" | "unauthorized">;
   },
 ): void => {

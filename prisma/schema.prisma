@@ -1243,7 +1243,7 @@ model PullRequest {
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?             @map("change_set_status_key")
   workflowId                  String              @map("workflow_id")
-  // docs/specs/webhook-recovery.md, DI-21.267. When the redelivery pass sent the one wake-up that
+  // docs/specs/webhook-recovery.md, DI-21.259. When the redelivery pass sent the one wake-up that
   // arms the re-read of a PR workflow from before `pr-reread`. Null until then.
   rereadWokenAt               DateTime?           @map("reread_woken_at")
   createdAt                   DateTime            @default(now()) @map("created_at")
@@ -1651,7 +1651,7 @@ model StoredArtifact {
   @@map("stored_artifact")
 }
 
-// docs/specs/webhook-recovery.md, DI-21.261. One row per webhook source, `github` or `linear`. The
+// docs/specs/webhook-recovery.md, DI-21.253. One row per webhook source, `github` or `linear`. The
 // webhook route writes the last accepted delivery and the last 401, each at most once a minute.
 // The GitHub redelivery pass keeps its mark and the time of the last pass that stopped at the page
 // limit on the `github` row.
@@ -1668,7 +1668,7 @@ model WebhookSource {
   @@map("webhook_source")
 }
 
-// docs/specs/webhook-recovery.md, DI-21.262. One failed GitHub App webhook delivery, by its GUID,
+// docs/specs/webhook-recovery.md, DI-21.254. One failed GitHub App webhook delivery, by its GUID,
 // and the redeliveries Factoree sent of it.
 model WebhookRedelivery {
   guid          String    @id

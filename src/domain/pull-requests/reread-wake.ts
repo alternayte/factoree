@@ -10,7 +10,7 @@ export interface RereadWakeStore {
 export const MAX_WAKES_PER_PASS = 100;
 
 /**
- * docs/specs/webhook-recovery.md, DI-21.267. A PR workflow from before `pr-reread` waits for an
+ * docs/specs/webhook-recovery.md, DI-21.259. A PR workflow from before `pr-reread` waits for an
  * event with no timer. One `rereadWake` signal per open pull request makes its loop pass the patch,
  * which arms the 6-hour re-read. The row records the wake-up, so each workflow gets one. A workflow
  * that already re-reads ignores the signal, and a workflow that no longer runs needs none, so both

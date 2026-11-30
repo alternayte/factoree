@@ -584,7 +584,7 @@ export class PrismaRunRepository implements RunRepository {
   }
 
   /**
-   * docs/specs/worker-health-and-metrics.md, DI-21.251. The runs not in a terminal state, per tenant
+   * docs/specs/worker-health-and-metrics.md, DI-21.248. The runs not in a terminal state, per tenant
    * and product, for `factoree_active_runs`. Every product has a row, so a product whose last run
    * ended reads 0 rather than no sample.
    */

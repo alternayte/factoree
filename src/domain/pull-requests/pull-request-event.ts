@@ -33,7 +33,7 @@ export interface PullRequestClosedEvent {
   mergeCommitSha: string | null;
   headSha: string;
   /**
-   * docs/specs/webhook-recovery.md, DI-21.266. GitHub's `merged_at` of a merge that a re-read found.
+   * docs/specs/webhook-recovery.md, DI-21.258. GitHub's `merged_at` of a merge that a re-read found.
    * The deploy window starts at it. A webhook close carries none: it arrives at the merge.
    */
   mergedAt?: string;
