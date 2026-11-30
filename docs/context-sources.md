@@ -1,6 +1,6 @@
 # Context sources
 
-This page tells you what each context source of a product gives the agents, and when to add one. For the full design, read SDD §17 to §23 in `docs/factoree-sdd.md`.
+This page tells you what each context source of a product gives the agents, when to add one, and what each authority class means.
 
 ## What a context source does
 
@@ -35,17 +35,82 @@ A normal MCP server does not fit as it is. The server must offer two tools that 
 
 For a server such as Notion or Confluence, write a thin wrapper that offers these two tools. Use **Test** in the form to see the items that a run would get.
 
-## Authority
+## Authority classes
 
-Each item has an authority class. When the refiner quotes two items that disagree, the higher class wins. When both items have the same class, Factoree asks a human. The ladders:
+An authority class tells Factoree how much to trust an item when two items disagree. It does not change what the agents read. The agents read every item in the contract.
 
-- Product intent: `work_item_decision` > `approved_product_specification` > `product_documentation`.
-- Architecture intent: `accepted_adr` > `approved_architecture_specification` > `architecture_documentation` > `repository_readme`.
-- Interface contract: `machine_readable_contract` > `contract_tests` > `api_documentation` > `prose_documentation`.
+The classes sit in five groups. Each group answers one question. A class can only win against a class of the same group. A product spec and an OpenAPI file never conflict, because they answer different questions.
 
-Classes in different ladders never conflict. Give an MCP or llms.txt source a higher class only when its content is approved. If you rank a draft wiki as `approved_product_specification`, it beats the README.
+When the refiner quotes two items that disagree:
 
-In the repository, only ADRs and the files that `context.authority` in `.factoree/config.yaml` names carry architecture authority. Other files under `docs/` are `documentation`. The agents read them, but they never enter a conflict.
+- If one class is higher in its group, that item wins. Factoree records the result.
+- If both items have the same class, Factoree asks a human in Linear which one governs.
+
+The built-in sources choose the class from the item. For an MCP or llms.txt source, you choose one class for the whole source. Pick the class that describes its content truthfully.
+
+### Product intent: what must the product do?
+
+Highest first.
+
+| Class | Meaning | Where it comes from |
+|---|---|---|
+| `work_item_decision` | What the issue says, and each answer a human gives in the run. Nothing outranks it. | Linear: the issue, its comments and images, and human answers. |
+| `approved_product_specification` | A product spec that someone signed off. It states what to build and is final. | Only an MCP or llms.txt source that you set to it. Example: the approved specs space of a wiki. |
+| `product_documentation` | A product text that is not signed off: a draft spec, a brief, user docs. | Linear: a link in the issue. Or an MCP or llms.txt source that you set to it. |
+
+### Architecture intent: how must the system be built?
+
+Highest first.
+
+| Class | Meaning | Where it comes from |
+|---|---|---|
+| `accepted_adr` | An architecture decision record with status Accepted. | Repository: a `.md` file in `adr/`, `adrs/`, `decisions/` or `architecture/`, or named `adr-NNN`. Factoree reads the status. A Superseded, Deprecated or Rejected ADR is dropped. An ADR with no status, or Proposed or Draft, becomes `documentation`. |
+| `approved_architecture_specification` | An architecture design that someone signed off. | Only an MCP or llms.txt source that you set to it. |
+| `architecture_documentation` | A design document that the team trusts, but that is not a formal decision. | Repository: a `.md` file that `context.authority` in `.factoree/config.yaml` names. |
+| `repository_readme` | The README at the root of the repository. | Repository: `README.md` at the root only. |
+| `documentation` | Any other doc. The agents read it, but it never enters a conflict. | Repository: a `.md` file under `doc/` or `docs/` that `context.authority` does not name. |
+
+`documentation` is the safe default. Most of `docs/` holds plans, notes and old reports. If those files could win a conflict, an old plan could override a current design. Name only the files that you trust in `context.authority`.
+
+### Interface contract: what does an API accept and return?
+
+Highest first.
+
+| Class | Meaning | Where it comes from |
+|---|---|---|
+| `machine_readable_contract` | A versioned schema that a tool can check. | Repository: `openapi.yaml`, `openapi.json`, `asyncapi.yaml`, `.proto` and `.graphql` files. |
+| `contract_tests` | Tests that check a service against its contract, such as Pact tests. | Only an MCP or llms.txt source that you set to it. |
+| `api_documentation` | Reference docs of an API: endpoints, fields, errors. | Only an MCP or llms.txt source that you set to it. Example: the API reference of a vendor. |
+| `prose_documentation` | Guides and tutorials that describe an API in words. | MCP and llms.txt sources, by default. |
+
+### Current implementation: what does the code do now?
+
+| Class | Meaning | Where it comes from |
+|---|---|---|
+| `source_code` | The code of the repository. | Repository: the checkout and its source files. |
+| `executable_tests` | The tests of the repository. | Repository: files in `test/`, `tests/`, `spec/`, `__tests__/`, or named `*.test.*` or `*.spec.*`. |
+| `runtime_behavior` | What the running app does. | Only an MCP or llms.txt source that you set to it. |
+
+These three classes are equal. Together they are the evidence of what the code does now, so they never conflict with each other.
+
+### System topology: what exists and how does it connect?
+
+| Class | Meaning | Where it comes from |
+|---|---|---|
+| `declarative_catalog` | A catalog of services, owners and APIs. | Backstage. |
+| `repository_configuration` | The Factoree config of a repository. | Repository: `.factoree/config.yaml`. |
+
+These two classes are equal and never conflict with each other.
+
+### Choose a class for an MCP or llms.txt source
+
+- The source holds signed-off product specs: `approved_product_specification`.
+- The source holds product briefs, drafts or user docs: `product_documentation`.
+- The source holds signed-off architecture designs: `approved_architecture_specification`.
+- The source is the API reference of a vendor or of an internal service: `api_documentation`.
+- The source is a guide or tutorial site: `prose_documentation`. This is the default.
+
+Do not set a class higher than the content deserves. If you set a draft wiki to `approved_product_specification`, a draft wins against every `product_documentation` item, such as a page that the issue links, and Factoree never asks you.
 
 ## Limits
 
