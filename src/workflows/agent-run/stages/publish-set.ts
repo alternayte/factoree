@@ -22,6 +22,8 @@ export interface PublishedTarget {
 
 /** The facts every set publication carries into each pull request. */
 export interface SetPublicationFacts {
+  /** The commit date of every target, taken once by the workflow. */
+  commitTimestamp: string;
   draft: boolean;
   /** The set tree the review examined. */
   worktreeSha: string;
@@ -181,6 +183,7 @@ export const publishChangeSet = async (
     let publication: PublishActivityOutput;
     try {
       publication = await publishingActivities.publish({
+        commitTimestamp: facts.commitTimestamp,
         runId: run.id,
         tenantId: input.tenantId,
         productId: input.productId,
@@ -273,6 +276,7 @@ export const publishSetFollowUp = async (
     const merges = pullRequest.mergesBase && member.pullRequestId === pullRequest.pullRequestId;
     try {
       const pushed = await publishingActivities.publishFollowUp({
+        commitTimestamp: facts.commitTimestamp,
         runId: run.id,
         tenantId: run.input.tenantId,
         productId: run.input.productId,

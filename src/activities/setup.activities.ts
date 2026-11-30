@@ -55,7 +55,7 @@ import { signInStepsOf } from "~/domain/validation/user-validator.js";
 import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
-import { PUBLICATION_COMMIT_TIMESTAMP } from "./publishing.activities.js";
+import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
 import { NO_HOST_CREDENTIALS, type HostCredentialAccess } from "~/domain/products/host-credentials.js";
 import { applyEgress, assertBindable, probeCredentialHosts, probeHosts, type CredentialBindingStore, type CredentialEgress } from "~/domain/runs/credential-egress.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -315,7 +315,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
   };
 
   /** The proof of one setup. proveAndPublishSetup times it. */
-  const prove = async (input: { setupId: string; session: Extract<SetupSessionOutput, { kind: "proposed" }> }): Promise<SetupProofOutput> => {
+  const prove = async (input: { setupId: string; session: Extract<SetupSessionOutput, { kind: "proposed" }>; commitTimestamp?: string }): Promise<SetupProofOutput> => {
       const { setup, product, url } = await load(input.setupId);
       const session = input.session;
       let config;
@@ -686,7 +686,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         verifiedPatchSha256: finalPatch.patchSha256,
         verifiedGitVersion: finalPatch.gitVersion,
         commitMessage: `Factoree setup\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`,
-        commitTimestamp: PUBLICATION_COMMIT_TIMESTAMP,
+        commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
       });
@@ -996,7 +996,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
      * the proposed allow list, keeps the parts that passed, and opens the pull request.
      * docs/specs/setup-speed-and-history.md: the setup row records the proof time.
      */
-    async proveAndPublishSetup(input: { setupId: string; session: Extract<SetupSessionOutput, { kind: "proposed" }> }): Promise<SetupProofOutput> {
+    async proveAndPublishSetup(input: { setupId: string; session: Extract<SetupSessionOutput, { kind: "proposed" }>; commitTimestamp?: string }): Promise<SetupProofOutput> {
       const started = Date.now();
       try {
         return await prove(input);
