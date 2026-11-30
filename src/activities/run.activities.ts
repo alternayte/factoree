@@ -50,7 +50,6 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     }
     if (created) {
       metrics.runsStarted.inc({ tenant_id: input.tenantId, product_id: input.productId });
-      metrics.activeRuns.inc({ tenant_id: input.tenantId, product_id: input.productId });
     }
     dependencies.logger.info("run received", {
       tenant_id: run.tenantId,
@@ -164,7 +163,6 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     const completedAt = run.completedAt ?? new Date(input.completedAt);
     // An activity retry after a successful write must not count the terminal state twice.
     if (!alreadyTerminal) {
-      metrics.activeRuns.dec(labels);
       metrics.runDuration.observe(labels, Math.max(0, completedAt.getTime() - run.createdAt.getTime() - (input.waitedMs ?? 0)) / 1000);
       if (input.status === "READY_FOR_HUMAN") metrics.runsReady.inc(labels);
       else if (input.status === "REPORTED") metrics.runsReported.inc(labels);

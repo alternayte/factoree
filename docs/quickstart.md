@@ -495,6 +495,64 @@ busy install, use drain mode for it (`docs/specs/drain-mode.md`):
 A restart of the same release keeps drain mode on. Turn it off by hand after a
 drain for maintenance.
 
+## 11. Health and metrics
+
+Factoree serves Prometheus metrics (`docs/specs/worker-health-and-metrics.md`).
+Scrape two targets:
+
+- The API: `GET /metrics` on the API port. It needs `Authorization: Bearer
+  <API_KEY>`, because the API port is public.
+- Each worker: `GET /metrics` on `FACTOREE_WORKER_PORT`, default 3001. It has no
+  auth. Do not publish this port. The Helm chart puts it on no Service and no
+  ingress. Set `worker.metrics.podMonitor.enabled=true` to scrape it with the
+  Prometheus operator. The compose file publishes no worker port, so a
+  Prometheus on the compose network scrapes `worker:3001`.
+
+Each process serves only the metrics that it writes:
+
+- The API holds `factoree_human_interventions_total` and the API share of
+  `factoree_runs_cancelled_total`.
+- The worker holds all other `factoree_*` metrics.
+- `factoree_active_runs` reads the run table at each scrape. Each worker
+  replica reports the full count, so read it with `max`, not `sum`. A run that
+  waits for a human answer or for a blocker counts as active.
+- Counters and histograms are per pod. A restart resets them, and `increase()`
+  and `rate()` handle the reset.
+
+The worker serves `/healthz` and `/readyz` on the same port:
+
+- `/healthz` answers 200 while the worker polls Temporal and its last Temporal
+  check is at most 60 seconds old. Kubernetes restarts a worker that fails it.
+- `/readyz` answers 200 when `/healthz` does and PostgreSQL answers.
+- `docker compose ps` shows `api` and `worker` as healthy.
+
+Three starter alerts:
+
+```yaml
+groups:
+  - name: factoree
+    rules:
+      - alert: FactoreeRunsFailed
+        expr: sum by (tenant_id, product_id, category) (increase(factoree_runs_failed_total[1h])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Runs of product {{ $labels.product_id }} failed with category {{ $labels.category }}"
+      - alert: FactoreeNoRunEnded
+        expr: |
+          (sum(increase(factoree_run_duration_seconds_count[6h])) or vector(0)) == 0
+          and on () sum(max by (tenant_id, product_id) (factoree_active_runs)) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "No run ended in 6 hours while runs are active"
+      # Needs kube-state-metrics. Use the worker deployment name of the release.
+      - alert: FactoreeWorkerNotReady
+        expr: kube_deployment_status_replicas_unavailable{deployment="factoree-worker"} > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "A Factoree worker is not ready for 5 minutes"
+```
+
 ## Troubleshooting
 
 **The setup token is not valid.** The API issues a new token on each start
