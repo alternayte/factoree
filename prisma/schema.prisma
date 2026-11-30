@@ -1670,6 +1670,8 @@ model WebhookSource {
   redeliveryMark      DateTime? @map("redelivery_mark")
   lastPassAt          DateTime? @map("last_pass_at")
   deliveriesNotReadAt DateTime? @map("deliveries_not_read_at")
+  // DI-21.267. When the install started to record the source. Linear silence counts from it.
+  createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
   @@map("webhook_source")

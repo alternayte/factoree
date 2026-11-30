@@ -16,7 +16,7 @@ const NOW = new Date("2026-11-30T12:00:00Z");
 const minutesAgo = (minutes: number): Date => new Date(NOW.getTime() - minutes * 60_000);
 
 class MemoryStore implements WebhookHealthStore {
-  facts: WebhookSourceFacts = { lastAcceptedAt: null, lastUnauthorizedAt: null, redeliveryMark: null, lastPassAt: null, deliveriesNotReadAt: null };
+  facts: WebhookSourceFacts = { lastAcceptedAt: null, lastUnauthorizedAt: null, redeliveryMark: null, lastPassAt: null, deliveriesNotReadAt: null, recordingSince: null };
   readonly rows = new Map<string, WebhookRedeliveryRecord>();
   source(): Promise<WebhookSourceFacts> {
     return Promise.resolve(this.facts);

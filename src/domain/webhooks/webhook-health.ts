@@ -14,6 +14,11 @@ export interface WebhookSourceFacts {
   lastPassAt: Date | null;
   /** github only. The time of the last pass that stopped at the page limit. */
   deliveriesNotReadAt: Date | null;
+  /**
+   * DI-21.267. When the install started to record this source: the release that brought webhook
+   * health, or the row's first write. Null when no row exists.
+   */
+  recordingSince: Date | null;
 }
 
 /** One failed GUID and the redeliveries Factoree sent of it (DI-21.254). */
@@ -63,6 +68,17 @@ export const MAX_REDELIVERIES = 3;
 export const FAILURE_WINDOW_MS = 24 * 60 * 60_000;
 /** DI-21.256. The fallback of the Linear part: no Linear delivery for this long warns. */
 export const LINEAR_SILENCE_MS = 24 * 60 * 60_000;
+
+/**
+ * DI-21.267. Linear is silent when the later of its last accepted delivery and the start of the
+ * recording is at least `LINEAR_SILENCE_MS` ago. An install just upgraded has recorded no delivery
+ * yet, and that alone is no silence.
+ */
+export const linearSilent = (facts: Pick<WebhookSourceFacts, "lastAcceptedAt" | "recordingSince">, now: Date): boolean => {
+  const times = [facts.lastAcceptedAt, facts.recordingSince].filter((time): time is Date => time !== null).map((time) => time.getTime());
+  if (times.length === 0) return false;
+  return now.getTime() - Math.max(...times) >= LINEAR_SILENCE_MS;
+};
 /** DI-21.254. A row whose newest fact is older than this is deleted by a pass. */
 export const REDELIVERY_RETENTION_MS = 7 * 24 * 60 * 60_000;
 

@@ -40,6 +40,7 @@ export class PrismaWebhookHealthStore implements WebhookHealthStore {
       redeliveryMark: row?.redeliveryMark ?? null,
       lastPassAt: row?.lastPassAt ?? null,
       deliveriesNotReadAt: row?.deliveriesNotReadAt ?? null,
+      recordingSince: row?.createdAt ?? null,
     };
   }
 

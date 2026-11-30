@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   FAILURE_WINDOW_MS,
-  LINEAR_SILENCE_MS,
+  linearSilent,
   REDELIVERY_WINDOW_MS,
   secretMismatch,
   type WebhookHealthStore,
@@ -109,7 +109,7 @@ export const registerWebhookHealthRoutes = (app: FastifyInstance, dependencies: 
           lastAcceptedAt: iso(linear.lastAcceptedAt),
           lastUnauthorizedAt: iso(linear.lastUnauthorizedAt),
           secretMismatch: secretMismatch(linear),
-          silent: linear.lastAcceptedAt === null || now.getTime() - linear.lastAcceptedAt.getTime() >= LINEAR_SILENCE_MS,
+          silent: linearSilent(linear, now),
         },
       };
     },
