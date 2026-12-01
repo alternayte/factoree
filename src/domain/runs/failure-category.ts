@@ -28,6 +28,11 @@ export const RUN_FAILURE_CATEGORIES = [
   "REVIEW",
   /** Patch capture, the hash assertion, or the GitHub publication failed. SDD section 46. */
   "PUBLICATION",
+  /**
+   * docs/specs/secret-in-patch.md. The patch holds a secret. The next human action is to check and
+   * rotate a credential, which no failed test asks.
+   */
+  "SECURITY",
   /** Factoree broke its own invariant. SDD section 68. An operator files a defect. */
   "INTERNAL",
   /**
@@ -64,6 +69,7 @@ const CATEGORY_BY_REASON: Record<RunFailureReason, RunFailureCategory> = {
   PATCH_HASH_MISMATCH: "PUBLICATION",
   EMPTY_PATCH: "PUBLICATION",
   PUBLICATION_FAILED: "PUBLICATION",
+  SECRET_IN_PATCH: "SECURITY",
   COMPLETION_INVARIANT_UNMET: "INTERNAL",
   COST_CAP_REACHED: "COST",
   INTERNAL_ERROR: "INTERNAL",

@@ -57,7 +57,7 @@ export type SpendEnforcement = "in_session" | "between_sessions";
 /**
  * The runners with a per-session spend flag. Claude Code takes `--max-budget-usd`. The help of the
  * pinned opencode 1.19.5 (`opencode run --help`) names no spend flag, and a step limit is not a
- * spend limit (DI-21.301). A new runner, a cloud runner included, joins this set only when its CLI
+ * spend limit (DI-21.290). A new runner, a cloud runner included, joins this set only when its CLI
  * takes a spend limit.
  */
 const IN_SESSION_RUNNERS: ReadonlySet<string> = new Set(["claude"]);
@@ -71,7 +71,7 @@ export const remainingCapUsd = (capUsd: number, spentUsd: number): number => cap
  * The `--max-budget-usd` value of a session: the remainder in whole cents, rounded down so the
  * session never gets more than the cap allows, and at least one cent, because the CLI needs a
  * positive amount. A remainder under one cent ends the session after its first model call
- * (DI-21.302).
+ * (DI-21.291).
  */
 export const spendFlagValue = (remainingUsd: number): string => (Math.max(1, Math.floor(remainingUsd * 100 + 1e-9)) / 100).toFixed(2);
 

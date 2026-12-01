@@ -18,7 +18,7 @@ const SLUG_PATTERN = "[a-z0-9][a-z0-9\\-]*";
 const MODEL_PATTERN = "[^\\s/]+/\\S+";
 const KEY_NAME_PATTERN = "[A-Z][A-Z0-9_]*";
 /**
- * docs/specs/cost-limits.md, DI-21.306. The cost limits setup proposes for the first product. The
+ * docs/specs/cost-limits.md, DI-21.295. The cost limits setup proposes for the first product. The
  * operator can change or clear both; an empty field sets none.
  */
 const PROPOSED_RUN_CAP_USD = "10";

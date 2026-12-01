@@ -2564,6 +2564,23 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "secret_in_patch";
+            message: string;
+            detail: {
+              where: "capture" | "publication" | "setup";
+              hits: Array<{
+                file: string;
+                line: number | null;
+                secret: string;
+              }>;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "run_ended";
             message: string;
             detail: {
@@ -2978,6 +2995,23 @@ export type ListRunEventsResponses = {
             spentUsd: number;
             capUsd: number;
             inSession: boolean;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "secret_in_patch";
+          message: string;
+          detail: {
+            where: "capture" | "publication" | "setup";
+            hits: Array<{
+              file: string;
+              line: number | null;
+              secret: string;
+            }>;
           };
           createdAt: string;
         }
@@ -3697,6 +3731,23 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "secret_in_patch";
+          message: string;
+          detail: {
+            where: "capture" | "publication" | "setup";
+            hits: Array<{
+              file: string;
+              line: number | null;
+              secret: string;
+            }>;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -4004,6 +4055,23 @@ export type ListRepositorySetupHistoryResponses = {
               spentUsd: number;
               capUsd: number;
               inSession: boolean;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "secret_in_patch";
+            message: string;
+            detail: {
+              where: "capture" | "publication" | "setup";
+              hits: Array<{
+                file: string;
+                line: number | null;
+                secret: string;
+              }>;
             };
             createdAt: string;
           }

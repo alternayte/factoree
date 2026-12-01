@@ -4,6 +4,7 @@ import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuratio
 import { withCauseText } from "../../domain/runs/failure-cause.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
 import { COST_CAP_REACHED_TYPE } from "../../domain/runs/cost-limits.js";
+import { SECRET_IN_PATCH_TYPE } from "../../domain/security/secret-in-patch-type.js";
 
 /**
  * Reports whether a failure, or any cause below it, is an application failure of this type.
@@ -23,7 +24,7 @@ export const isSandboxSlotUnavailable = (error: unknown): boolean => hasFailureT
 /** docs/specs/cost-limits.md. An agent activity whose session its runner's spend limit stopped. */
 export const isCostCapFailure = (error: unknown): boolean => hasFailureType(error, COST_CAP_REACHED_TYPE);
 /**
- * DI-21.310. False when the activity ended at the cap before it started a session, true when the
+ * DI-21.299. False when the activity ended at the cap before it started a session, true when the
  * runner's spend limit stopped one. A failure with no detail reads as a stop inside a session.
  */
 export const costCapInSession = (error: unknown): boolean => {
@@ -55,8 +56,31 @@ export const causeOf = (error: unknown): string => {
 export const withCause = (sentence: string, error: unknown): string => withCauseText(sentence, causeOf(error));
 
 /** Maps a publication failure to its SDD failure reason. */
-export const publicationFailureReasonOf = (error: unknown): "PATCH_HASH_MISMATCH" | "EMPTY_PATCH" | "PUBLICATION_FAILED" =>
-  hasFailureType(error, "PATCH_HASH_MISMATCH") ? "PATCH_HASH_MISMATCH" : hasFailureType(error, "EMPTY_PATCH") ? "EMPTY_PATCH" : "PUBLICATION_FAILED";
+export const publicationFailureReasonOf = (error: unknown): "PATCH_HASH_MISMATCH" | "EMPTY_PATCH" | "PUBLICATION_FAILED" | "SECRET_IN_PATCH" =>
+  hasFailureType(error, SECRET_IN_PATCH_TYPE)
+    ? "SECRET_IN_PATCH"
+    : hasFailureType(error, "PATCH_HASH_MISMATCH")
+      ? "PATCH_HASH_MISMATCH"
+      : hasFailureType(error, "EMPTY_PATCH")
+        ? "EMPTY_PATCH"
+        : "PUBLICATION_FAILED";
+
+/** docs/specs/secret-in-patch.md. The sentence of a publication the secret scan refused. */
+export const SECRET_IN_PATCH_SENTENCE = "The patch holds a secret, so Factoree pushed nothing. Check each place below, and rotate the credential if it is real.";
+
+/**
+ * docs/specs/secret-in-patch.md. The repair findings of a captured patch that holds a secret, or null
+ * for any other failure. The activity puts one redacted finding per hit in the failure details.
+ */
+export const secretFindingsOf = (error: unknown): string[] | null => {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if (current instanceof ApplicationFailure && current.type === SECRET_IN_PATCH_TYPE) {
+      const findings = current.details?.[0];
+      return Array.isArray(findings) ? findings.filter((finding): finding is string => typeof finding === "string") : [current.message];
+    }
+  }
+  return null;
+};
 
 /** A Linear post or another best-effort call must not abort the workflow after the durable state is written. */
 export const notify = async (send: () => Promise<unknown>): Promise<void> => {

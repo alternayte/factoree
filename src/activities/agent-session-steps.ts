@@ -26,7 +26,7 @@ export const AGENT_REATTACH_UNSUPPORTED_TYPE = "AgentReattachUnsupported";
 /** The interval between two heartbeats of an agent activity. A cancel reaches it only through one. */
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
-/** DI-21.310. The smallest remainder a session starts with: one cent, the smallest `--max-budget-usd`. */
+/** DI-21.299. The smallest remainder a session starts with: one cent, the smallest `--max-budget-usd`. */
 const MIN_SPEND_LIMIT_USD = 0.01;
 
 /** The time one cancel of the live process gets before the activity gives up on it. */
@@ -168,7 +168,7 @@ export class AgentSessionSteps {
   private readonly ownKeys = new Set<string>();
   private ownCostUsd = 0;
   private readonly resultsByKey = new Map<string, AgentRunResult[]>();
-  /** DI-21.310. True when the activity ended at the cap before a process started, not inside a session. */
+  /** DI-21.299. True when the activity ended at the cap before a process started, not inside a session. */
   private cappedBeforeStart = false;
 
   private constructor(
@@ -321,7 +321,7 @@ export class AgentSessionSteps {
     // docs/specs/cost-limits.md. A process this step starts gets what is left of the run's cost cap.
     // A process it takes over keeps the limit it started with.
     const maxBudgetUsd = attach === undefined ? await this.remainingBudget() : undefined;
-    // DI-21.310. Less than a cent left: a CLI spend limit stops only after a whole model call, so no
+    // DI-21.299. Less than a cent left: a CLI spend limit stops only after a whole model call, so no
     // process starts. The rows of the earlier steps are written, and the activity ends at the cap.
     if (maxBudgetUsd !== undefined && maxBudgetUsd < MIN_SPEND_LIMIT_USD) {
       this.costCapped = true;
@@ -370,7 +370,7 @@ export class AgentSessionSteps {
     this.current = null;
     this.publish(this.next);
     if (this.costCapped) {
-      // docs/specs/cost-limits.md, DI-21.310. The money ran out: the row of every session of this
+      // docs/specs/cost-limits.md, DI-21.299. The money ran out: the row of every session of this
       // activity is written here, with every invocation of its key, because the activity code that
       // writes the rest at its end does not run. No reminder or correction spends more.
       await this.recordOwnRows();
@@ -398,7 +398,7 @@ export class AgentSessionSteps {
   }
 
   /**
-   * DI-21.310. Writes the row of every session key of this activity, each from every invocation of
+   * DI-21.299. Writes the row of every session key of this activity, each from every invocation of
    * its key. A row the activity already ended stays as it is, so nothing counts twice.
    */
   private async recordOwnRows(): Promise<void> {

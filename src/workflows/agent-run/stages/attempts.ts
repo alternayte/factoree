@@ -10,7 +10,7 @@ import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
 import { targetResultsSentence } from "../../../domain/publishing/change-set.js";
 import { buildVerifyActivities, cancelActivities, validationActivities } from "../activities.js";
-import { causeOf, SANDBOX_FAULT_SENTENCE } from "../failures.js";
+import { causeOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { CostCapReached, type Run } from "../run.js";
 import {
@@ -142,8 +142,8 @@ class Attempts {
    * with the reason of the check. The REPAIRING write is the first await.
    */
   async repair(
-    failed: { reason: "VERIFICATION_FAILED" | "VALIDATION_FAILED" | "REVIEW_BLOCKING_FINDINGS"; sentence: string; detail: string },
-    repairReason: "VERIFICATION" | "VALIDATION" | "REVIEW",
+    failed: { reason: "VERIFICATION_FAILED" | "VALIDATION_FAILED" | "REVIEW_BLOCKING_FINDINGS" | "SECRET_IN_PATCH"; sentence: string; detail: string },
+    repairReason: "VERIFICATION" | "VALIDATION" | "REVIEW" | "SECRET",
     because: string,
     findings: string[],
   ): Promise<void> {
@@ -319,6 +319,18 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       if (check === null) return await (run.stopped ? run.cancel() : run.timeout());
       checked = check;
     } catch (error) {
+      // docs/specs/secret-in-patch.md. A captured patch that adds a secret never reaches a check
+      // sprite. The implementer wrote the file, so each hit is its repair finding and spends the budget.
+      const secretFindings = secretFindingsOf(error);
+      if (secretFindings !== null && patched(PATCH.secretInPatch)) {
+        await state.repair(
+          { reason: "SECRET_IN_PATCH", sentence: "The patch adds a secret", detail: `${secretFindings.join(" ")} ` },
+          "SECRET",
+          "the patch adds a secret",
+          secretFindings,
+        );
+        continue;
+      }
       return await run.failFrom(
         error,
         "Factoree could not prepare the check sandbox, because the Run configuration is invalid. Repair the bootstrap command or the repository reference.",

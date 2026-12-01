@@ -560,7 +560,7 @@ export class Run {
     if (owner !== undefined && patched(PATCH.costLimits)) {
       const cost = await activities.readRunCost({ tenantId: this.input.tenantId, runId: this.id });
       if (capReached(cost.capUsd, cost.spentUsd)) throw new CostCapReached(owner.role, owner.attempt, false);
-      // DI-21.311. A stop that came during the read must not schedule the activity either.
+      // DI-21.300. A stop that came during the read must not schedule the activity either.
       if (this.stopped) return null;
     }
     const scope = new CancellationScope({ cancellable: true });

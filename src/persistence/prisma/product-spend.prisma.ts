@@ -4,7 +4,7 @@ import type { MonthWindow, ProductMonthSpend, ProductSpendReader } from "~/domai
 /**
  * docs/specs/cost-limits.md. The spend of a product in one UTC calendar month: the agent sessions of
  * its runs, the setup sessions of its setup runs and the sessions of its retros, each by the time
- * its row was written. A session with no recorded cost counts as 0 (DI-21.303).
+ * its row was written. A session with no recorded cost counts as 0 (DI-21.292).
  */
 export class PrismaProductSpend implements ProductSpendReader {
   constructor(private readonly prisma: FactoreePrismaClient) {}

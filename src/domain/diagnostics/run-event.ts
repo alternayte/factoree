@@ -96,6 +96,15 @@ export const runEventDetailSchemas = {
    * runner's own spend limit stopped it (`inSession`).
    */
   cost_cap_reached: z.object({ spentUsd: z.number(), capUsd: z.number(), inSession: z.boolean() }),
+  /**
+   * docs/specs/secret-in-patch.md. The patch adds a secret. `where` is the scan that found it: after
+   * the capture of an attempt, at publication, or before the setup pull request. Each hit names the
+   * file, the line (null for a binary file) and the secret name or credential format, never the value.
+   */
+  secret_in_patch: z.object({
+    where: z.enum(["capture", "publication", "setup"]),
+    hits: z.array(z.object({ file: z.string(), line: z.number().nullable(), secret: z.string() })),
+  }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),
@@ -121,6 +130,7 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "plan_rejected",
   "proposal_rejected",
   "cost_cap_reached",
+  "secret_in_patch",
 ];
 
 /** The run or the setup run an event belongs to. Exactly one. */

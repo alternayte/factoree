@@ -84,7 +84,7 @@ export interface StatusCall {
   status: string;
   repairCount?: number;
   /** SDD section 42 and section 62. The stage that asked for this repair. */
-  repairReason?: "VERIFICATION" | "VALIDATION" | "REVIEW" | "AGENT_HUNG";
+  repairReason?: "VERIFICATION" | "VALIDATION" | "REVIEW" | "AGENT_HUNG" | "SECRET";
 }
 
 /** One recorded `completeRun` call. */
@@ -192,6 +192,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const prepareFailures = new Map<string, (call: number) => Error | null>();
   /** docs/specs/check-isolation.md. The check sprite preparations, and the check sprites released. */
   const checkPrepared: PrepareCheckSandboxActivityInput[] = [];
+  /** docs/specs/secret-in-patch.md. An error the `prepareCheckSandbox` double throws for a run, or null. */
+  const checkPrepareErrors = new Map<string, (input: PrepareCheckSandboxActivityInput) => Error | null>();
   /** docs/specs/refiner-agent.md. The refiner sessions, and the proposal a test sets per Run. */
   const refinerCalls: ProposeRefinementActivityInput[] = [];
   const refinerOutcomes = new Map<string, ProposeRefinementActivityOutput>();
@@ -715,6 +717,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     prepareCheckSandbox: async (activityInput: PrepareCheckSandboxActivityInput) => {
       activityOrder.push("prepareCheckSandbox");
       checkPrepared.push(activityInput);
+      const thrown = checkPrepareErrors.get(activityInput.runId)?.(activityInput) ?? null;
+      if (thrown !== null) throw thrown;
       return {
         // docs/specs/run-speed.md. The reviewer's check sprite carries the verified patch hash.
         spriteId: `check-${activityInput.runId}-${activityInput.attempt}${activityInput.expectedPatchSha256 === undefined ? "" : "-review"}`,
@@ -1303,6 +1307,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     statusFailures,
     prepareFailures,
     checkPrepared,
+    checkPrepareErrors,
     releasedChecks,
     refinerCalls,
     refinerOutcomes,

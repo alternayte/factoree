@@ -68,6 +68,7 @@ describe("publishToBranch", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     });
@@ -92,6 +93,7 @@ describe("publishToBranch", () => {
         verifiedGitVersion: "git version 0.0.0-test",
         commitMessage: "Factoree change\n",
         commitTimestamp: COMMIT_TIMESTAMP,
+        knownSecrets: [],
         authorName: "Factoree",
         authorEmail: "factoree@example.test",
       }),
@@ -113,6 +115,7 @@ describe("publishToBranch", () => {
         verifiedGitVersion: "git version 0.0.0-test",
         commitMessage: "Factoree change\n",
         commitTimestamp: COMMIT_TIMESTAMP,
+        knownSecrets: [],
         authorName: "Factoree",
         authorEmail: "factoree@example.test",
       }),
@@ -136,6 +139,7 @@ describe("publishToBranch", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     });
@@ -158,6 +162,7 @@ describe("publishToBranch", () => {
         verifiedGitVersion: "git version 0.0.0-test",
         commitMessage: "Factoree change\n",
         commitTimestamp: COMMIT_TIMESTAMP,
+        knownSecrets: [],
         authorName: "Factoree",
         authorEmail: "factoree@example.test",
       }),
@@ -179,6 +184,7 @@ describe("publishToBranch", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     };
@@ -232,6 +238,7 @@ describe("publishToBranch", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     })
@@ -258,6 +265,7 @@ describe("publishToBranch", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     };
@@ -390,6 +398,7 @@ describe("publishToBranch, a base PR follow-up", () => {
         verifiedGitVersion: "git version 0.0.0-test",
         commitMessage: "Factoree base follow-up\n",
         commitTimestamp: COMMIT_TIMESTAMP,
+        knownSecrets: [],
         authorName: "Factoree",
         authorEmail: "factoree@example.test",
         parentSha: head,
@@ -462,6 +471,7 @@ describe("the review name query and the publication name query", () => {
       verifiedGitVersion: "git version 0.0.0-test",
       commitMessage: "Factoree change\n",
       commitTimestamp: COMMIT_TIMESTAMP,
+      knownSecrets: [],
       authorName: "Factoree",
       authorEmail: "factoree@example.test",
     });

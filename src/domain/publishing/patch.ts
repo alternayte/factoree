@@ -2,6 +2,7 @@ import { SKILL_PROPOSALS_DIRECTORY } from "~/domain/runs/skill-registry.js";
 import { createHash } from "node:crypto";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import { grepPatternsOf, heldIn, scanPatch, type KnownSecret, type SecretHit } from "~/domain/security/secret-scan.js";
 
 /**
  * Every git configuration value that can change the bytes of a diff. DI-9.3. The
@@ -37,6 +38,9 @@ const TRUSTED_ENVIRONMENT: Record<string, string> = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_TERMINAL_PROMPT: "0",
+  // docs/specs/secret-in-patch.md. The implementer controls `.git`, so a `refs/replace` object it
+  // wrote must not change what a capture or a base check reads.
+  GIT_NO_REPLACE_OBJECTS: "1",
 };
 
 const TRUSTED_GIT_OPTIONS = [
@@ -278,6 +282,72 @@ export const capturePatch = async (
     gitVersion,
   };
 };
+
+/**
+ * docs/specs/secret-in-patch.md. Scans a patch just captured in the sandbox that holds it. The scan
+ * runs on the worker over the patch bytes, so no known value enters the sandbox. The sandbox answers
+ * two things only: the new bytes of a binary file, read from the index as base64 as DI-9.4 carries
+ * the patch, and whether the base SHA holds a format string the patch already put there, through
+ * `git grep -F` under the trusted git binary.
+ */
+export const scanCapturedPatch = async (
+  dependencies: PatchDependencies,
+  input: PatchInput & {
+    /**
+     * The pull request head of a PR follow-up run, whose work sprite holds the diff from the base to
+     * it. The implementer did not write what the head already holds, so a string held there is exempt
+     * as one held at the base is. Absent for every other run.
+     */
+    pullRequestHead?: string;
+  },
+  patch: Pick<VerifiedPatch, "patchBase64">,
+  known: readonly KnownSecret[],
+): Promise<SecretHit[]> =>
+  scanPatch(Buffer.from(patch.patchBase64, "base64"), known, {
+    readBinary: async (file) => {
+      const blobPath = `${input.ref.workspacePath}/secret-scan.blob`;
+      const written = await dependencies.sandbox.exec(input.ref, {
+        file: "/bin/sh",
+        args: ["-c", `${TRUSTED_GIT} "$@" > "$0"`, blobPath, ...TRUSTED_GIT_OPTIONS, "-C", input.primaryPath, "cat-file", "blob", `:${file}`],
+        env: TRUSTED_ENVIRONMENT,
+        isolated: true,
+      });
+      if (written.exitCode !== 0) {
+        throw new PatchError(`the new content of ${file} could not be read with exit code ${written.exitCode}: ${dependencies.redactor.redactText(written.stderr.trim())}`);
+      }
+      const encoded = await dependencies.sandbox.exec(input.ref, {
+        file: "/bin/sh",
+        args: ["-c", 'base64 < "$0"; rm -f "$0"', blobPath],
+        env: TRUSTED_ENVIRONMENT,
+        isolated: true,
+      });
+      if (encoded.exitCode !== 0) {
+        throw new PatchError(`the new content of ${file} could not be read with exit code ${encoded.exitCode}: ${dependencies.redactor.redactText(encoded.stderr.trim())}`);
+      }
+      return Buffer.from(encoded.stdout.replace(/\s+/g, ""), "base64");
+    },
+    baseHolds: async (strings) => {
+      // One `git grep` per revision reads every string at once from a patterns file. The file holds
+      // only strings the patch already put in this sandbox.
+      const patterns = grepPatternsOf(strings);
+      const held = new Set<string>();
+      if (patterns.length === 0) return held;
+      const patternsPath = `${input.ref.workspacePath}/secret-scan.patterns`;
+      await dependencies.sandbox.writeFile(input.ref, patternsPath, `${patterns.join("\n")}\n`);
+      try {
+        for (const revision of [input.baseSha, ...(input.pullRequestHead === undefined ? [] : [input.pullRequestHead])]) {
+          const result = await trustedGit(dependencies.sandbox, input.ref, ["-C", input.primaryPath, "grep", "-F", "-a", "-o", "-h", "-f", patternsPath, revision, "--"]);
+          if (result.exitCode !== 0 && result.exitCode !== 1) {
+            throw new PatchError(`git grep at ${revision} failed with exit code ${result.exitCode}: ${dependencies.redactor.redactText(result.stderr.trim())}`);
+          }
+          for (const value of heldIn(patterns, result.stdout)) held.add(value);
+        }
+      } finally {
+        await dependencies.sandbox.exec(input.ref, { file: "/bin/rm", args: ["-f", patternsPath], env: TRUSTED_ENVIRONMENT, isolated: true }).catch(() => undefined);
+      }
+      return held;
+    },
+  });
 
 /**
  * docs/specs/check-isolation.md. Applies a captured patch to a fresh checkout at the base SHA.

@@ -414,6 +414,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     contextDelivery: dependencies.contextDelivery,
     workItemContent: dependencies.workItemContent,
     evidence: dependencies.evidence,
+    events: dependencies.events,
   }),
   ...createWorkItemActivities({
     content: dependencies.workItemContent ?? NO_WORK_ITEM_CONTENT,
@@ -517,6 +518,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     logger: dependencies.logger,
     tokens: dependencies.tokens,
     stages: dependencies.stages,
+    events: dependencies.events,
   }),
   ...createProofPackActivities({
     runs: dependencies.runs,

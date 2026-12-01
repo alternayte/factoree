@@ -253,7 +253,7 @@ describe("the cost cap in the step layer (docs/specs/cost-limits.md)", () => {
     expect(sessions.rows.map((row) => [row.idempotencyKey, row.outcome, row.usage?.costUsd])).toEqual([["key-1", "cost_cap", 1.02]]);
   });
 
-  // DI-21.310. A refiner whose correction session hits the cap: the pass row is written too.
+  // DI-21.299. A refiner whose correction session hits the cap: the pass row is written too.
   it("writes the rows of the earlier sessions of the activity when a later session hits the cap", async () => {
     const { dependencies, sessions } = world();
     sessions.capUsd = 1;

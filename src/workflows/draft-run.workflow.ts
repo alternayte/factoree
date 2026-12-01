@@ -5,6 +5,7 @@ import type { PublishDraftActivityOutput } from "~/activities/publishing.activit
 // The workflow bundler resolves a relative path only. Both modules import nothing at run time.
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../domain/runs/run-configuration-error.js";
 import { withCauseText } from "../domain/runs/failure-cause.js";
+import { SECRET_IN_PATCH_TYPE } from "../domain/security/secret-in-patch-type.js";
 import { pullRequestWorkflow } from "./pr.workflow.js";
 
 /**
@@ -26,7 +27,7 @@ const publishingActivities = proxyActivities<Activities>({
     maximumAttempts: 3,
     initialInterval: "2 seconds",
     backoffCoefficient: 2,
-    nonRetryableErrorTypes: [RUN_CONFIGURATION_ERROR_TYPE, "PATCH_HASH_MISMATCH", "EMPTY_PATCH", "PUBLICATION_FAILED"],
+    nonRetryableErrorTypes: [RUN_CONFIGURATION_ERROR_TYPE, "PATCH_HASH_MISMATCH", "EMPTY_PATCH", "PUBLICATION_FAILED", SECRET_IN_PATCH_TYPE],
   },
 });
 
@@ -48,6 +49,14 @@ export interface DraftRunWorkflowInput {
 export type DraftRunWorkflowResult =
   | { outcome: "published"; pullRequestUrl: string }
   | { outcome: "refused"; reason: string };
+
+/** docs/specs/secret-in-patch.md. True when the trusted checkout found a secret in the draft patch. */
+const isSecretInPatch = (error: unknown): boolean => {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if (current instanceof ApplicationFailure && current.type === SECRET_IN_PATCH_TYPE) return true;
+  }
+  return false;
+};
 
 /** The innermost message of an activity failure. Temporal wraps it in an outer failure. */
 const causeOf = (error: unknown): string => {
@@ -100,8 +109,12 @@ export const draftRunWorkflow = async (input: DraftRunWorkflowInput): Promise<Dr
     });
   } catch (error) {
     // DI-21.82. The run stays failed and opens nothing. The human reads why, and can ask again.
+    // docs/specs/secret-in-patch.md. The draft path skips the other checks, never the secret scan. The
+    // cause names each file and line, never the value.
     const message = withCauseText(
-      "Factoree could not publish the draft pull request, so the run stays failed. Ask again to retry.",
+      isSecretInPatch(error)
+        ? "The patch of this run holds a secret, so Factoree published no draft pull request. Check each place below, and rotate the credential if it is real."
+        : "Factoree could not publish the draft pull request, so the run stays failed. Ask again to retry.",
       causeOf(error),
     );
     await notify(() => activities.postError({ sessionId: plan.sessionId, message }));
