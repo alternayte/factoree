@@ -39,7 +39,7 @@ describe("renderImplementerPrompt version guard", () => {
   });
 
   it("stamps the prompt version as a value that changes only with the template", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/13");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/14");
   });
 });
 
@@ -54,7 +54,22 @@ describe("renderImplementerPrompt skills", () => {
   });
 
   it("reports the prompt version 4", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/13");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/14");
+  });
+});
+
+/** Issue #154, DI-21.302. A conflict follow-up says how to resolve a generated file, for any stack. */
+describe("renderImplementerPrompt merge conflict", () => {
+  it("names the conflicted files and the install command, and forbids a hand edit of a generated file", () => {
+    const prompt = renderImplementerPrompt({
+      ...SAMPLE,
+      mergeConflicts: [{ repository: "acme/web", path: "/workspace/primary", files: ["package-lock.json", "app/config.test.ts"], bootstrapCommand: "mise install && npm ci" }],
+    });
+    expect(prompt).toContain("## Merge conflict");
+    expect(prompt).toContain("acme/web at /workspace/primary: package-lock.json, app/config.test.ts.");
+    expect(prompt).toContain("`mise install && npm ci`");
+    expect(prompt).toContain("A lockfile or another generated file is never edited by hand.");
+    expect(renderImplementerPrompt(SAMPLE)).not.toContain("## Merge conflict");
   });
 });
 
