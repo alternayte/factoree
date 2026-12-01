@@ -51,15 +51,15 @@ beforeAll(() => {
   // A sandbox fetches the head by its SHA, as GitHub serves it.
   git(origin, "config", "uploadpack.allowAnySHA1InWant", "true");
   writeFileSync(join(origin, ".factoree", "config.yaml"), CONFIG);
-  const verified = commit(origin, { ".gitignore": "deps/\n", "deps.lock": "left-pad 1\n", "app.txt": "app\n" }, "base");
+  const verified = commit(origin, { ".gitignore": "deps/\n", "deps.lock": "left-pad 1\n", "app.txt": "app\n", "notes ü.txt": "notes\n" }, "base");
   // The pull request adds one dependency and one file.
   git(origin, "checkout", "-q", "-b", "factoree/pr");
-  headSha = commit(origin, { "deps.lock": "left-pad 1\nis-odd 1\n", "feature.txt": "feature\n" }, "pr");
+  headSha = commit(origin, { "deps.lock": "left-pad 1\nis-odd 1\n", "feature.txt": "feature\n", "notes ü.txt": "head notes\n" }, "pr");
   git(origin, "checkout", "-q", "-b", "factoree/clean", verified);
   cleanHeadSha = commit(origin, { "feature.txt": "feature\n" }, "clean pr");
   // The base moves on: another merge adds a dependency on the same line.
   git(origin, "checkout", "-q", "main");
-  baseSha = commit(origin, { "deps.lock": "left-pad 1\nis-even 1\n" }, "other pr");
+  baseSha = commit(origin, { "deps.lock": "left-pad 1\nis-even 1\n", "notes ü.txt": "base notes\n" }, "other pr");
 });
 
 afterAll(() => {
@@ -100,9 +100,10 @@ describe("the work sprite of a conflict follow-up", () => {
       expect(prepared.checkout.primary.baseSha).toBe(baseSha);
       expect(git(path, "rev-parse", "HEAD").trim()).toBe(baseSha);
       // The captured patch stays the change against the new base.
-      expect(git(path, "diff", "--name-only", baseSha).trim().split("\n").sort()).toEqual(["deps.lock"]);
-      expect(git(path, "status", "--porcelain", "--untracked-files=all").split("\n").filter((line) => line !== "").sort()).toEqual([" M deps.lock", "?? feature.txt"]);
-      expect(prepared.mergeConflicts).toEqual([{ repository: prepared.targets[0]?.repository, path, files: ["deps.lock"], bootstrapCommand: BOOTSTRAP }]);
+      expect(git(path, "-c", "core.quotePath=false", "diff", "--name-only", baseSha).trim().split("\n").sort()).toEqual(["deps.lock", "notes ü.txt"]);
+      expect(readFileSync(join(path, "feature.txt"), "utf8")).toBe("feature\n");
+      // DI-21.310. A conflicted name with a space and a non-ASCII letter keeps its bytes.
+      expect(prepared.mergeConflicts).toEqual([{ repository: prepared.targets[0]?.repository, path, files: ["deps.lock", "notes ü.txt"], bootstrapCommand: BOOTSTRAP }]);
       // The baseline checkpoint holds the tree the agent starts on.
       const checkpoint = prepared.baselineCheckpoint?.id ?? "";
       expect(readFileSync(join(sandboxRoot, prepared.ref.id, "checkpoints", checkpoint, "primary", "deps.lock"), "utf8")).toBe(lock);

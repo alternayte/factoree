@@ -6,7 +6,7 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { renderMissingHostsFailure, type MissingHost } from "../../../domain/runs/egress.js";
 import { buildSandboxActivities } from "../activities.js";
-import { isConfigurationFault, isSandboxFault, isSandboxProviderDown, withCause } from "../failures.js";
+import { isMergePreparationFault, isSandboxProviderDown, withCause } from "../failures.js";
 import { conflictPreparationFailure, type MergeConflictFacts } from "../../../domain/pull-requests/pr-follow-up.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
@@ -105,9 +105,10 @@ export class Workspace {
       });
       this.prepared = await run.required(work);
     } catch (error) {
-      // DI-21.303. On a conflicted merge the configuration is not the cause, and a human resolves the conflict.
-      // A sandbox fault names itself as before.
-      if (this.mergeConflict !== null && isConfigurationFault(error) && !isSandboxFault(error)) {
+      // DI-21.303, DI-21.307. A fault of the merge overlay or of the swap to the conflicted merge is not
+      // the configuration, and a human resolves the conflict. Every other fault, the bootstrap
+      // included, is a configuration fault as before.
+      if (this.mergeConflict !== null && isMergePreparationFault(error)) {
         await run.fail("MERGE_CONFLICT_UNPREPARED", withCause(conflictPreparationFailure(this.mergeConflict), error));
       }
       await run.failFrom(

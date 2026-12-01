@@ -107,6 +107,12 @@ export interface RecordPublishedPullRequestInput {
   contractRevision?: number;
 }
 
+/** DI-21.308. The merge a conflict follow-up prepares: the new base and the pull request head. */
+export interface ConflictMergeKey {
+  baseSha: string;
+  headSha: string;
+}
+
 export interface PullRequestStore {
   /**
    * Records a pull request after publication. A second publication of the same pull request (DI-9.8)
@@ -148,16 +154,16 @@ export interface PullRequestStore {
   markReviewAppNotice(tenantId: string, pullRequestId: string, key: string): Promise<boolean>;
   /** DI-21.118. Records the head of a bring-current update that pushed nothing. */
   markBringCurrentTried(tenantId: string, pullRequestId: string, headSha: string): Promise<void>;
-  /** DI-21.304. Records the PR follow-up run that a bring-current conflict on this base starts. */
-  recordBaseFollowUp(tenantId: string, pullRequestId: string, baseSha: string, workflowId: string): Promise<void>;
+  /** DI-21.304, DI-21.308. Records the PR follow-up run that a bring-current conflict of this base and head starts. */
+  recordBaseFollowUp(tenantId: string, pullRequestId: string, merge: ConflictMergeKey, workflowId: string): Promise<void>;
   /**
-   * DI-21.304. The failure reason of the last PR follow-up run of a bring-current conflict on this
-   * base, and whether the conflict notice of this base went out. Null when no such run is recorded
-   * for this base. The reason is null while the run has not failed.
+   * DI-21.304, DI-21.308. The failure reason of the last PR follow-up run of a bring-current
+   * conflict of this base and head, and whether its conflict notice went out. Null when no such run
+   * is recorded for this base and head. The reason is null while the run has not failed.
    */
-  baseFollowUpOutcome(tenantId: string, pullRequestId: string, baseSha: string): Promise<{ failureReason: string | null; noticePosted: boolean } | null>;
-  /** DI-21.304. Marks the conflict notice of this base as posted. False when it already was. */
-  markConflictNotice(tenantId: string, pullRequestId: string, baseSha: string): Promise<boolean>;
+  baseFollowUpOutcome(tenantId: string, pullRequestId: string, merge: ConflictMergeKey): Promise<{ failureReason: string | null; noticePosted: boolean } | null>;
+  /** DI-21.304, DI-21.308. Marks the conflict notice of this base and head as posted. False when it already was. */
+  markConflictNotice(tenantId: string, pullRequestId: string, merge: ConflictMergeKey): Promise<boolean>;
   /**
    * docs/specs/pr-feedback-loop.md, DI-21.211. The open pull requests whose origin run has this
    * Linear agent session, oldest first.

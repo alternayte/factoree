@@ -1,5 +1,5 @@
 import type { Command, CommandResult, Sandbox, SandboxRef } from "./sandbox.js";
-import { RunConfigurationError } from "./run-configuration-error.js";
+import { MERGE_PREPARATION_MARK, RunConfigurationError } from "./run-configuration-error.js";
 import { credentialEnvironment } from "~/domain/security/git-credential-environment.js";
 
 export interface RepositorySpec {
@@ -56,11 +56,12 @@ export const safeUrlForMessage = (url: string): string => {
 
 // The command line of a clone holds the repository URL, and that URL can carry an access
 // token. Every message therefore passes through `withoutUrlCredentials`.
+// DI-21.307. "merge" makes a failed command a configuration fault that carries the merge preparation mark.
 const run = async (
   sandbox: Sandbox,
   ref: SandboxRef,
   command: Command,
-  configurationFault = false,
+  configurationFault: boolean | "merge" = false,
 ): Promise<CommandResult> => {
   const result = await sandbox.exec(ref, command);
   if (result.exitCode !== 0) {
@@ -68,6 +69,7 @@ const run = async (
     const message =
       `the command "${line}" failed with exit code ${result.exitCode}: ` +
       withoutUrlCredentials(result.stderr.trim());
+    if (configurationFault === "merge") throw new RunConfigurationError(`${MERGE_PREPARATION_MARK} ${message}`);
     throw configurationFault ? new RunConfigurationError(message) : new Error(message);
   }
   return result;
@@ -255,7 +257,14 @@ export interface ConflictedMerge {
 }
 
 /** Applies the diff from one tree-ish to another to the worktree, as uncommitted change. */
-const applyTreeDiff = async (sandbox: Sandbox, ref: SandboxRef, path: string, from: string, to: string): Promise<void> => {
+const applyTreeDiff = async (
+  sandbox: Sandbox,
+  ref: SandboxRef,
+  path: string,
+  from: string,
+  to: string,
+  fault: "merge" | null = null,
+): Promise<void> => {
   const patchPath = `${ref.workspacePath}/pull-request.diff`;
   await run(sandbox, ref, {
     file: "sh",
@@ -267,9 +276,9 @@ const applyTreeDiff = async (sandbox: Sandbox, ref: SandboxRef, path: string, fr
       to,
       patchPath,
     ],
-  });
-  await run(sandbox, ref, { file: "git", args: ["-C", path, "apply", "--binary", "--whitespace=nowarn", patchPath] }, true);
-  await run(sandbox, ref, { file: "rm", args: ["-f", patchPath] });
+  }, fault ?? false);
+  await run(sandbox, ref, { file: "git", args: ["-C", path, "apply", "--binary", "--whitespace=nowarn", patchPath] }, fault ?? true);
+  await run(sandbox, ref, { file: "rm", args: ["-f", patchPath] }, fault ?? false);
 };
 
 /**
@@ -309,34 +318,43 @@ export const overlayPullRequestHead = async (
       args: ["-C", primary.path, "fetch", "--no-tags", "origin", headSha],
       ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
     },
-    true,
+    merge ? "merge" : true,
   );
   if (!merge) {
     await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, headSha);
     return null;
   }
-  // The first line of `git merge-tree` is the merge tree, and each later line names one conflicted
-  // file. Exit code 1 is a conflict, whose tree holds the conflict markers, and any other code is a fault.
-  const merged = await run(sandbox, ref, {
-    file: "sh",
-    args: [
-      "-c",
-      'out=$(git -C "$0" merge-tree --write-tree --name-only --no-messages "$2" "$1"); code=$?; ' +
-        '[ "$code" -le 1 ] || exit 2; printf \'%s\\n%s\\n\' "$code" "$out"',
-      primary.path,
-      primary.baseSha,
-      headSha,
-    ],
-  });
-  const [code, tree, ...files] = merged.stdout.split("\n").map((line) => line.trim());
+  // The first line is the exit code of `git merge-tree`, the second the merge tree, and each later
+  // line one conflicted file. Exit code 1 is a conflict, whose tree holds the conflict markers, and
+  // any other code is a fault. DI-21.310: `core.quotePath=false` keeps a non-ASCII name as it is,
+  // and a line is never trimmed, so a name keeps its spaces.
+  const merged = await run(
+    sandbox,
+    ref,
+    {
+      file: "sh",
+      args: [
+        "-c",
+        'out=$(git -C "$0" -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$2" "$1"); code=$?; ' +
+          '[ "$code" -le 1 ] || exit 2; printf \'%s\\n%s\\n\' "$code" "$out"',
+        primary.path,
+        primary.baseSha,
+        headSha,
+      ],
+    },
+    "merge",
+  );
+  const lines = merged.stdout.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  const [code, tree, ...files] = lines;
   if (tree === undefined || !/^[0-9a-f]{40,64}$/.test(tree)) {
-    throw new Error(`git merge-tree of ${headSha} into ${primary.baseSha} wrote no tree: "${merged.stdout.trim()}"`);
+    throw new RunConfigurationError(`${MERGE_PREPARATION_MARK} git merge-tree of ${headSha} into ${primary.baseSha} wrote no tree: "${merged.stdout.trim()}"`);
   }
   if (code === "0") {
-    await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, tree);
+    await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, tree, "merge");
     return null;
   }
-  await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, headSha);
+  await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, headSha, "merge");
   return { checkout: primary, headSha, tree, files: files.filter((file) => file !== "") };
 };
 
@@ -348,7 +366,7 @@ export const overlayPullRequestHead = async (
  */
 export const applyConflictedMerge = async (sandbox: Sandbox, ref: SandboxRef, conflict: ConflictedMerge): Promise<void> => {
   const { checkout } = conflict;
-  await run(sandbox, ref, { file: "git", args: ["-C", checkout.path, "reset", "--quiet", "--hard", checkout.baseSha] });
+  await run(sandbox, ref, { file: "git", args: ["-C", checkout.path, "reset", "--quiet", "--hard", checkout.baseSha] }, "merge");
   await run(sandbox, ref, {
     file: "sh",
     args: [
@@ -358,8 +376,8 @@ export const applyConflictedMerge = async (sandbox: Sandbox, ref: SandboxRef, co
       checkout.baseSha,
       conflict.headSha,
     ],
-  });
-  await applyTreeDiff(sandbox, ref, checkout.path, checkout.baseSha, conflict.tree);
+  }, "merge");
+  await applyTreeDiff(sandbox, ref, checkout.path, checkout.baseSha, conflict.tree, "merge");
 };
 
 /**

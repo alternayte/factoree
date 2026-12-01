@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
+import { MERGE_PREPARATION_MARK, RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { createWorkflowHarness } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
@@ -52,9 +53,9 @@ describe("a bring-current conflict follow-up", () => {
     expect(first?.repairFindings).toContain("The merge of the new base conflicts in package-lock.json. Resolve the conflict in it.");
   });
 
-  it("ends MERGE_CONFLICT_UNPREPARED, naming the conflicted files, when the work sprite cannot be prepared", async () => {
+  it("ends MERGE_CONFLICT_UNPREPARED, naming the conflicted files, when the merge cannot be prepared", async () => {
     const runId = "run-conflict-unprepared";
-    harness.configurationFaults.add(runId);
+    harness.prepareFailures.set(runId, () => new RunConfigurationError(`${MERGE_PREPARATION_MARK} the command "git apply" failed with exit code 1: corrupt patch`));
 
     const result = await harness.runWorker(async () => (await harness.start("conflict-unprepared", { prFollowUp: conflictFollowUp })).result());
 
@@ -65,5 +66,30 @@ describe("a bring-current conflict follow-up", () => {
     expect(completion?.failureMessage).toContain("package-lock.json, app/config.test.ts");
     expect(completion?.failureMessage).not.toContain("Repair the repository reference");
     expect(harness.implementCalls.filter((entry) => entry.runId === runId)).toEqual([]);
+  });
+
+  it("ends CONFIGURATION_INVALID with the configuration message when the bootstrap of the head fails (DI-21.307)", async () => {
+    const runId = "run-conflict-bootstrap";
+    harness.configurationFaults.add(runId);
+
+    const result = await harness.runWorker(async () => (await harness.start("conflict-bootstrap", { prFollowUp: conflictFollowUp })).result());
+
+    expect(result.status).toBe("FAILED_CONFIGURATION");
+    const completion = harness.completions.filter((entry) => entry.runId === runId).at(-1);
+    expect(completion?.failureReason).toBe("CONFIGURATION_INVALID");
+    expect(completion?.failureMessage).toContain("Repair the repository reference");
+  });
+
+  it("gives the merge conflicts to the first implementer attempt only (DI-21.309)", async () => {
+    const runId = "run-conflict-repair";
+    harness.mergeConflictsOf.set(runId, [{ repository: "acme/primary", path: "/workspace/primary", files: ["package-lock.json"], bootstrapCommand: "npm ci" }]);
+    harness.verifyOutcomes.set(runId, (attempt: number) => attempt > 1);
+
+    await harness.runWorker(async () => (await harness.start("conflict-repair", { prFollowUp: conflictFollowUp })).result());
+
+    const calls = harness.implementCalls.filter((entry) => entry.runId === runId);
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls[0]?.mergeConflicts).toHaveLength(1);
+    expect(calls[1]?.mergeConflicts).toBeUndefined();
   });
 });

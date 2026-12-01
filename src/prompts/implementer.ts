@@ -70,12 +70,18 @@ export const mergeConflictBody = (conflicts: readonly MergeConflictLine[]): stri
     "The worktree holds the merge of the pull request head into the new base. These files hold conflict markers:",
     ...conflicts.flatMap((conflict) => [
       `- ${conflict.repository} at ${conflict.path}: ${conflict.files.length === 0 ? "git named no file" : conflict.files.join(", ")}.`,
-      `  The install command of this repository is ${conflict.bootstrapCommand === null ? "not set" : `\`${conflict.bootstrapCommand}\``}.`,
+      `  The bootstrap command of this repository is ${conflict.bootstrapCommand === null ? "not set" : `\`${conflict.bootstrapCommand}\``}.`,
     ]),
     "",
     "Resolve every conflict, so no conflict marker stays in any file.",
     "The dependencies in the worktree were installed from the pull request head, before the merge.",
-    "A lockfile or another generated file is never edited by hand. Do not edit its conflict markers. Take one side of it as a whole, resolve the conflict in the manifest or the source it is generated from, and then run the install command of the repository again, so the command regenerates the file.",
+    "A lockfile or another generated file is never edited by hand. Do not edit its conflict markers. Take one side of it as a whole, and resolve the conflict in the manifest or the source it is generated from.",
+    "Then regenerate the file with the command of the package manager that writes it. A bootstrap command often installs in frozen or locked mode, which refuses a lockfile that does not match its manifest and never writes it, so it does not regenerate the file. " +
+      "Use the install or lock command that writes the lockfile, for example `npm install` instead of `npm ci`, `pnpm install` without `--frozen-lockfile`, `yarn install` without `--immutable`, " +
+      "`dotnet restore` without locked mode, `bundle lock`, `cargo update` or `cargo generate-lockfile`, `go mod tidy`, `poetry lock`, `uv lock`, or `gradle dependencies --write-locks`.",
+    "Then run the bootstrap command of the repository to confirm that the regenerated file installs.",
+    "This session reaches only the hosts of the allow list of the agent. The extra hosts of the bootstrap allow list do not apply to it. " +
+      "When the install or lock command needs a host this session does not reach, report the host as missing, as the Network access section says. Do not edit the lockfile by hand instead.",
     "A file that a human wrote is resolved by hand. Keep the change of both sides where they do not contradict.",
   ].join("\n");
 

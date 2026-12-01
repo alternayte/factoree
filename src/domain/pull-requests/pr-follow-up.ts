@@ -428,19 +428,20 @@ export const conflictPreparationFailure = (conflict: MergeConflictFacts): string
   `Factoree could not prepare the conflicted merge of ${conflict.baseBranch} into ${conflict.url}, so no agent ran and it pushed nothing. ` +
   `The merge conflicts in ${conflict.files.length === 0 ? "files git did not name" : conflict.files.join(", ")}. ` +
   `Resolve the conflict in these files on the pull request branch, or merge ${conflict.baseBranch} into it by hand. ` +
-  "Factoree starts no other PR follow-up run for this base.";
+  "Factoree starts no other conflict follow-up for this base and head; a new push to the branch starts one again.";
 
 /**
  * DI-21.304. The one "Needs your attention" post of a base whose conflict follow-up could not prepare
  * the conflicted merge. Factoree starts no other one for that base.
  */
-export const conflictUnpreparedNotice = (conflict: MergeConflictFacts & { baseSha: string }): string =>
+export const conflictUnpreparedNotice = (conflict: MergeConflictFacts & { baseSha: string; headSha: string }): string =>
   [
     "### Needs your attention",
     "",
-    `The merge of ${conflict.baseBranch} at ${conflict.baseSha.slice(0, 12)} into ${conflict.url} conflicts in ` +
+    `The merge of ${conflict.baseBranch} at ${conflict.baseSha.slice(0, 12)} into ${conflict.url} at ${conflict.headSha.slice(0, 12)} conflicts in ` +
       `${conflict.files.length === 0 ? "files git did not name" : conflict.files.join(", ")}, ` +
-      "and the last PR follow-up run could not prepare the conflicted merge. Factoree starts no other one for this base. " +
+      "and the last PR follow-up run could not prepare the conflicted merge. " +
+      "Factoree starts no other conflict follow-up for this base and head. A new push to the branch, or a new base, starts one again. " +
       `A human resolves the conflict on the branch, or merges ${conflict.baseBranch} into it by hand.`,
   ].join("\n");
 
