@@ -1,0 +1,69 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TestWorkflowEnvironment } from "@temporalio/testing";
+import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
+import { createWorkflowHarness } from "./support/harness.js";
+
+let environment: TestWorkflowEnvironment;
+
+const harness = createWorkflowHarness(() => environment);
+
+beforeAll(async () => {
+  environment = await TestWorkflowEnvironment.createTimeSkipping();
+});
+
+afterAll(async () => {
+  await environment.teardown();
+});
+
+/** A PR follow-up run that finishes a bring-current update whose merge conflicts in a lockfile. */
+const conflictFollowUp: PrFollowUpInput = {
+  pullRequestId: "pull-request-1",
+  repositoryId: "repository-1",
+  repositoryFullName: "acme/primary",
+  number: 7,
+  url: "https://github.com/acme/primary/pull/7",
+  headBranch: "factoree/run-1",
+  headSha: "f".repeat(40),
+  baseSha: "a".repeat(40),
+  baseBranch: "main",
+  contractRevision: 2,
+  trigger: "base",
+  reviewer: null,
+  reviewerLogin: null,
+  findings: [],
+  omittedFindings: 0,
+  baseUpdate: { previousBaseSha: "9".repeat(40), conflicts: ["package-lock.json", "app/config.test.ts"], failure: null },
+};
+
+/** Issue #154, DI-21.301 and DI-21.303. */
+describe("a bring-current conflict follow-up", () => {
+  it("gives the implementer the conflicted files and the install command of the work sprite", async () => {
+    const runId = "run-conflict-prompt";
+    harness.mergeConflictsOf.set(runId, [
+      { repository: "acme/primary", path: "/workspace/primary", files: ["package-lock.json", "app/config.test.ts"], bootstrapCommand: "mise install && npm ci" },
+    ]);
+
+    await harness.runWorker(async () => (await harness.start("conflict-prompt", { prFollowUp: conflictFollowUp })).result());
+
+    const first = harness.implementCalls.find((entry) => entry.runId === runId);
+    expect(first?.mergeConflicts).toEqual([
+      { repository: "acme/primary", path: "/workspace/primary", files: ["package-lock.json", "app/config.test.ts"], bootstrapCommand: "mise install && npm ci" },
+    ]);
+    expect(first?.repairFindings).toContain("The merge of the new base conflicts in package-lock.json. Resolve the conflict in it.");
+  });
+
+  it("ends MERGE_CONFLICT_UNPREPARED, naming the conflicted files, when the work sprite cannot be prepared", async () => {
+    const runId = "run-conflict-unprepared";
+    harness.configurationFaults.add(runId);
+
+    const result = await harness.runWorker(async () => (await harness.start("conflict-unprepared", { prFollowUp: conflictFollowUp })).result());
+
+    expect(result.status).toBe("FAILED");
+    const completion = harness.completions.filter((entry) => entry.runId === runId).at(-1);
+    expect(completion?.failureReason).toBe("MERGE_CONFLICT_UNPREPARED");
+    expect(completion?.failureMessage).toContain("could not prepare the conflicted merge of main into https://github.com/acme/primary/pull/7");
+    expect(completion?.failureMessage).toContain("package-lock.json, app/config.test.ts");
+    expect(completion?.failureMessage).not.toContain("Repair the repository reference");
+    expect(harness.implementCalls.filter((entry) => entry.runId === runId)).toEqual([]);
+  });
+});

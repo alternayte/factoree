@@ -27,6 +27,7 @@ import type {
 import type {
   PrepareCheckSandboxActivityInput,
   PrepareSandboxActivityInput,
+  PrepareSandboxActivityOutput,
 } from "~/activities/sandbox.activities.js";
 import type { ImplementActivityInput } from "~/activities/agent.activities.js";
 import type { ReadWorkItemContentActivityOutput } from "~/activities/work-item.activities.js";
@@ -282,6 +283,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const validatorConfigurationFaults = new Set<string>();
   /** The runtime values one run id overrides on the prepared sandbox. */
   const runtimeOverrides = new Map<string, Partial<ProjectRuntimeConfig>>();
+  /** DI-21.301. The conflicted merges the work sprite of one run id starts on. */
+  const mergeConflictsOf = new Map<string, NonNullable<PrepareSandboxActivityOutput["mergeConflicts"]>>();
   /** Reports whether the verification pass of one run id and one attempt passes. */
   const verifyOutcomes = new Map<string, (attempt: number) => boolean>();
   /** Every recorded `buildValidationContract` call, in order. */
@@ -710,6 +713,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         verifyCommands: DEFAULT_VERIFY_COMMANDS,
         preview: null,
         repositoryInstructions: "Use the existing test idiom.",
+        ...(mergeConflictsOf.has(activityInput.runId) ? { mergeConflicts: mergeConflictsOf.get(activityInput.runId) } : {}),
       };
     },
     // docs/specs/check-isolation.md. Every attempt gets its own check sprite, named after the
@@ -1348,6 +1352,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     providerSelections,
     validatorConfigurationFaults,
     runtimeOverrides,
+    mergeConflictsOf,
     verifyOutcomes,
     elicitations,
     autonomyLevels,

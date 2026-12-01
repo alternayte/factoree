@@ -1,5 +1,6 @@
-import type { CheckedOutRepository, CheckoutResult, RepositorySpec } from "./checkout.js";
+import type { CheckedOutRepository, CheckoutResult, ConflictedMerge, RepositorySpec } from "./checkout.js";
 import {
+  applyConflictedMerge,
   checkoutOrganizationSkills,
   checkoutPrimary,
   checkoutTarget,
@@ -284,6 +285,19 @@ export interface PreparedSandbox {
    * phase: the run's allow list and the agent hosts of this sandbox, sorted.
    */
   allowedHosts: string[];
+  /**
+   * DI-21.301. Each target whose merge of the pull request head into a new base conflicts: its
+   * worktree, the conflicted files and its bootstrap command. Empty for every other sandbox.
+   */
+  mergeConflicts: MergeConflict[];
+}
+
+/** DI-21.301. One target of a work sprite that starts on a conflicted merge, for the implementer prompt. */
+export interface MergeConflict {
+  repository: string;
+  path: string;
+  files: string[];
+  bootstrapCommand: string | null;
 }
 
 /**
@@ -811,16 +825,29 @@ export class SandboxManager {
         });
       }
 
+      // DI-21.301. A merge that conflicts lands the head first, so the bootstrap and the seed never
+      // read a conflict marker. The conflicted merge replaces it after the warm snapshot.
+      const conflicted: Array<{ target: PreparedTarget; merge: ConflictedMerge }> = [];
       if (input.pullRequestHead !== undefined) {
-        await overlayPullRequestHead(sandbox, ref, primary, input.pullRequestHead, input.repositoryCredential, input.pullRequestMerge === true);
+        const merge = await overlayPullRequestHead(sandbox, ref, primary, input.pullRequestHead, input.repositoryCredential, input.pullRequestMerge === true);
+        const target = targets.find((candidate) => candidate.checkout === primary) ?? targets[0];
+        if (merge !== null && target !== undefined) conflicted.push({ target, merge });
       }
       // docs/specs/change-sets.md, slice 9, DI-21.159. Each target of a set run takes the change of its
       // own pull request.
       for (const target of setTargets ?? []) {
         if (target.pullRequestHead === undefined) continue;
-        const checkout = targets.find((candidate) => candidate.repository === target.repository)?.checkout;
-        if (checkout === undefined) throw new Error(`the sandbox holds no checkout of ${target.repository}`);
-        await overlayPullRequestHead(sandbox, ref, checkout, target.pullRequestHead, target.credential ?? input.repositoryCredential, target.pullRequestMerge === true);
+        const prepared = targets.find((candidate) => candidate.repository === target.repository);
+        if (prepared === undefined) throw new Error(`the sandbox holds no checkout of ${target.repository}`);
+        const merge = await overlayPullRequestHead(
+          sandbox,
+          ref,
+          prepared.checkout,
+          target.pullRequestHead,
+          target.credential ?? input.repositoryCredential,
+          target.pullRequestMerge === true,
+        );
+        if (merge !== null) conflicted.push({ target: prepared, merge });
       }
       if (beforeBootstrap !== undefined) {
         await beforeBootstrap(
@@ -958,6 +985,16 @@ export class SandboxManager {
         return null;
       }
 
+      // DI-21.301. The agent starts on the conflicted merge, with the dependencies the bootstrap
+      // installed from the head. The instructions, the skills and the baseline checkpoint read it.
+      for (const { merge } of conflicted) await applyConflictedMerge(sandbox, ref, merge);
+      const mergeConflicts: MergeConflict[] = conflicted.map(({ target, merge }) => ({
+        repository: target.repository,
+        path: target.checkout.path,
+        files: merge.files,
+        bootstrapCommand: target.runtime.bootstrapCommand,
+      }));
+
       // docs/specs/change-sets.md. The instructions of each target, under its name and its folder.
       let repositoryInstructions: string;
       if (setTargets === null) {
@@ -1029,6 +1066,7 @@ export class SandboxManager {
         skillResolution:
           input.registrySkills === undefined ? null : { set: input.registrySkills.set, id: input.registrySkills.id },
         allowedHosts,
+        mergeConflicts,
       };
     } catch (error) {
       // A half-prepared sandbox must not leak. Destruction is idempotent, and a destroy failure

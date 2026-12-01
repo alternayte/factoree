@@ -1245,6 +1245,13 @@ model PullRequest {
   // DI-21.118. The head commit of the last bring-current update that pushed nothing. Factoree
   // starts no other one on that head until the base branch moves.
   bringCurrentHeadSha         String?             @map("bring_current_head_sha")
+  // DI-21.304. The new base of the last PR follow-up run that a bring-current conflict started, and
+  // the workflow id of that run. A later conflict on the same base reads how that run ended.
+  baseFollowUpBaseSha         String?             @map("base_follow_up_base_sha")
+  baseFollowUpWorkflowId      String?             @map("base_follow_up_workflow_id")
+  // DI-21.304. The base whose "Needs your attention" post about a conflict Factoree could not
+  // prepare went out, so one base posts it once.
+  conflictNoticeBaseSha       String?             @map("conflict_notice_base_sha")
   // docs/specs/pr-feedback-loop.md, DI-21.214. The SHA-256 fingerprints of the review app findings
   // with no thread (annotations and review bodies) that Factoree answered. A later plan skips them
   // until their text changes.

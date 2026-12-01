@@ -475,6 +475,36 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
     if (updated.count === 0) throw new Error(`no pull request "${pullRequestId}" of tenant "${tenantId}"`);
   }
 
+  async recordBaseFollowUp(tenantId: string, pullRequestId: string, baseSha: string, workflowId: string): Promise<void> {
+    const updated = await this.prisma.pullRequest.updateMany({
+      where: { id: pullRequestId, tenantId },
+      data: { baseFollowUpBaseSha: baseSha, baseFollowUpWorkflowId: workflowId },
+    });
+    if (updated.count === 0) throw new Error(`no pull request "${pullRequestId}" of tenant "${tenantId}"`);
+  }
+
+  async baseFollowUpOutcome(
+    tenantId: string,
+    pullRequestId: string,
+    baseSha: string,
+  ): Promise<{ failureReason: string | null; noticePosted: boolean } | null> {
+    const row = await this.prisma.pullRequest.findFirst({
+      where: { id: pullRequestId, tenantId },
+      select: { baseFollowUpBaseSha: true, baseFollowUpWorkflowId: true, conflictNoticeBaseSha: true },
+    });
+    if (row === null || row.baseFollowUpBaseSha !== baseSha || row.baseFollowUpWorkflowId === null) return null;
+    const run = await this.prisma.run.findFirst({ where: { tenantId, temporalWorkflowId: row.baseFollowUpWorkflowId }, select: { failureReason: true } });
+    return { failureReason: run?.failureReason ?? null, noticePosted: row.conflictNoticeBaseSha === baseSha };
+  }
+
+  async markConflictNotice(tenantId: string, pullRequestId: string, baseSha: string): Promise<boolean> {
+    const updated = await this.prisma.pullRequest.updateMany({
+      where: { id: pullRequestId, tenantId, OR: [{ conflictNoticeBaseSha: null }, { conflictNoticeBaseSha: { not: baseSha } }] },
+      data: { conflictNoticeBaseSha: baseSha },
+    });
+    return updated.count > 0;
+  }
+
   async listOpenByAgentSession(tenantId: string, agentSessionId: string): Promise<PublishedPullRequest[]> {
     const rows = await this.prisma.pullRequest.findMany({
       where: { tenantId, state: "open", originRun: { linearAgentSessionId: agentSessionId } },

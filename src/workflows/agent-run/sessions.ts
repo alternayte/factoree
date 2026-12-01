@@ -210,6 +210,8 @@ export const runImplementer = async (
       stagingRead: prepared.runtime.stagingRead,
       // docs/specs/implementer-self-check.md. Facts only: the checks Factoree runs, and whether agent-browser exists.
       verifyCommands: prepared.verifyCommands,
+      // DI-21.301. The conflicted merge the work sprite starts on, so the prompt says how to resolve it.
+      ...(prepared.mergeConflicts === undefined ? {} : { mergeConflicts: prepared.mergeConflicts }),
       selfCheck: prepared.selfCheckReady === true,
       egress: egressOf(prepared),
       timeoutMs: budgetMs,

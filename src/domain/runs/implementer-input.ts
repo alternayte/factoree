@@ -1,7 +1,7 @@
 import type { ActionPolicy } from "~/domain/policy/action-policy.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
 import { looksLikeCredentialValue } from "~/domain/security/credential-formats.js";
-import { IMPLEMENTER_PROMPT_VERSION, renderImplementerPrompt } from "~/prompts/implementer.js";
+import { IMPLEMENTER_PROMPT_VERSION, renderImplementerPrompt, type MergeConflictLine } from "~/prompts/implementer.js";
 
 export interface BuildImplementerInput {
   goal: string;
@@ -27,6 +27,8 @@ export interface BuildImplementerInput {
   projectTestSecrets: Record<string, string>;
   /** docs/specs/implementer-self-check.md. The checks Factoree runs after the implementer finishes. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /** DI-21.301. Each target that starts on a conflicted merge. */
+  mergeConflicts?: MergeConflictLine[];
   /** docs/specs/implementer-self-check.md. True when the work sprite holds agent-browser. */
   selfCheck?: boolean;
   /** docs/specs/egress-honesty-and-issue-status.md. The allow list facts, and the result file. */
@@ -199,6 +201,7 @@ export const buildImplementerInput = (input: BuildImplementerInput): Implementer
       skills: input.skills,
       skillProposals: input.skillProposals === true,
       verifyCommands: input.verifyCommands ?? [],
+      mergeConflicts: input.mergeConflicts ?? [],
       selfCheck: input.selfCheck === true,
       egress: input.egress ?? null,
       resultPath: input.resultPath ?? null,

@@ -6,7 +6,8 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { renderMissingHostsFailure, type MissingHost } from "../../../domain/runs/egress.js";
 import { buildSandboxActivities } from "../activities.js";
-import { isSandboxProviderDown } from "../failures.js";
+import { isConfigurationFault, isSandboxFault, isSandboxProviderDown, withCause } from "../failures.js";
+import { conflictPreparationFailure, type MergeConflictFacts } from "../../../domain/pull-requests/pr-follow-up.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
 import { defaultBranchOf, type ResolvedContext, type TargetBase } from "./context.js";
@@ -51,6 +52,8 @@ export class Workspace {
     readonly targetsOpen: boolean,
     readonly bases: TargetBase[],
     readonly goal: string,
+    /** DI-21.303. The conflicted merge of a bring-current PR follow-up run, or null. */
+    private readonly mergeConflict: MergeConflictFacts | null = null,
   ) {
     this.siblings = targetsOpen
       ? run.input.product.repositories.filter(
@@ -102,6 +105,11 @@ export class Workspace {
       });
       this.prepared = await run.required(work);
     } catch (error) {
+      // DI-21.303. On a conflicted merge the configuration is not the cause, and a human resolves the conflict.
+      // A sandbox fault names itself as before.
+      if (this.mergeConflict !== null && isConfigurationFault(error) && !isSandboxFault(error)) {
+        await run.fail("MERGE_CONFLICT_UNPREPARED", withCause(conflictPreparationFailure(this.mergeConflict), error));
+      }
       await run.failFrom(
         error,
         "Factoree could not prepare the sandbox, because the Run configuration is invalid. " +
@@ -138,7 +146,15 @@ export class Workspace {
  */
 export const prepareWorkspace = async (
   run: Run,
-  plan: { context: ResolvedContext; bases: TargetBase[]; workItem: WorkItemFacts; goal: string; startPoint: StartPoint; targetsOpen: boolean },
+  plan: {
+    context: ResolvedContext;
+    bases: TargetBase[];
+    workItem: WorkItemFacts;
+    goal: string;
+    startPoint: StartPoint;
+    targetsOpen: boolean;
+    mergeConflict?: MergeConflictFacts | null;
+  },
 ): Promise<Workspace> => {
   const { input } = run;
   const { context, workItem } = plan;
@@ -175,7 +191,7 @@ export const prepareWorkspace = async (
       ? {}
       : { workItemImages: workItem.content.images, workItemComments: workItem.content.comments, workItemLinks: workItem.content.links }),
   };
-  const workspace = new Workspace(run, prepareInput, null, plan.startPoint, plan.targetsOpen, plan.bases, plan.goal);
+  const workspace = new Workspace(run, prepareInput, null, plan.startPoint, plan.targetsOpen, plan.bases, plan.goal, plan.mergeConflict ?? null);
   await workspace.prepare(workspace.workInput(true));
   // docs/specs/skill-registry.md. A Product with no skill source sends no signal and no proposal.
   if ((input.product.skillRegistry ?? null) !== null || organizationSkills !== null) {

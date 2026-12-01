@@ -148,6 +148,16 @@ export interface PullRequestStore {
   markReviewAppNotice(tenantId: string, pullRequestId: string, key: string): Promise<boolean>;
   /** DI-21.118. Records the head of a bring-current update that pushed nothing. */
   markBringCurrentTried(tenantId: string, pullRequestId: string, headSha: string): Promise<void>;
+  /** DI-21.304. Records the PR follow-up run that a bring-current conflict on this base starts. */
+  recordBaseFollowUp(tenantId: string, pullRequestId: string, baseSha: string, workflowId: string): Promise<void>;
+  /**
+   * DI-21.304. The failure reason of the last PR follow-up run of a bring-current conflict on this
+   * base, and whether the conflict notice of this base went out. Null when no such run is recorded
+   * for this base. The reason is null while the run has not failed.
+   */
+  baseFollowUpOutcome(tenantId: string, pullRequestId: string, baseSha: string): Promise<{ failureReason: string | null; noticePosted: boolean } | null>;
+  /** DI-21.304. Marks the conflict notice of this base as posted. False when it already was. */
+  markConflictNotice(tenantId: string, pullRequestId: string, baseSha: string): Promise<boolean>;
   /**
    * docs/specs/pr-feedback-loop.md, DI-21.211. The open pull requests whose origin run has this
    * Linear agent session, oldest first.
