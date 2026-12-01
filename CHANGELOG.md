@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-01
+
+### Added
+
+- `factoree rotate-key` changes the master key. It reads the new key from `FACTOREE_MASTER_KEY` and the old key from `FACTOREE_MASTER_KEY_PREVIOUS`, re-encrypts every cipher column in one transaction, and prints a count per table and column, never a value. A second run changes nothing. While `FACTOREE_MASTER_KEY_PREVIOUS` is set, the API and the worker read with both keys, so the pods roll with no failed read. New cipher text names its key id, and a read that no key opens names the row's key id and each configured key id. The rotation ends browser sessions; API keys keep working (GitHub issue 134, docs/specs/operations-and-key-rotation.md, DI-21.321 to DI-21.329).
+- Screenshot and video open links no longer depend on the master key. Each stored artifact has its own open token, and `rotate-key` fills the token of each older artifact from the link already posted, so every link in Linear and on pull requests keeps working after a rotation.
+- `docs/operations.md` states what to back up, how to restore, how to rotate the key and what to size, with the result of a local restore drill. The README links it, and `checks/readme-version.sh` keeps its version pin current.
+
 ## [0.28.1] - 2026-12-01
 
 ### Fixed
