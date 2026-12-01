@@ -65,6 +65,12 @@ export const PATCH = {
    */
   handledThreadReplies: "handled-thread-replies",
   /**
+   * Issue #157, DI-21.316. A `patched` gate: after the refiner, the open findings that only a
+   * question decision references go back to a triage of this run. Only a decision with referenced
+   * findings reaches it, so no older history meets the gate.
+   */
+  questionFindingTriage: "question-finding-triage",
+  /**
    * docs/specs/agent-reattach.md, DI-21.264. A `patched` gate: the run cancels an agent process by
    * its process id with `cancelAgentProcess`, and cancels the process of a running session row when
    * an agent activity failed for good or a stop came between two of its attempts.
