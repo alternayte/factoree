@@ -528,7 +528,7 @@ const evidenceStorage = createEvidenceStorage({
   store: async () => effectiveEvidenceStore((await settings.read()).evidenceStorage, env.FACTOREE_EVIDENCE_STORAGE),
   localRoot: env.FACTOREE_EVIDENCE_LOCAL_ROOT,
   linearApiForTenant: linearFileUploadApiForTenant,
-  s3: new S3EvidenceStorage({ objectStore, artifacts: storedArtifacts, publicUrl: env.FACTOREE_PUBLIC_URL, masterKey: env.FACTOREE_MASTER_KEY }),
+  s3: new S3EvidenceStorage({ objectStore, artifacts: storedArtifacts, publicUrl: env.FACTOREE_PUBLIC_URL }),
 });
 
 const httpValidationFetch: HttpValidationFetch = async (url, init) => {

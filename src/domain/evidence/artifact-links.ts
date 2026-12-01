@@ -16,10 +16,14 @@ export const ARTIFACT_REDIRECT_SECONDS = 300;
 
 /**
  * DI-21.236. The token of an open link of a row with no `open_token`: HMAC-SHA256 of the artifact
- * id under the master key, in base64url. factoree rotate-key stores it as the row's `open_token`.
+ * id under the master key text, in base64url. The HMAC key is the text, not the 32 bytes, so the
+ * token depends on the letter case of the hex text (DI-21.329).
  */
 export const openLinkToken = (masterKey: string, artifactId: string): string =>
   createHmac("sha256", masterKey).update(`factoree:artifact:${artifactId}`).digest("base64url");
+
+/** DI-21.329. The key text as given, in lower case and in upper case, each once. */
+export const keyTextVariants = (keyHex: string): string[] => [...new Set([keyHex, keyHex.toLowerCase(), keyHex.toUpperCase()])];
 
 /** docs/specs/operations-and-key-rotation.md. The open link token of a new artifact: 32 random bytes in base64url. */
 export const newOpenToken = (): string => randomBytes(32).toString("base64url");
@@ -33,28 +37,32 @@ const sameToken = (expected: string, token: string): boolean => {
 /**
  * docs/specs/operations-and-key-rotation.md. True when the token opens the artifact. A row with an
  * `open_token` compares with it alone. Only a row with none falls back to the HMAC, under each
- * configured master key, so a link stays open while the pods roll before rotate-key runs (DI-21.324).
- * Each compare takes constant time.
+ * letter case of each configured master key (DI-21.324, DI-21.329). Each compare takes constant time.
  */
 export const isOpenLinkToken = (masterKeys: MasterKeys, artifact: { id: string; openToken: string | null }, token: string): boolean => {
   if (artifact.openToken !== null) return sameToken(artifact.openToken, token);
-  return allKeys(masterKeys).some((key) => sameToken(openLinkToken(key, artifact.id), token));
+  return allKeys(masterKeys)
+    .flatMap(keyTextVariants)
+    .some((key) => sameToken(openLinkToken(key, artifact.id), token));
+};
+
+const OPEN_LINK_PATH = /\/artifacts\/([0-9a-f-]{36})\/([A-Za-z0-9_-]+)$/;
+
+/** The artifact id and the token of an open link that Factoree issued, or null for any other reference. */
+export const parseOpenLink = (storageRef: string): { artifactId: string; token: string } | null => {
+  const match = OPEN_LINK_PATH.exec(storageRef);
+  return match === null ? null : { artifactId: match[1]!, token: match[2]! };
 };
 
 const base = (publicUrl: string): string => publicUrl.replace(/\/+$/, "");
 
 /**
- * The link Factoree writes for one artifact: the open link for a screenshot or video, the sign-in
- * link otherwise. The open link carries the row's `open_token`, or the HMAC under the current key
- * for a row from before 0.29.0.
+ * The link Factoree writes for one artifact: the open link with the row's `open_token` for a
+ * screenshot or video, the sign-in link otherwise. No link depends on a master key (DI-21.328).
  */
-export const artifactLinkOf = (
-  publicUrl: string,
-  masterKey: string,
-  artifact: { id: string; kind: string; openToken: string | null },
-): string =>
+export const artifactLinkOf = (publicUrl: string, artifact: { id: string; kind: string; openToken: string }): string =>
   OPEN_LINK_KINDS.has(artifact.kind)
-    ? `${base(publicUrl)}/artifacts/${artifact.id}/${artifact.openToken ?? openLinkToken(masterKey, artifact.id)}`
+    ? `${base(publicUrl)}/artifacts/${artifact.id}/${artifact.openToken}`
     : `${base(publicUrl)}/artifacts/${artifact.id}`;
 
 /** A log, a trace or a document downloads; an image or a video shows. */

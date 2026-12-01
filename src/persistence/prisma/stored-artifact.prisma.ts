@@ -1,6 +1,6 @@
 import type { FactoreePrismaClient } from "./client.js";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
-import { RETAINED_KINDS } from "~/domain/evidence/artifact-links.js";
+import { parseOpenLink, RETAINED_KINDS } from "~/domain/evidence/artifact-links.js";
 
 export interface StoredArtifactRecord {
   id: string;
@@ -29,6 +29,26 @@ export class PrismaStoredArtifactStore {
 
   async create(record: Omit<StoredArtifactRecord, "deletedAt" | "createdAt">): Promise<StoredArtifactRecord> {
     return this.prisma.storedArtifact.create({ data: record });
+  }
+
+  /**
+   * DI-21.328. The open link token that an evidence row already holds for the artifact, or null.
+   * Each screenshot or video link Factoree posts comes from the `storageRef` of an evidence row.
+   */
+  async issuedOpenToken(artifactId: string): Promise<string | null> {
+    const rows = await this.prisma.evidence.findMany({ where: { storageRef: { contains: `/artifacts/${artifactId}/` } }, select: { storageRef: true }, orderBy: { createdAt: "asc" } });
+    for (const row of rows) {
+      const link = row.storageRef === null ? null : parseOpenLink(row.storageRef);
+      if (link !== null && link.artifactId === artifactId) return link.token;
+    }
+    return null;
+  }
+
+  /** DI-21.328. Sets the token of a row with none, and returns the row's token, which an earlier writer may have set. */
+  async claimOpenToken(id: string, token: string): Promise<string> {
+    await this.prisma.storedArtifact.updateMany({ where: { id, openToken: null }, data: { openToken: token } });
+    const row = await this.prisma.storedArtifact.findUniqueOrThrow({ where: { id }, select: { openToken: true } });
+    return row.openToken ?? token;
   }
 
   async byId(id: string): Promise<StoredArtifactRecord | null> {

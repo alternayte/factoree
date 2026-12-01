@@ -119,7 +119,7 @@ The release name `factoree` gives the deployments `factoree-api` and `factoree-w
    docker compose run --rm --no-deps api rotate-key
    ```
 
-   The command exits 0 with the counts. It exits 78 when a key is missing or both keys are equal. It exits 1 and changes no row when a credential opens under neither key, and the message names the table, the column, the row and each key id.
+   The command exits 0 with the counts. It exits 78 when a key is missing or both keys are equal. It exits 1 and changes no row when a credential opens under neither key, and the message names the table, the column, the row and each key id. It also exits 1 and changes no row when no letter case of the old key matches the screenshot and video links that Factoree posted before 0.29.0.
 
 4. Run it again. It prints `0 change(s) in total`.
 5. Remove `FACTOREE_MASTER_KEY_PREVIOUS` from `.env`. Roll the API and the worker again:
@@ -134,7 +134,8 @@ What the rotation changes:
 
 - Every browser session ends. Each person signs in with Linear again. The rotation deletes every `auth_session` row and clears the sign-in tokens of each `auth_account` row, because the cookie secret derives from the master key.
 - API keys keep working. Factoree stores the SHA-256 of an API key with no secret.
-- Screenshot and video links in Linear and on pull requests keep working. A link from before 0.29.0 carries the HMAC of the old key, and the rotation stores that token on the artifact. A newer link carries a random token.
+- Screenshot and video links in Linear and on pull requests keep working. A link from before 0.29.0 carries the HMAC of the old key text, and the rotation stores that token on the artifact. A newer link carries a random token.
+- The HMAC of a link from before 0.29.0 depends on the letter case of the old key text. The rotation reads the links that Factoree posted, which the evidence rows hold, and uses the case form of `FACTOREE_MASTER_KEY_PREVIOUS` (as given, lower case or upper case) that matches every one. When no form matches, the rotation stops with no row changed and names the number of links. Then `FACTOREE_MASTER_KEY_PREVIOUS` is not the key that signed them.
 - The rotation does not change the GitHub App key or the Linear secrets. Change them at the provider and in Install settings.
 
 A credential that no configured key opens fails with the key id of the row and the key id of each configured key. A key id is the first 8 hex characters of the SHA-256 of the key. Compute the id of a key with:

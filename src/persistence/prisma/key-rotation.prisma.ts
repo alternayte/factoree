@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
-import { openLinkToken } from "~/domain/evidence/artifact-links.js";
+import { keyTextVariants, openLinkToken, parseOpenLink } from "~/domain/evidence/artifact-links.js";
 import { cipherKeyId, decryptSecret, encryptSecret, keyIdOf } from "~/domain/policy/crypto.js";
 
 /**
@@ -62,6 +62,8 @@ export interface RotationReport {
   columns: Array<{ column: string; changed: number }>;
   /** stored_artifact rows whose empty open_token got the HMAC of the old key. */
   openTokensFilled: number;
+  /** DI-21.329. The letter case of the old key text whose HMAC filled the tokens, or null when none was filled. */
+  openTokenKeyText: KeyTextCase | null;
   /** auth_session rows deleted. */
   sessionsDeleted: number;
   /** auth_account rows whose sign-in tokens were cleared. */
@@ -69,6 +71,48 @@ export interface RotationReport {
   /** The sum of every count above. */
   changed: number;
 }
+
+export type KeyTextCase = "as given" | "in lower case" | "in upper case";
+
+const caseOf = (given: string, variant: string): KeyTextCase =>
+  variant === given ? "as given" : variant === given.toLowerCase() ? "in lower case" : "in upper case";
+
+/**
+ * DI-21.329. Fills each empty `open_token` with the token of the link that Factoree posted before
+ * 0.29.0: the HMAC of the artifact id under the old key text. That HMAC depends on the letter case
+ * of the text, so the case comes from the links already issued: every open link in an evidence
+ * `storageRef` of a row with no token must match one case form of the old key, and that form fills
+ * every row. A row with no issued link gets the same form, so a link outside the evidence table
+ * still opens if the key was given in its original case. When no form matches every issued link,
+ * the old key is not the key that signed them, and the rotation stops with no row changed.
+ */
+const fillOpenTokens = async (tx: Prisma.TransactionClient, previous: string): Promise<{ filled: number; keyText: KeyTextCase | null }> => {
+  const pending = new Set((await tx.storedArtifact.findMany({ where: { openToken: null }, select: { id: true } })).map((row) => row.id));
+  if (pending.size === 0) return { filled: 0, keyText: null };
+  const issued: Array<{ artifactId: string; token: string }> = [];
+  for (const row of await tx.evidence.findMany({ where: { storageRef: { contains: "/artifacts/" } }, select: { storageRef: true } })) {
+    const link = row.storageRef === null ? null : parseOpenLink(row.storageRef);
+    if (link !== null && pending.has(link.artifactId)) issued.push(link);
+  }
+  const variant = keyTextVariants(previous).find((text) => issued.every((link) => openLinkToken(text, link.artifactId) === link.token));
+  if (variant === undefined) {
+    throw new Error(
+      `${String(issued.length)} open link(s) that Factoree posted before 0.29.0 match no letter case of FACTOREE_MASTER_KEY_PREVIOUS ` +
+        `(key id ${keyIdOf(previous)}, tried as given, in lower case and in upper case). It is not the key that signed them.`,
+    );
+  }
+  const ids = [...pending].sort();
+  let filled = 0;
+  for (let start = 0; start < ids.length; start += OPEN_TOKEN_BATCH) {
+    const batch = ids.slice(start, start + OPEN_TOKEN_BATCH);
+    const tokens = batch.map((id) => openLinkToken(variant, id));
+    filled += await tx.$executeRaw`
+      UPDATE "stored_artifact" AS artifact SET "open_token" = filled.token
+      FROM unnest(${batch}::text[], ${tokens}::text[]) AS filled(id, token)
+      WHERE artifact."id" = filled.id AND artifact."open_token" IS NULL`;
+  }
+  return { filled, keyText: caseOf(previous, variant) };
+};
 
 /** A row that changes while the rotation reads it is read again this many times. */
 const MAX_ROW_ATTEMPTS = 5;
@@ -140,17 +184,8 @@ export const rotateMasterKey = async (prisma: FactoreePrismaClient, keys: Rotati
         for (const field of CIPHER_COLUMNS[model]) columns.push({ column: `${model}.${field}`, changed: counts.get(field) ?? 0 });
       }
 
-      let openTokensFilled = 0;
-      for (;;) {
-        const batch = await tx.storedArtifact.findMany({ where: { openToken: null }, select: { id: true }, orderBy: { id: "asc" }, take: OPEN_TOKEN_BATCH });
-        if (batch.length === 0) break;
-        const ids = batch.map((row) => row.id);
-        const tokens = ids.map((id) => openLinkToken(keys.previous, id));
-        openTokensFilled += await tx.$executeRaw`
-          UPDATE "stored_artifact" AS artifact SET "open_token" = filled.token
-          FROM unnest(${ids}::text[], ${tokens}::text[]) AS filled(id, token)
-          WHERE artifact."id" = filled.id AND artifact."open_token" IS NULL`;
-      }
+      const openTokens = await fillOpenTokens(tx, keys.previous);
+      const openTokensFilled = openTokens.filled;
 
       const rotated = columns.reduce((sum, column) => sum + column.changed, 0) + openTokensFilled;
       let sessionsDeleted = 0;
@@ -171,6 +206,7 @@ export const rotateMasterKey = async (prisma: FactoreePrismaClient, keys: Rotati
         previousKeyId,
         columns,
         openTokensFilled,
+        openTokenKeyText: openTokens.keyText,
         sessionsDeleted,
         accountsCleared,
         changed: rotated + sessionsDeleted + accountsCleared,
@@ -185,7 +221,8 @@ export const formatRotationReport = (report: RotationReport): string =>
   [
     `factoree rotate-key: from key id ${report.previousKeyId} to key id ${report.currentKeyId}`,
     ...report.columns.map((column) => `  ${column.column}: ${String(column.changed)} row(s) re-encrypted`),
-    `  stored_artifact.open_token: ${String(report.openTokensFilled)} row(s) filled`,
+    `  stored_artifact.open_token: ${String(report.openTokensFilled)} row(s) filled` +
+      (report.openTokenKeyText === null ? "" : ` with the HMAC of the old key text ${report.openTokenKeyText}`),
     `  auth_session: ${String(report.sessionsDeleted)} row(s) deleted`,
     `  auth_account.accessToken, refreshToken, idToken: ${String(report.accountsCleared)} row(s) cleared`,
     `factoree rotate-key: ${String(report.changed)} change(s) in total`,

@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { seedTenantProjectAndRun, startDatabase } from "./support/database.js";
+import { seedTenantProjectAndRun, startDatabase, withDatabase } from "./support/database.js";
 import { seedAdminKey, testServerEnv, TEST_PUBLIC_URL, unusedSetupCalls } from "./support/admin-access.js";
 import { createPrismaClient, type FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { formatRotationReport, rotateMasterKey } from "~/persistence/prisma/key-rotation.prisma.js";
@@ -15,7 +15,7 @@ import {
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
 import { PrismaRunStopLog } from "~/persistence/prisma/run-stop.prisma.js";
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
-import { artifactLinkOf, newOpenToken } from "~/domain/evidence/artifact-links.js";
+import { artifactLinkOf, newOpenToken, openLinkToken } from "~/domain/evidence/artifact-links.js";
 import { encryptSecret, keyIdOf, MasterKeyMismatchError, type MasterKeys } from "~/domain/policy/crypto.js";
 import { DelegationService } from "~/domain/runs/delegation-service.js";
 import { DiscoveryService } from "~/domain/products/discovery-service.js";
@@ -161,13 +161,19 @@ describe("factoree rotate-key", () => {
     await prisma.session.create({ data: { id: randomUUID(), token: randomUUID(), userId, expiresAt: new Date(now.getTime() + 86_400_000), createdAt: now, updatedAt: now } });
     await prisma.account.updateMany({ where: { userId }, data: { accessToken: "sealed-by-better-auth", refreshToken: "sealed", idToken: "sealed" } });
 
-    // A screenshot from before 0.29.0 has no open token: its posted link is the HMAC under the old key.
+    // A screenshot from before 0.29.0 has no open token: its posted link, in an evidence row, is the
+    // HMAC under the old key text in lower case. A second one was never posted.
     const legacy = await prisma.storedArtifact.create({
       data: { tenantId, runId, kind: "screenshot", name: "VAL-1.png", contentType: "image/png", objectKey: `evidence/${tenantId}/${runId}/a-VAL-1.png`, bytes: 3, sha256: "a" },
     });
-    const legacyLink = artifactLinkOf(TEST_PUBLIC_URL, OLD, legacy);
+    const legacyLink = `${TEST_PUBLIC_URL}/artifacts/${legacy.id}/${openLinkToken(OLD, legacy.id)}`;
+    await prisma.evidence.create({ data: { tenantId, runId, kind: "screenshot", source: "VAL-1", sha256: "a", storageRef: legacyLink, metadata: {}, idempotencyKey: `legacy-${legacy.id}` } });
+    const unposted = await prisma.storedArtifact.create({
+      data: { tenantId, runId, kind: "screenshot", name: "VAL-0.png", contentType: "image/png", objectKey: `evidence/${tenantId}/${runId}/c-VAL-0.png`, bytes: 3, sha256: "c" },
+    });
 
-    const report = await rotateMasterKey(prisma, { current: NEW, previous: OLD });
+    // DI-21.329. The operator pastes the old key in upper case. The issued link decides the case.
+    const report = await rotateMasterKey(prisma, { current: NEW, previous: OLD.toUpperCase() });
     expect(Object.fromEntries(report.columns.map((column) => [column.column, column.changed]))).toEqual({
       "LinearInstallation.accessTokenCipher": 1,
       "LinearInstallation.refreshTokenCipher": 1,
@@ -182,7 +188,9 @@ describe("factoree rotate-key", () => {
       "InstallSettings.transcriptS3SecretKeyCipher": 1,
       "InstallSettings.exaApiKeyCipher": 1,
     });
-    expect(report.openTokensFilled).toBe(1);
+    expect(report.openTokensFilled).toBe(2);
+    expect(report.openTokenKeyText).toBe("in lower case");
+    expect((await prisma.storedArtifact.findUniqueOrThrow({ where: { id: unposted.id } })).openToken).toBe(openLinkToken(OLD, unposted.id));
     expect(report.sessionsDeleted).toBe(1);
     expect(report.accountsCleared).toBe(1);
     const printed = formatRotationReport(report);
@@ -192,7 +200,7 @@ describe("factoree rotate-key", () => {
     expect(await readAll(NEW)).toEqual(before);
 
     // A second run changes nothing.
-    const again = await rotateMasterKey(prisma, { current: NEW, previous: OLD });
+    const again = await rotateMasterKey(prisma, { current: NEW, previous: OLD.toUpperCase() });
     expect(again.changed).toBe(0);
     expect(again.columns.every((column) => column.changed === 0)).toBe(true);
     expect(formatRotationReport(again)).toContain("0 change(s) in total");
@@ -222,7 +230,7 @@ describe("factoree rotate-key", () => {
       const fresh = await prisma.storedArtifact.create({
         data: { tenantId, runId, kind: "screenshot", name: "VAL-2.png", contentType: "image/png", objectKey: `evidence/${tenantId}/${runId}/b-VAL-2.png`, bytes: 3, sha256: "b", openToken: newOpenToken() },
       });
-      expect((await app.inject({ url: artifactLinkOf(TEST_PUBLIC_URL, NEW, fresh).replace(TEST_PUBLIC_URL, "") })).statusCode).toBe(302);
+      expect((await app.inject({ url: artifactLinkOf(TEST_PUBLIC_URL, { ...fresh, openToken: fresh.openToken! }).replace(TEST_PUBLIC_URL, "") })).statusCode).toBe(302);
     } finally {
       await app.close();
     }
@@ -238,5 +246,19 @@ describe("factoree rotate-key", () => {
       new RegExp(`ProductSecret\\.valueCipher of row .*key id ${keyIdOf(stranger)}.*${keyIdOf(NEWER)}, ${keyIdOf(NEW)}`),
     );
     expect(await prisma.installSettings.findUniqueOrThrow({ where: { id: "install" } })).toEqual(snapshot);
+  });
+
+  // DI-21.329. An old key that signed none of the posted links, in any letter case, is the wrong key.
+  it("refuses to fill open tokens when no case of the old key matches a posted link", async () => {
+    await withDatabase(async (db) => {
+      const seeded = await seedTenantProjectAndRun(db);
+      const artifact = await db.storedArtifact.create({
+        data: { tenantId: seeded.tenantId, runId: seeded.runId, kind: "video", name: "VAL-1.webm", contentType: "video/webm", objectKey: "evidence/x", bytes: 3, sha256: "v" },
+      });
+      const posted = `${TEST_PUBLIC_URL}/artifacts/${artifact.id}/${openLinkToken("ee".repeat(32), artifact.id)}`;
+      await db.evidence.create({ data: { tenantId: seeded.tenantId, runId: seeded.runId, kind: "video", source: "VAL-1", sha256: "v", storageRef: posted, metadata: {}, idempotencyKey: "posted" } });
+      await expect(rotateMasterKey(db, { current: NEW, previous: OLD })).rejects.toThrow(/1 open link\(s\) that Factoree posted before 0\.29\.0 match no letter case of FACTOREE_MASTER_KEY_PREVIOUS/);
+      expect((await db.storedArtifact.findUniqueOrThrow({ where: { id: artifact.id } })).openToken).toBeNull();
+    });
   });
 });

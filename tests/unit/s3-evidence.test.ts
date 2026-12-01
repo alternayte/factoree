@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import Fastify from "fastify";
 import { S3EvidenceStorage } from "~/adapters/evidence/s3-evidence-storage.js";
-import { artifactLinkOf, isOpenLinkToken, openLinkToken } from "~/domain/evidence/artifact-links.js";
+import { hashArtifactBytes } from "~/domain/evidence/evidence-storage.js";
+import { artifactLinkOf, isOpenLinkToken, openLinkToken, parseOpenLink } from "~/domain/evidence/artifact-links.js";
 import { effectiveBucket, objectStoreFingerprint, objectStoreTested } from "~/domain/retro/transcript.js";
 import { registerArtifactRoutes } from "~/http/artifacts.routes.js";
 import type { StoredArtifactRecord } from "~/persistence/prisma/stored-artifact.prisma.js";
@@ -30,22 +31,46 @@ const record = (overrides: Partial<StoredArtifactRecord> = {}): StoredArtifactRe
 
 describe("artifact links", () => {
   it("gives a screenshot or a video an open link, and any other kind the sign-in link", () => {
-    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "video", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1/tok`);
-    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "video", openToken: null })).toBe(`${PUBLIC}/artifacts/a1/${openLinkToken(KEY, "a1")}`);
-    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "trace", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1`);
+    expect(artifactLinkOf(PUBLIC, { id: "a1", kind: "video", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1/tok`);
+    expect(artifactLinkOf(PUBLIC, { id: "a1", kind: "trace", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1`);
   });
 
   // docs/specs/operations-and-key-rotation.md. A row with an open token compares with it alone. A
-  // row with none takes the HMAC under any configured key, so a link survives the roll of the pods.
-  it("opens a row by its open token, and a row with none by the HMAC under a configured key", () => {
-    const OLD = "1".repeat(64);
+  // row with none takes the HMAC under each letter case of each configured key (DI-21.329).
+  it("opens a row by its open token, and a row with none by the HMAC under a configured key in any case", () => {
+    const OLD = "ab".repeat(32);
     expect(isOpenLinkToken(KEY, { id: "a1", openToken: "tok" }, "tok")).toBe(true);
     expect(isOpenLinkToken(KEY, { id: "a1", openToken: "tok" }, openLinkToken(KEY, "a1"))).toBe(false);
     expect(isOpenLinkToken(KEY, { id: "a1", openToken: null }, openLinkToken(KEY, "a1"))).toBe(true);
     expect(isOpenLinkToken(KEY, { id: "a2", openToken: null }, openLinkToken(KEY, "a1"))).toBe(false);
     expect(isOpenLinkToken(KEY, { id: "a1", openToken: null }, openLinkToken(OLD, "a1"))).toBe(false);
     expect(isOpenLinkToken([KEY, OLD], { id: "a1", openToken: null }, openLinkToken(OLD, "a1"))).toBe(true);
+    expect(isOpenLinkToken([KEY, OLD.toUpperCase()], { id: "a1", openToken: null }, openLinkToken(OLD, "a1"))).toBe(true);
   });
+
+  it("reads the artifact id and the token of an issued open link, and nothing else", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(parseOpenLink(`${PUBLIC}/artifacts/${id}/abc_-9`)).toEqual({ artifactId: id, token: "abc_-9" });
+    expect(parseOpenLink(`${PUBLIC}/artifacts/${id}`)).toBeNull();
+    expect(parseOpenLink("file:///tmp/x.png")).toBeNull();
+  });
+});
+
+/** An artifact store in memory, with the evidence links already issued per artifact id. */
+const memoryArtifacts = (rows: StoredArtifactRecord[], issued: Record<string, string> = {}) => ({
+  findSame: (runId: string, name: string, sha256: string) =>
+    Promise.resolve(rows.find((row) => row.runId === runId && row.name === name && row.sha256 === sha256) ?? null),
+  create: (row: Omit<StoredArtifactRecord, "deletedAt" | "createdAt">) => {
+    const created = { ...row, deletedAt: null, createdAt: new Date() };
+    rows.push(created);
+    return Promise.resolve(created);
+  },
+  issuedOpenToken: (id: string) => Promise.resolve(issued[id] ?? null),
+  claimOpenToken: (id: string, token: string) => {
+    const row = rows.find((candidate) => candidate.id === id)!;
+    row.openToken ??= token;
+    return Promise.resolve(row.openToken);
+  },
 });
 
 describe("the S3 evidence store", () => {
@@ -54,16 +79,8 @@ describe("the S3 evidence store", () => {
     const rows: StoredArtifactRecord[] = [];
     const storage = new S3EvidenceStorage({
       objectStore: () => Promise.resolve({ put: (key) => (puts.push(key), Promise.resolve()), get: () => Promise.resolve(null), delete: () => Promise.resolve() }),
-      artifacts: {
-        findSame: (runId, name, sha256) => Promise.resolve(rows.find((row) => row.runId === runId && row.name === name && row.sha256 === sha256) ?? null),
-        create: (row) => {
-          const created = { ...row, deletedAt: null, createdAt: new Date() };
-          rows.push(created);
-          return Promise.resolve(created);
-        },
-      },
+      artifacts: memoryArtifacts(rows),
       publicUrl: PUBLIC,
-      masterKey: KEY,
     });
     const input = { tenantId: "tenant-a", runId: "run-1", name: "trace.zip", contentType: "application/zip", bytes: new Uint8Array([1, 2]), kind: "trace" };
     const first = await storage.put(input);
@@ -78,20 +95,34 @@ describe("the S3 evidence store", () => {
     const rows: StoredArtifactRecord[] = [];
     const storage = new S3EvidenceStorage({
       objectStore: () => Promise.resolve({ put: () => Promise.resolve(), get: () => Promise.resolve(null), delete: () => Promise.resolve() }),
-      artifacts: {
-        findSame: () => Promise.resolve(null),
-        create: (row) => {
-          const created = { ...row, deletedAt: null, createdAt: new Date() };
-          rows.push(created);
-          return Promise.resolve(created);
-        },
-      },
+      artifacts: memoryArtifacts(rows),
       publicUrl: PUBLIC,
-      masterKey: KEY,
     });
     const stored = await storage.put({ tenantId: "tenant-a", runId: "run-1", name: "VAL-1.png", contentType: "image/png", bytes: new Uint8Array([1]), kind: "screenshot" });
     expect(rows[0]!.openToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(stored.storageRef).toBe(`${PUBLIC}/artifacts/${rows[0]!.id}/${rows[0]!.openToken}`);
+  });
+
+  // DI-21.328. A reused row from before 0.29.0 has no token. Its link must not depend on the key
+  // of the worker, which is the new key during a rotation.
+  it("gives a reused row with no token the token of its posted link, or a random one", async () => {
+    const posted = record({ id: "11111111-1111-4111-8111-111111111111", name: "VAL-1.png" });
+    const unposted = record({ id: "22222222-2222-4222-8222-222222222222", name: "VAL-2.png" });
+    const rows = [posted, unposted];
+    const storage = new S3EvidenceStorage({
+      objectStore: () => Promise.reject(new Error("a reused row uploads nothing")),
+      artifacts: memoryArtifacts(rows, { [posted.id]: "token-posted-before-0-29" }),
+      publicUrl: PUBLIC,
+    });
+    const input = { tenantId: "tenant-a", runId: "run-1", contentType: "image/png", bytes: new Uint8Array([1]), kind: "screenshot" };
+    const sha256 = hashArtifactBytes(input.bytes);
+    posted.sha256 = sha256;
+    unposted.sha256 = sha256;
+    expect((await storage.put({ ...input, name: "VAL-1.png" })).storageRef).toBe(`${PUBLIC}/artifacts/${posted.id}/token-posted-before-0-29`);
+    expect(posted.openToken).toBe("token-posted-before-0-29");
+    const second = await storage.put({ ...input, name: "VAL-2.png" });
+    expect(unposted.openToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(second.storageRef).toBe(`${PUBLIC}/artifacts/${unposted.id}/${unposted.openToken}`);
   });
 });
 
