@@ -11,11 +11,9 @@ import {
   validatorPlanName,
 } from "~/domain/runs/agent-session.js";
 import {
-  AgentSessionUnavailableError,
   type AgentResumeInput,
   type AgentRunInput,
   type AgentRunResult,
-  type AgentSessionRef,
 } from "~/domain/runs/agent-runner.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 import { FakeRunner } from "../support/fake-runner.js";
@@ -260,7 +258,7 @@ describe("the userValidate activity, a session that wrote no plan", () => {
     );
 
     expect(runner.resumes).toHaveLength(1);
-    expect(runner.resumes[0]?.input.prompt).toContain("You wrote no Validation Plan");
+    expect(runner.resumes[0]?.prompt).toContain("You wrote no Validation Plan");
     // The plan of the second read decides the outcome, so the assertions are answered.
     expect(results.rows.every((row) => row.result !== "BLOCKED")).toBe(true);
     expect(output.results.length).toBeGreaterThan(0);
@@ -318,7 +316,7 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
 
     expect(runner.runs).toHaveLength(1);
     expect(runner.resumes).toHaveLength(1);
-    const prompt = runner.resumes[0]!.input.prompt;
+    const prompt = runner.resumes[0]!.prompt;
     expect(prompt).toContain(commandReason);
     expect(prompt).toContain(pathReason);
     expect(prompt).toContain('VAL-UI-001: frozen method "browser". Its entry must be a "browser" check.');
@@ -402,17 +400,14 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
     expect(sessions.rows).toHaveLength(2);
   });
 
-  it("starts one fresh session when this worker cannot resume the session", async () => {
-    class RemoteSessionRunner extends FakeRunner {
-      override resume(session: AgentSessionRef): Promise<AgentRunResult> {
-        return Promise.reject(new AgentSessionUnavailableError(this.name, session.sessionId));
-      }
-    }
-    const runner = new RemoteSessionRunner();
+  it("starts one fresh session when the CLI never named the session", async () => {
+    // docs/specs/agent-reattach.md, DI-15.24. Only a session with no CLI session id cannot resume.
+    const runner = new FakeRunner("opencode", { session: { sessionId: "process-fake", processId: "process-fake", runner: "opencode" } });
     const { activities } = build(runner, planFiles(rejectedPlan, planText, () => runner.runs.length > 1));
 
     const output = await run(activities);
 
+    expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(2);
     expect(runner.runs[1]!.prompt).toContain("# Validation Plan correction");
     expect(output.passed).toBe(true);
@@ -420,8 +415,8 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
 
   it("starts one fresh session when the resume fails and writes no plan", async () => {
     class FailingResumeRunner extends FakeRunner {
-      override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-        const result = await super.resume(session, resumeInput);
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        const result = await super.resume(resumeInput);
         return { ...result, completed: false, exitCode: 1 };
       }
     }
@@ -439,8 +434,8 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
   // docs/specs/provider-unreachable.md. An outage on the resume is not a failed resume that a
   // fresh session can fix: the fresh session would meet the same outage, and the workflow retries.
   class UnreachableResumeRunner extends FakeRunner {
-    override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-      const result = await super.resume(session, resumeInput);
+    override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+      const result = await super.resume(resumeInput);
       return {
         ...result,
         completed: false,
@@ -499,8 +494,8 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
 
   it("starts no fresh session when the correction resume hung", async () => {
     class HungResumeRunner extends FakeRunner {
-      override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-        const result = await super.resume(session, resumeInput);
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        const result = await super.resume(resumeInput);
         return { ...result, completed: false, exitCode: 1, outcome: "hung" };
       }
     }
@@ -549,7 +544,7 @@ describe("the userValidate activity, a selector re-check (docs/specs/by-eye-crit
       if (command.file !== "cat") return { exitCode: 0, stdout: "", stderr: "" };
       const path = command.args[0] ?? "";
       if (path.endsWith("/plan.json")) return { exitCode: 0, stdout: planText, stderr: "" };
-      if (path.endsWith("/selector-recheck/corrected-entries.json") && corrected !== null && written()) {
+      if (/\/selector-recheck\/corrected-entries-[0-9a-f]{16}\.json$/.test(path) && corrected !== null && written()) {
         return { exitCode: 0, stdout: corrected, stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "No such file" };
@@ -578,7 +573,7 @@ describe("the userValidate activity, a selector re-check (docs/specs/by-eye-crit
     expect(browser.calls).toHaveLength(3);
     expect(browser.calls[2]!.steps[1]).toEqual({ action: "expectText", selector: 'role=heading[name="Welcome"]', text: "Welcome" });
     expect(runner.resumes).toHaveLength(1);
-    const prompt = runner.resumes[0]!.input.prompt;
+    const prompt = runner.resumes[0]!.prompt;
     expect(prompt).toContain("# Selector re-check");
     expect(prompt).toContain("strict mode violation");
     expect(prompt).toContain("step 2, expectText `h1`");
@@ -614,8 +609,8 @@ describe("the userValidate activity, a selector re-check (docs/specs/by-eye-crit
     // docs/specs/provider-unreachable.md. The pass reports the outage, so the workflow retries it
     // instead of a fresh session meeting the same outage or a repair starting on the stood-down failure.
     class UnreachableResumeRunner extends FakeRunner {
-      override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-        const result = await super.resume(session, resumeInput);
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        const result = await super.resume(resumeInput);
         return { ...result, completed: false, exitCode: 1, outcome: "unreachable", failureKind: "PROVIDER_UNREACHABLE", summary: "EAI_AGAIN" };
       }
     }
@@ -638,8 +633,8 @@ describe("the userValidate activity, a selector re-check (docs/specs/by-eye-crit
 
   it("starts one fresh session when the selector re-check resume fails for another reason", async () => {
     class FailingResumeRunner extends FakeRunner {
-      override async resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-        const result = await super.resume(session, resumeInput);
+      override async resume(resumeInput: AgentResumeInput): Promise<AgentRunResult> {
+        const result = await super.resume(resumeInput);
         return { ...result, completed: false, exitCode: 1 };
       }
     }
@@ -773,7 +768,7 @@ describe("the userValidate activity, the keys and directories of a retry (docs/s
           : { exitCode: 1, stdout: "", stderr: "No such file" };
       }
       if (/\/validation\/plan[^/]*\.json$/.test(path)) return { exitCode: 0, stdout: options.first, stderr: "" };
-      if (/\/selector-recheck[^/]*\/corrected-entries\.json$/.test(path) && options.answer !== undefined && written()) {
+      if (/\/selector-recheck[^/]*\/corrected-entries-[0-9a-f]{16}\.json$/.test(path) && options.answer !== undefined && written()) {
         return { exitCode: 0, stdout: options.answer, stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "No such file" };
@@ -804,8 +799,8 @@ describe("the userValidate activity, the keys and directories of a retry (docs/s
     expect(output.passed).toBe(true);
     // The first session reads its own plan file, and the correction names its own corrected file.
     expect(runner.runs[0]!.prompt).toContain(`/workspace/validation/${planName}.json`);
-    expect(runner.resumes[0]!.input.prompt).toContain(`/workspace/validation/${planName}-corrected.json`);
-    expect(runner.resumes[0]!.input.prompt).not.toContain("/workspace/validation/plan-corrected.json");
+    expect(runner.resumes[0]!.prompt).toContain(`/workspace/validation/${planName}-corrected.json`);
+    expect(runner.resumes[0]!.prompt).not.toContain("/workspace/validation/plan-corrected.json");
     const keys = [agentSessionKey("run-1", "validator", 1, afterHang, retry), planCorrectionSessionKey("run-1", 1, afterHang, retry)];
     expect(sessions.rows.map((row) => row.idempotencyKey)).toEqual(keys);
     expect(executions.rows.map((row) => row.idempotencyKey)).toEqual([keys[0]]);
@@ -890,7 +885,7 @@ describe("the userValidate activity, the keys and directories of a retry (docs/s
       const output = await runVariant(activities, variant);
 
       expect(output.passed).toBe(true);
-      const prompt = runner.resumes[0]!.input.prompt;
+      const prompt = runner.resumes[0]!.prompt;
       expect(prompt).toContain(`${directory}/VAL-UI-001-final.png`);
       expect(prompt).not.toContain("/workspace/validation/selector-recheck/");
       expect(sandbox.files.get(`${directory}/VAL-UI-001.html`)).toBe(strictFailure.pageHtml);

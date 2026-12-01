@@ -48,7 +48,7 @@ describe("ClaudeCodeRunner against a real sandbox process", () => {
         promptVersion: "implementer/1",
         environment: extraEnv,
         actionPolicy: buildActionPolicy(),
-        timeoutMs: 20_000,
+        deadline: Date.now() + 20_000,
       },
     };
   };
@@ -78,11 +78,19 @@ describe("ClaudeCodeRunner against a real sandbox process", () => {
   it("cancels a running agent process", async () => {
     const { run } = await input({ FACTOREE_STUB_SLEEP: "30" });
     const runner = new ClaudeCodeRunner({ executable: stub, redactor: new Redactor(), pollIntervalMs: 20 });
-    const started = runner.run(run);
-    await waitUntil(() => runner.activeSession("run-1") !== undefined);
-    const session = runner.activeSession("run-1");
-    if (session === undefined) throw new Error("the runner started no session");
-    await runner.cancel(session);
+    let processId: string | null = null;
+    let stopped = false;
+    const started = runner.run({
+      ...run,
+      onProcess: (process) => {
+        processId = process.processId;
+        return Promise.resolve();
+      },
+      cancelled: () => stopped,
+    });
+    await waitUntil(() => processId !== null);
+    stopped = true;
+    await runner.cancel({ sandbox: run.sandbox, ref: run.ref, processId: processId! });
     const result = await started;
     expect(result.cancelled).toBe(true);
     expect(result.completed).toBe(false);
@@ -91,7 +99,7 @@ describe("ClaudeCodeRunner against a real sandbox process", () => {
   it("stops the agent when it outlives its budget", async () => {
     const { run } = await input({ FACTOREE_STUB_SLEEP: "30" });
     const runner = new ClaudeCodeRunner({ executable: stub, redactor: new Redactor(), pollIntervalMs: 20 });
-    const result = await runner.run({ ...run, timeoutMs: 500 });
+    const result = await runner.run({ ...run, deadline: Date.now() + 500 });
     expect(result.completed).toBe(false);
     expect(result.cancelled).toBe(true);
   });

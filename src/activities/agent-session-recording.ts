@@ -74,7 +74,7 @@ export const recordAgentSession = async (
   const first = results[0];
   if (first === undefined) return;
   const usage = combineUsage(results.map((result) => result.usage));
-  const outcome: AgentSessionOutcome = results.some((result) => result.outcome === "hung")
+  const outcome: Exclude<AgentSessionOutcome, "running"> = results.some((result) => result.outcome === "hung")
     ? "hung"
     : (results.at(-1)?.outcome ?? first.outcome);
   // A runner names the session by its process when the CLI never named one, and that is no
@@ -99,23 +99,31 @@ export const recordAgentSession = async (
     });
   }
 
+  const row = {
+    tenantId: context.tenantId,
+    runId: context.runId,
+    role: context.role,
+    attempt: context.attempt,
+    runner: context.runner,
+    cliSessionId,
+    model,
+    effort: first.effort,
+    usage,
+    durationMs,
+    outcome,
+    idempotencyKey: context.idempotencyKey,
+  };
+  // DI-21.270. The row of a started session is `running` until this write ends it, so a failed
+  // write is tried once more: the key makes the second write the same row.
   try {
-    await dependencies.sessions.record({
-      tenantId: context.tenantId,
-      runId: context.runId,
-      role: context.role,
-      attempt: context.attempt,
-      runner: context.runner,
-      cliSessionId,
-      model,
-      effort: first.effort,
-      usage,
-      durationMs,
-      outcome,
-      idempotencyKey: context.idempotencyKey,
-    });
-  } catch (error) {
-    dependencies.logger.error("the agent session row was not written", { ...fields, error: String(error) });
+    await dependencies.sessions.record(row);
+  } catch (firstError) {
+    dependencies.logger.warn("the agent session row was not written; Factoree writes it once more", { ...fields, error: String(firstError) });
+    try {
+      await dependencies.sessions.record(row);
+    } catch (error) {
+      dependencies.logger.error("the agent session row was not written", { ...fields, error: String(error) });
+    }
   }
 
   // The session ended now, and its invocations ran one after another.

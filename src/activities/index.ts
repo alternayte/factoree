@@ -385,7 +385,6 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     runs: dependencies.runs,
     slots: dependencies.runSlots,
     logger: dependencies.logger,
-    runners: dependencies.runners,
     agentSession: dependencies.agentSession,
     redactor: dependencies.redactor,
   }),

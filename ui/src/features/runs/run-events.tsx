@@ -19,6 +19,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   selector_recheck: "selector re-check",
   check_unstable: "unstable check",
   retry_started: "retry",
+  agent_reattached: "reattached",
   review_report_trimmed: "description trimmed",
   repair_started: "repair",
   run_ended: "ended",

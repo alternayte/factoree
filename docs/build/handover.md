@@ -49,7 +49,7 @@ Release 0.1.0 is committed on `main`, with the implementer and validator prompt 
 
 ## Open work
 
-Each item names the SDD section that it affects. The adversarial review of 2026-10-29 found R-1 to R-12 and H-1 to H-5, in order of severity. R-10 and H-3, H-5 to H-15 stay open. The Phase 12 review found H-6 to H-11. Each R item is confirmed in the code.
+Each item names the SDD section that it affects. The adversarial review of 2026-10-29 found R-1 to R-12 and H-1 to H-5, in order of severity. H-3, H-5, H-7, H-8, H-10 to H-12, H-15 and H-19 stay open; R-10, H-6 and H-9 closed with docs/specs/agent-reattach.md. The Phase 12 review found H-6 to H-11. Each R item is confirmed in the code.
 
 - R-1 CLOSED by W-3. §35, §40, §44, §68 (decided: `docs/specs/check-isolation.md`): verification, user validation, review and patch capture run in the Sprite after the Implementer, as the same user. `SPRITE_BASE_ENVIRONMENT.PATH` in `fly-sprite-sandbox.ts` starts with directories the agent can write. A shim for `git`, `npm` or the runner CLI fakes every later check and the captured patch. Capture the patch with an absolute git path and a minimal environment first, then run the checks in a fresh Sprite or a restored checkpoint with base SHA plus that patch.
 - R-2 CLOSED by W-4. §27, §28, AT-41 (decided: `docs/specs/autonomy-levels.md`): the autonomy level is stored and never read. An L0 pending Product, and an L2 risk-capped issue, both get a full L3 Run and a non-draft PR. `Product.status` is never read at routing. Branch on the level after refinement (L0 stop after context, L1 after verify, L2 draft PR) and refuse a pending Product.
@@ -60,7 +60,7 @@ Each item names the SDD section that it affects. The adversarial review of 2026-
 - R-7 CLOSED by W-2. §52, AT-52: `app-token-provider.ts` mints installation tokens without `repositories`. The clone token reads, and the publish token writes, every repository of the installation. `putGitHubInstallation` moves an installation to another tenant without a check.
 - R-8 CLOSED by W-2. §68: the completion invariant reads workflow locals that the control flow already forces, and it runs after the PR and the Proof Pack exist. `refined.status === "needs_input"` with no question hits `break` and continues to implement. Check persisted rows before `publishProofPack`, and fail on the empty question list.
 - R-9 CLOSED by W-3. §35, §68 (covered by `docs/specs/check-isolation.md`): the tree that verification tested is not bound to the tree that is published. The validator and the preview run in the primary worktree after verify. Return `worktreeFingerprint` from verify, and require the review before-tree to equal it.
-- R-10 AT-35: implement, validate and review use `maximumAttempts: 1`. A worker crash gives a heartbeat timeout that fails the Run with INTERNAL_ERROR, and the CLI process in the Sprite keeps running.
+- R-10 CLOSED by `docs/specs/agent-reattach.md` (DI-21.260 to DI-21.266). AT-35: the five session activities retry three times, and an attempt after a worker crash or shutdown reattaches to the agent process the earlier attempt left running. When the last attempt fails, the workflow cancels the process of the newest running session row, so no CLI outlives its run.
 - R-11 CLOSED by W-3. §46 (covered by `docs/specs/check-isolation.md`): `trusted-checkout.ts` passes `...process.env` to git on the worker, so the App key, the secret key and the admin token reach git and its helpers. Pass `PATH`, a temporary `HOME`, `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`.
 - R-12 CLOSED by W-2. §49: two `throw new Error` paths in the workflow re-throw a non-`ApplicationFailure`, so Temporal retries the workflow task for ever while the row says FAILED. Terminal writes do not run in `CancellationScope.nonCancellable`.
 
@@ -69,11 +69,11 @@ Each item names the SDD section that it affects. The adversarial review of 2026-
 - H-3 §48: SDD §48 lists 18 states. The code adds `BLOCKED_ROUTING` and `BLOCKED_TARGET` from `docs/specs/multi-repo-tenancy.md` §17 (`BLOCKED_STALE_SET` is removed, DI-21.129), and AT-39 and AT-43 use them. §48 and §49 do not.
 - H-4 §4, §71: Change Sets are Version 2 (H-A2). W-7 removed the leftovers.
 - H-15 AT-46, AT-47: `buildSiblingCloner` has tests and no production caller. No agent tool exposes `clone_sibling`, and the tenancy spec puts that tool out of scope.
-- H-5 §42, §67: DI-3.9 makes every repair a fresh Implementer run. The §67 item "Implementer can resume for repair" is marked PASS in the old audit. `AgentRunner.resume` exists in the interface, and the workflow does not use it.
-- H-6 §33: `CliAgentRunner.sessions` is worker-local. On two workers, `completeRun` can run on worker B, and `releaseRun` frees nothing on worker A. Pin a session to its worker, or move session state out of the process.
+- H-5 §42, §67: DI-3.9 makes every repair a fresh Implementer run. The §67 item "Implementer can resume for repair" is marked PASS in the old audit. The workflow resumes a session only after a hang (DI-14.46), and since `docs/specs/agent-reattach.md` that resume works on any worker (DI-21.260). A repair stays a fresh run.
+- H-6 CLOSED by `docs/specs/agent-reattach.md`. §33: `CliAgentRunner` keeps no session map; each call carries the sandbox, the process and the CLI session (DI-21.260).
 - H-7 §50: the timeout is checked between stages only. With `IMPLEMENT_MARGIN_MS` of five minutes an agent can run about five minutes past the deadline.
 - H-8 §40: a Reviewer that commits and then resets to the original `HEAD`, and deletes its branch, defeats the git-state fingerprint. A reflog read closes it. The guard has no false-positive test.
-- H-9 §50: `releaseRun` runs after the durable write in `completeRun`. An `updateStatus` throw keeps the sessions until a retry succeeds.
+- H-9 CLOSED by `docs/specs/agent-reattach.md`. §50: `releaseRun` is gone, so `completeRun` holds no session to free (DI-21.260).
 - H-10 §57: a skill description is attacker-controlled text in the Implementer prompt. Newline collapse and a 300-character cap stop a forged prompt line. In-line instruction text still reaches the model.
 - H-11 §60: human-authored goal text is not redacted at every persistence boundary. `LinearEvidenceStorage` has never run against a live account. `head -c N -- path` is not verified on the Fly Sprites base image.
 
@@ -87,7 +87,7 @@ Each item names the SDD section that it affects. The adversarial review of 2026-
 
 ## Do not change
 
-- `failRun` and `cancelRun` cancel the Implementer before `completeRun`, and `completeRun` calls `releaseRun` (DI-12.3). Do not reorder them.
+- `fail` and `cancel` of the run cancel the Implementer process before `completeRun` (DI-12.3, DI-21.264). Do not reorder them. An open run from before the `agent-reattach` patch still schedules `cancelImplementer` in replay, through `legacyCancelActivities`; keep that proxy while such a run can be open.
 - `worktreeFingerprint` returns the tree SHA that `publishing.activities` compares to `patch.treeSha` (DI-12.4). Do not change its return value.
 - `CATEGORY_BY_REASON` is a total `Record` (DI-12.1). Classify a new failure reason. Do not make the type partial.
 - The ESLint ignore list is narrow. Do not widen `tests/live/*.mjs` to `**/*.mjs`.

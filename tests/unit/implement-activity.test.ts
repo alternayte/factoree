@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { createAgentActivities, LiveSessionNotFoundError } from "~/activities/agent.activities.js";
+import { ActivityCancellationDetails } from "@temporalio/common";
+import { createAgentActivities } from "~/activities/agent.activities.js";
 import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
-import { AgentRunnerRegistry, AgentSessionUnavailableError } from "~/domain/runs/agent-runner.js";
-import type { AgentResumeInput, AgentRunResult, AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import { AgentRunnerRegistry, AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
 import type { AgentExecutionRecord, RecordAgentExecutionInput } from "~/domain/runs/agent-execution.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -76,7 +76,7 @@ describe("the implement activity", () => {
   it("cancels the live Implementer session when Temporal cancels the activity", async () => {
     const runner = new FakeRunner();
     const release = runner.holdRun();
-    const { activities, recorded } = build(runner);
+    const { activities, recorded, sandbox } = build(runner);
     const environment = new MockActivityEnvironment();
 
     const running: Promise<ImplementActivityOutput> = environment.run(
@@ -88,8 +88,8 @@ describe("the implement activity", () => {
     environment.cancel();
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    expect(runner.cancelled).toHaveLength(1);
-    expect(runner.cancelled[0]?.sessionId).toBe("ses_fake");
+    // docs/specs/agent-reattach.md. The activity cancels the process by the id it holds.
+    expect(sandbox.calls.filter((call) => call === "cancelProcess")).toHaveLength(1);
 
     release();
     const result = await running;
@@ -103,21 +103,28 @@ describe("the implement activity", () => {
     runner.delayStart(300);
     const release = runner.holdRun();
     const { activities } = build(runner);
+    let stopSeen = false;
+    const observe = runner.run.bind(runner);
+    runner.run = async (runInput) => {
+      const result = await observe(runInput);
+      stopSeen = runInput.cancelled?.() ?? false;
+      return result;
+    };
     const environment = new MockActivityEnvironment();
 
     const running: Promise<ImplementActivityOutput> = environment.run(
       (activityInput: typeof input): Promise<ImplementActivityOutput> => activities.implement(activityInput),
       input,
     );
-    // The cancellation arrives before the runner has a live session.
+    // The cancellation arrives before the runner has a live process. The runner then hears the
+    // stop through `cancelled` and ends the process itself as soon as it runs.
     await waitFor(() => runner.runs.length === 1);
     environment.cancel();
-    expect(runner.cancelled).toHaveLength(0);
-
-    await waitFor(() => runner.cancelled.length === 1);
     release();
-    await running;
-    expect(runner.cancelled[0]?.sessionId).toBe("ses_fake");
+    const result = await running;
+    expect(stopSeen).toBe(true);
+    expect(result.cancelled).toBe(true);
+    expect(result.cancelledSession).toBe(true);
   });
 
   it("cancels the session when the activity starts on an already cancelled context", async () => {
@@ -133,10 +140,35 @@ describe("the implement activity", () => {
       (activityInput: typeof input): Promise<ImplementActivityOutput> => activities.implement(activityInput),
       input,
     );
-    await waitFor(() => runner.cancelled.length === 1);
     release();
-    await running;
-    expect(runner.cancelled[0]?.sessionId).toBe("ses_fake");
+    const result = await running;
+    expect(result.cancelled).toBe(true);
+    expect(runner.runs[0]?.cancelled?.()).toBe(true);
+  });
+
+  it("leaves the process running and throws the retryable AgentReattach on a worker shutdown", async () => {
+    // docs/specs/agent-reattach.md. Only a stop ends a session; the next attempt takes the process over.
+    const runner = new FakeRunner();
+    const release = runner.holdRun();
+    const { activities, sandbox, sessions } = build(runner);
+    runner.run = async (runInput) => {
+      runner.runs.push(runInput);
+      await runInput.onProcess?.({ processId: "process-fake", startedAt: Date.now(), marker: "m" });
+      await new Promise<void>((resolve) => runInput.signal?.addEventListener("abort", () => resolve(), { once: true }));
+      throw new AgentWaitAbortedError("process-fake");
+    };
+    const environment = new MockActivityEnvironment();
+    const running = environment.run(
+      (activityInput: typeof input): Promise<ImplementActivityOutput> => activities.implement(activityInput),
+      input,
+    );
+    await waitFor(() => runner.runs.length === 1);
+    environment.cancel("WORKER_SHUTDOWN", new ActivityCancellationDetails({ workerShutdown: true }));
+
+    await expect(running).rejects.toMatchObject({ type: "AgentReattach", nonRetryable: false });
+    release();
+    expect(sandbox.calls).not.toContain("cancelProcess");
+    expect(sessions.rows.map((row) => [row.outcome, row.processId])).toEqual([["running", "process-fake"]]);
   });
 
   it("records one AgentExecution row and returns the outcome of the runner", async () => {
@@ -154,44 +186,17 @@ describe("the implement activity", () => {
   });
 });
 
-describe("cancelImplementer", () => {
-  it("throws and logs at error when the runner reports no-live-session", async () => {
-    const runner = new FakeRunner();
-    runner.setCancelOutcome("no-live-session");
-    const logLines: string[] = [];
-    const redactor = new Redactor();
-    const activities = createAgentActivities({
-      runners: new AgentRunnerRegistry([runner]),
-      sandbox: new FakeSandbox(),
-      sessions: new MemoryAgentSessionStore(),
-      executions: { record: () => Promise.resolve({} as AgentExecutionRecord), listForRun: () => Promise.resolve([]) },
-      secrets: new MemorySecretStore(),
-      evidence: new FakeEvidenceStore(),
-      redactor,
-      logger: createLogger({ level: "error", redactor, sink: (line) => logLines.push(line) }),
-    });
+describe("cancelAgentProcess", () => {
+  it("cancels the process through the sandbox and ends its running session row", async () => {
+    // docs/specs/agent-reattach.md. The cancel needs no worker that holds the session.
+    const { activities, sandbox, sessions } = build(new FakeRunner());
+    await sessions.start({ tenantId: "tenant-1", runId: "run-1", role: "implementer", attempt: 1, runner: "opencode", idempotencyKey: "k", processId: "process-9", sandboxId: "sprite-1", processStartedAt: new Date() });
 
-    const session = { sessionId: "ses_fake", processId: "process-fake", runner: "opencode" };
-    await expect(
-      activities.cancelImplementer({ runnerName: "opencode", session }),
-    ).rejects.toThrow(LiveSessionNotFoundError);
+    await activities.cancelAgentProcess({ sandboxRef: { id: "sprite-1", adapter: "fake", workspacePath: "/workspace" }, processId: "process-9", run: { tenantId: "tenant-1", runId: "run-1" } });
 
-    expect(logLines).toHaveLength(1);
-    const entry = JSON.parse(logLines[0] ?? "{}") as Record<string, unknown>;
-    expect(entry.level).toBe("error");
-    expect(entry.runner).toBe("opencode");
-    expect(entry.session_id).toBe("ses_fake");
-    expect(entry.process_id).toBe("process-fake");
-  });
-
-  it("returns normally and does not throw when the runner reports cancelled", async () => {
-    const runner = new FakeRunner();
-    runner.setCancelOutcome("cancelled");
-    const { activities } = build(runner);
-    const session = { sessionId: "ses_fake", processId: "process-fake", runner: "opencode" };
-    await expect(
-      activities.cancelImplementer({ runnerName: "opencode", session }),
-    ).resolves.toBeUndefined();
+    expect(sandbox.calls).toContain("cancelProcess");
+    expect(sessions.rows[0]?.outcome).toBe("failed");
+    expect(await activities.findRunningAgentProcess({ tenantId: "tenant-1", runId: "run-1", role: "implementer", attempt: 1 })).toBeNull();
   });
 });
 
@@ -322,14 +327,6 @@ describe("implement activity, the evidence of a failure", () => {
   });
 });
 
-/** A runner whose resume finds no live sandbox, the way a session another worker started does. */
-class RemoteSessionRunner extends FakeRunner {
-  override resume(session: AgentSessionRef, resumeInput: AgentResumeInput): Promise<AgentRunResult> {
-    this.resumes.push({ session, input: resumeInput });
-    return Promise.reject(new AgentSessionUnavailableError(this.name, session.sessionId));
-  }
-}
-
 describe("the implement activity, a hung session (docs/specs/agent-session-usage-and-hangs.md)", () => {
   const hungSession = { sessionId: "ses_hung", processId: "process-hung", runner: "opencode" };
 
@@ -398,20 +395,20 @@ describe("the implement activity, a hung session (docs/specs/agent-session-usage
 
     expect(runner.runs).toHaveLength(0);
     expect(runner.resumes).toHaveLength(1);
-    expect(runner.resumes[0]?.session).toEqual(hungSession);
-    expect(runner.resumes[0]?.input.prompt).toBe("continue");
+    expect(runner.resumes[0]?.cliSessionId).toBe(hungSession.sessionId);
+    expect(runner.resumes[0]?.prompt).toBe("continue");
   });
 
-  it("starts a fresh session when this worker holds no live sandbox for the hung one", async () => {
-    const runner = new RemoteSessionRunner();
+  it("starts a fresh session when the CLI never named the hung one", async () => {
+    const runner = new FakeRunner();
     const { activities } = build(runner);
 
     await new MockActivityEnvironment().run(
       (activityInput: typeof input): Promise<ImplementActivityOutput> => activities.implement(activityInput),
-      { ...input, attempt: 2, continueSession: hungSession },
+      { ...input, attempt: 2, continueSession: { sessionId: "process-hung", processId: "process-hung", runner: "opencode" } },
     );
 
-    expect(runner.resumes).toHaveLength(1);
+    expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(1);
     expect(runner.runs[0]?.prompt).toContain("Add the health endpoint.");
   });

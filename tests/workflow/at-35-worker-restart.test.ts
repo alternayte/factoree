@@ -147,7 +147,8 @@ const activities = {
     hang: null,
   }),
   verify: async () => ({ passed: true, checks: [], summary: "Every check passed.", failures: [] }),
-  cancelImplementer: async () => undefined,
+  cancelAgentProcess: async () => undefined,
+  findRunningAgentProcess: async () => null,
   // Phase 7 adds the userValidate activity to the bounded loop. This file builds its own
   // activity map instead of using the shared harness, so `npm run typecheck` cannot catch a
   // missing entry here. See the Phase 6 carried finding: the same omission failed a Run

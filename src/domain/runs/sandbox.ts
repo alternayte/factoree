@@ -55,6 +55,11 @@ export interface Command {
    */
   isolated?: boolean;
   /**
+   * docs/specs/agent-reattach.md. The process id the caller chose, for `startProcess` only. A
+   * provider honours it only when `choosesProcessIds` is true, and ignores it otherwise.
+   */
+  processId?: string;
+  /**
    * The deadline for `exec` only. `startProcess` ignores this field. A caller of `startProcess`
    * must enforce its own deadline and stop the process with `cancelProcess`.
    */
@@ -145,6 +150,17 @@ export interface SandboxCapabilities {
    * each preview runs behind the preview proxy. Absent means false.
    */
   runsPreviewProxy?: boolean;
+  /**
+   * docs/specs/agent-reattach.md. True when a process lives in the sandbox and not in the worker,
+   * so another worker can read it, wait on it and cancel it. Absent means false: a reattach then
+   * fails, because the process died with the worker that started it.
+   */
+  processesOutliveWorker?: boolean;
+  /**
+   * docs/specs/agent-reattach.md. True when `startProcess` takes the id in `Command.processId`, so
+   * a caller can record the id before the process starts. Absent means false.
+   */
+  choosesProcessIds?: boolean;
 }
 
 /**
@@ -238,9 +254,17 @@ export interface Sandbox {
    * the file holds the prompt of the session that reads it, and nothing else.
    */
   writeFile(ref: SandboxRef, path: string, content: string): Promise<void>;
+  /**
+   * docs/specs/agent-reattach.md. The capabilities of the provider that owns one sandbox. A sandbox
+   * that routes to several providers answers for the provider of `ref`. Absent means `capabilities`.
+   */
+  capabilitiesOf?(ref: SandboxRef): Promise<SandboxCapabilities>;
   /** Ignores `Command.timeoutMs`. The caller must enforce its own deadline. */
   startProcess(ref: SandboxRef, command: Command): Promise<ProcessRef>;
-  /** Reads whatever the process has written so far and reports whether it has exited. */
+  /**
+   * Reads whatever the process has written so far and reports whether it has exited. Throws
+   * `ProcessNotFoundError` when the sandbox holds no process of that id.
+   */
   readProcess(ref: SandboxRef, process: ProcessRef): Promise<ProcessSnapshot>;
   cancelProcess(ref: SandboxRef, process: ProcessRef): Promise<void>;
   checkpoint(ref: SandboxRef, name: string): Promise<CheckpointRef>;
@@ -266,6 +290,25 @@ export class SandboxError extends Error {
     this.name = "SandboxError";
   }
 }
+
+/**
+ * docs/specs/agent-reattach.md. The sandbox holds no process of this id: it never started, or the
+ * provider no longer knows it. A reattach starts the process again.
+ */
+export class ProcessNotFoundError extends SandboxError {
+  constructor(
+    readonly processId: string,
+    adapter: string,
+    options?: ErrorOptions,
+  ) {
+    super(`${adapter} has no process ${processId}`, adapter, options);
+    this.name = "ProcessNotFoundError";
+  }
+}
+
+/** docs/specs/agent-reattach.md. The capabilities of the provider of one sandbox. */
+export const capabilitiesOfRef = async (sandbox: Sandbox, ref: SandboxRef): Promise<SandboxCapabilities> =>
+  sandbox.capabilitiesOf === undefined ? sandbox.capabilities : await sandbox.capabilitiesOf(ref);
 
 /**
  * docs/specs/sandbox-provider-spillover.md. The sandbox provider failed to create a sandbox: the

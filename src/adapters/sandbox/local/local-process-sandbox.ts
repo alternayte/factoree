@@ -18,7 +18,7 @@ import type {
   SandboxRef,
   ServiceRef,
 } from "~/domain/runs/sandbox.js";
-import { SandboxError } from "~/domain/runs/sandbox.js";
+import { ProcessNotFoundError, SandboxError } from "~/domain/runs/sandbox.js";
 
 export interface LocalProcessSandboxOptions {
   /** Every sandbox becomes one directory below this path. */
@@ -150,6 +150,9 @@ export class LocalProcessSandbox implements Sandbox {
     supportsCustomImage: false,
     supportsDocker: false,
     bindsCredentials: false,
+    // docs/specs/agent-reattach.md. A process is a child of this worker and dies with it.
+    processesOutliveWorker: false,
+    choosesProcessIds: false,
   };
 
   private readonly live = new Set<string>();
@@ -271,7 +274,7 @@ export class LocalProcessSandbox implements Sandbox {
   readProcess(ref: SandboxRef, process: ProcessRef): Promise<ProcessSnapshot> {
     this.assertLive(ref);
     const record = this.processes.get(process.id);
-    if (record === undefined) throw new SandboxError(`unknown process ${process.id}`, this.name);
+    if (record === undefined) throw new ProcessNotFoundError(process.id, this.name);
     return Promise.resolve({
       running: record.running,
       exitCode: record.exitCode,

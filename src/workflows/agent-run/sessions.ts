@@ -58,6 +58,13 @@ export const spriteOf = (prepared: PrepareSandboxActivityOutput) => ({
   primaryPath: prepared.primaryPath,
 });
 
+/** docs/specs/agent-reattach.md. The sandbox of a sprite, for the cancel of an agent process in it. */
+export const sandboxRefOf = (prepared: { spriteId: string; adapter: string; workspacePath: string }) => ({
+  id: prepared.spriteId,
+  adapter: prepared.adapter,
+  workspacePath: prepared.workspacePath,
+});
+
 /** The retry fields of a session input: present only for a fresh session after a hang or an outage. */
 const retryFields = (afterHang: boolean, unreachableRetry: number) => ({
   ...(afterHang ? { afterHang: true } : {}),
@@ -206,15 +213,19 @@ export const runImplementer = async (
       selfCheck: prepared.selfCheckReady === true,
       egress: egressOf(prepared),
       timeoutMs: budgetMs,
+      // docs/specs/agent-reattach.md. Every attempt of the activity waits until the Run deadline.
+      deadline: run.deadline,
       attempt: attempt.attempt,
       ...retryFields(false, attempt.unreachableRetry),
       ...(attempt.continueSession === null ? {} : { continueSession: attempt.continueSession }),
     }),
+    { role: "implementer", attempt: attempt.attempt, ref: sandboxRefOf(prepared) },
   );
   if (implementation !== null) {
     // The fallback cancel runs unless the activity itself really cancelled the session.
     run.implementerCancelled = implementation.cancelledSession;
     run.implementerSession = { sessionId: implementation.sessionId, processId: implementation.processId, runner: implementation.runner };
+    run.implementerRef = sandboxRefOf(prepared);
   }
   return implementation;
 };
@@ -247,6 +258,7 @@ export const runUserValidate = async (
       goal: pass.goal,
       preview: prepared.preview,
       timeoutMs: budgetMs,
+      deadline: run.deadline,
       attempt: pass.attempt,
       accounts: prepared.runtime.accounts ?? [],
       ...(prepared.runtime.browserLimits === undefined ? {} : { browserLimits: prepared.runtime.browserLimits }),
@@ -271,6 +283,7 @@ export const runUserValidate = async (
               .map((target) => target.repository),
           }),
     }),
+    { role: "validator", attempt: pass.attempt, ref: sandboxRefOf(prepared) },
   );
 };
 
@@ -310,8 +323,10 @@ export const runReview = async (
       repositoryInstructions: prepared.repositoryInstructions,
       imageFiles: prepared.imageFiles ?? [],
       timeoutMs: budgetMs,
+      deadline: run.deadline,
       attempt: pass.attempt,
       ...retryFields(pass.afterHang === true, pass.unreachableRetry ?? 0),
     }),
+    { role: "reviewer", attempt: pass.attempt, ref: sandboxRefOf(prepared) },
   );
 };

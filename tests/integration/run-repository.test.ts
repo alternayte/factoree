@@ -401,7 +401,6 @@ describe("PrismaWaitingRunStore", () => {
       runs: new PrismaRunRepository(prisma),
       slots: { claim: () => Promise.resolve({ granted: true }) },
       logger: createLogger({ level: "error", redactor, sink: () => undefined }),
-      runners: { all: () => [] } as never,
       agentSession: {} as never,
       redactor,
     });

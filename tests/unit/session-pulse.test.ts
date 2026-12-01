@@ -74,7 +74,7 @@ describe("CliAgentRunner pulses", () => {
       promptVersion: "implementer/1",
       environment: {},
       actionPolicy: buildActionPolicy(),
-      timeoutMs: 24 * 60 * 60_000,
+      deadline: Date.now() + 24 * 60 * 60_000,
     });
     await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
     const secret = "cat /etc/super-secret-token";

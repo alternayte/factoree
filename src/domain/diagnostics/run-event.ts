@@ -83,6 +83,11 @@ export const runEventDetailSchemas = {
   selector_recheck: z.object({ assertionKeys: z.array(z.string()) }),
   check_unstable: z.object({ assertionKey: z.string(), reason: z.string() }),
   retry_started: z.object({ what: z.string(), reason: z.string() }),
+  /**
+   * docs/specs/agent-reattach.md. An attempt of an agent activity took over the process an earlier
+   * attempt started, after the worker stopped. `activityAttempt` is the Temporal attempt that did.
+   */
+  agent_reattached: z.object({ what: z.string(), processId: z.string(), activityAttempt: z.number() }),
   /** GitHub issue 142, DI-21.240. Factoree cut the reviewer's change description to the limit. */
   review_report_trimmed: z.object({ originalLength: z.number(), keptLength: z.number() }),
   repair_started: z.object({ repair: z.number(), reason: z.string() }),

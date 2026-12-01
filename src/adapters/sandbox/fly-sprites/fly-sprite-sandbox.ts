@@ -14,7 +14,7 @@ import type {
   SandboxRef,
   ServiceRef,
 } from "~/domain/runs/sandbox.js";
-import { normalizeNetworkPolicy, SandboxError } from "~/domain/runs/sandbox.js";
+import { normalizeNetworkPolicy, ProcessNotFoundError, SandboxError } from "~/domain/runs/sandbox.js";
 import type { SpritesGateway } from "./sprites-client.js";
 import { toSpritesNetworkPolicy } from "./network-policy.js";
 
@@ -103,6 +103,10 @@ export class FlySpriteSandbox implements Sandbox {
     supportsCustomImage: false,
     supportsDocker: false,
     bindsCredentials: false,
+    // docs/specs/agent-reattach.md. The process directory lives in the Sprite, and the caller can
+    // name the process before it starts.
+    processesOutliveWorker: true,
+    choosesProcessIds: true,
   };
 
   private readonly workspacePath: string;
@@ -229,7 +233,7 @@ export class FlySpriteSandbox implements Sandbox {
    * docs/build/decisions.md, DI-2.10.
    */
   async startProcess(ref: SandboxRef, command: Command): Promise<ProcessRef> {
-    const id = `proc-${randomUUID().slice(0, 8)}`;
+    const id = command.processId ?? `proc-${randomUUID().slice(0, 8)}`;
     const dir = this.procDir(ref, id);
     const handle = this.options.gateway.sprite(ref.id);
     // Create the directory before the wrapper starts, and before this method returns, so a
@@ -266,7 +270,7 @@ export class FlySpriteSandbox implements Sandbox {
       // An identifier with no process directory was never issued by this adapter. A caller
       // that polls such an identifier otherwise waits forever for an `exit` file that never
       // appears.
-      throw new SandboxError(`fly-sprites has no process ${process.id} in sandbox ${ref.id}`, this.name);
+      throw new ProcessNotFoundError(process.id, this.name);
     }
     const readFileOrEmpty = (path: string): Promise<string> => this.readFileText(handle, path).catch(() => "");
 

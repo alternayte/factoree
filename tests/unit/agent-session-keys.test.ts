@@ -259,7 +259,7 @@ describe("every reachable sequence of sessions of one step", () => {
           return [
             `${WORKSPACE}/validation/${plan}.json`,
             `${WORKSPACE}/validation/${plan}-corrected.json`,
-            `${WORKSPACE}/validation/${selectorRecheckDirectoryName(afterHang, retry)}/corrected-entries.json`,
+            `${WORKSPACE}/validation/${selectorRecheckDirectoryName(afterHang, retry)}/corrected-entries-0123456789abcdef.json`,
           ];
         });
         expectUnique(keys, `validator keys, attempt ${String(attempt)}, script ${script.join(",")}`);

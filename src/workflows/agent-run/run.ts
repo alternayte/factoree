@@ -4,6 +4,7 @@ import {
   condition,
   deprecatePatch,
   isCancellation,
+  patched,
   sleep,
   TemporalFailure,
 } from "@temporalio/workflow";
@@ -13,6 +14,8 @@ import type { RunFailureReason, RunStatus } from "~/domain/runs/run-status.js";
 import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import type { AgentSessionRole } from "~/domain/runs/agent-session.js";
+import type { SandboxRef } from "~/domain/runs/sandbox.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { stopResponse, type StopRequest } from "../../domain/runs/run-stop.js";
@@ -20,7 +23,7 @@ import { INTERNAL_ERROR_SENTENCE } from "../../domain/runs/failure-cause.js";
 import { queuedMessage } from "../../domain/runs/run-slots.js";
 import { endsWithoutPullRequest } from "../../domain/runs/issue-status.js";
 import { describeDecision, type FactoreeDecision } from "../../domain/runs/factoree-decision.js";
-import { activities, cancelActivities } from "./activities.js";
+import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
 import { isConfigurationFault, isSandboxFault, isSandboxSlotUnavailable, notify, SANDBOX_FAULT_SENTENCE, withCause } from "./failures.js";
 import { PATCH } from "./patches.js";
 import type { AgentRunWorkflowInput, AgentRunWorkflowResult, RunSnapshot } from "./types.js";
@@ -100,6 +103,16 @@ export interface SkillSources {
 }
 
 type FailureReason = Exclude<RunFailureReason, "STOPPED_BY_HUMAN" | "INTERNAL_ERROR">;
+
+/**
+ * docs/specs/agent-reattach.md. Whose sessions an agent activity runs, and in which sandbox, so the
+ * run can cancel the process an attempt left running when the activity fails for good.
+ */
+export interface AgentActivityOwner {
+  role: Exclude<AgentSessionRole, "retro" | "setup">;
+  attempt: number;
+  ref: SandboxRef;
+}
 type CompleteArgs = Omit<Parameters<Activities["completeRun"]>[0], "tenantId" | "runId" | "status" | "completedAt" | "waitedMs">;
 
 /**
@@ -117,6 +130,8 @@ export class Run {
   readonly factoreeDecisions: FactoreeDecision[] = [];
   private questionRounds = 0;
   implementerSession: AgentSessionRef | null = null;
+  /** docs/specs/agent-reattach.md. The sandbox of the last implementer process, for its cancel by process id. */
+  implementerRef: SandboxRef | null = null;
   /** True once the implement activity itself has cancelled the live session. */
   implementerCancelled = false;
   /** DI-21.50. True once this run moved, or tried to move, its issue to started. */
@@ -282,9 +297,11 @@ export class Run {
 
   async fail(failureReason: FailureReason, message: string): Promise<never> {
     // SDD section 50 obligation 1. The live implementer session goes, unless its activity cancelled it.
+    // An older history keeps the exact awaits it recorded, so its commands replay in order.
     const live = this.implementerSession;
     if (live !== null && !this.implementerCancelled) {
-      await notify(() => cancelActivities.cancelImplementer({ runnerName: live.runner, session: live }));
+      if (patched(PATCH.agentReattach)) await this.cancelImplementerProcess(live);
+      else await notify(() => legacyCancelActivities.cancelImplementer({ runnerName: live.runner, session: live }));
     }
     // SDD section 48. A blocking review finding has its own terminal state.
     const status: RunStatus =
@@ -314,12 +331,23 @@ export class Run {
     await notify(() => activities.offerDraft({ tenantId: this.input.tenantId, runId: this.id, sessionId: this.input.agentSessionId }));
   }
 
+  /**
+   * SDD section 50 obligation 1. The live implementer process goes, unless its activity cancelled it.
+   * docs/specs/agent-reattach.md: the cancel names the process, so it works on any worker.
+   */
+  private async cancelImplementerProcess(live: AgentSessionRef): Promise<void> {
+    const ref = this.implementerRef;
+    if (ref === null) return;
+    await notify(() => cancelActivities.cancelAgentProcess({ sandboxRef: ref, processId: live.processId, run: { tenantId: this.input.tenantId, runId: this.id } }));
+  }
+
   /** SDD section 50. A stop terminates the active agent process, and no change is published. */
   async cancel(): Promise<never> {
     // SDD section 50 obligation 1. The live implementer session goes, unless its activity cancelled it.
     const live = this.implementerSession;
     if (live !== null && !this.implementerCancelled) {
-      await notify(() => cancelActivities.cancelImplementer({ runnerName: live.runner, session: live }));
+      if (patched(PATCH.agentReattach)) await this.cancelImplementerProcess(live);
+      else await notify(() => legacyCancelActivities.cancelImplementer({ runnerName: live.runner, session: live }));
     }
     await this.complete("CANCELLED", { failureReason: "STOPPED_BY_HUMAN" });
     await notify(() =>
@@ -448,8 +476,12 @@ export class Run {
    * SDD section 50. Runs one long agent activity in a cancellable scope that a stop cancels. The
    * result is null when the activity was cancelled. Every agent stage uses it, so the ordering
    * rules below hold for all of them.
+   *
+   * docs/specs/agent-reattach.md. When the activity fails for good, or a stop cancels it between two
+   * attempts, an attempt can have left its process running. The run then cancels the process of the
+   * newest running session of the owner, so no agent outlives its activity.
    */
-  async agentActivity<T>(start: () => Promise<T>): Promise<T | null> {
+  async agentActivity<T>(start: () => Promise<T>, owner?: AgentActivityOwner): Promise<T | null> {
     // A stop before the stage must not schedule the activity: a cancel in the same activation
     // can race the schedule at the server, and WAIT_CANCELLATION_COMPLETED would wait for ever.
     if (this.stopped) return null;
@@ -464,6 +496,7 @@ export class Run {
     try {
       return await running;
     } catch (error) {
+      if (owner !== undefined && patched(PATCH.agentReattach)) await this.cancelLeftProcess(owner);
       // A cancelled agent activity is the stop path, not a fault.
       if (!isCancellation(error)) throw error;
       return null;
@@ -473,6 +506,21 @@ export class Run {
       scope.cancel();
       await watching;
     }
+  }
+
+  /** docs/specs/agent-reattach.md. Cancels the process of the newest running session of one agent activity. */
+  private cancelLeftProcess(owner: AgentActivityOwner): Promise<void> {
+    return CancellationScope.nonCancellable(async () => {
+      let left: { processId: string } | null = null;
+      try {
+        left = await cancelActivities.findRunningAgentProcess({ tenantId: this.input.tenantId, runId: this.id, role: owner.role, attempt: owner.attempt });
+      } catch {
+        // The lookup is best effort: the run still ends.
+      }
+      if (left === null) return;
+      const processId = left.processId;
+      await notify(() => cancelActivities.cancelAgentProcess({ sandboxRef: owner.ref, processId, run: { tenantId: this.input.tenantId, runId: this.id } }));
+    });
   }
 
   /**

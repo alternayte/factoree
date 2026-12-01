@@ -15,7 +15,7 @@ const runInput = (sandbox: FakeSandbox, ref: Awaited<ReturnType<FakeSandbox["cre
   promptVersion: "implementer/1",
   environment: { TEST_API_KEY: "super-secret-value" },
   actionPolicy: buildActionPolicy(),
-  timeoutMs: 5_000,
+  deadline: Date.now() + 5_000,
 });
 
 /**
@@ -104,7 +104,7 @@ describe("ClaudeCodeRunner", () => {
     });
     const first = await started;
 
-    const resumed = runner.resume(first.session, { prompt: "repair it", timeoutMs: 1_000 });
+    const resumed = runner.resume({ ...runInput(sandbox, ref, "goal"), cliSessionId: first.session.sessionId, prompt: "repair it" });
     await waitUntil(() => sandbox.commands.length === 2);
     const command = sandbox.commands.at(-1);
     expect(command?.env?.["FACTOREE_CLAUDE_SESSION"]).toBe("ses-1");
@@ -152,7 +152,7 @@ describe("ClaudeCodeRunner, a silent tool call", () => {
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
     let now = 0;
     const runner = new ClaudeCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1, silenceLimitMs: 60_000, clock: () => now });
-    const started = runner.run({ ...runInput(sandbox, ref, "goal"), timeoutMs: 24 * 60 * 60_000 });
+    const started = runner.run({ ...runInput(sandbox, ref, "goal"), deadline: 24 * 60 * 60_000 });
     await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
     sandbox.updateProcess("process-2", { running: true, stdout: toolUse });
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -169,7 +169,7 @@ describe("ClaudeCodeRunner, a silent tool call", () => {
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
     let now = 0;
     const runner = new ClaudeCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1, silenceLimitMs: 60_000, clock: () => now });
-    const started = runner.run({ ...runInput(sandbox, ref, "goal"), timeoutMs: 24 * 60 * 60_000 });
+    const started = runner.run({ ...runInput(sandbox, ref, "goal"), deadline: 24 * 60 * 60_000 });
     await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
     sandbox.updateProcess("process-2", { running: true, stdout: toolUse });
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -185,7 +185,7 @@ describe("ClaudeCodeRunner, a silent tool call", () => {
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
     let now = 0;
     const runner = new ClaudeCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1, silenceLimitMs: 60_000, clock: () => now });
-    const started = runner.run({ ...runInput(sandbox, ref, "goal"), timeoutMs: 24 * 60 * 60_000 });
+    const started = runner.run({ ...runInput(sandbox, ref, "goal"), deadline: 24 * 60 * 60_000 });
     await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
     sandbox.updateProcess("process-2", {
       running: true,

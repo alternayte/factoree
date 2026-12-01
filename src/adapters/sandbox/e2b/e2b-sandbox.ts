@@ -16,7 +16,7 @@ import type {
   ServiceRef,
   WarmSnapshots,
 } from "~/domain/runs/sandbox.js";
-import { allowListCovers, normalizeNetworkPolicy, SandboxError } from "~/domain/runs/sandbox.js";
+import { allowListCovers, normalizeNetworkPolicy, ProcessNotFoundError, SandboxError } from "~/domain/runs/sandbox.js";
 import { DEFAULT_KILN_SANDBOX_SIZE, type KilnSandboxSize } from "~/domain/settings/install-settings.js";
 import { KILN_RUNNER_BIN, templateName } from "../kiln/kiln-sandbox.js";
 import type { E2BGateway } from "./e2b-client.js";
@@ -106,6 +106,10 @@ export class E2BSandbox implements Sandbox {
     bindsCredentials: true,
     // docs/specs/preview-host-and-e2b-egress.md. The sandbox image holds the preview proxy.
     runsPreviewProxy: true,
+    // docs/specs/agent-reattach.md. The process directory lives in the sandbox, and the caller can
+    // name the process before it starts.
+    processesOutliveWorker: true,
+    choosesProcessIds: true,
   };
   readonly image: string;
   readonly warmSnapshots: WarmSnapshots;
@@ -221,7 +225,7 @@ export class E2BSandbox implements Sandbox {
    */
   async startProcess(ref: SandboxRef, command: Command): Promise<ProcessRef> {
     await this.keepAlive(ref);
-    const id = `proc-${randomUUID().slice(0, 8)}`;
+    const id = command.processId ?? `proc-${randomUUID().slice(0, 8)}`;
     const dir = processDir(id);
     const envs = this.environmentFor(ref, command.env, command.isolated);
     await this.options.gateway.makeDirectory(ref.id, dir, SANDBOX_USER);
@@ -244,7 +248,7 @@ export class E2BSandbox implements Sandbox {
       gateway.readFile(ref.id, posix.join(dir, "out"), SANDBOX_USER),
       gateway.readFile(ref.id, posix.join(dir, "err"), SANDBOX_USER),
     ]);
-    if (!present) throw new SandboxError(`e2b has no process ${process.id} in sandbox ${ref.id}`, this.name);
+    if (!present) throw new ProcessNotFoundError(process.id, this.name);
     const parsed = exitText === null ? Number.NaN : Number.parseInt(exitText.trim(), 10);
     const exitCode = Number.isNaN(parsed) ? null : parsed;
     return { running: exitCode === null, exitCode, stdout: stdout ?? "", stderr: stderr ?? "" };

@@ -44,7 +44,7 @@ const runInput = (sandbox: FakeSandbox, ref: Awaited<ReturnType<FakeSandbox["cre
   promptVersion: "implementer/1",
   environment: {},
   actionPolicy: buildActionPolicy(),
-  timeoutMs,
+  deadline: Date.now() + timeoutMs,
 });
 
 const waitUntil = async (condition: () => boolean, timeoutMs = 1_000): Promise<void> => {

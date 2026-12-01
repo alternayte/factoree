@@ -1,25 +1,22 @@
+import { AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
 import type {
-  AgentCancelOutcome,
+  AgentCancelInput,
   AgentResumeInput,
   AgentRunInput,
   AgentRunResult,
   AgentRunner,
-  AgentSessionRef,
 } from "~/domain/runs/agent-runner.js";
 
 /** An AgentRunner that records what it received and returns a scripted result. */
 export class FakeRunner implements AgentRunner {
   readonly runs: AgentRunInput[] = [];
-  readonly resumes: Array<{ session: AgentSessionRef; input: AgentResumeInput }> = [];
-  readonly cancelled: AgentSessionRef[] = [];
+  readonly resumes: AgentResumeInput[] = [];
+  readonly cancelled: AgentCancelInput[] = [];
   private result: AgentRunResult;
   /** While this promise is pending, `run` does not resolve. It models a long agent run. */
   private hold: Promise<void> | null = null;
-  private live: AgentSessionRef | null = null;
-  /** The delay before the session registers. It models the start of the sandbox process. */
+  /** The delay before the process starts. It models the start of the sandbox process. */
   private startDelayMs = 0;
-  /** The outcome the next `cancel` call reports. A test sets it to model a remote worker. */
-  private cancelOutcome: AgentCancelOutcome = "cancelled";
 
   constructor(
     readonly name = "opencode",
@@ -46,7 +43,7 @@ export class FakeRunner implements AgentRunner {
     this.result = { ...this.result, ...result };
   }
 
-  /** Delays the registration of the session, the way a real process start does. */
+  /** Delays the start of the process, the way a real process start does. */
   delayStart(milliseconds: number): void {
     this.startDelayMs = milliseconds;
   }
@@ -60,35 +57,39 @@ export class FakeRunner implements AgentRunner {
     return release;
   }
 
-  /** The live session of one Run. `OpenCodeRunner` offers the same lookup. */
-  activeSession(runId: string): AgentSessionRef | undefined {
-    const started = this.runs.some((entry) => entry.runId === runId);
-    return started ? (this.live ?? undefined) : undefined;
-  }
-
   async run(input: AgentRunInput): Promise<AgentRunResult> {
     this.runs.push(input);
+    return await this.invoke(input);
+  }
+
+  async resume(input: AgentResumeInput): Promise<AgentRunResult> {
+    this.resumes.push(input);
+    return await this.invoke(input);
+  }
+
+  /**
+   * One invocation, as `CliAgentRunner` drives it: a new process reports itself through
+   * `onProcess`, an attach waits on the named process, and an aborted signal leaves the process
+   * running and throws `AgentWaitAbortedError`.
+   */
+  private async invoke(input: AgentRunInput | AgentResumeInput): Promise<AgentRunResult> {
     if (this.startDelayMs > 0) {
       await new Promise((resolve) => setTimeout(resolve, this.startDelayMs));
     }
-    this.live = this.result.session;
-    await this.hold;
-    this.live = null;
-    return this.result;
+    const processId = input.attach?.processId ?? this.result.session.processId;
+    if (input.attach === undefined) await input.onProcess?.({ processId, startedAt: Date.now(), marker: "fake" });
+    const aborted = new Promise<"aborted">((resolve) => {
+      if (input.signal?.aborted === true) resolve("aborted");
+      input.signal?.addEventListener("abort", () => resolve("aborted"), { once: true });
+    });
+    if ((await Promise.race([this.hold?.then(() => "done" as const) ?? Promise.resolve("done" as const), aborted])) === "aborted") {
+      throw new AgentWaitAbortedError(processId);
+    }
+    return { ...this.result, session: { ...this.result.session, processId }, cancelled: this.result.cancelled || (input.cancelled?.() ?? false) };
   }
 
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    this.resumes.push({ session, input });
-    return Promise.resolve(this.result);
-  }
-
-  /** Sets the outcome the next `cancel` call reports. Default is "cancelled". */
-  setCancelOutcome(outcome: AgentCancelOutcome): void {
-    this.cancelOutcome = outcome;
-  }
-
-  cancel(session: AgentSessionRef): Promise<AgentCancelOutcome> {
-    this.cancelled.push(session);
-    return Promise.resolve(this.cancelOutcome);
+  cancel(input: AgentCancelInput): Promise<void> {
+    this.cancelled.push(input);
+    return Promise.resolve();
   }
 }

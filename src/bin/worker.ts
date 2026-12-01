@@ -50,8 +50,7 @@ import { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
 import { sandboxMinimumOfRepositories } from "~/domain/runs/sandbox-minimum.js";
 import { PrismaRunSlots } from "~/persistence/prisma/run-slots.prisma.js";
 import { PrismaInstallSettingsStore } from "~/persistence/prisma/install-settings.prisma.js";
-import type { AgentSessionSettings } from "~/adapters/runners/cli-agent-runner.js";
-import type { AgentRunInput } from "~/domain/runs/agent-runner.js";
+import type { AgentSessionSettings, SessionSettingsSubject } from "~/adapters/runners/cli-agent-runner.js";
 import { PrismaWarmSnapshotStore } from "~/persistence/prisma/warm-snapshot.prisma.js";
 import { buildAgentRunnerRegistry } from "~/adapters/runners/registry.js";
 import { SandboxManager } from "~/domain/runs/sandbox-manager.js";
@@ -274,7 +273,7 @@ const transcriptSink: TranscriptSink = {
   },
 };
 
-const sessionSettings = async (input: AgentRunInput, runner: string): Promise<AgentSessionSettings> => {
+const sessionSettings = async (input: SessionSettingsSubject, runner: string): Promise<AgentSessionSettings> => {
   // docs/specs/repository-setup-and-services.md. A setup session belongs to a setup row, not a run.
   // docs/specs/retro-agent.md. A retro session belongs to a retro and a product, and the tenant's
   // retro settings pick its runner, model and effort.
@@ -592,9 +591,15 @@ const worker = await Worker.create({
   workflowsPath: new URL("../workflows/index.js", import.meta.url).pathname,
   // GitHub issue 13. The default grace time is 0, so a shutdown cancelled every activity at once,
   // a one-minute database write included. 8 seconds lets a short activity end, and stays below
-  // the 10-second stop timeout of Docker and the 30 seconds of a Kubernetes pod. An agent
-  // session still ends at the shutdown: only a reattach (GitHub issue 13) can keep it.
+  // the 10-second stop timeout of Docker and the 30 seconds of a Kubernetes pod.
+  // docs/specs/agent-reattach.md. An agent activity does not wait to drain: at the shutdown it
+  // leaves its process running, and the next attempt, on any worker, reattaches.
   shutdownGraceTime: "8 seconds",
+  // docs/specs/agent-reattach.md, DI-21.263. An agent activity heartbeats the process of each step
+  // right after its start. The default throttle holds a heartbeat back for up to 60 seconds, and a
+  // worker crash in that window leaves the server with the step before. One second keeps the
+  // reattach facts on the server within a second of each start.
+  maxHeartbeatThrottleInterval: "1 second",
   activities: createActivities({
     // docs/specs/webhook-recovery.md. The pass does nothing while the install settings hold no GitHub App.
     webhookRedelivery: {

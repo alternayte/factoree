@@ -166,7 +166,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const prepared: PrepareSandboxActivityInput[] = [];
   const implementCalls: ImplementActivityInput[] = [];
   const verifyCalls: VerifyActivityInput[] = [];
-  const cancelledSessions: Array<{ runnerName: string; session: { sessionId: string } }> = [];
+  /** docs/specs/agent-reattach.md. Every `cancelAgentProcess` call, in order. */
+  const cancelledSessions: Array<{ sandboxRef: { id: string }; processId: string }> = [];
   const destroyed: string[] = [];
   /** docs/specs/provider-unreachable.md. Every recorded `destroySandbox` input, in order, failed or not. */
   const destroyCalls: Array<{ runId: string; spriteId: string; reason: string }> = [];
@@ -826,9 +827,11 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         failures: passed ? [] : [VERIFY_FAILURE_TEXT],
       };
     },
-    cancelImplementer: async (activityInput: { runnerName: string; session: { sessionId: string } }) => {
+    cancelAgentProcess: async (activityInput: { sandboxRef: { id: string }; processId: string }) => {
       cancelledSessions.push(activityInput);
     },
+    // docs/specs/agent-reattach.md. The doubles leave no running session row behind.
+    findRunningAgentProcess: async () => null,
     userValidate: async (
       activityInput: UserValidateActivityInput,
     ): Promise<UserValidateActivityOutput> => {

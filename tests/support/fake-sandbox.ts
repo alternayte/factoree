@@ -11,6 +11,7 @@ import type {
   SandboxRef,
   ServiceRef,
 } from "~/domain/runs/sandbox.js";
+import { ProcessNotFoundError } from "~/domain/runs/sandbox.js";
 
 interface ScriptedResult {
   matcher: RegExp;
@@ -56,6 +57,8 @@ export class FakeSandbox implements Sandbox {
     supportsCustomImage: false,
     supportsDocker: false,
     bindsCredentials: true,
+    // docs/specs/agent-reattach.md. The fake stands for a provider whose processes live in the sandbox.
+    processesOutliveWorker: true,
   }) {}
 
   /** The first matcher whose pattern matches `file` plus its arguments wins. */
@@ -68,6 +71,11 @@ export class FakeSandbox implements Sandbox {
     const current = this.processes.get(id);
     if (current === undefined) throw new Error(`unknown process ${id}`);
     this.processes.set(id, { ...current, ...snapshot });
+  }
+
+  /** The state of one process, or undefined for an id the fake never started. */
+  processState(id: string): ProcessSnapshot | undefined {
+    return this.processes.get(id);
   }
 
   finishProcess(id: string, snapshot: Partial<ProcessSnapshot>): void {
@@ -132,14 +140,15 @@ export class FakeSandbox implements Sandbox {
     this.commands.push(command);
     this.started.push(command);
     this.counter += 1;
-    const id = `process-${this.counter}`;
+    // docs/specs/agent-reattach.md. A provider that takes a chosen id starts the process under it.
+    const id = this.capabilities.choosesProcessIds === true && command.processId !== undefined ? command.processId : `process-${this.counter}`;
     this.processes.set(id, { running: true, exitCode: null, stdout: "", stderr: "" });
     return Promise.resolve({ id });
   }
 
   readProcess(_ref: SandboxRef, process: ProcessRef): Promise<ProcessSnapshot> {
     const snapshot = this.processes.get(process.id);
-    if (snapshot === undefined) throw new Error(`unknown process ${process.id}`);
+    if (snapshot === undefined) throw new ProcessNotFoundError(process.id, this.name);
     return Promise.resolve(snapshot);
   }
 

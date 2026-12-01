@@ -8,7 +8,7 @@ import { mergeOrderDecision } from "../../../domain/runs/merge-order.js";
 import { activities, buildSessionActivities } from "../activities.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
-import { egressOf, endIfSessionFailed, runSession, setTargetsInput, spriteOf } from "../sessions.js";
+import { egressOf, endIfSessionFailed, runSession, sandboxRefOf, setTargetsInput, spriteOf } from "../sessions.js";
 import { resolveContextAgain, verifyIdentity, type ContextSource, type ResolvedContext } from "./context.js";
 import { targetsInput, type Workspace } from "./preparation.js";
 import type { Refined } from "./refinement.js";
@@ -74,11 +74,14 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
             ? {}
             : { verifyCommands: work.verifyCommands.map((command) => ({ name: command.name, run: command.run })) }),
           timeoutMs: run.remainingMs(),
+          // docs/specs/agent-reattach.md. Every attempt of the activity waits until the Run deadline.
+          deadline: run.deadline,
           ...(afterHang ? { afterHang: true } : {}),
           ...(unreachableRetry > 0 ? { unreachableRetry } : {}),
           ...(input.product.refinerCriteriaLimit === undefined ? {} : { criteriaLimit: input.product.refinerCriteriaLimit }),
           ...((source.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: source.humanDecisions }),
         }),
+        { role: "refiner", attempt: 1, ref: sandboxRefOf(work) },
       ),
     );
   } catch (error) {

@@ -78,7 +78,8 @@ export interface RunSessionView {
   model: string | null;
   effort: string | null;
   outcome: string;
-  durationMs: number;
+  /** docs/specs/agent-reattach.md. Null while the session runs. */
+  durationMs: number | null;
   inputTokens: number | null;
   outputTokens: number | null;
   reasoningTokens: number | null;

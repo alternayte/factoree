@@ -7,12 +7,10 @@ import { createReviewActivities } from "~/activities/review.activities.js";
 import type { ReviewActivityInput, ReviewActivityOutput } from "~/activities/review.activities.js";
 import { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type {
-  AgentCancelOutcome,
   AgentResumeInput,
   AgentRunInput,
   AgentRunResult,
   AgentRunner,
-  AgentSessionRef,
 } from "~/domain/runs/agent-runner.js";
 import { LocalProcessSandbox } from "~/adapters/sandbox/local/local-process-sandbox.js";
 import { hashValidationContract } from "~/domain/validation/validation-contract.js";
@@ -62,14 +60,13 @@ class ScriptedReviewerRunner implements AgentRunner {
     };
   }
 
-  resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    void session;
+  resume(input: AgentResumeInput): Promise<AgentRunResult> {
     void input;
     throw new Error("AT-21 never resumes the Reviewer session.");
   }
 
-  cancel(): Promise<AgentCancelOutcome> {
-    return Promise.resolve("no-live-session");
+  cancel(): Promise<void> {
+    return Promise.resolve();
   }
 }
 

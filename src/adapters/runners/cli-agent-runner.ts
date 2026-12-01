@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { AgentSessionUnavailableError } from "~/domain/runs/agent-runner.js";
+import { AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
 import type {
-  AgentCancelOutcome,
+  AgentCancelInput,
+  AgentProcessHandle,
   AgentRole,
   AgentResumeInput,
   AgentRunInput,
   AgentRunResult,
   AgentRunner,
-  AgentSessionRef,
   SessionMcpServer,
 } from "~/domain/runs/agent-runner.js";
-import type { ProcessRef, ProcessSnapshot, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import { capabilitiesOfRef, ProcessNotFoundError, type ProcessRef, type ProcessSnapshot, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { buildRetainedLog } from "~/domain/runs/retained-log.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
@@ -102,13 +102,16 @@ export interface AgentSessionSettings {
   mcpServer?: SessionMcpServer | null;
 }
 
+/** The facts of an invocation that its settings depend on. A resume reads them again. */
+export type SessionSettingsSubject = Pick<AgentRunInput, "runId" | "tenantId" | "role" | "ref" | "mcpServer">;
+
 export interface CliAgentRunnerOptions {
   redactor: Redactor;
   /**
-   * Reads the settings of a new session. Without it the runner uses its constructor options,
-   * which is what a test does.
+   * Reads the settings of a session. Without it the runner uses its constructor options, which is
+   * what a test does.
    */
-  settingsFor?: (input: AgentRunInput, runner: string) => Promise<AgentSessionSettings>;
+  settingsFor?: (input: SessionSettingsSubject, runner: string) => Promise<AgentSessionSettings>;
   pollIntervalMs?: number;
   clock?: () => number;
   /**
@@ -193,6 +196,12 @@ echo "cpu=$total"`;
 /** GitHub issue 84. What the CPU samples of a silent session showed. */
 export type SessionProcessActivity = "active" | "idle" | "unreadable";
 
+/**
+ * docs/specs/agent-reattach.md. How much of the start of the output the poll reads for the CLI
+ * session id. The CLI names its session in its first events.
+ */
+const SESSION_ID_SCAN_CHARS = 64 * 1024;
+
 /** The deadline of the usage read after a session. A CLI that does not answer costs no more. */
 export const USAGE_READ_TIMEOUT_MS = 60_000;
 
@@ -203,22 +212,28 @@ interface LiveSession {
   workingDirectory: string;
   repositoryPath?: string;
   environment: Record<string, string>;
-  /** The role of the session. A resume keeps the settings of the role that started it. */
+  /** The role of the session. A resume reads the settings of the role again. */
   role: AgentRole;
   settings: AgentSessionSettings;
-  cancelled: boolean;
+  /** docs/specs/agent-reattach.md. True once the activity cancelled the process for a stop. */
+  cancelled: () => boolean;
   /** The model calls of this CLI session that an earlier invocation already reported. */
   counted: Set<string>;
   /**
-   * The CLI session a resume continues. A resumed CLI can write no session event, and the usage
-   * read and the result still need the identifier.
+   * The CLI session of the invocation, once known. A resumed CLI, and an output read again from
+   * offset 0 after Kiln dropped its start, can write no session event, and the usage read and the
+   * result still need the identifier.
    */
   cliSessionId: string | null;
   /** GitHub issue 84. The value of AGENT_SESSION_MARKER in the processes of this invocation. */
   marker: string;
+  /** docs/specs/agent-reattach.md. When the process started, in epoch milliseconds. */
+  startedAt: number;
   /** docs/specs/factory-floor.md. The tenant and the run id the pulses of this session name. */
   tenantId: string;
   owner: string;
+  onCliSessionId?: ((cliSessionId: string) => void) | undefined;
+  signal?: AbortSignal | undefined;
 }
 
 /**
@@ -226,6 +241,10 @@ interface LiveSession {
  * adapters, and both drive a command-line tool inside a sandbox. The poll loop, the budget, the
  * cancel path, and the result build are therefore one implementation. A subclass supplies only
  * the start command, the resume command, and the parser.
+ *
+ * docs/specs/agent-reattach.md. The runner keeps no session between two calls. Each call carries
+ * the sandbox, the process and the CLI session it needs, so any worker can wait on, resume or
+ * cancel a session that another worker started.
  *
  * The prompt travels in the process environment, never on the command line, so it never reaches
  * a process listing. A runner never receives a Linear token or a GitHub write credential. The
@@ -238,13 +257,6 @@ export abstract class CliAgentRunner implements AgentRunner {
   private readonly providerUnreachableGraceMs: number;
   private readonly clock: () => number;
   private readonly cpuSampleWindowMs: number;
-  // Every session of one Run, by process id. A Temporal activity retry can present an old
-  // `AgentSessionRef`, so an entry must live until the Run itself ends. `releaseRun` disposes
-  // every entry of one Run, which bounds the map by the number of Runs in flight.
-  private readonly sessions = new Map<string, LiveSession>();
-  private readonly activeByRun = new Map<string, string>();
-  /** The process ids one Run created, so `releaseRun` can dispose all of them. */
-  private readonly processesByRun = new Map<string, Set<string>>();
 
   constructor(protected readonly cliOptions: CliAgentRunnerOptions) {
     this.pollIntervalMs = cliOptions.pollIntervalMs ?? 1_000;
@@ -307,7 +319,7 @@ export abstract class CliAgentRunner implements AgentRunner {
   /** The settings of a session when no `settingsFor` is given: the constructor options. */
   protected abstract defaultSettings(role: AgentRole): Omit<AgentSessionSettings, "silenceLimitMs">;
 
-  private async settingsOf(input: AgentRunInput): Promise<AgentSessionSettings> {
+  private async settingsOf(input: SessionSettingsSubject): Promise<AgentSessionSettings> {
     const settings =
       this.cliOptions.settingsFor !== undefined
         ? await this.cliOptions.settingsFor(input, this.name)
@@ -315,129 +327,125 @@ export abstract class CliAgentRunner implements AgentRunner {
     return input.mcpServer === undefined ? settings : { ...settings, mcpServer: input.mcpServer };
   }
 
-  /**
-   * Returns the session reference for a run that is still active, as soon as the sandbox
-   * process starts. A caller uses this to cancel a run before it resolves, without a private
-   * cast into runner state. It returns undefined once the run has no live process for the
-   * given run identifier.
-   *
-   * A resumed run has no equivalent lookup, because `AgentResumeInput` carries no run
-   * identifier. A caller that resumes a session already holds the `AgentSessionRef` it needs
-   * to cancel that resumed run directly.
-   */
-  activeSession(runId: string): AgentSessionRef | undefined {
-    const processId = this.activeByRun.get(runId);
-    if (processId === undefined) return undefined;
-    const live = this.sessions.get(processId);
-    if (live === undefined) return undefined;
-    return { sessionId: live.process.id, processId: live.process.id, runner: this.name };
-  }
-
   async run(input: AgentRunInput): Promise<AgentRunResult> {
     const settings = await this.settingsOf(input);
-    const promptFile = await this.writePrompt(input.sandbox, input.ref, input.prompt);
-    const command = await this.withSessionFiles(input.sandbox, input.ref, settings, this.startCommand(promptFile, input.repositoryPath, settings));
-    const marker = randomUUID();
-    const process = await input.sandbox.startProcess(input.ref, {
-      file: command.file,
-      args: command.args,
-      cwd: input.workingDirectory,
-      env: { ...input.environment, ...command.env, [AGENT_SESSION_MARKER]: marker },
-    });
+    return await this.invoke(input, settings, null, (promptFile) => this.startCommand(promptFile, input.repositoryPath, settings));
+  }
 
+  /**
+   * docs/specs/agent-reattach.md, amending DI-14.46 and DI-15.24. Continues the CLI session by its
+   * id. The CLI keeps its session files in the sandbox, so a resume on another worker continues the
+   * same session. The settings of the role are read again.
+   */
+  async resume(input: AgentResumeInput): Promise<AgentRunResult> {
+    const settings = await this.settingsOf(input);
+    return await this.invoke(input, settings, input.cliSessionId, (promptFile) =>
+      this.resumeCommand(input.cliSessionId, promptFile, input.repositoryPath, settings),
+    );
+  }
+
+  /** docs/specs/agent-reattach.md, SDD section 50. A cancel names the process, so it works on any worker. */
+  async cancel(input: AgentCancelInput): Promise<void> {
+    await input.sandbox.cancelProcess(input.ref, { id: input.processId });
+  }
+
+  /**
+   * Starts the process of one invocation, or attaches to the process an earlier attempt started,
+   * and waits on it. A process the sandbox no longer knows starts again: with the same id when the
+   * provider takes a chosen id, else with a new id that `onProcess` reports.
+   */
+  private async invoke(
+    input: AgentRunInput | AgentResumeInput,
+    settings: AgentSessionSettings,
+    cliSessionId: string | null,
+    commandOf: (promptFile: string) => CliAgentCommand,
+  ): Promise<AgentRunResult> {
+    let handle: AgentProcessHandle | null = null;
+    let named = cliSessionId;
+    if (input.attach !== undefined) {
+      try {
+        await input.sandbox.readProcess(input.ref, { id: input.attach.processId });
+        handle = input.attach;
+        // DI-21.274. The session the earlier attempt heard. The output a reattach reads may have
+        // lost its start, which holds the session event.
+        named = cliSessionId ?? input.attach.cliSessionId;
+      } catch (error) {
+        if (!(error instanceof ProcessNotFoundError)) throw error;
+      }
+    }
+    if (handle === null) {
+      // DI-21.269. An attempt whose wait already aborted starts no process: the next attempt starts
+      // it, and two starts would make two agents in one sandbox.
+      if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
+      const chosen =
+        input.attach !== undefined && (await capabilitiesOfRef(input.sandbox, input.ref)).choosesProcessIds === true
+          ? input.attach.processId
+          : undefined;
+      handle = await this.start(input, settings, commandOf, chosen);
+    }
     const live: LiveSession = {
       sandbox: input.sandbox,
       ref: input.ref,
-      process,
+      process: { id: handle.processId },
       workingDirectory: input.workingDirectory,
       ...(input.repositoryPath === undefined ? {} : { repositoryPath: input.repositoryPath }),
       environment: input.environment,
       role: input.role,
       settings,
-      cancelled: false,
-      counted: new Set<string>(),
-      cliSessionId: null,
-      marker,
+      cancelled: input.cancelled ?? (() => false),
+      counted: input.counted ?? new Set<string>(),
+      cliSessionId: named,
+      marker: handle.marker,
+      startedAt: handle.startedAt,
       tenantId: input.tenantId,
       owner: input.runId,
+      onCliSessionId: input.onCliSessionId,
+      signal: input.signal,
     };
-    this.sessions.set(process.id, live);
-    this.activeByRun.set(input.runId, process.id);
-    this.trackProcess(input.runId, process.id);
-
-    try {
-      return await this.awaitProcess(live, input.timeoutMs);
-    } finally {
-      if (this.activeByRun.get(input.runId) === process.id) this.activeByRun.delete(input.runId);
-    }
-  }
-
-  async resume(session: AgentSessionRef, input: AgentResumeInput): Promise<AgentRunResult> {
-    const previous = this.sessions.get(session.processId);
-    if (previous === undefined) {
-      throw new AgentSessionUnavailableError(this.name, session.sessionId);
-    }
-
-    const promptFile = await this.writePrompt(previous.sandbox, previous.ref, input.prompt);
-    const command = await this.withSessionFiles(
-      previous.sandbox,
-      previous.ref,
-      previous.settings,
-      this.resumeCommand(session.sessionId, promptFile, previous.repositoryPath, previous.settings),
-    );
-    const marker = randomUUID();
-    const process = await previous.sandbox.startProcess(previous.ref, {
-      file: command.file,
-      args: command.args,
-      cwd: previous.workingDirectory,
-      env: { ...previous.environment, ...command.env, [AGENT_SESSION_MARKER]: marker },
-    });
-
-    const live: LiveSession = {
-      ...previous,
-      marker,
-      process,
-      cancelled: false,
-      cliSessionId: session.sessionId === session.processId ? previous.cliSessionId : session.sessionId,
-    };
-    this.sessions.set(process.id, live);
-    const owner = this.runOfProcess(session.processId);
-    if (owner === undefined) return await this.awaitProcess(live, input.timeoutMs);
-    this.trackProcess(owner, process.id);
-    // A resumed session is the live session of its Run, so a stop can find it and cancel it.
-    // DI-14.47.
-    this.activeByRun.set(owner, process.id);
-    try {
-      return await this.awaitProcess(live, input.timeoutMs);
-    } finally {
-      if (this.activeByRun.get(owner) === process.id) this.activeByRun.delete(owner);
-    }
-  }
-
-  async cancel(session: AgentSessionRef): Promise<AgentCancelOutcome> {
-    const live = this.sessions.get(session.processId);
-    if (live === undefined) return "no-live-session";
-    live.cancelled = true;
-    await live.sandbox.cancelProcess(live.ref, live.process);
-    return "cancelled";
+    return await this.awaitProcess(live, input.deadline);
   }
 
   /**
-   * Disposes every session of one Run. Call it once the Run reaches a terminal state. A later
-   * call with the same run id is a no-op, so a Temporal activity retry is safe.
+   * docs/specs/agent-reattach.md. Starts one process. A provider that takes a chosen id gets the id
+   * first, and `onProcess` records it before the start, so a crash before the start makes no second
+   * agent. Otherwise `onProcess` records the id right after the start, and a failed record cancels
+   * the process before the call throws.
    */
-  releaseRun(runId: string): void {
-    const processes = this.processesByRun.get(runId);
-    if (processes !== undefined) {
-      for (const processId of processes) this.sessions.delete(processId);
-      this.processesByRun.delete(runId);
+  private async start(
+    input: AgentRunInput | AgentResumeInput,
+    settings: AgentSessionSettings,
+    commandOf: (promptFile: string) => CliAgentCommand,
+    chosen: string | undefined,
+  ): Promise<AgentProcessHandle> {
+    const promptFile = await this.writePrompt(input.sandbox, input.ref, input.prompt);
+    const command = await this.withSessionFiles(input.sandbox, input.ref, settings, commandOf(promptFile));
+    const marker = randomUUID();
+    const processId =
+      chosen ?? ((await capabilitiesOfRef(input.sandbox, input.ref)).choosesProcessIds === true ? `proc-${randomUUID()}` : undefined);
+    const launch = {
+      file: command.file,
+      args: command.args,
+      cwd: input.workingDirectory,
+      env: { ...input.environment, ...command.env, [AGENT_SESSION_MARKER]: marker },
+    };
+    if (processId !== undefined) {
+      const handle: AgentProcessHandle = { processId, startedAt: this.clock(), marker };
+      await input.onProcess?.(handle);
+      // DI-21.269. The id is recorded and no process runs yet, so the next attempt starts it.
+      if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
+      await input.sandbox.startProcess(input.ref, { ...launch, processId });
+      return handle;
     }
-    this.activeByRun.delete(runId);
-  }
-
-  /** The number of sessions this runner still holds. A test uses it to prove the bound. */
-  retainedSessionCount(): number {
-    return this.sessions.size;
+    if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
+    const process = await input.sandbox.startProcess(input.ref, launch);
+    const handle: AgentProcessHandle = { processId: process.id, startedAt: this.clock(), marker };
+    try {
+      await input.onProcess?.(handle);
+    } catch (error) {
+      await input.sandbox.cancelProcess(input.ref, process).catch(() => undefined);
+      throw error;
+    }
+    return handle;
   }
 
   /**
@@ -466,19 +474,6 @@ export abstract class CliAgentRunner implements AgentRunner {
     return path;
   }
 
-  private trackProcess(runId: string, processId: string): void {
-    const existing = this.processesByRun.get(runId);
-    if (existing === undefined) this.processesByRun.set(runId, new Set([processId]));
-    else existing.add(processId);
-  }
-
-  private runOfProcess(processId: string): string | undefined {
-    for (const [runId, processes] of this.processesByRun) {
-      if (processes.has(processId)) return runId;
-    }
-    return undefined;
-  }
-
   /**
    * Polls the sandbox process until it exits, its budget ends, it stays silent for the silence
    * limit, or Factoree cancels it.
@@ -488,14 +483,18 @@ export abstract class CliAgentRunner implements AgentRunner {
    * its own then sleeps until the Run budget ends, which wastes the whole budget on a session
    * that stopped working minutes after it started. Output is the signal: a working agent writes
    * events continuously. docs/specs/agent-session-usage-and-hangs.md calls such a session hung.
+   *
+   * docs/specs/agent-reattach.md. `deadline` is the absolute Run deadline. The duration counts from
+   * the start of the process, while the silence clock and the CPU samples start at this call, so a
+   * reattach after a worker crash does not read the time the worker was down as silence. An abort
+   * of `live.signal` ends the wait and leaves the process running.
    */
-  private async awaitProcess(live: LiveSession, timeoutMs: number): Promise<AgentRunResult> {
-    const startedAt = this.clock();
-    const deadline = startedAt + timeoutMs;
+  private async awaitProcess(live: LiveSession, deadline: number): Promise<AgentRunResult> {
+    const startedAt = live.startedAt;
     // The comparison is on the text, not on its length. Two events of one shape carry the same
     // number of characters, and a length test would read a working agent as a silent one.
     let lastOutput: string | null = null;
-    let lastOutputAt = startedAt;
+    let lastOutputAt = this.clock();
     // The open tool call of the current output. The output does not change while the session is
     // silent, so one parse serves the whole silence.
     let openCall: { name: string; input: string } | null | undefined;
@@ -513,7 +512,15 @@ export abstract class CliAgentRunner implements AgentRunner {
     const stdoutWatch = new ProviderOutageWatch(this.providerUnreachableGraceMs);
     const stderrWatch = new ProviderOutageWatch(this.providerUnreachableGraceMs);
 
+    // docs/specs/agent-reattach.md. A stop the activity heard before the process ran is sent here,
+    // once, as soon as the process exists.
+    let stopSent = false;
     for (;;) {
+      if (live.signal?.aborted === true) throw new AgentWaitAbortedError(live.process.id);
+      if (!stopSent && live.cancelled()) {
+        stopSent = true;
+        await live.sandbox.cancelProcess(live.ref, live.process);
+      }
       const snapshot = await live.sandbox.readProcess(live.ref, live.process);
 
       const output = `${snapshot.stdout}\n${snapshot.stderr}`;
@@ -523,6 +530,16 @@ export abstract class CliAgentRunner implements AgentRunner {
         openCall = undefined;
         cpuSample = null;
         cpuState = "unknown";
+        // docs/specs/agent-reattach.md. The CLI session id reaches the activity as soon as the
+        // output names it, so a reattach can resume the same session later.
+        // The session event comes first, so only the start of the output is parsed each time.
+        if (live.cliSessionId === null) {
+          const named = this.safeParse(snapshot.stdout.slice(0, SESSION_ID_SCAN_CHARS)).sessionId;
+          if (named !== null) {
+            live.cliSessionId = named;
+            live.onCliSessionId?.(named);
+          }
+        }
       }
       // The watches read the complete lines each poll added, so a blank line or an unfinished
       // line changes nothing.
@@ -537,7 +554,7 @@ export abstract class CliAgentRunner implements AgentRunner {
 
       if (!snapshot.running) {
         return await this.buildResult(live, snapshot, startedAt, {
-          cancelled: live.cancelled,
+          cancelled: live.cancelled(),
           fallbackExitCode: 1,
         });
       }
@@ -617,8 +634,27 @@ export abstract class CliAgentRunner implements AgentRunner {
         };
       }
 
-      await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
+      await this.pause(live.signal);
     }
+  }
+
+  /** Waits one poll interval, or less when the signal aborts. */
+  private pause(signal: AbortSignal | undefined): Promise<void> {
+    return new Promise((resolve) => {
+      if (signal?.aborted === true) {
+        resolve();
+        return;
+      }
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        signal?.removeEventListener("abort", onAbort);
+        resolve();
+      }, this.pollIntervalMs);
+      signal?.addEventListener("abort", onAbort, { once: true });
+    });
   }
 
   /**
@@ -714,6 +750,8 @@ export abstract class CliAgentRunner implements AgentRunner {
    * cannot tell. Never a throw: a failed read is no evidence, and the plain silence limit applies.
    */
   private async sessionCpuTicks(live: LiveSession): Promise<number | null> {
+    // docs/specs/agent-reattach.md. A process taken over from its running row has no known marker.
+    if (live.marker === "") return null;
     try {
       const result = await live.sandbox.exec(live.ref, { file: "sh", args: ["-c", CPU_SAMPLE_SCRIPT, "sh", live.marker], cwd: "/", timeoutMs: 20_000 });
       const match = /cpu=(\d+)/.exec(result.stdout);
