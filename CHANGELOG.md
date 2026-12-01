@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-01
+
+### Fixed
+
+- A human decision that names a review app finding, such as `@factoree fix S-1`, now gets that finding. Factoree reads the label at the start of the first comment of each review app thread on the pull request, open, answered or resolved, and puts the full finding under the decision that names it. The decision's words say what to do with it. A finding that a change request names skips triage, and its thread gets "Handled in <sha> as <author> decided in <place>."; a finding that only a question names goes to triage as before. A reference with the prefix of a label on the pull request that matches no finding gives "Factoree found no finding S-7 on this pull request." Kept-finding lines keep the label, as `(sayso S-1, path:line)` (GitHub issue 157, DI-21.311 to DI-21.320).
+
 ## [0.28.0] - 2026-12-01
 
 ### Added
