@@ -17,9 +17,10 @@ describe("the redactor of the API and the worker", () => {
   it("holds the master key and learns every credential the install settings decrypt", () => {
     for (const path of ["src/bin/worker.ts", "src/bin/api.ts"]) {
       const source = readFileSync(path, "utf8");
-      expect(source, path).toContain("new Redactor([env.FACTOREE_MASTER_KEY])");
+      expect(source, path).toContain("const masterKeys = masterKeysOf(env);");
+      expect(source, path).toContain("new Redactor([...masterKeys])");
       expect(source, path).toMatch(
-        /new PrismaInstallSettingsStore\(prisma, env\.FACTOREE_MASTER_KEY, \(value\) => redactor\.addSecret\(value\)\)/,
+        /new PrismaInstallSettingsStore\(prisma, masterKeys, \(value\) => redactor\.addSecret\(value\)\)/,
       );
     }
   });
@@ -76,7 +77,7 @@ describe("the redactor of the API and the worker", () => {
   // docs/specs/sandbox-provider-spillover.md. The key of each sandbox provider reaches the redactor too.
   it("hands each decrypted sandbox provider key to the redactor hook", async () => {
     expect(readFileSync("src/bin/worker.ts", "utf8")).toMatch(
-      /new PrismaSandboxProviderStore\(prisma, env\.FACTOREE_MASTER_KEY, \(value\) => redactor\.addSecret\(value\)\)/,
+      /new PrismaSandboxProviderStore\(prisma, masterKeys, \(value\) => redactor\.addSecret\(value\)\)/,
     );
     const row = {
       id: "kiln",

@@ -10,6 +10,8 @@ name: factoree
 x-factoree-env: &factoree-env
   FACTOREE_DATABASE_URL: postgresql://factoree:${POSTGRES_PASSWORD:-factoree}@postgres:5432/factoree
   FACTOREE_MASTER_KEY: ${FACTOREE_MASTER_KEY:?set FACTOREE_MASTER_KEY in .env, for example with openssl rand -hex 32}
+  # docs/operations.md. The old key while a key rotation runs. Empty means unset.
+  FACTOREE_MASTER_KEY_PREVIOUS: ${FACTOREE_MASTER_KEY_PREVIOUS:-}
   FACTOREE_PUBLIC_URL: ${FACTOREE_PUBLIC_URL:-http://localhost:3000}
   FACTOREE_TEMPORAL_ADDRESS: temporal:7233
   FACTOREE_TEMPORAL_NAMESPACE: default

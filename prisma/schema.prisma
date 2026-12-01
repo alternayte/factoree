@@ -1668,6 +1668,10 @@ model StoredArtifact {
   objectKey   String    @map("object_key")
   bytes       Int
   sha256      String
+  // docs/specs/operations-and-key-rotation.md. The token of the open link, 32 random bytes in
+  // base64url. Null on a row from before 0.29.0, whose open link is the HMAC under the master key
+  // until factoree rotate-key fills it with that HMAC.
+  openToken   String?   @map("open_token")
   // Set when retention deleted the object. The row stays, so the run page can say so.
   deletedAt   DateTime? @map("deleted_at")
   createdAt   DateTime  @default(now()) @map("created_at")

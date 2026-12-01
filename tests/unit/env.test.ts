@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv } from "~/config/env.js";
+import { loadEnv, loadRotationEnv, masterKeysOf } from "~/config/env.js";
 
 const base = {
   FACTOREE_DATABASE_URL: "postgresql://factoree:factoree@localhost:5432/factoree",
@@ -53,5 +53,16 @@ describe("loadEnv", () => {
     expect(loadEnv({ ...base, FACTOREE_EVIDENCE_STORAGE: "filesystem" }).FACTOREE_EVIDENCE_STORAGE).toBe("filesystem");
     expect(loadEnv({ ...base, FACTOREE_EVIDENCE_STORAGE: "s3" }).FACTOREE_EVIDENCE_STORAGE).toBe("s3");
     expect(() => loadEnv({ ...base, FACTOREE_EVIDENCE_STORAGE: "gcs" })).toThrow();
+  });
+
+  // docs/specs/operations-and-key-rotation.md. Compose passes an empty FACTOREE_MASTER_KEY_PREVIOUS
+  // when the operator set none, and that must start the API with one key.
+  it("reads an empty old key as unset, and refuses an old key equal to the current key", () => {
+    expect(masterKeysOf(loadEnv({ ...base, FACTOREE_MASTER_KEY_PREVIOUS: "" }))).toEqual([base.FACTOREE_MASTER_KEY]);
+    const previous = "b".repeat(64);
+    expect(masterKeysOf(loadEnv({ ...base, FACTOREE_MASTER_KEY_PREVIOUS: previous }))).toEqual([base.FACTOREE_MASTER_KEY, previous]);
+    expect(() => loadEnv({ ...base, FACTOREE_MASTER_KEY_PREVIOUS: base.FACTOREE_MASTER_KEY.toUpperCase() })).toThrow(/equals/);
+    expect(() => loadRotationEnv({ ...base, FACTOREE_MASTER_KEY_PREVIOUS: "" })).toThrow(/FACTOREE_MASTER_KEY_PREVIOUS/);
+    expect(loadRotationEnv({ ...base, FACTOREE_MASTER_KEY_PREVIOUS: previous }).FACTOREE_MASTER_KEY_PREVIOUS).toBe(previous);
   });
 });

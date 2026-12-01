@@ -18,19 +18,21 @@ docker compose up -d
 curl -s http://localhost:3000/version
 ```
 
-Set `FACTOREE_PUBLIC_URL` to the HTTPS URL where Linear and GitHub reach the API on port 3000. Keep `.env`: the master key in it decrypts the credentials that Factoree stores. To pin a release, add `FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.6.14` to `.env`.
+Set `FACTOREE_PUBLIC_URL` to the HTTPS URL where Linear and GitHub reach the API on port 3000. Keep `.env`: the master key in it decrypts the credentials that Factoree stores. To pin a release, add `FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.28.1` to `.env`.
 
 **Kubernetes** with Helm. The chart deploys the API, the worker and a migration Job. It uses your PostgreSQL and your Temporal service:
 
 ```sh
 kubectl create secret generic factoree-db --from-literal=url='postgresql://factoree:...@db:5432/factoree'
 kubectl create secret generic factoree-master-key --from-literal=key="$(openssl rand -hex 32)"
-helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.6.14 \
+helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.28.1 \
   --set temporal.address=temporal-frontend.temporal.svc:7233 \
   --set publicURL=https://factoree.example.com
 ```
 
 [`deploy/helm/factoree/values.yaml`](deploy/helm/factoree/values.yaml) lists every value: the Temporal namespace, task queue and API key, resources, the ingress and the image tag.
+
+[docs/operations.md](docs/operations.md) tells you what to back up, how to restore, how to rotate the master key, and what to size.
 
 ## Environment
 
@@ -40,6 +42,7 @@ The environment holds only infrastructure. Factoree keeps every other setting in
 |---|---|
 | `FACTOREE_DATABASE_URL` | The PostgreSQL URL. |
 | `FACTOREE_MASTER_KEY` | 32 bytes of hexadecimal. It encrypts the stored credentials. |
+| `FACTOREE_MASTER_KEY_PREVIOUS` | The old master key during a key rotation. Leave it empty otherwise. [docs/operations.md](docs/operations.md) gives the steps. |
 | `FACTOREE_TEMPORAL_ADDRESS` | The Temporal frontend, for example `temporal:7233`. |
 | `FACTOREE_TEMPORAL_NAMESPACE` | The Temporal namespace. The default is `default`. |
 | `FACTOREE_TEMPORAL_TASK_QUEUE` | The Temporal task queue. The default is `factoree`. |
@@ -80,6 +83,8 @@ The image has these commands:
 | `api` | Start the HTTP API. |
 | `worker` | Start the Temporal worker. |
 | `migrate` | Apply the database migrations. |
+| `upgrade-check` | Exit 78 when an open run cannot replay on this release. |
+| `rotate-key` | Re-encrypt every stored credential from `FACTOREE_MASTER_KEY_PREVIOUS` to `FACTOREE_MASTER_KEY`. |
 | `--version` | Print the version, the commit and the build date. |
 
 `GET /version` on the API returns the same values. Each release pins the digest of its sandbox image, `ghcr.io/alternayte/factoree-sandbox`, in the image.
@@ -91,6 +96,7 @@ The image has these commands:
 | [docs/factoree-sdd.md](docs/factoree-sdd.md) | The design. |
 | [docs/specs/](docs/specs/) | The specs that amend the design. |
 | [docs/architecture.md](docs/architecture.md) | The architecture. |
+| [docs/operations.md](docs/operations.md) | Backup, restore, master key rotation and sizing. |
 | [docs/quickstart.md](docs/quickstart.md) | One live run from a checkout, for development. |
 | [docs/repository-readiness.md](docs/repository-readiness.md) | What a repository needs before setup, and how a new app goes from a design doc to pull requests. |
 | [examples/](examples/) | `.factoree/config.yaml` files to start from. |

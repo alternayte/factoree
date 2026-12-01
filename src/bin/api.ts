@@ -7,7 +7,7 @@ import { PrismaRunStopLog } from "~/persistence/prisma/run-stop.prisma.js";
 import { PrismaRunDraftStore } from "~/persistence/prisma/run-draft.prisma.js";
 import { PrismaRunViewReader } from "~/persistence/prisma/run-view.prisma.js";
 import { fileURLToPath } from "node:url";
-import { loadEnv } from "~/config/env.js";
+import { loadEnv, masterKeysOf } from "~/config/env.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { createPrismaClient } from "~/persistence/prisma/client.js";
@@ -72,17 +72,19 @@ import {
 } from "./install-wiring.js";
 
 const env = loadEnv();
+// docs/specs/operations-and-key-rotation.md. The current key, then the old key during a rotation.
+const masterKeys = masterKeysOf(env);
 // docs/specs/release-0-1-0.md. The credentials live in the database, so the master key is the one
 // secret of the environment. A stored credential reaches the log only through a call that names
 // it, and the logger redacts every value it is given here.
-const redactor = new Redactor([env.FACTOREE_MASTER_KEY]);
+const redactor = new Redactor([...masterKeys]);
 const logger = createLogger({ level: env.FACTOREE_LOG_LEVEL, redactor });
 const prisma = createPrismaClient(env.FACTOREE_DATABASE_URL);
-const settings = new PrismaInstallSettingsStore(prisma, env.FACTOREE_MASTER_KEY, (value) => redactor.addSecret(value));
-const tenants = new PrismaTenantRegistry(prisma, env.FACTOREE_MASTER_KEY);
+const settings = new PrismaInstallSettingsStore(prisma, masterKeys, (value) => redactor.addSecret(value));
+const tenants = new PrismaTenantRegistry(prisma, masterKeys);
 const products = new PrismaProductRegistry(prisma);
 const repositories = new PrismaRepositoryRegistry(prisma);
-const secrets = new PrismaSecretStore(prisma, env.FACTOREE_MASTER_KEY);
+const secrets = new PrismaSecretStore(prisma, masterKeys);
 const runs = new PrismaRunRepository(prisma);
 const client = await createTemporalClient(env);
 

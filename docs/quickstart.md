@@ -31,7 +31,7 @@ holds a working local default.
 
 | Variable | Value |
 | --- | --- |
-| `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. |
+| `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. To change the key, follow "Rotate the master key" in `docs/operations.md`. |
 | `FACTOREE_PUBLIC_URL` | The URL that `just tunnel` prints. Section 3 starts the tunnel. |
 | `LIVE_LINEAR_API_KEY` | A personal API key of the test workspace. The test driver uses it. |
 | `LIVE_LINEAR_TEAM_ID` | The team the test driver creates its fixture issue in. |

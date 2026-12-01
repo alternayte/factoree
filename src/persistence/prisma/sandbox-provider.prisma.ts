@@ -1,6 +1,6 @@
 import type { SandboxProvider as SandboxProviderRow } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
-import { decryptSecret, encryptSecret } from "~/domain/policy/crypto.js";
+import { decryptSecret, encryptSecret, type MasterKeys } from "~/domain/policy/crypto.js";
 import {
   isSandboxProviderType,
   newSandboxProviderId,
@@ -18,7 +18,7 @@ import {
 export class PrismaSandboxProviderStore implements SandboxProviderStore {
   constructor(
     private readonly prisma: FactoreePrismaClient,
-    private readonly masterKey: string,
+    private readonly masterKey: MasterKeys,
     /** Receives every key this store decrypts, for the log redactor (SDD section 60). */
     private readonly onCredential: (value: string) => void = () => undefined,
   ) {}

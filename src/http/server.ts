@@ -10,7 +10,7 @@ import { PrismaAppChangeIssueStore } from "~/persistence/prisma/app-change-issue
 import { toMembership } from "~/domain/products/membership.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
-import type { Env } from "~/config/env.js";
+import { masterKeysOf, type Env } from "~/config/env.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
@@ -81,6 +81,7 @@ declare module "fastify" {
 
 export interface ServerDependencies {
   env: Pick<Env, "FACTOREE_PUBLIC_URL" | "FACTOREE_MASTER_KEY" | "FACTOREE_UNSAFE_LOCAL_SANDBOX"> &
+    Partial<Pick<Env, "FACTOREE_MASTER_KEY_PREVIOUS">> &
     Partial<
       Pick<
         Env,
@@ -178,8 +179,10 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
   const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 });
   const publicUrl = dependencies.env.FACTOREE_PUBLIC_URL;
   const masterKey = dependencies.env.FACTOREE_MASTER_KEY;
+  // docs/specs/operations-and-key-rotation.md. Reads try the current key, then the old key.
+  const masterKeys = masterKeysOf({ FACTOREE_MASTER_KEY: masterKey, FACTOREE_MASTER_KEY_PREVIOUS: dependencies.env.FACTOREE_MASTER_KEY_PREVIOUS });
   const localSandboxAllowed = dependencies.env.FACTOREE_UNSAFE_LOCAL_SANDBOX === "1";
-  const sandboxProviders = dependencies.sandboxProviders ?? new PrismaSandboxProviderStore(dependencies.prisma, masterKey);
+  const sandboxProviders = dependencies.sandboxProviders ?? new PrismaSandboxProviderStore(dependencies.prisma, masterKeys);
   // docs/specs/webhook-recovery.md. Webhook health reads what the webhook routes write.
   const webhookHealthStore = new PrismaWebhookHealthStore(dependencies.prisma);
   const webhookHealth = new WebhookDeliveryRecorder({ store: webhookHealthStore, logger: dependencies.logger });
@@ -240,7 +243,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       },
       principal: (request) =>
         resolvePrincipal({ auth: dependencies.auth, prisma: dependencies.prisma, settings: dependencies.settings, logger: dependencies.logger }, request),
-      masterKey,
+      masterKeys,
     });
 
     // docs/specs/retro-web-research.md. The retro gateway, reached from a retro sandbox with a session token.
