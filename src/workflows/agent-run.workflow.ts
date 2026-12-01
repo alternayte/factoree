@@ -2,7 +2,7 @@ import { defineQuery, defineSignal, setHandler, workflowInfo } from "@temporalio
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { readStopRequest, type StopRequest } from "../domain/runs/run-stop.js";
 import { activities } from "./agent-run/activities.js";
-import { Run, RunControl, RunEnded } from "./agent-run/run.js";
+import { CostCapReached, Run, RunControl, RunEnded } from "./agent-run/run.js";
 import { bringCurrentEnding, bringCurrentGreeting, bringCurrentRun } from "./agent-run/stories/bring-current-run.js";
 import { NEW_RUN_GREETING, newRun, newRunEnding } from "./agent-run/stories/new-run.js";
 import { humanReviewInput, prFollowUpEnding, prFollowUpGreeting, prFollowUpRun } from "./agent-run/stories/pr-follow-up-run.js";
@@ -85,6 +85,8 @@ export async function agentRunWorkflow(input: AgentRunWorkflowInput): Promise<Ag
     return await newRun(run);
   } catch (error) {
     if (error instanceof RunEnded) return error.result;
+    // docs/specs/cost-limits.md. The cost cap surfaced outside a stage that ends the Run itself.
+    if (error instanceof CostCapReached) return await run.endAtCostCap(error);
     return await run.failInternally(error);
   }
 }

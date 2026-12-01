@@ -81,6 +81,9 @@ import type {
   GetProductAutoMergeAttentionData,
   GetProductAutoMergeAttentionErrors,
   GetProductAutoMergeAttentionResponses,
+  GetProductCostData,
+  GetProductCostErrors,
+  GetProductCostResponses,
   GetProductData,
   GetProductErrors,
   GetProductGitHubAccessData,
@@ -111,6 +114,9 @@ import type {
   GetWebResultResponses,
   ListApiKeysData,
   ListApiKeysResponses,
+  ListBudgetWarningsData,
+  ListBudgetWarningsErrors,
+  ListBudgetWarningsResponses,
   ListContextSourcesData,
   ListContextSourcesErrors,
   ListContextSourcesResponses,
@@ -975,6 +981,46 @@ export const listProductAgentSessions = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/products/{id}/agent-sessions",
+    ...options,
+  });
+
+export const getProductCost = <ThrowOnError extends boolean = false>(
+  options: Options<GetProductCostData, ThrowOnError>,
+): RequestResult<GetProductCostResponses, GetProductCostErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetProductCostResponses, GetProductCostErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/cost",
+    ...options,
+  });
+
+export const listBudgetWarnings = <ThrowOnError extends boolean = false>(
+  options: Options<ListBudgetWarningsData, ThrowOnError>,
+): RequestResult<ListBudgetWarningsResponses, ListBudgetWarningsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListBudgetWarningsResponses, ListBudgetWarningsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/budget-warnings",
     ...options,
   });
 

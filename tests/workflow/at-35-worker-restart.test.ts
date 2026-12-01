@@ -26,6 +26,8 @@ const activities = {
     return { runId: `run-${input.linearAgentSessionId}`, created: createCalls.length === 1 };
   },
   setRunStatus: async () => undefined,
+  // docs/specs/cost-limits.md. The Product sets no cost cap.
+  readRunCost: async () => ({ capUsd: null, spentUsd: 0 }),
   // DI-15.13. The Product has a free slot.
   claimRunSlot: async () => ({ granted: true }),
   setRunAutonomyLevel: async () => undefined,

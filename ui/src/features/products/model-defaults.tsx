@@ -37,7 +37,16 @@ export function ModelWarning({ hasRunnerCredential, className }: { hasRunnerCred
   );
 }
 
-const OUTCOME_TONE = { finished: "success", hung: "danger", failed: "danger", unreachable: "warning", worker_stopped: "warning", running: "accent" } as const;
+const OUTCOME_TONE = {
+  finished: "success",
+  hung: "danger",
+  failed: "danger",
+  unreachable: "warning",
+  worker_stopped: "warning",
+  running: "accent",
+  // docs/specs/cost-limits.md. The runner's own spend limit stopped the session.
+  cost_cap: "warning",
+} as const;
 
 const SHOWN = 10;
 

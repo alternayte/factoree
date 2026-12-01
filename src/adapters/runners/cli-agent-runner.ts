@@ -41,6 +41,11 @@ export interface CliAgentParse {
    * finish, so the Proof Pack states the real cause instead of the shutdown line.
    */
   errorMessage?: string;
+  /**
+   * docs/specs/cost-limits.md. True when the CLI's own spend limit ended the session. The session
+   * outcome is then `cost_cap`.
+   */
+  costCap?: boolean;
 }
 
 /** What a runner reads after one process ends, to learn the usage of that invocation. */
@@ -100,10 +105,15 @@ export interface AgentSessionSettings {
    * search and web fetch are off, so the session reaches the web only through that server.
    */
   mcpServer?: SessionMcpServer | null;
+  /**
+   * docs/specs/cost-limits.md. What is left of the run's cost cap for this invocation, or absent
+   * with no cap. A runner with a spend flag passes it; the others ignore it.
+   */
+  maxBudgetUsd?: number | null;
 }
 
 /** The facts of an invocation that its settings depend on. A resume reads them again. */
-export type SessionSettingsSubject = Pick<AgentRunInput, "runId" | "tenantId" | "role" | "ref" | "mcpServer">;
+export type SessionSettingsSubject = Pick<AgentRunInput, "runId" | "tenantId" | "role" | "ref" | "mcpServer" | "maxBudgetUsd">;
 
 export interface CliAgentRunnerOptions {
   redactor: Redactor;
@@ -324,7 +334,12 @@ export abstract class CliAgentRunner implements AgentRunner {
       this.cliOptions.settingsFor !== undefined
         ? await this.cliOptions.settingsFor(input, this.name)
         : { ...this.defaultSettings(input.role), silenceLimitMs: this.silenceLimitMs };
-    return input.mcpServer === undefined ? settings : { ...settings, mcpServer: input.mcpServer };
+    return {
+      ...settings,
+      ...(input.mcpServer === undefined ? {} : { mcpServer: input.mcpServer }),
+      // docs/specs/cost-limits.md. Each invocation, a resume included, carries its own remainder.
+      ...(input.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: input.maxBudgetUsd }),
+    };
   }
 
   async run(input: AgentRunInput): Promise<AgentRunResult> {
@@ -698,8 +713,10 @@ export abstract class CliAgentRunner implements AgentRunner {
       options.hung !== true &&
       !completed &&
       (options.unreachable === true || (!options.cancelled && isProviderUnreachableText(output)));
+    // docs/specs/cost-limits.md. The money ran out: the agent did not fail, so it is no `failed` session.
+    const costCap = options.hung !== true && !completed && !options.cancelled && parsed.costCap === true;
     const outcome: AgentSessionOutcome =
-      options.hung === true ? "hung" : completed ? "finished" : unreachable ? "unreachable" : "failed";
+      options.hung === true ? "hung" : completed ? "finished" : costCap ? "cost_cap" : unreachable ? "unreachable" : "failed";
     // The duration ends when the process ends. The usage read below is Factoree's own time.
     const durationMs = this.clock() - startedAt;
     const reading = await this.safeReadUsage({

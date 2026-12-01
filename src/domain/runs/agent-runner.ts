@@ -64,6 +64,12 @@ export interface AgentInvocationControl {
    * shares the set, so each invocation reports only its own calls. The runner adds to it.
    */
   counted?: Set<string>;
+  /**
+   * docs/specs/cost-limits.md. What is left of the run's cost cap for this invocation, in USD, or
+   * absent with no cap. A runner with its own spend limit passes it to the CLI; another runner
+   * ignores it, and the check between sessions is its only limit.
+   */
+  maxBudgetUsd?: number;
 }
 
 export interface AgentRunInput extends AgentInvocationControl {

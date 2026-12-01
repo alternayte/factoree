@@ -10,13 +10,19 @@ import { AutonomyHelp, AutonomyOptions } from "@/components/policy-help";
 import { levelHelp } from "@/lib/policy-help";
 import { type AutonomyLevel } from "@/lib/workspace";
 import { CLAUDE_MODELS, DEFAULT_MODEL } from "@/features/products/model-defaults";
-import type { Runner } from "@/features/products/product-form";
+import { costLimitOf, type Runner } from "@/features/products/product-form";
 import { Actions, FieldGrid, StepFrame } from "./step-frame";
 import { useSetup } from "./setup-context";
 
 const SLUG_PATTERN = "[a-z0-9][a-z0-9\\-]*";
 const MODEL_PATTERN = "[^\\s/]+/\\S+";
 const KEY_NAME_PATTERN = "[A-Z][A-Z0-9_]*";
+/**
+ * docs/specs/cost-limits.md, DI-21.295. The cost limits setup proposes for the first product. The
+ * operator can change or clear both; an empty field sets none.
+ */
+const PROPOSED_RUN_CAP_USD = "10";
+const PROPOSED_MONTHLY_BUDGET_USD = "200";
 
 export function ProductStep() {
   const { status, handleAuthError, token } = useSetup();
@@ -36,6 +42,8 @@ export function ProductStep() {
   const [model, setModel] = useState("");
   const [keyName, setKeyName] = useState("");
   const [keyValue, setKeyValue] = useState("");
+  const [runCap, setRunCap] = useState(PROPOSED_RUN_CAP_USD);
+  const [monthlyBudget, setMonthlyBudget] = useState(PROPOSED_MONTHLY_BUDGET_USD);
   const [localError, setLocalError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
 
@@ -63,6 +71,13 @@ export function ProductStep() {
       setLocalError("Enter the model key name and its value together, or neither.");
       return;
     }
+    const problems: string[] = [];
+    const maxRunCostUsd = costLimitOf(runCap, "The cost cap per run", problems);
+    const monthlyBudgetUsd = costLimitOf(monthlyBudget, "The monthly budget", problems);
+    if (problems.length > 0) {
+      setLocalError(problems.join(" "));
+      return;
+    }
     setLocalError(null);
     const body: CreateSetupProductData["body"] = {
       linearTeamKey: teamKey,
@@ -71,6 +86,8 @@ export function ProductStep() {
       defaultAutonomy: autonomy,
       runner,
       model: model.trim() || null,
+      maxRunCostUsd,
+      monthlyBudgetUsd,
     };
     if (keyName.trim()) {
       body.modelKeyName = keyName.trim();
@@ -197,6 +214,42 @@ export function ProductStep() {
                   autoComplete="off"
                   value={keyName}
                   onChange={(e) => setKeyName(e.target.value.toUpperCase())}
+                />
+              )}
+            </Field>
+            <Field
+              label="Cost cap per run, USD (optional)"
+              hint="Factoree ends a run that spends this much on agent sessions. Empty for no cap."
+              errors={fieldErrors.maxRunCostUsd}
+            >
+              {(props) => (
+                <Input
+                  {...props}
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  inputMode="decimal"
+                  placeholder="No cost cap"
+                  value={runCap}
+                  onChange={(e) => setRunCap(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field
+              label="Monthly budget, USD (optional)"
+              hint="At this spend in a UTC month, new runs wait. Empty for no budget."
+              errors={fieldErrors.monthlyBudgetUsd}
+            >
+              {(props) => (
+                <Input
+                  {...props}
+                  type="number"
+                  min={0.01}
+                  step={0.01}
+                  inputMode="decimal"
+                  placeholder="No monthly budget"
+                  value={monthlyBudget}
+                  onChange={(e) => setMonthlyBudget(e.target.value)}
                 />
               )}
             </Field>

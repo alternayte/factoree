@@ -35,6 +35,9 @@ import { registerTemporalUi } from "./admin/temporal-ui.routes.js";
 import { PrismaRunViewReader } from "~/persistence/prisma/run-view.prisma.js";
 import { PrismaRunEventStore } from "~/persistence/prisma/run-event.prisma.js";
 import { registerProductSessionRoutes } from "./admin/product-sessions.routes.js";
+import { registerCostLimitRoutes } from "./admin/cost-limits.routes.js";
+import { PrismaProductSpend } from "~/persistence/prisma/product-spend.prisma.js";
+import { PrismaCostOverview } from "~/persistence/prisma/cost-overview.prisma.js";
 import { PrismaAgentSessionStore } from "~/persistence/prisma/agent-session.prisma.js";
 import { registerInstallationRoutes } from "./admin/installations.routes.js";
 import { registerContextSourceRoutes } from "./admin/context-sources.routes.js";
@@ -350,6 +353,13 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         products: dependencies.products,
         tenants: dependencies.tenants,
         sessions,
+      });
+      // docs/specs/cost-limits.md. The month's spend, where the cap holds per role, and the budget warnings.
+      registerCostLimitRoutes(admin, {
+        products: dependencies.products,
+        tenants: dependencies.tenants,
+        spend: new PrismaProductSpend(dependencies.prisma),
+        overview: new PrismaCostOverview(dependencies.prisma),
       });
       registerInstallationRoutes(admin, { tenants: dependencies.tenants });
       const prisma = dependencies.prisma;

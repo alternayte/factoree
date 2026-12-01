@@ -23,8 +23,18 @@ import { INTERNAL_ERROR_SENTENCE } from "../../domain/runs/failure-cause.js";
 import { queuedMessage } from "../../domain/runs/run-slots.js";
 import { endsWithoutPullRequest } from "../../domain/runs/issue-status.js";
 import { describeDecision, type FactoreeDecision } from "../../domain/runs/factoree-decision.js";
+import { capReached } from "../../domain/runs/cost-limits.js";
 import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
-import { isConfigurationFault, isSandboxFault, isSandboxSlotUnavailable, notify, SANDBOX_FAULT_SENTENCE, withCause } from "./failures.js";
+import {
+  isConfigurationFault,
+  costCapInSession,
+  isCostCapFailure,
+  isSandboxFault,
+  isSandboxSlotUnavailable,
+  notify,
+  SANDBOX_FAULT_SENTENCE,
+  withCause,
+} from "./failures.js";
 import { PATCH } from "./patches.js";
 import type { AgentRunWorkflowInput, AgentRunWorkflowResult, RunSnapshot } from "./types.js";
 
@@ -53,9 +63,25 @@ export class RunEnded extends Error {
   }
 }
 
-/** Rethrows what no stage may handle: the end of the Run and a cancellation. */
+/**
+ * docs/specs/cost-limits.md. The run spent its cost cap: the check before an agent session found the
+ * spend at the cap, or the runner's own spend limit stopped a session (`inSession`). The story ends
+ * the Run COST_CAP_REACHED with no repair, wherever the error surfaces.
+ */
+export class CostCapReached extends Error {
+  constructor(
+    readonly role: AgentActivityOwner["role"],
+    readonly attempt: number,
+    readonly inSession: boolean,
+  ) {
+    super(inSession ? `the ${role} session reached the cost cap` : `the run reached its cost cap before the ${role} session`);
+    this.name = "CostCapReached";
+  }
+}
+
+/** Rethrows what no stage may handle: the end of the Run, the cost cap and a cancellation. */
 export const rethrowControl = (error: unknown): void => {
-  if (error instanceof RunEnded || isCancellation(error)) throw error;
+  if (error instanceof RunEnded || error instanceof CostCapReached || isCancellation(error)) throw error;
 };
 
 /** The state that a signal or the query reads. It exists before the Run row. */
@@ -203,6 +229,7 @@ export class Run {
    * sentence and the cause, a spent budget ends RUN_TIMEOUT, and any other error stays an error.
    */
   async failFrom(error: unknown, configurationSentence: string): Promise<never> {
+    if (error instanceof CostCapReached) return await this.failCostCap(error);
     rethrowControl(error);
     // docs/specs/sandbox-memory-and-size.md. A sandbox fault names itself, not the step's configuration.
     if (isConfigurationFault(error)) {
@@ -214,6 +241,7 @@ export class Run {
 
   /** A step bounded by the Run budget: an error after the budget ran out is a Run timeout, not a fault. */
   async timeoutFrom(error: unknown): Promise<never> {
+    if (error instanceof CostCapReached) return await this.failCostCap(error);
     rethrowControl(error);
     if (this.remainingMs() > 0) throw error;
     return await this.timeout();
@@ -311,7 +339,17 @@ export class Run {
     const note = this.ending.failureNote;
     let post = note === null ? message : `${message}\n\n${note}`;
     // docs/specs/run-recovery.md. A run that can take a follow-up says what blocked it and how to reply.
-    const kind = note !== null ? null : status === "FAILED" || status === "FAILED_REVIEW" ? "run" : status === "FAILED_CONFIGURATION" ? "configuration" : null;
+    // docs/specs/cost-limits.md. A run the cap ended asks to raise the cap or split the issue.
+    const kind =
+      note !== null
+        ? null
+        : failureReason === "COST_CAP_REACHED"
+          ? "cost"
+          : status === "FAILED" || status === "FAILED_REVIEW"
+            ? "run"
+            : status === "FAILED_CONFIGURATION"
+              ? "configuration"
+              : null;
     if (kind === "run") deprecatePatch(PATCH.failurePost);
     if (kind === "configuration") deprecatePatch(PATCH.configurationFailurePost);
     if (kind !== null) {
@@ -324,6 +362,38 @@ export class Run {
     await notify(() => activities.postError({ sessionId: this.input.agentSessionId, message: post }));
     if (note === null) await this.offerDraft();
     throw this.ended();
+  }
+
+  /**
+   * docs/specs/cost-limits.md. Ends the Run COST_CAP_REACHED. The post names the spend, the cap and
+   * the stage, and whether a patch is kept for a draft.
+   */
+  async failCostCap(reached: CostCapReached): Promise<never> {
+    const stage = this.control.status;
+    let message = `The run reached its cost cap in the ${stage} stage, so Factoree ended the Run. Factoree published nothing.`;
+    try {
+      message = await activities.describeCostCap({
+        tenantId: this.input.tenantId,
+        runId: this.id,
+        stage,
+        role: reached.role,
+        attempt: reached.attempt,
+        inSession: reached.inSession,
+      });
+    } catch (error) {
+      if (isCancellation(error)) throw error;
+    }
+    return await this.fail("COST_CAP_REACHED", message);
+  }
+
+  /** The story's last catch: the cost cap ends the Run, and its result returns. */
+  async endAtCostCap(reached: CostCapReached): Promise<AgentRunWorkflowResult> {
+    try {
+      return await this.failCostCap(reached);
+    } catch (error) {
+      if (error instanceof RunEnded) return error.result;
+      throw error;
+    }
   }
 
   private async offerDraft(): Promise<void> {
@@ -485,8 +555,19 @@ export class Run {
     // A stop before the stage must not schedule the activity: a cancel in the same activation
     // can race the schedule at the server, and WAIT_CANCELLATION_COMPLETED would wait for ever.
     if (this.stopped) return null;
+    // docs/specs/cost-limits.md. Before each agent session the run compares its spend with the cap of
+    // its product, read now. At the cap no session starts.
+    if (owner !== undefined && patched(PATCH.costLimits)) {
+      const cost = await activities.readRunCost({ tenantId: this.input.tenantId, runId: this.id });
+      if (capReached(cost.capUsd, cost.spentUsd)) throw new CostCapReached(owner.role, owner.attempt, false);
+      // DI-21.300. A stop that came during the read must not schedule the activity either.
+      if (this.stopped) return null;
+    }
     const scope = new CancellationScope({ cancellable: true });
     const running = scope.run(start);
+    // An activity that fails before the timer below fires must not reject unobserved: the workflow
+    // task would fail on an unhandled rejection. The `await running` below still throws it.
+    running.catch(() => undefined);
     // This durable timer flushes the schedule command in its own activation, before any cancel.
     await sleep(1);
     const watching = scope
@@ -497,6 +578,8 @@ export class Run {
       return await running;
     } catch (error) {
       if (owner !== undefined && patched(PATCH.agentReattach)) await this.cancelLeftProcess(owner);
+      // docs/specs/cost-limits.md. The runner's own spend limit stopped a session of the activity.
+      if (owner !== undefined && isCostCapFailure(error)) throw new CostCapReached(owner.role, owner.attempt, costCapInSession(error));
       // A cancelled agent activity is the stop path, not a fault.
       if (!isCancellation(error)) throw error;
       return null;

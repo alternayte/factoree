@@ -29,6 +29,7 @@ import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store
 import {
   autoMergeAttentionSchema,
   autonomyLevel,
+  costLimit,
   githubAccessSchema,
   productSchema,
   productSettingsFields,
@@ -68,6 +69,10 @@ const copySchema = z
 // docs/specs/pr-review-merge-and-deploy.md amends docs/specs/autonomy-levels.md: an operator can set
 // L4. `autonomyLevel` in ./schemas.ts holds L0 to L4.
 
+/** The user id, or `api-key:<id>`, that made a change, as the drain setting records it. */
+const actorOf = (request: { principal?: { userId: string; apiKeyId: string | null } | undefined }): string | null =>
+  request.principal === undefined ? null : request.principal.apiKeyId === null ? request.principal.userId : `api-key:${request.principal.apiKeyId}`;
+
 const updateSchema = z
   .object({
     name: z.string().min(1),
@@ -89,6 +94,9 @@ const updateSchema = z
     defaultAutonomy: autonomyLevel,
     // The highest level each Linear label allows. A label that is absent has no cap.
     riskCaps: z.record(z.string().min(1).transform((label) => label.trim().toLowerCase()), autonomyLevel),
+    // docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC month, in USD. Null clears it.
+    maxRunCostUsd: costLimit,
+    monthlyBudgetUsd: costLimit,
     // R-4. The egress ceiling of every sandbox of this Product. A repository can only narrow it.
     allowedDomains: z.array(z.string().min(1)).transform((domains, context) => {
       try {
@@ -397,14 +405,23 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
     if (
       body.data.defaultAutonomy !== undefined ||
       body.data.riskCaps !== undefined ||
-      body.data.allowedDomains !== undefined
+      body.data.allowedDomains !== undefined ||
+      body.data.maxRunCostUsd !== undefined ||
+      body.data.monthlyBudgetUsd !== undefined
     ) {
       const before = await dependencies.products.findById(tenant.id, request.params.id);
-      product = await dependencies.products.updatePolicy(tenant.id, request.params.id, {
-        ...(body.data.defaultAutonomy === undefined ? {} : { defaultAutonomy: body.data.defaultAutonomy }),
-        ...(body.data.riskCaps === undefined ? {} : { riskCaps: body.data.riskCaps }),
-        ...(body.data.allowedDomains === undefined ? {} : { allowedDomains: body.data.allowedDomains }),
-      });
+      product = await dependencies.products.updatePolicy(
+        tenant.id,
+        request.params.id,
+        {
+          ...(body.data.defaultAutonomy === undefined ? {} : { defaultAutonomy: body.data.defaultAutonomy }),
+          ...(body.data.riskCaps === undefined ? {} : { riskCaps: body.data.riskCaps }),
+          ...(body.data.allowedDomains === undefined ? {} : { allowedDomains: body.data.allowedDomains }),
+          ...(body.data.maxRunCostUsd === undefined ? {} : { maxRunCostUsd: body.data.maxRunCostUsd }),
+          ...(body.data.monthlyBudgetUsd === undefined ? {} : { monthlyBudgetUsd: body.data.monthlyBudgetUsd }),
+        },
+        actorOf(request),
+      );
       if (!product) return reply.code(404).send({ error: "product not found" });
       if (before !== null && before.allowedDomains.join(",") !== product.allowedDomains.join(",")) {
         await dependencies.buildAhead?.afterAllowListChange(tenant.id, product.id);

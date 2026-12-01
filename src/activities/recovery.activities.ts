@@ -21,7 +21,7 @@ export const createRecoveryActivities = (dependencies: RecoveryActivityDependenc
     tenantId: string;
     runId: string;
     message: string;
-    kind?: "run" | "configuration";
+    kind?: "run" | "configuration" | "cost";
   }): Promise<string> {
     // docs/specs/run-diagnostics.md. The person in Linear reaches the full diagnosis in one click.
     const link = dependencies.runPageUrl === undefined ? "" : `\n\nThe diagnosis of this run: ${dependencies.runPageUrl(input.runId)}`;

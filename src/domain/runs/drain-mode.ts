@@ -2,6 +2,7 @@ import type { Logger } from "~/telemetry/logger.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import type { CreateWaitingRunInput, WaitingRun, WaitingRunStore } from "./blocker-wait.js";
 import { compareReleases } from "./upgrade-check.js";
+import type { MonthlyBudget } from "./monthly-budget.js";
 
 /**
  * docs/specs/drain-mode.md. The install-wide pause before a release that open runs cannot replay.
@@ -38,6 +39,11 @@ export interface DrainModeDependencies {
   release: string;
   logger: Logger;
   now?: () => Date;
+  /**
+   * docs/specs/cost-limits.md. The sweep also starts the runs held for the monthly budget, and a run
+   * held for the update whose product spent its budget waits for the budget instead of starting.
+   */
+  budget?: Pick<MonthlyBudget, "isSpent" | "holdReleasedRun" | "release">;
 }
 
 export class DrainMode {
@@ -97,13 +103,22 @@ export class DrainMode {
     await this.post(run.tenantId, run.linearAgentSessionId, HELD_LINE);
   }
 
-  /** With drain mode off, starts every held run, oldest first. Each start is idempotent. */
+  /**
+   * With drain mode off, starts every held run, oldest first, then every run held for the monthly
+   * budget whose product's spend is under the budget. Each start is idempotent.
+   */
   async release(): Promise<number> {
     if (await this.isOn()) return 0;
     let started = 0;
+    const budget = this.dependencies.budget;
     for (const run of await this.dependencies.store.listHeld()) {
       const log = { tenant_id: run.tenantId, run_id: run.id, step: "drain" };
       try {
+        // docs/specs/cost-limits.md. One status per row: a run whose product spent its budget moves on to wait for it.
+        if (budget !== undefined && (await budget.isSpent(run.productId))) {
+          await budget.holdReleasedRun(run);
+          continue;
+        }
         const outcome = await this.dependencies.start(run.temporalWorkflowId, run.startInput);
         if (outcome === "started") started += 1;
         this.dependencies.logger.info(outcome === "started" ? "held run started after the update" : "held run already started", log);
@@ -111,6 +126,7 @@ export class DrainMode {
         this.dependencies.logger.warn("a held run did not start; the next sweep tries again", { ...log, error: String(error) });
       }
     }
+    if (budget !== undefined) started += await budget.release();
     return started;
   }
 

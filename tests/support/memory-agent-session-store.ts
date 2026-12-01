@@ -6,6 +6,7 @@ import type {
   RunningAgentSession,
   StartAgentSessionInput,
 } from "~/domain/runs/agent-session.js";
+import type { RunCost } from "~/domain/runs/cost-limits.js";
 
 /**
  * An in-memory `AgentSessionStore` for a unit test. It upserts on the idempotency key, and a
@@ -94,6 +95,16 @@ export class MemoryAgentSessionStore implements AgentSessionStore {
       processStartedAt: this.processStarts.get(row.id) ?? null,
       createdAt: row.createdAt,
     };
+  }
+
+  /** docs/specs/cost-limits.md. The cost cap a test sets. Null means no cap. */
+  capUsd: number | null = null;
+
+  runCost(tenantId: string, runId: string, excludeKeys: readonly string[] = []): Promise<RunCost> {
+    const spentUsd = this.rows
+      .filter((row) => row.tenantId === tenantId && row.runId === runId && !excludeKeys.includes(row.idempotencyKey))
+      .reduce((sum, row) => sum + (row.usage?.costUsd ?? 0), 0);
+    return Promise.resolve({ capUsd: this.capUsd, spentUsd });
   }
 
   listForRun(tenantId: string, runId: string): Promise<AgentSessionRecord[]> {

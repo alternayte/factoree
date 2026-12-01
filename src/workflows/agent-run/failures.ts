@@ -3,6 +3,7 @@ import { ApplicationFailure } from "@temporalio/workflow";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { withCauseText } from "../../domain/runs/failure-cause.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
+import { COST_CAP_REACHED_TYPE } from "../../domain/runs/cost-limits.js";
 import { SECRET_IN_PATCH_TYPE } from "../../domain/security/secret-in-patch-type.js";
 
 /**
@@ -20,6 +21,21 @@ const hasFailureType = (error: unknown, type: string): boolean => {
 export const isConfigurationFault = (error: unknown): boolean => hasFailureType(error, RUN_CONFIGURATION_ERROR_TYPE);
 /** DI-15.14. Every sandbox provider of the run is full. */
 export const isSandboxSlotUnavailable = (error: unknown): boolean => hasFailureType(error, SANDBOX_SLOT_UNAVAILABLE_TYPE);
+/** docs/specs/cost-limits.md. An agent activity whose session its runner's spend limit stopped. */
+export const isCostCapFailure = (error: unknown): boolean => hasFailureType(error, COST_CAP_REACHED_TYPE);
+/**
+ * DI-21.299. False when the activity ended at the cap before it started a session, true when the
+ * runner's spend limit stopped one. A failure with no detail reads as a stop inside a session.
+ */
+export const costCapInSession = (error: unknown): boolean => {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if (current instanceof ApplicationFailure && current.type === COST_CAP_REACHED_TYPE) {
+      const detail: unknown = current.details?.[0];
+      return !(typeof detail === "object" && detail !== null && (detail as { inSession?: unknown }).inSession === false);
+    }
+  }
+  return true;
+};
 /** docs/specs/sandbox-provider-spillover.md. The work sprite create failed at the provider of the run. */
 export const isSandboxProviderDown = (error: unknown): boolean => hasFailureType(error, SANDBOX_PROVIDER_DOWN_TYPE);
 

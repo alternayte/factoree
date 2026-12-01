@@ -20,6 +20,8 @@ import { gatewayToolNameOf, GATEWAY_SERVER_NAME, GATEWAY_TOKEN_TTL_MS, gatewayUr
 import { RETRO_PROMPT_VERSION, renderRetroPrompt } from "~/prompts/retro.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import type { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
+import { budgetSpent, formatUsd } from "~/domain/runs/cost-limits.js";
 
 export interface RetroActivityDependencies {
   retroSettings: Pick<PrismaRetroSettingsStore, "read">;
@@ -37,6 +39,8 @@ export interface RetroActivityDependencies {
   redactor: Redactor;
   logger: Logger;
   clock?: () => Date;
+  /** docs/specs/cost-limits.md. The monthly budget of a product. Absent means no budget holds a retro. */
+  budget?: Pick<MonthlyBudget, "current"> | undefined;
   /**
    * docs/specs/retro-web-research.md. The retro gateway: its store, the Factoree public URL that
    * serves it, and whether the install holds an Exa key. Absent, a session gets no gateway.
@@ -79,6 +83,31 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
       if (retro === null) throw new Error(`the retro ${input.retroId} does not exist`);
       const product = await dependencies.products.findById(input.tenantId, input.productId);
       if (product === null) throw new Error(`the product ${input.productId} of the retro does not exist`);
+      // docs/specs/cost-limits.md. A scheduled retro skips a product whose monthly budget is spent, and
+      // the retro events name the reason. A manual retro is a human's choice to spend.
+      if (retro.trigger === "schedule" && dependencies.budget !== undefined) {
+        const month = await dependencies.budget.current(input.productId);
+        if (month.budgetUsd !== null && budgetSpent(month.budgetUsd, month.spentUsd)) {
+          const reason = `The product spent ${formatUsd(month.spentUsd)} USD of its monthly budget of ${formatUsd(month.budgetUsd)} USD, so the scheduled retro skipped it.`;
+          await dependencies.retros.recordSession({
+            tenantId: input.tenantId,
+            retroId: input.retroId,
+            productId: input.productId,
+            status: "skipped",
+            runCount: 0,
+            runner: null,
+            model: null,
+            effort: null,
+            outcome: null,
+            costUsd: null,
+            durationMs: null,
+            metrics: null,
+            failureMessage: reason,
+          });
+          await dependencies.retros.addEvents(input.retroId, [event("session_skipped", input.productId, reason)]);
+          return { costUsd: 0 };
+        }
+      }
       const settings = await dependencies.retroSettings.read(input.tenantId);
       const role = resolveRetroRole(settings, product);
       const started = Date.now();

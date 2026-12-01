@@ -197,16 +197,20 @@ describe("AT-16 — a failing deterministic command blocks publication and trigg
       "selectSandboxProvider",
       "prepareSandbox",
       "setRunStatus",
+      // docs/specs/cost-limits.md. The spend check before each agent session.
+      "readRunCost",
       "proposeRefinement",
       "setRunStatus",
       "buildValidationContract",
       "setRunStatus",
+      "readRunCost",
       "implement",
       "prepareCheckSandbox",
       "setRunStatus",
       "verify",
       "setRunStatus",
       "setRunStatus",
+      "readRunCost",
       "implement",
       "prepareCheckSandbox",
       "setRunStatus",
@@ -215,7 +219,7 @@ describe("AT-16 — a failing deterministic command blocks publication and trigg
     // docs/specs/run-speed.md. The review runs beside user validation, so their order is not
     // fixed.
     expect(names.slice(secondVerify + 1, -3).sort()).toEqual(
-      ["review", "setRunStatus", "setRunStatus", "userValidate"].sort(),
+      ["readRunCost", "readRunCost", "review", "setRunStatus", "setRunStatus", "userValidate"].sort(),
     );
     // docs/specs/egress-honesty-and-issue-status.md. A run with no pull request moves its issue back.
     expect(names.slice(-3)).toEqual(["releaseCheckSandbox", "completeRun", "restoreIssueStatus"]);
@@ -262,22 +266,27 @@ describe("AT-16 — a failing deterministic command blocks publication and trigg
       "selectSandboxProvider",
       "prepareSandbox",
       "setRunStatus",
+      // docs/specs/cost-limits.md. The spend check before each agent session.
+      "readRunCost",
       "proposeRefinement",
       "setRunStatus",
       "buildValidationContract",
       "setRunStatus",
+      "readRunCost",
       "implement",
       "prepareCheckSandbox",
       "setRunStatus",
       "verify",
       "setRunStatus",
       "setRunStatus",
+      "readRunCost",
       "implement",
       "prepareCheckSandbox",
       "setRunStatus",
       "verify",
       "setRunStatus",
       "setRunStatus",
+      "readRunCost",
       "implement",
       "prepareCheckSandbox",
       "setRunStatus",

@@ -2212,6 +2212,30 @@
                   "modelKeyValue": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "maxRunCostUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyBudgetUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2573,6 +2597,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -2616,6 +2652,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -3365,6 +3403,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -3408,6 +3458,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -3833,6 +3885,18 @@
                           "null"
                         ]
                       },
+                      "maxRunCostUsd": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "monthlyBudgetUsd": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
                       "createdAt": {
                         "type": "string"
                       },
@@ -3876,6 +3940,8 @@
                       "retroRetentionDays",
                       "webResearch",
                       "evidenceRetentionDays",
+                      "maxRunCostUsd",
+                      "monthlyBudgetUsd",
                       "createdAt",
                       "updatedAt"
                     ]
@@ -4324,6 +4390,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -4367,6 +4445,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -4800,6 +4880,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -4843,6 +4935,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -4992,6 +5086,30 @@
                         "L4"
                       ]
                     }
+                  },
+                  "maxRunCostUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monthlyBudgetUsd": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "allowedDomains": {
                     "type": "array",
@@ -5673,6 +5791,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -5716,6 +5846,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -6261,6 +6393,18 @@
                         "null"
                       ]
                     },
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -6304,6 +6448,8 @@
                     "retroRetentionDays",
                     "webResearch",
                     "evidenceRetentionDays",
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -10103,6 +10249,67 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "cost_cap_reached"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "spentUsd": {
+                                              "type": "number"
+                                            },
+                                            "capUsd": {
+                                              "type": "number"
+                                            },
+                                            "inSession": {
+                                              "type": "boolean"
+                                            }
+                                          },
+                                          "required": [
+                                            "spentUsd",
+                                            "capUsd",
+                                            "inSession"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "secret_in_patch"
                                           ]
                                         },
@@ -12039,6 +12246,67 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "cost_cap_reached"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "spentUsd": {
+                                    "type": "number"
+                                  },
+                                  "capUsd": {
+                                    "type": "number"
+                                  },
+                                  "inSession": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "spentUsd",
+                                  "capUsd",
+                                  "inSession"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "secret_in_patch"
                                 ]
                               },
@@ -12565,7 +12833,8 @@
                           "failed",
                           "unreachable",
                           "worker_stopped",
-                          "running"
+                          "running",
+                          "cost_cap"
                         ]
                       },
                       "durationMs": {
@@ -12589,6 +12858,341 @@
                       "outcome",
                       "durationMs",
                       "createdAt"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/cost": {
+      "get": {
+        "operationId": "getProductCost",
+        "tags": [
+          "products"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "maxRunCostUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthlyBudgetUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "monthStart": {
+                      "type": "string"
+                    },
+                    "monthEnd": {
+                      "type": "string"
+                    },
+                    "monthLastDay": {
+                      "type": "string"
+                    },
+                    "spentUsd": {
+                      "type": "number"
+                    },
+                    "parts": {
+                      "type": "object",
+                      "properties": {
+                        "runs": {
+                          "type": "number"
+                        },
+                        "setups": {
+                          "type": "number"
+                        },
+                        "retros": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "runs",
+                        "setups",
+                        "retros"
+                      ]
+                    },
+                    "warning": {
+                      "type": "boolean"
+                    },
+                    "spent": {
+                      "type": "boolean"
+                    },
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "role": {
+                            "type": "string",
+                            "enum": [
+                              "refiner",
+                              "implementer",
+                              "validator",
+                              "reviewer",
+                              "setup"
+                            ]
+                          },
+                          "runner": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "enforcement": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "in_session",
+                                  "between_sessions"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "costUnknown": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "role",
+                          "runner",
+                          "model",
+                          "enforcement",
+                          "costUnknown"
+                        ]
+                      }
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "oldValue": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "newValue": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "changedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "changedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "oldValue",
+                          "newValue",
+                          "changedBy",
+                          "changedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "maxRunCostUsd",
+                    "monthlyBudgetUsd",
+                    "monthStart",
+                    "monthEnd",
+                    "monthLastDay",
+                    "spentUsd",
+                    "parts",
+                    "warning",
+                    "spent",
+                    "roles",
+                    "history"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/budget-warnings": {
+      "get": {
+        "operationId": "listBudgetWarnings",
+        "tags": [
+          "products"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "productId": {
+                        "type": "string"
+                      },
+                      "productName": {
+                        "type": "string"
+                      },
+                      "spentUsd": {
+                        "type": "number"
+                      },
+                      "monthlyBudgetUsd": {
+                        "type": "number"
+                      },
+                      "spent": {
+                        "type": "boolean"
+                      },
+                      "monthLastDay": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "productId",
+                      "productName",
+                      "spentUsd",
+                      "monthlyBudgetUsd",
+                      "spent",
+                      "monthLastDay"
                     ]
                   }
                 }
@@ -14364,6 +14968,67 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "cost_cap_reached"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "spentUsd": {
+                                    "type": "number"
+                                  },
+                                  "capUsd": {
+                                    "type": "number"
+                                  },
+                                  "inSession": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "spentUsd",
+                                  "capUsd",
+                                  "inSession"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "secret_in_patch"
                                 ]
                               },
@@ -15788,6 +16453,67 @@
                                             "required": [
                                               "repair",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "cost_cap_reached"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "spentUsd": {
+                                                "type": "number"
+                                              },
+                                              "capUsd": {
+                                                "type": "number"
+                                              },
+                                              "inSession": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "spentUsd",
+                                              "capUsd",
+                                              "inSession"
                                             ]
                                           },
                                           "createdAt": {

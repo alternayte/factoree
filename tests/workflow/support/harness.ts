@@ -220,6 +220,15 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const implementProviderUnreachable = new Map<string, (call: ImplementActivityInput) => { summary: string } | null>();
   const implementHangs = new Map<string, (call: ImplementActivityInput) => { silenceLimitMs: number } | null>();
   /**
+   * docs/specs/cost-limits.md. The cap and the spend `readRunCost` answers per run, by the role the
+   * check comes before (null cap by default), and the runs whose Implementer call its runner's spend
+   * limit stops.
+   */
+  const runCosts = new Map<string, (calls: number) => { capUsd: number | null; spentUsd: number }>();
+  const readRunCostCalls: string[] = [];
+  const describeCostCapCalls: Array<{ runId: string; stage: string; role: string; inSession: boolean }> = [];
+  const implementCostCaps = new Set<string>();
+  /**
    * docs/specs/provider-unreachable.md. Per-run hooks that make the Refiner, the User Validator, the
    * Reviewer and the PR finding triage report an unreachable provider or a hang, per call. The
    * function reads the recorded input (`afterHang`, `unreachableRetry`, `attempt`) of that call. An
@@ -769,9 +778,21 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       destroyed.push(activityInput.spriteId);
     },
     reapExpiredSandboxes: async () => 0,
+    readRunCost: async (activityInput: { runId: string }) => {
+      readRunCostCalls.push(activityInput.runId);
+      const calls = readRunCostCalls.filter((runId) => runId === activityInput.runId).length;
+      return runCosts.get(activityInput.runId)?.(calls) ?? { capUsd: null, spentUsd: 0 };
+    },
+    describeCostCap: async (activityInput: { runId: string; stage: string; role: string; inSession: boolean }) => {
+      describeCostCapCalls.push(activityInput);
+      return `The run spent its cost cap in the ${activityInput.stage} stage, before or in the ${activityInput.role} session.`;
+    },
     implement: async (activityInput: ImplementActivityInput) => {
       activityOrder.push("implement");
       implementCalls.push(activityInput);
+      if (implementCostCaps.has(activityInput.runId)) {
+        throw ApplicationFailure.nonRetryable("The implementer session reached what was left of the run's cost cap.", "CostCapReached");
+      }
       const held = heldImplementations.get(activityInput.runId);
       if (held !== undefined) {
         // The real activity cancels the live agent session when Temporal cancels the activity.
@@ -1296,6 +1317,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     heldStatuses,
     failingImplementations,
     implementHangs,
+    runCosts,
+    readRunCostCalls,
+    describeCostCapCalls,
+    implementCostCaps,
     implementProviderUnreachable,
     refinerProviderUnreachable,
     refinerHangs,

@@ -111,7 +111,7 @@ const refusalNotifier: RefusalNotifier = {
 
 // docs/specs/blocked-by-wait.md, DI-21.89. The API holds a blocked delegation, stops or answers a
 // waiting run, and sweeps the tenant at once when a Factoree pull request merges.
-const { blockerWait, drainMode } = createRunWaits({
+const { blockerWait, drainMode, monthlyBudget } = createRunWaits({
   prisma,
   linearToken: (workspaceId) => linearTokens.tokenFor(workspaceId),
   client,
@@ -138,6 +138,8 @@ const delegation = new DelegationService({
   drafts: new PrismaRunDraftStore(prisma),
   blockerWait,
   drainMode,
+  // docs/specs/cost-limits.md. While a product spent its monthly budget, a new run waits as a row.
+  monthlyBudget,
   // docs/specs/pr-review-merge-and-deploy.md, slice 5. A reply after a failed deploy starts a follow-up run.
   deployFailures: new PrismaPullRequestStore(prisma),
   // docs/specs/pr-feedback-loop.md, DI-21.211. A reply while a pull request of the session is open goes to its PR workflow.

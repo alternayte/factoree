@@ -47,7 +47,24 @@ export type ProductForm = {
   retroRetentionDays: string;
   /** docs/specs/s3-object-store.md. The days the object store keeps video and traces. Empty keeps them. */
   evidenceRetentionDays: string;
+  /** docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC month in USD. Empty sets none. */
+  maxRunCostUsd: string;
+  monthlyBudgetUsd: string;
 };
+
+/** docs/specs/cost-limits.md. The largest cost limit the API takes. */
+export const COST_LIMIT_MAX = 1_000_000;
+
+/** An empty cost limit is none. A value is a positive amount in USD with at most two decimals. */
+export function costLimitOf(raw: string, label: string, problems: string[]): number | null {
+  const text = raw.trim();
+  if (!text) return null;
+  const amount = Number(text);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > COST_LIMIT_MAX || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) {
+    problems.push(`${label} must be empty or an amount in USD above 0 with at most two decimals.`);
+  }
+  return amount;
+}
 
 /** docs/specs/retro-agent.md. The limits of the product goal and of the retro data retention. */
 export const PRODUCT_GOAL_MAX_BYTES = 16 * 1024;
@@ -105,6 +122,8 @@ export function formOf(p: Product): ProductForm {
     webResearch: p.webResearch,
     retroRetentionDays: String(p.retroRetentionDays),
     evidenceRetentionDays: p.evidenceRetentionDays === null ? "" : String(p.evidenceRetentionDays),
+    maxRunCostUsd: p.maxRunCostUsd === null ? "" : String(p.maxRunCostUsd),
+    monthlyBudgetUsd: p.monthlyBudgetUsd === null ? "" : String(p.monthlyBudgetUsd),
   };
 }
 
@@ -184,6 +203,8 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
     problems.push(
       `Evidence retention must be empty or a whole number of days from ${EVIDENCE_RETENTION.min} to ${EVIDENCE_RETENTION.max}.`,
     );
+  const maxRunCostUsd = costLimitOf(form.maxRunCostUsd, "The cost cap per run", problems);
+  const monthlyBudgetUsd = costLimitOf(form.monthlyBudgetUsd, "The monthly budget", problems);
   if (problems.length > 0) return { problems };
   const effort = (role: Role) => form.effort[role].trim() || null;
   return {
@@ -220,6 +241,8 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
       webResearch: form.webResearch,
       retroRetentionDays: retention,
       evidenceRetentionDays: evidenceRetention,
+      maxRunCostUsd,
+      monthlyBudgetUsd,
     },
   };
 }

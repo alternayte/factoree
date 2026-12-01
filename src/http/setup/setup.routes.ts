@@ -23,6 +23,7 @@ import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { errorSchema, schemaOf, SETUP_SECURITY, useSchemasAsDocumentation } from "../openapi.js";
 import {
   autonomyLevel,
+  costLimit,
   installSettingsUpdateSchema,
   linearInstallCallbackUrl,
   linearSignInCallbackUrl,
@@ -152,6 +153,12 @@ const productBodySchema = z
     /** The environment variable the coding agent reads, for example DEEPSEEK_API_KEY. */
     modelKeyName: z.string().regex(/^[A-Z][A-Z0-9_]*$/).optional(),
     modelKeyValue: z.string().min(1).optional(),
+    /**
+     * docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC month, in USD. The
+     * setup page proposes both for the first product; null or absent sets none.
+     */
+    maxRunCostUsd: costLimit.optional(),
+    monthlyBudgetUsd: costLimit.optional(),
   })
   .strict()
   .refine((value) => (value.modelKeyName === undefined) === (value.modelKeyValue === undefined), {
@@ -674,7 +681,16 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
           defaultRunner: body.data.runner,
           model: body.data.model,
         });
-        await dependencies.products.updatePolicy(tenant.id, product.id, { defaultAutonomy: body.data.defaultAutonomy });
+        await dependencies.products.updatePolicy(
+          tenant.id,
+          product.id,
+          {
+            defaultAutonomy: body.data.defaultAutonomy,
+            ...(body.data.maxRunCostUsd === undefined ? {} : { maxRunCostUsd: body.data.maxRunCostUsd }),
+            ...(body.data.monthlyBudgetUsd === undefined ? {} : { monthlyBudgetUsd: body.data.monthlyBudgetUsd }),
+          },
+          "setup",
+        );
         const activated = await dependencies.products.activate(tenant.id, product.id, body.data.defaultAutonomy);
         return reply.code(201).send(activated ?? product);
       },

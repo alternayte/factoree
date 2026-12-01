@@ -92,6 +92,11 @@ export const runEventDetailSchemas = {
   review_report_trimmed: z.object({ originalLength: z.number(), keptLength: z.number() }),
   repair_started: z.object({ repair: z.number(), reason: z.string() }),
   /**
+   * docs/specs/cost-limits.md. The run spent its cost cap: before a session, or inside one when the
+   * runner's own spend limit stopped it (`inSession`).
+   */
+  cost_cap_reached: z.object({ spentUsd: z.number(), capUsd: z.number(), inSession: z.boolean() }),
+  /**
    * docs/specs/secret-in-patch.md. The patch adds a secret. `where` is the scan that found it: after
    * the capture of an attempt, at publication, or before the setup pull request. Each hit names the
    * file, the line (null for a binary file) and the secret name or credential format, never the value.
@@ -124,6 +129,7 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "sandbox_disk_full",
   "plan_rejected",
   "proposal_rejected",
+  "cost_cap_reached",
   "secret_in_patch",
 ];
 

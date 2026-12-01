@@ -5,7 +5,7 @@ import { formatDate } from "@/lib/utils";
 export type RunEventItem = ListRunEventsResponse["items"][number];
 export type DiagnosisView = NonNullable<GetRunResponse["diagnosis"]>;
 
-const FAULT_KINDS = new Set(["session_failed", "session_hung", "provider_unreachable", "command_failed", "sandbox_out_of_memory", "sandbox_disk_full", "plan_rejected", "proposal_rejected", "secret_in_patch"]);
+const FAULT_KINDS = new Set(["session_failed", "session_hung", "provider_unreachable", "command_failed", "sandbox_out_of_memory", "sandbox_disk_full", "plan_rejected", "proposal_rejected", "cost_cap_reached", "secret_in_patch"]);
 
 const kindLabel: Record<RunEventItem["kind"], string> = {
   session_failed: "session failed",
@@ -22,6 +22,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   agent_reattached: "reattached",
   review_report_trimmed: "description trimmed",
   repair_started: "repair",
+  cost_cap_reached: "cost cap",
   secret_in_patch: "secret in patch",
   run_ended: "ended",
 };

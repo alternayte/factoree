@@ -114,6 +114,32 @@ describe("ClaudeCodeRunner", () => {
     await resumed;
   });
 
+  // docs/specs/cost-limits.md. The result event Claude Code 2.1 writes when --max-budget-usd runs out.
+  it("passes what is left of the cost cap at a start and at a resume, and reads the spend limit stop as cost_cap", async () => {
+    const sandbox = new FakeSandbox();
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+    const runner = new ClaudeCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    const started = runner.run({ ...runInput(sandbox, ref, "goal"), maxBudgetUsd: 0.1 });
+    await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
+    expect(sandbox.commands.at(-1)?.args.slice(-2)).toEqual(["--max-budget-usd", "0.10"]);
+    sandbox.finishProcess("process-2", {
+      exitCode: 1,
+      stdout:
+        '{"type":"result","subtype":"error_max_budget_usd","is_error":true,"session_id":"ses-1","total_cost_usd":0.1031,"num_turns":3,"errors":["Reached maximum budget ($0.1)"]}',
+    });
+    const first = await started;
+    expect(first.outcome).toBe("cost_cap");
+    expect(first.completed).toBe(false);
+    expect(first.usage?.costUsd).toBe(0.1031);
+    expect(first.summary).toBe("Reached maximum budget ($0.1)");
+
+    const resumed = runner.resume({ ...runInput(sandbox, ref, "goal"), cliSessionId: "ses-1", prompt: "continue", maxBudgetUsd: 0.004 });
+    await waitUntil(() => sandbox.commands.length === 2);
+    expect(sandbox.commands.at(-1)?.args.slice(-2)).toEqual(["--max-budget-usd", "0.01"]);
+    sandbox.finishProcess("process-3", { exitCode: 0, stdout: '{"type":"result","result":"ok"}' });
+    expect((await resumed).outcome).toBe("finished");
+  });
+
   it("reports a non-zero exit as an incomplete run", async () => {
     const sandbox = new FakeSandbox();
     const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });

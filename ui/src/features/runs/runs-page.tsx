@@ -9,6 +9,7 @@ import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { pickWorkspace } from "@/lib/workspace";
 import { WorkspacePicker } from "@/features/products/workspace-picker";
+import { BudgetWarnings } from "@/features/products/cost-limits";
 import {
   formatCost,
   formatDuration,
@@ -79,6 +80,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
         title="Runs"
         description="Every run of the workspace, newest first: what it worked on, how it ended, how long it took and what it cost."
       />
+      <BudgetWarnings linearWorkspaceId={linearWorkspaceId} />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <WorkspacePicker memberships={memberships} current={workspace} />
         <Select

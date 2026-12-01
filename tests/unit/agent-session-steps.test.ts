@@ -196,6 +196,108 @@ describe("the agent step layer across worker restarts", () => {
   });
 });
 
+describe("the cost cap in the step layer (docs/specs/cost-limits.md)", () => {
+  const usageOf = (costUsd: number) => ({
+    inputTokens: 1,
+    outputTokens: 1,
+    reasoningTokens: null,
+    cacheReadTokens: null,
+    cacheWriteTokens: null,
+    costUsd,
+    turns: 1,
+    longestTurnMs: null,
+  });
+
+  it("gives each process the cap minus the recorded spend and the cost of the earlier steps of the activity", async () => {
+    const { dependencies, sessions } = world();
+    sessions.capUsd = 1;
+    await sessions.record({ ...resultOf("p-0", "s-0"), tenantId: "tenant-1", runId: "run-1", role: "refiner", attempt: 1, runner: "claude", cliSessionId: null, model: null, effort: null, usage: usageOf(0.4), outcome: "finished", idempotencyKey: "refiner" });
+    const limits: Array<number | undefined> = [];
+    await new MockActivityEnvironment().run(() =>
+      runAgentActivity(dependencies, subject, async (steps) => {
+        await steps.step("pass", { key: "key-1", continues: null }, (control) => {
+          limits.push(control.maxBudgetUsd);
+          return Promise.resolve(resultOf("p-1", "s-1", { usage: usageOf(0.25) }));
+        });
+        await steps.step("reminder", { key: "key-1", continues: "s-1" }, (control) => {
+          limits.push(control.maxBudgetUsd);
+          return Promise.resolve(resultOf("p-2", "s-1"));
+        });
+      }),
+    );
+    expect(limits.map((limit) => (limit === undefined ? undefined : Math.round(limit * 100) / 100))).toEqual([0.6, 0.35]);
+  });
+
+  it("writes the cost_cap row with every invocation of its key, starts no later step, and fails the activity as CostCapReached", async () => {
+    const { dependencies, sessions } = world();
+    sessions.capUsd = 1;
+    let later = false;
+    const failure = await new MockActivityEnvironment()
+      .run(() =>
+        runAgentActivity(dependencies, subject, async (steps) => {
+          await steps.step("pass", { key: "key-1", continues: null }, () => Promise.resolve(resultOf("p-1", "s-1", { usage: usageOf(0.5) })));
+          await steps
+            .step("reminder", { key: "key-1", continues: "s-1" }, () =>
+              Promise.resolve(resultOf("p-2", "s-1", { completed: false, exitCode: 1, outcome: "cost_cap", usage: usageOf(0.52) })),
+            )
+            .catch(() => undefined);
+          await steps.step("correction", { key: "key-2", continues: null }, () => {
+            later = true;
+            return Promise.resolve(resultOf("p-3", "s-3"));
+          });
+        }),
+      )
+      .catch((error: unknown) => error);
+    expect((failure as { type?: string }).type).toBe("CostCapReached");
+    expect(later).toBe(false);
+    expect(sessions.rows.map((row) => [row.idempotencyKey, row.outcome, row.usage?.costUsd])).toEqual([["key-1", "cost_cap", 1.02]]);
+  });
+
+  // DI-21.299. A refiner whose correction session hits the cap: the pass row is written too.
+  it("writes the rows of the earlier sessions of the activity when a later session hits the cap", async () => {
+    const { dependencies, sessions } = world();
+    sessions.capUsd = 1;
+    const failure = await new MockActivityEnvironment()
+      .run(() =>
+        runAgentActivity(dependencies, subject, async (steps) => {
+          await steps.step("pass", { key: "pass", continues: null }, () => Promise.resolve(resultOf("p-1", "s-1", { usage: usageOf(0.6) })));
+          await steps.step("fresh-correction", { key: "correction", continues: null }, () =>
+            Promise.resolve(resultOf("p-2", "s-2", { completed: false, exitCode: 1, outcome: "cost_cap", usage: usageOf(0.41) })),
+          );
+        }),
+      )
+      .catch((error: unknown) => error);
+    expect((failure as { type?: string }).type).toBe("CostCapReached");
+    expect(sessions.rows.map((row) => [row.idempotencyKey, row.outcome, row.usage?.costUsd])).toEqual([
+      ["pass", "finished", 0.6],
+      ["correction", "cost_cap", 0.41],
+    ]);
+  });
+
+  it("starts no process with less than a cent left, and fails the activity as a cap reached before a session", async () => {
+    const { dependencies, sessions } = world();
+    sessions.capUsd = 1;
+    let launched = 0;
+    const failure = await new MockActivityEnvironment()
+      .run(() =>
+        runAgentActivity(dependencies, subject, async (steps) => {
+          await steps.step("pass", { key: "pass", continues: null }, () => {
+            launched += 1;
+            return Promise.resolve(resultOf("p-1", "s-1", { usage: usageOf(0.995) }));
+          });
+          await steps.step("reminder", { key: "pass", continues: "s-1" }, () => {
+            launched += 1;
+            return Promise.resolve(resultOf("p-2", "s-1"));
+          });
+        }),
+      )
+      .catch((error: unknown) => error);
+    expect(launched).toBe(1);
+    expect(failure).toMatchObject({ type: "CostCapReached", details: [{ inSession: false }] });
+    expect(sessions.rows.map((row) => [row.idempotencyKey, row.outcome, row.usage?.costUsd])).toEqual([["pass", "finished", 0.995]]);
+  });
+});
+
 describe("the hash of a selector re-check", () => {
   const request = (assertionId: string, selector: string, error: string): SelectorRecheckRequest => ({
     assertionId,

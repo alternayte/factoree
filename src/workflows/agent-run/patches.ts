@@ -71,6 +71,11 @@ export const PATCH = {
    */
   agentReattach: "agent-reattach",
   /**
+   * docs/specs/cost-limits.md. A `patched` gate: before each agent session the run reads its spend
+   * and the cap of its product with `readRunCost`, and ends COST_CAP_REACHED at the cap.
+   */
+  costLimits: "cost-limits",
+  /**
    * docs/specs/secret-in-patch.md. A `patched` gate: a captured patch that holds a secret is a repair
    * of the implementer, and a hit after the last repair ends the run SECRET_IN_PATCH.
    */

@@ -544,7 +544,7 @@ const httpValidationFetch: HttpValidationFetch = async (url, init) => {
 
 // docs/specs/blocked-by-wait.md. The sweep below and the merge of a pull request both release waiting runs.
 const blockerClient = await createTemporalClient(env);
-const { blockerWait, drainMode } = createRunWaits({
+const { blockerWait, drainMode, monthlyBudget } = createRunWaits({
   prisma,
   linearToken: (workspaceId) => linearTokens.tokenFor(workspaceId),
   client: blockerClient,
@@ -614,6 +614,7 @@ const worker = await Worker.create({
     },
     onSandboxFault,
     drainModeOn: () => drainMode.isOn(),
+    budgetHeldLine: (productId) => monthlyBudget.heldLineOf(productId),
     hostCredentials: { access: hostCredentials.access, hosts: hostCredentials.hosts, key: hostCredentials.key, bindings: credentialBindings, coverage: hostCredentials.coverage },
     runs,
     runSlots: new PrismaRunSlots(prisma),
@@ -646,6 +647,8 @@ const worker = await Worker.create({
       mcpTools: (endpoint, token) => new McpJsonRpcClient({ endpoint, token, fetch }),
       redactor,
       logger,
+      // docs/specs/cost-limits.md. A scheduled retro skips a product that spent its monthly budget.
+      budget: monthlyBudget,
       // docs/specs/retro-web-research.md. The API serves the gateway at the public URL.
       gateway: {
         store: new PrismaRetroGatewayStore(prisma),
