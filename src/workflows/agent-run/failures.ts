@@ -22,6 +22,19 @@ export const isConfigurationFault = (error: unknown): boolean => hasFailureType(
 export const isSandboxSlotUnavailable = (error: unknown): boolean => hasFailureType(error, SANDBOX_SLOT_UNAVAILABLE_TYPE);
 /** docs/specs/cost-limits.md. An agent activity whose session its runner's spend limit stopped. */
 export const isCostCapFailure = (error: unknown): boolean => hasFailureType(error, COST_CAP_REACHED_TYPE);
+/**
+ * DI-21.310. False when the activity ended at the cap before it started a session, true when the
+ * runner's spend limit stopped one. A failure with no detail reads as a stop inside a session.
+ */
+export const costCapInSession = (error: unknown): boolean => {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if (current instanceof ApplicationFailure && current.type === COST_CAP_REACHED_TYPE) {
+      const detail: unknown = current.details?.[0];
+      return !(typeof detail === "object" && detail !== null && (detail as { inSession?: unknown }).inSession === false);
+    }
+  }
+  return true;
+};
 /** docs/specs/sandbox-provider-spillover.md. The work sprite create failed at the provider of the run. */
 export const isSandboxProviderDown = (error: unknown): boolean => hasFailureType(error, SANDBOX_PROVIDER_DOWN_TYPE);
 

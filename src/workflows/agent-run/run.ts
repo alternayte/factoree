@@ -27,6 +27,7 @@ import { capReached } from "../../domain/runs/cost-limits.js";
 import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
 import {
   isConfigurationFault,
+  costCapInSession,
   isCostCapFailure,
   isSandboxFault,
   isSandboxSlotUnavailable,
@@ -559,6 +560,8 @@ export class Run {
     if (owner !== undefined && patched(PATCH.costLimits)) {
       const cost = await activities.readRunCost({ tenantId: this.input.tenantId, runId: this.id });
       if (capReached(cost.capUsd, cost.spentUsd)) throw new CostCapReached(owner.role, owner.attempt, false);
+      // DI-21.311. A stop that came during the read must not schedule the activity either.
+      if (this.stopped) return null;
     }
     const scope = new CancellationScope({ cancellable: true });
     const running = scope.run(start);
@@ -576,7 +579,7 @@ export class Run {
     } catch (error) {
       if (owner !== undefined && patched(PATCH.agentReattach)) await this.cancelLeftProcess(owner);
       // docs/specs/cost-limits.md. The runner's own spend limit stopped a session of the activity.
-      if (owner !== undefined && isCostCapFailure(error)) throw new CostCapReached(owner.role, owner.attempt, true);
+      if (owner !== undefined && isCostCapFailure(error)) throw new CostCapReached(owner.role, owner.attempt, costCapInSession(error));
       // A cancelled agent activity is the stop path, not a fault.
       if (!isCancellation(error)) throw error;
       return null;

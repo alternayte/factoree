@@ -592,7 +592,11 @@ export function Sessions({ run }: { run: Run }) {
               {showReasoning ? <td className="t-value text-right">{formatTokens(session.reasoningTokens)}</td> : null}
               <td className="t-value text-right">
                 {/* docs/specs/cost-limits.md. A session with no recorded cost counts as 0 in the cap and the budget. */}
-                {session.costUsd === null ? <span className="text-mute">cost unknown</span> : formatCost(session.costUsd)}
+                {session.costUsd === null && session.outcome !== "running" ? (
+                  <span className="text-mute">cost unknown</span>
+                ) : (
+                  formatCost(session.costUsd)
+                )}
               </td>
             </tr>
           ))}
