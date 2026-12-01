@@ -3,7 +3,7 @@ import { imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@13";
+export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@14";
 
 export interface UserValidatorPromptFields {
   goal: string;
@@ -36,6 +36,11 @@ export interface UserValidatorPromptFields {
   setServer?: string | null;
   /** GitHub issue 93, DI-21.192. The proven verify commands of a run with one target. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /**
+   * docs/specs/proof-without-a-page.md. One line per probe of the repository: its name and its
+   * description. Absent or empty when the repository names none.
+   */
+  probes?: string[];
 }
 
 /** docs/specs/change-sets.md. What the validator learns of one target of a change set. */
@@ -171,6 +176,16 @@ export const renderUserValidatorPrompt = (fields: UserValidatorPromptFields): st
       ].join("\n"),
     ),
     section(
+      "Probes",
+      (fields.probes ?? []).length === 0
+        ? "The repository names no probe, so the plan holds no probe entry."
+        : [
+            "Each probe reads the state of a service of this sandbox. A probe entry names one and gives its input. Read its description for what the input is.",
+            ...(fields.probes ?? []).map((line) => `- ${line}`),
+            "Use a probe entry, not a command, to observe a service state: a row, a key or a message. Do not guess how to read a service yourself.",
+          ].join("\n"),
+    ),
+    section(
       "Validation Plan",
       `Write your plan as one JSON document to ${fields.planPath}.\n\n${fields.planSchema}`,
     ),
@@ -287,4 +302,70 @@ export const renderSelectorRecheckPrompt = (fields: SelectorRecheckPromptFields)
     `Write one JSON document to ${fields.answerPath}: { "entries": [ ...one corrected entry per failed entry... ] }. ` +
       "Write the file and nothing else. Do not write the Validation Plan again: Factoree already ran it. " +
       "Factoree runs each corrected entry once, and asks for a re-check only once.",
+  ].join("\n");
+
+/** SDD section 56. Change this value whenever the Not proven template below changes. docs/specs/proof-without-a-page.md. */
+export const USER_VALIDATOR_NOT_PROVEN_VERSION = "user-validator-not-proven@1";
+
+export interface NotProvenPromptFields {
+  /** One block per Not proven entry. */
+  entries: Array<{
+    assertionId: string;
+    /** The frozen statement of the assertion. */
+    statement: string;
+    /** The frozen method, and the plan kinds it allows. */
+    method: string;
+    /** The entry as the stored plan holds it, as JSON. */
+    entry: string;
+    /** The result of the entry on the change. */
+    onChange: string;
+    /** The result of the entry on base, and what the refiner predicted there. */
+    onBase: string;
+  }>;
+  /** The stored plan, as JSON, which the answer copies with the rewritten entries. */
+  plan: string;
+  /** The file the whole plan goes to. */
+  planPath: string;
+}
+
+/**
+ * docs/specs/proof-without-a-page.md. The one Not proven round of a run. The base run ran the
+ * stored plan at the base SHA with no change but the test paths, and these checks gave the result
+ * the refiner did not predict: they do not depend on the change as frozen. The validator may make
+ * them sharper. It holds no Implementer output, so the fresh context of SDD section 36 holds.
+ */
+export const renderNotProvenPrompt = (fields: NotProvenPromptFields): string =>
+  [
+    "# Not proven round",
+    "",
+    "Factoree ran your passing Validation Plan once more in a base sprite: the base commit, with no " +
+      "change except the test files the contract names. For each check below, the result on base " +
+      "differs from what the refiner predicted before any code existed. A check that passes on base " +
+      "while it should fail there does not prove that the change made it pass.",
+    "",
+    ...fields.entries.flatMap((entry) => [
+      `## ${entry.assertionId}`,
+      "",
+      `Statement: ${entry.statement}`,
+      `Method: ${entry.method}`,
+      `Entry: ${entry.entry}`,
+      `On the change: ${entry.onChange}`,
+      `On base: ${entry.onBase}`,
+      "",
+    ]),
+    "Read the code of the change and the statement. For each entry above, write a sharper check that " +
+      "the change makes pass and the base does not, as the prediction says: an http entry that reads the " +
+      "exact status or body the statement names, a command entry with expectOutputContains, or a probe " +
+      "entry that observes the state the statement names. A check may assert only what its statement states.",
+    "",
+    "Keep each assertionId. You may change any other field of these entries, to a kind the frozen method " +
+      "allows. Keep every other entry of the plan exactly as it is: Factoree compares your plan with the " +
+      "stored one and rejects the round when another entry changed. When no sharper check exists, keep " +
+      "the entry as it is.",
+    "",
+    `The stored plan: ${fields.plan}`,
+    "",
+    `Write the whole plan, with the rewritten entries, as one JSON document to ${fields.planPath}. ` +
+      "Write the file and nothing else. Factoree runs each rewritten entry on the change and on base, " +
+      "and asks for this round only once per run.",
   ].join("\n");

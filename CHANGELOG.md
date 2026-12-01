@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Proof without a page (#139). After the last attempt passes, Factoree runs the same checks once more in a base sprite: the base commit with the new test files and no other change, with its services, seed, preview and accounts. The refiner predicts before any code exists whether each check fails or passes there, and the proof pack labels each check `Proven`, `Holds`, `Not proven` or `Base did not run`, with both sides, such as "500 on base, 200 on the change". A Not proven check gets one more validator round, comes first under "Needs your attention", and keeps the pull request a draft; an L4 run does not merge it. The product setting "Base run" turns it off.
+- A command check can match its output with `expectOutputContains`, poll, and run up to 4 setup commands. A command that prints an error and exits 0 no longer passes.
+- `probes` in `.factoree/config.yaml` name read-only commands that read a service's state. A `probe` plan entry triggers, waits and observes on one mechanism. The setup run writes and proves a probe for each database, cache or broker in the compose file.
+- `verify.coverage` runs once after publication, in the check sprite of the last passed attempt, and shows "Coverage of added lines: N of M" in the proof pack. Factoree reads lcov, Cobertura, Go coverprofile and JaCoCo. The setup run proposes and proves the command, and writes a `build` command that compiles the tests.
+
 ## [0.29.0] - 2026-12-01
 
 ### Added

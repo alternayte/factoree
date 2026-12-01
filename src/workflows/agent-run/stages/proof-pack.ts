@@ -103,6 +103,9 @@ export const publishProofPack = async (
                   };
             }),
           }),
+      // docs/specs/proof-without-a-page.md. Why the run has no base run, and the coverage of the added lines.
+      ...(verified.baseRunNote === undefined ? {} : { baseRunNote: verified.baseRunNote }),
+      ...(verified.coverage === undefined ? {} : { coverage: verified.coverage }),
       autonomyLevel: facts.refined.autonomyLevel,
       autonomyReasons: facts.refined.autonomyReasons,
       checkDefiningFiles: checked.checkDefiningFiles,

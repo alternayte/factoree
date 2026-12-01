@@ -23,6 +23,8 @@ export type ProductForm = {
   silenceMinutes: string;
   /** Issue #39. The most criteria a refiner proposal may hold. */
   refinerCriteriaLimit: string;
+  /** docs/specs/proof-without-a-page.md. False turns the base run off. */
+  baseRun: boolean;
   /** Issue #43. The repair budget of a run whose repository sets none. */
   repairMaxAttempts: string;
   sandboxRetentionHours: string;
@@ -106,6 +108,7 @@ export function formOf(p: Product): ProductForm {
     maxRunMinutes: String(p.maxRunMinutes),
     silenceMinutes: String(p.silenceMinutes),
     refinerCriteriaLimit: String(p.refinerCriteriaLimit),
+    baseRun: p.baseRun,
     repairMaxAttempts: String(p.repairMaxAttempts),
     sandboxRetentionHours: String(p.sandboxRetentionHours),
     maxConcurrentRuns: String(p.maxConcurrentRuns),
@@ -221,6 +224,7 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
       maxRunMinutes,
       silenceMinutes,
       refinerCriteriaLimit,
+      baseRun: form.baseRun,
       repairMaxAttempts,
       sandboxRetentionHours,
       maxConcurrentRuns,

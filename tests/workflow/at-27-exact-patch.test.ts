@@ -107,8 +107,10 @@ describe("AT-27 — Factoree publishes the exact verified patch", () => {
 
     // SDD section 47. The Proof Pack follows the publication, so it closes the ordered tail.
     // docs/specs/run-speed.md. The review and user validation run beside each other before it.
-    const tail = activityOrder.slice(orderBefore).slice(-4);
+    // docs/specs/proof-without-a-page.md. The base run follows the review and comes before publication.
+    const tail = activityOrder.slice(orderBefore).slice(-7);
     expect(tail.slice(-2)).toEqual(["publish", "publishProofPack"]);
+    expect(tail.slice(2, 5)).toEqual(["prepareBaseSandbox", "runBaseChecks", "recordBaseRun"]);
     expect(tail.slice(0, 2).sort()).toEqual(["review", "userValidate"]);
   });
 

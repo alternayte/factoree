@@ -298,6 +298,64 @@ describe("proveAndPublishSetup (docs/specs/secret-in-patch.md)", () => {
   });
 });
 
+describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
+  it("keeps the probe that reads with its proof input and leaves out a failed probe, an unproven probe and an unsupported coverage report", async () => {
+    const { activities, sandbox, updates } = build("");
+    const probeRuns: Array<{ run: string; input: string | undefined }> = [];
+    const exec = sandbox.onExec;
+    sandbox.onExec = (command) => {
+      const script = command.args.at(-1) ?? "";
+      if (command.file === "sh" && script.includes("exec -T")) {
+        probeRuns.push({ run: script, input: command.env?.FACTOREE_PROBE_INPUT });
+        return script.includes("exec -T db") ? { exitCode: 0, stdout: "1\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "service \"queue\" is not running" };
+      }
+      if (command.file === "cat" && command.args[0]?.endsWith("coverage/clover.xml")) {
+        return { exitCode: 0, stdout: '<?xml version="1.0"?>\n<coverage generated="1" clover="3.2.0"><project timestamp="1"/></coverage>\n', stderr: "" };
+      }
+      return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
+    };
+    const proposal = [
+      "version: 1",
+      "identity:\n  product: anthology\n  linear:\n    teamKey: FAC",
+      "verify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  coverage:\n    run: npx jest --coverage --coverageReporters=clover\n    report: coverage/clover.xml",
+      "probes:",
+      "  db:\n    run: docker compose exec -T db psql -At -c \"$FACTOREE_PROBE_INPUT\"\n    description: SQL on the app database.",
+      "  cache:\n    run: docker compose exec -T cache redis-cli $FACTOREE_PROBE_INPUT\n    description: A Redis command.",
+      "  queue:\n    run: docker compose exec -T queue rabbitmqctl $FACTOREE_PROBE_INPUT\n    description: A rabbitmqctl command.",
+      "",
+    ].join("\n");
+
+    await activities.proveAndPublishSetup({
+      setupId: "setup-1",
+      session: {
+        kind: "proposed",
+        defaultBranch: "main",
+        baseSha: "a".repeat(40),
+        patchBase64: "",
+        proposal,
+        observedHosts: [],
+        deniedHosts: [],
+        egressRecorded: true,
+        appChanges: [],
+        warm: false,
+        probeInputs: { db: "SELECT 1", queue: "list_queues" },
+      },
+    });
+
+    expect(probeRuns.map((run) => run.input)).toEqual(["SELECT 1", "list_queues"]);
+    const parts = updates.find((update) => update.report !== undefined)?.report?.parts ?? [];
+    expect(parts).toContainEqual({ kind: "probe", name: "db", passed: true, reason: null });
+    expect(parts).toContainEqual({ kind: "probe", name: "cache", passed: false, reason: "the setup agent named no proof input for it" });
+    expect(parts).toContainEqual(expect.objectContaining({ kind: "probe", name: "queue", passed: false, reason: "it exited with code 1 with the input `list_queues`" }));
+    expect(parts.find((part) => part.kind === "coverage")?.reason).toContain("coverage format not supported");
+    const proven = [...sandbox.files.entries()].find(([path]) => path.endsWith(".factoree/config.yaml"))?.[1] ?? "";
+    expect(proven).toContain("db:");
+    expect(proven).not.toContain("cache:");
+    expect(proven).not.toContain("queue:");
+    expect(proven).not.toContain("coverage:");
+  });
+});
+
 describe("prepareSetup (docs/specs/setup-speed-and-history.md)", () => {
   const ended = (patch: Partial<RepositorySetupRecord>): RepositorySetupRecord => ({
     ...setupRow,

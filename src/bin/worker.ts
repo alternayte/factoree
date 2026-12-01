@@ -34,6 +34,7 @@ import { PrismaRunStageStore } from "~/persistence/prisma/run-stage.prisma.js";
 import { PrismaRunEventStore } from "~/persistence/prisma/run-event.prisma.js";
 import { PrismaEvidenceStore } from "~/persistence/prisma/evidence.prisma.js";
 import { PrismaValidationResultStore } from "~/persistence/prisma/validation-result.prisma.js";
+import { PrismaBaseOutcomeStore } from "~/persistence/prisma/base-outcome.prisma.js";
 import { PrismaReviewFindingStore } from "~/persistence/prisma/review-finding.prisma.js";
 import { PlaywrightBrowserDriver } from "~/adapters/browser/playwright/playwright-browser-driver.js";
 import { createEvidenceStorage } from "~/adapters/evidence/evidence-storage-factory.js";
@@ -701,6 +702,7 @@ const worker = await Worker.create({
     previewProbe,
     evidenceStorage,
     validationResults: new PrismaValidationResultStore(prisma),
+    baseOutcomes: new PrismaBaseOutcomeStore(prisma),
     reviewFindings: new PrismaReviewFindingStore(prisma),
     // The publish activity mints one write-scoped token per Run. It passes the token here. The
     // pull request port then spends the exact same credential the trusted checkout pushes with.

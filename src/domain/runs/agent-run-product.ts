@@ -41,6 +41,8 @@ export const agentRunProductInput = (input: {
     skillRegistry: product.skillRegistry,
     // Issue #39, DI-21.66. The criteria cap of the refiner proposal is a Product setting.
     refinerCriteriaLimit: product.refinerCriteriaLimit,
+    // docs/specs/proof-without-a-page.md. The base run is a Product setting.
+    baseRun: product.baseRun,
     // docs/specs/egress-honesty-and-issue-status.md. A missing-host post names the product page.
     ...(input.productPageUrl === null ? {} : { productPageUrl: input.productPageUrl }),
   };

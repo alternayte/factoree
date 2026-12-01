@@ -34,6 +34,8 @@ export interface ProductRecord {
   silenceMinutes: number;
   /** Issue #39, DI-21.66. The most criteria a refiner proposal may hold. */
   refinerCriteriaLimit: number;
+  /** docs/specs/proof-without-a-page.md. False turns the base run off. */
+  baseRun: boolean;
   /** Issue #43, DI-21.67. The repair budget of a run whose repository sets none. */
   repairMaxAttempts: number;
   /** SDD section 51. The hours a finished sandbox stays before the reaper deletes it. */
@@ -106,6 +108,7 @@ export interface ProductSettingsUpdate {
   effort?: { [Role in keyof ProductEffort]?: string | null | undefined };
   silenceMinutes?: number;
   refinerCriteriaLimit?: number;
+  baseRun?: boolean;
   repairMaxAttempts?: number;
   sandboxRetentionHours?: number;
   sandboxProviderIds?: string[];

@@ -1,3 +1,5 @@
+import { ALREADY_HELD, BASE_OUTCOME_WORDS, isNotProven, notProvenReason, proofLabelOf, type BaseOutcome, type ProofLabel } from "~/domain/validation/base-run.js";
+import type { OnBase } from "~/domain/validation/validation-contract.js";
 import { describeDecision, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { createHash } from "node:crypto";
 import type { ValidationEvidenceKind, ValidationMethod } from "~/domain/validation/validation-contract.js";
@@ -56,7 +58,28 @@ export interface ProofPackAssertion {
    * failRequest: the error it checked came from Factoree, not from the backend.
    */
   injectedFailure?: boolean;
+  /**
+   * docs/specs/proof-without-a-page.md. The refiner's prediction of the check at the base SHA.
+   * Absent in a contract frozen before it existed, whose line shows the base outcome and no label.
+   */
+  onBase?: OnBase;
+  /** docs/specs/proof-without-a-page.md. The result of the check in the base sprite, with its evidence. */
+  base?: ProofPackBaseOutcome;
+  /** docs/specs/proof-without-a-page.md. What each side observed, such as "500" and "200". */
+  observed?: { base: string | null; change: string | null };
 }
+
+/** docs/specs/proof-without-a-page.md. The base outcome of one assertion in the proof pack. */
+export interface ProofPackBaseOutcome {
+  outcome: BaseOutcome;
+  reason: string;
+  /** A test entry that failed on base with no verify command named build: "build not checked". */
+  buildNotChecked: boolean;
+  /** The redacted base evidence: §38 records the base request and response as it records the change. */
+  evidence: Record<string, unknown>;
+}
+
+export { BASE_RUN_NOT_AVAILABLE_FOR_SET, BASE_RUN_OFF } from "~/domain/validation/base-run.js";
 
 /**
  * docs/specs/by-eye-criteria-and-selector-recheck.md. One criterion a person judges by eye, with
@@ -267,6 +290,13 @@ export interface ProofPackInput {
    */
   afterPublication?: ProofPackAfterPublication;
   /**
+   * docs/specs/proof-without-a-page.md. Why the run has no base run (a change set, or the product
+   * setting), or absent when it ran one. Labels then show nothing.
+   */
+  baseRunNote?: string;
+  /** docs/specs/proof-without-a-page.md. The coverage line of the added lines, or absent with no coverage command. */
+  coverage?: string;
+  /**
    * docs/specs/pr-body-for-humans.md, DI-21.220. The reviewer's reading guide and the pull requests
    * of the run, so a later preview rewrites each body from this input. The proof pack shows neither.
    */
@@ -388,6 +418,10 @@ export interface ProofPackDocument {
   /** DI-15.23. The passes whose first Validation Plan Factoree rejected. */
   planCorrections: ProofPackPlanCorrection[];
   checks: ProofPackCheck[];
+  /** docs/specs/proof-without-a-page.md. Why the run has no base run, or null when it ran one. */
+  baseRunNote: string | null;
+  /** docs/specs/proof-without-a-page.md. The coverage line of the added lines, or null. */
+  coverage: string | null;
   review: { verdict: "pass" | "fail"; passes: number; findings: ProofPackFinding[] };
   context: {
     items: ProofPackContextItem[];
@@ -441,6 +475,14 @@ const openable = (ref: string | null): ref is string => ref !== null && /^https:
 export const needsAttention = (input: ProofPackInput): string[] => {
   const items: string[] = [];
   const draft = input.draft;
+  // docs/specs/proof-without-a-page.md. A check no change depends on needs a human, so it comes first.
+  for (const assertion of input.assertions) {
+    if (labelOf(input, assertion) !== "Not proven" || assertion.onBase === undefined || assertion.base === undefined) continue;
+    items.push(
+      `${assertion.id} is Not proven, so the pull request is a draft: ${assertion.statement} ${sentenceOf(notProvenReason(assertion.onBase, assertion.base.outcome))}. ` +
+        "No check shows that the change made it pass. Check it by hand before you merge.",
+    );
+  }
   // docs/specs/draft-of-failed-run.md. The draft of a failed run says first that nothing is proven.
   if (draft !== undefined) {
     items.push(`${DRAFT_NOT_PROVEN} The pull request is a draft of a failed run. Only a human marks it ready.`);
@@ -528,6 +570,8 @@ export const buildProofPackDocument = (input: ProofPackInput): ProofPackDocument
   assertions: input.assertions,
   planCorrections: input.planCorrections ?? [],
   checks: input.checks,
+  baseRunNote: input.baseRunNote ?? null,
+  coverage: input.coverage ?? null,
   review: { verdict: input.reviewVerdict, passes: input.reviewPasses, findings: input.findings },
   context: {
     items: input.contextItems,
@@ -617,6 +661,35 @@ export const planCorrectionLine = (correction: ProofPackPlanCorrection): string 
 /** docs/specs/secret-in-patch.md. The one proof pack line of the secret scan. */
 export const SECRET_SCAN_LINE = "No secret that Factoree holds and no new credential-format string is in the patch.";
 
+const sentenceOf = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** docs/specs/proof-without-a-page.md. The label of one assertion, or null when the run had no base run. */
+export const labelOf = (input: Pick<ProofPackInput, "baseRunNote" | "draft">, assertion: ProofPackAssertion): ProofLabel | null =>
+  input.baseRunNote !== undefined || input.draft !== undefined ? null : proofLabelOf(assertion.onBase, assertion.base?.outcome, assertion.result);
+
+/** True when the proof pack holds a Not proven check, which keeps the pull request a draft. */
+export const hasNotProven = (assertions: readonly ProofPackAssertion[]): boolean =>
+  assertions.some((assertion) => assertion.result === "PASS" && isNotProven(assertion.onBase, assertion.base?.outcome));
+
+/**
+ * docs/specs/proof-without-a-page.md. The base side of one check line: what each side observed,
+ * such as "500 on base, 200 on the change", or the base outcome words, and the facts a reader needs.
+ */
+const baseClause = (assertion: ProofPackAssertion): string => {
+  const base = assertion.base;
+  if (base === undefined) return "";
+  const parts: string[] = [];
+  const observed = assertion.observed;
+  if (observed !== undefined && observed.base !== null && observed.change !== null && base.outcome !== "base_did_not_run") {
+    parts.push(`${observed.base} on base, ${observed.change} on the change`);
+  } else {
+    parts.push(BASE_OUTCOME_WORDS[base.outcome]);
+  }
+  if (base.buildNotChecked) parts.push("build not checked");
+  if (assertion.onBase === "fails" && base.outcome === "passes_on_base") parts.push(ALREADY_HELD);
+  return ` (${parts.join("; ")})`;
+};
+
 const checkLines = (input: ProofPackInput): string[] => {
   const blocking = input.findings.filter((finding) => finding.blocking).length;
   return [
@@ -625,9 +698,12 @@ const checkLines = (input: ProofPackInput): string[] => {
     ),
     ...input.assertions.map(
       (assertion) =>
-        `- ${input.draft !== undefined && assertion.result !== "PASS" ? `NOT PROVEN (${assertion.result})` : assertion.result} ${assertion.id}: ${line(assertion.statement)}` +
+        `- ${labelOf(input, assertion) ?? (input.draft !== undefined && assertion.result !== "PASS" ? `NOT PROVEN (${assertion.result})` : assertion.result)} ${assertion.id}: ${line(assertion.statement)}` +
+        `${line(baseClause(assertion)) === "" ? "" : ` ${line(baseClause(assertion))}`}` +
         `${assertion.injectedFailure === true ? ` ${INJECTED_FAILURE_NOTE}` : ""}${evidenceLinks(assertion)}`,
     ),
+    ...(input.baseRunNote === undefined ? [] : [`- ${line(input.baseRunNote)}`]),
+    ...(input.coverage === undefined ? [] : [`- ${line(input.coverage)}`]),
     ...(input.planCorrections ?? []).map(planCorrectionLine),
     ...(input.fakes ?? []).map(fakeLine),
     input.draft !== undefined && !input.draft.reviewed

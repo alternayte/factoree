@@ -435,6 +435,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       body.data.effort !== undefined ||
       body.data.silenceMinutes !== undefined ||
       body.data.refinerCriteriaLimit !== undefined ||
+      body.data.baseRun !== undefined ||
       body.data.repairMaxAttempts !== undefined ||
       body.data.sandboxRetentionHours !== undefined ||
       body.data.sandboxProviderIds !== undefined ||
@@ -457,6 +458,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
         ...(body.data.effort === undefined ? {} : { effort: body.data.effort }),
         ...(body.data.silenceMinutes === undefined ? {} : { silenceMinutes: body.data.silenceMinutes }),
         ...(body.data.refinerCriteriaLimit === undefined ? {} : { refinerCriteriaLimit: body.data.refinerCriteriaLimit }),
+        ...(body.data.baseRun === undefined ? {} : { baseRun: body.data.baseRun }),
         ...(body.data.repairMaxAttempts === undefined ? {} : { repairMaxAttempts: body.data.repairMaxAttempts }),
         ...(body.data.sandboxRetentionHours === undefined
           ? {}

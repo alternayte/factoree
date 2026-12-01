@@ -774,6 +774,37 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     releaseCheckSandbox: async (activityInput: { spriteId: string }) => {
       releasedChecks.push(activityInput.spriteId);
     },
+    // docs/specs/proof-without-a-page.md. The base sprite of the base run, named after the run and the attempt.
+    prepareBaseSandbox: async (activityInput: PrepareCheckSandboxActivityInput) => {
+      activityOrder.push("prepareBaseSandbox");
+      return {
+        spriteId: `base-${activityInput.runId}-${activityInput.attempt}`,
+        adapter: "fake",
+        workspacePath: "/workspace",
+        primaryPath: "/workspace/primary",
+        baseSha: "a".repeat(40),
+        referencePaths: [],
+        referenceBaseShas: [],
+        baselineCheckpointId: null,
+        runtime: { ...DEFAULT_PROJECT_RUNTIME_CONFIG, ...(runtimeOverrides.get(activityInput.runId) ?? {}) },
+        verifyCommands: DEFAULT_VERIFY_COMMANDS,
+        preview: null,
+        repositoryInstructions: "Use the existing test idiom.",
+        skills: [],
+        baseFiles: [],
+      };
+    },
+    // The default base run checks nothing, so it judges no check of a harness run.
+    runBaseChecks: async () => {
+      activityOrder.push("runBaseChecks");
+      return { ran: true, reason: null, results: [] };
+    },
+    recordBaseRun: async () => {
+      activityOrder.push("recordBaseRun");
+      return [];
+    },
+    notProvenRound: async () => ({ kind: "rejected" as const, problem: "the harness rewrites no check" }),
+    measureCoverage: async () => ({ summary: { kind: "unsupported" as const }, line: "Coverage format not supported." }),
     destroySandbox: async (activityInput: { runId: string; spriteId: string; reason: string }) => {
       destroyCalls.push({ runId: activityInput.runId, spriteId: activityInput.spriteId, reason: activityInput.reason });
       await heldDestroys.get(activityInput.runId);

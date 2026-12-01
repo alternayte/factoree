@@ -159,6 +159,7 @@ describe("AT-33 tenant isolation", () => {
         "retro_gateway_session",
         "web_result",
         "stored_artifact",
+        "validation_base_outcome",
       ].sort(),
     );
   });

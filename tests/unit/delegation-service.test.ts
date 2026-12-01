@@ -36,6 +36,7 @@ const productFor = (slug: string, organizationSkillsRepository: string | null = 
   effort: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null },
   silenceMinutes: 10,
   refinerCriteriaLimit: 20,
+  baseRun: true,
   repairMaxAttempts: 2,
   sandboxRetentionHours: 24,
   sandboxProviderIds: [],
@@ -368,6 +369,7 @@ describe("DelegationService", () => {
       skillRegistry: null,
       productPageUrl: "https://factoree.example/products/product-app",
       refinerCriteriaLimit: 20,
+      baseRun: true,
     });
     expect(started.args[0]?.workItem).toMatchObject({
       title: "Fix the header",

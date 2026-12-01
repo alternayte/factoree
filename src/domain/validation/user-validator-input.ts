@@ -5,6 +5,9 @@ import {
   USER_VALIDATOR_PLAN_CORRECTION_VERSION,
   USER_VALIDATOR_PROMPT_VERSION,
   USER_VALIDATOR_SELECTOR_RECHECK_VERSION,
+  USER_VALIDATOR_NOT_PROVEN_VERSION,
+  renderNotProvenPrompt,
+  type NotProvenPromptFields,
   renderPlanCorrectionPrompt,
   renderSelectorRecheckPrompt,
   renderUserValidatorPrompt,
@@ -37,6 +40,8 @@ export interface BuildUserValidatorInput {
   setServer?: string | null;
   /** GitHub issue 93, DI-21.192. The proven verify commands of a run with one target. */
   verifyCommands?: ReadonlyArray<{ name: string; run: string }>;
+  /** docs/specs/proof-without-a-page.md. The probes of the repository, each with its description. */
+  probes?: ReadonlyArray<{ name: string; description: string }>;
 }
 
 export interface UserValidatorInput {
@@ -71,7 +76,10 @@ const PLAN_SCHEMA = [
   '- { "action": "releaseRequests" } lets every held request go on to the backend',
   '- { "action": "failRequest", "url": "**/api/configs", "status": 500 } answers each matching request with that status (400 to 599) and an empty body, or with a network error when "status" is "network"',
   'To check a loading state, use holdRequest. To check an error state, use failRequest. A url is a glob with * and **, never a regular expression. No step can invent a response body.',
-  'A "command" entry: { "assertionId": string, "kind": "command", "command": { "run": string, "expectExitCode": number } }. Use it for a test or a command assertion.',
+  'A "command" entry: { "assertionId": string, "kind": "command", "command": { "run": string, "expectExitCode": number, "expectOutputContains"?: string }, "setup"?: [{ "command": string }, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Use it for a test or a command assertion.',
+  "A command check passes only when the exit code equals expectExitCode and the output, stdout and stderr together, holds expectOutputContains. Set expectOutputContains to the text the criterion names, so a tool that prints an error and exits 0 does not pass.",
+  'Each "setup" command (at most 4) runs once, in order, before the check, and must exit 0. With "poll", Factoree runs the check again every intervalSeconds (at least 1) until both match, or timeoutSeconds (at most 120) ends.',
+  'A "probe" entry: { "assertionId": string, "kind": "probe", "probe": string, "input": string, "expectOutputContains": string, "setup"?: [step, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. It runs the named probe of the repository with "input" in $FACTOREE_PROBE_INPUT, as a command entry with expectExitCode 0. Each setup step (at most 4) is an http request as above or { "command": string }. Use it for a test or a command assertion that observes the state of a service: trigger with the setup steps, wait with "poll", observe with the probe. Name only a probe the Probes section lists.',
   "Each expect step asserts only the state that its criterion names. A step for a criterion about filters does not also assert a row status the criterion does not mention.",
   "Cover every automated assertion of the Validation Contract with exactly one entry. Write no other key.",
   "",
@@ -119,6 +127,7 @@ export const buildUserValidatorInput = (input: BuildUserValidatorInput): UserVal
       egress: input.egress ?? null,
       ...(input.targets === undefined ? {} : { targets: input.targets, setServer: input.setServer ?? null }),
       ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: [...(input.verifyCommands ?? [])] }),
+      probes: (input.probes ?? []).map((probe) => `${probe.name}: ${probe.description}`),
     }),
     promptVersion: USER_VALIDATOR_PROMPT_VERSION,
     environment: { ...input.projectTestSecrets },
@@ -164,4 +173,13 @@ export const buildPlanCorrection = (input: BuildPlanCorrectionInput): PlanCorrec
 export const buildSelectorRecheck = (fields: SelectorRecheckPromptFields): PlanCorrection => ({
   prompt: renderSelectorRecheckPrompt(fields),
   promptVersion: USER_VALIDATOR_SELECTOR_RECHECK_VERSION,
+});
+
+/**
+ * docs/specs/proof-without-a-page.md. The message of the one Not proven round of a run. A fresh
+ * session receives it after the normal prompt, so its prompt version names both.
+ */
+export const buildNotProvenRound = (fields: NotProvenPromptFields): PlanCorrection => ({
+  prompt: renderNotProvenPrompt(fields),
+  promptVersion: USER_VALIDATOR_NOT_PROVEN_VERSION,
 });

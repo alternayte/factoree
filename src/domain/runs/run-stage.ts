@@ -17,7 +17,11 @@ export type RunStageName =
   | "reviewer"
   | "setup"
   | "warm_snapshot"
-  | "publish";
+  | "publish"
+  /** docs/specs/proof-without-a-page.md. The base sprite and its checks, after the last passed attempt. */
+  | "base_run"
+  /** docs/specs/proof-without-a-page.md. The coverage command in the validator's check sprite. */
+  | "coverage";
 
 export interface RunStageSpan {
   tenantId: string;

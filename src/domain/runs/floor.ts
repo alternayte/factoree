@@ -135,6 +135,7 @@ const STAGE_STATUS: Partial<Record<RunStageName, string>> = {
   verify: "VERIFYING",
   preview_build: "VERIFYING",
   browser_assertions: "USER_VALIDATING",
+  base_run: "USER_VALIDATING",
   validator: "USER_VALIDATING",
   reviewer: "REVIEWING",
   publish: "PUBLISHING",

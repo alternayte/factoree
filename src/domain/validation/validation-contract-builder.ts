@@ -6,6 +6,7 @@ import {
   type ValidationContract,
   type ValidationEvidenceKind,
   type ValidationMethod,
+  type OnBase,
 } from "./validation-contract.js";
 
 /** One acceptance criterion Refinement proposed, or one a human stated. */
@@ -20,6 +21,11 @@ export interface ValidationCriterion {
   method?: ValidationMethod;
   /** The runnable check the refiner named: a command, a test path, "METHOD /path", or a route. */
   target?: string;
+  /**
+   * docs/specs/proof-without-a-page.md. The refiner's prediction of the check at the base SHA.
+   * Absent for a stated criterion and in a history recorded before it existed.
+   */
+  onBase?: OnBase;
 }
 
 export interface BuildValidationContractInput {
@@ -137,6 +143,9 @@ const assertionsOf = (criteria: ValidationCriterion[]): ValidationAssertion[] =>
       method,
       evidence: [...EVIDENCE_FOR[method]],
       preconditions: split.preconditions,
+      // docs/specs/proof-without-a-page.md. A `test` check holds its path as data for the base sprite.
+      ...(method === "test" && criterion.target !== undefined && criterion.target.trim() !== "" ? { testPath: criterion.target.trim() } : {}),
+      ...(criterion.onBase === undefined ? {} : { onBase: criterion.onBase }),
     });
   }
 

@@ -51,6 +51,18 @@ import type { SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import { createRefinementActivities } from "./refinement.activities.js";
 import { createContextActivities } from "./context.activities.js";
 import { createValidationActivities } from "./validation.activities.js";
+import { createBaseRunActivities } from "./base-run.activities.js";
+import type { BaseOutcomeStore } from "~/domain/validation/base-run.js";
+
+/** A worker with no base outcome store keeps no base outcome. */
+const NO_BASE_OUTCOMES: BaseOutcomeStore = { save: () => Promise.resolve(), list: () => Promise.resolve([]) };
+
+/** A worker with no plan store holds no passing plan, so its base run never runs a check. */
+const NO_PLANS: ValidationPlanStore = {
+  savePassingPlan: () => Promise.resolve(),
+  passingPlan: () => Promise.resolve(null),
+  adopt: () => Promise.resolve(null),
+};
 import { createEvidencePersistence, createProofPackActivities } from "./evidence.activities.js";
 import { createReviewActivities } from "./review.activities.js";
 import { createPublishingActivities } from "./publishing.activities.js";
@@ -156,6 +168,8 @@ export interface ActivityDependencies {
   validationContracts: ValidationContractStore;
   /** docs/specs/pr-review-merge-and-deploy.md, D1. The passing Validation Plans and the contract adoption. */
   validationPlans?: ValidationPlanStore | undefined;
+  /** docs/specs/proof-without-a-page.md. The base outcome of each check. Absent keeps none. */
+  baseOutcomes?: BaseOutcomeStore | undefined;
   repositoryReader: RepositoryReader;
   browser: BrowserDriver;
   httpValidationFetch: HttpValidationFetch;
@@ -383,6 +397,10 @@ export const HEARTBEAT_ACTIVITIES = [
   "prepareSandbox",
   "prepareCheckSandbox",
   "verify",
+  // docs/specs/proof-without-a-page.md. The base sprite, its checks and the coverage command run long.
+  "prepareBaseSandbox",
+  "runBaseChecks",
+  "measureCoverage",
   "runSetupSession",
   "proveAndPublishSetup",
   "runRetroSession",
@@ -498,6 +516,30 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       }),
     },
   }),
+  ...createBaseRunActivities({
+    contracts: dependencies.validationContracts,
+    plans: dependencies.validationPlans ?? NO_PLANS,
+    baseOutcomes: dependencies.baseOutcomes ?? NO_BASE_OUTCOMES,
+    runs: dependencies.runs,
+    sandbox: dependencies.sandbox,
+    browser: dependencies.browser,
+    fetchImpl: dependencies.httpValidationFetch,
+    probe: dependencies.previewProbe,
+    redactor: dependencies.redactor,
+    secrets: dependencies.secrets,
+    logger: dependencies.logger,
+    stages: dependencies.stages,
+    events: dependencies.events,
+    runners: dependencies.runners,
+    executions: dependencies.executions,
+    sessions: dependencies.sessions,
+    evidencePersistence: createEvidencePersistence({
+      evidence: dependencies.evidence,
+      results: dependencies.validationResults,
+      storage: dependencies.evidenceStorage,
+      logger: dependencies.logger,
+    }),
+  }),
   ...createReviewActivities({
     events: dependencies.events,
     sandbox: dependencies.sandbox,
@@ -530,6 +572,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     contextContracts: dependencies.contextContracts,
     validationContracts: dependencies.validationContracts,
     validationResults: dependencies.validationResults,
+    baseOutcomes: dependencies.baseOutcomes ?? NO_BASE_OUTCOMES,
     evidence: dependencies.evidence,
     reviewFindings: dependencies.reviewFindings,
     agentSession: dependencies.agentSession,

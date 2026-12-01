@@ -52,6 +52,9 @@ const proposalSchemaOf = (criteriaLimit: number) =>
               // docs/specs/proof-pack-and-visual-evidence.md. True when the ticket names a page, a
               // screen or a UI element. An older proposal without the field is not visible.
               visible: z.boolean().default(false),
+              // docs/specs/proof-without-a-page.md. Whether the check must fail or pass at the base
+              // SHA, before any code exists. A proposal without it freezes no prediction (DI-21.330).
+              onBase: z.enum(["fails", "passes"]).optional(),
             })
             .strict(),
         )
@@ -192,7 +195,7 @@ export const overLimitMessage = (over: ProposalOverLimit): string =>
 /** The schema text the refiner prompt shows, so the prompt and the parser cannot drift. */
 export const REFINER_PROPOSAL_SCHEMA = [
   "{",
-  '  "criteria": [{ "statement": string, "origin": "stated" | "implied" | "new", "quote": string | null, "method": "command" | "test" | "http" | "browser" | "code_review" | "manual", "target": string | null, "visible": boolean }],',
+  '  "criteria": [{ "statement": string, "origin": "stated" | "implied" | "new", "quote": string | null, "method": "command" | "test" | "http" | "browser" | "code_review" | "manual", "target": string | null, "visible": boolean, "onBase": "fails" | "passes" }],',
   '  "questions": [{ "question": string, "proposal": string, "reason": string }],',
   '  "patterns": [string],',
   '  "missingHosts": [{ "host": string, "reason": string }],',
@@ -307,6 +310,7 @@ export const gateRefinerProposal = (
       source: criterion.origin === "implied" ? `implied by: ${quote}` : "ticket:quote",
       method,
       ...(target === null ? {} : { target }),
+      ...(criterion.onBase === undefined ? {} : { onBase: criterion.onBase }),
     };
     accepted.push(gated);
     if (criterion.origin === "implied") implied.push(gated);

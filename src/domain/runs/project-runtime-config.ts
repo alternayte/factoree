@@ -55,6 +55,27 @@ export interface ProjectRuntimeConfig {
   stagingRead: boolean;
   /** SDD section 51. */
   spriteRetentionHours: number;
+  /**
+   * docs/specs/proof-without-a-page.md. The probes of `.factoree/config.yaml`, in name order. Absent
+   * in a history recorded before they existed.
+   */
+  probes?: ProbeConfig[];
+  /** docs/specs/proof-without-a-page.md. `verify.coverage`, or null. Absent in an older history. */
+  coverage?: CoverageConfig | null;
+}
+
+/** docs/specs/proof-without-a-page.md. One named read-only command that reads the state of a service. */
+export interface ProbeConfig {
+  name: string;
+  /** The shell command. It reads its input from $FACTOREE_PROBE_INPUT. */
+  run: string;
+  description: string;
+}
+
+/** docs/specs/proof-without-a-page.md. The coverage command and the repository path of its report. */
+export interface CoverageConfig {
+  run: string;
+  report: string;
 }
 
 /** The requested bootstrap hosts that the ecosystem host list covers. An empty request adds none. */
@@ -237,6 +258,10 @@ export const toProjectRuntimeConfig = (
       },
       stagingRead: defaults.stagingRead,
       spriteRetentionHours: defaults.spriteRetentionHours,
+      probes: Object.keys(config.probes)
+        .sort()
+        .map((name) => ({ name, run: config.probes[name]!.run, description: config.probes[name]!.description })),
+      coverage: config.verify.coverage === undefined ? null : { run: config.verify.coverage.run, report: config.verify.coverage.report },
     },
     verifyCommands: config.verify.commands.map((command) => ({ name: command.name, run: command.run })),
     preview:

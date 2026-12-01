@@ -17,6 +17,7 @@ import { publishChangeSet, publishSetFollowUp, type PublishedTarget, type SetPub
 import { publishProofPack, type PullRequestFollowUpFacts } from "./proof-pack.js";
 import type { Refined } from "./refinement.js";
 import { reportL1 } from "./reports.js";
+import { measurePublishedCoverage } from "./base-run.js";
 import type { ValidationContract } from "./validation-contract.js";
 
 /**
@@ -239,7 +240,8 @@ const recordPullRequests = async (
         baseBranch: target.baseBranch,
         // DI-21.104 and DI-21.112. Auto-merge follows only the head of an L4 run, and a commit that a
         // first run would publish as a draft records L2.
-        autonomyLevel: pullRequest !== null && draft ? "L2" : plan.refined.autonomyLevel,
+        // docs/specs/proof-without-a-page.md. A Not proven check records L2, so an L4 pull request does not merge.
+        autonomyLevel: (pullRequest !== null && draft) || plan.verified.notProven === true ? "L2" : plan.refined.autonomyLevel,
         // D2. The next PR follow-up run starts from this base.
         baseSha: target.baseSha,
         ...(pullRequest === null ? {} : { contractRevision: pullRequest.contractRevision }),
@@ -277,7 +279,9 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   const draft =
     (refined.autonomyLevel !== "L3" && refined.autonomyLevel !== "L4") ||
     (run.checkSprite?.checkDefiningFiles.length ?? 0) > 0 ||
-    verified.validationUnstableOnly;
+    verified.validationUnstableOnly ||
+    // docs/specs/proof-without-a-page.md. A change that no check depends on needs a human.
+    verified.notProven === true;
   const unmetBefore = prePublicationFailures(invariantFacts(run, plan, draft));
   if (unmetBefore.length > 0) {
     await run.fail("COMPLETION_INVARIANT_UNMET", `Factoree cannot prove this change, so it published nothing. ${unmetBefore.join(" ")}`);
@@ -373,6 +377,11 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   }
   if (run.stopped) await run.cancel();
 
+  // docs/specs/proof-without-a-page.md, DI-21.343. Coverage runs once the verified patch is published,
+  // so a report it writes in the check sprite never reaches the published tree.
+  const coverage = set === null ? await measurePublishedCoverage(run, { checked, workspace, attempt: verified.reviewAttempt }) : undefined;
+  if (run.stopped) await run.cancel();
+
   const proofPackSha256 = await publishProofPack(run, {
     published,
     set,
@@ -382,7 +391,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     baseSha: publishInput.baseSha,
     baseBranch: publishInput.baseBranch,
     refined,
-    verified,
+    verified: coverage === undefined ? verified : { ...verified, coverage },
     forYourEye: plan.forYourEye,
     visualEvidenceGap: plan.visualEvidenceGap,
     work: workspace.work,

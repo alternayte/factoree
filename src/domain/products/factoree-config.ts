@@ -26,6 +26,8 @@ const HOST_NAME = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a
 
 export const PREVIEW_TIMEOUT_MAX_SECONDS = 600;
 export const SERVICES_WAIT_TIMEOUT_MAX_SECONDS = 600;
+/** docs/specs/proof-without-a-page.md, DI-21.330. The most probes one repository names. */
+export const PROBES_MAX = 20;
 
 /**
  * Keys a repository must never set. The file lives inside a repository that Factoree agents
@@ -154,8 +156,22 @@ const schema = z
     // docs/specs/run-speed.md. Runs only when Factoree takes a warm snapshot, to fill build caches.
     warm: z.object({ command: z.string().min(1) }).strict().nullable().default(null),
     verify: z
-      .object({ commands: z.array(commandSchema).min(1, "verify.commands must hold at least one command") })
+      .object({
+        commands: z.array(commandSchema).min(1, "verify.commands must hold at least one command"),
+        // docs/specs/proof-without-a-page.md. The optional coverage command and the repository path
+        // of the report it writes. Factoree runs it once after review and reads the report.
+        coverage: z.object({ run: z.string().min(1), report: REPOSITORY_PATH }).strict().optional(),
+      })
       .strict(),
+    // docs/specs/proof-without-a-page.md. The named read-only commands that read the state of a
+    // service. Each one reads its input from $FACTOREE_PROBE_INPUT. A probe plan entry names one.
+    probes: z
+      .record(
+        z.string().min(1).max(40).regex(/^[a-z0-9][a-z0-9-]*$/, "must be lower case letters, digits, or hyphen"),
+        z.object({ run: z.string().min(1), description: z.string().trim().min(1).max(500) }).strict(),
+      )
+      .refine((probes) => Object.keys(probes).length <= PROBES_MAX, `probes holds at most ${String(PROBES_MAX)} probes`)
+      .default({}),
     // Phase 7 consumes `preview`. Phase 3 validates it and stores nothing.
     preview: z
       .object({

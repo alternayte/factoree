@@ -166,6 +166,8 @@ export class Run {
   checkSprite: PrepareCheckSandboxActivityOutput | null = null;
   /** docs/specs/run-speed.md. The reviewer's check sprite of the current attempt. */
   reviewSprite: PrepareCheckSandboxActivityOutput | null = null;
+  /** docs/specs/proof-without-a-page.md. The base sprite while the base run uses it. */
+  baseSprite: PrepareSandboxActivityOutput | null = null;
   /** docs/specs/early-review-sprite.md. The reviewer's sprite build that the end of the Run waits for. */
   reviewBuild: Promise<unknown> | null = null;
   /** docs/specs/run-speed.md. The reviewer that runs beside user validation. */
@@ -265,7 +267,7 @@ export class Run {
       const pendingBuild = this.reviewBuild;
       this.reviewBuild = null;
       if (pendingBuild !== null) await pendingBuild;
-      for (const check of [this.checkSprite, this.reviewSprite]) {
+      for (const check of [this.checkSprite, this.reviewSprite, this.baseSprite]) {
         if (check === null) continue;
         await notify(() =>
           cancelActivities.releaseCheckSandbox({ runId: this.id, spriteId: check.spriteId, adapter: check.adapter, workspacePath: check.workspacePath }),

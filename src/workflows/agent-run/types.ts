@@ -37,6 +37,11 @@ export interface AgentRunProductInput {
   productPageUrl?: string;
   /** Issue #39, DI-21.66. The most criteria a refiner proposal may hold. Absent: 20. */
   refinerCriteriaLimit?: number;
+  /**
+   * docs/specs/proof-without-a-page.md. False turns the base run off. Absent in a history recorded
+   * before the setting existed.
+   */
+  baseRun?: boolean;
 }
 
 /** SDD section 7. The Work Item text, exactly as the author wrote it. */

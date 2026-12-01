@@ -86,6 +86,8 @@ export const productSchema = z.object({
   silenceMinutes: z.number(),
   /** Issue #39. The most criteria a refiner proposal may hold. */
   refinerCriteriaLimit: z.number(),
+  /** docs/specs/proof-without-a-page.md. False turns the base run off. */
+  baseRun: z.boolean(),
   /** Issue #43. The repair budget of a run whose repository sets none. */
   repairMaxAttempts: z.number(),
   sandboxRetentionHours: z.number(),
@@ -174,6 +176,8 @@ export const productSettingsFields = {
   silenceMinutes: z.number().int().positive().max(240),
   // Issue #39, DI-21.66. The criteria cap of the refiner proposal.
   refinerCriteriaLimit: z.number().int().min(REFINER_CRITERIA_LIMIT_MIN).max(REFINER_CRITERIA_LIMIT_MAX),
+  // docs/specs/proof-without-a-page.md. False turns the base run off.
+  baseRun: z.boolean(),
   // Issue #43, DI-21.67. The same bounds as `repair.maxAttempts` in .factoree/config.yaml.
   repairMaxAttempts: z.number().int().min(0).max(REPAIR_MAX_ATTEMPTS_MAX),
   sandboxRetentionHours: z.number().int().min(0).max(24 * 30),

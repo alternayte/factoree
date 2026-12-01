@@ -45,6 +45,7 @@ import {
 import {
   failureExcerpt,
   parseLeftOutStacks,
+  parseProbeInputs,
   parseSetupSources,
   provenConfigOf,
   failPartsWithSecrets,
@@ -56,6 +57,7 @@ import {
 } from "~/domain/setup/setup-report.js";
 import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import { signInStepsOf } from "~/domain/validation/user-validator.js";
+import { parseCoverageReport } from "~/domain/validation/coverage.js";
 import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -112,7 +114,7 @@ export interface SetupActivityDependencies {
 }
 
 /** docs/specs/setup-speed-and-history.md. The prompt fields that hold no sandbox path. */
-export type SetupPromptInputs = Omit<SetupPromptFields, "primaryRepositoryPath" | "appChangesPath" | "sourcesPath" | "leftOutPath">;
+export type SetupPromptInputs = Omit<SetupPromptFields, "primaryRepositoryPath" | "appChangesPath" | "sourcesPath" | "leftOutPath" | "probeInputsPath">;
 
 /** docs/specs/setup-speed-and-history.md. What a setup does after its inputs are read. */
 export type PreparedSetup =
@@ -126,7 +128,7 @@ export type PreparedSetup =
  */
 export const setupInputKeyOf = (headSha: string, prompt: SetupPromptInputs): string =>
   createHash("sha256")
-    .update(JSON.stringify({ headSha, prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: "<repository>", appChangesPath: "<app changes file>", sourcesPath: "<sources file>", leftOutPath: "<left-out file>" }) }))
+    .update(JSON.stringify({ headSha, prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: "<repository>", appChangesPath: "<app changes file>", sourcesPath: "<sources file>", leftOutPath: "<left-out file>", probeInputsPath: "<probe inputs file>" }) }))
     .digest("hex");
 
 /** The agent session of one setup, and what it wrote. */
@@ -150,6 +152,8 @@ export type SetupSessionOutput =
       sources?: Record<string, string>;
       /** GitHub issue 82. The stacks the agent found and did not propose, as failed `stack` parts. */
       leftOut?: SetupPartResult[];
+      /** docs/specs/proof-without-a-page.md. The proof input of each probe, by probe name. Absent in an older session. */
+      probeInputs?: Record<string, string>;
     }
   | { kind: "failed"; reason: string };
 
@@ -166,6 +170,8 @@ const SETUP_SESSION_TIMEOUT_MS = 60 * 60_000;
 const PROOF_COMMAND_TIMEOUT_MS = 30 * 60_000;
 /** GitHub issue 84. The least session time a retry after a hang needs to write a config. */
 const SETUP_HANG_RETRY_MIN_MS = 10 * 60_000;
+/** docs/specs/proof-without-a-page.md. The longest one probe may run in the proof. */
+const PROBE_PROOF_TIMEOUT_MS = 60_000;
 const CONFIG = ".factoree/config.yaml";
 
 const tail = (stdout: string, stderr: string): string => `${stdout}\n${stderr}`.trim().split("\n").slice(-30).join("\n").slice(-3000);
@@ -447,6 +453,33 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           logTail: failureExcerpt(`${result.stdout}\n${result.stderr}`),
         };
       };
+      /** docs/specs/proof-without-a-page.md. Runs one probe as a check sprite runs it, as `agent`, with its proof input. */
+      const proveProbe = async (
+        path: string,
+        probe: { name: string; run: string },
+        probeInput: string,
+        /** The product test secrets a check gives the probe, so the proof runs it the same way. */
+        environment: Record<string, string>,
+      ): Promise<SetupPartResult> => {
+        const withInput = `with the input \`${dependencies.redactor.redactText(probeInput)}\``;
+        try {
+          const result = await dependencies.sandbox.exec(ref, {
+            file: "sh",
+            args: ["-c", probe.run],
+            cwd: path,
+            env: { LANG: "C.UTF-8", ...environment, FACTOREE_PROBE_INPUT: probeInput },
+            isolated: true,
+            timeoutMs: PROBE_PROOF_TIMEOUT_MS,
+          });
+          const output = failureExcerpt(`${result.stdout}\n${result.stderr}`);
+          if (result.timedOut) return { kind: "probe", name: probe.name, passed: false, reason: `it ran longer than ${String(PROBE_PROOF_TIMEOUT_MS / 1_000)} seconds ${withInput}`, logTail: output };
+          if (result.exitCode !== 0) return { kind: "probe", name: probe.name, passed: false, reason: `it exited with code ${String(result.exitCode)} ${withInput}`, logTail: output };
+          if (result.stdout.trim() === "") return { kind: "probe", name: probe.name, passed: false, reason: `it printed nothing ${withInput}`, logTail: output };
+          return { kind: "probe", name: probe.name, passed: true, reason: null };
+        } catch (error) {
+          return { kind: "probe", name: probe.name, passed: false, reason: `it did not run ${withInput}`, logTail: String(error) };
+        }
+      };
       const bootstrapAllowList = [...new Set([...repositoryHosts, ...bootstrapAllowListOf(runtime)])];
       // docs/specs/private-stack-onboarding.md. The derived hosts that the bootstrap may reach
       // must resolve and connect, so a private feed fails here with a reason, not in the bootstrap.
@@ -582,6 +615,59 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                     logTail: `${pullNote}${failureExcerpt(check.log ?? "")}`,
                   },
             );
+          }
+          // docs/specs/proof-without-a-page.md. The coverage command must write a report in a
+          // format Factoree reads. A stale report of the repository must not pass for a new one.
+          const coverage = config.verify.coverage;
+          if (coverage !== undefined) {
+            await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", coverage.report], cwd: primary.path }).catch(() => undefined);
+            const run = await runVerification({
+              sandbox: dependencies.sandbox,
+              ref,
+              workingDirectory: primary.path,
+              commands: [{ name: "coverage", run: coverage.run }],
+              environment,
+              timeoutMs: PROOF_COMMAND_TIMEOUT_MS,
+              redactor: dependencies.redactor,
+            });
+            const check = run.checks[0]!;
+            const report = check.passed ? await readText(dependencies.sandbox, ref, `${primary.path}/${coverage.report}`) : null;
+            record(
+              !check.passed
+                ? {
+                    kind: "coverage",
+                    name: "coverage",
+                    passed: false,
+                    reason: `coverage did not run: ${check.timedOut ? `it ran longer than ${String(PROOF_COMMAND_TIMEOUT_MS / 60_000)} minutes` : `it exited with code ${String(check.exitCode)}`}`,
+                    logTail: failureExcerpt(check.log ?? ""),
+                  }
+                : report === null
+                  ? { kind: "coverage", name: "coverage", passed: false, reason: `coverage did not run: it wrote no report at ${coverage.report}` }
+                  : parseCoverageReport(report) === null
+                    ? {
+                        kind: "coverage",
+                        name: "coverage",
+                        passed: false,
+                        reason: `coverage format not supported: ${coverage.report} is not lcov, Cobertura XML, a Go coverprofile or JaCoCo XML`,
+                      }
+                    : { kind: "coverage", name: "coverage", passed: true, reason: null },
+            );
+          }
+          // docs/specs/proof-without-a-page.md. Each probe runs once with the trivial input the
+          // setup agent named for it, and must exit 0 and print output. Factoree holds no input per
+          // technology, so a probe with no input is left out.
+          const servicesFailed = parts.some((part) => part.kind === "services" && !part.passed);
+          for (const probe of runtime.probes ?? []) {
+            if (servicesFailed) {
+              record({ kind: "probe", name: probe.name, passed: false, reason: "it needs the services, which failed" });
+              continue;
+            }
+            const probeInput = session.probeInputs?.[probe.name];
+            if (probeInput === undefined) {
+              record({ kind: "probe", name: probe.name, passed: false, reason: "the setup agent named no proof input for it" });
+              continue;
+            }
+            record(await proveProbe(primary.path, probe, probeInput, environment));
           }
           if (preview !== null && preview.enabled) {
             try {
@@ -881,6 +967,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         const appChangesPath = `${ref.workspacePath}/setup-app-changes.txt`;
         const sourcesPath = `${ref.workspacePath}/setup-sources.txt`;
         const leftOutPath = `${ref.workspacePath}/setup-left-out.txt`;
+        const probeInputsPath = `${ref.workspacePath}/setup-probe-inputs.txt`;
         const runner = dependencies.runners.get(runnerName);
         const startSession = (timeoutMs: number) => runner.run({
           runId: setupSandboxRunId(setup.id),
@@ -890,7 +977,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           ref,
           workingDirectory: primary.path,
           repositoryPath: primary.path,
-          prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: primary.path, appChangesPath, sourcesPath, leftOutPath }),
+          prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: primary.path, appChangesPath, sourcesPath, leftOutPath, probeInputsPath }),
           promptVersion: SETUP_PROMPT_VERSION,
           environment: {},
           actionPolicy: buildActionPolicy({ role: "setup" }),
@@ -1013,6 +1100,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           .filter((line) => line !== "");
         const sources = Object.fromEntries(parseSetupSources(dependencies.redactor.redactText((await readText(dependencies.sandbox, ref, sourcesPath)) ?? "")));
         const leftOut = parseLeftOutStacks(dependencies.redactor.redactText(withoutUrlCredentials((await readText(dependencies.sandbox, ref, leftOutPath)) ?? "")));
+        const probeInputs = Object.fromEntries(parseProbeInputs((await readText(dependencies.sandbox, ref, probeInputsPath)) ?? ""));
         const patch = await capturePatch({ sandbox: dependencies.sandbox, redactor: dependencies.redactor }, { ref, primaryPath: primary.path, baseSha: primary.baseSha });
         return {
           kind: "proposed",
@@ -1028,6 +1116,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           appChanges,
           warm,
           ...(leftOut.length === 0 ? {} : { leftOut }),
+          ...(Object.keys(probeInputs).length === 0 ? {} : { probeInputs }),
         };
       } finally {
         await dependencies.sandbox.destroy(ref).catch(() => undefined);

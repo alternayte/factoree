@@ -51,6 +51,8 @@ interface AssertionRow {
   method: string;
   evidence: string[];
   preconditions: string[];
+  onBase?: string | null;
+  testPath?: string | null;
 }
 
 interface ContractRow {
@@ -74,6 +76,9 @@ const toAssertion = (row: AssertionRow): StoredValidationAssertion => ({
   method: toMethod(row.method, row.assertionKey),
   evidence: toEvidence(row.evidence, row.assertionKey),
   preconditions: row.preconditions,
+  // docs/specs/proof-without-a-page.md. A contract from before the base run holds neither field.
+  ...(row.onBase === "fails" || row.onBase === "passes" ? { onBase: row.onBase } : {}),
+  ...(row.testPath === null || row.testPath === undefined ? {} : { testPath: row.testPath }),
 });
 
 const toStored = (row: ContractRow): StoredValidationContract => ({
@@ -138,6 +143,8 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
               method: assertion.method,
               evidence: assertion.evidence,
               preconditions: assertion.preconditions,
+              onBase: assertion.onBase ?? null,
+              testPath: assertion.testPath ?? null,
             })),
           },
         },
@@ -196,6 +203,8 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
               method: assertion.method,
               evidence: assertion.evidence,
               preconditions: assertion.preconditions,
+              onBase: assertion.onBase ?? null,
+              testPath: assertion.testPath ?? null,
             })),
           },
         },

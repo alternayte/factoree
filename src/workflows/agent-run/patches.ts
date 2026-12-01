@@ -86,4 +86,18 @@ export const PATCH = {
    * of the implementer, and a hit after the last repair ends the run SECRET_IN_PATCH.
    */
   secretInPatch: "secret-in-patch",
+  /**
+   * docs/specs/proof-without-a-page.md. A `patched` gate: after the last attempt passes, the run
+   * runs its stored plan once more in a base sprite at the base SHA, with no agent.
+   */
+  baseRun: "proof-base-run",
+  /**
+   * docs/specs/proof-without-a-page.md. A `patched` gate: the reviewer's check sprite goes before
+   * the base sprite starts, so the run holds at most three sandboxes.
+   */
+  reviewSpriteRelease: "proof-review-sprite-release",
+  /** docs/specs/proof-without-a-page.md. A `patched` gate: one more validator round for the Not proven checks. */
+  notProvenRound: "proof-not-proven-round",
+  /** docs/specs/proof-without-a-page.md. A `patched` gate: the coverage command runs once after review. */
+  coverage: "proof-coverage",
 } as const;

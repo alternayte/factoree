@@ -740,6 +740,7 @@ export type CreateSetupProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -915,6 +916,7 @@ export type ListProductsResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -1025,6 +1027,7 @@ export type CreateProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -1135,6 +1138,7 @@ export type CopyProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -1278,6 +1282,7 @@ export type GetProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -1342,6 +1347,7 @@ export type UpdateProductData = {
     };
     silenceMinutes?: number;
     refinerCriteriaLimit?: number;
+    baseRun?: boolean;
     repairMaxAttempts?: number;
     sandboxRetentionHours?: number;
     sandboxProviderIds?: Array<string>;
@@ -1443,6 +1449,7 @@ export type UpdateProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -1551,6 +1558,7 @@ export type ActivateProductResponses = {
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
+    baseRun: boolean;
     repairMaxAttempts: number;
     sandboxRetentionHours: number;
     sandboxProviderIds: Array<string>;
@@ -2497,6 +2505,33 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "base_run";
+            message: string;
+            detail: {
+              ran: boolean;
+              reason: string | null;
+              round: number;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "not_proven_round";
+            message: string;
+            detail: {
+              assertionKeys: Array<string>;
+              result: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "retry_started";
             message: string;
             detail: {
@@ -2928,6 +2963,33 @@ export type ListRunEventsResponses = {
           detail: {
             assertionKey: string;
             reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "base_run";
+          message: string;
+          detail: {
+            ran: boolean;
+            reason: string | null;
+            round: number;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "not_proven_round";
+          message: string;
+          detail: {
+            assertionKeys: Array<string>;
+            result: string;
           };
           createdAt: string;
         }
@@ -3664,6 +3726,33 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "base_run";
+          message: string;
+          detail: {
+            ran: boolean;
+            reason: string | null;
+            round: number;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "not_proven_round";
+          message: string;
+          detail: {
+            assertionKeys: Array<string>;
+            result: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "retry_started";
           message: string;
           detail: {
@@ -3988,6 +4077,33 @@ export type ListRepositorySetupHistoryResponses = {
             detail: {
               assertionKey: string;
               reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "base_run";
+            message: string;
+            detail: {
+              ran: boolean;
+              reason: string | null;
+              round: number;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "not_proven_round";
+            message: string;
+            detail: {
+              assertionKeys: Array<string>;
+              result: string;
             };
             createdAt: string;
           }

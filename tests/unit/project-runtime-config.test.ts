@@ -44,6 +44,8 @@ describe("toProjectRuntimeConfig", () => {
       browserLimits: { stepTimeoutMs: 30_000, scenarioTimeoutMs: 180_000 },
       stagingRead: true,
       spriteRetentionHours: 48,
+      probes: [],
+      coverage: null,
     });
     expect(resolved.verifyCommands).toEqual([{ name: "lint", run: "npm run lint" }]);
   });

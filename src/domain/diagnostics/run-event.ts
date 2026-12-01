@@ -82,6 +82,13 @@ export const runEventDetailSchemas = {
   proposal_rejected: z.object({ problem: z.string() }),
   selector_recheck: z.object({ assertionKeys: z.array(z.string()) }),
   check_unstable: z.object({ assertionKey: z.string(), reason: z.string() }),
+  /**
+   * docs/specs/proof-without-a-page.md. The base run of the last passed attempt: whether the base
+   * sprite ran the plan, and why not when it did not.
+   */
+  base_run: z.object({ ran: z.boolean(), reason: z.string().nullable(), round: z.number() }),
+  /** docs/specs/proof-without-a-page.md. The one more validator round of the Not proven checks. */
+  not_proven_round: z.object({ assertionKeys: z.array(z.string()), result: z.string() }),
   retry_started: z.object({ what: z.string(), reason: z.string() }),
   /**
    * docs/specs/agent-reattach.md. An attempt of an agent activity took over the process an earlier
