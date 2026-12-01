@@ -10,6 +10,7 @@ import type {
   CheckAnnotation,
   CheckOnCommit,
   CiFinding,
+  NamedFinding,
   PullRequestReviewOnGitHub,
   ReviewThreadOnGitHub,
 } from "./review-apps.js";
@@ -108,6 +109,8 @@ export interface TriagedFinding {
 export interface ReviewAppFinding extends PrReviewFinding {
   /** The review app, in lower case. */
   appSlug: string;
+  /** Issue #157, DI-21.311. The label at the start of the first comment of a thread finding, such as `S-1`. */
+  label?: string;
   /**
    * DI-21.214. The SHA-256 fingerprint of a finding with no thread: an annotation or a review body.
    * Absent for a thread finding, whose answer is Factoree's reply in the thread.
@@ -132,6 +135,10 @@ export interface HumanDecision {
   /** The review comment to reply in, or null for a conversation comment, a review body or a Linear reply. */
   commentId: number | null;
   url: string | null;
+  /** Issue #157, DI-21.312. The review app findings the body names by label. They skip triage. */
+  namedFindings?: NamedFinding[];
+  /** Issue #157, DI-21.313. The references in the body with a review app label prefix that name no finding. */
+  unresolvedReferences?: string[];
 }
 
 /** The pull request a PR follow-up run works on, and what started it. */
@@ -240,6 +247,9 @@ const oneLine = (text: string, limit: number): string => {
  */
 const quoted = (text: string): string => `"${text}"`;
 
+/** DI-21.314. The app of a review app finding, with its label when it has one, such as `sayso S-1`. */
+const findingSource = (finding: ReviewAppFinding): string => (finding.label === undefined ? finding.appSlug : `${finding.appSlug} ${finding.label}`);
+
 /** Where a finding sits, such as `src/a.ts:12`, or `the review` for a review body. */
 export const findingPlace = (finding: Pick<PrReviewFinding, "path" | "line">): string =>
   finding.path === null ? "the review" : finding.line === null ? finding.path : `${finding.path}:${String(finding.line)}`;
@@ -286,6 +296,35 @@ export const decisionPlace = (decision: HumanDecision): string =>
       : decision.line === null
         ? decision.path
         : `${decision.path}:${String(decision.line)}`;
+
+/** Issue #157, DI-21.313. The sentence for a reference that names no finding on the pull request. */
+export const noFindingSentence = (reference: string): string => `Factoree found no finding ${reference} on this pull request.`;
+
+/** DI-21.313. The sentences for the unresolved references of a decision, or an empty list. */
+export const unresolvedSentences = (decision: HumanDecision): string[] => (decision.unresolvedReferences ?? []).map(noFindingSentence);
+
+/**
+ * Issue #157, DI-21.312. The lines under a human decision: each review app finding it names, ordered
+ * by a human, with its app and label, its place, its thread and its full first comment, and a sentence
+ * for each reference that names no finding. A decision of a history from before issue #157 has none.
+ */
+export const namedFindingLines = (decision: HumanDecision, indent = "  "): string[] => [
+  ...(decision.namedFindings ?? []).map(
+    (finding) =>
+      `${indent}- Finding ${finding.label} of ${finding.appSlug} at ${findingPlace(finding)}, ordered by this human decision` +
+      `${finding.url === null ? "" : ` (thread ${finding.url})`}. It skips triage. Its text: ${quoted(oneLine(finding.body, MAX_FINDING_BODY_CHARACTERS))}`,
+  ),
+  ...unresolvedSentences(decision).map((sentence) => `${indent}- ${sentence}`),
+];
+
+/**
+ * DI-21.312. The body of a decision for the refiner: the human's words, then each finding it names and
+ * each reference that names nothing. A decision with neither keeps its body unchanged.
+ */
+export const decisionBodyWithFindings = (decision: HumanDecision): string => {
+  const lines = namedFindingLines(decision, "");
+  return lines.length === 0 ? decision.body : [decision.body, "", ...lines].join("\n");
+};
 
 /** The most characters of a CI log tail the work item text carries. */
 const MAX_LOG_TAIL_CHARACTERS = 6_000;
@@ -336,7 +375,10 @@ export const renderPrFollowUpDescription = (input: {
           "",
           "Each of these is a decision of a human. It outranks every other sentence of this issue. Follow it.",
           "",
-          ...parts.decisions.map((decision) => `- ${decision.author} (${decisionPlace(decision)}): ${quoted(oneLine(decision.body, MAX_FINDING_BODY_CHARACTERS))}`),
+          ...parts.decisions.flatMap((decision) => [
+            `- ${decision.author} (${decisionPlace(decision)}): ${quoted(oneLine(decision.body, MAX_FINDING_BODY_CHARACTERS))}`,
+            ...namedFindingLines(decision),
+          ]),
           ...(followUp.omittedFindings > 0 ? [`- ${String(followUp.omittedFindings)} more comments on the pull request.`] : []),
           "",
         ];
@@ -361,7 +403,7 @@ export const renderPrFollowUpDescription = (input: {
           ...input.kept.map((finding) => {
             const source = byKey.get(finding.key);
             return `- ${oneLine(finding.evidence, 200)}: ${oneLine(finding.defect, 600)} Rule: ${oneLine(finding.rule, 300)}.${
-              source === undefined ? "" : ` (${source.appSlug}, ${findingPlace(source)})`
+              source === undefined ? "" : ` (${findingSource(source)}, ${findingPlace(source)})`
             }`;
           }),
           "",
@@ -445,9 +487,18 @@ export const conflictUnpreparedNotice = (conflict: MergeConflictFacts & { baseSh
       `A human resolves the conflict on the branch, or merges ${conflict.baseBranch} into it by hand.`,
   ].join("\n");
 
-/** The repair finding lines the first implementer attempt of a reviewer follow-up receives. */
-export const keptFindingLines = (kept: readonly TriagedFinding[]): string[] =>
-  kept.map((finding) => `Review app finding at ${finding.evidence}: ${finding.defect} Rule: ${finding.rule}`);
+/**
+ * The repair finding lines the first implementer attempt of a reviewer follow-up receives. DI-21.314:
+ * a finding with a label ends with its app, label and place, so a decision that names it maps to it.
+ */
+export const keptFindingLines = (kept: readonly TriagedFinding[], findings: readonly ReviewAppFinding[] = []): string[] => {
+  const byKey = new Map(findings.map((finding) => [finding.key, finding]));
+  return kept.map((finding) => {
+    const source = byKey.get(finding.key);
+    const labelled = source?.label === undefined ? "" : ` (${findingSource(source)}, ${findingPlace(source)})`;
+    return `Review app finding at ${finding.evidence}: ${finding.defect} Rule: ${finding.rule}${labelled}`;
+  });
+};
 
 /** DI-21.208. The repair finding lines the first implementer attempt of a run with failed CI checks receives. */
 export const ciFindingLines = (findings: readonly CiFinding[]): string[] =>
@@ -486,6 +537,7 @@ export const decisionAnswerReply = (decision: HumanDecision, answer: string): st
     ...(decision.commentId === null ? [`> ${decision.author}: ${oneLine(decision.body, 300)}`, ""] : []),
     answer.trim(),
     "",
+    ...(unresolvedSentences(decision).length === 0 ? [] : [unresolvedSentences(decision).join(" "), ""]),
     "Factoree answered this question and changed nothing. To ask for a change, mention Factoree with what to change.",
   ].join("\n");
 
@@ -494,7 +546,7 @@ export const answeredResponse = (url: string, answers: ReadonlyArray<{ decision:
   [
     `Factoree answered ${answers.length === 1 ? "the question" : `the ${String(answers.length)} questions`} on ${url} and changed nothing, so it pushed no commit.`,
     "",
-    ...answers.flatMap(({ decision, answer }) => [`**${decision.author} in ${decisionPlace(decision)}:** ${oneLine(decision.body, 300)}`, "", answer.trim(), ""]),
+    ...answers.flatMap(({ decision, answer }) => [`**${decision.author} in ${decisionPlace(decision)}:** ${oneLine(decision.body, 300)}`, "", answer.trim(), ...unresolvedSentences(decision), ""]),
     "To ask for a change, mention Factoree on the pull request with what to change, request changes there, or reply here.",
   ]
     .join("\n")
@@ -505,7 +557,7 @@ export const answersProgress = (url: string, answers: ReadonlyArray<{ decision: 
   [
     `Factoree answered ${answers.length === 1 ? "a question" : `${String(answers.length)} questions`} on ${url}. It goes on with the changes the other requests ask for.`,
     "",
-    ...answers.flatMap(({ decision, answer }) => [`**${decision.author} in ${decisionPlace(decision)}:** ${oneLine(decision.body, 300)}`, "", answer.trim(), ""]),
+    ...answers.flatMap(({ decision, answer }) => [`**${decision.author} in ${decisionPlace(decision)}:** ${oneLine(decision.body, 300)}`, "", answer.trim(), ...unresolvedSentences(decision), ""]),
   ]
     .join("\n")
     .trimEnd();
@@ -513,8 +565,16 @@ export const answersProgress = (url: string, answers: ReadonlyArray<{ decision: 
 /** DI-21.216. The reply in the thread of a kept review app finding that a published commit fixed. */
 export const fixedFindingReply = (commitSha: string, defect: string): string => `Fixed in ${commitSha.slice(0, 12)}: ${oneLine(defect, 300)}`;
 
-/** DI-21.216. The reply in the thread of a human decision that a published commit carries out. */
-export const doneDecisionReply = (commitSha: string): string => `Done in ${commitSha.slice(0, 12)}.`;
+/**
+ * DI-21.216. The reply in the thread of a human decision that a published commit carries out.
+ * DI-21.313: it names each reference of the decision that names no finding.
+ */
+export const doneDecisionReply = (commitSha: string, unresolved: readonly string[] = []): string =>
+  [`Done in ${commitSha.slice(0, 12)}.`, ...unresolved.map(noFindingSentence)].join(" ");
+
+/** DI-21.312. The reply in the thread of a review app finding that a human decision named and a published commit carries out. */
+export const orderedFindingReply = (commitSha: string, finding: NamedFinding, decision: HumanDecision): string =>
+  `Fixed in ${commitSha.slice(0, 12)}: ${finding.label}, as ${decision.author} ordered in ${decisionPlace(decision)}.`;
 
 /** DI-21.216. One item with no thread that a published commit handled: a kept finding or a human decision. */
 export interface HandledUnthreaded {
@@ -523,6 +583,8 @@ export interface HandledUnthreaded {
   /** Where it sits, with its preposition, such as `at src/a.ts:12` or `in the pull request conversation`. */
   place: string;
   text: string;
+  /** DI-21.313. A sentence after the clipped text, such as the references that name no finding. */
+  note?: string;
 }
 
 /**
@@ -534,7 +596,7 @@ export const handledUnthreadedComment = (commitSha: string, items: readonly Hand
   [
     `Factoree pushed ${commitSha.slice(0, 12)}, which handles:`,
     "",
-    ...items.map((item) => `- ${item.kind === "fixed" ? "Fixed" : "Done"}: ${item.author} ${item.place}: ${oneLine(item.text, 300)}`),
+    ...items.map((item) => `- ${item.kind === "fixed" ? "Fixed" : "Done"}: ${item.author} ${item.place}: ${oneLine(item.text, 300)}${item.note === undefined ? "" : ` ${item.note}`}`),
   ].join("\n");
 
 /**

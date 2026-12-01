@@ -244,3 +244,80 @@ export const reviewAppHolds = (input: {
  */
 export const unthreadedFindingFingerprintText = (finding: { appSlug: string; path: string | null; line: number | null; body: string }): string =>
   [finding.appSlug.toLowerCase(), finding.path ?? "", finding.line === null ? "" : String(finding.line), finding.body.replace(/\s+/g, " ").trim().toLowerCase()].join("\n");
+
+/**
+ * Issue #157, DI-21.311. The label of a review app finding: a token such as `S-1` at the start of the
+ * first comment of its thread, after optional bold marks and white space. Sayso writes
+ * `**S-1 · major** <title>`. The rule holds for every review app, with no setting per app.
+ */
+const FINDING_LABEL_AT_START = /^(?:\s|\*\*)*([A-Z][A-Z0-9]*-\d+)\b/;
+
+/** DI-21.311. A whole-word token with the shape of a finding label, in a human decision. */
+const FINDING_REFERENCE = /\b[A-Z][A-Z0-9]*-\d+\b/g;
+
+/** DI-21.311. The finding label at the start of a comment, or null. */
+export const findingLabelOf = (body: string): string | null => FINDING_LABEL_AT_START.exec(body)?.[1] ?? null;
+
+/** DI-21.311. The label prefix: the letters and digits before the dash. */
+const labelPrefixOf = (label: string): string => label.slice(0, label.lastIndexOf("-"));
+
+/**
+ * Issue #157, DI-21.312. A review app finding that a human decision names by its label. It reaches the
+ * implementer under that decision, as ordered by a human, and skips triage.
+ */
+export interface NamedFinding {
+  label: string;
+  /** The review app, in lower case. */
+  appSlug: string;
+  /** The first comment of the thread. A reply in the thread goes to it. */
+  commentId: number;
+  path: string | null;
+  line: number | null;
+  /** The full first comment of the thread. */
+  body: string;
+  /** The link to the first comment of the thread, or null. */
+  url: string | null;
+  /** open: no answer from Factoree; answered: Factoree's reply is the last comment; resolved: the thread is resolved. */
+  state: "open" | "answered" | "resolved";
+}
+
+/**
+ * Issue #157, DI-21.312 and DI-21.313. The findings a human decision names. Each whole-word token of
+ * the label shape in the body resolves, case-sensitive, to every thread on the pull request that a
+ * review app started with that label, whether open, answered by Factoree or resolved. A token that
+ * resolves to nothing is unresolved only when its prefix is the prefix of some review app label on
+ * the pull request: a Linear key such as FAC-12 is left alone.
+ */
+export const resolveFindingReferences = (input: {
+  body: string;
+  threads: readonly ReviewThreadOnGitHub[];
+  apps: readonly string[];
+  factoreeSlug: string | null;
+}): { named: NamedFinding[]; unresolved: string[] } => {
+  const self = input.factoreeSlug === null ? null : botOf(input.factoreeSlug.toLowerCase());
+  const labelled: NamedFinding[] = [];
+  for (const thread of input.threads) {
+    const first = thread.comments[0];
+    if (first === undefined) continue;
+    const appSlug = input.apps.find((app) => botOf(app) === first.authorLogin.toLowerCase());
+    if (appSlug === undefined) continue;
+    const label = findingLabelOf(first.body);
+    if (label === null) continue;
+    const last = thread.comments[thread.comments.length - 1] as ReviewThreadComment;
+    const state = thread.isResolved ? "resolved" : self !== null && last.authorLogin.toLowerCase() === self ? "answered" : "open";
+    labelled.push({ label, appSlug, commentId: first.commentId, path: thread.path, line: thread.line, body: first.body.trim(), url: first.url, state });
+  }
+  const prefixes = new Set(labelled.map((finding) => labelPrefixOf(finding.label)));
+  const references = [...new Set(input.body.match(FINDING_REFERENCE) ?? [])];
+  const named: NamedFinding[] = [];
+  const unresolved: string[] = [];
+  for (const reference of references) {
+    const matches = labelled.filter((finding) => finding.label === reference);
+    if (matches.length === 0) {
+      if (prefixes.has(labelPrefixOf(reference))) unresolved.push(reference);
+      continue;
+    }
+    for (const match of matches) if (!named.some((known) => known.commentId === match.commentId)) named.push(match);
+  }
+  return { named, unresolved };
+};

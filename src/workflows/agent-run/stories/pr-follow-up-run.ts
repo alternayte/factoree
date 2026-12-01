@@ -7,11 +7,14 @@ import {
   answersProgress,
   baseUpdateFindingLines,
   ciFindingLines,
+  decisionBodyWithFindings,
   decisionPlace,
   findingPlace,
   followUpParts,
   keptFindingLines,
+  namedFindingLines,
   renderPrFollowUpDescription,
+  unresolvedSentences,
 } from "../../../domain/pull-requests/pr-follow-up.js";
 import { activities, pullRequestReplyActivities } from "../activities.js";
 import { notify } from "../failures.js";
@@ -65,7 +68,11 @@ const sourceLines = (followUp: PrFollowUpInput): string[] => {
   const parts = followUpParts(followUp);
   const lines = [
     ...parts.decisions.map(
-      (decision) => `- ${decision.author} in ${decisionPlace(decision)}: ${clipped(decision.body, 160)}${decision.url === null ? "" : ` (${decision.url})`}`,
+      (decision) =>
+        `- ${decision.author} in ${decisionPlace(decision)}: ${clipped(decision.body, 160)}${decision.url === null ? "" : ` (${decision.url})`}` +
+        // Issue #157, DI-21.312 and DI-21.313. The findings a decision names, and the references that name none.
+        ((decision.namedFindings ?? []).length === 0 ? "" : ` It names ${(decision.namedFindings ?? []).map((finding) => `${finding.label} of ${finding.appSlug}`).join(", ")}.`) +
+        unresolvedSentences(decision).map((sentence) => ` ${sentence}`).join(""),
     ),
     ...[...new Set(parts.reviewAppFindings.map((finding) => finding.appSlug))].map((app) => {
       const count = parts.reviewAppFindings.filter((finding) => finding.appSlug === app).length;
@@ -110,7 +117,7 @@ export const humanReviewInput = (followUp: PrFollowUpInput): string | null => {
   }
   return [
     `Humans decided on the pull request ${followUp.url}:`,
-    ...followUp.decisions.map((decision) => `- ${decision.author} (${decisionPlace(decision)}): ${decision.body}`),
+    ...followUp.decisions.flatMap((decision) => [`- ${decision.author} (${decisionPlace(decision)}): ${decision.body}`, ...namedFindingLines(decision)]),
   ].join("\n");
 };
 
@@ -193,7 +200,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     );
     const kept = triaged.filter((finding) => finding.kept);
     description = renderPrFollowUpDescription({ description: input.workItem.description, followUp, kept });
-    initialFindings = [...initialFindings, ...keptFindingLines(kept)];
+    initialFindings = [...initialFindings, ...keptFindingLines(kept, parts.reviewAppFindings)];
   }
   // DI-21.210. An automatic run with failed CI checks counts once, by its run id, whatever the triage kept.
   if (followUp.trigger === "automatic" && parts.ciFindings.length > 0) {
@@ -216,7 +223,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
   const decisionPlan: ChangePlan["decisions"] = !answering
     ? undefined
     : {
-        lines: decisions.map((decision) => ({ key: decision.key, author: decision.author, place: decisionPlace(decision), body: decision.body })),
+        lines: decisions.map((decision) => ({ key: decision.key, author: decision.author, place: decisionPlace(decision), body: decisionBodyWithFindings(decision) })),
         afterRefiner: async (answers) => {
           const questions = questionsOf(decisions, answers);
           const asked = new Set(questions.map(({ decision }) => decision.key));

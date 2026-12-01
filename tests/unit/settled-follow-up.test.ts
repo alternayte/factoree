@@ -4,6 +4,7 @@ import type { PublishedPullRequest, PullRequestStore } from "~/domain/pull-reque
 import type { ProductRecord } from "~/domain/products/product-registry.js";
 import type { PullRequestReviewPort } from "~/domain/pull-requests/pr-follow-up.js";
 import type { DecisionEvent } from "~/domain/pull-requests/pr-follow-up.js";
+import { renderPrFollowUpDescription } from "~/domain/pull-requests/pr-follow-up.js";
 import type { CheckOnCommit, ReviewThreadOnGitHub } from "~/domain/pull-requests/review-apps.js";
 import { unthreadedFindingFingerprintText } from "~/domain/pull-requests/review-apps.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -109,7 +110,7 @@ const build = (options: { followUps?: number; saysoConclusion?: string; answered
       path: "src/page.tsx",
       line: 4,
       comments: [
-        { commentId: 7, authorLogin: "sayso[bot]", body: "S-1 · blocker", url: null },
+        { commentId: 7, authorLogin: "sayso[bot]", body: "**S-1 · blocker** The caller passes null to the parser.", url: "https://github.com/acme/api/pull/12#discussion_r7" },
         ...(options.threadsAnswered === true ? [{ commentId: 10, authorLogin: "factoreetemp[bot]", body: "Factoree triaged this finding and did not act on it.", url: null }] : []),
       ],
     },
@@ -118,7 +119,7 @@ const build = (options: { followUps?: number; saysoConclusion?: string; answered
       path: "src/page.tsx",
       line: 9,
       comments: [
-        { commentId: 8, authorLogin: "sayso[bot]", body: "S-2 · nit", url: null },
+        { commentId: 8, authorLogin: "sayso[bot]", body: "**S-2 · nit** Name the loading flag isLoading.", url: "https://github.com/acme/api/pull/12#discussion_r8" },
         { commentId: 9, authorLogin: "factoreetemp[bot]", body: "Factoree triaged this finding and did not act on it.", url: null },
       ],
     },
@@ -277,6 +278,52 @@ describe("planSettledFollowUp", () => {
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("The check of the review app sayso did not pass");
     expect(commented).toEqual(said);
+  });
+});
+
+// Issue #157, DI-21.311 to DI-21.314. A human decision that names a review app finding by its label gets that finding.
+describe("a decision that names a review app finding", () => {
+  const order = (body: string): DecisionEvent => ({ ...mention, body: `@factoreetemp ${body}` });
+  const planned = async (body: string) => {
+    const { plan, activities, replied } = build();
+    const result = await plan([order(body)]);
+    if (result.kind !== "start" || result.input.prFollowUp === undefined) throw new Error("no run started");
+    return { followUp: result.input.prFollowUp, activities, replied };
+  };
+
+  it("resolves a finding Factoree already answered, and puts it under the decision with its text, place and thread", async () => {
+    const { followUp, activities, replied } = await planned("fix S-2");
+    const decision = followUp.decisions?.[0];
+    expect(decision?.namedFindings).toEqual([
+      expect.objectContaining({ label: "S-2", appSlug: "sayso", commentId: 8, path: "src/page.tsx", line: 9, state: "answered", url: "https://github.com/acme/api/pull/12#discussion_r8" }),
+    ]);
+    const description = renderPrFollowUpDescription({ description: "Name the loading state.", followUp, kept: [] });
+    expect(description).toContain("- Finding S-2 of sayso at src/page.tsx:9, ordered by this human decision (thread https://github.com/acme/api/pull/12#discussion_r8).");
+    expect(description).toContain('"**S-2 · nit** Name the loading flag isLoading."');
+    await activities.answerHandledThreads({ tenantId: "tenant-1", pullRequestId: "pr-1", commitSha: "c".repeat(40), kept: [], decisions: followUp.decisions ?? [] });
+    expect(replied).toContainEqual({ commentId: 8, body: `Fixed in ${"c".repeat(12)}: S-2, as dana ordered in the pull request conversation.` });
+  });
+
+  it("takes a named open finding out of the triage, so the triage can never drop it", async () => {
+    const { followUp } = await planned("fix S-1");
+    expect(followUp.decisions?.[0]?.namedFindings?.map((finding) => finding.commentId)).toEqual([7]);
+    expect(followUp.reviewAppFindings?.map((finding) => finding.key)).toEqual(["annotation-1-0"]);
+  });
+
+  it("leaves a token with another prefix, such as a Linear key, alone", async () => {
+    const { followUp } = await planned("see FAC-12 for the copy");
+    expect(followUp.decisions?.[0]?.namedFindings).toBeUndefined();
+    expect(followUp.decisions?.[0]?.unresolvedReferences).toBeUndefined();
+    expect(renderPrFollowUpDescription({ description: "", followUp, kept: [] })).not.toContain("found no finding");
+  });
+
+  it("says that Factoree found no finding for a reference with a review app prefix that names none", async () => {
+    const { followUp } = await planned("fix S-7");
+    expect(followUp.decisions?.[0]?.unresolvedReferences).toEqual(["S-7"]);
+    expect(renderPrFollowUpDescription({ description: "", followUp, kept: [] })).toContain("- Factoree found no finding S-7 on this pull request.");
+    const { activities, commented } = build();
+    await activities.answerHandledThreads({ tenantId: "tenant-1", pullRequestId: "pr-1", commitSha: "c".repeat(40), kept: [], decisions: followUp.decisions ?? [] });
+    expect(commented[0]).toContain("Factoree found no finding S-7 on this pull request.");
   });
 });
 

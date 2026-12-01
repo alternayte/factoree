@@ -21,6 +21,8 @@ import {
   decisionPlace,
   doneDecisionReply,
   fixedFindingReply,
+  orderedFindingReply,
+  unresolvedSentences,
   handledUnthreadedComment,
   type HandledUnthreaded,
 } from "~/domain/pull-requests/pr-follow-up.js";
@@ -78,10 +80,12 @@ import {
   actingCheckRunsOf,
   actionsJobIdOf,
   failedCiChecks,
+  findingLabelOf,
   logTailOf,
   reviewAppHolds,
   reviewAppsOf,
   reviewAppVerdict,
+  resolveFindingReferences,
   unansweredThreadsOf,
   unthreadedFindingFingerprintText,
   type CheckOnCommit,
@@ -173,6 +177,12 @@ const reviewAppHoldsOn = async (
 /** DI-21.214. The SHA-256 fingerprint of a review app finding with no thread. */
 const fingerprintOf = (finding: ReviewAppFinding): string =>
   createHash("sha256").update(unthreadedFindingFingerprintText(finding)).digest("hex");
+
+/** Issue #157, DI-21.311. The label field of a thread finding whose first comment starts with one. */
+const labelOf = (firstComment: string): { label?: string } => {
+  const label = findingLabelOf(firstComment);
+  return label === null ? {} : { label };
+};
 
 const CHANGE_SET_LOCK_STALE_MS = 24 * 60 * 60_000;
 
@@ -954,6 +964,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
           path: thread.path,
           line: thread.line,
           body: thread.comments.map((comment) => (comment.authorLogin.toLowerCase() === bot ? comment.body : `${comment.authorLogin}: ${comment.body}`)).join("\n\n"),
+          ...labelOf(first.body),
         });
       }
       for (const run of actingCheckRunsOf(checks, app)) {
@@ -975,6 +986,21 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         if (review.authorLogin.toLowerCase() !== bot || review.commitSha !== record.headSha || review.body.trim() === "") continue;
         unthreaded({ key: `review-${String(review.reviewId)}`, appSlug: app, reviewId: review.reviewId, commentId: null, author: bot, path: null, line: null, body: review.body.trim() });
       }
+    }
+
+    // Issue #157, DI-21.312 and DI-21.313. Each decision takes the review app findings it names by
+    // label, open, answered or resolved, and the references with a label prefix that name none. A
+    // named finding skips triage, so it leaves the findings to triage: the triage can never drop it.
+    const namedKeys = new Set<string>();
+    for (const decision of decisions) {
+      const { named, unresolved } = resolveFindingReferences({ body: decision.body, threads, apps, factoreeSlug: self });
+      if (named.length > 0) decision.namedFindings = named;
+      if (unresolved.length > 0) decision.unresolvedReferences = unresolved;
+      for (const finding of named) namedKeys.add(`comment-${String(finding.commentId)}`);
+    }
+    if (namedKeys.size > 0) {
+      const untriaged = reviewAppFindings.filter((finding) => !namedKeys.has(finding.key));
+      reviewAppFindings.splice(0, reviewAppFindings.length, ...untriaged);
     }
 
     // DI-21.208. The CI checks that failed on the head and pass on the base.
@@ -1389,6 +1415,17 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         dependencies.logger.warn("the reply to a handled thread did not reach the pull request", { pull_request: label, item: key, error: String(error), step: "handled_threads" });
       }
     };
+    // Issue #157, DI-21.312. A review app finding that a handled decision named gets its reply in its
+    // thread, once, from a Linear decision too. A kept finding of the same thread has its own reply.
+    const repliedThreads = new Set(input.kept.flatMap(({ finding }) => (finding.commentId === null ? [] : [finding.commentId])));
+    for (const decision of input.decisions) {
+      for (const named of decision.namedFindings ?? []) {
+        if (repliedThreads.has(named.commentId)) continue;
+        repliedThreads.add(named.commentId);
+        const thread: PrReviewFinding = { key: `comment-${String(named.commentId)}`, reviewId: 0, commentId: named.commentId, author: `${named.appSlug}[bot]`, path: named.path, line: named.line, body: named.body };
+        await reply(thread, orderedFindingReply(input.commitSha, named, decision), thread.key);
+      }
+    }
     for (const { finding, defect } of input.kept) {
       if (finding.commentId === null) {
         unthreaded.push({ kind: "fixed", author: finding.author, place: `at ${findingPlace(finding)}`, text: defect });
@@ -1401,10 +1438,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       // A Linear decision has its link on the pull request already, and its answer in the session.
       if (decision.source !== "github") continue;
       if (decision.commentId === null) {
-        unthreaded.push({ kind: "done", author: decision.author, place: `in ${decisionPlace(decision)}`, text: decision.body });
+        const note = unresolvedSentences(decision).join(" ");
+        unthreaded.push({ kind: "done", author: decision.author, place: `in ${decisionPlace(decision)}`, text: decision.body, ...(note === "" ? {} : { note }) });
         continue;
       }
-      await reply(threadOfDecision(decision), doneDecisionReply(input.commitSha), decision.key);
+      await reply(threadOfDecision(decision), doneDecisionReply(input.commitSha, decision.unresolvedReferences), decision.key);
     }
     if (unthreaded.length > 0) {
       try {

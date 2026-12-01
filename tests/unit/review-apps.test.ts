@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   actionsJobIdOf,
   failedCiChecks,
+  findingLabelOf,
   logTailOf,
   reviewAppHolds,
   reviewAppsOf,
@@ -142,5 +143,17 @@ describe("failed CI checks", () => {
     const tail = logTailOf(log).split("\n");
     expect(tail).toHaveLength(200);
     expect(tail[199]).toBe("line 299");
+  });
+});
+
+// Issue #157, DI-21.311. The label of a review app finding, for every app.
+describe("finding labels", () => {
+  it("reads the token at the start of the first comment, with or without bold, and nothing else", () => {
+    expect(findingLabelOf("**S-1 · major** The caller passes null.")).toBe("S-1");
+    expect(findingLabelOf("  S-12 · nit\nRename it.")).toBe("S-12");
+    expect(findingLabelOf("CR2-7: unchecked index")).toBe("CR2-7");
+    expect(findingLabelOf("The caller passes null, see S-1.")).toBeNull();
+    expect(findingLabelOf("s-1 · major")).toBeNull();
+    expect(findingLabelOf("**S-1a** typo")).toBeNull();
   });
 });
