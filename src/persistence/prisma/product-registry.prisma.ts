@@ -4,7 +4,7 @@ import { toMembership } from "~/domain/products/membership.js";
 import type { SandboxMinimum } from "~/domain/settings/install-settings.js";
 import { isAgentRunnerName, type AgentRunnerName } from "~/domain/products/agent-settings.js";
 import type { FactoreePrismaClient } from "./client.js";
-import { decryptSecret, encryptSecret } from "~/domain/policy/crypto.js";
+import { decryptSecret, encryptSecret, type MasterKeys } from "~/domain/policy/crypto.js";
 import type {
   CopyProductInput,
   CreateProductInput,
@@ -587,7 +587,7 @@ export class PrismaRepositoryRegistry implements RepositoryRegistry, RepositoryS
 }
 
 export class PrismaSecretStore implements SecretStore {
-  constructor(private readonly prisma: FactoreePrismaClient, private readonly keyHex: string) {}
+  constructor(private readonly prisma: FactoreePrismaClient, private readonly keyHex: MasterKeys) {}
 
   async put(
     tenantId: string,
@@ -647,7 +647,7 @@ export class PrismaSecretStore implements SecretStore {
 }
 
 export class PrismaTenantRegistry implements TenantRegistry {
-  constructor(private readonly prisma: FactoreePrismaClient, private readonly keyHex: string) {}
+  constructor(private readonly prisma: FactoreePrismaClient, private readonly keyHex: MasterKeys) {}
 
   async ensureTenant(linearWorkspaceId: string, name: string): Promise<TenantRecord> {
     const row = await this.prisma.tenant.upsert({

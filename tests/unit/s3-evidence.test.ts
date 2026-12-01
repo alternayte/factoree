@@ -22,6 +22,7 @@ const record = (overrides: Partial<StoredArtifactRecord> = {}): StoredArtifactRe
   objectKey: "evidence/tenant-a/run-1/x-VAL-1.png",
   bytes: 3,
   sha256: "s",
+  openToken: null,
   deletedAt: null,
   createdAt: new Date(),
   ...overrides,
@@ -29,11 +30,21 @@ const record = (overrides: Partial<StoredArtifactRecord> = {}): StoredArtifactRe
 
 describe("artifact links", () => {
   it("gives a screenshot or a video an open link, and any other kind the sign-in link", () => {
-    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "video" })).toBe(`${PUBLIC}/artifacts/a1/${openLinkToken(KEY, "a1")}`);
-    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "trace" })).toBe(`${PUBLIC}/artifacts/a1`);
-    expect(isOpenLinkToken(KEY, "a1", openLinkToken(KEY, "a1"))).toBe(true);
-    expect(isOpenLinkToken(KEY, "a2", openLinkToken(KEY, "a1"))).toBe(false);
-    expect(isOpenLinkToken("1".repeat(64), "a1", openLinkToken(KEY, "a1"))).toBe(false);
+    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "video", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1/tok`);
+    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "video", openToken: null })).toBe(`${PUBLIC}/artifacts/a1/${openLinkToken(KEY, "a1")}`);
+    expect(artifactLinkOf(PUBLIC, KEY, { id: "a1", kind: "trace", openToken: "tok" })).toBe(`${PUBLIC}/artifacts/a1`);
+  });
+
+  // docs/specs/operations-and-key-rotation.md. A row with an open token compares with it alone. A
+  // row with none takes the HMAC under any configured key, so a link survives the roll of the pods.
+  it("opens a row by its open token, and a row with none by the HMAC under a configured key", () => {
+    const OLD = "1".repeat(64);
+    expect(isOpenLinkToken(KEY, { id: "a1", openToken: "tok" }, "tok")).toBe(true);
+    expect(isOpenLinkToken(KEY, { id: "a1", openToken: "tok" }, openLinkToken(KEY, "a1"))).toBe(false);
+    expect(isOpenLinkToken(KEY, { id: "a1", openToken: null }, openLinkToken(KEY, "a1"))).toBe(true);
+    expect(isOpenLinkToken(KEY, { id: "a2", openToken: null }, openLinkToken(KEY, "a1"))).toBe(false);
+    expect(isOpenLinkToken(KEY, { id: "a1", openToken: null }, openLinkToken(OLD, "a1"))).toBe(false);
+    expect(isOpenLinkToken([KEY, OLD], { id: "a1", openToken: null }, openLinkToken(OLD, "a1"))).toBe(true);
   });
 });
 
@@ -62,6 +73,26 @@ describe("the S3 evidence store", () => {
     expect(first.storageRef).toBe(`${PUBLIC}/artifacts/${rows[0]!.id}`);
     expect(again.storageRef).toBe(first.storageRef);
   });
+
+  it("gives a new screenshot a random open token that its link carries", async () => {
+    const rows: StoredArtifactRecord[] = [];
+    const storage = new S3EvidenceStorage({
+      objectStore: () => Promise.resolve({ put: () => Promise.resolve(), get: () => Promise.resolve(null), delete: () => Promise.resolve() }),
+      artifacts: {
+        findSame: () => Promise.resolve(null),
+        create: (row) => {
+          const created = { ...row, deletedAt: null, createdAt: new Date() };
+          rows.push(created);
+          return Promise.resolve(created);
+        },
+      },
+      publicUrl: PUBLIC,
+      masterKey: KEY,
+    });
+    const stored = await storage.put({ tenantId: "tenant-a", runId: "run-1", name: "VAL-1.png", contentType: "image/png", bytes: new Uint8Array([1]), kind: "screenshot" });
+    expect(rows[0]!.openToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(stored.storageRef).toBe(`${PUBLIC}/artifacts/${rows[0]!.id}/${rows[0]!.openToken}`);
+  });
 });
 
 describe("the artifact routes", () => {
@@ -71,7 +102,7 @@ describe("the artifact routes", () => {
       artifacts: { byId: (id) => Promise.resolve(id === artifact.id ? artifact : null) },
       objectStore: () => Promise.resolve({ presignGet: (key) => `https://bucket.example/${key}?X-Amz-Signature=x` }),
       principal: () => Promise.resolve(principal as never),
-      masterKey: KEY,
+      masterKeys: KEY,
     });
     return app;
   };
@@ -95,6 +126,9 @@ describe("the artifact routes", () => {
     expect((await build(null, trace).inject({ url: `/artifacts/${trace.id}/${openLinkToken(KEY, trace.id)}` })).statusCode).toBe(404);
     const deleted = record({ deletedAt: new Date() });
     expect((await build(null, deleted).inject({ url: `/artifacts/${deleted.id}/${openLinkToken(KEY, deleted.id)}` })).statusCode).toBe(404);
+    const tokened = record({ openToken: "random-token" });
+    expect((await build(null, tokened).inject({ url: `/artifacts/${tokened.id}/random-token` })).statusCode).toBe(302);
+    expect((await build(null, tokened).inject({ url: `/artifacts/${tokened.id}/${openLinkToken(KEY, tokened.id)}` })).statusCode).toBe(404);
   });
 });
 

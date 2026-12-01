@@ -15,7 +15,7 @@ import { SkaelRegistry } from "~/adapters/skael/skael-registry.js";
 import { OrganizationSkillsRegistry } from "~/adapters/github/organization-skills-registry.js";
 import { GitHubSkillProposals } from "~/adapters/github/github-skill-proposals.js";
 import { Worker } from "@temporalio/worker";
-import { loadEnv } from "~/config/env.js";
+import { loadEnv, masterKeysOf } from "~/config/env.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { metrics, registry, setActiveRunsSource } from "~/telemetry/metrics.js";
 import { createWorkerHealth } from "~/telemetry/worker-health.js";
@@ -132,13 +132,15 @@ if (process.argv.includes("--version")) {
 }
 
 const env = loadEnv();
+// docs/specs/operations-and-key-rotation.md. The current key, then the old key during a rotation.
+const masterKeys = masterKeysOf(env);
 // docs/specs/release-0-1-0.md. The master key is the one secret of the environment. Every
 // credential the install settings decrypt joins the redactor when it is read.
-const redactor = new Redactor([env.FACTOREE_MASTER_KEY]);
+const redactor = new Redactor([...masterKeys]);
 const logger = createLogger({ level: env.FACTOREE_LOG_LEVEL, redactor });
 const prisma = createPrismaClient(env.FACTOREE_DATABASE_URL);
-const settings = new PrismaInstallSettingsStore(prisma, env.FACTOREE_MASTER_KEY, (value) => redactor.addSecret(value));
-const tenants = new PrismaTenantRegistry(prisma, env.FACTOREE_MASTER_KEY);
+const settings = new PrismaInstallSettingsStore(prisma, masterKeys, (value) => redactor.addSecret(value));
+const tenants = new PrismaTenantRegistry(prisma, masterKeys);
 const products = new PrismaProductRegistry(prisma);
 const repositories = new PrismaRepositoryRegistry(prisma);
 
@@ -160,7 +162,7 @@ const localSandboxAllowed = env.FACTOREE_UNSAFE_LOCAL_SANDBOX === "1";
 // DI-15.14. Every create takes a slot of the maxLive of its provider, across all workers.
 // docs/specs/sandbox-provider-spillover.md. The install lists several providers. A run is pinned to
 // one, and holds its slots there from start to end.
-const sandboxProviders = new PrismaSandboxProviderStore(prisma, env.FACTOREE_MASTER_KEY, (value) => redactor.addSecret(value));
+const sandboxProviders = new PrismaSandboxProviderStore(prisma, masterKeys, (value) => redactor.addSecret(value));
 const leases = new PrismaSandboxLeaseStore(prisma);
 const buildAheadFailures = new PrismaBuildAheadFailureStore(prisma);
 const sandbox = new SettingsSandbox({
@@ -384,7 +386,7 @@ function isLinearAuthenticationError(error: unknown): boolean {
 // SDD section 18. The reader clones each repository into a temporary mirror, so the worker owns
 // its lifetime and removes the mirrors at shutdown.
 const repositoryReader = new GitRepositoryReader();
-const secrets = new PrismaSecretStore(prisma, env.FACTOREE_MASTER_KEY);
+const secrets = new PrismaSecretStore(prisma, masterKeys);
 
 // Ruling 1 and ruling 2. One credential path to GitHub: every GitHub adapter mints its token
 // through this one provider, and every mint carries only the scope its one operation needs.

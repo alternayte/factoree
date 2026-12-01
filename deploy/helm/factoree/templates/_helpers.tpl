@@ -42,6 +42,13 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
     secretKeyRef:
       name: {{ required "masterKey.existingSecret is required" .Values.masterKey.existingSecret }}
       key: {{ .Values.masterKey.key }}
+{{- if .Values.masterKey.previousKey }}
+- name: FACTOREE_MASTER_KEY_PREVIOUS
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.masterKey.existingSecret }}
+      key: {{ .Values.masterKey.previousKey }}
+{{- end }}
 - name: FACTOREE_TEMPORAL_ADDRESS
   value: {{ required "temporal.address is required" .Values.temporal.address | quote }}
 - name: FACTOREE_TEMPORAL_NAMESPACE

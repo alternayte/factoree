@@ -12,7 +12,7 @@ describe("stored artifacts", () => {
       const now = new Date();
       const old = new Date(now.getTime() - 10 * 24 * 60 * 60_000);
       const make = async (id: string, kind: string, createdAt: Date) => {
-        await store.create({ id, tenantId, runId, kind, name: `${kind}.bin`, contentType: "application/octet-stream", objectKey: `evidence/${tenantId}/${runId}/${id}`, bytes: 10, sha256: id });
+        await store.create({ id, tenantId, runId, kind, name: `${kind}.bin`, contentType: "application/octet-stream", objectKey: `evidence/${tenantId}/${runId}/${id}`, bytes: 10, sha256: id, openToken: null });
         await prisma.storedArtifact.update({ where: { id }, data: { createdAt } });
         await prisma.evidence.create({
           data: { tenantId, runId, kind, source: kind, sha256: id, storageRef: `https://factoree.example/artifacts/${id}`, metadata: {}, idempotencyKey: id },

@@ -1,6 +1,6 @@
 import type { InstallSettings as InstallSettingsRow } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
-import { decryptSecret, encryptSecret } from "~/domain/policy/crypto.js";
+import { decryptSecret, encryptSecret, type MasterKeys } from "~/domain/policy/crypto.js";
 import { EVIDENCE_STORES, type EvidenceStoreName, type InstallSettings, type InstallSettingsPatch, type InstallSettingsStore } from "~/domain/settings/install-settings.js";
 
 const ROW_ID = "install";
@@ -12,7 +12,7 @@ const ROW_ID = "install";
 export class PrismaInstallSettingsStore implements InstallSettingsStore {
   constructor(
     private readonly prisma: FactoreePrismaClient,
-    private readonly masterKey: string,
+    private readonly masterKey: MasterKeys,
     /**
      * Receives every credential this store decrypts. The API and the worker pass it to the log
      * redactor, so a stored credential never reaches a log line (SDD section 60).

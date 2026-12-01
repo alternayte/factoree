@@ -1,3 +1,4 @@
+import type { MasterKeys } from "~/domain/policy/crypto.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { ARTIFACT_REDIRECT_SECONDS, dispositionOf, isOpenLinkToken, OPEN_LINK_KINDS } from "~/domain/evidence/artifact-links.js";
@@ -10,7 +11,8 @@ export interface ArtifactRouteDependencies {
   objectStore: () => Promise<Pick<ObjectStore, "presignGet"> | null>;
   /** The signed-in person or API key of a request, or null. */
   principal: (request: FastifyRequest) => Promise<Principal | null>;
-  masterKey: string;
+  /** The configured master keys, the current key first (docs/specs/operations-and-key-rotation.md). */
+  masterKeys: MasterKeys;
 }
 
 const ID = /^[0-9a-f-]{36}$/;
@@ -47,7 +49,7 @@ export const registerArtifactRoutes = (app: FastifyInstance, dependencies: Artif
       artifact === null ||
       artifact.deletedAt !== null ||
       !OPEN_LINK_KINDS.has(artifact.kind) ||
-      !isOpenLinkToken(dependencies.masterKey, artifact.id, request.params.token)
+      !isOpenLinkToken(dependencies.masterKeys, artifact, request.params.token)
     ) {
       return reply.code(404).type("text/plain").send("No such artifact.");
     }

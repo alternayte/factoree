@@ -12,6 +12,8 @@ export interface StoredArtifactRecord {
   objectKey: string;
   bytes: number;
   sha256: string;
+  /** docs/specs/operations-and-key-rotation.md. Null on a row from before 0.29.0 until rotate-key fills it. */
+  openToken: string | null;
   deletedAt: Date | null;
   createdAt: Date;
 }

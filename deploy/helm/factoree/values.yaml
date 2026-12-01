@@ -16,6 +16,9 @@ database:
 masterKey:
   existingSecret: factoree-master-key
   key: key
+  # docs/operations.md. During a key rotation, the key in the same Secret that holds the old key
+  # (FACTOREE_MASTER_KEY_PREVIOUS). Empty sets no old key.
+  previousKey: ""
 
 # An external Temporal service. The chart runs no Temporal server.
 temporal:

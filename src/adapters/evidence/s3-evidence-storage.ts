@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
-import { artifactLinkOf, evidenceObjectKey } from "~/domain/evidence/artifact-links.js";
+import { artifactLinkOf, evidenceObjectKey, newOpenToken } from "~/domain/evidence/artifact-links.js";
 import { hashArtifactBytes, type EvidenceStorage, type PutArtifactInput, type StoredArtifact } from "~/domain/evidence/evidence-storage.js";
 import type { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 
@@ -9,6 +9,7 @@ export interface S3EvidenceStorageOptions {
   objectStore: () => Promise<ObjectStore | null>;
   artifacts: Pick<PrismaStoredArtifactStore, "findSame" | "create">;
   publicUrl: string;
+  /** The current master key. Only the link of a row from before 0.29.0, with no open token, uses it. */
   masterKey: string;
 }
 
@@ -24,12 +25,14 @@ export class S3EvidenceStorage implements EvidenceStorage {
 
   async put(input: PutArtifactInput): Promise<StoredArtifact> {
     const sha256 = hashArtifactBytes(input.bytes);
-    const linkOf = (artifact: { id: string; kind: string }) => artifactLinkOf(this.options.publicUrl, this.options.masterKey, artifact);
+    const linkOf = (artifact: { id: string; kind: string; openToken: string | null }) => artifactLinkOf(this.options.publicUrl, this.options.masterKey, artifact);
     const same = await this.options.artifacts.findSame(input.runId, input.name, sha256);
     if (same !== null) return { storageRef: linkOf(same), sha256, byteLength: same.bytes };
     const store = await this.options.objectStore();
     if (store === null) throw new Error("the evidence store is S3, and the object store in Install settings is not complete");
     const id = randomUUID();
+    // docs/specs/operations-and-key-rotation.md. The open link no longer depends on the master key.
+    const openToken = newOpenToken();
     const objectKey = evidenceObjectKey(input.tenantId, input.runId, id, input.name);
     await store.put(objectKey, Buffer.from(input.bytes), input.contentType);
     await this.options.artifacts.create({
@@ -42,7 +45,8 @@ export class S3EvidenceStorage implements EvidenceStorage {
       objectKey,
       bytes: input.bytes.byteLength,
       sha256,
+      openToken,
     });
-    return { storageRef: linkOf({ id, kind: input.kind }), sha256, byteLength: input.bytes.byteLength };
+    return { storageRef: linkOf({ id, kind: input.kind, openToken }), sha256, byteLength: input.bytes.byteLength };
   }
 }
