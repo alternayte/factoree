@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-01
+
+### Added
+
+- Factoree refuses to publish a patch that adds a secret. The worker scans each captured patch, and the exact bytes of each push, for every secret value it holds for the run and for new strings in a known credential format, file names included. A string that the base SHA, or the head of the pull request, already holds is exempt, and so is a `test` product secret that the repository already holds in the same form. A hit is a repair finding that names the file, the line and the secret name, never the value. A hit that survives the last repair ends the run as SECRET_IN_PATCH, and a hit in a setup fails that setup part, so no setup pull request opens (GitHub issue 131, docs/specs/secret-in-patch.md, DI-21.275 to DI-21.288).
+- A product has an optional cost cap per run and an optional monthly budget, both in USD. A run that reaches the cap ends as COST_CAP_REACHED, and Claude Code gets what is left of the cap through `--max-budget-usd`. When the monthly budget is spent, a new run waits as WAITING_FOR_BUDGET until an admin raises the budget or the UTC month turns. Open runs finish. Both are unset after the upgrade, so behaviour does not change until an admin sets one (GitHub issue 132, docs/specs/cost-limits.md, DI-21.289 to DI-21.300).
+
+### Fixed
+
+- A bring-current conflict in a lockfile, or in any other file the bootstrap reads, no longer fails the conflict follow-up run as FAILED_CONFIGURATION. The work sprite runs the bootstrap on the pull request head and then takes the conflicted merge. The implementer prompt names the conflicted files and tells the agent to regenerate a lockfile with the package manager's own install or lock command. A failure to apply the conflicted merge ends MERGE_CONFLICT_UNPREPARED, which names the files, and Factoree does not start the same conflict follow-up again for the same base and head (GitHub issue 154, DI-21.301 to DI-21.310).
+
 ## [0.27.0] - 2026-11-30
 
 ### Changed
