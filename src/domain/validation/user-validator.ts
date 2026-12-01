@@ -1,4 +1,6 @@
-import type { AccountConfig, PreviewConfig } from "~/domain/runs/project-runtime-config.js";
+import type { AccountConfig, PreviewConfig, ProbeConfig } from "~/domain/runs/project-runtime-config.js";
+import { executeCommandCheck, pollClause, type CommandCheckResult } from "~/domain/validation/command-check.js";
+import { isCommandSetupStep, PROBE_INPUT_VARIABLE } from "~/domain/validation/validation-plan.js";
 import type { VerifyCommandText } from "~/domain/validation/verify-command-rule.js";
 import {
   startPreview,
@@ -25,7 +27,7 @@ import type {
   UserValidationOutcome,
 } from "~/domain/validation/validation-result.js";
 import { summarizeUserValidation } from "~/domain/validation/validation-result.js";
-import { executeHttpAssertion, type HttpValidationFetch } from "~/domain/validation/http-validation.js";
+import { executeHttpAssertion, sendSetupRequest, type HttpValidationFetch } from "~/domain/validation/http-validation.js";
 import { resolvePreviewUrl } from "~/domain/validation/preview-url.js";
 import type {
   BrowserDriver,
@@ -111,6 +113,11 @@ export interface UserValidationInput {
   planRules?: PlanTargetRules;
   /** GitHub issue 93, DI-21.192. The verify commands a command entry must keep the variables of. */
   verifyCommands?: readonly VerifyCommandText[];
+  /**
+   * docs/specs/proof-without-a-page.md. The probes of the repository. A base sprite takes the probes
+   * of the check sprite's config. Absent: the plan may name no probe.
+   */
+  probes?: readonly ProbeConfig[];
   /**
    * docs/specs/change-sets.md, DI-21.146. A preview the caller started and stops itself: the
    * preview of a provider that stays up while its wired group runs. The pass never stops it.
@@ -225,35 +232,73 @@ const hash = (redactor: Redactor, value: string): string => {
   return digest.toString(16);
 };
 
+/** docs/specs/proof-without-a-page.md. Runs a command check in the primary worktree, as the agent user. */
+const runCommandCheck = (
+  dependencies: UserValidatorDependencies,
+  input: UserValidationInput,
+  handle: PreviewHandle | null,
+  check: Parameters<typeof executeCommandCheck>[1],
+): Promise<CommandCheckResult> =>
+  executeCommandCheck(
+    {
+      exec: (command, environment) =>
+        dependencies.sandbox.exec(input.ref, {
+          file: "sh",
+          args: ["-c", command],
+          cwd: input.primaryPath,
+          env: { ...input.environment, ...environment },
+          timeoutMs: Math.max(1_000, input.timeoutMs),
+        }),
+      sendHttp: handle === null ? null : (request) => sendSetupRequest(request, handle.baseUrl, dependencies.fetchImpl, dependencies.redactor),
+      redactor: dependencies.redactor,
+    },
+    check,
+  );
+
+/** A reason with a capital first letter. */
+const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/** The evidence log of a command run, stdout then stderr, redacted. */
+const commandLog = (dependencies: UserValidatorDependencies, ran: CommandCheckResult): { stdout: string; stderr: string; log: string } => {
+  const stdout = ran.last === null ? "" : dependencies.redactor.redactText(ran.last.stdout);
+  const stderr = ran.last === null ? "" : dependencies.redactor.redactText(ran.last.stderr);
+  return { stdout, stderr, log: `--- stdout ---\n${stdout}\n--- stderr ---\n${stderr}\n` };
+};
+
 /** Runs a `command` or `test` assertion inside the sandbox. Rule 9. */
 const executeCommandAssertion = async (
   dependencies: UserValidatorDependencies,
   input: UserValidationInput,
   assertion: ValidationAssertion,
   entry: Extract<ValidationPlanEntry, { kind: "command" }>,
+  handle: PreviewHandle | null = null,
 ): Promise<AssertionOutcome> => {
   const artifactKind = assertion.method === "test" ? "test-report" : "command-output";
   const source = `command:${assertion.id}`;
-  const result = await dependencies.sandbox.exec(input.ref, {
-    file: "sh",
-    args: ["-c", entry.command.run],
-    cwd: input.primaryPath,
-    env: input.environment,
-    timeoutMs: input.timeoutMs,
+  const expectOutputContains = entry.command.expectOutputContains ?? null;
+  // docs/specs/proof-without-a-page.md. The setup commands, the output match and the poll of the entry.
+  const ran = await runCommandCheck(dependencies, input, handle, {
+    run: entry.command.run,
+    expectExitCode: entry.command.expectExitCode,
+    expectOutputContains,
+    setup: entry.setup ?? [],
+    poll: entry.poll,
+    environment: {},
   });
-
-  const redactedStdout = dependencies.redactor.redactText(result.stdout);
-  const redactedStderr = dependencies.redactor.redactText(result.stderr);
+  const { stdout: redactedStdout, stderr: redactedStderr, log } = commandLog(dependencies, ran);
   // SDD section 60. The command text comes from the agent-authored plan, and that session holds
   // Project test secrets. Redact it before it reaches a persisted record or a persisted reason.
   const redactedRun = dependencies.redactor.redactText(entry.command.run);
+  const redactedExpected = expectOutputContains === null ? null : dependencies.redactor.redactText(expectOutputContains);
   const metadata = {
     command: redactedRun,
-    exitCode: result.exitCode,
+    exitCode: ran.last?.exitCode ?? null,
     expectExitCode: entry.command.expectExitCode,
-    stdoutHash: hash(dependencies.redactor, result.stdout),
-    stderrHash: hash(dependencies.redactor, result.stderr),
-    log: `--- stdout ---\n${redactedStdout}\n--- stderr ---\n${redactedStderr}\n`,
+    ...(redactedExpected === null ? {} : { expectOutputContains: redactedExpected, matchedLine: ran.matchedLine }),
+    ...(entry.setup === undefined && entry.poll === undefined ? {} : { setup: ran.steps, polls: ran.polls, waitedMs: ran.waitedMs }),
+    stdoutHash: hash(dependencies.redactor, ran.last?.stdout ?? ""),
+    stderrHash: hash(dependencies.redactor, ran.last?.stderr ?? ""),
+    log,
   };
   const artifact: EvidenceArtifact = {
     kind: artifactKind,
@@ -263,7 +308,6 @@ const executeCommandAssertion = async (
     metadata,
   };
 
-  const passed = result.exitCode === entry.command.expectExitCode;
   // GitHub issue 93, DI-21.192. A reader must see which command earned the result when the plan
   // ran another one than the contract names, and why a failed one failed, without a download.
   // A `test` criterion names a test file as its check, not a command, so only `command` compares.
@@ -272,28 +316,112 @@ const executeCommandAssertion = async (
     contractCheck !== null && normalizedCommand(contractCheck) !== normalizedCommand(entry.command.run)
       ? ` The validator ran this command in place of the contract check "${dependencies.redactor.redactText(contractCheck)}".`
       : "";
+  const before = ran.steps === "" ? "" : `${ran.steps}, then `;
+  if (ran.stoppedBy !== null) {
+    return {
+      assertionId: assertion.id,
+      method: assertion.method,
+      result: ran.result,
+      reason: sentence(`${before}${ran.stoppedBy}.${swapped}`),
+      artifacts: [artifact],
+    };
+  }
+  const passed = ran.result === "PASS";
   // docs/specs/sandbox-memory-and-size.md. A command the kernel killed out of memory, or that hit a
   // full disk, proves nothing about the change: the pass stops on the sandbox fault.
   const note = passed
     ? null
     : await throwOnSandboxFault(dependencies.sandbox, input.ref, {
-        exitCode: result.exitCode,
-        stoppedByFactoree: result.timedOut,
-        output: metadata.log,
+        exitCode: ran.last?.exitCode ?? null,
+        stoppedByFactoree: ran.last?.timedOut ?? false,
+        output: log,
         step: "validate",
         checkName: `the command check of ${assertion.id}`,
         command: redactedRun,
       });
+  const exitCode = String(ran.last?.exitCode ?? "none");
+  const after = pollClause(ran, entry.poll);
   const tail = passed ? "" : `${outputTail(redactedStdout, redactedStderr)}${note === null ? "" : ` ${note}`}`;
-  return {
-    assertionId: assertion.id,
-    method: assertion.method,
-    result: passed ? "PASS" : "FAIL",
-    reason: passed
-      ? `"${redactedRun}" exited with the expected code ${String(entry.command.expectExitCode)}.${swapped}`
-      : `"${redactedRun}" exited with code ${String(result.exitCode)}, expected ${String(entry.command.expectExitCode)}.${swapped}${tail}`,
-    artifacts: [artifact],
+  const holds = redactedExpected === null ? "" : ` and its output held "${redactedExpected}"`;
+  const reason = passed
+    ? `${before}"${redactedRun}" exited with the expected code ${String(entry.command.expectExitCode)}${holds}${after}.${swapped}`
+    : !ran.exitMatches
+      ? `${before}"${redactedRun}" exited with code ${exitCode}, expected ${String(entry.command.expectExitCode)}${after}.${swapped}${tail}`
+      : `${before}"${redactedRun}" exited with the expected code ${String(entry.command.expectExitCode)}, and its output did not hold "${String(redactedExpected)}"${after}.${swapped}${tail}`;
+  return { assertionId: assertion.id, method: assertion.method, result: passed ? "PASS" : "FAIL", reason, artifacts: [artifact] };
+};
+
+/**
+ * docs/specs/proof-without-a-page.md. Runs a probe entry: the probe command of the repository with
+ * the input in $FACTOREE_PROBE_INPUT, as a command entry with exit code 0. The reason names the
+ * probe, the input and the matched output, so a reader sees what was observed, not a shell line.
+ */
+const executeProbeAssertion = async (
+  dependencies: UserValidatorDependencies,
+  input: UserValidationInput,
+  assertion: ValidationAssertion,
+  entry: Extract<ValidationPlanEntry, { kind: "probe" }>,
+  probe: ProbeConfig,
+  handle: PreviewHandle | null,
+): Promise<AssertionOutcome> => {
+  const ran = await runCommandCheck(dependencies, input, handle, {
+    run: probe.run,
+    expectExitCode: 0,
+    expectOutputContains: entry.expectOutputContains,
+    setup: entry.setup ?? [],
+    poll: entry.poll,
+    environment: { [PROBE_INPUT_VARIABLE]: entry.input },
+  });
+  const { stdout, stderr, log } = commandLog(dependencies, ran);
+  const redactedInput = dependencies.redactor.redactText(entry.input);
+  const redactedExpected = dependencies.redactor.redactText(entry.expectOutputContains);
+  const metadata = {
+    probe: probe.name,
+    input: redactedInput,
+    expectOutputContains: redactedExpected,
+    matchedLine: ran.matchedLine,
+    exitCode: ran.last?.exitCode ?? null,
+    setup: ran.steps,
+    polls: ran.polls,
+    waitedMs: ran.waitedMs,
+    log,
   };
+  const artifact: EvidenceArtifact = {
+    kind: assertion.method === "test" ? "test-report" : "command-output",
+    source: `probe:${assertion.id}`,
+    contentType: "text/plain",
+    bytes: artifactBytes(metadata),
+    metadata,
+  };
+  const before = ran.steps === "" ? "" : `${ran.steps}, then `;
+  const named = `the probe ${probe.name} with input "${redactedInput}"`;
+  if (ran.stoppedBy !== null) {
+    return {
+      assertionId: assertion.id,
+      method: assertion.method,
+      result: ran.result,
+      reason: sentence(`${before}${ran.stoppedBy}, so ${named} did not run.`),
+      artifacts: [artifact],
+    };
+  }
+  const passed = ran.result === "PASS";
+  const note = passed
+    ? null
+    : await throwOnSandboxFault(dependencies.sandbox, input.ref, {
+        exitCode: ran.last?.exitCode ?? null,
+        stoppedByFactoree: ran.last?.timedOut ?? false,
+        output: log,
+        step: "validate",
+        checkName: `the probe check of ${assertion.id}`,
+        command: probe.name,
+      });
+  const after = pollClause(ran, entry.poll);
+  const reason = passed
+    ? `${before}${named} printed "${ran.matchedLine ?? redactedExpected}"${after}.`
+    : !ran.exitMatches
+      ? `${before}${named} exited with code ${String(ran.last?.exitCode ?? "none")}${after}.${outputTail(stdout, stderr)}${note === null ? "" : ` ${note}`}`
+      : `${before}${named} printed no line holding "${redactedExpected}"${after}.${outputTail(stdout, stderr)}${note === null ? "" : ` ${note}`}`;
+  return { assertionId: assertion.id, method: assertion.method, result: passed ? "PASS" : "FAIL", reason, artifacts: [artifact] };
 };
 
 /** The check the contract statement names after " Check: ", as the contract builder writes it. */
@@ -563,6 +691,7 @@ const validate = async (
         (input.accounts ?? []).map((account) => account.name),
         input.planRules,
         input.verifyCommands ?? [],
+        (input.probes ?? []).map((probe) => probe.name),
       );
     } catch (error) {
       if (error instanceof ValidationPlanInvalidError) {
@@ -620,7 +749,10 @@ const validate = async (
     forYourEye.length > 0 ||
     pendingAssertions.some((assertion) => {
       const kind = planKindForMethod(assertion.method);
-      return needsPreview(kind);
+      // docs/specs/proof-without-a-page.md. A probe entry with an http setup step sends it to the preview.
+      const entry = planEntries.get(assertion.id);
+      const probeHttp = entry?.kind === "probe" && (entry.setup ?? []).some((step) => !isCommandSetupStep(step));
+      return needsPreview(kind) || probeHttp;
     });
 
   const previewMisconfigured = input.preview === null || !input.preview.enabled;
@@ -804,14 +936,18 @@ const validate = async (
             };
           }
         }
+      } else if (entry.kind === "probe") {
+        // docs/specs/proof-without-a-page.md. A probe runs as a command entry with exit code 0.
+        const probe = (input.probes ?? []).find((candidate) => candidate.name === entry.probe)!;
+        outcome = await executeProbeAssertion(dependencies, input, assertion, entry, probe, handle);
       } else {
         // Rule 9.
-        outcome = await executeCommandAssertion(dependencies, input, assertion, entry);
+        outcome = await executeCommandAssertion(dependencies, input, assertion, entry, handle);
       }
 
       // docs/specs/sandbox-memory-and-size.md. A browser or http check also fails when the kernel
       // killed the preview or the browser. The kernel log tells it from a failure of the change.
-      if (entry.kind !== "command" && (outcome.result === "FAIL" || outcome.result === "BLOCKED")) {
+      if (entry.kind !== "command" && entry.kind !== "probe" && (outcome.result === "FAIL" || outcome.result === "BLOCKED")) {
         await throwOnSandboxFault(dependencies.sandbox, input.ref, {
           exitCode: null,
           stoppedByFactoree: false,

@@ -3,7 +3,7 @@ import { verifyEnvironmentProblem, type VerifyCommandText } from "~/domain/valid
 import type { ValidationContract, ValidationMethod } from "~/domain/validation/validation-contract.js";
 import { isPreviewRelativePath } from "~/domain/validation/preview-url.js";
 
-export type PlanEntryKind = "http" | "browser" | "command";
+export type PlanEntryKind = "http" | "browser" | "command" | "probe";
 
 export interface HttpPlanRequest {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD";
@@ -176,7 +176,28 @@ export const classSelectorReason = (assertionId: string, stepNumber: number, sel
 export interface CommandPlanEntry {
   run: string;
   expectExitCode: number;
+  /**
+   * docs/specs/proof-without-a-page.md. A text the output, stdout and stderr together, must hold.
+   * Absent in a plan of an older run, which checks the exit code alone.
+   */
+  expectOutputContains?: string | undefined;
 }
+
+/** docs/specs/proof-without-a-page.md. A setup command of a command or probe entry. It must exit 0. */
+export interface CommandSetupStep {
+  command: string;
+}
+
+/** docs/specs/proof-without-a-page.md. A setup step of a probe entry: an http request or a command. */
+export type ProbeSetupStep = HttpPlanRequest | CommandSetupStep;
+
+export const isCommandSetupStep = (step: ProbeSetupStep): step is CommandSetupStep => "command" in step;
+
+/** docs/specs/proof-without-a-page.md. The most setup steps one command or probe entry holds. */
+export const COMMAND_SETUP_MAX_STEPS = 4;
+
+/** docs/specs/proof-without-a-page.md. The environment variable a probe reads its input from. */
+export const PROBE_INPUT_VARIABLE = "FACTOREE_PROBE_INPUT";
 
 /**
  * docs/specs/change-sets.md, DI-21.147. The target an entry of a change set runs against: the
@@ -201,7 +222,26 @@ export type ValidationPlanEntry =
       /** docs/specs/repository-setup-and-services.md. The account the entry starts signed in as. */
       as?: string | undefined;
     } & EntryTarget)
-  | ({ assertionId: string; kind: "command"; command: CommandPlanEntry } & EntryTarget);
+  | ({
+      assertionId: string;
+      kind: "command";
+      command: CommandPlanEntry;
+      /** docs/specs/proof-without-a-page.md. Commands that run once, in order, before the check. */
+      setup?: CommandSetupStep[] | undefined;
+      /** docs/specs/proof-without-a-page.md. Runs the check again until it matches or the timeout ends. */
+      poll?: HttpPoll | undefined;
+    } & EntryTarget)
+  | ({
+      assertionId: string;
+      kind: "probe";
+      /** The name of a probe of `.factoree/config.yaml`. */
+      probe: string;
+      /** The value of $FACTOREE_PROBE_INPUT. */
+      input: string;
+      expectOutputContains: string;
+      setup?: ProbeSetupStep[] | undefined;
+      poll?: HttpPoll | undefined;
+    } & EntryTarget);
 
 /** docs/specs/change-sets.md, DI-21.147. The value of `target` that names the wired group of the run. */
 export const SET_TARGET = "set";
@@ -252,6 +292,7 @@ export const planKindForMethod = (method: ValidationMethod): PlanEntryKind | nul
       return "browser";
     case "command":
     case "test":
+      // docs/specs/proof-without-a-page.md. A probe entry also serves these methods.
       return "command";
     case "code_review":
     case "manual":
@@ -313,8 +354,10 @@ const browserStepSchema = z.discriminatedUnion("action", [
 ]);
 
 const commandPlanEntrySchema = z
-  .object({ run: z.string().min(1), expectExitCode: z.number().int() })
+  .object({ run: z.string().min(1), expectExitCode: z.number().int(), expectOutputContains: z.string().min(1).optional() })
   .strict();
+
+const commandSetupStepSchema = z.object({ command: z.string().min(1) }).strict();
 
 const httpPollSchema = z
   .object({ timeoutSeconds: z.number().int().min(1).max(HTTP_POLL_MAX_SECONDS), intervalSeconds: z.number().int().min(1).max(HTTP_POLL_MAX_SECONDS) })
@@ -376,6 +419,20 @@ const planEntrySchema = z.discriminatedUnion("kind", [
       assertionId: z.string().min(1),
       kind: z.literal("command"),
       command: commandPlanEntrySchema,
+      setup: z.array(commandSetupStepSchema).max(COMMAND_SETUP_MAX_STEPS).optional(),
+      poll: httpPollSchema.optional(),
+      target: z.string().min(1).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      assertionId: z.string().min(1),
+      kind: z.literal("probe"),
+      probe: z.string().min(1),
+      input: z.string(),
+      expectOutputContains: z.string().min(1),
+      setup: z.array(z.union([commandSetupStepSchema, httpRequestSchema])).max(COMMAND_SETUP_MAX_STEPS).optional(),
+      poll: httpPollSchema.optional(),
       target: z.string().min(1).optional(),
     })
     .strict(),
@@ -417,6 +474,8 @@ export const parseValidationPlan = (
    * runs the tool of one must set the variables it sets. Absent or empty: no such rule.
    */
   verifyCommands: readonly VerifyCommandText[] = [],
+  /** docs/specs/proof-without-a-page.md. The probe names the repository defines. */
+  probes: readonly string[] = [],
 ): ValidationPlan => {
   let document: unknown;
   try {
@@ -465,7 +524,7 @@ export const parseValidationPlan = (
       );
       continue;
     }
-    if (entry.kind !== requiredKind) {
+    if (entry.kind !== requiredKind && !(entry.kind === "probe" && requiredKind === "command")) {
       reasons.push(
         `The Validation Plan entry for "${entry.assertionId}" is a "${entry.kind}" check, but ` +
           `the frozen method "${assertion.method}" requires a "${requiredKind}" check.`,
@@ -567,7 +626,22 @@ export const parseValidationPlan = (
       }
     }
 
-    for (const request of entry.kind === "http" ? [...(entry.setup ?? []), entry.request] : []) {
+    // docs/specs/proof-without-a-page.md. A probe entry names a probe the repository defines.
+    if (entry.kind === "probe" && !probes.includes(entry.probe)) {
+      reasons.push(
+        `The Validation Plan probe entry for "${entry.assertionId}" names the probe "${entry.probe}", which ` +
+          (probes.length === 0
+            ? "is not a probe. The repository defines no probe, so use a command entry."
+            : `is not a probe. The probes are: ${probes.join(", ")}.`),
+      );
+    }
+    const requests =
+      entry.kind === "http"
+        ? [...(entry.setup ?? []), entry.request]
+        : entry.kind === "probe"
+          ? (entry.setup ?? []).filter((step): step is HttpPlanRequest => !isCommandSetupStep(step))
+          : [];
+    for (const request of requests) {
       if (isPreviewRelativePath(request.path)) continue;
       reasons.push(
         `The Validation Plan http entry for "${entry.assertionId}" holds the path ` +
@@ -634,4 +708,77 @@ export const checkSelectorCorrection = (
     return { problem: classSelectorReason(entry.assertionId, classStep + 1, stepSelectorOf(entry.steps[classStep]!)!) };
   }
   return { entry };
+};
+
+/** A JSON text of a value with sorted object keys and no undefined field, so two entries compare on content. */
+const canonicalJson = (value: unknown): string => {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`);
+  return `{${entries.join(",")}}`;
+};
+
+/** The rules the plan of a Not proven round is parsed with, as `parseValidationPlan` takes them. */
+export interface PlanParseRules {
+  accounts: readonly string[];
+  rules?: PlanTargetRules | undefined;
+  verifyCommands: readonly VerifyCommandText[];
+  probes: readonly string[];
+}
+
+/**
+ * docs/specs/proof-without-a-page.md. Checks the plan the validator wrote in the one Not proven
+ * round against the stored plan. The round may rewrite only the Not proven entries: each keeps its
+ * `assertionId`, may change any other field to a kind the frozen method allows, and every other
+ * entry must stay as stored. At least one Not proven entry must change. It answers the merged plan
+ * and the rewritten entries, or the problem Factoree rejected the round for.
+ */
+export const checkNotProvenRewrite = (
+  stored: ValidationPlan,
+  candidateText: string,
+  contract: ValidationContract,
+  notProven: readonly string[],
+  rules: PlanParseRules,
+): { plan: ValidationPlan; rewritten: ValidationPlanEntry[] } | { problem: string } => {
+  let candidate: ValidationPlan;
+  try {
+    candidate = parseValidationPlan(candidateText, contract, rules.accounts, rules.rules, rules.verifyCommands, rules.probes);
+  } catch (error) {
+    if (error instanceof ValidationPlanInvalidError) return { problem: error.message };
+    throw error;
+  }
+  const open = new Set(notProven);
+  const before = new Map(stored.entries.map((entry) => [entry.assertionId, entry]));
+  const after = new Map(candidate.entries.map((entry) => [entry.assertionId, entry]));
+  const changedOthers: string[] = [];
+  for (const [id, entry] of before) {
+    if (open.has(id)) continue;
+    const next = after.get(id);
+    if (next === undefined || canonicalJson(next) !== canonicalJson(entry)) changedOthers.push(id);
+  }
+  for (const id of after.keys()) {
+    if (!before.has(id) && !open.has(id)) changedOthers.push(id);
+  }
+  if (changedOthers.length > 0) {
+    return {
+      problem:
+        `the plan changes ${changedOthers.map((id) => `"${id}"`).join(", ")}, which ${changedOthers.length === 1 ? "is" : "are"} not Not proven. ` +
+        "The round may rewrite only the Not proven entries, because every other check already proved its criterion",
+    };
+  }
+  const missing = notProven.filter((id) => !after.has(id));
+  if (missing.length > 0) {
+    return { problem: `the plan holds no entry for ${missing.map((id) => `"${id}"`).join(", ")}. Keep each assertionId` };
+  }
+  const rewritten = notProven
+    .map((id) => after.get(id)!)
+    .filter((entry) => {
+      const old = before.get(entry.assertionId);
+      return old === undefined || canonicalJson(old) !== canonicalJson(entry);
+    });
+  if (rewritten.length === 0) return { problem: "the plan rewrites no Not proven entry" };
+  return { plan: { ...stored, entries: stored.entries.map((entry) => after.get(entry.assertionId) ?? entry) }, rewritten };
 };

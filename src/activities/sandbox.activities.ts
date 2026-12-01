@@ -18,6 +18,7 @@ import type { SecretHit } from "~/domain/security/secret-scan.js";
 import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { recordSecretHits, secretInPatchFailure } from "./secret-hits.js";
 import { checkDefiningFilesOf } from "~/domain/runs/check-defining-files.js";
+import { baseSpriteFiles } from "~/domain/validation/base-run.js";
 import type {
   PreviewConfig,
   ProjectDefaults,
@@ -1416,6 +1417,62 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
         },
         (output) => output.spriteId,
       );
+    } catch (error) {
+      if (error instanceof Error) {
+        error.message = dependencies.redactor.redactText(error.message);
+        if (error.stack !== undefined) error.stack = dependencies.redactor.redactText(error.stack);
+      }
+      throw error;
+    }
+  },
+
+  /**
+   * docs/specs/proof-without-a-page.md. The base sprite of the base run: a sandbox at the base SHA,
+   * from the warm snapshot as a check sprite is, with the patch's version of each changed file that
+   * a frozen test path names and no other file of the patch, applied before the bootstrap. Its
+   * services, seed and preview start as a check sprite's do. No agent touches it. Kiln and E2B
+   * build it through the same sandbox manager.
+   */
+  async prepareBaseSandbox(
+    input: PrepareSandboxActivityInput & {
+      work: WorkSandbox;
+      /** The changed files of the patch the last passed attempt checked. */
+      changedFiles: string[];
+      /** The frozen test paths of the contract. */
+      testPaths: string[];
+      attempt: number;
+    },
+  ): Promise<PrepareSandboxActivityOutput & { baseFiles: string[] }> {
+    await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
+    const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+    const baseSha = input.work.baseSha;
+    try {
+      const baseFiles = baseSpriteFiles(input.changedFiles, input.testPaths);
+      const patchBase64 =
+        baseFiles.length === 0 ? "" : await dependencies.runs.lastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.primary.url));
+      if (patchBase64 === null) throw new PatchError("the run holds no patch of its last attempt, so the base sprite cannot take the test files.");
+      const checkInput: PrepareSandboxActivityInput = { ...input, primary: { ...input.primary, ref: baseSha } };
+      delete checkInput.pullRequestHead;
+      delete checkInput.pullRequestMerge;
+      const prepared = await build(dependencies, checkInput, async (ref, primaryPath) => {
+        await applyPatch(patchDependencies, { ref, primaryPath, baseSha, patchBase64, include: baseFiles });
+      });
+      if (prepared.checkout.primary.baseSha !== baseSha) {
+        await release(dependencies, prepared.ref.id, prepared.ref.adapter, () => dependencies.sandboxManager.release(prepared));
+        throw new PatchError("the base sprite did not check out the base SHA of the work sprite");
+      }
+      metrics.sandboxesCreated.inc({ tenant_id: input.tenantId, product_id: input.productId, adapter: prepared.ref.adapter });
+      dependencies.logger.info("base sandbox prepared", {
+        tenant_id: input.tenantId,
+        product_id: input.productId,
+        run_id: input.runId,
+        sprite_id: prepared.ref.id,
+        base_sha: baseSha,
+        base_files: baseFiles.length,
+        attempt: input.attempt,
+        step: "prepare_base",
+      });
+      return { ...toOutput(prepared), baseFiles };
     } catch (error) {
       if (error instanceof Error) {
         error.message = dependencies.redactor.redactText(error.message);

@@ -239,7 +239,8 @@ const recordPullRequests = async (
         baseBranch: target.baseBranch,
         // DI-21.104 and DI-21.112. Auto-merge follows only the head of an L4 run, and a commit that a
         // first run would publish as a draft records L2.
-        autonomyLevel: pullRequest !== null && draft ? "L2" : plan.refined.autonomyLevel,
+        // docs/specs/proof-without-a-page.md. A Not proven check records L2, so an L4 pull request does not merge.
+        autonomyLevel: (pullRequest !== null && draft) || plan.verified.notProven === true ? "L2" : plan.refined.autonomyLevel,
         // D2. The next PR follow-up run starts from this base.
         baseSha: target.baseSha,
         ...(pullRequest === null ? {} : { contractRevision: pullRequest.contractRevision }),
@@ -277,7 +278,9 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   const draft =
     (refined.autonomyLevel !== "L3" && refined.autonomyLevel !== "L4") ||
     (run.checkSprite?.checkDefiningFiles.length ?? 0) > 0 ||
-    verified.validationUnstableOnly;
+    verified.validationUnstableOnly ||
+    // docs/specs/proof-without-a-page.md. A change that no check depends on needs a human.
+    verified.notProven === true;
   const unmetBefore = prePublicationFailures(invariantFacts(run, plan, draft));
   if (unmetBefore.length > 0) {
     await run.fail("COMPLETION_INVARIANT_UNMET", `Factoree cannot prove this change, so it published nothing. ${unmetBefore.join(" ")}`);

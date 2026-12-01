@@ -69,6 +69,7 @@ class FakeProductRegistry implements ProductRegistry {
       effort: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null },
       silenceMinutes: 10,
       refinerCriteriaLimit: 20,
+      baseRun: true,
       repairMaxAttempts: 2,
       sandboxRetentionHours: 24,
       sandboxProviderIds: [],
@@ -182,6 +183,7 @@ class FakeProductRegistry implements ProductRegistry {
       effort: { ...row.effort, ...set(settings.effort) },
       ...(settings.silenceMinutes === undefined ? {} : { silenceMinutes: settings.silenceMinutes }),
       ...(settings.refinerCriteriaLimit === undefined ? {} : { refinerCriteriaLimit: settings.refinerCriteriaLimit }),
+      ...(settings.baseRun === undefined ? {} : { baseRun: settings.baseRun }),
       ...(settings.repairMaxAttempts === undefined ? {} : { repairMaxAttempts: settings.repairMaxAttempts }),
       ...(settings.sandboxRetentionHours === undefined ? {} : { sandboxRetentionHours: settings.sandboxRetentionHours }),
       ...(settings.maxConcurrentRuns === undefined ? {} : { maxConcurrentRuns: settings.maxConcurrentRuns }),
@@ -533,6 +535,27 @@ describe("Products administration API", () => {
 
     const cleared = await put({ reviewAppDenyList: [] });
     expect(cleared.json<{ reviewAppDenyList: string[] }>().reviewAppDenyList).toEqual([]);
+  });
+
+  // docs/specs/proof-without-a-page.md. The base run is on by default, and the product setting turns it off.
+  it("turns the base run off and reads it back", async () => {
+    const { app } = build({});
+    const created = await app.inject({
+      method: "POST",
+      url: "/admin/products",
+      payload: { linearWorkspaceId: "ws-1", slug: "base", name: "Base", linearTeamKey: "BAS" },
+    });
+    const product = created.json<{ id: string; baseRun: boolean }>();
+    expect(product.baseRun).toBe(true);
+
+    const set = await app.inject({
+      method: "PUT",
+      url: `/admin/products/${product.id}?linearWorkspaceId=ws-1`,
+      payload: { baseRun: false },
+    });
+    expect(set.statusCode).toBe(200);
+    const read = await app.inject({ method: "GET", url: `/admin/products/${product.id}?linearWorkspaceId=ws-1` });
+    expect(read.json<{ baseRun: boolean }>().baseRun).toBe(false);
   });
 
   // docs/specs/claude-code-runner.md. A model or an effort of one runner means nothing to the other.

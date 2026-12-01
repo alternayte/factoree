@@ -356,9 +356,17 @@ export const scanCapturedPatch = async (
  */
 export const applyPatch = async (
   dependencies: PatchDependencies,
-  input: PatchInput & { patchBase64: string },
+  input: PatchInput & {
+    patchBase64: string;
+    /**
+     * docs/specs/proof-without-a-page.md. The only paths of the patch to apply, for a base sprite.
+     * Absent applies the whole patch. An empty list applies nothing.
+     */
+    include?: readonly string[];
+  },
 ): Promise<void> => {
   if (input.patchBase64 === "") return;
+  if (input.include !== undefined && input.include.length === 0) return;
   const encodedPath = `${input.ref.workspacePath}/patch.b64`;
   const patchPath = `${input.ref.workspacePath}/patch.diff`;
   await dependencies.sandbox.writeFile(input.ref, encodedPath, input.patchBase64);
@@ -374,7 +382,9 @@ export const applyPatch = async (
         dependencies.redactor.redactText(decoded.stderr.trim()),
     );
   }
-  await git(dependencies, input, ["-C", input.primaryPath, "apply", "--binary", "--whitespace=nowarn", patchPath]);
+  // git reads an --include value as a glob, so a glob character in a path is escaped.
+  const includes = (input.include ?? []).map((path) => `--include=${path.replace(/[[\]*?\\]/g, (character) => `\\${character}`)}`);
+  await git(dependencies, input, ["-C", input.primaryPath, "apply", "--binary", "--whitespace=nowarn", ...includes, patchPath]);
 };
 
 /**

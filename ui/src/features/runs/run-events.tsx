@@ -18,6 +18,8 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   proposal_rejected: "proposal rejected",
   selector_recheck: "selector re-check",
   check_unstable: "unstable check",
+  base_run: "base run",
+  not_proven_round: "Not proven round",
   retry_started: "retry",
   agent_reattached: "reattached",
   review_report_trimmed: "description trimmed",

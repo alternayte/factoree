@@ -47,7 +47,23 @@ export interface ValidationAssertion {
   evidence: ValidationEvidenceKind[];
   /** SDD section 24. The state a validator is permitted to establish before the assertion runs. */
   preconditions: string[];
+  /**
+   * docs/specs/proof-without-a-page.md. Whether the check must fail or pass at the base SHA, as the
+   * refiner predicted before any code existed. Absent in a contract frozen before it existed, and
+   * for a criterion a human stated: its base outcome then shows and judges nothing.
+   */
+  onBase?: OnBase;
+  /**
+   * docs/specs/proof-without-a-page.md. The test path of a `test` assertion, as data, so the base
+   * sprite takes the patch's version of it. Absent for every other method and in an older contract.
+   */
+  testPath?: string;
 }
+
+/** docs/specs/proof-without-a-page.md. The predicted result of a check at the base SHA. */
+export type OnBase = "fails" | "passes";
+
+export const isOnBase = (value: unknown): value is OnBase => value === "fails" || value === "passes";
 
 /** SDD section 24. The frozen definition of success for one Run. */
 export interface ValidationContract {
@@ -117,6 +133,9 @@ export const validateValidationContract = (contract: ValidationContract): void =
         fail(`Validation assertion "${name}" requires the unknown evidence kind "${String(kind)}".`);
       }
     }
+    if (assertion.onBase !== undefined && !isOnBase(assertion.onBase)) {
+      fail(`Validation assertion "${name}" records the unknown base prediction "${String(assertion.onBase)}".`);
+    }
     if (seen.has(assertion.id)) fail(`Validation assertion "${name}" appears twice.`);
     seen.add(assertion.id);
   }
@@ -145,6 +164,8 @@ const assertionBlock = (assertion: ValidationAssertion): string[] => [
   `- method: ${assertion.method}`,
   `- evidence: ${assertion.evidence.join(", ")}`,
   `- preconditions: ${assertion.preconditions.length === 0 ? "none" : assertion.preconditions.join("; ")}`,
+  ...(assertion.testPath === undefined ? [] : [`- test path: ${assertion.testPath}`]),
+  ...(assertion.onBase === undefined ? [] : [`- on base: ${assertion.onBase}`]),
   "",
 ];
 

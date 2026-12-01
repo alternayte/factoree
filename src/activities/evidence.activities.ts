@@ -1,3 +1,4 @@
+import { latestBaseOutcomes, type BaseOutcomeRecord, type BaseOutcomeStore } from "~/domain/validation/base-run.js";
 import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
 import {
   bodyFactsOfProofPack,
@@ -242,6 +243,8 @@ export interface ProofPackActivityDependencies {
   contextContracts: ContextContractStore;
   validationContracts: ValidationContractStore;
   validationResults: ValidationResultStore;
+  /** docs/specs/proof-without-a-page.md. The base outcome of each check. Absent reads none. */
+  baseOutcomes?: BaseOutcomeStore | undefined;
   evidence: EvidenceStore;
   reviewFindings: ReviewFindingStore;
   agentSession: AgentSessionPort;
@@ -341,6 +344,13 @@ export interface PublishProofPackActivityInput {
    */
   pullRequestBodies?: PullRequestBodyTarget[];
   whereToLook?: ReviewGuideEntry[];
+  /**
+   * docs/specs/proof-without-a-page.md. Why the run has no base run: a change set, or the product
+   * setting. Absent when it ran one, and in a history recorded before the base run.
+   */
+  baseRunNote?: string;
+  /** docs/specs/proof-without-a-page.md. The coverage line of the added lines. Absent with no coverage command. */
+  coverage?: string;
 }
 
 export interface PublishProofPackActivityOutput {
@@ -574,8 +584,22 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       };
     });
 
+    // docs/specs/proof-without-a-page.md. The base outcome of each check of the last passed attempt.
+    const baseRows =
+      draft === undefined && dependencies.baseOutcomes !== undefined
+        ? latestBaseOutcomes(await dependencies.baseOutcomes.list(input.tenantId, input.runId))
+        : new Map<string, BaseOutcomeRecord>();
     const assertions: ProofPackAssertion[] = contract.assertions.map((assertion) => {
       const outcome = latest.get(assertion.id);
+      const base = baseRows.get(assertion.id);
+      // A check the Not proven round rewrote shows what the rewritten entry observed on the change.
+      const changeRows = evidenceRows.filter(
+        (row) => row.validationAssertionId === assertion.rowId && metadataNumber(row.metadata, "attempt") === lastAttemptByAssertion.get(assertion.rowId),
+      );
+      const rewritten = changeRows.filter((row) => row.source.startsWith("not-proven:"));
+      const changeObserved = observedOf((base !== undefined && base.round > 1 && rewritten.length > 0 ? rewritten : changeRows.filter((row) => !row.source.startsWith("not-proven:"))).map((row) => row.metadata));
+      const baseObserved = base === undefined ? null : observedOf(baseArtifactMetadata(base.evidence));
+      const change = base === undefined ? undefined : (base.evidence["change"] as { result?: string; reason?: string } | undefined);
       return {
         id: assertion.id,
         requirement: assertion.requirement,
@@ -588,6 +612,15 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
         reason: outcome?.reason ?? (draft === undefined ? "No result row exists for this assertion." : NOT_CHECKED_REASON),
         evidence: evidenceByAssertion.get(assertion.rowId) ?? [],
         injectedFailure: injectedFailure.has(assertion.rowId),
+        ...(assertion.onBase === undefined ? {} : { onBase: assertion.onBase }),
+        ...(base === undefined
+          ? {}
+          : {
+              base: { outcome: base.outcome, reason: base.reason, buildNotChecked: base.buildNotChecked, evidence: base.evidence },
+              observed: { base: baseObserved, change: changeObserved },
+            }),
+        // The rewritten entry of the Not proven round replaces the reason of the change side.
+        ...(change?.reason === undefined ? {} : { reason: `After the Not proven round: ${change.reason}` }),
       };
     });
 
@@ -684,6 +717,8 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       runId: input.runId,
       workItem: input.workItem,
       pullRequestUrl: input.pullRequestUrl,
+      ...(input.baseRunNote === undefined ? {} : { baseRunNote: input.baseRunNote }),
+      ...(input.coverage === undefined ? {} : { coverage: input.coverage }),
       changeDescription: input.changeDescription ?? "",
       assertions,
       checks,
@@ -895,3 +930,33 @@ export interface AmendProofPackActivityInput {
   runId: string;
   afterPublication: { amendedFor: string } & Partial<Omit<ProofPackAfterPublication, "amendedFor">>;
 }
+
+/**
+ * docs/specs/proof-without-a-page.md. What one side of a check observed, from the metadata of its
+ * artefacts: the status of an http check, the matched line of a probe or a command with an expected
+ * output, or the exit code of a command. Null when the metadata names none of them.
+ */
+export const observedOf = (metadata: ReadonlyArray<Record<string, unknown>>): string | null => {
+  for (const item of metadata) {
+    if (typeof item["status"] === "number" && typeof item["method"] === "string") return String(item["status"]);
+  }
+  for (const item of metadata) {
+    if (typeof item["matchedLine"] === "string") return `"${item["matchedLine"]}"`;
+    if (typeof item["probe"] === "string") return "no matching line";
+  }
+  for (const item of metadata) {
+    if (typeof item["exitCode"] === "number" && typeof item["command"] === "string") return `exit ${String(item["exitCode"])}`;
+  }
+  return null;
+};
+
+/** The artefact metadata of a stored base outcome. */
+const baseArtifactMetadata = (evidence: Record<string, unknown>): Array<Record<string, unknown>> => {
+  const artifacts = evidence["artifacts"];
+  if (!Array.isArray(artifacts)) return [];
+  return artifacts.flatMap((artifact): Array<Record<string, unknown>> => {
+    if (typeof artifact !== "object" || artifact === null) return [];
+    const metadata = (artifact as { metadata?: Record<string, unknown> | null }).metadata;
+    return typeof metadata === "object" && metadata !== null ? [metadata] : [];
+  });
+};

@@ -29,6 +29,7 @@ import { dropReviewSpriteBuild, prepareCheckSprite, startReviewSpriteBuild } fro
 import type { ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
 import { awaitReview, startReview, type CheckBrief } from "./review.js";
+import { proveOnBase } from "./base-run.js";
 import type { ValidationContract } from "./validation-contract.js";
 
 /**
@@ -87,6 +88,15 @@ export interface Verified {
   repairLimit: number;
   /** SDD sections 24 and 68. The moment the first Implementer attempt started. */
   implementationStartedAt: string | null;
+  /**
+   * docs/specs/proof-without-a-page.md. True when a check is still Not proven after the base run: the
+   * pull request is a draft at every autonomy level. Absent before the base run existed.
+   */
+  notProven?: boolean;
+  /** docs/specs/proof-without-a-page.md. Why the run has no base run, for the proof pack. */
+  baseRunNote?: string;
+  /** docs/specs/proof-without-a-page.md. The coverage line of the added lines. */
+  coverage?: string;
 }
 
 export interface AttemptPlan {
@@ -118,6 +128,8 @@ class Attempts {
   unreachableRetries = 0;
   reviewPasses = 0;
   implementationStartedAt: string | null = null;
+  /** docs/specs/proof-without-a-page.md. One Not proven round per run. */
+  notProvenRoundUsed = false;
   readonly limit: number;
   /** Issue #43, DI-21.67. A spent budget names its size and where it comes from. */
   readonly spent: { clause: string; hint: string };
@@ -531,7 +543,35 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     }
     if (passed.passed) {
       run.reviewVerdict = passed.verdict;
+      // docs/specs/proof-without-a-page.md. The base run, the Not proven round and the coverage command.
+      const proof = await proveOnBase(run, {
+        workspace,
+        checked,
+        attempt: state.attempt,
+        goal: brief.goal,
+        testPaths: validation.testPaths ?? [],
+        onBase: validation.onBase ?? {},
+        changeResults: userValidation.results,
+        notProvenRoundUsed: state.notProvenRoundUsed,
+      });
+      if (proof.roundUsed) state.notProvenRoundUsed = true;
+      if (proof.kind === "repair") {
+        await state.repair(
+          {
+            reason: "VALIDATION_FAILED",
+            sentence: "A check the validator rewrote in the Not proven round failed on the change",
+            detail: `${proof.failures.join(" ")} `,
+          },
+          "VALIDATION",
+          "a check the validator rewrote in the Not proven round failed on the change",
+          proof.failures,
+        );
+        continue;
+      }
       return {
+        ...(proof.notProven ? { notProven: true } : {}),
+        ...(proof.baseRunNote === undefined ? {} : { baseRunNote: proof.baseRunNote }),
+        ...(proof.coverage === undefined ? {} : { coverage: proof.coverage }),
         checked,
         changedFiles: passed.changedFiles,
         verificationSummary: verification.summary,

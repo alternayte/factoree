@@ -169,6 +169,21 @@ const send = async (request: HttpPlanRequest, baseUrl: string, fetchImpl: HttpVa
   }
 };
 
+/**
+ * docs/specs/proof-without-a-page.md. Sends one http setup step of a probe entry and answers its
+ * status, or the reason it reached none.
+ */
+export const sendSetupRequest = async (
+  request: HttpPlanRequest,
+  baseUrl: string,
+  fetchImpl: HttpValidationFetch,
+  redactor: Redactor,
+): Promise<{ status: number } | { blocked: string }> => {
+  const sent = await send(request, baseUrl, fetchImpl, redactor);
+  if (sent.kind === "response") return { status: sent.response.status };
+  return { blocked: sent.kind === "refused" ? `Factoree refused the path: ${sent.message}` : `the transport failed: ${sent.message}` };
+};
+
 const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 
 /**

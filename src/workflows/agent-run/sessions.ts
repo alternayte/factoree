@@ -272,6 +272,8 @@ export const runUserValidate = async (
       ...(prepared.verifyCommands.length === 0
         ? {}
         : { verifyCommands: prepared.verifyCommands.map((command) => ({ name: command.name, run: command.run })) }),
+      // docs/specs/proof-without-a-page.md. The probes a plan entry may name.
+      ...((prepared.runtime.probes ?? []).length === 0 ? {} : { probes: prepared.runtime.probes }),
       ...retryFields(pass.afterHang === true, pass.unreachableRetry ?? 0),
       ...(pass.forYourEye.length === 0 ? {} : { forYourEye: pass.forYourEye }),
       ...(pass.replay === true ? { replay: true } : {}),

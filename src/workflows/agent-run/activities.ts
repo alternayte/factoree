@@ -87,6 +87,18 @@ export const buildSessionActivities = (budgetMs: number) =>
     retry: { maximumAttempts: 3, initialInterval: "5 seconds", nonRetryableErrorTypes: [RUN_CONFIGURATION_ERROR_TYPE] },
   });
 
+/**
+ * docs/specs/proof-without-a-page.md. The base checks and the coverage command return a result, so
+ * a retry covers only a transport fault. The caller bounds the budget, so the run keeps time to publish.
+ */
+export const buildBaseRunActivities = (budgetMs: number) =>
+  proxyActivities<Activities>({
+    startToCloseTimeout: `${budgetMs} milliseconds`,
+    scheduleToCloseTimeout: `${budgetMs} milliseconds`,
+    heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
+    retry: retry(2, "5 seconds", [RUN_CONFIGURATION_ERROR_TYPE]),
+  });
+
 /** The longest one verification pass can take. */
 const VERIFY_ATTEMPT_TIMEOUT_MS = 60 * 60_000;
 

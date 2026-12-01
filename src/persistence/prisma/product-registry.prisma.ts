@@ -80,6 +80,7 @@ type ProductRow = {
   effortSetup: string | null;
   silenceMinutes: number;
   refinerCriteriaLimit: number;
+  baseRun: boolean;
   repairMaxAttempts: number;
   sandboxRetentionHours: number;
   sandboxProviderIds: string[];
@@ -464,6 +465,7 @@ export class PrismaProductRegistry implements ProductRegistry {
         effortSetup: settings.effort?.setup,
         silenceMinutes: settings.silenceMinutes,
         refinerCriteriaLimit: settings.refinerCriteriaLimit,
+        baseRun: settings.baseRun,
         repairMaxAttempts: settings.repairMaxAttempts,
         sandboxRetentionHours: settings.sandboxRetentionHours,
         sandboxProviderIds: settings.sandboxProviderIds,

@@ -1,6 +1,6 @@
 import { flippedAssertions, flipReason, planEntrySha256Of, type FlippedAssertion } from "~/domain/validation/flip.js";
 import type { ValidationResultStore } from "~/domain/validation/validation-result-store.js";
-import type { AccountConfig, ServicesConfig } from "~/domain/runs/project-runtime-config.js";
+import type { AccountConfig, ProbeConfig, ServicesConfig } from "~/domain/runs/project-runtime-config.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
 import { listFakes, type FakeService } from "~/domain/runs/services.js";
 import { planTargetRulesOf, previewPortOf, type SetCheckFacts } from "~/domain/runs/set-check.js";
@@ -14,7 +14,13 @@ import type { RunRepository } from "~/domain/runs/run-repository.js";
 import type { ValidationContractStore, ValidationPlanStore } from "~/domain/validation/validation-contract-store.js";
 import type { ValidationCriterion } from "~/domain/validation/validation-contract-builder.js";
 import { buildValidationContract } from "~/domain/validation/validation-contract-builder.js";
-import { validateValidationContract } from "~/domain/validation/validation-contract.js";
+import { validateValidationContract, type OnBase } from "~/domain/validation/validation-contract.js";
+
+/** docs/specs/proof-without-a-page.md. The base run facts of a frozen contract. */
+const baseFactsOf = (assertions: ReadonlyArray<{ id: string; onBase?: OnBase; testPath?: string }>): { testPaths: string[]; onBase: Record<string, OnBase> } => ({
+  testPaths: [...new Set(assertions.flatMap((assertion) => (assertion.testPath === undefined ? [] : [assertion.testPath])))],
+  onBase: Object.fromEntries(assertions.flatMap((assertion) => (assertion.onBase === undefined ? [] : [[assertion.id, assertion.onBase]]))),
+});
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import {
@@ -101,6 +107,12 @@ export interface BuildValidationContractActivityOutput {
    * recorded before the field existed.
    */
   browserAssertionIds?: string[];
+  /**
+   * docs/specs/proof-without-a-page.md. The frozen test paths the base sprite takes from the patch,
+   * and the refiner's base prediction of each assertion that has one. Absent in an older history.
+   */
+  testPaths?: string[];
+  onBase?: Record<string, OnBase>;
 }
 
 /**
@@ -203,6 +215,8 @@ export interface UserValidateActivityInput {
   changedTargets?: string[];
   /** GitHub issue 93, DI-21.192. The proven verify commands. Absent in an old history. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /** docs/specs/proof-without-a-page.md. The probes of the config. Absent in an old history and when none. */
+  probes?: ProbeConfig[];
 }
 
 export interface UserValidateActivityOutput {
@@ -299,9 +313,10 @@ const planRejectionOf = (
   accounts: readonly string[],
   rules?: PlanTargetRules,
   verifyCommands: ReadonlyArray<{ name: string; run: string }> = [],
+  probes: readonly string[] = [],
 ): string[] | null => {
   try {
-    parseValidationPlan(planText, contract, accounts, rules, verifyCommands);
+    parseValidationPlan(planText, contract, accounts, rules, verifyCommands, probes);
     return null;
   } catch (error) {
     if (error instanceof ValidationPlanInvalidError) return error.reasons;
@@ -397,6 +412,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
           summary: summaryOf(existing.assertions.length),
           manualAssertionIds: manualIdsOf(existing.assertions),
           browserAssertionIds: browserIdsOf(existing.assertions),
+          ...baseFactsOf(existing.assertions),
         };
       }
 
@@ -471,6 +487,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
         summary: summaryOf(stored.assertions.length),
         manualAssertionIds: manualIdsOf(stored.assertions),
         browserAssertionIds: browserIdsOf(stored.assertions),
+        ...baseFactsOf(stored.assertions),
       };
     } finally {
       metrics.validationContractDuration.observe(labels, (Date.now() - started) / 1000);
@@ -626,6 +643,9 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // docs/specs/repository-setup-and-services.md. The validator learns the accounts and the
       // fakes, and the proof pack names the fakes.
       const accountNames = (input.accounts ?? []).map((account) => account.name);
+      // docs/specs/proof-without-a-page.md. A change set names no probe (DI-21.336).
+      const probes = setCheck === undefined ? (input.probes ?? []) : [];
+      const probeNames = probes.map((probe) => probe.name);
       const services = input.services ?? null;
       const fakes = setCheck !== undefined || services === null ? [] : await listFakes(uv.sandbox, ref, input.primaryPath, services);
       // DI-21.147. Each target of a change set, with its preview, its accounts, its fakes and its providers.
@@ -682,6 +702,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         egress: input.egress ?? null,
         ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
         verifyCommands,
+        probes,
       });
 
       // Step 6. The fresh validator session. It never receives the Implementer transcript, the
@@ -938,6 +959,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             egress: input.egress ?? null,
             ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
             verifyCommands,
+            probes,
           });
           const promptVersion = `${freshInput.promptVersion}+${round.message.promptVersion}`;
           const fresh = await steps.step(`${round.name}-fresh`, { key: round.key, continues: null }, (control) =>
@@ -992,7 +1014,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // change may be correct (FAC-63). Factoree asks the validator once for a corrected plan, with
       // the exact reasons, inside this pass. The frozen contract and the plan rules stay as they
       // are, and the repair budget is not touched. A stop gets no correction round.
-      const firstRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands);
+      const firstRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands, probeNames);
       const stopped = steps.stopRequested || invocations.some((result) => result.cancelled);
       // A replayed plan passed once, so it gets no correction round: a rejection blocks the pass.
       if (firstRejection !== null && !stopped && !replay) {
@@ -1097,7 +1119,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         }
 
         planText = correctedResult.exitCode === 0 ? correctedResult.stdout : null;
-        const secondRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands);
+        const secondRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands, probeNames);
         liveSession = correctionInvocations.at(-1)?.session ?? liveSession;
         if (planText === null || secondRejection !== null) {
           const problems = secondRejection === null ? ["The validator wrote no corrected Validation Plan."] : secondRejection;
@@ -1319,6 +1341,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
               forYourEye,
               selectorRecheck,
               verifyCommands,
+              probes,
             },
           ),
       ).catch(sandboxFaultOf);

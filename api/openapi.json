@@ -2545,6 +2545,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -2640,6 +2643,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -3351,6 +3355,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -3446,6 +3453,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -3833,6 +3841,9 @@
                       "refinerCriteriaLimit": {
                         "type": "number"
                       },
+                      "baseRun": {
+                        "type": "boolean"
+                      },
                       "repairMaxAttempts": {
                         "type": "number"
                       },
@@ -3928,6 +3939,7 @@
                       "effort",
                       "silenceMinutes",
                       "refinerCriteriaLimit",
+                      "baseRun",
                       "repairMaxAttempts",
                       "sandboxRetentionHours",
                       "sandboxProviderIds",
@@ -4338,6 +4350,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -4433,6 +4448,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -4828,6 +4844,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -4923,6 +4942,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -5344,6 +5364,9 @@
                     "minimum": 1,
                     "maximum": 50
                   },
+                  "baseRun": {
+                    "type": "boolean"
+                  },
                   "repairMaxAttempts": {
                     "type": "integer",
                     "minimum": 0,
@@ -5739,6 +5762,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -5834,6 +5860,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -6341,6 +6368,9 @@
                     "refinerCriteriaLimit": {
                       "type": "number"
                     },
+                    "baseRun": {
+                      "type": "boolean"
+                    },
                     "repairMaxAttempts": {
                       "type": "number"
                     },
@@ -6436,6 +6466,7 @@
                     "effort",
                     "silenceMinutes",
                     "refinerCriteriaLimit",
+                    "baseRun",
                     "repairMaxAttempts",
                     "sandboxRetentionHours",
                     "sandboxProviderIds",
@@ -10017,6 +10048,130 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "base_run"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "ran": {
+                                              "type": "boolean"
+                                            },
+                                            "reason": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ]
+                                            },
+                                            "round": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "ran",
+                                            "reason",
+                                            "round"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "not_proven_round"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "assertionKeys": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "result": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "assertionKeys",
+                                            "result"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "retry_started"
                                           ]
                                         },
@@ -11976,6 +12131,130 @@
                                 "required": [
                                   "assertionKey",
                                   "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "base_run"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "ran": {
+                                    "type": "boolean"
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "round": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "ran",
+                                  "reason",
+                                  "round"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "not_proven_round"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "assertionKeys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "result": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "assertionKeys",
+                                  "result"
                                 ]
                               },
                               "createdAt": {
@@ -14736,6 +15015,130 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "base_run"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "ran": {
+                                    "type": "boolean"
+                                  },
+                                  "reason": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "round": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "ran",
+                                  "reason",
+                                  "round"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "not_proven_round"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "assertionKeys": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "result": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "assertionKeys",
+                                  "result"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "retry_started"
                                 ]
                               },
@@ -16221,6 +16624,130 @@
                                             "required": [
                                               "assertionKey",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "base_run"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "ran": {
+                                                "type": "boolean"
+                                              },
+                                              "reason": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "round": {
+                                                "type": "number"
+                                              }
+                                            },
+                                            "required": [
+                                              "ran",
+                                              "reason",
+                                              "round"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "not_proven_round"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "assertionKeys": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "result": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "assertionKeys",
+                                              "result"
                                             ]
                                           },
                                           "createdAt": {

@@ -1,16 +1,18 @@
-import { isMap, isSeq, parseDocument } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { DerivedHost } from "./derived-hosts.js";
 
 /**
  * docs/specs/repository-setup-and-services.md. One part of a proposed `.factoree/config.yaml` that
  * the setup proof checks on its own. The pull request holds only the parts that passed.
  */
-export type SetupPartKind = "bootstrap" | "verify" | "services" | "preview" | "account" | "stack";
+export type SetupPartKind = "bootstrap" | "verify" | "services" | "preview" | "account" | "stack" | "probe" | "coverage";
 
 export interface SetupPartResult {
   kind: SetupPartKind;
   /**
-   * The verify command name, the account name, or the stack name. The kind for the other parts.
+   * The verify command name, the account name, the probe name, or the stack name. The kind for the
+   * other parts. docs/specs/proof-without-a-page.md: a `probe` part is one probe of `probes`, and
+   * the `coverage` part is `verify.coverage`.
    * GitHub issue 82: a `stack` is a stack the setup agent found and did not propose, so it never
    * passes and Factoree never proves it.
    */
@@ -104,6 +106,13 @@ export const provenConfigOf = (proposal: string, parts: readonly SetupPartResult
     accounts.items = accounts.items.filter((item) => !(isMap(item) && failed("account", String(item.get("name")))));
     if (accounts.items.length === 0) document.delete("accounts");
   }
+  // docs/specs/proof-without-a-page.md. A probe or a coverage command that failed its proof is left out.
+  const probes = document.get("probes");
+  if (isMap(probes)) {
+    probes.items = probes.items.filter((pair) => !failed("probe", String(isScalar(pair.key) ? pair.key.value : pair.key)));
+    if (probes.items.length === 0) document.delete("probes");
+  }
+  if (failed("coverage")) document.deleteIn(["verify", "coverage"]);
   return document.toString();
 };
 
@@ -114,6 +123,7 @@ const PART_OF_CONFIG_KEY: Record<string, SetupPartKind> = {
   docker: "services",
   preview: "preview",
   accounts: "account",
+  probes: "probe",
 };
 
 /**
@@ -143,6 +153,28 @@ export const failPartsWithSecrets = (
     }
     return null;
   };
+  const lineRange = (line: number): [number, number] => {
+    const start = configLines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+    return [start, start + (configLines[line - 1]?.length ?? 0)];
+  };
+  const lineWithin = (path: string[], line: number): boolean => {
+    const node = document.getIn(path, true) as { range?: [number, number, number] | null } | undefined;
+    if (node?.range === undefined || node.range === null) return false;
+    const [start, end] = lineRange(line);
+    return start < node.range[2] && end >= node.range[0];
+  };
+  const probeNameAt = (line: number): string | null => {
+    const probes = document.get("probes");
+    if (!isMap(probes)) return null;
+    const [start, end] = lineRange(line);
+    for (const pair of probes.items) {
+      if (!isScalar(pair.key) || pair.key.range === undefined || pair.key.range === null) continue;
+      const value = pair.value as { range?: [number, number, number] | null } | null;
+      const to = value?.range === undefined || value.range === null ? pair.key.range[2] : value.range[2];
+      if (start < to && end >= pair.key.range[0]) return String(pair.key.value);
+    }
+    return null;
+  };
   /** The part kind and, for a list part, the part name. A null name fails every part of the kind. */
   const reasons = new Map<string, { kind: SetupPartKind; name: string | null; found: string[] }>();
   for (const hit of hits) {
@@ -156,6 +188,13 @@ export const failPartsWithSecrets = (
       }
       if (hit.line !== null && kind === "verify") name = itemNameAt(["verify", "commands"], hit.line);
       if (hit.line !== null && kind === "account") name = itemNameAt(["accounts"], hit.line);
+      // docs/specs/proof-without-a-page.md. A hit under `verify.coverage` fails the coverage part
+      // alone, and a hit under `probes` fails the probe that holds it.
+      if (hit.line !== null && kind === "verify" && name === null && lineWithin(["verify", "coverage"], hit.line)) {
+        kind = "coverage";
+        name = "coverage";
+      }
+      if (hit.line !== null && kind === "probe") name = probeNameAt(hit.line);
     }
     const key = `${kind}\0${name ?? ""}`;
     const entry = reasons.get(key) ?? { kind, name, found: [] };
@@ -191,7 +230,11 @@ const partName = (part: SetupPartResult): string =>
       ? `account \`${part.name}\``
       : part.kind === "stack"
         ? `stack \`${part.name}\` (not proposed)`
-        : part.kind;
+        : part.kind === "probe"
+          ? `probe \`${part.name}\``
+          : part.kind === "coverage"
+            ? "coverage command"
+            : part.kind;
 
 const partLabel = (part: SetupPartResult): string =>
   part.source === undefined ? partName(part) : `${partName(part)} (from ${part.source === "none" ? "no repository file" : part.source})`;
@@ -203,13 +246,32 @@ const partLabel = (part: SetupPartResult): string =>
 export const parseSetupSources = (text: string): Map<string, string> => {
   const sources = new Map<string, string>();
   for (const line of text.split("\n")) {
-    const match = /^\s*(bootstrap|services|preview|verify|account)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
+    const match = /^\s*(bootstrap|services|preview|verify|account|probe|coverage)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
     if (match === null) continue;
     const kind = match[1]!;
     const name = match[2] ?? kind;
     sources.set(`${kind}:${name}`, match[3]!.slice(0, 300));
   }
   return sources;
+};
+
+/** The longest proof input Factoree takes for one probe. */
+const PROBE_INPUT_MAX_CHARS = 1_000;
+
+/**
+ * docs/specs/proof-without-a-page.md. The probe inputs file the setup agent writes: one line per
+ * probe, `<probe>: <input>`, such as `db: SELECT 1`. The setup proof runs each probe with its input
+ * in $FACTOREE_PROBE_INPUT. The agent knows the read tool of each service, so Factoree holds no
+ * input per technology. A later line for the same probe wins.
+ */
+export const parseProbeInputs = (text: string): Map<string, string> => {
+  const inputs = new Map<string, string>();
+  for (const line of text.split("\n")) {
+    const match = /^\s*([a-z0-9][a-z0-9-]{0,39})\s*:\s*(\S.*?)\s*$/.exec(line);
+    if (match === null) continue;
+    inputs.set(match[1]!, match[2]!.slice(0, PROBE_INPUT_MAX_CHARS));
+  }
+  return inputs;
 };
 
 /** The most stacks one left-out file can name, and the longest output kept for one. */

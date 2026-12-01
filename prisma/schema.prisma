@@ -177,6 +177,8 @@ model Run {
   contextContracts          ContextContract[]
   validationContract        ValidationContract?
   validationResults         ValidationAssertionResult[]
+  // docs/specs/proof-without-a-page.md. The base outcome of each assertion.
+  validationBaseOutcomes    ValidationBaseOutcome[]
   reviewFindings            ReviewFinding[]
   targets                   RunTarget[]
   targetEdges               RunTargetEdge[]
@@ -478,8 +480,15 @@ model ValidationAssertion {
   method               String
   evidence             String[]
   preconditions        String[]
+  // docs/specs/proof-without-a-page.md. "fails" or "passes": the result the refiner predicted for the
+  // check at the base SHA. Null in a contract frozen before it existed, which judges nothing on base.
+  onBase               String?                     @map("on_base")
+  // docs/specs/proof-without-a-page.md. The test path of a `test` assertion, which the base sprite
+  // takes from the patch. Null for every other method and in an older contract.
+  testPath             String?                     @map("test_path")
   evidenceRows         Evidence[]
   results              ValidationAssertionResult[]
+  baseOutcomes         ValidationBaseOutcome[]
 
   @@unique([validationContractId, assertionKey])
   @@index([tenantId])
@@ -504,6 +513,35 @@ model ValidationAssertionResult {
 
   @@unique([runId, validationAssertionId, attempt])
   @@index([tenantId, runId])
+}
+
+/// docs/specs/proof-without-a-page.md. The result of one assertion's check in a base sprite: the
+/// base SHA with no change but the frozen test paths. Round 1 is the base run after the last passed
+/// attempt; round 2 is the base sprite of the one Not proven round. A repair that passes again
+/// writes its base run with a higher attempt.
+model ValidationBaseOutcome {
+  id                    String              @id @default(uuid())
+  tenantId              String              @map("tenant_id")
+  runId                 String              @map("run_id")
+  run                   Run                 @relation(fields: [runId], references: [id], onDelete: Cascade)
+  validationAssertionId String              @map("validation_assertion_id")
+  assertion             ValidationAssertion @relation(fields: [validationAssertionId], references: [id], onDelete: Cascade)
+  assertionKey          String              @map("assertion_key")
+  // The attempt whose passing plan ran on base.
+  attempt               Int
+  round                 Int
+  // fails_on_base, passes_on_base, did_not_build_on_base or base_did_not_run.
+  outcome               String
+  // True when a test entry failed on base and the repository has no verify command named build.
+  buildNotChecked       Boolean             @default(false) @map("build_not_checked")
+  reason                String
+  // The redacted base evidence: the request and response of an http entry, the output of a command.
+  evidence              Json
+  createdAt             DateTime            @default(now()) @map("created_at")
+
+  @@unique([runId, validationAssertionId, attempt, round])
+  @@index([tenantId, runId])
+  @@map("validation_base_outcome")
 }
 
 model ReviewFinding {
@@ -710,6 +748,8 @@ model Product {
   silenceMinutes               Int                          @default(10)
   // Issue #39, DI-21.66. The most criteria a refiner proposal may hold, 1 to 50.
   refinerCriteriaLimit         Int                          @default(20) @map("refiner_criteria_limit")
+  // docs/specs/proof-without-a-page.md. False turns the base run off.
+  baseRun                      Boolean                      @default(true) @map("base_run")
   // Issue #43, DI-21.67. The repair budget of a run, 0 to 10. A repository's
   // `repair.maxAttempts` in .factoree/config.yaml replaces it.
   repairMaxAttempts            Int                          @default(2) @map("repair_max_attempts")

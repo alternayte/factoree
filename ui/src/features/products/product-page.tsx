@@ -376,6 +376,17 @@ function ProductEditor({
                 </Field>
               ))}
             </div>
+            <div className="mt-4 flex flex-col gap-1">
+              <Switch
+                checked={form.baseRun}
+                disabled={disabled}
+                label="Base run"
+                onCheckedChange={(on) => set("baseRun", on)}
+              />
+              <p className="t-hint">
+                After the last attempt passes, Factoree runs the same checks once more at the base commit, to show that each check depends on the change.
+              </p>
+            </div>
           </Section>
 
           <CostLimitsSection productId={product.id} linearWorkspaceId={linearWorkspaceId} form={form} set={set} disabled={disabled} />

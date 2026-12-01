@@ -1,7 +1,7 @@
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@17";
+export const SETUP_PROMPT_VERSION = "setup@18";
 
 export interface SetupPromptFields {
   repository: string;
@@ -34,6 +34,11 @@ export interface SetupPromptFields {
    * prompt rendered before it existed.
    */
   leftOutPath?: string;
+  /**
+   * docs/specs/proof-without-a-page.md. The file the agent writes the proof input of each probe to.
+   * Absent in a prompt rendered before it existed.
+   */
+  probeInputsPath?: string;
   /** The text of the existing config, for a setup run that updates one, or null. */
   existingConfig: string | null;
   /**
@@ -70,9 +75,9 @@ const partName = (part: { kind: string; name: string }): string => (part.kind ==
 /** docs/specs/setup-speed-and-history.md. What the agent runs itself before it stops. */
 const ownRunRule = (fields: SetupPromptFields): string =>
   fields.existingConfig === null
-    ? "Run the bootstrap, the verify commands, the stack and the preview yourself before you stop, so the configuration works. Factoree checks each part again in a fresh sandbox, and your own run is not evidence."
+    ? "Run the bootstrap, the verify commands, the stack, the coverage command, each probe with its proof input, and the preview yourself before you stop, so the configuration works. Factoree checks each part again in a fresh sandbox, and your own run is not evidence."
     : [
-        "Run yourself only the parts you add or change, and every part that depends on them, in this order: bootstrap, services, seed, verify and preview, accounts. A change to the bootstrap means you run every part again.",
+        "Run yourself only the parts you add or change, and every part that depends on them, in this order: bootstrap, services, seed, verify, coverage, probes and preview, accounts. A change to the bootstrap means you run every part again.",
         "Do not run a part the previous setup proved and you leave unchanged. Factoree proves every part again in a fresh sandbox, and your own run is not evidence.",
         `The previous setup proved these parts:\n${list(fields.previousProven.map(partName), "None.")}`,
       ].join("\n");
@@ -99,6 +104,13 @@ verify:
       run: dotnet build
     - name: test
       run: dotnet test
+  coverage:               # optional: a test run that writes a coverage report to one fixed path
+    run: <command>
+    report: coverage/coverage.cobertura.xml
+probes:                   # optional: read-only commands that read the state of a compose service
+  db:
+    run: docker compose -f docker-compose.yml -f .factoree/compose.yaml exec -T db psql -U app -d app -At -c "$FACTOREE_PROBE_INPUT"
+    description: Runs one SQL query on the app database (PostgreSQL) and prints each row on a line, columns split by |.
 services:                 # optional: the compose stack, started before the bootstrap
   compose: docker-compose.yml
   profiles: []
@@ -163,7 +175,7 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
           ? []
           : [
               `Write one line per part to ${fields.sourcesPath}, in the form \`<part>: <file> step "<step name>"\`, or \`<part>: none\` for a command of your own. ` +
-                "The parts are `bootstrap`, `services`, `preview`, `verify <name>` and `account <name>`. " +
+                "The parts are `bootstrap`, `services`, `preview`, `verify <name>`, `coverage`, `probe <name>` and `account <name>`. " +
                 'For example: `verify test: .github/workflows/ci.yml step "Run tests"`. The setup report shows each source.',
             ]),
       ].join("\n"),
@@ -194,6 +206,32 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
         "Set preview.readySelector only when the app renders its markup before it attaches its handlers, as Blazor Server, Phoenix LiveView and Hotwire do: a click before then does nothing. Pick a selector that shows only once the page takes input. Before the first click or fill after each page load, Factoree waits for it, as well as for the load event and network idle.",
         "agent-browser is installed. Use it against your running preview to find each account's sign-in steps and its check, and to confirm that they sign the account in, before you write them. Factoree signs each account in again with its own browser.",
         "When the sign-in goes through an external identity provider, such as Entra ID, Auth0, Okta or Keycloak, add a fake identity provider to `.factoree/compose.yaml`, such as an OIDC mock server, and point the app at it through its environment. When the app cannot read its provider from its configuration, write that as an app change. Never turn the sign-in off and never add a sign-in path that skips the app's own auth: Factoree then checks a path that production never runs.",
+      ].join("\n"),
+    ),
+    section(
+      "Build, probes and coverage",
+      [
+        "Name the verify command that compiles the code `build`, and make it compile the test code too: `tsc --noEmit`, `go vet ./...`, `dotnet build`, `cargo test --no-run` or `mvn test-compile`. Factoree runs the tests of a change against the old code, and only a build that compiles the tests tells a missing symbol from a failed assertion.",
+        "",
+        "Write a probe in `probes` for each database, cache and message broker in the compose files. A probe is a command that reads the state of one service and takes its input from the variable FACTOREE_PROBE_INPUT. The validator uses it to check what a change stored.",
+        "- Run the read tool of the service image inside the service with `docker compose exec -T <service>`, with the same `-f` files and `--profile` flags that Factoree uses for the stack: services.compose, then `.factoree/compose.yaml`. The sandbox image has no psql, redis-cli, rabbitmqadmin or kcat.",
+        "- Pass the input to the tool as its query or command. For example: `psql -U <user> -d <db> -At -c \"$FACTOREE_PROBE_INPUT\"` for PostgreSQL, or `redis-cli $FACTOREE_PROBE_INPUT` for Redis.",
+        "- Write a probe that only reads. Nothing stops a write, but a probe that changes the state it reads proves nothing.",
+        "- Write a description that names the service, the input the probe takes and what it prints.",
+        ...(fields.probeInputsPath === undefined
+          ? []
+          : [
+              `- Write one line per probe to ${fields.probeInputsPath}, in the form \`<probe>: <input>\`, with a trivial read that prints something, such as \`db: SELECT 1\` or \`cache: PING\`. ` +
+                "Factoree runs each probe with that input after the stack starts, and keeps the probe only when it exits with code 0 and prints output. A probe with no line is left out.",
+            ]),
+        "",
+        "Write verify.coverage for the stack of the main app: `run` is a test command that writes a coverage report, and `report` is the repository path of that report. The report must be lcov, Cobertura XML, a Go coverprofile or JaCoCo XML. Factoree reads no other format, such as Clover, HTML or a JSON summary.",
+        "- JavaScript and TypeScript: Vitest `--coverage --coverage.reporter=lcov`, Jest `--coverage --coverageReporters=lcov`, or `c8 --reporter=lcovonly`, which write coverage/lcov.info.",
+        "- Python: `coverage run -m pytest && coverage xml -o coverage.xml`. Rust: `cargo llvm-cov --lcov --output-path lcov.info`. Go: `go test -coverprofile=coverage.out ./...`.",
+        "- .NET: coverlet in Cobertura format. Java and Kotlin: JaCoCo XML, such as target/site/jacoco/jacoco.xml from `mvn test jacoco:report`.",
+        "- `report` names one fixed file. When the tool writes into a generated directory, such as a GUID directory of `dotnet test`, the command copies the report to a fixed path.",
+        "- The bootstrap installs the coverage tool when the repository lacks it. Never change a repository file to add it.",
+        "Factoree runs the coverage command once in its proof and reads the report. It leaves the coverage command out when the command fails, writes no report, or writes a format it does not read.",
       ].join("\n"),
     ),
     section(
