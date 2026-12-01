@@ -304,15 +304,17 @@ export const noFindingSentence = (reference: string): string => `Factoree found 
 export const unresolvedSentences = (decision: HumanDecision): string[] => (decision.unresolvedReferences ?? []).map(noFindingSentence);
 
 /**
- * Issue #157, DI-21.312. The lines under a human decision: each review app finding it names, ordered
- * by a human, with its app and label, its place, its thread and its full first comment, and a sentence
- * for each reference that names no finding. A decision of a history from before issue #157 has none.
+ * Issue #157, DI-21.312, DI-21.315. The lines under a human decision: each review app finding it
+ * references, with its app and label, its place, its thread and its first comment, and a sentence for
+ * each reference that names no finding. A label is a reference, not an order: the decision's words
+ * say what to do with the finding. A decision of a history from before issue #157 has none.
  */
 export const namedFindingLines = (decision: HumanDecision, indent = "  "): string[] => [
   ...(decision.namedFindings ?? []).map(
     (finding) =>
-      `${indent}- Finding ${finding.label} of ${finding.appSlug} at ${findingPlace(finding)}, ordered by this human decision` +
-      `${finding.url === null ? "" : ` (thread ${finding.url})`}. It skips triage. Its text: ${quoted(oneLine(finding.body, MAX_FINDING_BODY_CHARACTERS))}`,
+      `${indent}- Finding ${finding.label} of ${finding.appSlug} at ${findingPlace(finding)}, referenced by this decision` +
+      `${finding.url === null ? "" : ` (thread ${finding.url})`}. Do what the decision says about it: fix it, leave it, or change it the way the decision asks. ` +
+      `Its text: ${quoted(oneLine(finding.body, MAX_FINDING_BODY_CHARACTERS))}`,
   ),
   ...unresolvedSentences(decision).map((sentence) => `${indent}- ${sentence}`),
 ];
@@ -572,9 +574,12 @@ export const fixedFindingReply = (commitSha: string, defect: string): string => 
 export const doneDecisionReply = (commitSha: string, unresolved: readonly string[] = []): string =>
   [`Done in ${commitSha.slice(0, 12)}.`, ...unresolved.map(noFindingSentence)].join(" ");
 
-/** DI-21.312. The reply in the thread of a review app finding that a human decision named and a published commit carries out. */
-export const orderedFindingReply = (commitSha: string, finding: NamedFinding, decision: HumanDecision): string =>
-  `Fixed in ${commitSha.slice(0, 12)}: ${finding.label}, as ${decision.author} ordered in ${decisionPlace(decision)}.`;
+/**
+ * DI-21.315. The reply in the thread of a review app finding that a change-request decision references,
+ * after a published commit. It claims no fix: the decision says what happened to the finding.
+ */
+export const referencedFindingReply = (commitSha: string, decision: HumanDecision): string =>
+  `Handled in ${commitSha.slice(0, 12)} as ${decision.author} decided in ${decisionPlace(decision)}.`;
 
 /** DI-21.216. One item with no thread that a published commit handled: a kept finding or a human decision. */
 export interface HandledUnthreaded {

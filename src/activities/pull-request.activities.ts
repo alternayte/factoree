@@ -10,6 +10,7 @@ import {
   droppedFindingReply,
   droppedUnthreadedReply,
   findingPlace,
+  MAX_FINDING_BODY_CHARACTERS,
   MAX_FINDINGS,
   type PrChangeSet,
   type PrFollowUpInput,
@@ -21,7 +22,7 @@ import {
   decisionPlace,
   doneDecisionReply,
   fixedFindingReply,
-  orderedFindingReply,
+  referencedFindingReply,
   unresolvedSentences,
   handledUnthreadedComment,
   type HandledUnthreaded,
@@ -991,9 +992,14 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     // Issue #157, DI-21.312 and DI-21.313. Each decision takes the review app findings it names by
     // label, open, answered or resolved, and the references with a label prefix that name none. A
     // named finding skips triage, so it leaves the findings to triage: the triage can never drop it.
+    // DI-21.317: only the decisions the run carries resolve, so no finding leaves the triage for a
+    // decision the run drops. DI-21.320: each named finding is clipped as a finding body is.
+    const carriedDecisions = decisions.slice(0, MAX_FINDINGS);
     const namedKeys = new Set<string>();
-    for (const decision of decisions) {
-      const { named, unresolved } = resolveFindingReferences({ body: decision.body, threads, apps, factoreeSlug: self });
+    for (const decision of carriedDecisions) {
+      const resolved = resolveFindingReferences({ body: decision.body, threads, apps, factoreeSlug: self });
+      const named = resolved.named.map((finding) => ({ ...finding, body: finding.body.slice(0, MAX_FINDING_BODY_CHARACTERS) }));
+      const unresolved = resolved.unresolved;
       if (named.length > 0) decision.namedFindings = named;
       if (unresolved.length > 0) decision.unresolvedReferences = unresolved;
       for (const finding of named) namedKeys.add(`comment-${String(finding.commentId)}`);
@@ -1056,7 +1062,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       omittedFindings: Math.max(0, reviewAppFindings.length - MAX_FINDINGS),
       reviewAppFindings: carried,
       ciFindings,
-      decisions: decisions.slice(0, MAX_FINDINGS),
+      decisions: carriedDecisions,
     };
     const setRun = changeSet === null ? null : setRunOf(changeSet);
     if (setRun !== null && "problem" in setRun) {
@@ -1415,15 +1421,19 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         dependencies.logger.warn("the reply to a handled thread did not reach the pull request", { pull_request: label, item: key, error: String(error), step: "handled_threads" });
       }
     };
-    // Issue #157, DI-21.312. A review app finding that a handled decision named gets its reply in its
-    // thread, once, from a Linear decision too. A kept finding of the same thread has its own reply.
-    const repliedThreads = new Set(input.kept.flatMap(({ finding }) => (finding.commentId === null ? [] : [finding.commentId])));
+    // Issue #157, DI-21.315, DI-21.318. A review app finding that a handled change-request decision
+    // references gets one neutral reply in its thread, from a Linear decision too. A thread that a kept
+    // finding or a GitHub decision written in it answers already gets no second reply.
+    const repliedThreads = new Set([
+      ...input.kept.flatMap(({ finding }) => (finding.commentId === null ? [] : [finding.commentId])),
+      ...input.decisions.flatMap((decision) => (decision.source === "github" && decision.commentId !== null ? [decision.commentId] : [])),
+    ]);
     for (const decision of input.decisions) {
       for (const named of decision.namedFindings ?? []) {
         if (repliedThreads.has(named.commentId)) continue;
         repliedThreads.add(named.commentId);
         const thread: PrReviewFinding = { key: `comment-${String(named.commentId)}`, reviewId: 0, commentId: named.commentId, author: `${named.appSlug}[bot]`, path: named.path, line: named.line, body: named.body };
-        await reply(thread, orderedFindingReply(input.commitSha, named, decision), thread.key);
+        await reply(thread, referencedFindingReply(input.commitSha, decision), thread.key);
       }
     }
     for (const { finding, defect } of input.kept) {

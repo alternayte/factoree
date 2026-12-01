@@ -298,16 +298,45 @@ describe("a decision that names a review app finding", () => {
       expect.objectContaining({ label: "S-2", appSlug: "sayso", commentId: 8, path: "src/page.tsx", line: 9, state: "answered", url: "https://github.com/acme/api/pull/12#discussion_r8" }),
     ]);
     const description = renderPrFollowUpDescription({ description: "Name the loading state.", followUp, kept: [] });
-    expect(description).toContain("- Finding S-2 of sayso at src/page.tsx:9, ordered by this human decision (thread https://github.com/acme/api/pull/12#discussion_r8).");
+    expect(description).toContain("- Finding S-2 of sayso at src/page.tsx:9, referenced by this decision (thread https://github.com/acme/api/pull/12#discussion_r8).");
     expect(description).toContain('"**S-2 · nit** Name the loading flag isLoading."');
     await activities.answerHandledThreads({ tenantId: "tenant-1", pullRequestId: "pr-1", commitSha: "c".repeat(40), kept: [], decisions: followUp.decisions ?? [] });
-    expect(replied).toContainEqual({ commentId: 8, body: `Fixed in ${"c".repeat(12)}: S-2, as dana ordered in the pull request conversation.` });
+    expect(replied).toContainEqual({ commentId: 8, body: `Handled in ${"c".repeat(12)} as dana decided in the pull request conversation.` });
   });
 
   it("takes a named open finding out of the triage, so the triage can never drop it", async () => {
     const { followUp } = await planned("fix S-1");
     expect(followUp.decisions?.[0]?.namedFindings?.map((finding) => finding.commentId)).toEqual([7]);
     expect(followUp.reviewAppFindings?.map((finding) => finding.key)).toEqual(["annotation-1-0"]);
+  });
+
+  it("posts one reply in a referenced thread when the decision is written in that thread", async () => {
+    const { plan, activities, replied } = build();
+    const inThread: DecisionEvent = {
+      kind: "review_comment",
+      deliveryId: "github:rc-60",
+      commentId: 60,
+      reviewId: null,
+      inReplyToId: 8,
+      path: "src/page.tsx",
+      line: 9,
+      commitSha: "head-1",
+      authorLogin: "dana",
+      authorType: "User",
+      body: "@factoreetemp fix S-2",
+      mentions: true,
+      url: null,
+    };
+    const result = await plan([inThread]);
+    if (result.kind !== "start" || result.input.prFollowUp === undefined) throw new Error("no run started");
+    await activities.answerHandledThreads({ tenantId: "tenant-1", pullRequestId: "pr-1", commitSha: "c".repeat(40), kept: [], decisions: result.input.prFollowUp.decisions ?? [] });
+    expect(replied).toEqual([{ commentId: 8, body: `Done in ${"c".repeat(12)}.` }]);
+  });
+
+  it("does not read a label inside a longer token", async () => {
+    const { followUp } = await planned("see RFC-S-1 and S-1-2");
+    expect(followUp.decisions?.[0]?.namedFindings).toBeUndefined();
+    expect(followUp.reviewAppFindings?.map((finding) => finding.key)).toEqual(["comment-7", "annotation-1-0"]);
   });
 
   it("leaves a token with another prefix, such as a Linear key, alone", async () => {

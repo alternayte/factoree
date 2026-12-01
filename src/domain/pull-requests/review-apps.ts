@@ -250,10 +250,13 @@ export const unthreadedFindingFingerprintText = (finding: { appSlug: string; pat
  * first comment of its thread, after optional bold marks and white space. Sayso writes
  * `**S-1 · major** <title>`. The rule holds for every review app, with no setting per app.
  */
-const FINDING_LABEL_AT_START = /^(?:\s|\*\*)*([A-Z][A-Z0-9]*-\d+)\b/;
+const FINDING_LABEL_AT_START = /^(?:\s|\*\*)*([A-Z][A-Z0-9]*-\d+)(?![\w-])/;
 
-/** DI-21.311. A whole-word token with the shape of a finding label, in a human decision. */
-const FINDING_REFERENCE = /\b[A-Z][A-Z0-9]*-\d+\b/g;
+/**
+ * DI-21.311, DI-21.319. A whole token with the shape of a finding label, in a human decision. A word
+ * character or a dash on either side makes it part of a longer token, such as RFC-S-1 or S-1-2.
+ */
+const FINDING_REFERENCE = /(?<![\w-])[A-Z][A-Z0-9]*-\d+(?![\w-])/g;
 
 /** DI-21.311. The finding label at the start of a comment, or null. */
 export const findingLabelOf = (body: string): string | null => FINDING_LABEL_AT_START.exec(body)?.[1] ?? null;
@@ -262,8 +265,8 @@ export const findingLabelOf = (body: string): string | null => FINDING_LABEL_AT_
 const labelPrefixOf = (label: string): string => label.slice(0, label.lastIndexOf("-"));
 
 /**
- * Issue #157, DI-21.312. A review app finding that a human decision names by its label. It reaches the
- * implementer under that decision, as ordered by a human, and skips triage.
+ * Issue #157, DI-21.312, DI-21.315. A review app finding that a human decision references by its
+ * label. It reaches the implementer under that decision, which says what to do with it.
  */
 export interface NamedFinding {
   label: string;
@@ -273,7 +276,7 @@ export interface NamedFinding {
   commentId: number;
   path: string | null;
   line: number | null;
-  /** The full first comment of the thread. */
+  /** The first comment of the thread. The activity clips it to MAX_FINDING_BODY_CHARACTERS (DI-21.320). */
   body: string;
   /** The link to the first comment of the thread, or null. */
   url: string | null;

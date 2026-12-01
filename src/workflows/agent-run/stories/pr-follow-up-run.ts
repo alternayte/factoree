@@ -1,5 +1,6 @@
 import { patched } from "@temporalio/workflow";
-import type { HumanDecision, PrFollowUpInput, PrReviewFinding, TriagedFinding } from "~/domain/pull-requests/pr-follow-up.js";
+import type { HumanDecision, PrFollowUpInput, PrReviewFinding, ReviewAppFinding, TriagedFinding } from "~/domain/pull-requests/pr-follow-up.js";
+import type { NamedFinding } from "~/domain/pull-requests/review-apps.js";
 import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import {
@@ -71,7 +72,7 @@ const sourceLines = (followUp: PrFollowUpInput): string[] => {
       (decision) =>
         `- ${decision.author} in ${decisionPlace(decision)}: ${clipped(decision.body, 160)}${decision.url === null ? "" : ` (${decision.url})`}` +
         // Issue #157, DI-21.312 and DI-21.313. The findings a decision names, and the references that name none.
-        ((decision.namedFindings ?? []).length === 0 ? "" : ` It names ${(decision.namedFindings ?? []).map((finding) => `${finding.label} of ${finding.appSlug}`).join(", ")}.`) +
+        ((decision.namedFindings ?? []).length === 0 ? "" : ` It references ${(decision.namedFindings ?? []).map((finding) => `${finding.label} of ${finding.appSlug}`).join(", ")}.`) +
         unresolvedSentences(decision).map((sentence) => ` ${sentence}`).join(""),
     ),
     ...[...new Set(parts.reviewAppFindings.map((finding) => finding.appSlug))].map((app) => {
@@ -105,9 +106,11 @@ export const prFollowUpGreeting = (followUp: PrFollowUpInput): string => {
 
 /**
  * DI-19.04. A human review is a decision, as a Linear reply is, so the implementer follows it.
- * docs/specs/pr-feedback-loop.md: every human decision of the run is one.
+ * docs/specs/pr-feedback-loop.md: every human decision of the run is one. DI-21.316: the findings that
+ * a decision the refiner read as a question references are not part of a change request, so the
+ * input leaves them out once the refiner answered.
  */
-export const humanReviewInput = (followUp: PrFollowUpInput): string | null => {
+export const humanReviewInput = (followUp: PrFollowUpInput, questions: ReadonlySet<string> = new Set()): string | null => {
   if (followUp.trigger !== "human") return null;
   if (followUp.decisions === undefined) {
     return [
@@ -117,7 +120,10 @@ export const humanReviewInput = (followUp: PrFollowUpInput): string | null => {
   }
   return [
     `Humans decided on the pull request ${followUp.url}:`,
-    ...followUp.decisions.flatMap((decision) => [`- ${decision.author} (${decisionPlace(decision)}): ${decision.body}`, ...namedFindingLines(decision)]),
+    ...followUp.decisions.flatMap((decision) => [
+      `- ${decision.author} (${decisionPlace(decision)}): ${decision.body}`,
+      ...(questions.has(decision.key) ? [] : namedFindingLines(decision)),
+    ]),
   ].join("\n");
 };
 
@@ -219,6 +225,71 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     decisions: followUp.decisions ?? [],
   };
   const decisions = followUp.decisions ?? [];
+  const proofPack = {
+    contractRevision: followUp.contractRevision,
+    trigger: followUp.trigger,
+    startedBy: followUp.trigger === "base" ? followUp.baseBranch : followUp.trigger === "human" ? deciders(followUp) : automaticSources(followUp),
+    kept: triaged.filter((finding) => finding.kept).map((finding) => ({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule })),
+    dropped: triaged.filter((finding) => !finding.kept).length,
+    droppedFindings: droppedFindingsOf(followUp, triaged),
+    ...(parts.ciFindings.length === 0 ? {} : { ciFailures: parts.ciFindings.map((finding) => finding.name) }),
+  };
+  /**
+   * Issue #157, DI-21.316. A label in a decision is a reference, not an order. When the refiner reads
+   * a decision as a question, its referenced findings leave the implementer input, and each open one
+   * that no change-request decision also references goes back to the triage of this run, as if no
+   * decision had named it. A kept one joins the repairs, the threads to answer and the proof pack.
+   */
+  const retriageQuestionFindings = async (asked: ReadonlySet<string>): Promise<void> => {
+    const review = humanReviewInput(followUp);
+    const index = review === null ? -1 : run.control.humanInputs.indexOf(review);
+    const narrowed = humanReviewInput(followUp, asked);
+    if (index >= 0 && narrowed !== null) run.control.humanInputs[index] = narrowed;
+    const owned = new Set(handled.decisions.flatMap((decision) => (decision.namedFindings ?? []).map((finding) => finding.commentId)));
+    const open = new Map<number, NamedFinding>();
+    for (const decision of decisions) {
+      if (!asked.has(decision.key)) continue;
+      for (const finding of decision.namedFindings ?? []) if (finding.state === "open" && !owned.has(finding.commentId)) open.set(finding.commentId, finding);
+    }
+    if (open.size === 0 || !patched(PATCH.questionFindingTriage)) return;
+    const findings: ReviewAppFinding[] = [...open.values()].map((finding) => ({
+      key: `comment-${String(finding.commentId)}`,
+      appSlug: finding.appSlug,
+      label: finding.label,
+      reviewId: 0,
+      commentId: finding.commentId,
+      author: `${finding.appSlug}[bot]`,
+      path: finding.path,
+      line: finding.line,
+      body: finding.body,
+    }));
+    const again = await triageReviewerFindings(
+      run,
+      {
+        pullRequestId: followUp.pullRequestId,
+        url: followUp.url,
+        repositoryId: followUp.repositoryId,
+        repositoryFullName: followUp.repositoryFullName,
+        baseSha: followUp.baseSha,
+        headSha: followUp.headSha,
+        reviewerName: [...new Set(findings.map((finding) => finding.appSlug))].join(", "),
+        findings,
+      },
+      { endWhenNothingKept: false, count: false },
+    );
+    const byKey = new Map(findings.map((finding) => [finding.key, finding]));
+    const kept = again.filter((finding) => finding.kept);
+    initialFindings.push(...keptFindingLines(kept, findings));
+    for (const finding of kept) {
+      const source = byKey.get(finding.key);
+      if (source !== undefined) handled.kept.push({ finding: source, defect: finding.defect });
+      keptFindings.push(finding);
+      proofPack.kept.push({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
+    }
+    const dropped = again.filter((finding) => !finding.kept);
+    proofPack.dropped += dropped.length;
+    proofPack.droppedFindings.push(...dropped.map((finding) => ({ place: `${byKey.get(finding.key)?.author ?? "a review app"} at ${findingPlace(byKey.get(finding.key) ?? { path: null, line: null })}`, reason: finding.reason })));
+  };
   const answering = decisions.length > 0 && patched(PATCH.decisionAnswers);
   const decisionPlan: ChangePlan["decisions"] = !answering
     ? undefined
@@ -228,6 +299,9 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
           const questions = questionsOf(decisions, answers);
           const asked = new Set(questions.map(({ decision }) => decision.key));
           handled.decisions = decisions.filter((decision) => !asked.has(decision.key));
+          // Issue #157, DI-21.316. Only a decision with referenced findings, so an older history
+          // takes none of this.
+          if (questions.some(({ decision }) => (decision.namedFindings ?? []).length > 0)) await retriageQuestionFindings(asked);
           if (questions.length === 0) return;
           await notify(() => pullRequestReplyActivities.answerHumanDecisions({ tenantId: input.tenantId, pullRequestId: followUp.pullRequestId, answers: questions }));
           // DI-21.215. Questions only, and nothing else to repair: the run answered, and it pushes nothing.
@@ -268,15 +342,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       mergesBase: followUp.baseUpdate !== undefined,
       setMembers: members,
       ...(patched(PATCH.handledThreadReplies) ? { handled } : {}),
-      proofPack: {
-        contractRevision: followUp.contractRevision,
-        trigger: followUp.trigger,
-        startedBy: followUp.trigger === "base" ? followUp.baseBranch : followUp.trigger === "human" ? deciders(followUp) : automaticSources(followUp),
-        kept: triaged.filter((finding) => finding.kept).map((finding) => ({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule })),
-        dropped: triaged.filter((finding) => !finding.kept).length,
-        droppedFindings: droppedFindingsOf(followUp, triaged),
-        ...(parts.ciFindings.length === 0 ? {} : { ciFailures: parts.ciFindings.map((finding) => finding.name) }),
-      },
+      proofPack,
     },
   });
 };
