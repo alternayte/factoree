@@ -410,8 +410,40 @@ const baseUpdateSection = (baseBranch: string, baseSha: string, update: PrBaseUp
 /** Slice 4. The repair finding lines the first implementer attempt of a base follow-up receives. */
 export const baseUpdateFindingLines = (update: PrBaseUpdate): string[] =>
   update.conflicts.length > 0
-    ? update.conflicts.map((file) => `The merge of the new base conflicts in ${file}. Resolve the conflict markers in it.`)
+    ? update.conflicts.map((file) => `The merge of the new base conflicts in ${file}. Resolve the conflict in it.`)
     : [`The frozen checks failed after the merge of the new base: ${oneLine(update.failure ?? "A check failed.", MAX_FINDING_BODY_CHARACTERS)}`];
+
+/** DI-21.303. The conflicted merge a PR follow-up run starts on: the pull request, the base branch and the conflicted files. */
+export interface MergeConflictFacts {
+  url: string;
+  baseBranch: string;
+  files: string[];
+}
+
+/**
+ * DI-21.303. The failure sentence of a PR follow-up run whose work sprite could not be prepared on a
+ * conflicted merge. It names the conflicted files, not the configuration, and the human action.
+ */
+export const conflictPreparationFailure = (conflict: MergeConflictFacts): string =>
+  `Factoree could not prepare the conflicted merge of ${conflict.baseBranch} into ${conflict.url}, so no agent ran and it pushed nothing. ` +
+  `The merge conflicts in ${conflict.files.length === 0 ? "files git did not name" : conflict.files.join(", ")}. ` +
+  `Resolve the conflict in these files on the pull request branch, or merge ${conflict.baseBranch} into it by hand. ` +
+  "Factoree starts no other conflict follow-up for this base and head; a new push to the branch starts one again.";
+
+/**
+ * DI-21.304. The one "Needs your attention" post of a base whose conflict follow-up could not prepare
+ * the conflicted merge. Factoree starts no other one for that base.
+ */
+export const conflictUnpreparedNotice = (conflict: MergeConflictFacts & { baseSha: string; headSha: string }): string =>
+  [
+    "### Needs your attention",
+    "",
+    `The merge of ${conflict.baseBranch} at ${conflict.baseSha.slice(0, 12)} into ${conflict.url} at ${conflict.headSha.slice(0, 12)} conflicts in ` +
+      `${conflict.files.length === 0 ? "files git did not name" : conflict.files.join(", ")}, ` +
+      "and the last PR follow-up run could not prepare the conflicted merge. " +
+      "Factoree starts no other conflict follow-up for this base and head. A new push to the branch, or a new base, starts one again. " +
+      `A human resolves the conflict on the branch, or merges ${conflict.baseBranch} into it by hand.`,
+  ].join("\n");
 
 /** The repair finding lines the first implementer attempt of a reviewer follow-up receives. */
 export const keptFindingLines = (kept: readonly TriagedFinding[]): string[] =>

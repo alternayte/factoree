@@ -5,6 +5,7 @@ import type {
   PullRequestOriginFacts,
   AutoMergeState,
   AutoMergeUpdate,
+  ConflictMergeKey,
   PublishedPullRequest,
   PullRequestSteeringFacts,
   PullRequestStore,
@@ -23,6 +24,9 @@ const stateOf = (value: string): PullRequestState => (value === "merged" || valu
 
 const autoMergeOf = (value: string): AutoMergeState =>
   value === "enabled" || value === "unavailable" || value === "stopped" ? value : "off";
+
+/** DI-21.308. The notice key of one conflict merge. */
+const conflictNoticeKeyOf = (merge: ConflictMergeKey): string => `${merge.baseSha} ${merge.headSha}`;
 
 const toRecord = (row: Row): PublishedPullRequest => ({
   id: row.id,
@@ -473,6 +477,37 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
   async markBringCurrentTried(tenantId: string, pullRequestId: string, headSha: string): Promise<void> {
     const updated = await this.prisma.pullRequest.updateMany({ where: { id: pullRequestId, tenantId }, data: { bringCurrentHeadSha: headSha } });
     if (updated.count === 0) throw new Error(`no pull request "${pullRequestId}" of tenant "${tenantId}"`);
+  }
+
+  async recordBaseFollowUp(tenantId: string, pullRequestId: string, merge: ConflictMergeKey, workflowId: string): Promise<void> {
+    const updated = await this.prisma.pullRequest.updateMany({
+      where: { id: pullRequestId, tenantId },
+      data: { baseFollowUpBaseSha: merge.baseSha, baseFollowUpHeadSha: merge.headSha, baseFollowUpWorkflowId: workflowId },
+    });
+    if (updated.count === 0) throw new Error(`no pull request "${pullRequestId}" of tenant "${tenantId}"`);
+  }
+
+  async baseFollowUpOutcome(
+    tenantId: string,
+    pullRequestId: string,
+    merge: ConflictMergeKey,
+  ): Promise<{ failureReason: string | null; noticePosted: boolean } | null> {
+    const row = await this.prisma.pullRequest.findFirst({
+      where: { id: pullRequestId, tenantId },
+      select: { baseFollowUpBaseSha: true, baseFollowUpHeadSha: true, baseFollowUpWorkflowId: true, conflictNoticeKey: true },
+    });
+    if (row === null || row.baseFollowUpBaseSha !== merge.baseSha || row.baseFollowUpHeadSha !== merge.headSha || row.baseFollowUpWorkflowId === null) return null;
+    const run = await this.prisma.run.findFirst({ where: { tenantId, temporalWorkflowId: row.baseFollowUpWorkflowId }, select: { failureReason: true } });
+    return { failureReason: run?.failureReason ?? null, noticePosted: row.conflictNoticeKey === conflictNoticeKeyOf(merge) };
+  }
+
+  async markConflictNotice(tenantId: string, pullRequestId: string, merge: ConflictMergeKey): Promise<boolean> {
+    const key = conflictNoticeKeyOf(merge);
+    const updated = await this.prisma.pullRequest.updateMany({
+      where: { id: pullRequestId, tenantId, OR: [{ conflictNoticeKey: null }, { conflictNoticeKey: { not: key } }] },
+      data: { conflictNoticeKey: key },
+    });
+    return updated.count > 0;
   }
 
   async listOpenByAgentSession(tenantId: string, agentSessionId: string): Promise<PublishedPullRequest[]> {

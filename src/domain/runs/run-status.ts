@@ -118,6 +118,9 @@ export const RUN_FAILURE_REASONS = [
   // docs/specs/secret-in-patch.md. The patch adds a secret that Factoree holds, or a new string in a
   // known credential format, after the last repair or at publication. Factoree pushed nothing.
   "SECRET_IN_PATCH",
+  // DI-21.303. A PR follow-up run of a bring-current conflict could not prepare its work sprite on the
+  // conflicted merge. Nothing in the configuration is wrong, and a human resolves the conflict.
+  "MERGE_CONFLICT_UNPREPARED",
   // SDD section 68. A clause of the completion invariant did not hold at the moment the Run was
   // ready to complete. Factoree must never report success it cannot prove, so the Run fails.
   "COMPLETION_INVARIANT_UNMET",

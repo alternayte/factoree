@@ -17,6 +17,7 @@ import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import { buildImplementerInput } from "~/domain/runs/implementer-input.js";
 import type { VerificationCommand } from "~/domain/runs/project-runtime-config.js";
+import type { MergeConflictLine } from "~/prompts/implementer.js";
 import { attachRunnerEnvironment } from "~/domain/products/runner-credentials.js";
 import type { EvidenceStore } from "~/domain/evidence/evidence.js";
 import { canonicalEvidenceHash } from "~/domain/evidence/evidence.js";
@@ -102,6 +103,8 @@ export interface ImplementActivityInput {
    * finishes. Absent in a history recorded before the prompt stated them.
    */
   verifyCommands?: VerificationCommand[];
+  /** DI-21.301. Each target that starts on a conflicted merge. Absent when none does. */
+  mergeConflicts?: MergeConflictLine[];
   /**
    * docs/specs/implementer-self-check.md. True when the work sprite holds agent-browser. An
    * activity scheduled before this change carries the old preview object, which means the same.
@@ -235,6 +238,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       repairFindings: input.repairFindings,
       projectTestSecrets,
       verifyCommands: input.verifyCommands ?? [],
+      mergeConflicts: input.mergeConflicts ?? [],
       selfCheck: input.selfCheck !== undefined && input.selfCheck !== null && input.selfCheck !== false,
       egress: input.egress ?? null,
       resultPath,

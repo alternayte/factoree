@@ -6,7 +6,7 @@ import type { SpriteReaper } from "~/domain/runs/sprite-reaper.js";
 import { SandboxCreateError, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
 import { SandboxProviderDownError } from "~/domain/runs/sandbox-slot-error.js";
 import { PROVIDER_DOWN_MS } from "~/domain/settings/sandbox-providers.js";
-import type { BeforeBootstrap, PreparedSandbox, SiblingCheckout, SiblingReader } from "~/domain/runs/sandbox-manager.js";
+import type { BeforeBootstrap, MergeConflict, PreparedSandbox, SiblingCheckout, SiblingReader } from "~/domain/runs/sandbox-manager.js";
 import type { EvidenceStore } from "~/domain/evidence/evidence.js";
 import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repository.js";
 import { buildSiblingCloner } from "~/domain/runs/sibling-clone.js";
@@ -280,6 +280,11 @@ export interface PrepareSandboxActivityOutput {
    * phase of this sandbox. Absent in a history recorded before it existed.
    */
   allowedHosts?: string[];
+  /**
+   * DI-21.301. Each target of the work sprite that starts on a conflicted merge of its pull request
+   * head into a new base. Absent when none does, and in a history recorded before it existed.
+   */
+  mergeConflicts?: MergeConflict[];
 }
 
 /** The work sprite of the Run, where the Implementer wrote the change. */
@@ -610,6 +615,7 @@ const toOutput = (prepared: PreparedSandbox): PrepareSandboxActivityOutput => ({
   skills: prepared.skills,
   selfCheckReady: prepared.selfCheckReady,
   allowedHosts: prepared.allowedHosts,
+  ...(prepared.mergeConflicts.length === 0 ? {} : { mergeConflicts: prepared.mergeConflicts }),
   ...(prepared.organizationSkillsSha === undefined
     ? {}
     : { organizationSkillsSha: prepared.organizationSkillsSha }),

@@ -3,7 +3,7 @@ import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const IMPLEMENTER_PROMPT_VERSION = "implementer/13";
+export const IMPLEMENTER_PROMPT_VERSION = "implementer/14";
 
 export interface ImplementerPromptFields {
   goal: string;
@@ -34,6 +34,11 @@ export interface ImplementerPromptFields {
    */
   verifyCommands?: Array<{ name: string; run: string }>;
   /**
+   * DI-21.301. Each target whose worktree holds the conflicted merge of its pull request head into a
+   * new base. Empty or absent for every other run.
+   */
+  mergeConflicts?: MergeConflictLine[];
+  /**
    * docs/specs/implementer-self-check.md. True when the work sprite holds agent-browser. The
    * prompt never names the preview command, so the implementer starts no production build.
    */
@@ -46,6 +51,39 @@ export interface ImplementerPromptFields {
   /** The file the implementer writes the hosts it needs and cannot reach to. It is outside the repository. */
   resultPath?: string | null;
 }
+
+/** DI-21.301. One target that starts on a conflicted merge: its worktree, the conflicted files and its install command. */
+export interface MergeConflictLine {
+  repository: string;
+  path: string;
+  files: string[];
+  bootstrapCommand: string | null;
+}
+
+/**
+ * DI-21.301. How to resolve a conflicted merge. A generated file, such as a lockfile, is regenerated
+ * by the repository's own install command, never edited by hand. The rule names no file type, so it
+ * holds for every stack.
+ */
+export const mergeConflictBody = (conflicts: readonly MergeConflictLine[]): string =>
+  [
+    "The worktree holds the merge of the pull request head into the new base. These files hold conflict markers:",
+    ...conflicts.flatMap((conflict) => [
+      `- ${conflict.repository} at ${conflict.path}: ${conflict.files.length === 0 ? "git named no file" : conflict.files.join(", ")}.`,
+      `  The bootstrap command of this repository is ${conflict.bootstrapCommand === null ? "not set" : `\`${conflict.bootstrapCommand}\``}.`,
+    ]),
+    "",
+    "Resolve every conflict, so no conflict marker stays in any file.",
+    "The dependencies in the worktree were installed from the pull request head, before the merge.",
+    "A lockfile or another generated file is never edited by hand. Do not edit its conflict markers. Take one side of it as a whole, and resolve the conflict in the manifest or the source it is generated from.",
+    "Then regenerate the file with the command of the package manager that writes it. A bootstrap command often installs in frozen or locked mode, which refuses a lockfile that does not match its manifest and never writes it, so it does not regenerate the file. " +
+      "Use the install or lock command that writes the lockfile, for example `npm install` instead of `npm ci`, `pnpm install` without `--frozen-lockfile`, `yarn install` without `--immutable`, " +
+      "`dotnet restore` without locked mode, `bundle lock`, `cargo update` or `cargo generate-lockfile`, `go mod tidy`, `poetry lock`, `uv lock`, or `gradle dependencies --write-locks`.",
+    "Then run the bootstrap command of the repository to confirm that the regenerated file installs.",
+    "This session reaches only the hosts of the allow list of the agent. The extra hosts of the bootstrap allow list do not apply to it. " +
+      "When the install or lock command needs a host this session does not reach, report the host as missing, as the Network access section says. Do not edit the lockfile by hand instead.",
+    "A file that a human wrote is resolved by hand. Keep the change of both sides where they do not contradict.",
+  ].join("\n");
 
 /** docs/specs/change-sets.md. One target of a change set, as a prompt names it. */
 export interface TargetRepositoryLine {
@@ -157,6 +195,7 @@ export const renderImplementerPrompt = (fields: ImplementerPromptFields): string
               "Factoree lists the repository as not built, and a human decides on it.",
           ),
         ]),
+    ...((fields.mergeConflicts ?? []).length === 0 ? [] : [section("Merge conflict", mergeConflictBody(fields.mergeConflicts ?? []))]),
     section("Repair findings", list(fields.repairFindings, "None. This is the first attempt.")),
     section(
       "Checks after you finish",

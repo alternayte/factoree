@@ -61,6 +61,9 @@ const build = (options: { followUps?: number; saysoConclusion?: string; answered
   };
   const said: string[] = [];
   const commented: string[] = [];
+  // DI-21.304. The conflict follow-up of a base, how its run ended, and the base whose notice went out.
+  const baseFollowUp = { key: null as string | null, workflowId: null as string | null, failureReason: null as string | null, noticeKey: null as string | null };
+  const keyOf = (merge: { baseSha: string; headSha: string }) => `${merge.baseSha} ${merge.headSha}`;
   const replied: Array<{ commentId: number | null; body: string }> = [];
   const store = {
     find: () => Promise.resolve({ ...record }),
@@ -82,6 +85,17 @@ const build = (options: { followUps?: number; saysoConclusion?: string; answered
     markReviewAppNotice: (_tenantId: string, _id: string, key: string) => {
       if (record.reviewAppNoticeKey === key) return Promise.resolve(false);
       record.reviewAppNoticeKey = key;
+      return Promise.resolve(true);
+    },
+    recordBaseFollowUp: (_tenantId: string, _id: string, merge: { baseSha: string; headSha: string }, workflowId: string) => {
+      Object.assign(baseFollowUp, { key: keyOf(merge), workflowId, failureReason: null });
+      return Promise.resolve();
+    },
+    baseFollowUpOutcome: (_tenantId: string, _id: string, merge: { baseSha: string; headSha: string }) =>
+      Promise.resolve(baseFollowUp.key === keyOf(merge) ? { failureReason: baseFollowUp.failureReason, noticePosted: baseFollowUp.noticeKey === keyOf(merge) } : null),
+    markConflictNotice: (_tenantId: string, _id: string, merge: { baseSha: string; headSha: string }) => {
+      if (baseFollowUp.noticeKey === keyOf(merge)) return Promise.resolve(false);
+      baseFollowUp.noticeKey = keyOf(merge);
       return Promise.resolve(true);
     },
     addAnsweredFingerprints: (_tenantId: string, _id: string, fingerprints: readonly string[]) => {
@@ -183,7 +197,7 @@ const build = (options: { followUps?: number; saysoConclusion?: string; answered
   });
   const plan = (decisions: DecisionEvent[] = []) =>
     activities.planSettledFollowUp({ tenantId: "tenant-1", pullRequestId: "pr-1", decisions, settleKey: "github:check-1" });
-  return { plan, said, commented, replied, record, activities };
+  return { plan, said, commented, replied, record, activities, baseFollowUp };
 };
 
 const mention: DecisionEvent = {
@@ -329,5 +343,51 @@ describe("the replies of a PR follow-up run", () => {
     expect(replied[0]?.body).toContain("Factoree answered this question and changed nothing.");
     expect(commented).toHaveLength(1);
     expect(commented[0]?.startsWith("> dana: why the new prop?")).toBe(true);
+  });
+});
+
+/** Issue #154, DI-21.304. A conflict follow-up that could not prepare its merge does not start again on the same base. */
+describe("planBaseUpdateFollowUp", () => {
+  const planBase = (built: ReturnType<typeof build>, baseSha: string, bringCurrentWorkflowId: string) =>
+    built.activities.planBaseUpdateFollowUp({
+      tenantId: "tenant-1",
+      pullRequestId: "pr-1",
+      headSha: built.record.headSha,
+      baseSha,
+      conflicts: ["package-lock.json"],
+      failure: null,
+      bringCurrentWorkflowId,
+    });
+
+  it("starts no second conflict follow-up on a base and head whose first could not prepare the merge, and posts once", async () => {
+    const built = build();
+    const first = await planBase(built, "base-2", "bring-current-1");
+    if (first.kind !== "start") throw new Error(`expected a start, got ${first.kind}`);
+    expect(built.baseFollowUp).toMatchObject({ key: "base-2 head-1", workflowId: first.workflowId });
+
+    built.baseFollowUp.failureReason = "MERGE_CONFLICT_UNPREPARED";
+    expect(await planBase(built, "base-2", "bring-current-2")).toMatchObject({ kind: "none" });
+    expect(await planBase(built, "base-2", "bring-current-3")).toMatchObject({ kind: "none" });
+    expect(built.said).toHaveLength(1);
+    expect(built.said[0]).toContain("### Needs your attention");
+    expect(built.said[0]).toContain("package-lock.json");
+    expect(built.commented).toEqual(built.said);
+
+    // A new head on the same base is a new merge, so its follow-up starts (DI-21.308).
+    built.baseFollowUp.failureReason = "MERGE_CONFLICT_UNPREPARED";
+    built.record.headSha = "head-2";
+    expect((await planBase(built, "base-2", "bring-current-4")).kind).toBe("start");
+    // A new base is a new merge too.
+    built.baseFollowUp.failureReason = "MERGE_CONFLICT_UNPREPARED";
+    expect((await planBase(built, "base-3", "bring-current-5")).kind).toBe("start");
+    expect(built.said).toHaveLength(1);
+  });
+
+  it("starts the next conflict follow-up on the same base when the last one failed after preparation", async () => {
+    const built = build();
+    await planBase(built, "base-2", "bring-current-1");
+    built.baseFollowUp.failureReason = "VERIFICATION_FAILED";
+    expect((await planBase(built, "base-2", "bring-current-2")).kind).toBe("start");
+    expect(built.said).toEqual([]);
   });
 });

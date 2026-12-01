@@ -245,6 +245,9 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     startPoint: pullRequestStartPoint(followUp),
     targetsOpen: false,
     initialFindings,
+    ...(followUp.baseUpdate === undefined || followUp.baseUpdate.conflicts.length === 0
+      ? {}
+      : { mergeConflict: { url: followUp.url, baseBranch: followUp.baseBranch, files: followUp.baseUpdate.conflicts } }),
     edges: (followUp.changeSet?.edges ?? []).map((edge) => ({ provider: edge.provider, consumer: edge.consumer })),
     pullRequest: {
       pullRequestId: followUp.pullRequestId,

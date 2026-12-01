@@ -1,5 +1,5 @@
 import type { Command, CommandResult, Sandbox, SandboxRef } from "./sandbox.js";
-import { RunConfigurationError } from "./run-configuration-error.js";
+import { MERGE_PREPARATION_MARK, RunConfigurationError } from "./run-configuration-error.js";
 import { credentialEnvironment } from "~/domain/security/git-credential-environment.js";
 
 export interface RepositorySpec {
@@ -56,11 +56,12 @@ export const safeUrlForMessage = (url: string): string => {
 
 // The command line of a clone holds the repository URL, and that URL can carry an access
 // token. Every message therefore passes through `withoutUrlCredentials`.
+// DI-21.307. "merge" makes a failed command a configuration fault that carries the merge preparation mark.
 const run = async (
   sandbox: Sandbox,
   ref: SandboxRef,
   command: Command,
-  configurationFault = false,
+  configurationFault: boolean | "merge" = false,
 ): Promise<CommandResult> => {
   const result = await sandbox.exec(ref, command);
   if (result.exitCode !== 0) {
@@ -68,6 +69,7 @@ const run = async (
     const message =
       `the command "${line}" failed with exit code ${result.exitCode}: ` +
       withoutUrlCredentials(result.stderr.trim());
+    if (configurationFault === "merge") throw new RunConfigurationError(`${MERGE_PREPARATION_MARK} ${message}`);
     throw configurationFault ? new RunConfigurationError(message) : new Error(message);
   }
   return result;
@@ -242,11 +244,54 @@ const refreshCheckout = async (
 };
 
 /**
+ * DI-21.301. A merge overlay that conflicted. The worktree holds the diff from the base to the head
+ * until `applyConflictedMerge` replaces it with this merge tree, conflict markers and all.
+ */
+export interface ConflictedMerge {
+  checkout: CheckedOutRepository;
+  headSha: string;
+  /** The tree `git merge-tree` wrote, with the conflict markers in each conflicted file. */
+  tree: string;
+  /** The conflicted paths, relative to the checkout, as git names them. */
+  files: string[];
+}
+
+/** Applies the diff from one tree-ish to another to the worktree, as uncommitted change. */
+const applyTreeDiff = async (
+  sandbox: Sandbox,
+  ref: SandboxRef,
+  path: string,
+  from: string,
+  to: string,
+  fault: "merge" | null = null,
+): Promise<void> => {
+  const patchPath = `${ref.workspacePath}/pull-request.diff`;
+  await run(sandbox, ref, {
+    file: "sh",
+    args: [
+      "-c",
+      'git -C "$0" -c core.quotePath=true -c diff.external= diff --binary --no-renames --no-ext-diff --no-textconv --no-color "$1" "$2" > "$3"',
+      path,
+      from,
+      to,
+      patchPath,
+    ],
+  }, fault ?? false);
+  await run(sandbox, ref, { file: "git", args: ["-C", path, "apply", "--binary", "--whitespace=nowarn", patchPath] }, fault ?? true);
+  await run(sandbox, ref, { file: "rm", args: ["-f", patchPath] }, fault ?? false);
+};
+
+/**
  * docs/specs/pr-review-merge-and-deploy.md, D2. A PR follow-up run works on the full change of its
  * pull request. The primary checkout stays at the verified base, which the configuration was read
  * from, and the diff from the base to the pull request head lands in the worktree as uncommitted
  * change. The captured patch is then the full change against the base, so every check and the
  * reviewer see all of it. This runs in a fresh sandbox, before the bootstrap and before any agent.
+ *
+ * DI-21.301. A merge that conflicts lands the diff from the base to the head instead, so the
+ * bootstrap never reads a conflict marker, and answers the conflicted merge. The caller replaces
+ * the worktree with it by `applyConflictedMerge` after the bootstrap. A clean merge, or no merge,
+ * answers null.
  */
 export const overlayPullRequestHead = async (
   sandbox: Sandbox,
@@ -256,11 +301,11 @@ export const overlayPullRequestHead = async (
   credential?: RepositoryCredential,
   /**
    * docs/specs/pr-review-merge-and-deploy.md, slice 4, DI-21.119. True when the base is a new base:
-   * the worktree takes the merge of the head into it, as `git merge-tree` writes it. A conflicting
-   * file holds its conflict markers. False keeps the diff from the base to the head (D2).
+   * the worktree takes the merge of the head into it, as `git merge-tree` writes it. False keeps
+   * the diff from the base to the head (D2).
    */
   merge = false,
-): Promise<void> => {
+): Promise<ConflictedMerge | null> => {
   if (!SHA.test(headSha)) throw new Error(`the pull request head is not forty hexadecimal characters: "${headSha}"`);
   const credentialEnv = credentialEnvironment(primary.url, credential);
   // GitHub serves a commit that a branch reaches by its SHA. A head that no branch reaches any more
@@ -273,21 +318,66 @@ export const overlayPullRequestHead = async (
       args: ["-C", primary.path, "fetch", "--no-tags", "origin", headSha],
       ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
     },
-    true,
+    merge ? "merge" : true,
   );
-  const patchPath = `${ref.workspacePath}/pull-request.diff`;
-  // The merge tree is the first line of `git merge-tree`. Exit code 1 is a conflict, whose tree holds
-  // the conflict markers, and any other code is a fault.
-  const target = merge
-    ? 'tree=$(git -C "$0" merge-tree --write-tree --no-messages "$2" "$1" | head -n 1); ' +
-      '[ -n "$tree" ] || exit 2; git -C "$0" -c core.quotePath=true -c diff.external= diff --binary --no-renames --no-ext-diff --no-textconv --no-color "$1" "$tree" > "$3"'
-    : 'git -C "$0" -c core.quotePath=true -c diff.external= diff --binary --no-renames --no-ext-diff --no-textconv --no-color "$1" "$2" > "$3"';
+  if (!merge) {
+    await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, headSha);
+    return null;
+  }
+  // The first line is the exit code of `git merge-tree`, the second the merge tree, and each later
+  // line one conflicted file. Exit code 1 is a conflict, whose tree holds the conflict markers, and
+  // any other code is a fault. DI-21.310: `core.quotePath=false` keeps a non-ASCII name as it is,
+  // and a line is never trimmed, so a name keeps its spaces.
+  const merged = await run(
+    sandbox,
+    ref,
+    {
+      file: "sh",
+      args: [
+        "-c",
+        'out=$(git -C "$0" -c core.quotePath=false merge-tree --write-tree --name-only --no-messages "$2" "$1"); code=$?; ' +
+          '[ "$code" -le 1 ] || exit 2; printf \'%s\\n%s\\n\' "$code" "$out"',
+        primary.path,
+        primary.baseSha,
+        headSha,
+      ],
+    },
+    "merge",
+  );
+  const lines = merged.stdout.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  const [code, tree, ...files] = lines;
+  if (tree === undefined || !/^[0-9a-f]{40,64}$/.test(tree)) {
+    throw new RunConfigurationError(`${MERGE_PREPARATION_MARK} git merge-tree of ${headSha} into ${primary.baseSha} wrote no tree: "${merged.stdout.trim()}"`);
+  }
+  if (code === "0") {
+    await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, tree, "merge");
+    return null;
+  }
+  await applyTreeDiff(sandbox, ref, primary.path, primary.baseSha, headSha, "merge");
+  return { checkout: primary, headSha, tree, files: files.filter((file) => file !== "") };
+};
+
+/**
+ * DI-21.301. Replaces the worktree of a conflicted merge overlay, which holds the diff from the base
+ * to the head, with the diff from the base to the merge tree. Tracked files go back to the base, and
+ * the files the head added go, before the merge diff applies. Ignored files, such as the
+ * dependencies the bootstrap installed, stay.
+ */
+export const applyConflictedMerge = async (sandbox: Sandbox, ref: SandboxRef, conflict: ConflictedMerge): Promise<void> => {
+  const { checkout } = conflict;
+  await run(sandbox, ref, { file: "git", args: ["-C", checkout.path, "reset", "--quiet", "--hard", checkout.baseSha] }, "merge");
   await run(sandbox, ref, {
     file: "sh",
-    args: ["-c", target, primary.path, primary.baseSha, headSha, patchPath],
-  });
-  await run(sandbox, ref, { file: "git", args: ["-C", primary.path, "apply", "--binary", "--whitespace=nowarn", patchPath] }, true);
-  await run(sandbox, ref, { file: "rm", args: ["-f", patchPath] });
+    args: [
+      "-c",
+      'cd "$0" && git -c core.quotePath=false diff --name-only --no-renames --diff-filter=A -z "$1" "$2" | xargs -0 -r rm -f --',
+      checkout.path,
+      checkout.baseSha,
+      conflict.headSha,
+    ],
+  }, "merge");
+  await applyTreeDiff(sandbox, ref, checkout.path, checkout.baseSha, conflict.tree, "merge");
 };
 
 /**

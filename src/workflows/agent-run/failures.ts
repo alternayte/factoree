@@ -1,6 +1,6 @@
 import { ApplicationFailure } from "@temporalio/workflow";
 // The workflow bundler resolves a relative path only. These modules import nothing at run time.
-import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
+import { MERGE_PREPARATION_MARK, RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { withCauseText } from "../../domain/runs/failure-cause.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
 import { COST_CAP_REACHED_TYPE } from "../../domain/runs/cost-limits.js";
@@ -99,3 +99,9 @@ const SANDBOX_FAULT_MARK = "This is a sandbox fault, not a code failure";
 
 /** True when a configuration fault is a sandbox fault, by the sentence its message carries. */
 export const isSandboxFault = (error: unknown): boolean => isConfigurationFault(error) && causeOf(error).includes(SANDBOX_FAULT_MARK);
+
+/**
+ * DI-21.307. True for a configuration fault of the merge overlay of a conflict follow-up, or of its
+ * swap to the conflicted merge, by the mark its message carries. Every other configuration fault is not.
+ */
+export const isMergePreparationFault = (error: unknown): boolean => isConfigurationFault(error) && causeOf(error).includes(MERGE_PREPARATION_MARK);

@@ -18,5 +18,12 @@ export class RunConfigurationError extends Error {
   }
 }
 
+/**
+ * DI-21.307. The start of the message of a configuration fault in the merge overlay of a conflict
+ * follow-up or in its swap to the conflicted merge. Only such a fault ends a run
+ * MERGE_CONFLICT_UNPREPARED; the workflow reads the mark, as it reads the sandbox fault mark.
+ */
+export const MERGE_PREPARATION_MARK = "Factoree could not prepare the merge of the pull request head:";
+
 /** The Temporal application failure type of `RunConfigurationError`. */
 export const RUN_CONFIGURATION_ERROR_TYPE = "RunConfigurationError";

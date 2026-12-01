@@ -5,6 +5,7 @@ import { prepareWorkspace, type StartPoint } from "../stages/preparation.js";
 import { publish, type ExistingPullRequest } from "../stages/publication.js";
 import { runRefiner } from "../stages/refiner.js";
 import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
+import type { MergeConflictFacts } from "~/domain/pull-requests/pr-follow-up.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 import { refine } from "../stages/refinement.js";
 import { reportL0 } from "../stages/reports.js";
@@ -28,6 +29,8 @@ export interface ChangePlan {
   initialFindings: string[];
   /** DI-21.159. The edges of the change set a run on a pull request holds. */
   edges: Array<{ provider: string; consumer: string }>;
+  /** DI-21.303. The conflicted merge a bring-current PR follow-up run starts on. Absent for every other run. */
+  mergeConflict?: MergeConflictFacts;
   /** Null publishes new pull requests. */
   pullRequest: ExistingPullRequest | null;
   /**
@@ -66,6 +69,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
     goal: refined.goal,
     startPoint: plan.startPoint,
     targetsOpen: plan.targetsOpen,
+    mergeConflict: plan.mergeConflict ?? null,
   });
   const refiner = await runRefiner(
     run,

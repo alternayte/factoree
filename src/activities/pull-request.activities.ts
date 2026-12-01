@@ -3,6 +3,7 @@ import type { Logger } from "~/telemetry/logger.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import {
   automaticLimitNotice,
+  conflictUnpreparedNotice,
   type DecisionEvent,
   type HumanDecision,
   type ReviewAppFinding,
@@ -1188,6 +1189,35 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const label = `${record.repositoryFullName}#${String(record.number)}`;
     const log = { pull_request: label, step: "pr_follow_up", trigger: "base" };
     const origin = await store.originFacts(input.tenantId, record.id);
+    // DI-21.304, DI-21.308. A conflict follow-up of this base and head that could not prepare the
+    // conflicted merge would fail the same way again, so none starts, and the human hears it once.
+    // A new head is a new merge, so it starts one.
+    const merge = { baseSha: input.baseSha, headSha: input.headSha };
+    if (input.conflicts.length > 0) {
+      const previous = await store.baseFollowUpOutcome(input.tenantId, record.id, merge);
+      if (previous?.failureReason === "MERGE_CONFLICT_UNPREPARED") {
+        if (!previous.noticePosted && (await store.markConflictNotice(input.tenantId, record.id, merge))) {
+          const notice = conflictUnpreparedNotice({
+            url: record.url,
+            baseBranch: record.baseBranch,
+            baseSha: input.baseSha,
+            headSha: input.headSha,
+            files: input.conflicts.slice(0, MAX_CONFLICT_FILES),
+          });
+          try {
+            await dependencies.agentSession.respond(origin.linearAgentSessionId, notice);
+          } catch (error) {
+            dependencies.logger.warn("the conflict notice did not reach Linear", { ...log, error: String(error) });
+          }
+          try {
+            await dependencies.reviews.comment(record.repositoryFullName, record.number, notice, origin.githubInstallationId);
+          } catch (error) {
+            dependencies.logger.warn("the conflict notice did not reach the pull request", { ...log, error: String(error) });
+          }
+        }
+        return { kind: "none", reason: "a PR follow-up run of this base and head could not prepare the conflicted merge" };
+      }
+    }
     const product = await dependencies.products.findById(input.tenantId, origin.productId);
     if (product === null) return { kind: "none", reason: "the product is gone" };
     const followUp: PrFollowUpInput = {
@@ -1228,6 +1258,8 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       log,
       extra: { prFollowUp: followUp },
     });
+    // DI-21.304, DI-21.308. The next conflict of this base and head reads how this run ended.
+    if (input.conflicts.length > 0) await store.recordBaseFollowUp(input.tenantId, record.id, merge, start.workflowId);
     dependencies.logger.info("a PR follow-up run starts", { ...log, workflow_id: start.workflowId, conflicts: input.conflicts.length });
     return { kind: "start", ...start, ...(changeSet === null ? {} : { changeSet: true }) };
   },

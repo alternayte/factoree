@@ -89,6 +89,9 @@ const build = (
       return Promise.resolve(record.reviewerFollowUps);
     },
     markBringCurrentTried: reject,
+    recordBaseFollowUp: reject,
+    baseFollowUpOutcome: reject,
+    markConflictNotice: reject,
     listOpenByBase: reject,
     listEvents: reject,
     listMergedForDeploy: reject,
