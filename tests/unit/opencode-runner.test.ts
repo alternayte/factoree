@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { OpenCodeRunner } from "~/adapters/runners/opencode/opencode-runner.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
+import { AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 
@@ -183,6 +184,29 @@ describe("OpenCodeRunner", () => {
     const result = await started;
     expect(sandbox.calls).toContain("cancelProcess");
     expect(result.cancelled).toBe(true);
+  });
+
+  it("starts no process when the wait was aborted before the start (DI-21.269)", async () => {
+    // An attempt that Temporal already took away must not start an agent the next attempt starts too.
+    const sandbox = new FakeSandbox();
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+    const abort = new AbortController();
+    abort.abort();
+    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    await expect(runner.run({ ...runInput(sandbox, ref), signal: abort.signal })).rejects.toBeInstanceOf(AgentWaitAbortedError);
+    expect(sandbox.started).toHaveLength(0);
+  });
+
+  it("names a reattached session by the CLI session the earlier attempt heard (DI-21.274)", async () => {
+    // A sandbox may keep only the end of a long output, so the session event is gone.
+    const sandbox = new FakeSandbox();
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+    const process = await sandbox.startProcess(ref, { file: "sh", args: [], cwd: "/workspace/primary" });
+    sandbox.finishProcess(process.id, { exitCode: 0, stdout: '{"type":"message","text":"done"}' });
+    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    const result = await runner.run({ ...runInput(sandbox, ref), attach: { processId: process.id, startedAt: Date.now(), marker: "m", cliSessionId: "ses_1" } });
+    expect(result.session.sessionId).toBe("ses_1");
+    expect(sandbox.started).toHaveLength(1);
   });
 
   it("resumes a session with the opencode session flag", async () => {

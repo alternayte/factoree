@@ -361,15 +361,22 @@ export abstract class CliAgentRunner implements AgentRunner {
     commandOf: (promptFile: string) => CliAgentCommand,
   ): Promise<AgentRunResult> {
     let handle: AgentProcessHandle | null = null;
+    let named = cliSessionId;
     if (input.attach !== undefined) {
       try {
         await input.sandbox.readProcess(input.ref, { id: input.attach.processId });
         handle = input.attach;
+        // DI-21.274. The session the earlier attempt heard. The output a reattach reads may have
+        // lost its start, which holds the session event.
+        named = cliSessionId ?? input.attach.cliSessionId;
       } catch (error) {
         if (!(error instanceof ProcessNotFoundError)) throw error;
       }
     }
     if (handle === null) {
+      // DI-21.269. An attempt whose wait already aborted starts no process: the next attempt starts
+      // it, and two starts would make two agents in one sandbox.
+      if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
       const chosen =
         input.attach !== undefined && (await capabilitiesOfRef(input.sandbox, input.ref)).choosesProcessIds === true
           ? input.attach.processId
@@ -387,7 +394,7 @@ export abstract class CliAgentRunner implements AgentRunner {
       settings,
       cancelled: input.cancelled ?? (() => false),
       counted: input.counted ?? new Set<string>(),
-      cliSessionId,
+      cliSessionId: named,
       marker: handle.marker,
       startedAt: handle.startedAt,
       tenantId: input.tenantId,
@@ -424,9 +431,12 @@ export abstract class CliAgentRunner implements AgentRunner {
     if (processId !== undefined) {
       const handle: AgentProcessHandle = { processId, startedAt: this.clock(), marker };
       await input.onProcess?.(handle);
+      // DI-21.269. The id is recorded and no process runs yet, so the next attempt starts it.
+      if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
       await input.sandbox.startProcess(input.ref, { ...launch, processId });
       return handle;
     }
+    if (input.signal?.aborted === true) throw new AgentWaitAbortedError(null);
     const process = await input.sandbox.startProcess(input.ref, launch);
     const handle: AgentProcessHandle = { processId: process.id, startedAt: this.clock(), marker };
     try {

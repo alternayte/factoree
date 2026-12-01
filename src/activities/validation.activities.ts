@@ -6,6 +6,7 @@ import { listFakes, type FakeService } from "~/domain/runs/services.js";
 import { planTargetRulesOf, previewPortOf, type SetCheckFacts } from "~/domain/runs/set-check.js";
 import { runSetUserValidation } from "~/domain/validation/set-validation.js";
 import type { PlanTargetRules } from "~/domain/validation/validation-plan.js";
+import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import type { Logger } from "~/telemetry/logger.js";
 import { metrics } from "~/telemetry/metrics.js";
@@ -60,7 +61,7 @@ import {
   buildUserValidatorInput,
 } from "~/domain/validation/user-validator-input.js";
 import { parseValidationPlan, ValidationPlanInvalidError } from "~/domain/validation/validation-plan.js";
-import { runUserValidation, type SelectorRecheck } from "~/domain/validation/user-validator.js";
+import { runUserValidation, type SelectorRecheck, type SelectorRecheckRequest } from "~/domain/validation/user-validator.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { AssertionResult } from "~/domain/validation/validation-result.js";
 import type { EvidencePersistence } from "~/activities/evidence.activities.js";
@@ -1175,12 +1176,16 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             htmlPath,
           });
         }
-        const answerPath = `${recheckDirectory}/corrected-entries.json`;
+        // DI-21.273. The step name and the answer file carry a hash of what the re-check asks. An
+        // attempt after a worker stop runs the browser checks again, and when other selectors fail,
+        // the answer of the earlier attempt must not replay or be read for them.
+        const asked = selectorRecheckHashOf(requests);
+        const answerPath = `${recheckDirectory}/corrected-entries-${asked}.json`;
         const recheck = buildSelectorRecheck({ failures, answerPath });
         const recheckKey = selectorRecheckSessionKey(input.runId, input.attempt, afterHang, unreachableRetry);
         const recheckInvocations: AgentRunResult[] = [];
         const read = await askOnce({
-            name: "selector-recheck",
+            name: `selector-recheck-${asked}`,
             last: liveSession,
             message: recheck,
             freshPlanPath: planPath,
@@ -1455,3 +1460,14 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
     }
   };
+
+/**
+ * DI-21.273. The first 16 hex characters of the SHA-256 of the failed assertions of one selector
+ * re-check, with the step, action and selector each failed on. The error text and the page are left
+ * out: they change between two runs of the same failure.
+ */
+export const selectorRecheckHashOf = (requests: ReadonlyArray<SelectorRecheckRequest>): string =>
+  createHash("sha256")
+    .update(JSON.stringify(requests.map((request) => [request.assertionId, request.failure.index, request.failure.action, request.failure.selector])))
+    .digest("hex")
+    .slice(0, 16);

@@ -26,6 +26,16 @@ export interface AgentProcessHandle {
 }
 
 /**
+ * docs/specs/agent-reattach.md, DI-21.274. The process an attempt takes over, with the CLI session its
+ * output named before the worker stopped, or null when no attempt heard one. The runner names the
+ * session by it, because a sandbox may keep only the end of a long output, and the session event is
+ * at its start.
+ */
+export interface AgentAttachment extends AgentProcessHandle {
+  cliSessionId: string | null;
+}
+
+/**
  * docs/specs/agent-reattach.md. What the activity of one invocation tells the runner, and hears from
  * it. The runner keeps no session between two calls: each call carries what it needs.
  */
@@ -34,7 +44,7 @@ export interface AgentInvocationControl {
    * The process an earlier attempt started. The runner waits on it and starts nothing. A process
    * the sandbox does not know is started again, with the same id when the provider takes a chosen id.
    */
-  attach?: AgentProcessHandle;
+  attach?: AgentAttachment;
   /**
    * Called once the process id is known: before the start when the provider takes a chosen id,
    * else right after the start. A throw cancels a started process, and the call rethrows it.
@@ -186,8 +196,13 @@ export interface OpenToolCall {
  * or Temporal took the attempt away. The process keeps running, and another attempt reattaches.
  */
 export class AgentWaitAbortedError extends Error {
-  constructor(readonly processId: string) {
-    super(`the wait on agent process ${processId} was aborted, and the process keeps running`);
+  /** `processId` is null when the wait aborted before the runner started a process. */
+  constructor(readonly processId: string | null) {
+    super(
+      processId === null
+        ? "the agent invocation was aborted before its process started, so no process runs"
+        : `the wait on agent process ${processId} was aborted, and the process keeps running`,
+    );
     this.name = "AgentWaitAbortedError";
   }
 }

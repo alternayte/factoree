@@ -25,7 +25,7 @@ import type { Redactor } from "~/telemetry/redaction.js";
 import type { RunStageStore } from "~/domain/runs/run-stage.js";
 import type { RunSkillStore } from "~/domain/runs/run-skill.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
-import { recordSessionActivations, type SkillRegistryFactory } from "./skill-registry.activities.js";
+import { activatedPathsOf, recordSessionActivations, type SkillRegistryFactory } from "./skill-registry.activities.js";
 import { gateMissingHosts, type EgressFacts, type MissingHost } from "~/domain/runs/egress.js";
 import { parseImplementerRepositories, parseImplementerResult, type MissingRepository } from "~/domain/runs/implementer-result.js";
 import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -269,10 +269,17 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     const hung = input.continueSession ?? null;
     const continues = hung === null || hung.sessionId === hung.processId ? null : hung.sessionId;
     await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "implementer", attempt: input.attempt, stage: "IMPLEMENTING", afterHang: hung !== null, unreachableRetry });
-    const result: AgentRunResult = await steps.step(continues === null ? "pass" : "continue", { key: sessionKey, continues }, (control) =>
-      continues === null
-        ? runner.run({ ...invocation, ...control, prompt: implementerInput.prompt, promptVersion: implementerInput.promptVersion })
-        : runner.resume({ ...invocation, ...control, cliSessionId: continues, prompt: CONTINUE_PROMPT }),
+    // DI-21.271. The step keeps the tool inputs that load a skill of the run, so an attempt after a
+    // worker stop that replays the ended session still records its skill activations.
+    const runSkills = await skillsOfRun(dependencies, input);
+    const result: AgentRunResult = await steps.step(
+      continues === null ? "pass" : "continue",
+      { key: sessionKey, continues },
+      (control) =>
+        continues === null
+          ? runner.run({ ...invocation, ...control, prompt: implementerInput.prompt, promptVersion: implementerInput.promptVersion })
+          : runner.resume({ ...invocation, ...control, cliSessionId: continues, prompt: CONTINUE_PROMPT }),
+      { keepToolInputs: (toolInputs) => toolInputs.filter((toolInput) => activatedPathsOf([toolInput], runSkills).length > 0) },
     );
     const cancelledSession = steps.cancelledSession;
 
@@ -436,6 +443,22 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       ...(missingRepositories.length === 0 ? {} : { missingRepositories }),
     };
   };
+
+/**
+ * The skills of a run, for the tool inputs an implementer step keeps. A fault reads as none: the
+ * activations are a metric, and their own recording logs the fault.
+ */
+const skillsOfRun = async (
+  dependencies: AgentActivityDependencies,
+  input: { tenantId: string; runId: string },
+): Promise<Array<{ name: string; path: string }>> => {
+  if (dependencies.skills === undefined) return [];
+  try {
+    return await dependencies.skills.list(input.tenantId, input.runId);
+  } catch {
+    return [];
+  }
+};
 
 export const createAgentActivities = (dependencies: AgentActivityDependencies) => ({
   async implement(input: ImplementActivityInput): Promise<ImplementActivityOutput> {

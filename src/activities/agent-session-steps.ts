@@ -2,8 +2,9 @@ import { ApplicationFailure, CancelledFailure, Context } from "@temporalio/activ
 import type { Logger } from "~/telemetry/logger.js";
 import {
   AgentWaitAbortedError,
-  type AgentInvocationControl,
+  type AgentAttachment,
   type AgentProcessHandle,
+  type AgentInvocationControl,
   type AgentRunResult,
 } from "~/domain/runs/agent-runner.js";
 import { capabilitiesOfRef, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
@@ -27,7 +28,7 @@ const HEARTBEAT_INTERVAL_MS = 30_000;
 /** The time one cancel of the live process gets before the activity gives up on it. */
 const CANCEL_TIMEOUT_MS = 30_000;
 
-/** One ended invocation, as the heartbeat keeps it. The tool inputs stay out: only the implementer reads them, and it has one step. */
+/** One ended invocation, as the heartbeat keeps it. The tool inputs are kept apart, and only the ones the step names. */
 type StepResult = Omit<AgentRunResult, "toolInputs">;
 
 /** docs/specs/agent-reattach.md. One step of the activity that ended, so a reattach does not run it again. */
@@ -37,6 +38,20 @@ interface StepMemo {
   result: StepResult;
   /** The model calls of its CLI session reported so far, for a later resume of the same session. */
   counted: string[];
+  /**
+   * DI-21.271. The tool inputs the step chose to keep, such as the ones that load a skill. A
+   * replayed result carries them, so the work after the step reads what the session did.
+   */
+  toolInputs?: string[];
+}
+
+/** What one step keeps of its result beyond the result itself. */
+export interface StepOptions {
+  /**
+   * DI-21.271. Picks the tool inputs a replay of the step must still return. The heartbeat holds
+   * them, so a step keeps only the few it needs: all of them can exceed the heartbeat size.
+   */
+  keepToolInputs?: (toolInputs: ReadonlyArray<string>) => string[];
 }
 
 /**
@@ -138,6 +153,8 @@ export class AgentSessionSteps {
   private readonly onCancel = (): void => this.cancelled();
   /** The process ids this attempt waited on or knows from the heartbeat, so a running row of another process reads as new. */
   private readonly known = new Set<string>();
+  /** DI-21.270. The processes of an earlier attempt that this attempt cancelled. Their running rows end when the attempt ends. */
+  private readonly abandoned: string[] = [];
 
   private constructor(
     private readonly dependencies: AgentSessionStepsDependencies,
@@ -146,7 +163,25 @@ export class AgentSessionSteps {
   ) {
     const details: unknown = context?.info.heartbeatDetails;
     this.prior = isHeartbeat(details) ? details : null;
-    this.heartbeat = { processId: null, startedAt: null, cliSessionId: null, counted: [], step: null, marker: null, index: 0, key: null, done: [], facts: { ...(this.prior?.facts ?? {}) } };
+    // DI-21.268. The heartbeat starts as the earlier attempt left it. A beat of this attempt before
+    // its steps reach the earlier process must still name the ended steps and that process, so an
+    // attempt after a second stop neither runs an ended step again nor loses the process.
+    const prior = this.prior;
+    this.heartbeat =
+      prior === null
+        ? { processId: null, startedAt: null, cliSessionId: null, counted: [], step: null, marker: null, index: 0, key: null, done: [], facts: {} }
+        : {
+            processId: prior.processId,
+            startedAt: prior.startedAt,
+            cliSessionId: prior.cliSessionId,
+            counted: [...prior.counted],
+            step: prior.step,
+            marker: prior.marker,
+            index: prior.index,
+            key: prior.key,
+            done: [...prior.done],
+            facts: { ...prior.facts },
+          };
     for (const memo of this.prior?.done ?? []) {
       this.known.add(memo.result.session.processId);
       const cli = memo.result.session.sessionId;
@@ -212,6 +247,7 @@ export class AgentSessionSteps {
     name: string,
     session: { key: string; continues: string | null },
     launch: (control: AgentInvocationControl) => Promise<AgentRunResult>,
+    options: StepOptions = {},
   ): Promise<AgentRunResult> {
     const index = this.next;
     this.next += 1;
@@ -219,18 +255,19 @@ export class AgentSessionSteps {
     const memo = prior?.done[index];
     if (memo !== undefined) {
       if (memo.step === name && memo.key === session.key) {
-        this.remember(memo);
-        return { ...memo.result, toolInputs: [] };
+        // The heartbeat holds the memo already, at the same index, and the constructor knows its
+        // process and its counted calls.
+        return { ...memo.result, toolInputs: [...(memo.toolInputs ?? [])] };
       }
       await this.diverged(index, name);
     }
-    let attach: AgentProcessHandle | undefined;
+    let attach: AgentAttachment | undefined;
     let cliSessionId = session.continues;
     let counted = this.countedFor(session.continues);
     if (this.prior !== null && this.prior.index === index && this.prior.processId !== null && this.prior.step !== null) {
       if (this.prior.step === name && this.prior.key === session.key) {
-        attach = { processId: this.prior.processId, startedAt: this.prior.startedAt ?? Date.now(), marker: this.prior.marker ?? "" };
         cliSessionId = this.prior.cliSessionId ?? session.continues;
+        attach = { processId: this.prior.processId, startedAt: this.prior.startedAt ?? Date.now(), marker: this.prior.marker ?? "", cliSessionId };
         counted = new Set(this.prior.counted);
         if (cliSessionId !== null) this.countedBySession.set(cliSessionId, counted);
       } else {
@@ -243,7 +280,9 @@ export class AgentSessionSteps {
       // yet is the one to take over.
       const running = await this.dependencies.sessions.findRunning(this.subject.tenantId, session.key);
       if (running !== null && !this.known.has(running.processId)) {
-        attach = { processId: running.processId, startedAt: running.createdAt.getTime(), marker: "" };
+        // DI-21.272. The row of a session that ran more than one process names the start of the
+        // last one. Its creation time is the start of the first, which an earlier step counted.
+        attach = { processId: running.processId, startedAt: (running.processStartedAt ?? running.createdAt).getTime(), marker: "", cliSessionId };
       }
     }
     if (attach !== undefined) {
@@ -251,7 +290,7 @@ export class AgentSessionSteps {
       // The earlier attempt's process is now this step's: `finish` must not cancel it.
       this.prior = null;
       this.known.add(attach.processId);
-      this.current = { ...attach, step: name, key: session.key, cliSessionId, counted };
+      this.current = { processId: attach.processId, startedAt: attach.startedAt, marker: attach.marker, step: name, key: session.key, cliSessionId, counted };
       this.publish(index);
       // A stop that came between the attempts ends the process this step takes over.
       if (this.stopped) {
@@ -275,6 +314,7 @@ export class AgentSessionSteps {
           idempotencyKey: session.key,
           processId: process.processId,
           sandboxId: this.subject.ref.id,
+          processStartedAt: new Date(process.startedAt),
         });
         this.known.add(process.processId);
         this.current = { ...process, step: name, key: session.key, cliSessionId, counted };
@@ -292,7 +332,8 @@ export class AgentSessionSteps {
     });
     const cli = result.session.sessionId === result.session.processId ? null : result.session.sessionId;
     if (cli !== null) this.countedBySession.set(cli, counted);
-    this.remember({ step: name, key: session.key, result: stepResultOf(result), counted: [...counted] });
+    const kept = options.keepToolInputs?.(result.toolInputs ?? []) ?? [];
+    this.remember(index, { step: name, key: session.key, result: stepResultOf(result), counted: [...counted], ...(kept.length === 0 ? {} : { toolInputs: kept }) });
     this.current = null;
     this.publish(this.next);
     return result;
@@ -305,7 +346,28 @@ export class AgentSessionSteps {
   async finish(): Promise<void> {
     const prior = this.prior;
     this.prior = null;
-    if (prior !== null && prior.processId !== null) await this.cancelProcess(prior.processId);
+    if (prior !== null && prior.processId !== null) await this.abandon(prior.processId);
+    await this.closeAbandoned();
+  }
+
+  /**
+   * DI-21.270. Ends the running rows of the processes this attempt cancelled for an earlier attempt.
+   * A later step that reused the key has its own process on the row by now, so only a row that
+   * still names a cancelled process ends, as `failed`. A failed write is logged.
+   */
+  async closeAbandoned(): Promise<void> {
+    for (const processId of this.abandoned.splice(0)) {
+      try {
+        await this.dependencies.sessions.closeRunning(this.subject.tenantId, this.subject.runId, processId);
+      } catch (error) {
+        this.dependencies.logger.error(`the running ${this.subject.label} session row of a cancelled process was not closed`, {
+          tenant_id: this.subject.tenantId,
+          run_id: this.subject.runId,
+          process_id: processId,
+          error: String(error),
+        });
+      }
+    }
   }
 
   /** Stops the heartbeat and the cancel listener. */
@@ -322,12 +384,19 @@ export class AgentSessionSteps {
     await this.cancelProcess(current.processId);
   }
 
-  private async cancelProcess(processId: string): Promise<void> {
+  /** Cancels a process of an earlier attempt. Once the cancel reached it, its running row ends with the attempt. */
+  private async abandon(processId: string): Promise<void> {
+    if (await this.cancelProcess(processId)) this.abandoned.push(processId);
+  }
+
+  /** True when the sandbox took the cancel. */
+  private async cancelProcess(processId: string): Promise<boolean> {
     try {
       await Promise.race([
         this.dependencies.sandbox.cancelProcess(this.subject.ref, { id: processId }),
         new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error("the sandbox did not answer the cancel")), CANCEL_TIMEOUT_MS).unref()),
       ]);
+      return true;
     } catch (error) {
       this.dependencies.logger.error(`the cancellation of the ${this.subject.label} process failed`, {
         tenant_id: this.subject.tenantId,
@@ -335,6 +404,7 @@ export class AgentSessionSteps {
         process_id: processId,
         error: String(error),
       });
+      return false;
     }
   }
 
@@ -352,8 +422,9 @@ export class AgentSessionSteps {
     this.abort.abort();
   }
 
-  private remember(memo: StepMemo): void {
-    this.heartbeat.done.push(memo);
+  /** A step of this attempt ended. Its memo replaces whatever an earlier attempt held at its index and after. */
+  private remember(index: number, memo: StepMemo): void {
+    this.heartbeat.done.splice(index, Infinity, memo);
     this.known.add(memo.result.session.processId);
   }
 
@@ -367,7 +438,11 @@ export class AgentSessionSteps {
       step: name,
       index,
     });
-    if (prior !== null && prior.processId !== null && prior.index >= index) await this.cancelProcess(prior.processId);
+    if (prior !== null && prior.processId !== null && prior.index >= index) await this.abandon(prior.processId);
+    // The ended steps from this index on belong to another control flow, and the heartbeat must no
+    // longer name the cancelled process.
+    this.heartbeat.done.splice(index);
+    this.publish(index);
   }
 
   /** The run event of a reattach, once per attempt and process. A provider whose processes die with the worker cannot reattach. */
@@ -428,7 +503,8 @@ export class AgentSessionSteps {
 
   private beat(): void {
     if (this.context === null) return;
-    this.heartbeat.counted = this.current === null ? [] : [...this.current.counted];
+    // Without a current process, the counted calls are those `publish` set, or the earlier attempt's.
+    if (this.current !== null) this.heartbeat.counted = [...this.current.counted];
     this.context.heartbeat(this.heartbeat);
   }
 }
@@ -471,6 +547,7 @@ export const runAgentActivity = async <T>(
     if (error instanceof CancelledFailure || (error instanceof Error && error.name === "AbortError")) throw error;
     // A failed attempt leaves no agent behind.
     await steps.cancelCurrent();
+    await steps.closeAbandoned();
     if (context === null) throw error;
     // The retry policy already names a configuration fault as not retryable.
     if (error instanceof Error && error.name === RUN_CONFIGURATION_ERROR_TYPE) throw error;

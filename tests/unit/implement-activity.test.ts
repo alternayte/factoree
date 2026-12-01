@@ -190,7 +190,7 @@ describe("cancelAgentProcess", () => {
   it("cancels the process through the sandbox and ends its running session row", async () => {
     // docs/specs/agent-reattach.md. The cancel needs no worker that holds the session.
     const { activities, sandbox, sessions } = build(new FakeRunner());
-    await sessions.start({ tenantId: "tenant-1", runId: "run-1", role: "implementer", attempt: 1, runner: "opencode", idempotencyKey: "k", processId: "process-9", sandboxId: "sprite-1" });
+    await sessions.start({ tenantId: "tenant-1", runId: "run-1", role: "implementer", attempt: 1, runner: "opencode", idempotencyKey: "k", processId: "process-9", sandboxId: "sprite-1", processStartedAt: new Date() });
 
     await activities.cancelAgentProcess({ sandboxRef: { id: "sprite-1", adapter: "fake", workspacePath: "/workspace" }, processId: "process-9", run: { tenantId: "tenant-1", runId: "run-1" } });
 

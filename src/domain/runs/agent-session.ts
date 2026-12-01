@@ -80,6 +80,8 @@ export interface StartAgentSessionInput {
   idempotencyKey: string;
   processId: string;
   sandboxId: string;
+  /** DI-21.272. When the process started. A later process of the session replaces it. */
+  processStartedAt: Date;
 }
 
 export interface AgentSessionRecord extends Omit<RecordAgentSessionInput, "durationMs" | "outcome" | "processId" | "sandboxId"> {
@@ -97,6 +99,8 @@ export interface RunningAgentSession {
   idempotencyKey: string;
   processId: string;
   sandboxId: string | null;
+  /** DI-21.272. When the process started, or null for a row of an older release. */
+  processStartedAt: Date | null;
   createdAt: Date;
 }
 

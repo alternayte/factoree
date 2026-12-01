@@ -64,7 +64,7 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
     // A later process of the same session names itself on the running row.
     const updated = await this.prisma.agentSession.updateMany({
       where: { tenantId: input.tenantId, idempotencyKey: input.idempotencyKey, outcome: "running" },
-      data: { processId: input.processId, sandboxId: input.sandboxId },
+      data: { processId: input.processId, sandboxId: input.sandboxId, processStartedAt: input.processStartedAt },
     });
     if (updated.count > 0) return;
     // A row that already ended stays as it is: the upsert then changes nothing.
@@ -81,6 +81,7 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
         outcome: "running",
         processId: input.processId,
         sandboxId: input.sandboxId,
+        processStartedAt: input.processStartedAt,
         idempotencyKey: input.idempotencyKey,
       },
     });
@@ -154,6 +155,7 @@ interface Row {
   idempotencyKey: string;
   processId: string | null;
   sandboxId: string | null;
+  processStartedAt: Date | null;
   createdAt: Date;
 }
 
@@ -161,6 +163,7 @@ const runningOf = (row: Row): RunningAgentSession => ({
   idempotencyKey: row.idempotencyKey,
   processId: row.processId ?? "",
   sandboxId: row.sandboxId,
+  processStartedAt: row.processStartedAt,
   createdAt: row.createdAt,
 });
 

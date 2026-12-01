@@ -544,7 +544,7 @@ describe("the userValidate activity, a selector re-check (docs/specs/by-eye-crit
       if (command.file !== "cat") return { exitCode: 0, stdout: "", stderr: "" };
       const path = command.args[0] ?? "";
       if (path.endsWith("/plan.json")) return { exitCode: 0, stdout: planText, stderr: "" };
-      if (path.endsWith("/selector-recheck/corrected-entries.json") && corrected !== null && written()) {
+      if (/\/selector-recheck\/corrected-entries-[0-9a-f]{16}\.json$/.test(path) && corrected !== null && written()) {
         return { exitCode: 0, stdout: corrected, stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "No such file" };
@@ -768,7 +768,7 @@ describe("the userValidate activity, the keys and directories of a retry (docs/s
           : { exitCode: 1, stdout: "", stderr: "No such file" };
       }
       if (/\/validation\/plan[^/]*\.json$/.test(path)) return { exitCode: 0, stdout: options.first, stderr: "" };
-      if (/\/selector-recheck[^/]*\/corrected-entries\.json$/.test(path) && options.answer !== undefined && written()) {
+      if (/\/selector-recheck[^/]*\/corrected-entries-[0-9a-f]{16}\.json$/.test(path) && options.answer !== undefined && written()) {
         return { exitCode: 0, stdout: options.answer, stderr: "" };
       }
       return { exitCode: 1, stdout: "", stderr: "No such file" };
