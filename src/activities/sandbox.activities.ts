@@ -12,7 +12,11 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 import { buildSiblingCloner } from "~/domain/runs/sibling-clone.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import type { VerifiedPatch } from "~/domain/publishing/patch.js";
-import { applyPatch, capturePatch, PatchError, setPatchSha256 } from "~/domain/publishing/patch.js";
+import { applyPatch, capturePatch, PatchError, scanCapturedPatch, setPatchSha256 } from "~/domain/publishing/patch.js";
+import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
+import type { SecretHit } from "~/domain/security/secret-scan.js";
+import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { recordSecretHits, secretInPatchFailure } from "./secret-hits.js";
 import { checkDefiningFilesOf } from "~/domain/runs/check-defining-files.js";
 import type {
   PreviewConfig,
@@ -119,6 +123,8 @@ export interface SandboxActivityDependencies {
    * evidence. Without it the work sprite clones no sibling.
    */
   evidence?: EvidenceStore | undefined;
+  /** docs/specs/secret-in-patch.md. Where a secret found in a captured patch is recorded. */
+  events?: RunEventRecorder | undefined;
 }
 
 export interface PrepareSandboxActivityInput {
@@ -803,6 +809,55 @@ const releasePrevious = async (dependencies: SandboxActivityDependencies, previo
 };
 
 /**
+ * docs/specs/secret-in-patch.md. Refuses a captured patch that adds a secret, before any check sprite
+ * receives it. The scan runs on the worker over the patch bytes, and the hits become repair findings
+ * of the implementer. A reviewer's check sprite takes the patch the first sprite of its attempt
+ * already scanned, so it skips the scan.
+ */
+const refuseSecrets = async (
+  dependencies: SandboxActivityDependencies,
+  input: PrepareCheckSandboxActivityInput,
+  scanned: Array<{ repository: string | null; path: string; baseSha: string; patchBase64: string; pullRequestHead?: string | undefined }>,
+): Promise<void> => {
+  if (input.expectedPatchSha256 !== undefined) return;
+  const known = await loadKnownSecrets(dependencies, {
+    tenantId: input.tenantId,
+    productId: input.productId,
+    githubInstallationIds: [input.githubInstallationId, ...(input.targets ?? []).map((target) => target.githubInstallationId)],
+  });
+  const ref = { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath };
+  const hits: SecretHit[] = [];
+  for (const patch of scanned) {
+    const found = await scanCapturedPatch(
+      { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
+      { ref, primaryPath: patch.path, baseSha: patch.baseSha, ...(patch.pullRequestHead === undefined ? {} : { pullRequestHead: patch.pullRequestHead }) },
+      patch,
+      known,
+    );
+    hits.push(...found.map((hit) => (patch.repository === null ? hit : { ...hit, file: `${patch.repository}/${hit.file}` })));
+  }
+  if (hits.length === 0) return;
+  dependencies.logger.warn("the captured patch holds a secret, so Factoree builds no check sprite", {
+    tenant_id: input.tenantId,
+    product_id: input.productId,
+    run_id: input.runId,
+    attempt: input.attempt,
+    hits: hits.length,
+    step: "prepare_check",
+  });
+  await recordSecretHits(dependencies.events, {
+    tenantId: input.tenantId,
+    subject: { runId: input.runId },
+    stage: "IMPLEMENTING",
+    attempt: input.attempt,
+    where: "capture",
+    hits,
+    idempotencyKey: `run:${input.runId}:secret_in_patch:capture:${String(input.attempt)}`,
+  });
+  throw secretInPatchFailure(dependencies.redactor, hits);
+};
+
+/**
  * docs/specs/change-sets.md, docs/specs/check-isolation.md. The check sprite of a change set: each
  * target's patch is captured in the work sprite, applied to the same target in a new check sprite
  * before its bootstrap, and proven to be the same patch there. The set patch hash (DI-21.133) names
@@ -831,6 +886,12 @@ const prepareSetCheckSandbox = async (
   if (expected !== undefined && setSha256 !== expected) {
     throw new PatchError(`the work sprite now holds the set patch ${setSha256}, and this attempt verified the set patch ${expected}.`);
   }
+  // DI-21.283. A target of a PR follow-up run starts from its pull request head.
+  await refuseSecrets(
+    dependencies,
+    input,
+    captured.map((target) => ({ ...target, pullRequestHead: input.targets?.find((spec) => spec.repository === target.repository)?.pullRequestHead })),
+  );
   await releasePrevious(dependencies, input.previous);
 
   const applied = new Map<string, VerifiedPatch>();
@@ -1163,6 +1224,9 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
               `the work sprite now holds patch ${captured.patchSha256}, and this attempt verified patch ${expected}.`,
             );
           }
+          await refuseSecrets(dependencies, input, [
+            { repository: null, path: input.work.primaryPath, baseSha: input.work.baseSha, patchBase64: captured.patchBase64, pullRequestHead: input.pullRequestHead },
+          ]);
 
           // The check sprite of the previous attempt checked a patch the repair replaced. It goes
           // before the new one starts, so one Run holds at most three live sandboxes (the work

@@ -43,4 +43,6 @@ export const isolatedGitEnvironment = (home: string): Record<string, string> => 
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_TERMINAL_PROMPT: "0",
+  // docs/specs/secret-in-patch.md. A `refs/replace` object must not change what a trusted read sees.
+  GIT_NO_REPLACE_OBJECTS: "1",
 });

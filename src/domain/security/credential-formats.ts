@@ -38,11 +38,19 @@ const GITHUB_OR_LINEAR_VALUE_PATTERNS: readonly RegExp[] = [
   LINEAR_TOKEN_PATTERN,
 ];
 
-export const CREDENTIAL_VALUE_PATTERNS: readonly RegExp[] = [
-  ...GITHUB_OR_LINEAR_VALUE_PATTERNS,
-  ANTHROPIC_KEY_PATTERN,
-  OPENAI_STYLE_KEY_PATTERN,
+/**
+ * docs/specs/secret-in-patch.md. Every format with the name a finding gives it. A finding names the
+ * format, never the string, so the report of a leak does not repeat it.
+ */
+export const CREDENTIAL_FORMATS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
+  { name: "github-token", pattern: GITHUB_TOKEN_PATTERN },
+  { name: "github-fine-grained-token", pattern: GITHUB_FINE_GRAINED_PATTERN },
+  { name: "linear-token", pattern: LINEAR_TOKEN_PATTERN },
+  { name: "anthropic-key", pattern: ANTHROPIC_KEY_PATTERN },
+  { name: "openai-style-key", pattern: OPENAI_STYLE_KEY_PATTERN },
 ];
+
+export const CREDENTIAL_VALUE_PATTERNS: readonly RegExp[] = CREDENTIAL_FORMATS.map((format) => format.pattern);
 
 /**
  * Reports whether a value holds a GitHub or a Linear credential. The two lists above share their

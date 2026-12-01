@@ -37,6 +37,10 @@ import { asRunConfigurationErrorIfDeterministic } from "~/domain/runs/github-app
 import type { RunRepository } from "~/domain/runs/run-repository.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import type { Logger } from "~/telemetry/logger.js";
+import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
+import { SECRET_IN_PATCH_TYPE, SecretInPatchError, type KnownSecret } from "~/domain/security/secret-scan.js";
+import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { recordSecretHits } from "./secret-hits.js";
 import { metrics } from "~/telemetry/metrics.js";
 import { recordStage, type RunStageStore } from "~/domain/runs/run-stage.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -178,7 +182,45 @@ export interface PublishingActivityDependencies {
   publishToBranch?: typeof publishToBranchDefault;
   /** docs/specs/pr-review-merge-and-deploy.md, slice 4. The trusted merge of the base. A unit test injects a double. */
   bringCurrent?: typeof bringCurrentOnTrustedCheckout;
+  /** docs/specs/secret-in-patch.md. Where a secret that publication refused is recorded. */
+  events?: RunEventRecorder | undefined;
 }
+
+/**
+ * docs/specs/secret-in-patch.md. The secret values the trusted checkout scans the pushed bytes for:
+ * what Factoree holds for the product and the installation, and the token of this publication.
+ */
+const knownSecretsFor = async (
+  dependencies: PublishingActivityDependencies,
+  input: { tenantId: string; productId: string; githubInstallationId: string },
+  tokens: string[],
+): Promise<KnownSecret[]> => [
+  ...(await loadKnownSecrets(dependencies, { tenantId: input.tenantId, productId: input.productId, githubInstallationIds: [input.githubInstallationId] })),
+  ...tokens.map((value) => ({ name: "GitHub App token of this publication", value })),
+];
+
+/**
+ * The end of a failed publication: a secret in the pushed bytes is recorded as a run event first,
+ * then every error takes its retry rule.
+ */
+const failedPublication = async (
+  dependencies: PublishingActivityDependencies,
+  input: { tenantId: string; runId: string; repairCount: number; draft?: boolean },
+  error: unknown,
+): Promise<unknown> => {
+  if (error instanceof SecretInPatchError) {
+    await recordSecretHits(dependencies.events, {
+      tenantId: input.tenantId,
+      subject: { runId: input.runId },
+      stage: "PUBLISHING",
+      attempt: input.repairCount + 1,
+      where: "publication",
+      hits: error.hits,
+      idempotencyKey: `run:${input.runId}:secret_in_patch:${input.draft === true ? "draft" : "publication"}:${String(input.repairCount + 1)}`,
+    });
+  }
+  return asNonRetryable(dependencies.redactor, error);
+};
 
 /** Slice 4. The message of a bring-current merge commit. The compute and the push build the same one. */
 const bringCurrentMessage = (input: BringCurrentMergeActivityInput) => (baseSha: string): string =>
@@ -224,6 +266,10 @@ const assertHttpsRepositoryUrl = (plainUrl: string): void => {
  * function converts a deterministic failure only. The message passes through the redactor first.
  */
 const asNonRetryable = (redactor: Redactor, error: unknown): unknown => {
+  // docs/specs/secret-in-patch.md. The same bytes hold the same secret on every attempt.
+  if (error instanceof SecretInPatchError) {
+    return ApplicationFailure.nonRetryable(redactor.redactText(error.message), SECRET_IN_PATCH_TYPE);
+  }
   if (error instanceof PatchHashMismatchError) {
     return ApplicationFailure.nonRetryable(redactor.redactText(error.message), "PATCH_HASH_MISMATCH");
   }
@@ -647,6 +693,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         verifiedPatchSha256: patch.patchSha256,
         verifiedGitVersion: patch.gitVersion,
         commitMessage,
+        knownSecrets: await knownSecretsFor(dependencies, input, [token]),
         // AT-35. The commit must be deterministic. A retry that repeats the push must produce
         // the identical commit SHA, so the second push is a fast-forward no-op. A wall clock
         // value produces a new commit SHA on every attempt, and git then refuses the push.
@@ -723,7 +770,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         baseMove: publication.baseMove,
       };
     } catch (error) {
-      throw asNonRetryable(dependencies.redactor, error);
+      throw await failedPublication(dependencies, input, error);
     } finally {
       metrics.publishDuration.observe(labels, (Date.now() - started) / 1000);
       // Each repair adds one attempt, so the attempt that passed is the repair count plus one.
@@ -772,6 +819,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         verifiedPatchSha256: patch.patchSha256,
         verifiedGitVersion: patch.gitVersion,
         commitMessage,
+        knownSecrets: await knownSecretsFor(dependencies, input, [token]),
         // AT-35. A retry builds the identical commit, so its push changes nothing.
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
@@ -826,7 +874,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         baseMove: publication.baseMove,
       };
     } catch (error) {
-      throw asNonRetryable(dependencies.redactor, error);
+      throw await failedPublication(dependencies, input, error);
     } finally {
       metrics.publishDuration.observe(labels, (Date.now() - started) / 1000);
       await recordStage(dependencies.stages, dependencies.logger, {
@@ -1024,6 +1072,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         verifiedPatchSha256: patchSha256,
         verifiedGitVersion: "the git of the work sprite that captured the stored patch",
         commitMessage,
+        knownSecrets: await knownSecretsFor(dependencies, input, [token]),
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
@@ -1091,7 +1140,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         changedFiles,
       };
     } catch (error) {
-      throw asNonRetryable(dependencies.redactor, error);
+      throw await failedPublication(dependencies, { ...input, draft: true }, error);
     }
   },
   /**

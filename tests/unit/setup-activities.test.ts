@@ -35,6 +35,8 @@ interface World {
   latest?: RepositorySetupRecord | null;
   files?: Record<string, string>;
   testSecrets?: string[];
+  /** Product secrets with their values, for the secret scan of the setup patch. */
+  secretValues?: Record<string, string>;
   /** The session result over a finished session. */
   result?: { completed: boolean; outcome: string; summary: string };
 }
@@ -77,8 +79,9 @@ const build = (status: string, world: World = {}) => {
       }),
     },
     secrets: {
-      list: () => Promise.resolve((world.testSecrets ?? []).map((name) => ({ name, kind: "test", injectIntoImplementer: false }))),
-      get: () => Promise.resolve(null),
+      list: () =>
+        Promise.resolve([...(world.testSecrets ?? []), ...Object.keys(world.secretValues ?? {})].map((name) => ({ name, kind: "test", injectIntoImplementer: false }))),
+      get: (_tenant: string, _product: string, name: string) => Promise.resolve(world.secretValues?.[name] ?? null),
       listNames: () => Promise.resolve([]),
     },
     tokens: { tokenForInstallation: () => Promise.resolve("ghs_token") },
@@ -244,6 +247,54 @@ describe("proveAndPublishSetup (DI-21.20)", () => {
     expect(proof.failureMessage).toContain("The bootstrap failed after a warm restore");
     expect(removed).toEqual(["snap-1"]);
     expect(updates.some((update) => typeof update.warmProofMs === "number")).toBe(true);
+  });
+});
+
+describe("proveAndPublishSetup (docs/specs/secret-in-patch.md)", () => {
+  it("fails the services part that holds a product secret and opens no pull request", async () => {
+    const value = ["pg", "pass", "7d1e9c"].join("-");
+    const { activities, sandbox, updates } = build("", { secretValues: { DATABASE_PASSWORD: value } });
+    const patch = [
+      "diff --git a/.factoree/compose.yaml b/.factoree/compose.yaml",
+      "new file mode 100644",
+      "index 0000000000000000000000000000000000000000..1111111111111111111111111111111111111111",
+      "--- /dev/null",
+      "+++ b/.factoree/compose.yaml",
+      "@@ -0,0 +1,4 @@",
+      "+services:",
+      "+  db:",
+      "+    environment:",
+      `+      POSTGRES_PASSWORD: ${value}`,
+      "",
+    ].join("\n");
+    const exec = sandbox.onExec;
+    sandbox.onExec = (command) => {
+      if (command.args.includes("--name-only")) return { exitCode: 0, stdout: ".factoree/compose.yaml\n", stderr: "" };
+      if ((command.args[1] ?? "").startsWith("base64 <")) return { exitCode: 0, stdout: Buffer.from(patch).toString("base64"), stderr: "" };
+      return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
+    };
+    const proof = await activities.proveAndPublishSetup({
+      setupId: "setup-1",
+      session: {
+        kind: "proposed",
+        defaultBranch: "main",
+        baseSha: "a".repeat(40),
+        patchBase64: "",
+        proposal: "version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nverify:\n  commands:\n    - name: build\n      run: dotnet build\n",
+        observedHosts: [],
+        deniedHosts: [],
+        egressRecorded: true,
+        appChanges: [],
+        warm: false,
+      },
+    });
+    expect(proof.status).toBe("failed");
+    expect(proof.pullRequestUrl).toBeNull();
+    expect(proof.failureMessage).toContain(".factoree/compose.yaml, line 4: the secret DATABASE_PASSWORD");
+    const report = updates.find((update) => update.report !== undefined)?.report;
+    expect(report?.parts).toContainEqual(expect.objectContaining({ kind: "services", passed: false }));
+    expect(JSON.stringify(report)).not.toContain(value);
+    expect(proof.failureMessage).not.toContain(value);
   });
 });
 

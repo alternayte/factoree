@@ -174,7 +174,7 @@ export const publishChangeSet = async (
       undone = withCause("Factoree could not close every pull request it had opened. Close them by hand.", rollbackError);
     }
     return await run.fail(
-      "PUBLICATION_FAILED",
+      publicationFailureReasonOf(error) === "SECRET_IN_PATCH" ? "SECRET_IN_PATCH" : "PUBLICATION_FAILED",
       withCauseText(`The publication of ${failed} failed, so Factoree published no part of the change set ${names.join(", ")}. ${undone}`, cause),
     );
   };
