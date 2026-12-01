@@ -128,25 +128,50 @@ export const failPartsWithSecrets = (
   config: string,
 ): SetupPartResult[] => {
   const configLines = config.split("\n");
-  const reasons = new Map<SetupPartKind, string[]>();
+  const document = parseDocument(config);
+  /** DI-21.287. The name of the `verify.commands` or `accounts` item whose text holds the line. */
+  const itemNameAt = (path: string[], line: number): string | null => {
+    const sequence = document.getIn(path);
+    if (!isSeq(sequence)) return null;
+    // The offset of the start of the line, and of the start of the next one.
+    const start = configLines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+    const end = start + (configLines[line - 1]?.length ?? 0);
+    for (const item of sequence.items) {
+      if (!isMap(item) || item.range === undefined || item.range === null) continue;
+      const [from, , to] = item.range;
+      if (start < to && end >= from) return String(item.get("name"));
+    }
+    return null;
+  };
+  /** The part kind and, for a list part, the part name. A null name fails every part of the kind. */
+  const reasons = new Map<string, { kind: SetupPartKind; name: string | null; found: string[] }>();
   for (const hit of hits) {
     let kind: SetupPartKind = "services";
+    let name: string | null = null;
     if (hit.file === ".factoree/config.yaml") {
       kind = "bootstrap";
       for (const text of configLines.slice(0, hit.line ?? 0)) {
         const key = /^([A-Za-z_][\w-]*)\s*:/.exec(text)?.[1];
         if (key !== undefined) kind = PART_OF_CONFIG_KEY[key] ?? "bootstrap";
       }
+      if (hit.line !== null && kind === "verify") name = itemNameAt(["verify", "commands"], hit.line);
+      if (hit.line !== null && kind === "account") name = itemNameAt(["accounts"], hit.line);
     }
-    reasons.set(kind, [...(reasons.get(kind) ?? []), hit.description]);
+    const key = `${kind}\0${name ?? ""}`;
+    const entry = reasons.get(key) ?? { kind, name, found: [] };
+    entry.found.push(hit.description);
+    reasons.set(key, entry);
   }
+  const reasonOf = (found: string[]): string => `it holds a secret, so Factoree does not push it: ${found.join("; ")}`;
   const result = parts.map((part) => {
-    const found = reasons.get(part.kind);
-    return found === undefined ? part : { ...part, passed: false, reason: `it holds a secret, so Factoree does not push it: ${found.join("; ")}` };
+    const found = [...reasons.values()]
+      .filter((entry) => entry.kind === part.kind && (entry.name === null || entry.name === part.name))
+      .flatMap((entry) => entry.found);
+    return found.length === 0 ? part : { ...part, passed: false, reason: reasonOf(found) };
   });
-  for (const [kind, found] of reasons) {
-    if (result.some((part) => part.kind === kind)) continue;
-    result.push({ kind, name: kind, passed: false, reason: `it holds a secret, so Factoree does not push it: ${found.join("; ")}` });
+  for (const entry of reasons.values()) {
+    if (result.some((part) => part.kind === entry.kind && (entry.name === null || part.name === entry.name))) continue;
+    result.push({ kind: entry.kind, name: entry.name ?? entry.kind, passed: false, reason: reasonOf(entry.found) });
   }
   return result;
 };

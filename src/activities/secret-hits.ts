@@ -6,6 +6,13 @@ import type { Redactor } from "~/telemetry/redaction.js";
 /** docs/specs/secret-in-patch.md. The secret name a run event shows for one hit. */
 const secretOf = (hit: SecretHit): string => (hit.kind === "known" ? hit.name : `credential format ${hit.name} (starts "${hit.start ?? ""}")`);
 
+/** What Factoree did about the hits, by the scan that found them. */
+const OUTCOME: Record<"capture" | "publication" | "setup", string> = {
+  capture: "The captured patch holds a secret, so Factoree built no check sandbox and asks the implementer to repair it.",
+  publication: "The patch holds a secret, so Factoree pushed nothing.",
+  setup: "The setup patch holds a secret, so Factoree opened no pull request.",
+};
+
 /** Records the `secret_in_patch` run event of one scan. It passes through the `Redactor` like every event. */
 export const recordSecretHits = (
   events: RunEventRecorder | undefined,
@@ -26,7 +33,7 @@ export const recordSecretHits = (
     attempt: input.attempt,
     role: null,
     kind: "secret_in_patch",
-    message: `The patch holds a secret, so Factoree pushed nothing. ${input.hits.map(describeHit).join("; ")}.`,
+    message: `${OUTCOME[input.where]} ${input.hits.map(describeHit).join("; ")}.`,
     detail: { where: input.where, hits: input.hits.map((hit) => ({ file: hit.file, line: hit.line, secret: secretOf(hit) })) },
     idempotencyKey: input.idempotencyKey,
   });

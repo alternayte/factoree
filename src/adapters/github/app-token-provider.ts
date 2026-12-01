@@ -90,6 +90,12 @@ export class GitHubAppTokenProvider implements GitHubTokenProvider {
   private readonly cache = new Map<string, CacheEntry>();
   /** A mint in flight for one installation. A second concurrent call awaits it, rather than minting again. */
   private readonly inflight = new Map<string, Promise<CacheEntry>>();
+  /**
+   * docs/specs/secret-in-patch.md, DI-21.285. Every token minted per installation until it expires. A
+   * refresh replaces the cache entry of a key while the older token still works, so the cache alone
+   * would forget a live token.
+   */
+  private readonly minted = new Map<string, CacheEntry[]>();
 
   constructor(private readonly options: GitHubAppTokenProviderOptions) {}
 
@@ -119,13 +125,15 @@ export class GitHubAppTokenProvider implements GitHubTokenProvider {
 
     const minted = await mintPromise;
     this.cache.set(key, minted);
+    const live = (this.minted.get(githubInstallationId) ?? []).filter((entry) => entry.expiresAtMs > now);
+    this.minted.set(githubInstallationId, [...live, minted]);
     return minted.token;
   }
 
-  /** docs/specs/secret-in-patch.md. The cached tokens of one installation, expired ones included. */
+  /** docs/specs/secret-in-patch.md. Every token this provider minted for one installation that has not expired. */
   mintedTokens(githubInstallationId: string): string[] {
-    const prefix = `${githubInstallationId}::`;
-    return [...this.cache.entries()].filter(([key]) => key.startsWith(prefix)).map(([, entry]) => entry.token);
+    const now = this.options.now?.() ?? Date.now();
+    return (this.minted.get(githubInstallationId) ?? []).filter((entry) => entry.expiresAtMs > now).map((entry) => entry.token);
   }
 
   private async mint(

@@ -20,7 +20,9 @@ export const loadKnownSecrets = async (
     const name = descriptor.name.startsWith(HOST_CREDENTIAL_SECRET_PREFIX)
       ? `host credential ${descriptor.name.slice(HOST_CREDENTIAL_SECRET_PREFIX.length)}`
       : descriptor.name;
-    known.push({ name, value });
+    // A test secret whose value the repository already holds is no leak (DI-21.284). A runner
+    // credential, a host credential and a retired credential kind are never legitimately in it.
+    known.push({ name, value, ...(descriptor.kind === "test" ? { heldIsExempt: true } : {}) });
   }
   for (const installationId of new Set(input.githubInstallationIds)) {
     if (installationId === "") continue;

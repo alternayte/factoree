@@ -817,7 +817,7 @@ const releasePrevious = async (dependencies: SandboxActivityDependencies, previo
 const refuseSecrets = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareCheckSandboxActivityInput,
-  scanned: Array<{ repository: string | null; path: string; baseSha: string; patchBase64: string }>,
+  scanned: Array<{ repository: string | null; path: string; baseSha: string; patchBase64: string; pullRequestHead?: string | undefined }>,
 ): Promise<void> => {
   if (input.expectedPatchSha256 !== undefined) return;
   const known = await loadKnownSecrets(dependencies, {
@@ -830,7 +830,7 @@ const refuseSecrets = async (
   for (const patch of scanned) {
     const found = await scanCapturedPatch(
       { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
-      { ref, primaryPath: patch.path, baseSha: patch.baseSha },
+      { ref, primaryPath: patch.path, baseSha: patch.baseSha, ...(patch.pullRequestHead === undefined ? {} : { pullRequestHead: patch.pullRequestHead }) },
       patch,
       known,
     );
@@ -886,7 +886,12 @@ const prepareSetCheckSandbox = async (
   if (expected !== undefined && setSha256 !== expected) {
     throw new PatchError(`the work sprite now holds the set patch ${setSha256}, and this attempt verified the set patch ${expected}.`);
   }
-  await refuseSecrets(dependencies, input, captured);
+  // DI-21.283. A target of a PR follow-up run starts from its pull request head.
+  await refuseSecrets(
+    dependencies,
+    input,
+    captured.map((target) => ({ ...target, pullRequestHead: input.targets?.find((spec) => spec.repository === target.repository)?.pullRequestHead })),
+  );
   await releasePrevious(dependencies, input.previous);
 
   const applied = new Map<string, VerifiedPatch>();
@@ -1219,7 +1224,9 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
               `the work sprite now holds patch ${captured.patchSha256}, and this attempt verified patch ${expected}.`,
             );
           }
-          await refuseSecrets(dependencies, input, [{ repository: null, path: input.work.primaryPath, baseSha: input.work.baseSha, patchBase64: captured.patchBase64 }]);
+          await refuseSecrets(dependencies, input, [
+            { repository: null, path: input.work.primaryPath, baseSha: input.work.baseSha, patchBase64: captured.patchBase64, pullRequestHead: input.pullRequestHead },
+          ]);
 
           // The check sprite of the previous attempt checked a patch the repair replaced. It goes
           // before the new one starts, so one Run holds at most three live sandboxes (the work

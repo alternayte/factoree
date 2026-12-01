@@ -26,6 +26,9 @@ const FOREIGN_TOKEN = ["gh", "p_", "N4m3b2V1c0X9z8L7k6J5h4G3f2D1s0A9p8O7"].join(
 let root: string;
 let bare: string;
 let baseSha: string;
+/** The head of a pull request branch on the base, which adds a format string a human wrote. */
+let headSha: string;
+const HUMAN_TOKEN = ["gh", "p_", "H7u6M5a4N3w2R1i0T9e8S7t6U5v4W3x2Y1z0"].join("");
 
 const git = (cwd: string, ...args: string[]): string => execFileSync("git", args, { cwd, encoding: "utf8" });
 
@@ -45,6 +48,13 @@ beforeAll(() => {
   git(work, "commit", "-m", "base");
   git(work, "push", "origin", "main");
   baseSha = git(work, "rev-parse", "HEAD").trim();
+  git(work, "checkout", "-q", "-b", "factoree/pr-1");
+  writeFileSync(join(work, "human.ts"), `export const HUMAN = "${HUMAN_TOKEN}";\n`);
+  git(work, "add", "-A");
+  git(work, "commit", "-q", "-m", "human commit on the pull request");
+  git(work, "push", "-q", "origin", "factoree/pr-1");
+  headSha = git(work, "rev-parse", "HEAD").trim();
+  git(work, "checkout", "-q", "main");
 });
 
 afterAll(() => {
@@ -52,7 +62,7 @@ afterAll(() => {
 });
 
 /** Clones the base into a local sandbox, lets `change` edit the worktree, captures and scans the patch. */
-const scan = async (change: (path: string) => void, known: KnownSecret[] = KNOWN): Promise<SecretHit[]> => {
+const scan = async (change: (path: string) => void, known: KnownSecret[] = KNOWN, pullRequestHead?: string): Promise<SecretHit[]> => {
   const sandboxRoot = mkdtempSync(join(tmpdir(), "factoree-secret-sandbox-"));
   const sandbox = new LocalProcessSandbox({ rootDirectory: sandboxRoot });
   const ref = await sandbox.create({ runId: "run-secret", tenantId: "tenant-1", productId: "product-1" });
@@ -62,7 +72,12 @@ const scan = async (change: (path: string) => void, known: KnownSecret[] = KNOWN
     change(primaryPath);
     const redactor = new Redactor([]);
     const patch = await capturePatch({ sandbox, redactor }, { ref, primaryPath, baseSha });
-    return await scanCapturedPatch({ sandbox, redactor }, { ref, primaryPath, baseSha }, patch, known);
+    return await scanCapturedPatch(
+      { sandbox, redactor },
+      { ref, primaryPath, baseSha, ...(pullRequestHead === undefined ? {} : { pullRequestHead }) },
+      patch,
+      known,
+    );
   } finally {
     await sandbox.destroy(ref);
     rmSync(sandboxRoot, { recursive: true, force: true });
@@ -122,6 +137,28 @@ describe("the secret scan of a captured patch", () => {
     expect(hits).toEqual([]);
   });
 
+  it("exempts a test secret whose value the base already holds, and never a credential", async () => {
+    const change = (path: string) => writeFileSync(join(path, "copy.env"), `KEY=${SECRET_VALUE}\n`);
+    expect(await scan(change, [{ ...KNOWN[0]!, heldIsExempt: true }])).toEqual([]);
+    expect(await scan(change, KNOWN)).toEqual([{ file: "copy.env", line: 1, kind: "known", name: "STRIPE_TEST_KEY" }]);
+  });
+
+  it("exempts what the pull request head of a PR follow-up run already holds", async () => {
+    // The work sprite of a PR follow-up run holds the diff from the base to the head.
+    const fromHead = (path: string) => {
+      git(path, "fetch", "-q", "origin", "factoree/pr-1");
+      git(path, "checkout", "-q", headSha, "--", "human.ts");
+    };
+    expect(await scan(fromHead, KNOWN, headSha)).toEqual([]);
+    expect(await scan(fromHead, KNOWN)).toEqual([{ file: "human.ts", line: 1, kind: "format", name: "github-token", start: "ghp_" }]);
+  });
+
+  it("refuses a credential in the name of a new file", async () => {
+    const hits = await scan((path) => writeFileSync(join(path, `${FOREIGN_TOKEN}.txt`), "x\n"));
+    expect(hits).toEqual([{ file: `${FOREIGN_TOKEN}.txt`, line: null, inPath: true, kind: "format", name: "github-token", start: "ghp_" }]);
+    expect(describeHit(hits[0]!)).toContain("(file name)");
+  });
+
   it("ignores a known value shorter than 8 characters", async () => {
     const hits = await scan((path) => writeFileSync(join(path, "short.txt"), "value=abc123\n"), [{ name: "SHORT", value: "abc123" }]);
     expect(hits).toEqual([]);
@@ -129,6 +166,39 @@ describe("the secret scan of a captured patch", () => {
 });
 
 describe("the last gate of the trusted checkout", () => {
+  it("passes a PR follow-up commit whose format string the pull request head already holds", async () => {
+    const work = join(root, "gate-follow-up");
+    execFileSync("git", ["clone", "-q", bare, work]);
+    git(work, "checkout", "-q", headSha, "--", "human.ts");
+    git(work, "add", "-A");
+    const sandboxRoot = mkdtempSync(join(tmpdir(), "factoree-secret-gate-"));
+    const sandbox = new LocalProcessSandbox({ rootDirectory: sandboxRoot });
+    const ref = await sandbox.create({ runId: "run-gate-pr", tenantId: "tenant-1", productId: "product-1" });
+    try {
+      const patch = await capturePatch({ sandbox, redactor: new Redactor([]) }, { ref, primaryPath: work, baseSha });
+      const publication = await publishToBranch({
+        cloneUrl: bare,
+        baseSha,
+        baseBranch: "main",
+        branch: "factoree/pr-1",
+        parentSha: headSha,
+        allowUnchanged: true,
+        patchBase64: patch.patchBase64,
+        verifiedPatchSha256: patch.patchSha256,
+        verifiedGitVersion: patch.gitVersion,
+        commitMessage: "Factoree change\n",
+        commitTimestamp: "1970-01-01T00:00:00Z",
+        authorName: "Factoree",
+        authorEmail: "factoree@example.test",
+        knownSecrets: KNOWN,
+      });
+      expect(publication.unchanged).toBe(true);
+    } finally {
+      await sandbox.destroy(ref);
+      rmSync(sandboxRoot, { recursive: true, force: true });
+    }
+  });
+
   it("refuses a patch with a known value and pushes no branch", async () => {
     const work = join(root, "gate");
     execFileSync("git", ["clone", "-q", bare, work]);
@@ -156,7 +226,7 @@ describe("the last gate of the trusted checkout", () => {
       await expect(publication).rejects.toBeInstanceOf(SecretInPatchError);
       await expect(publication).rejects.toThrow("config.yaml, line 1: the secret STRIPE_TEST_KEY");
       await publication.catch((error: unknown) => expect(String(error)).not.toContain(SECRET_VALUE));
-      expect(git(bare, "for-each-ref", "refs/heads/factoree/")).toBe("");
+      expect(git(bare, "for-each-ref", "refs/heads/factoree/run-gate")).toBe("");
     } finally {
       await sandbox.destroy(ref);
       rmSync(sandboxRoot, { recursive: true, force: true });

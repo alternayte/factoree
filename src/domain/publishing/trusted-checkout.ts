@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { isDeterministicRemoteFailure } from "~/adapters/github/git-repository-reader.js";
 import { withoutUrlCredentials } from "~/domain/runs/checkout.js";
 import { PATCH_DIFF_ARGS, PATCH_GIT_OPTIONS, sha256OfBase64 } from "./patch.js";
-import { scanPatch, SecretInPatchError, type KnownSecret } from "~/domain/security/secret-scan.js";
+import { grepPatternsOf, heldIn, scanPatch, SecretInPatchError, type KnownSecret } from "~/domain/security/secret-scan.js";
 
 // The one copy of the credential environment builder. See the module comment for why it lives
 // in `src/domain/security` rather than here.
@@ -303,21 +303,38 @@ export const publishToBranch = async (input: TrustedCheckoutInput): Promise<Trus
     const hits = await scanPatch(recomputed, input.knownSecrets, {
       readBinary: (file) => gitBuffer(checkout, ["cat-file", "blob", `:${file}`]),
       baseHolds: async (strings) => {
+        const patterns = grepPatternsOf(strings);
         const held = new Set<string>();
-        for (const value of strings) {
+        if (patterns.length === 0) return held;
+        const patternsFile = join(directory, "secret-scan.patterns");
+        await writeFile(patternsFile, `${patterns.join("\n")}\n`, "utf8");
+        // DI-21.283. A PR follow-up commit holds the pull request head, which the run did not write. The
+        // head is checked only when the clone holds it; a head that is gone fails the push below anyway.
+        const revisions = [input.baseSha];
+        if (input.parentSha !== undefined && SHA.test(input.parentSha)) {
+          const present = await run("git", ["cat-file", "-e", `${input.parentSha}^{commit}`], {
+            cwd: checkout,
+            timeout: PUBLISH_GIT_TIMEOUT_MS,
+            env: isolatedGitEnvironment(tmpdir()),
+          }).then(
+            () => true,
+            () => false,
+          );
+          if (present) revisions.push(input.parentSha);
+        }
+        for (const revision of revisions) {
           try {
-            await run("git", ["grep", "-F", "-q", "-e", value, input.baseSha, "--"], {
+            const result = await run("git", ["grep", "-F", "-a", "-o", "-h", "-f", patternsFile, revision, "--"], {
               cwd: checkout,
               timeout: PUBLISH_GIT_TIMEOUT_MS,
               maxBuffer: MAX_OUTPUT_BYTES,
               env: isolatedGitEnvironment(tmpdir()),
             });
-            held.add(value);
+            for (const value of heldIn(patterns, result.stdout)) held.add(value);
           } catch (error) {
-            // Exit code 1 is no match. Any other failure stops the publication. The message leaves the
-            // command out, because the command line holds the format string.
+            // Exit code 1 is no match. Any other failure stops the publication.
             const code = (error as { code?: unknown }).code;
-            if (code !== 1) throw new TrustedCheckoutError(`git grep at the base SHA failed with exit code ${String(code)}, so Factoree pushed nothing.`);
+            if (code !== 1) throw new TrustedCheckoutError(`git grep at ${revision} failed with exit code ${String(code)}, so Factoree pushed nothing.`);
           }
         }
         return held;
