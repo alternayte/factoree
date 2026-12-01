@@ -20,6 +20,11 @@ export interface ClaudeOutput {
    * or a plain line that names a provider connectivity error such as `EAI_AGAIN`.
    */
   errorMessage?: string;
+  /**
+   * docs/specs/cost-limits.md. True when the result event has the subtype `error_max_budget_usd`:
+   * the session spent what `--max-budget-usd` allowed, and the CLI stopped it.
+   */
+  costCap?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -84,6 +89,7 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
   // `api_retry` system events, with no error text. They name no cause on their own, so the
   // last one becomes the error message when nothing better was written.
   let apiRetry: string | null = null;
+  let costCap = false;
   const toolInputs: string[] = [];
 
   for (const rawLine of text.split(/\r\n|\r|\n/)) {
@@ -132,6 +138,13 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
       const value = parsed["result"];
       if (typeof value === "string") resultSummary = value;
       if (parsed["is_error"] === true && typeof value === "string" && value.length > 0) errorMessage = value;
+      if (parsed["subtype"] === "error_max_budget_usd") {
+        costCap = true;
+        // Claude Code 2.1 writes no `result` text here, only `errors`, such as "Reached maximum budget ($0.10)".
+        const errors = parsed["errors"];
+        const named = Array.isArray(errors) ? errors.find((entry): entry is string => typeof entry === "string" && entry.length > 0) : undefined;
+        errorMessage ??= named ?? "The session reached the spend limit of --max-budget-usd.";
+      }
       usage = resultUsage(parsed) ?? usage;
       continue;
     }
@@ -145,7 +158,7 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
 
   const summary = resultSummary ?? lastAssistant ?? lastPlainLine;
   const failure = errorMessage ?? lastUnreachableLine ?? apiRetry;
-  return { sessionId, summary, usage, model, toolInputs, ...(failure === null ? {} : { errorMessage: failure }) };
+  return { sessionId, summary, usage, model, toolInputs, ...(failure === null ? {} : { errorMessage: failure }), ...(costCap ? { costCap: true } : {}) };
 };
 
 /** The text of a tool input a hang report names: a shell command, or the input as JSON. */

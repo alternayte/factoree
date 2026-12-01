@@ -12,7 +12,7 @@ import { targetResultsSentence } from "../../../domain/publishing/change-set.js"
 import { buildVerifyActivities, cancelActivities, validationActivities } from "../activities.js";
 import { causeOf, SANDBOX_FAULT_SENTENCE } from "../failures.js";
 import { PATCH } from "../patches.js";
-import type { Run } from "../run.js";
+import { CostCapReached, type Run } from "../run.js";
 import {
   failHung,
   failProviderUnreachable,
@@ -423,6 +423,8 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         // on an outage ends the Run, and never reads as "no findings".
         const parallel = await awaitReview(run, review);
         if (run.stopped) await run.cancel();
+        // docs/specs/cost-limits.md. A reviewer the cap stopped ends the Run, and no repair starts.
+        if (parallel.kind === "error" && parallel.error instanceof CostCapReached) await run.failCostCap(parallel.error);
         if (parallel.kind === "review") {
           const reviewerUnreachable = providerUnreachableOf(parallel.review);
           if (reviewerUnreachable !== null) {

@@ -3,6 +3,7 @@ import { metrics } from "~/telemetry/metrics.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import { stopResponse, type StopRequest } from "./run-stop.js";
 import { HELD_LINE, type DrainMode } from "./drain-mode.js";
+import type { MonthlyBudget } from "./monthly-budget.js";
 
 /**
  * docs/specs/blocked-by-wait.md. One blocker of a work item, as the run row stores it in
@@ -119,17 +120,20 @@ export const replyLine = (blockers: readonly Blocker[] | null): string => {
   return `${opening} Remove the relation in Linear to start now.`;
 };
 
+/** docs/specs/cost-limits.md. The answer to a reply when the budget of the held run is no longer spent. */
+export const BUDGET_REPLY_FALLBACK = "This run waits for the monthly budget of its product. Factoree starts it within a minute now that the budget allows it.";
+
 /** DI-21.86. The line on a blocked session when a Factoree pull request of a blocker closes unmerged. */
 export const closedWithoutMergeLine = (blocker: Blocker, pullRequest: string): string =>
   `The pull request ${pullRequest} of ${blocker.identifier} closed without a merge. ${blocker.identifier} is still open, so this issue keeps waiting for it.`;
 
 /**
  * A run with a row and no workflow: it waits for its blockers, or, in drain mode, for the update
- * (docs/specs/drain-mode.md).
+ * (docs/specs/drain-mode.md), or for the monthly budget of its product (docs/specs/cost-limits.md).
  */
-export type WaitingStatus = "WAITING_FOR_BLOCKERS" | "WAITING_FOR_UPDATE";
+export type WaitingStatus = "WAITING_FOR_BLOCKERS" | "WAITING_FOR_UPDATE" | "WAITING_FOR_BUDGET";
 
-/** One run in WAITING_FOR_BLOCKERS or WAITING_FOR_UPDATE. */
+/** One run in WAITING_FOR_BLOCKERS, WAITING_FOR_UPDATE or WAITING_FOR_BUDGET. */
 export interface WaitingRun {
   id: string;
   status: WaitingStatus;
@@ -170,7 +174,15 @@ export interface WaitingRunStore {
    * false when another sweep, a stop or the start took the run.
    */
   holdForUpdate(runId: string): Promise<boolean>;
-  /** A run in either waiting status. */
+  /** docs/specs/cost-limits.md. Every run that waits for the monthly budget, oldest first. */
+  listBudgetHeld(): Promise<WaitingRun[]>;
+  /**
+   * docs/specs/cost-limits.md. Moves a run from WAITING_FOR_BLOCKERS or WAITING_FOR_UPDATE to
+   * WAITING_FOR_BUDGET while it still holds `from`. It answers false when another sweep, a stop or
+   * the start took the run.
+   */
+  holdForBudget(runId: string, from: Exclude<WaitingStatus, "WAITING_FOR_BUDGET">): Promise<boolean>;
+  /** A run in any waiting status. */
   findWaiting(tenantId: string, runId: string): Promise<WaitingRun | null>;
   /**
    * Writes the blockers of a run only while it waits and still holds `previous`, so of two sweeps
@@ -183,7 +195,7 @@ export interface WaitingRunStore {
    */
   clearBlockers(runId: string, previous: Blocker[]): Promise<boolean>;
   /**
-   * Ends a run in either waiting status as CANCELLED with STOPPED_BY_HUMAN and records the stop. It answers null
+   * Ends a run in any waiting status as CANCELLED with STOPPED_BY_HUMAN and records the stop. It answers null
    * when the run no longer waits, because a workflow adopted it.
    */
   cancel(tenantId: string, runId: string, request: StopRequest, at: Date): Promise<WaitingRun | null>;
@@ -212,6 +224,8 @@ export interface BlockerWaitDependencies {
   now?: () => Date;
   /** docs/specs/drain-mode.md. A run that no blocker holds waits for the update while drain mode is on. */
   drain?: Pick<DrainMode, "isOn" | "holdReleasedBlockedRun">;
+  /** docs/specs/cost-limits.md. A run that no blocker holds waits for the budget while its product spent it. */
+  budget?: Pick<MonthlyBudget, "isSpent" | "holdReleasedRun" | "heldLineOf">;
 }
 
 /**
@@ -327,6 +341,11 @@ export class BlockerWait {
           await this.dependencies.drain.holdReleasedBlockedRun(run);
           continue;
         }
+        // docs/specs/cost-limits.md. Drain mode comes first: one status per row.
+        if (this.dependencies.budget !== undefined && (await this.dependencies.budget.isSpent(run.productId))) {
+          await this.dependencies.budget.holdReleasedRun(run);
+          continue;
+        }
         const outcome = await this.dependencies.start(run.temporalWorkflowId, run.startInput);
         if (outcome === "started") released += 1;
         this.dependencies.logger.info(outcome === "started" ? "run released; no blocker is open" : "run already started", log);
@@ -354,8 +373,18 @@ export class BlockerWait {
   async answerReply(tenantId: string, runId: string): Promise<boolean> {
     const run = await this.dependencies.store.findWaiting(tenantId, runId);
     if (run === null) return false;
-    await this.post(tenantId, run.linearAgentSessionId, "response", run.status === "WAITING_FOR_UPDATE" ? HELD_LINE : replyLine(run.blockers));
+    await this.post(tenantId, run.linearAgentSessionId, "response", await this.replyTo(run));
     return true;
+  }
+
+  private async replyTo(run: WaitingRun): Promise<string> {
+    if (run.status === "WAITING_FOR_UPDATE") return HELD_LINE;
+    if (run.status === "WAITING_FOR_BUDGET") {
+      // docs/specs/cost-limits.md. The same text as the held message. A budget raised since the hold
+      // still names the budget, because the sweep starts the run within a minute.
+      return (await this.dependencies.budget?.heldLineOf(run.productId)) ?? BUDGET_REPLY_FALLBACK;
+    }
+    return replyLine(run.blockers);
   }
 
   /**

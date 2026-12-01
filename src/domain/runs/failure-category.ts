@@ -30,6 +30,11 @@ export const RUN_FAILURE_CATEGORIES = [
   "PUBLICATION",
   /** Factoree broke its own invariant. SDD section 68. An operator files a defect. */
   "INTERNAL",
+  /**
+   * docs/specs/cost-limits.md. The run spent its cost cap. A human raises the cap or splits the
+   * issue, which no other category asks.
+   */
+  "COST",
 ] as const;
 
 export type RunFailureCategory = (typeof RUN_FAILURE_CATEGORIES)[number];
@@ -60,6 +65,7 @@ const CATEGORY_BY_REASON: Record<RunFailureReason, RunFailureCategory> = {
   EMPTY_PATCH: "PUBLICATION",
   PUBLICATION_FAILED: "PUBLICATION",
   COMPLETION_INVARIANT_UNMET: "INTERNAL",
+  COST_CAP_REACHED: "COST",
   INTERNAL_ERROR: "INTERNAL",
 };
 

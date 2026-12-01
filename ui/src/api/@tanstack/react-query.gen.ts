@@ -38,6 +38,7 @@ import {
   getModelCatalog,
   getProduct,
   getProductAutoMergeAttention,
+  getProductCost,
   getProductGitHubAccess,
   getRetro,
   getRetroSettings,
@@ -48,6 +49,7 @@ import {
   getWebhookHealth,
   getWebResult,
   listApiKeys,
+  listBudgetWarnings,
   listContextSources,
   listHostCredentials,
   listLinearTeams,
@@ -169,6 +171,9 @@ import type {
   GetProductAutoMergeAttentionData,
   GetProductAutoMergeAttentionError,
   GetProductAutoMergeAttentionResponse,
+  GetProductCostData,
+  GetProductCostError,
+  GetProductCostResponse,
   GetProductData,
   GetProductError,
   GetProductGitHubAccessData,
@@ -199,6 +204,9 @@ import type {
   GetWebResultResponse,
   ListApiKeysData,
   ListApiKeysResponse,
+  ListBudgetWarningsData,
+  ListBudgetWarningsError,
+  ListBudgetWarningsResponse,
   ListContextSourcesData,
   ListContextSourcesError,
   ListContextSourcesResponse,
@@ -1185,6 +1193,50 @@ export const listProductAgentSessionsOptions = (options: Options<ListProductAgen
       return data;
     },
     queryKey: listProductAgentSessionsQueryKey(options),
+  });
+
+export const getProductCostQueryKey = (options: Options<GetProductCostData>) =>
+  createQueryKey("getProductCost", options);
+
+export const getProductCostOptions = (options: Options<GetProductCostData>) =>
+  queryOptions<
+    GetProductCostResponse,
+    GetProductCostError,
+    GetProductCostResponse,
+    ReturnType<typeof getProductCostQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getProductCost({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getProductCostQueryKey(options),
+  });
+
+export const listBudgetWarningsQueryKey = (options: Options<ListBudgetWarningsData>) =>
+  createQueryKey("listBudgetWarnings", options);
+
+export const listBudgetWarningsOptions = (options: Options<ListBudgetWarningsData>) =>
+  queryOptions<
+    ListBudgetWarningsResponse,
+    ListBudgetWarningsError,
+    ListBudgetWarningsResponse,
+    ReturnType<typeof listBudgetWarningsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listBudgetWarnings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listBudgetWarningsQueryKey(options),
   });
 
 export const listRepositorySetupsQueryKey = (options: Options<ListRepositorySetupsData>) =>

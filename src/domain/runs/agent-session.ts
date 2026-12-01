@@ -6,6 +6,8 @@
  * The workflow imports this file by a relative path, so it imports no SDK and no Node module.
  */
 
+import type { RunCost } from "./cost-limits.js";
+
 /** The roles of SDD section 33 and docs/specs/refiner-agent.md. */
 /** docs/specs/repository-setup-and-services.md adds `setup`, the agent of a setup run. */
 export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refiner" | "setup" | "retro";
@@ -17,9 +19,10 @@ export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refin
  * stopped the session and Temporal ran it again (GitHub issue 143, DI-21.241); release 0.27.0 writes it
  * no more, and older rows keep it. `failed` covers every other session that did not finish, a human
  * stop included. `running` means the process of the session started and its end is not recorded yet
- * (docs/specs/agent-reattach.md).
+ * (docs/specs/agent-reattach.md). `cost_cap` means the runner's own spend limit stopped the session:
+ * what remained of the run's cost cap ran out (docs/specs/cost-limits.md).
  */
-export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable", "worker_stopped", "running"] as const;
+export const AGENT_SESSION_OUTCOMES = ["finished", "hung", "failed", "unreachable", "worker_stopped", "running", "cost_cap"] as const;
 export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number];
 
 /**
@@ -129,6 +132,12 @@ export interface AgentSessionStore {
    */
   closeRunning(tenantId: string, runId: string, processId: string): Promise<void>;
   listForRun(tenantId: string, runId: string): Promise<AgentSessionRecord[]>;
+  /**
+   * docs/specs/cost-limits.md. The cost cap of the run's product, read now, and the cost its session
+   * rows recorded. A row with no cost counts as 0. `excludeKeys` leaves out the rows of sessions
+   * whose cost the caller counts itself.
+   */
+  runCost(tenantId: string, runId: string, excludeKeys?: readonly string[]): Promise<RunCost>;
 }
 
 /**

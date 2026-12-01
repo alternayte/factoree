@@ -9,6 +9,7 @@ import type {
   RunningAgentSession,
   StartAgentSessionInput,
 } from "~/domain/runs/agent-session.js";
+import type { RunCost } from "~/domain/runs/cost-limits.js";
 
 /** docs/specs/agent-session-usage-and-hangs.md. The `AgentSession` table. */
 export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentSessionReader {
@@ -117,6 +118,16 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
     return rows.map(toRecord);
+  }
+
+  async runCost(tenantId: string, runId: string, excludeKeys: readonly string[] = []): Promise<RunCost> {
+    // docs/specs/cost-limits.md. The cap is read now, so a raise during the run counts at the next session.
+    const run = await this.prisma.run.findFirst({ where: { id: runId, tenantId }, select: { product: { select: { maxRunCostUsd: true } } } });
+    const sum = await this.prisma.agentSession.aggregate({
+      where: { tenantId, runId, ...(excludeKeys.length === 0 ? {} : { idempotencyKey: { notIn: [...excludeKeys] } }) },
+      _sum: { costUsd: true },
+    });
+    return { capUsd: run?.product.maxRunCostUsd ?? null, spentUsd: sum._sum.costUsd ?? 0 };
   }
 
   async listRecentForProduct(tenantId: string, productId: string, limit: number): Promise<AgentSessionRecord[]> {

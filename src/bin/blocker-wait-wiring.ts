@@ -3,6 +3,8 @@ import { createLinearAgentClient } from "~/adapters/linear/linear-agent-client.j
 import { createLinearBlockerReader } from "~/adapters/linear/linear-blockers.js";
 import { BlockerWait } from "~/domain/runs/blocker-wait.js";
 import { DrainMode } from "~/domain/runs/drain-mode.js";
+import { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
+import { PrismaProductSpend } from "~/persistence/prisma/product-spend.prisma.js";
 import { PrismaDrainSettings } from "~/persistence/prisma/drain-settings.prisma.js";
 import { FACTOREE_RELEASE } from "~/workflows/release.js";
 import { PrismaWaitingRunStore } from "~/persistence/prisma/waiting-run.prisma.js";
@@ -23,7 +25,7 @@ export const createRunWaits = (input: {
   client: Client;
   taskQueue: string;
   logger: Logger;
-}): { blockerWait: BlockerWait; drainMode: DrainMode } => {
+}): { blockerWait: BlockerWait; drainMode: DrainMode; monthlyBudget: MonthlyBudget } => {
   const tokenOfTenant = async (tenantId: string): Promise<string> => {
     const tenant = await input.prisma.tenant.findUnique({ where: { id: tenantId }, select: { linearWorkspaceId: true } });
     if (tenant === null) throw new Error(`no tenant ${tenantId} for the blockers`);
@@ -36,6 +38,8 @@ export const createRunWaits = (input: {
     if (kind === "elicitation") await linear.elicit(sessionId, body);
     else await linear.respond(sessionId, body);
   };
+  // docs/specs/cost-limits.md. The monthly budget holds a new run as drain mode does, and the same sweep starts it.
+  const monthlyBudget = new MonthlyBudget({ spend: new PrismaProductSpend(input.prisma), store, start, post, logger: input.logger });
   const drainMode = new DrainMode({
     settings: new PrismaDrainSettings(input.prisma),
     store,
@@ -43,6 +47,7 @@ export const createRunWaits = (input: {
     post,
     release: FACTOREE_RELEASE,
     logger: input.logger,
+    budget: monthlyBudget,
   });
   const blockerWait = new BlockerWait({
     store,
@@ -51,6 +56,7 @@ export const createRunWaits = (input: {
     post,
     logger: input.logger,
     drain: drainMode,
+    budget: monthlyBudget,
   });
-  return { blockerWait, drainMode };
+  return { blockerWait, drainMode, monthlyBudget };
 };

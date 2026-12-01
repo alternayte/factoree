@@ -91,6 +91,11 @@ export const runEventDetailSchemas = {
   /** GitHub issue 142, DI-21.240. Factoree cut the reviewer's change description to the limit. */
   review_report_trimmed: z.object({ originalLength: z.number(), keptLength: z.number() }),
   repair_started: z.object({ repair: z.number(), reason: z.string() }),
+  /**
+   * docs/specs/cost-limits.md. The run spent its cost cap: before a session, or inside one when the
+   * runner's own spend limit stopped it (`inSession`).
+   */
+  cost_cap_reached: z.object({ spentUsd: z.number(), capUsd: z.number(), inSession: z.boolean() }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),
@@ -115,6 +120,7 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "sandbox_disk_full",
   "plan_rejected",
   "proposal_rejected",
+  "cost_cap_reached",
 ];
 
 /** The run or the setup run an event belongs to. Exactly one. */

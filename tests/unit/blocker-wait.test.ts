@@ -13,6 +13,7 @@ import {
 } from "~/domain/runs/blocker-wait.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
 import { DrainMode, endsDrain, HELD_LINE, type DrainState } from "~/domain/runs/drain-mode.js";
+import { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import { createLinearBlockerReader } from "~/adapters/linear/linear-blockers.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -32,9 +33,12 @@ const read = (issueId: string, identifier: string, state: string): ReadBlocker =
 /** An in-memory store with the same conditional writes as the Prisma store. */
 const memoryStore = () => {
   const runs = new Map<string, Omit<WaitingRun, "status"> & { status: string; stop?: StopRequest }>();
-  const waiting = (status: string) => status === "WAITING_FOR_BLOCKERS" || status === "WAITING_FOR_UPDATE";
+  const waiting = (status: string) => status === "WAITING_FOR_BLOCKERS" || status === "WAITING_FOR_UPDATE" || status === "WAITING_FOR_BUDGET";
   const asWaiting = (run: Omit<WaitingRun, "status"> & { status: string }): WaitingRun =>
-    structuredClone({ ...run, status: run.status === "WAITING_FOR_UPDATE" ? "WAITING_FOR_UPDATE" : "WAITING_FOR_BLOCKERS" });
+    structuredClone({
+      ...run,
+      status: run.status === "WAITING_FOR_UPDATE" || run.status === "WAITING_FOR_BUDGET" ? run.status : "WAITING_FOR_BLOCKERS",
+    });
   const pullRequests = new Map<string, string[]>();
   /** When set, the next list answers this snapshot, as a sweep that read before another wrote. */
   const snapshot: { runs: WaitingRun[] | null } = { runs: null };
@@ -71,6 +75,13 @@ const memoryStore = () => {
       const run = runs.get(runId);
       if (run === undefined || run.status !== "WAITING_FOR_BLOCKERS") return Promise.resolve(false);
       run.status = "WAITING_FOR_UPDATE";
+      return Promise.resolve(true);
+    },
+    listBudgetHeld: () => Promise.resolve([...runs.values()].filter((run) => run.status === "WAITING_FOR_BUDGET").map(asWaiting)),
+    holdForBudget(runId, from) {
+      const run = runs.get(runId);
+      if (run === undefined || run.status !== from) return Promise.resolve(false);
+      run.status = "WAITING_FOR_BUDGET";
       return Promise.resolve(true);
     },
     findWaiting: (tenantId, runId) => {
@@ -127,6 +138,16 @@ const build = (release = "0.16.0") => {
     posts.push({ sessionId, kind, body });
     return Promise.resolve();
   };
+  /** docs/specs/cost-limits.md. The budget and the spend of product-1 this month. */
+  const month = { budgetUsd: null as number | null, spentUsd: 0 };
+  const budget = new MonthlyBudget({
+    spend: { monthOf: () => Promise.resolve({ ...month, parts: { runs: month.spentUsd, setups: 0, retros: 0 } }) },
+    store,
+    start,
+    post,
+    logger,
+    now: () => new Date("2026-12-15T10:00:00Z"),
+  });
   const drain = new DrainMode({
     settings: {
       read: () => Promise.resolve(drainState),
@@ -140,6 +161,7 @@ const build = (release = "0.16.0") => {
     post,
     release,
     logger,
+    budget,
   });
   const wait = new BlockerWait({
     store,
@@ -155,6 +177,7 @@ const build = (release = "0.16.0") => {
     post,
     logger,
     drain,
+    budget,
   });
   const hold = (issueId = "issue-2", workflowId = "workflow-2") =>
     wait.hold({
@@ -171,6 +194,8 @@ const build = (release = "0.16.0") => {
   return {
     wait,
     drain,
+    budget,
+    month,
     hold,
     runs,
     pullRequests,
@@ -499,6 +524,83 @@ describe("drain mode", () => {
     expect(posts.at(-1)).toEqual({ sessionId: "session-issue-9", kind: "response", body: HELD_LINE });
     expect(await wait.stop("tenant-1", run?.id ?? "", { source: "linear" })).toBe(true);
     await drain.turnOff();
+    expect(await drain.release()).toBe(0);
+    expect(starts).toEqual([]);
+  });
+});
+
+describe("the monthly budget (docs/specs/cost-limits.md)", () => {
+  const delegate = (budget: MonthlyBudget, workflowId = "workflow-9") =>
+    budget.hold({
+      tenantId: "tenant-1",
+      productId: "product-1",
+      linearIssueId: "issue-9",
+      linearAgentSessionId: "session-issue-9",
+      temporalWorkflowId: workflowId,
+      autonomyLevel: "L2",
+      workItemTitle: "Ninth",
+      workItemUrl: null,
+      startInput,
+    });
+  const heldLine =
+    "This product spent its monthly budget of 20.00 USD. A workspace admin can raise it on the product page. " +
+    "Factoree starts this run when the budget is raised or when the month ends on 2026-12-31 UTC.";
+
+  it("holds a new run while the budget is spent, and the sweep starts it once a raise frees the budget", async () => {
+    const { budget, drain, month, runs, starts, posts } = build();
+    expect(await delegate(budget, "workflow-8")).toBe(false);
+    month.budgetUsd = 20;
+    month.spentUsd = 20;
+    expect(await delegate(budget)).toBe(true);
+    expect([...runs.values()].map((run) => run.status)).toEqual(["WAITING_FOR_BUDGET"]);
+    expect(posts).toEqual([{ sessionId: "session-issue-9", kind: "elicitation", body: heldLine }]);
+    expect(await drain.release()).toBe(0);
+    month.budgetUsd = 50;
+    expect(await drain.release()).toBe(1);
+    expect(starts).toEqual(["workflow-9"]);
+  });
+
+  it("keeps a run held for the update while drain mode is on, then moves it to the budget wait when the budget is spent", async () => {
+    const { drain, month, runs, starts, posts } = build();
+    await drain.turnOn(null);
+    await drain.hold({
+      tenantId: "tenant-1",
+      productId: "product-1",
+      linearIssueId: "issue-9",
+      linearAgentSessionId: "session-issue-9",
+      temporalWorkflowId: "workflow-9",
+      autonomyLevel: "L2",
+      workItemTitle: "Ninth",
+      workItemUrl: null,
+      startInput,
+    });
+    month.budgetUsd = 20;
+    month.spentUsd = 25;
+    expect(await drain.release()).toBe(0);
+    await drain.turnOff();
+    expect(await drain.release()).toBe(0);
+    expect([...runs.values()].map((run) => run.status)).toEqual(["WAITING_FOR_BUDGET"]);
+    expect(posts.map((post) => post.body)).toEqual([HELD_LINE, heldLine]);
+    month.spentUsd = 0;
+    expect(await drain.release()).toBe(1);
+    expect(starts).toEqual(["workflow-9"]);
+  });
+
+  it("moves a blocked run whose blockers closed to the budget wait, answers a reply with the held line, and a stop cancels it", async () => {
+    const { wait, hold, linear, month, runs, starts, posts, drain } = build();
+    linear.set("issue-2", [read("issue-1", "FAC-1", "started")]);
+    await hold();
+    month.budgetUsd = 20;
+    month.spentUsd = 20;
+    linear.set("issue-2", [read("issue-1", "FAC-1", "completed")]);
+    await wait.sweep();
+    const run = [...runs.values()][0];
+    expect(run?.status).toBe("WAITING_FOR_BUDGET");
+    expect(starts).toEqual([]);
+    expect(await wait.answerReply("tenant-1", run?.id ?? "")).toBe(true);
+    expect(posts.at(-1)).toEqual({ sessionId: "session-issue-2", kind: "response", body: heldLine });
+    expect(await wait.stop("tenant-1", run?.id ?? "", { source: "linear" })).toBe(true);
+    month.budgetUsd = null;
     expect(await drain.release()).toBe(0);
     expect(starts).toEqual([]);
   });

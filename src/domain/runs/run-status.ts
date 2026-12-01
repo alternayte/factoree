@@ -43,6 +43,9 @@ export const RUN_STATUSES = [
   // docs/specs/drain-mode.md. Drain mode was on when the run arrived. No workflow exists yet: the
   // sweep starts it once drain mode ends, and the workflow adopts the row.
   "WAITING_FOR_UPDATE",
+  // docs/specs/cost-limits.md. The product spent its monthly budget when the run arrived. No workflow
+  // exists yet: the sweep starts it once the spend is under the budget, and the workflow adopts the row.
+  "WAITING_FOR_BUDGET",
 ] as const;
 
 export type RunStatus = (typeof RUN_STATUSES)[number];
@@ -115,6 +118,8 @@ export const RUN_FAILURE_REASONS = [
   // SDD section 68. A clause of the completion invariant did not hold at the moment the Run was
   // ready to complete. Factoree must never report success it cannot prove, so the Run fails.
   "COMPLETION_INVARIANT_UNMET",
+  // docs/specs/cost-limits.md. The agent sessions of the run spent the product's cost cap per run.
+  "COST_CAP_REACHED",
   "INTERNAL_ERROR",
 ] as const;
 

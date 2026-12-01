@@ -1,13 +1,17 @@
 import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
-import type { Blocker, CreateWaitingRunInput, WaitingRun, WaitingRunStore } from "~/domain/runs/blocker-wait.js";
+import type { Blocker, CreateWaitingRunInput, WaitingRun, WaitingRunStore, WaitingStatus } from "~/domain/runs/blocker-wait.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
 import { failureCategoryOf } from "~/domain/runs/failure-category.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 
 const WAITING = "WAITING_FOR_BLOCKERS";
 const HELD = "WAITING_FOR_UPDATE";
-const EITHER = { in: [WAITING, HELD] };
+/** docs/specs/cost-limits.md. A run held for the monthly budget of its product. */
+const BUDGET = "WAITING_FOR_BUDGET";
+const EITHER = { in: [WAITING, HELD, BUDGET] };
+
+const waitingStatusOf = (status: string): WaitingStatus => (status === HELD ? HELD : status === BUDGET ? BUDGET : WAITING);
 
 const waitingSelect = {
   id: true,
@@ -45,7 +49,7 @@ const toWaiting = (row: WaitingRow): WaitingRun | null =>
   isRecord(row.waitingStartInput)
     ? {
         id: row.id,
-        status: row.status === HELD ? HELD : WAITING,
+        status: waitingStatusOf(row.status),
         tenantId: row.tenantId,
         productId: row.productId,
         linearIssueId: row.linearIssueId,
@@ -109,6 +113,16 @@ export class PrismaWaitingRunStore implements WaitingRunStore {
 
   async holdForUpdate(runId: string): Promise<boolean> {
     const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: WAITING }, data: { status: HELD } });
+    return count === 1;
+  }
+
+  async listBudgetHeld(): Promise<WaitingRun[]> {
+    const rows = await this.prisma.run.findMany({ where: { status: BUDGET }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: waitingSelect });
+    return rows.flatMap((row) => toWaiting(row) ?? []);
+  }
+
+  async holdForBudget(runId: string, from: Exclude<WaitingStatus, "WAITING_FOR_BUDGET">): Promise<boolean> {
+    const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: from }, data: { status: BUDGET } });
     return count === 1;
   }
 

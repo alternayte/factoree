@@ -10,6 +10,7 @@ import { latestClaudeToolKind, openClaudeToolCall, parseClaudeOutput } from "./o
 import type { ToolKind } from "~/domain/runs/session-pulse.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { randomUUID } from "node:crypto";
+import { spendFlagValue } from "~/domain/runs/cost-limits.js";
 
 export interface ClaudeCodeRunnerOptions extends CliAgentRunnerOptions {
   /** The executable inside the sandbox. Bootstrap installs it. */
@@ -44,10 +45,16 @@ const RESUME_SCRIPT = `cat "$FACTOREE_PROMPT_FILE" | "$FACTOREE_CLAUDE_BIN" ${BA
 /**
  * The extra arguments of one session. A validator and a reviewer work from a scratch directory
  * beside the checkout, so `--add-dir` lets the session read and edit the repository too.
+ *
+ * docs/specs/cost-limits.md. `--max-budget-usd` holds the run's cost cap inside the session: the
+ * value is the cap minus the run's spend, at each start and at each resume. A resume is a new
+ * process, and the remainder stays under the run cap whether the CLI counts it from zero or from
+ * the session total.
  */
 const sessionArguments = (settings: AgentSessionSettings, repositoryPath: string | undefined): string[] => [
   ...(settings.model === null ? [] : ["--model", settings.model]),
   ...(repositoryPath === undefined ? [] : ["--add-dir", repositoryPath]),
+  ...(settings.maxBudgetUsd === undefined || settings.maxBudgetUsd === null ? [] : ["--max-budget-usd", spendFlagValue(settings.maxBudgetUsd)]),
 ];
 
 /**

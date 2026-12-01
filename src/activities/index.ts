@@ -45,6 +45,7 @@ import { createProviderSelectionActivities } from "./provider-selection.activiti
 import type { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
 import type { BuildAheadFailureStore } from "~/domain/runs/build-ahead.js";
 import { createAgentActivities } from "./agent.activities.js";
+import { createCostActivities } from "./cost.activities.js";
 import { createVerificationActivities } from "./verification.activities.js";
 import type { SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import { createRefinementActivities } from "./refinement.activities.js";
@@ -100,6 +101,11 @@ export interface ActivityDependencies {
   onSandboxFault?: SandboxFaultSink;
   /** docs/specs/drain-mode.md. True while drain mode is on. Absent means never. */
   drainModeOn?: () => Promise<boolean>;
+  /**
+   * docs/specs/cost-limits.md. The held line of a product whose monthly budget is spent, else null.
+   * Absent means never spent.
+   */
+  budgetHeldLine?: (productId: string) => Promise<string | null>;
   /** docs/specs/host-credentials.md. The host credentials of each product. Absent means none. */
   hostCredentials?: {
     access: (tenantId: string, productId: string, checkoutRepositories: readonly string[]) => Promise<HostCredentialAccess>;
@@ -547,6 +553,13 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     redactor: dependencies.redactor,
     logger: dependencies.logger,
   }),
+  // docs/specs/cost-limits.md. The check of the cost cap before each agent session, and the end at the cap.
+  ...createCostActivities({
+    sessions: dependencies.sessions,
+    drafts: dependencies.drafts ?? NO_DRAFT_STORE,
+    events: dependencies.events,
+    logger: dependencies.logger,
+  }),
   ...createRecoveryActivities({
     runPageUrl: dependencies.runPageUrl,
     runViews: dependencies.runViews,
@@ -659,9 +672,17 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...(dependencies.webhookRedelivery === undefined
     ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }
     : createWebhookRedeliveryActivities(dependencies.webhookRedelivery)),
-  /** docs/specs/drain-mode.md. A PR workflow waits before it starts a run while drain mode is on. */
-  async isDrainModeOn(): Promise<boolean> {
-    return (await dependencies.drainModeOn?.()) ?? false;
+  /**
+   * docs/specs/drain-mode.md. A PR workflow waits before it starts a run while drain mode is on: the
+   * answer is true. docs/specs/cost-limits.md: it also waits while the product of the run spent its
+   * monthly budget, and then the answer carries the held line. A history recorded before the
+   * budget holds a boolean, and the PR workflow reads both.
+   */
+  async isDrainModeOn(input?: { productId: string }): Promise<boolean | { line: string }> {
+    if ((await dependencies.drainModeOn?.()) ?? false) return true;
+    if (input === undefined || dependencies.budgetHeldLine === undefined) return false;
+    const line = await dependencies.budgetHeldLine(input.productId);
+    return line === null ? false : { line };
   },
 });
 

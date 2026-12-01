@@ -120,8 +120,17 @@ export const exampleReplies = (all: Pick<RunDetail, "assertions" | "findings">):
 export const renderFailurePost = (
   message: string,
   run: Pick<RunDetail, "assertions" | "findings">,
-  kind: "run" | "configuration" = "run",
+  kind: "run" | "configuration" | "cost" = "run",
 ): string => {
+  // docs/specs/cost-limits.md. The next human action is to raise the cap or split the issue.
+  if (kind === "cost") {
+    return [
+      message,
+      "",
+      "**Raise the cost cap on the product page, or split the issue, then reply here to start a follow-up run.** " +
+        "A follow-up run has its own cost cap.",
+    ].join("\n");
+  }
   if (kind === "configuration") {
     return [
       message,

@@ -92,6 +92,8 @@ type ProductRow = {
   retroRetentionDays: number;
   webResearch: boolean;
   evidenceRetentionDays: number | null;
+  maxRunCostUsd: number | null;
+  monthlyBudgetUsd: number | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -389,11 +391,12 @@ export class PrismaProductRegistry implements ProductRegistry {
     tenantId: string,
     id: string,
     policy: ProductPolicyUpdate,
+    changedBy: string | null = null,
   ): Promise<ProductRecord | null> {
     return this.prisma.$transaction(async (tx) => {
       const existing = await tx.product.findFirst({ where: { id, tenantId } });
       if (existing === null) return null;
-      const changes: Array<{ field: string; oldValue: Prisma.InputJsonValue | typeof Prisma.JsonNull; newValue: Prisma.InputJsonValue }> = [];
+      const changes: Array<{ field: string; oldValue: Prisma.InputJsonValue | typeof Prisma.JsonNull; newValue: Prisma.InputJsonValue | typeof Prisma.JsonNull }> = [];
       if (policy.defaultAutonomy !== undefined && policy.defaultAutonomy !== existing.defaultAutonomy) {
         changes.push({ field: "defaultAutonomy", oldValue: existing.defaultAutonomy, newValue: policy.defaultAutonomy });
       }
@@ -413,17 +416,26 @@ export class PrismaProductRegistry implements ProductRegistry {
       ) {
         changes.push({ field: "allowedDomains", oldValue: existing.allowedDomains, newValue: policy.allowedDomains });
       }
+      // docs/specs/cost-limits.md. Each change of a cost limit is a row that names who made it.
+      for (const field of ["maxRunCostUsd", "monthlyBudgetUsd"] as const) {
+        const next = policy[field];
+        if (next !== undefined && next !== existing[field]) {
+          changes.push({ field, oldValue: existing[field] ?? Prisma.JsonNull, newValue: next ?? Prisma.JsonNull });
+        }
+      }
       const row = await tx.product.update({
         where: { id },
         data: {
           ...(policy.defaultAutonomy === undefined ? {} : { defaultAutonomy: policy.defaultAutonomy }),
           ...(policy.riskCaps === undefined ? {} : { riskCaps: policy.riskCaps }),
           ...(policy.allowedDomains === undefined ? {} : { allowedDomains: policy.allowedDomains }),
+          ...(policy.maxRunCostUsd === undefined ? {} : { maxRunCostUsd: policy.maxRunCostUsd }),
+          ...(policy.monthlyBudgetUsd === undefined ? {} : { monthlyBudgetUsd: policy.monthlyBudgetUsd }),
         },
       });
       for (const change of changes) {
         await tx.productPolicyChange.create({
-          data: { tenantId, productId: id, field: change.field, oldValue: change.oldValue, newValue: change.newValue },
+          data: { tenantId, productId: id, field: change.field, oldValue: change.oldValue, newValue: change.newValue, changedBy },
         });
       }
       return toProduct(row);

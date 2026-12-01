@@ -653,6 +653,8 @@ export type CreateSetupProductData = {
     model: string | null;
     modelKeyName?: string;
     modelKeyValue?: string;
+    maxRunCostUsd?: number | null;
+    monthlyBudgetUsd?: number | null;
   };
   path?: never;
   query?: never;
@@ -750,6 +752,8 @@ export type CreateSetupProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -923,6 +927,8 @@ export type ListProductsResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1031,6 +1037,8 @@ export type CreateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1139,6 +1147,8 @@ export type CopyProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1280,6 +1290,8 @@ export type GetProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1302,6 +1314,8 @@ export type UpdateProductData = {
     riskCaps?: {
       [key: string]: "L0" | "L1" | "L2" | "L3" | "L4";
     };
+    maxRunCostUsd?: number | null;
+    monthlyBudgetUsd?: number | null;
     allowedDomains?: Array<string>;
     defaultRunner?: "opencode" | "claude";
     model?: string | null;
@@ -1441,6 +1455,8 @@ export type UpdateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1547,6 +1563,8 @@ export type ActivateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     evidenceRetentionDays: number | null;
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -2532,6 +2550,20 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "cost_cap_reached";
+            message: string;
+            detail: {
+              spentUsd: number;
+              capUsd: number;
+              inSession: boolean;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "run_ended";
             message: string;
             detail: {
@@ -2940,6 +2972,20 @@ export type ListRunEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "cost_cap_reached";
+          message: string;
+          detail: {
+            spentUsd: number;
+            capUsd: number;
+            inSession: boolean;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -3089,7 +3135,7 @@ export type ListProductAgentSessionsResponses = {
     runner: string;
     model: string | null;
     effort: string | null;
-    outcome: "finished" | "hung" | "failed" | "unreachable" | "worker_stopped" | "running";
+    outcome: "finished" | "hung" | "failed" | "unreachable" | "worker_stopped" | "running" | "cost_cap";
     durationMs: number | null;
     createdAt: string;
   }>;
@@ -3097,6 +3143,113 @@ export type ListProductAgentSessionsResponses = {
 
 export type ListProductAgentSessionsResponse =
   ListProductAgentSessionsResponses[keyof ListProductAgentSessionsResponses];
+
+export type GetProductCostData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/cost";
+};
+
+export type GetProductCostErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetProductCostError = GetProductCostErrors[keyof GetProductCostErrors];
+
+export type GetProductCostResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    maxRunCostUsd: number | null;
+    monthlyBudgetUsd: number | null;
+    monthStart: string;
+    monthEnd: string;
+    monthLastDay: string;
+    spentUsd: number;
+    parts: {
+      runs: number;
+      setups: number;
+      retros: number;
+    };
+    warning: boolean;
+    spent: boolean;
+    roles: Array<{
+      role: "refiner" | "implementer" | "validator" | "reviewer" | "setup";
+      runner: string;
+      model: string | null;
+      enforcement: "in_session" | "between_sessions" | null;
+      costUnknown: boolean;
+    }>;
+    history: Array<{
+      field: string;
+      oldValue: number | null;
+      newValue: number | null;
+      changedBy: string | null;
+      changedAt: string;
+    }>;
+  };
+};
+
+export type GetProductCostResponse = GetProductCostResponses[keyof GetProductCostResponses];
+
+export type ListBudgetWarningsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/budget-warnings";
+};
+
+export type ListBudgetWarningsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListBudgetWarningsError = ListBudgetWarningsErrors[keyof ListBudgetWarningsErrors];
+
+export type ListBudgetWarningsResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    productId: string;
+    productName: string;
+    spentUsd: number;
+    monthlyBudgetUsd: number;
+    spent: boolean;
+    monthLastDay: string;
+  }>;
+};
+
+export type ListBudgetWarningsResponse = ListBudgetWarningsResponses[keyof ListBudgetWarningsResponses];
 
 export type ListRepositorySetupsData = {
   body?: never;
@@ -3530,6 +3683,20 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "cost_cap_reached";
+          message: string;
+          detail: {
+            spentUsd: number;
+            capUsd: number;
+            inSession: boolean;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -3823,6 +3990,20 @@ export type ListRepositorySetupHistoryResponses = {
             detail: {
               repair: number;
               reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "cost_cap_reached";
+            message: string;
+            detail: {
+              spentUsd: number;
+              capUsd: number;
+              inSession: boolean;
             };
             createdAt: string;
           }

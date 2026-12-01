@@ -108,11 +108,23 @@ export const productSchema = z.object({
   webResearch: z.boolean(),
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: z.number().nullable(),
+  /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
+  maxRunCostUsd: z.number().nullable(),
+  /** docs/specs/cost-limits.md. The budget of one UTC calendar month in USD, or null for no budget. */
+  monthlyBudgetUsd: z.number().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
   /** docs/specs/repository-membership.md. The products list only: the claims no admin decided yet. */
   pendingRepositories: z.number().optional(),
 });
+
+/** docs/specs/cost-limits.md. A positive amount in USD with at most two decimals, or null for none. */
+export const costLimit = z
+  .number()
+  .positive()
+  .max(1_000_000)
+  .refine((amount) => Math.abs(Math.round(amount * 100) - amount * 100) < 1e-6, "must have at most two decimals")
+  .nullable();
 
 export const secretDescriptorSchema = z.object({
   name: z.string(),

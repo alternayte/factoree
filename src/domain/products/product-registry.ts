@@ -64,6 +64,10 @@ export interface ProductRecord {
   webResearch: boolean;
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: number | null;
+  /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
+  maxRunCostUsd: number | null;
+  /** docs/specs/cost-limits.md. The budget of one UTC calendar month in USD, or null for no budget. */
+  monthlyBudgetUsd: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -190,7 +194,7 @@ export interface ProductRegistry {
    * docs/specs/autonomy-levels.md. Changes the default level and the risk caps, and writes one
    * policy history row for each field whose value changed, in one transaction.
    */
-  updatePolicy(tenantId: string, id: string, policy: ProductPolicyUpdate): Promise<ProductRecord | null>;
+  updatePolicy(tenantId: string, id: string, policy: ProductPolicyUpdate, changedBy?: string | null): Promise<ProductRecord | null>;
   /** docs/specs/release-0-1-0.md. Changes the model, the effort, the silence limit, retention and concurrency. */
   updateSettings(tenantId: string, id: string, settings: ProductSettingsUpdate): Promise<ProductRecord | null>;
 }
@@ -199,4 +203,7 @@ export interface ProductPolicyUpdate {
   defaultAutonomy?: string;
   riskCaps?: Record<string, string>;
   allowedDomains?: string[];
+  /** docs/specs/cost-limits.md. A budget is policy, so its history shows who moved it. Null clears it. */
+  maxRunCostUsd?: number | null;
+  monthlyBudgetUsd?: number | null;
 }

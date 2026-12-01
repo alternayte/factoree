@@ -57,14 +57,23 @@ export const STATUS_FILTERS = [
   "CANCELLED",
   "WAITING_FOR_BLOCKERS",
   "WAITING_FOR_UPDATE",
+  "WAITING_FOR_BUDGET",
   "QUEUED",
   "IMPLEMENTING",
   "REPAIRING",
 ] as const;
 
-/** A run with a row and no workflow yet: it waits for blockers, or for the update of drain mode. */
+/**
+ * A run with a row and no workflow yet: it waits for blockers, for the update of drain mode, or for
+ * the monthly budget of its product (docs/specs/cost-limits.md).
+ */
 export function waitsWithoutWorkflow(status: string): boolean {
-  return status === "WAITING_FOR_BLOCKERS" || status === "WAITING_FOR_UPDATE";
+  return status === "WAITING_FOR_BLOCKERS" || status === "WAITING_FOR_UPDATE" || status === "WAITING_FOR_BUDGET";
+}
+
+/** docs/specs/cost-limits.md. An amount in USD as the cost limits show it. */
+export function formatUsd(usd: number): string {
+  return `${usd.toFixed(2)} USD`;
 }
 
 /** docs/specs/blocked-by-wait.md. A blocker holds the run while its state is not completed or canceled. */

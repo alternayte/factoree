@@ -99,8 +99,9 @@ export class PrismaRunRepository implements RunRepository {
   async adoptWaiting(temporalWorkflowId: string): Promise<RunRecord | null> {
     // The status condition makes the adoption and the cancel of a stop exclude each other.
     const { count } = await this.prisma.run.updateMany({
-      // docs/specs/drain-mode.md. A run held for the update is adopted the same way.
-      where: { temporalWorkflowId, status: { in: ["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE"] } },
+      // docs/specs/drain-mode.md. A run held for the update is adopted the same way, and so is a run
+      // held for the monthly budget (docs/specs/cost-limits.md).
+      where: { temporalWorkflowId, status: { in: ["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET"] } },
       data: { status: "RECEIVED" },
     });
     if (count === 0) return null;

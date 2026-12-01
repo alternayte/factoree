@@ -248,7 +248,8 @@ model AgentSession {
   toolMs           Int?     @map("tool_ms")
   // finished, hung, failed or unreachable (docs/specs/provider-unreachable.md), worker_stopped in
   // an older row (DI-21.241), or running while the process of the session runs
-  // (docs/specs/agent-reattach.md).
+  // (docs/specs/agent-reattach.md), or cost_cap when the runner's own spend limit stopped it
+  // (docs/specs/cost-limits.md).
   outcome          String
   // One key per session. A Temporal retry of the activity upserts the same row.
   idempotencyKey   String   @map("idempotency_key")
@@ -745,6 +746,10 @@ model Product {
   webResearch                  Boolean                      @default(false) @map("web_research")
   // docs/specs/s3-object-store.md. Days after which video and traces leave the object store. Null keeps them.
   evidenceRetentionDays        Int?                         @map("evidence_retention_days")
+  // docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC calendar month, in
+  // USD. Null means no cap and no budget.
+  maxRunCostUsd                Float?                       @map("max_run_cost_usd")
+  monthlyBudgetUsd             Float?                       @map("monthly_budget_usd")
   createdAt                    DateTime                     @default(now())
   updatedAt                    DateTime                     @updatedAt
   repositories                 Repository[]
@@ -931,6 +936,9 @@ model ProductPolicyChange {
   field     String
   oldValue  Json?
   newValue  Json?
+  // docs/specs/cost-limits.md. The user id, or `api-key:<id>`, that made the change. Null for a
+  // change of an older release or of Factoree itself.
+  changedBy String?  @map("changed_by")
   changedAt DateTime @default(now())
 
   @@index([productId])

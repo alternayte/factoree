@@ -8,9 +8,10 @@ import {
   type AgentRunResult,
 } from "~/domain/runs/agent-runner.js";
 import { capabilitiesOfRef, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
-import type { AgentSessionRole, AgentSessionStore } from "~/domain/runs/agent-session.js";
+import { combineUsage, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "~/domain/runs/run-configuration-error.js";
+import { COST_CAP_REACHED_TYPE, remainingCapUsd } from "~/domain/runs/cost-limits.js";
 
 /**
  * docs/specs/agent-reattach.md. The failure type of an agent activity attempt that stopped waiting
@@ -155,6 +156,15 @@ export class AgentSessionSteps {
   private readonly known = new Set<string>();
   /** DI-21.270. The processes of an earlier attempt that this attempt cancelled. Their running rows end when the attempt ends. */
   private readonly abandoned: string[] = [];
+  /**
+   * docs/specs/cost-limits.md. True once a session of this activity ended `cost_cap`: its runner's
+   * own spend limit stopped it. No later step of the activity starts a process.
+   */
+  costCapped = false;
+  /** docs/specs/cost-limits.md. The session keys and the cost of the steps of this activity, ended or replayed. */
+  private readonly ownKeys = new Set<string>();
+  private ownCostUsd = 0;
+  private readonly resultsByKey = new Map<string, AgentRunResult[]>();
 
   private constructor(
     private readonly dependencies: AgentSessionStepsDependencies,
@@ -253,14 +263,19 @@ export class AgentSessionSteps {
     this.next += 1;
     const prior = this.prior;
     const memo = prior?.done[index];
+    this.ownKeys.add(session.key);
     if (memo !== undefined) {
       if (memo.step === name && memo.key === session.key) {
         // The heartbeat holds the memo already, at the same index, and the constructor knows its
         // process and its counted calls.
+        this.counts(session.key, { ...memo.result, toolInputs: [] });
         return { ...memo.result, toolInputs: [...(memo.toolInputs ?? [])] };
       }
       await this.diverged(index, name);
     }
+    // docs/specs/cost-limits.md. The money ran out in an earlier step, which the activity caught: no
+    // later step starts a process.
+    if (this.costCapped) throw this.capFailure();
     let attach: AgentAttachment | undefined;
     let cliSessionId = session.continues;
     let counted = this.countedFor(session.continues);
@@ -298,8 +313,12 @@ export class AgentSessionSteps {
         await this.cancelCurrent();
       }
     }
+    // docs/specs/cost-limits.md. A process this step starts gets what is left of the run's cost cap.
+    // A process it takes over keeps the limit it started with.
+    const maxBudgetUsd = attach === undefined ? await this.remainingBudget() : undefined;
     const result = await launch({
       ...(attach === undefined ? {} : { attach }),
+      ...(maxBudgetUsd === undefined ? {} : { maxBudgetUsd }),
       counted,
       signal: this.abort.signal,
       cancelled: () => this.stopped,
@@ -332,11 +351,85 @@ export class AgentSessionSteps {
     });
     const cli = result.session.sessionId === result.session.processId ? null : result.session.sessionId;
     if (cli !== null) this.countedBySession.set(cli, counted);
+    this.counts(session.key, result);
     const kept = options.keepToolInputs?.(result.toolInputs ?? []) ?? [];
     this.remember(index, { step: name, key: session.key, result: stepResultOf(result), counted: [...counted], ...(kept.length === 0 ? {} : { toolInputs: kept }) });
     this.current = null;
     this.publish(this.next);
+    if (this.costCapped) {
+      // docs/specs/cost-limits.md. The money ran out: the row of the session is written here with
+      // every invocation of its key, and the activity ends, so no reminder or correction spends more.
+      await this.recordCapped(session.key);
+      throw this.capFailure();
+    }
     return result;
+  }
+
+  /** docs/specs/cost-limits.md. Counts the cost of one step, and notes a step the cap stopped. */
+  private counts(key: string, result: AgentRunResult): void {
+    this.ownCostUsd += result.usage?.costUsd ?? 0;
+    this.resultsByKey.set(key, [...(this.resultsByKey.get(key) ?? []), result]);
+    if (result.outcome === "cost_cap") this.costCapped = true;
+  }
+
+  /** docs/specs/cost-limits.md. The failure that ends the activity once its runner's spend limit stopped a session. */
+  capFailure(): ApplicationFailure {
+    return ApplicationFailure.nonRetryable(`The ${this.subject.label} session reached what was left of the run's cost cap.`, COST_CAP_REACHED_TYPE, {
+      role: this.subject.role,
+      attempt: this.subject.attempt,
+    });
+  }
+
+  /** Writes the `cost_cap` row of a session from every invocation of its key in this activity. A failed write is logged. */
+  private async recordCapped(key: string): Promise<void> {
+    const results = this.resultsByKey.get(key) ?? [];
+    const first = results[0];
+    if (first === undefined) return;
+    const cli = first.session.sessionId === first.session.processId ? null : first.session.sessionId;
+    try {
+      await this.dependencies.sessions.record({
+        tenantId: this.subject.tenantId,
+        runId: this.subject.runId,
+        role: this.subject.role,
+        attempt: this.subject.attempt,
+        runner: this.subject.runner,
+        cliSessionId: cli,
+        model: results.find((result) => result.model !== null)?.model ?? null,
+        effort: first.effort,
+        usage: combineUsage(results.map((result) => result.usage)),
+        durationMs: results.reduce((sum, result) => sum + result.durationMs, 0),
+        outcome: "cost_cap",
+        idempotencyKey: key,
+        processId: results.at(-1)?.session.processId ?? null,
+        sandboxId: this.subject.ref.id,
+      });
+    } catch (error) {
+      this.dependencies.logger.error(`the ${this.subject.label} session row was not written after the cost cap`, {
+        tenant_id: this.subject.tenantId,
+        run_id: this.subject.runId,
+        error: String(error),
+      });
+    }
+  }
+
+  /**
+   * docs/specs/cost-limits.md. What is left of the run's cost cap, or undefined with no cap. The rows
+   * of this activity's sessions are left out of the stored spend, because the steps count their
+   * own cost: a row is written after its session, and some only when the activity ends. A failed
+   * read gives no limit; the check before the next session still holds the cap.
+   */
+  private async remainingBudget(): Promise<number | undefined> {
+    try {
+      const cost = await this.dependencies.sessions.runCost(this.subject.tenantId, this.subject.runId, [...this.ownKeys]);
+      return cost.capUsd === null ? undefined : remainingCapUsd(cost.capUsd, cost.spentUsd + this.ownCostUsd);
+    } catch (error) {
+      this.dependencies.logger.warn(`the run spend was not read before the ${this.subject.label} session; it starts with no spend limit`, {
+        tenant_id: this.subject.tenantId,
+        run_id: this.subject.runId,
+        error: String(error),
+      });
+      return undefined;
+    }
   }
 
   /**
@@ -532,9 +625,17 @@ export const runAgentActivity = async <T>(
   try {
     const output = await work(steps);
     await steps.finish();
+    // docs/specs/cost-limits.md. A session that its runner's spend limit stopped ends the run as
+    // COST_CAP_REACHED with no repair, even when the activity code caught the step's failure.
+    if (steps.costCapped) throw steps.capFailure();
     return output;
   } catch (error) {
     if (error instanceof ApplicationFailure && (error.type === AGENT_REATTACH_ERROR_TYPE || error.type === AGENT_REATTACH_UNSUPPORTED_TYPE)) throw error;
+    // docs/specs/cost-limits.md. Whatever the activity code made of the capped step, the run reads the cap.
+    if (steps.costCapped) {
+      await steps.finish();
+      throw steps.capFailure();
+    }
     if (context !== null && (error instanceof AgentWaitAbortedError || cancelKindOf(context) === "reattach")) {
       dependencies.logger.warn(`the ${subject.label} activity stopped waiting; the next attempt takes its process over`, {
         tenant_id: subject.tenantId,

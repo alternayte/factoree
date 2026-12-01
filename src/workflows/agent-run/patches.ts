@@ -70,4 +70,9 @@ export const PATCH = {
    * an agent activity failed for good or a stop came between two of its attempts.
    */
   agentReattach: "agent-reattach",
+  /**
+   * docs/specs/cost-limits.md. A `patched` gate: before each agent session the run reads its spend
+   * and the cap of its product with `readRunCost`, and ends COST_CAP_REACHED at the cap.
+   */
+  costLimits: "cost-limits",
 } as const;

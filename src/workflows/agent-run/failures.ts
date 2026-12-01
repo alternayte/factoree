@@ -3,6 +3,7 @@ import { ApplicationFailure } from "@temporalio/workflow";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { withCauseText } from "../../domain/runs/failure-cause.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
+import { COST_CAP_REACHED_TYPE } from "../../domain/runs/cost-limits.js";
 
 /**
  * Reports whether a failure, or any cause below it, is an application failure of this type.
@@ -19,6 +20,8 @@ const hasFailureType = (error: unknown, type: string): boolean => {
 export const isConfigurationFault = (error: unknown): boolean => hasFailureType(error, RUN_CONFIGURATION_ERROR_TYPE);
 /** DI-15.14. Every sandbox provider of the run is full. */
 export const isSandboxSlotUnavailable = (error: unknown): boolean => hasFailureType(error, SANDBOX_SLOT_UNAVAILABLE_TYPE);
+/** docs/specs/cost-limits.md. An agent activity whose session its runner's spend limit stopped. */
+export const isCostCapFailure = (error: unknown): boolean => hasFailureType(error, COST_CAP_REACHED_TYPE);
 /** docs/specs/sandbox-provider-spillover.md. The work sprite create failed at the provider of the run. */
 export const isSandboxProviderDown = (error: unknown): boolean => hasFailureType(error, SANDBOX_PROVIDER_DOWN_TYPE);
 

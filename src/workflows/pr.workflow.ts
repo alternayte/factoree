@@ -374,26 +374,26 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   };
 
   /**
-   * docs/specs/drain-mode.md. Waits while drain mode is on, so no new run opens before a release that
-   * open runs cannot replay. The session gets the held line once. It answers false when the pull
-   * request closed during the wait, and then no run starts.
+   * docs/specs/drain-mode.md and docs/specs/cost-limits.md. Waits while drain mode is on or the monthly
+   * budget is spent. It answers false when the pull request closed during the wait: no run starts.
    */
   const waitWhileDrained = async (plan: Extract<PullRequestFollowUpPlan, { kind: "start" }>): Promise<boolean> => {
-    let told = false;
+    let told: string | null = null;
     for (;;) {
-      let on: boolean;
+      let held: boolean | { line: string };
       try {
-        on = await activities.isDrainModeOn();
+        held = await activities.isDrainModeOn({ productId: plan.input.productId });
       } catch (error) {
         if (isCancellation(error)) throw error;
         // A failed read starts the run, as with drain mode off: the worker refuses a release that cannot replay it.
-        on = false;
+        held = false;
       }
-      if (!on) return true;
-      if (!told) {
-        told = true;
+      if (held === false) return true;
+      const line = held === true ? HELD_LINE : held.line; // Each held line posts once.
+      if (told !== line) {
+        told = line;
         try {
-          await activities.postElicitation({ sessionId: plan.input.agentSessionId, question: HELD_LINE });
+          await activities.postElicitation({ sessionId: plan.input.agentSessionId, question: line });
         } catch (error) {
           if (isCancellation(error)) throw error;
           log.warn("the held line was not posted", { workflow_id: plan.workflowId, error: String(error) });

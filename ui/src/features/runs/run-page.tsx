@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+  getProductCostOptions,
   getRunOptions,
   getRunQueryKey,
   listRunArtifactsOptions,
@@ -31,6 +32,7 @@ import { pickWorkspace } from "@/lib/workspace";
 import { formatBytes } from "@/features/retro/retro-format";
 import {
   formatCost,
+  formatUsd,
   formatDuration,
   formatTokens,
   issueIdentifier,
@@ -202,6 +204,7 @@ function RunDetail({
           <p>Drain mode is on: Factoree updates to a new release. It starts this run when the update ends.</p>
         </Alert>
       ) : null}
+      {run.status === "WAITING_FOR_BUDGET" ? <BudgetWait productId={run.productId} workspaceId={workspaceId} admin={admin} /> : null}
       {run.status === "WAITING_FOR_BLOCKERS" ? (
         // docs/specs/blocked-by-wait.md. Factoree starts the run within a minute of the last open blocker completing.
         <Alert tone="info" className="mb-4" title="Waiting for blockers">
@@ -587,12 +590,46 @@ export function Sessions({ run }: { run: Run }) {
               <td className="t-value text-right">{formatTokens(session.cacheWriteTokens)}</td>
               <td className="t-value text-right">{formatTokens(session.outputTokens)}</td>
               {showReasoning ? <td className="t-value text-right">{formatTokens(session.reasoningTokens)}</td> : null}
-              <td className="t-value text-right">{formatCost(session.costUsd)}</td>
+              <td className="t-value text-right">
+                {/* docs/specs/cost-limits.md. A session with no recorded cost counts as 0 in the cap and the budget. */}
+                {session.costUsd === null ? <span className="text-mute">cost unknown</span> : formatCost(session.costUsd)}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </TableCard>
+  );
+}
+
+/**
+ * docs/specs/cost-limits.md. The run waits for the monthly budget of its product. The sweep starts it
+ * within a minute of a raise, or when the UTC month turns.
+ */
+function BudgetWait({ productId, workspaceId, admin }: { productId: string; workspaceId: string; admin: boolean }) {
+  const cost = useQuery(getProductCostOptions({ path: { id: productId }, query: { linearWorkspaceId: workspaceId } }));
+  const budget = cost.data?.monthlyBudgetUsd ?? null;
+  return (
+    <Alert tone="warning" className="mb-4" title="Waiting for the budget">
+      <p>
+        {budget === null || cost.data === undefined
+          ? "This product spent its monthly budget. "
+          : `This product spent ${formatUsd(cost.data.spentUsd)} of its monthly budget of ${formatUsd(budget)}. `}
+        {admin ? (
+          <>
+            Raise the budget on the{" "}
+            <Link to="/products/$productId" params={{ productId }} search={{ ws: workspaceId }} className="link">
+              product page
+            </Link>
+            .{" "}
+          </>
+        ) : (
+          "A workspace admin can raise it on the product page. "
+        )}
+        Factoree starts this run when the budget is raised
+        {cost.data === undefined ? " or when the month ends." : ` or when the month ends on ${cost.data.monthLastDay} UTC.`}
+      </p>
+    </Alert>
   );
 }
 

@@ -8,6 +8,7 @@ import { useId, useMemo, useState } from "react";
 import {
   getInstallSettingsOptions,
   getProductAutoMergeAttentionOptions,
+  getProductCostQueryKey,
   getProductGitHubAccessOptions,
   getProductOptions,
   getProductQueryKey,
@@ -63,6 +64,7 @@ import { SecretsSection, type KeyRequest } from "./secrets-section";
 import { HostCredentialsSection } from "./host-credentials-section";
 import { AgentsSection } from "./model-picker";
 import { CopyProduct } from "./copy-product";
+import { CostLimitsSection, ProductBudgetBanner } from "./cost-limits";
 
 /** docs/specs/skill-registry.md. The Product secret that holds the registry service key. */
 const SKILL_REGISTRY_KEY = "SKILL_REGISTRY_KEY";
@@ -188,6 +190,8 @@ function ProductEditor({
       });
       setAttempted(false);
       void qc.invalidateQueries({ queryKey: listProductsQueryKey({ query: { linearWorkspaceId } }) });
+      // docs/specs/cost-limits.md. The spend, the roles and the history follow the saved limits.
+      void qc.invalidateQueries({ queryKey: getProductCostQueryKey({ path: { id: product.id }, query: { linearWorkspaceId } }) });
     },
   });
 
@@ -252,6 +256,7 @@ function ProductEditor({
       {product.status === "pending" ? (
         <ActivateProduct product={product} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
       ) : null}
+      <ProductBudgetBanner productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       <GitHubAccessNotice productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       <AutoMergeNotice productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       {/* docs/specs/run-visibility.md. On a desktop the sections sit in two columns. */}
@@ -372,6 +377,8 @@ function ProductEditor({
               ))}
             </div>
           </Section>
+
+          <CostLimitsSection productId={product.id} linearWorkspaceId={linearWorkspaceId} form={form} set={set} disabled={disabled} />
 
           <Section
             title="Sandbox providers"
