@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { isDeterministicRemoteFailure } from "~/adapters/github/git-repository-reader.js";
 import { withoutUrlCredentials } from "~/domain/runs/checkout.js";
 import { PATCH_DIFF_ARGS, PATCH_GIT_OPTIONS, sha256OfBase64 } from "./patch.js";
+import { scanPatch, SecretInPatchError, type KnownSecret } from "~/domain/security/secret-scan.js";
 
 // The one copy of the credential environment builder. See the module comment for why it lives
 // in `src/domain/security` rather than here.
@@ -129,6 +130,13 @@ export interface TrustedCheckoutInput {
    */
   verifiedGitVersion: string;
   commitMessage: string;
+  /**
+   * docs/specs/secret-in-patch.md. The secret values Factoree holds for this publication. The trusted
+   * checkout scans the exact bytes it is about to push for each of them, and for a new string in a
+   * known credential format, and pushes nothing on a hit. Every caller passes the set, so no
+   * publication skips the last gate.
+   */
+  knownSecrets: readonly KnownSecret[];
   /**
    * The author date and the committer date of the commit, in the git ISO form such as
    * `1970-01-01T00:00:00Z`. The caller supplies a stable value. Two calls with the same input
@@ -289,6 +297,33 @@ export const publishToBranch = async (input: TrustedCheckoutInput): Promise<Trus
         gitVersion,
       );
     }
+
+    // docs/specs/secret-in-patch.md. The last gate is trusted code on the worker after every agent:
+    // the bytes that hashed to the verified patch, scanned before any commit or push.
+    const hits = await scanPatch(recomputed, input.knownSecrets, {
+      readBinary: (file) => gitBuffer(checkout, ["cat-file", "blob", `:${file}`]),
+      baseHolds: async (strings) => {
+        const held = new Set<string>();
+        for (const value of strings) {
+          try {
+            await run("git", ["grep", "-F", "-q", "-e", value, input.baseSha, "--"], {
+              cwd: checkout,
+              timeout: PUBLISH_GIT_TIMEOUT_MS,
+              maxBuffer: MAX_OUTPUT_BYTES,
+              env: isolatedGitEnvironment(tmpdir()),
+            });
+            held.add(value);
+          } catch (error) {
+            // Exit code 1 is no match. Any other failure stops the publication. The message leaves the
+            // command out, because the command line holds the format string.
+            const code = (error as { code?: unknown }).code;
+            if (code !== 1) throw new TrustedCheckoutError(`git grep at the base SHA failed with exit code ${String(code)}, so Factoree pushed nothing.`);
+          }
+        }
+        return held;
+      },
+    });
+    if (hits.length > 0) throw new SecretInPatchError(hits);
 
     const treeSha = (await git(checkout, ["write-tree"])).trim();
 

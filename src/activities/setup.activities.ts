@@ -13,7 +13,10 @@ import { CLAUDE_CREDENTIAL_NAMES, claudeApiHostOf, hasClaudeCredential, resolveR
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
-import { capturePatch } from "~/domain/publishing/patch.js";
+import { capturePatch, scanCapturedPatch } from "~/domain/publishing/patch.js";
+import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
+import { describeHit, type KnownSecret, type SecretHit } from "~/domain/security/secret-scan.js";
+import { recordSecretHits } from "./secret-hits.js";
 import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
 import { publishToBranch } from "~/domain/publishing/trusted-checkout.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
@@ -44,6 +47,7 @@ import {
   parseLeftOutStacks,
   parseSetupSources,
   provenConfigOf,
+  failPartsWithSecrets,
   renderSetupReport,
   withPreviewDependents,
   withSources,
@@ -327,6 +331,12 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const { runtime, verifyCommands, preview } = toProjectRuntimeConfig(config, projectDefaultsOf(product));
       const readToken = await dependencies.tokens.tokenForInstallation(setup.githubInstallationId, { contents: "read" }, [setup.repositoryFullName]);
       dependencies.redactor.addSecret(readToken);
+      // docs/specs/secret-in-patch.md. The setup patch passes the scan of a run before its pull request.
+      const known: KnownSecret[] = [
+        ...(await loadKnownSecrets(dependencies, { tenantId: setup.tenantId, productId: setup.productId, githubInstallationIds: [setup.githubInstallationId] })),
+        { name: "GitHub App token of this setup", value: readToken },
+      ];
+      let secretHits: SecretHit[] = [];
       const repositoryHosts = hostsOf(url);
       // docs/specs/sandbox-memory-and-size.md. The proof runs at the size the proposal asks for, so
       // the size it proves is the size the merge gives every later run.
@@ -615,7 +625,32 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           const patch = await capturePatch({ sandbox: dependencies.sandbox, redactor: dependencies.redactor }, { ref, primaryPath: primary.path, baseSha: session.baseSha });
           const outside = patch.changedFiles.filter((path) => !path.startsWith(".factoree/"));
           if (outside.length > 0) throw new Error(`the setup patch changes files outside .factoree/: ${outside.join(", ")}`);
-          finalPatch = { patchBase64: patch.patchBase64, patchSha256: patch.patchSha256, gitVersion: patch.gitVersion, empty: patch.changedFiles.length === 0 };
+          secretHits = await scanCapturedPatch(
+            { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
+            { ref, primaryPath: primary.path, baseSha: session.baseSha },
+            patch,
+            known,
+          );
+          if (secretHits.length > 0) {
+            // A hit fails the part that holds it, and the setup opens no pull request.
+            const failed = failPartsWithSecrets(
+              parts,
+              secretHits.map((hit) => ({ file: hit.file, line: hit.line, description: dependencies.redactor.redactText(describeHit(hit)) })),
+              proven,
+            );
+            parts.splice(0, parts.length, ...failed);
+            await recordSecretHits(dependencies.events, {
+              tenantId: setup.tenantId,
+              subject: { setupId: setup.id },
+              stage: "setup_proof",
+              attempt: 1,
+              where: "setup",
+              hits: secretHits,
+              idempotencyKey: `setup:${setup.id}:secret_in_patch`,
+            });
+          } else {
+            finalPatch = { patchBase64: patch.patchBase64, patchSha256: patch.patchSha256, gitVersion: patch.gitVersion, empty: patch.changedFiles.length === 0 };
+          }
         }
       } finally {
         if (handle !== null) await stopPreview(dependencies.sandbox, ref, handle).catch(() => undefined);
@@ -660,6 +695,13 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           : { resources: { peakMemoryMb: measured.memoryMb, peakDiskMb: measured.diskMb, memoryMb: measured.totalMemoryMb, diskMb: measured.totalDiskMb } }),
       };
       await dependencies.setups.update(setup.id, { report });
+      if (finalPatch === null && secretHits.length > 0) {
+        return {
+          status: "failed",
+          pullRequestUrl: null,
+          failureMessage: `The setup patch holds a secret, so Factoree opened no pull request. ${secretHits.map(describeHit).join("; ")}.`,
+        };
+      }
       if (finalPatch === null) {
         const bootstrap = finalParts.find((part) => part.kind === "bootstrap" && !part.passed);
         const failure = bootstrap !== undefined
@@ -686,6 +728,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         verifiedPatchSha256: finalPatch.patchSha256,
         verifiedGitVersion: finalPatch.gitVersion,
         commitMessage: `Factoree setup\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`,
+        knownSecrets: [...known, { name: "GitHub App token of this setup", value: token }],
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,

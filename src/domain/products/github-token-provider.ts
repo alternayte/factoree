@@ -59,4 +59,10 @@ export interface GitHubTokenProvider {
     repositories?: readonly string[],
     options?: GitHubTokenOptions,
   ): Promise<string>;
+  /**
+   * docs/specs/secret-in-patch.md. Every token this provider minted for one installation that it still
+   * holds, of every scope and repository set. The secret scan looks for each of them in a patch. A
+   * provider that mints no token of its own leaves it out.
+   */
+  mintedTokens?(githubInstallationId: string): string[];
 }

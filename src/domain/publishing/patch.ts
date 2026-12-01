@@ -2,6 +2,7 @@ import { SKILL_PROPOSALS_DIRECTORY } from "~/domain/runs/skill-registry.js";
 import { createHash } from "node:crypto";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import { scanPatch, type KnownSecret, type SecretHit } from "~/domain/security/secret-scan.js";
 
 /**
  * Every git configuration value that can change the bytes of a diff. DI-9.3. The
@@ -278,6 +279,55 @@ export const capturePatch = async (
     gitVersion,
   };
 };
+
+/**
+ * docs/specs/secret-in-patch.md. Scans a patch just captured in the sandbox that holds it. The scan
+ * runs on the worker over the patch bytes, so no known value enters the sandbox. The sandbox answers
+ * two things only: the new bytes of a binary file, read from the index as base64 as DI-9.4 carries
+ * the patch, and whether the base SHA holds a format string the patch already put there, through
+ * `git grep -F` under the trusted git binary.
+ */
+export const scanCapturedPatch = async (
+  dependencies: PatchDependencies,
+  input: PatchInput,
+  patch: Pick<VerifiedPatch, "patchBase64">,
+  known: readonly KnownSecret[],
+): Promise<SecretHit[]> =>
+  scanPatch(Buffer.from(patch.patchBase64, "base64"), known, {
+    readBinary: async (file) => {
+      const blobPath = `${input.ref.workspacePath}/secret-scan.blob`;
+      const written = await dependencies.sandbox.exec(input.ref, {
+        file: "/bin/sh",
+        args: ["-c", `${TRUSTED_GIT} "$@" > "$0"`, blobPath, ...TRUSTED_GIT_OPTIONS, "-C", input.primaryPath, "cat-file", "blob", `:${file}`],
+        env: TRUSTED_ENVIRONMENT,
+        isolated: true,
+      });
+      if (written.exitCode !== 0) {
+        throw new PatchError(`the new content of ${file} could not be read with exit code ${written.exitCode}: ${dependencies.redactor.redactText(written.stderr.trim())}`);
+      }
+      const encoded = await dependencies.sandbox.exec(input.ref, {
+        file: "/bin/sh",
+        args: ["-c", 'base64 < "$0"; rm -f "$0"', blobPath],
+        env: TRUSTED_ENVIRONMENT,
+        isolated: true,
+      });
+      if (encoded.exitCode !== 0) {
+        throw new PatchError(`the new content of ${file} could not be read with exit code ${encoded.exitCode}: ${dependencies.redactor.redactText(encoded.stderr.trim())}`);
+      }
+      return Buffer.from(encoded.stdout.replace(/\s+/g, ""), "base64");
+    },
+    baseHolds: async (strings) => {
+      const held = new Set<string>();
+      for (const value of strings) {
+        const result = await trustedGit(dependencies.sandbox, input.ref, ["-C", input.primaryPath, "grep", "-F", "-q", "-e", value, input.baseSha, "--"]);
+        if (result.exitCode === 0) held.add(value);
+        else if (result.exitCode !== 1) {
+          throw new PatchError(`git grep at the base SHA failed with exit code ${result.exitCode}: ${dependencies.redactor.redactText(result.stderr.trim())}`);
+        }
+      }
+      return held;
+    },
+  });
 
 /**
  * docs/specs/check-isolation.md. Applies a captured patch to a fresh checkout at the base SHA.

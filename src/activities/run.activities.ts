@@ -72,7 +72,7 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
      * correct. `AGENT_HUNG` is the resume of a hung Implementer session, which
      * docs/specs/agent-session-usage-and-hangs.md charges to the repair budget.
      */
-    repairReason?: "VERIFICATION" | "VALIDATION" | "REVIEW" | "AGENT_HUNG";
+    repairReason?: "VERIFICATION" | "VALIDATION" | "REVIEW" | "AGENT_HUNG" | "SECRET";
   }): Promise<void> {
     const run = await dependencies.runs.updateStatus(input.runId, input.status, {
       ...(input.startedAt === undefined ? {} : { startedAt: new Date(input.startedAt) }),
@@ -98,7 +98,9 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
         message:
           reason === "AGENT_HUNG"
             ? `Factoree resumes the hung implementer as repair ${String(repair)}.`
-            : `Factoree starts repair ${String(repair)} after the ${reason.toLowerCase()} stage failed.`,
+            : reason === "SECRET"
+              ? `Factoree starts repair ${String(repair)}, because the patch adds a secret.`
+              : `Factoree starts repair ${String(repair)} after the ${reason.toLowerCase()} stage failed.`,
         detail: { repair, reason },
         idempotencyKey: `run:${run.id}:repair:${String(repair)}`,
       });

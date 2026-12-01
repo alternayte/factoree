@@ -107,6 +107,50 @@ export const provenConfigOf = (proposal: string, parts: readonly SetupPartResult
   return document.toString();
 };
 
+const PART_OF_CONFIG_KEY: Record<string, SetupPartKind> = {
+  bootstrap: "bootstrap",
+  verify: "verify",
+  services: "services",
+  docker: "services",
+  preview: "preview",
+  accounts: "account",
+};
+
+/**
+ * docs/specs/secret-in-patch.md. Fails each setup part that holds a secret of the setup patch, with
+ * the reason. A hit in `.factoree/config.yaml` belongs to the part of its top-level key; a hit in any
+ * other `.factoree/` file, such as `compose.yaml`, belongs to the services. The reason names the place
+ * and the secret, never the value.
+ */
+export const failPartsWithSecrets = (
+  parts: readonly SetupPartResult[],
+  hits: ReadonlyArray<{ file: string; line: number | null; description: string }>,
+  config: string,
+): SetupPartResult[] => {
+  const configLines = config.split("\n");
+  const reasons = new Map<SetupPartKind, string[]>();
+  for (const hit of hits) {
+    let kind: SetupPartKind = "services";
+    if (hit.file === ".factoree/config.yaml") {
+      kind = "bootstrap";
+      for (const text of configLines.slice(0, hit.line ?? 0)) {
+        const key = /^([A-Za-z_][\w-]*)\s*:/.exec(text)?.[1];
+        if (key !== undefined) kind = PART_OF_CONFIG_KEY[key] ?? "bootstrap";
+      }
+    }
+    reasons.set(kind, [...(reasons.get(kind) ?? []), hit.description]);
+  }
+  const result = parts.map((part) => {
+    const found = reasons.get(part.kind);
+    return found === undefined ? part : { ...part, passed: false, reason: `it holds a secret, so Factoree does not push it: ${found.join("; ")}` };
+  });
+  for (const [kind, found] of reasons) {
+    if (result.some((part) => part.kind === kind)) continue;
+    result.push({ kind, name: kind, passed: false, reason: `it holds a secret, so Factoree does not push it: ${found.join("; ")}` });
+  }
+  return result;
+};
+
 /** Marks every account as failed when the preview failed, because an account signs in on the preview. */
 export const withPreviewDependents = (parts: readonly SetupPartResult[]): SetupPartResult[] => {
   const previewFailed = parts.some((part) => part.kind === "preview" && !part.passed);

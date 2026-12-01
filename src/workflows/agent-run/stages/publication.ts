@@ -7,7 +7,7 @@ import { completionInvariantFailures, prePublicationFailures } from "../../../do
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
-import { isConfigurationFault, notify, publicationFailureReasonOf, withCause } from "../failures.js";
+import { isConfigurationFault, notify, publicationFailureReasonOf, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
 import type { Verified } from "./attempts.js";
@@ -118,9 +118,11 @@ const publishOne = async (
       reason,
       reason === "PATCH_HASH_MISMATCH"
         ? "The patch of the trusted checkout did not equal the verified patch, so Factoree published nothing. SDD section 46 blocks publication on a hash mismatch."
-        : reason === "EMPTY_PATCH"
-          ? "Every check passed and the change holds no file, so Factoree had nothing to publish."
-          : withCause("Factoree could not publish the verified change. Factoree created no pull request for it.", error),
+        : reason === "SECRET_IN_PATCH"
+          ? withCause(SECRET_IN_PATCH_SENTENCE, error)
+          : reason === "EMPTY_PATCH"
+            ? "Every check passed and the change holds no file, so Factoree had nothing to publish."
+            : withCause("Factoree could not publish the verified change. Factoree created no pull request for it.", error),
     );
   }
 };

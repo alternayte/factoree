@@ -10103,6 +10103,90 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "secret_in_patch"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "where": {
+                                              "type": "string",
+                                              "enum": [
+                                                "capture",
+                                                "publication",
+                                                "setup"
+                                              ]
+                                            },
+                                            "hits": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "file": {
+                                                    "type": "string"
+                                                  },
+                                                  "line": {
+                                                    "type": [
+                                                      "number",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "secret": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "file",
+                                                  "line",
+                                                  "secret"
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "where",
+                                            "hits"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "run_ended"
                                           ]
                                         },
@@ -11917,6 +12001,90 @@
                                 "required": [
                                   "repair",
                                   "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "secret_in_patch"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "where": {
+                                    "type": "string",
+                                    "enum": [
+                                      "capture",
+                                      "publication",
+                                      "setup"
+                                    ]
+                                  },
+                                  "hits": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "file": {
+                                          "type": "string"
+                                        },
+                                        "line": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "secret": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "file",
+                                        "line",
+                                        "secret"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "where",
+                                  "hits"
                                 ]
                               },
                               "createdAt": {
@@ -14196,6 +14364,90 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "secret_in_patch"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "where": {
+                                    "type": "string",
+                                    "enum": [
+                                      "capture",
+                                      "publication",
+                                      "setup"
+                                    ]
+                                  },
+                                  "hits": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "file": {
+                                          "type": "string"
+                                        },
+                                        "line": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "secret": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "file",
+                                        "line",
+                                        "secret"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "where",
+                                  "hits"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "run_ended"
                                 ]
                               },
@@ -15536,6 +15788,90 @@
                                             "required": [
                                               "repair",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "secret_in_patch"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "where": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "capture",
+                                                  "publication",
+                                                  "setup"
+                                                ]
+                                              },
+                                              "hits": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "file": {
+                                                      "type": "string"
+                                                    },
+                                                    "line": {
+                                                      "type": [
+                                                        "number",
+                                                        "null"
+                                                      ]
+                                                    },
+                                                    "secret": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "file",
+                                                    "line",
+                                                    "secret"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "where",
+                                              "hits"
                                             ]
                                           },
                                           "createdAt": {

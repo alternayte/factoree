@@ -91,6 +91,15 @@ export const runEventDetailSchemas = {
   /** GitHub issue 142, DI-21.240. Factoree cut the reviewer's change description to the limit. */
   review_report_trimmed: z.object({ originalLength: z.number(), keptLength: z.number() }),
   repair_started: z.object({ repair: z.number(), reason: z.string() }),
+  /**
+   * docs/specs/secret-in-patch.md. The patch adds a secret. `where` is the scan that found it: after
+   * the capture of an attempt, at publication, or before the setup pull request. Each hit names the
+   * file, the line (null for a binary file) and the secret name or credential format, never the value.
+   */
+  secret_in_patch: z.object({
+    where: z.enum(["capture", "publication", "setup"]),
+    hits: z.array(z.object({ file: z.string(), line: z.number().nullable(), secret: z.string() })),
+  }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),
@@ -115,6 +124,7 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "sandbox_disk_full",
   "plan_rejected",
   "proposal_rejected",
+  "secret_in_patch",
 ];
 
 /** The run or the setup run an event belongs to. Exactly one. */

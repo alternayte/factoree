@@ -614,6 +614,9 @@ export const planCorrectionLine = (correction: ProofPackPlanCorrection): string 
     ? ". That session hung, and a fresh validator session wrote the plan that ran."
     : ". The corrected plan passed the plan rules and ran.");
 
+/** docs/specs/secret-in-patch.md. The one proof pack line of the secret scan. */
+export const SECRET_SCAN_LINE = "No secret that Factoree holds and no new credential-format string is in the patch.";
+
 const checkLines = (input: ProofPackInput): string[] => {
   const blocking = input.findings.filter((finding) => finding.blocking).length;
   return [
@@ -632,6 +635,8 @@ const checkLines = (input: ProofPackInput): string[] => {
       : `- ${blocking === 0 ? "PASS" : "FAIL"} Independent review: ${input.reviewPasses} ` +
         `${input.reviewPasses === 1 ? "pass" : "passes"}, ${input.findings.length} ` +
         `${input.findings.length === 1 ? "finding" : "findings"}, ${blocking} blocking.`,
+    // docs/specs/secret-in-patch.md. Every published patch passed the secret scan of the trusted checkout.
+    `- PASS ${SECRET_SCAN_LINE}`,
   ];
 };
 

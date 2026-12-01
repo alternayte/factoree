@@ -71,6 +71,7 @@ const trustedInput = (
   verifiedGitVersion: "git version 0.0.0-test",
   commitMessage: "Factoree change\n",
   commitTimestamp: "1970-01-01T00:00:00Z",
+  knownSecrets: [],
   authorName: AUTHOR.name,
   authorEmail: AUTHOR.email,
   ...overrides,

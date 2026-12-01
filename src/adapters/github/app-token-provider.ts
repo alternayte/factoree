@@ -122,6 +122,12 @@ export class GitHubAppTokenProvider implements GitHubTokenProvider {
     return minted.token;
   }
 
+  /** docs/specs/secret-in-patch.md. The cached tokens of one installation, expired ones included. */
+  mintedTokens(githubInstallationId: string): string[] {
+    const prefix = `${githubInstallationId}::`;
+    return [...this.cache.entries()].filter(([key]) => key.startsWith(prefix)).map(([, entry]) => entry.token);
+  }
+
   private async mint(
     githubInstallationId: string,
     nowMs: number,

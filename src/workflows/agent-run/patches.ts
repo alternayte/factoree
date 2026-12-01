@@ -70,4 +70,9 @@ export const PATCH = {
    * an agent activity failed for good or a stop came between two of its attempts.
    */
   agentReattach: "agent-reattach",
+  /**
+   * docs/specs/secret-in-patch.md. A `patched` gate: a captured patch that holds a secret is a repair
+   * of the implementer, and a hit after the last repair ends the run SECRET_IN_PATCH.
+   */
+  secretInPatch: "secret-in-patch",
 } as const;
