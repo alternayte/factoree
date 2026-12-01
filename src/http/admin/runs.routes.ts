@@ -12,6 +12,7 @@ import type { RunEventStore } from "~/domain/diagnostics/run-event.js";
 import { runDiagnosisOf } from "~/domain/diagnostics/diagnosis.js";
 import { RUN_METRICS } from "~/domain/results/results.js";
 import type { PrismaResultsStore } from "~/persistence/prisma/results.prisma.js";
+import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import { resultListQuerySchema, runIdsFor, windowOf } from "./results.routes.js";
 import { diagnosisSchema, eventsQuerySchema, runEventPageSchema, toDiagnosisJson, toEventJson } from "./run-events.schemas.js";
 
@@ -228,6 +229,8 @@ export const registerRunRoutes = (
     artifacts: Pick<PrismaStoredArtifactStore, "runArtifacts">;
     /** docs/specs/results-page.md. The rows behind each Results number, for a list with a metric. */
     results: PrismaResultsStore;
+    /** docs/specs/results-page.md. A metric list checks that its product belongs to the tenant. */
+    products: Pick<ProductRegistry, "findById">;
   },
 ): void => {
   useSchemasAsDocumentation(app);
@@ -264,7 +267,15 @@ export const registerRunRoutes = (
       if (!query.success) return reply.code(400).send({ error: query.error.flatten() });
       const tenant = await dependencies.tenants.findByWorkspace(query.data.linearWorkspaceId);
       if (!tenant) return reply.code(404).send({ error: "tenant not found" });
-      // docs/specs/results-page.md. A metric names the runs behind one Results number.
+      // docs/specs/results-page.md. A metric names the runs behind one Results number. A product of
+      // another tenant is not found, as on GET /admin/results.
+      if (
+        query.data.metric !== undefined &&
+        query.data.productId !== undefined &&
+        (await dependencies.products.findById(tenant.id, query.data.productId)) === null
+      ) {
+        return reply.code(404).send({ error: "product not found" });
+      }
       const metric =
         query.data.metric === undefined
           ? null

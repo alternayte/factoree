@@ -346,6 +346,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       registerRunRoutes(admin, {
         tenants: dependencies.tenants,
         results,
+        products: dependencies.products,
         runViews: new PrismaRunViewReader(dependencies.prisma),
         events: runEvents,
         artifacts: new PrismaStoredArtifactStore(dependencies.prisma),

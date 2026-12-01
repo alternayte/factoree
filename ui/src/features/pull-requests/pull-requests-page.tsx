@@ -12,7 +12,7 @@ import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { pickWorkspace } from "@/lib/workspace";
 
-const METRICS = ["opened", "merged", "closed_unmerged", "closed"] as const;
+const METRICS = ["opened", "opened_settled", "merged", "closed_unmerged", "closed"] as const;
 type Metric = (typeof METRICS)[number];
 
 export type PullRequestsSearch = { ws?: string; product?: string; metric?: Metric; from?: string; to?: string };
@@ -119,7 +119,7 @@ export function PullRequestsPage({ search }: { search: PullRequestsSearch }) {
           }
         />
       ) : null}
-      {pulls.isPending ? <SkeletonTable columns={7} label="Loading the pull requests" /> : null}
+      {pulls.isPending ? <SkeletonTable columns={9} label="Loading the pull requests" /> : null}
       {pulls.isError ? <ErrorAlert error={pulls.error} title="The pull requests did not load" /> : null}
       {pulls.isSuccess && items.length === 0 ? (
         <div className="card">
@@ -179,7 +179,10 @@ export function PullRequestsPage({ search }: { search: PullRequestsSearch }) {
                   </td>
                   <td className="t-value text-right">
                     {formatDuration(pull.delegation?.totalMs ?? null)}
-                    {pull.delegation ? (
+                    {pull.delegation && !pull.delegation.settled ? (
+                      <div className="mt-1 text-xs text-mute">a run is live: split not final</div>
+                    ) : null}
+                    {pull.delegation?.settled ? (
                       <div className="mt-1 whitespace-nowrap text-xs text-mute">
                         factory {formatDuration(pull.delegation.factoryMs)} · human {formatDuration(pull.delegation.humanMs)}
                         {pull.delegation.slotMs > 0 ? ` · slot ${formatDuration(pull.delegation.slotMs)}` : ""}

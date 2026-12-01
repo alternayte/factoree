@@ -2984,7 +2984,7 @@ export type ListPullRequestsData = {
     productId?: string;
     cursor?: string;
     limit?: number;
-    metric?: "opened" | "merged" | "closed_unmerged" | "closed";
+    metric?: "opened" | "opened_settled" | "merged" | "closed_unmerged" | "closed";
     from?: string;
     to?: string;
   };
@@ -3033,6 +3033,7 @@ export type ListPullRequestsResponses = {
         humanMs: number;
         slotMs: number;
         blockerMs: number;
+        settled: boolean;
       } | null;
       openToMergeMs: number | null;
       costUsd: number | null;

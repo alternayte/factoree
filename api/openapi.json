@@ -12277,6 +12277,7 @@
               "type": "string",
               "enum": [
                 "opened",
+                "opened_settled",
                 "merged",
                 "closed_unmerged",
                 "closed"
@@ -12395,6 +12396,9 @@
                                   },
                                   "blockerMs": {
                                     "type": "number"
+                                  },
+                                  "settled": {
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -12402,7 +12406,8 @@
                                   "factoryMs",
                                   "humanMs",
                                   "slotMs",
-                                  "blockerMs"
+                                  "blockerMs",
+                                  "settled"
                                 ]
                               },
                               {

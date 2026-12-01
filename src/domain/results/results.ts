@@ -59,10 +59,11 @@ export const RUN_METRICS = ["delegated", "counted", "failed", "pr_follow_up", "u
 export type RunMetric = (typeof RUN_METRICS)[number];
 
 /**
- * The pull request lists: opened in the window, merged in the window, closed unmerged in the
- * window, and closed (merged or not) in the window.
+ * The pull request lists: opened in the window, opened in the window with every earlier run of
+ * its work item ended (DI-21.358), merged in the window, closed unmerged in the window, and closed
+ * (merged or not) in the window.
  */
-export const PULL_REQUEST_METRICS = ["opened", "merged", "closed_unmerged", "closed"] as const;
+export const PULL_REQUEST_METRICS = ["opened", "opened_settled", "merged", "closed_unmerged", "closed"] as const;
 export type PullRequestMetric = (typeof PULL_REQUEST_METRICS)[number];
 
 /** The filter of the list behind a number. The list returns exactly the rows the number counts. */
@@ -101,6 +102,8 @@ export interface PullRequestRow {
   closedAt: Date | null;
   /** True when a `pull_request_deploy` row of it is in state failure. */
   failedDeploy: boolean;
+  /** DI-21.358. True when every run of its work item created before it has ended. */
+  settled: boolean;
 }
 
 /** The time from delegation to one pull request, split into factory time and three waits. */
@@ -110,6 +113,12 @@ export interface DelegationTime {
   humanMs: number;
   slotMs: number;
   blockerMs: number;
+  /**
+   * DI-21.358. True when every run of the work item created before the pull request has ended.
+   * A live run writes its `waited_ms` only when it ends, so only a settled pull request is in the
+   * split into factory time and the waits.
+   */
+  settled: boolean;
 }
 
 export interface DelegationRow {
@@ -163,8 +172,6 @@ export interface TimedRun {
   changes: Array<{ status: string; at: Date }>;
 }
 
-const overlap = (from: number, to: number, start: number, end: number): number => Math.max(0, Math.min(to, end) - Math.max(from, start));
-
 /**
  * docs/specs/results-page.md. From the first run of the work item to the creation of the pull
  * request. Human time is the time in WAITING_FOR_INPUT or BLOCKED_TARGET and each gap where no run
@@ -174,18 +181,20 @@ const overlap = (from: number, to: number, start: number, end: number): number =
 export const delegationTimeOf = (pullRequestCreatedAt: Date, runs: readonly TimedRun[]): DelegationTime => {
   const end = pullRequestCreatedAt.getTime();
   const before = runs.filter((run) => run.createdAt.getTime() < end);
-  if (before.length === 0) return { totalMs: 0, factoryMs: 0, humanMs: 0, slotMs: 0, blockerMs: 0 };
+  const settled = before.every((run) => run.completedAt !== null);
+  if (before.length === 0) return { totalMs: 0, factoryMs: 0, humanMs: 0, slotMs: 0, blockerMs: 0, settled };
   const start = Math.min(...before.map((run) => run.createdAt.getTime()));
   const totalMs = Math.max(0, end - start);
-  let humanMs = 0;
-  let blockerMs = 0;
+  // Runs of one work item can wait at the same time, so each kind of wait is one union of
+  // intervals across the runs, counted once (DI-21.359).
+  const human: Interval[] = [];
+  const hold: Interval[] = [];
   for (const run of before) {
     const runEnd = run.completedAt?.getTime() ?? end;
     run.changes.forEach((change, index) => {
-      const from = change.at.getTime();
-      const to = run.changes[index + 1]?.at.getTime() ?? runEnd;
-      if (HUMAN_STATUSES.has(change.status)) humanMs += overlap(from, to, start, end);
-      else if (HOLD_STATUSES.has(change.status)) blockerMs += overlap(from, to, start, end);
+      const interval = { from: change.at.getTime(), to: run.changes[index + 1]?.at.getTime() ?? runEnd };
+      if (HUMAN_STATUSES.has(change.status)) human.push(interval);
+      else if (HOLD_STATUSES.has(change.status)) hold.push(interval);
     });
   }
   // The gaps where no run of the work item was live: the end of one run to the start of the next.
@@ -194,17 +203,38 @@ export const delegationTimeOf = (pullRequestCreatedAt: Date, runs: readonly Time
     .sort((a, b) => a.from - b.from);
   let covered = start;
   for (const life of lives) {
-    if (life.from > covered) humanMs += overlap(covered, life.from, start, end);
+    if (life.from > covered) human.push({ from: covered, to: life.from });
     covered = Math.max(covered, life.to);
   }
-  if (covered < end) humanMs += end - covered;
-  humanMs = Math.min(humanMs, totalMs);
-  blockerMs = Math.min(blockerMs, totalMs - humanMs);
+  if (covered < end) human.push({ from: covered, to: end });
+  const humanMs = Math.min(unionMs(human, start, end), totalMs);
+  const blockerMs = Math.min(unionMs(hold, start, end), totalMs - humanMs);
   const slotMs = Math.min(
     before.reduce((sum, run) => sum + run.waitedMs, 0),
     totalMs - humanMs - blockerMs,
   );
-  return { totalMs, factoryMs: totalMs - humanMs - blockerMs - slotMs, humanMs, slotMs, blockerMs };
+  return { totalMs, factoryMs: totalMs - humanMs - blockerMs - slotMs, humanMs, slotMs, blockerMs, settled };
+};
+
+interface Interval {
+  from: number;
+  to: number;
+}
+
+/** The length of the union of the intervals, cut to [start, end). */
+export const unionMs = (intervals: readonly Interval[], start: number, end: number): number => {
+  const cut = intervals
+    .map((interval) => ({ from: Math.max(interval.from, start), to: Math.min(interval.to, end) }))
+    .filter((interval) => interval.to > interval.from)
+    .sort((a, b) => a.from - b.from);
+  let total = 0;
+  let reach = Number.NEGATIVE_INFINITY;
+  for (const interval of cut) {
+    if (interval.to <= reach) continue;
+    total += interval.to - Math.max(interval.from, reach);
+    reach = interval.to;
+  }
+  return total;
 };
 
 // Aggregates.
@@ -369,6 +399,10 @@ export const resultsOf = (input: { window: TimeWindow; productId: string | null;
 
   const delegationNumber = (pick: (rows: readonly DelegationRow[]) => number | null) =>
     numberOf(rows.delegation, (row) => row.createdAt, weeks, window, pulls("opened"), (part) => ({ value: pick(part), count: part.length }));
+  // DI-21.358. The split counts only settled pull requests, so a past week keeps its values.
+  const settled = rows.delegation.filter((row) => row.time.settled);
+  const splitNumber = (pick: (rows: readonly DelegationRow[]) => number | null) =>
+    numberOf(settled, (row) => row.createdAt, weeks, window, pulls("opened_settled"), (part) => ({ value: pick(part), count: part.length }));
 
   const sessionsWithoutCost = new Set([
     ...counted.flatMap((row) => row.sessionsWithoutCost),
@@ -405,10 +439,10 @@ export const resultsOf = (input: { window: TimeWindow; productId: string | null;
     time: {
       delegationToPullRequestMedianMs: delegationNumber((part) => median(part.map((row) => row.time.totalMs))),
       delegationToPullRequestP90Ms: delegationNumber((part) => percentile(part.map((row) => row.time.totalMs), 0.9)),
-      factoryMs: delegationNumber((part) => mean(part.map((row) => row.time.factoryMs))),
-      humanMs: delegationNumber((part) => mean(part.map((row) => row.time.humanMs))),
-      slotMs: delegationNumber((part) => mean(part.map((row) => row.time.slotMs))),
-      blockerMs: delegationNumber((part) => mean(part.map((row) => row.time.blockerMs))),
+      factoryMs: splitNumber((part) => mean(part.map((row) => row.time.factoryMs))),
+      humanMs: splitNumber((part) => mean(part.map((row) => row.time.humanMs))),
+      slotMs: splitNumber((part) => mean(part.map((row) => row.time.slotMs))),
+      blockerMs: splitNumber((part) => mean(part.map((row) => row.time.blockerMs))),
       openToMergeMedianMs: numberOf(merged, closedAt, weeks, window, pulls("merged"), (part) => ({
         value: median(part.map((row) => closedAt(row).getTime() - row.createdAt.getTime())),
         count: part.length,
@@ -487,6 +521,8 @@ export const pullRequestIdsOf = (metric: PullRequestMetric, rows: readonly PullR
   switch (metric) {
     case "opened":
       return rows.filter((row) => inWindow(row.createdAt, window)).map((row) => row.id);
+    case "opened_settled":
+      return rows.filter((row) => row.settled && inWindow(row.createdAt, window)).map((row) => row.id);
     case "merged":
       return rows.filter((row) => row.state === "merged" && closedIn(row)).map((row) => row.id);
     case "closed_unmerged":

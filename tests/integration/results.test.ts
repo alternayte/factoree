@@ -445,7 +445,7 @@ describe("GET /admin/results", () => {
     expect(numberOf(body, "time", "blockerMs").value).toBe(0);
     expect(numberOf(body, "time", "factoryMs").value).toBe(45 * 60_000);
     const list = await listOf(numberOf(body, "time", "humanMs").list);
-    expect(list.items[0]?.delegation).toEqual({ totalMs: 170 * 60_000, factoryMs: 45 * 60_000, humanMs: 2 * HOUR, slotMs: 5 * 60_000, blockerMs: 0 });
+    expect(list.items[0]?.delegation).toEqual({ totalMs: 170 * 60_000, factoryMs: 45 * 60_000, humanMs: 2 * HOUR, slotMs: 5 * 60_000, blockerMs: 0, settled: true });
   });
 
   it("gives a list for each number, and each week, whose count equals the count of the number", async () => {
@@ -481,6 +481,15 @@ describe("GET /admin/results", () => {
     expect(pulls.statusCode).toBe(404);
     const foreign = await app.inject({ method: "GET", url: `/admin/results?linearWorkspaceId=${WORKSPACE}&productId=${otherProductId}`, headers: auth });
     expect(foreign.statusCode).toBe(404);
+    const window = `from=${ago(DAY).toISOString()}&to=${ago(0).toISOString()}`;
+    const foreignPulls = await app.inject({ method: "GET", url: `/admin/pull-requests?linearWorkspaceId=${WORKSPACE}&productId=${otherProductId}`, headers: auth });
+    expect(foreignPulls.statusCode).toBe(404);
+    const foreignRuns = await app.inject({
+      method: "GET",
+      url: `/admin/runs?linearWorkspaceId=${WORKSPACE}&productId=${otherProductId}&metric=counted&${window}`,
+      headers: auth,
+    });
+    expect(foreignRuns.statusCode).toBe(404);
     const anonymous = await app.inject({ method: "GET", url: `/admin/results?linearWorkspaceId=${WORKSPACE}` });
     expect(anonymous.statusCode).toBe(401);
   });

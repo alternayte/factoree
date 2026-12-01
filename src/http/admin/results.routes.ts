@@ -127,7 +127,15 @@ const resultsSchema = z.object({
 });
 
 const delegationSchema = z
-  .object({ totalMs: z.number(), factoryMs: z.number(), humanMs: z.number(), slotMs: z.number(), blockerMs: z.number() })
+  .object({
+    totalMs: z.number(),
+    factoryMs: z.number(),
+    humanMs: z.number(),
+    slotMs: z.number(),
+    blockerMs: z.number(),
+    /** DI-21.358. False while a run of the work item created before the pull request is live: the split is not final. */
+    settled: z.boolean(),
+  })
   .nullable();
 
 export const pullRequestListItemSchema = z.object({
@@ -273,6 +281,9 @@ export const registerResultRoutes = (
       const tenant = await dependencies.tenants.findByWorkspace(query.data.linearWorkspaceId);
       if (!tenant) return reply.code(404).send({ error: "not found" });
       const productId = query.data.productId ?? null;
+      if (productId !== null && (await dependencies.products.findById(tenant.id, productId)) === null) {
+        return reply.code(404).send({ error: "product not found" });
+      }
       const ids =
         query.data.metric === undefined
           ? undefined

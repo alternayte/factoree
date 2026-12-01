@@ -137,7 +137,7 @@ function ResultsBody({ view, ws }: { view: ResultsView; ws: string }) {
       </Section>
       <Section
         title="Time"
-        description="From the first run of a work item to each pull request: the time the requester waits. Factory time and the three waits are means per pull request."
+        description="From the first run of a work item to each pull request: the time the requester waits. Factory time and the three waits are means per pull request whose earlier runs all ended."
       >
         <Grid>
           <Stat ws={ws} label="Delegation to PR, median" number={time.delegationToPullRequestMedianMs} kind="duration" />

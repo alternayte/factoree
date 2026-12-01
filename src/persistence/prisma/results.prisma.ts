@@ -159,7 +159,11 @@ export class PrismaResultsStore {
         : Prisma.sql`p."id" IN (${ids.length === 0 ? Prisma.sql`NULL` : Prisma.join(ids)})`;
     return this.prisma.$queryRaw<PullRequestRow[]>`
       SELECT p."id", p."state", p."created_at" AS "createdAt", p."closed_at" AS "closedAt",
-        EXISTS (SELECT 1 FROM "pull_request_deploy" d WHERE d."pull_request_id" = p."id" AND d."state" = 'failure') AS "failedDeploy"
+        EXISTS (SELECT 1 FROM "pull_request_deploy" d WHERE d."pull_request_id" = p."id" AND d."state" = 'failure') AS "failedDeploy",
+        NOT EXISTS (
+          SELECT 1 FROM "Run" w WHERE w."tenantId" = p."tenant_id" AND ${workItemOf("w")} = ${workItemOf("o")}
+            AND w."createdAt" < p."created_at" AND w."completedAt" IS NULL
+        ) AS "settled"
       FROM "pull_request" p JOIN "Run" o ON o."id" = p."origin_run_id"
       WHERE p."tenant_id" = ${scope.tenantId} AND ${where}`;
   }
@@ -241,16 +245,18 @@ export class PrismaResultsStore {
   /**
    * docs/specs/results-page.md. Each run of each work item that ended in the window with no merged
    * pull request. A work item ends when no run of it is live and none of its pull requests is open,
-   * at the latest of those moments.
+   * at the latest of those moments. The product filter reads the product of its first run.
    */
   async unmergedRuns(scope: ResultsScope): Promise<UnmergedRunRow[]> {
     const rows = await this.prisma.$queryRaw<Array<{ runId: string; workItem: string; endedAt: Date; costUsd: number; withoutCost: string[] }>>`
       WITH runs AS (
-        SELECT r."id", r."productId", r."status", r."completedAt", r."temporalWorkflowId", ${workItemOf("r")} AS "workItem"
+        SELECT r."id", r."productId", r."status", r."createdAt", r."completedAt", r."temporalWorkflowId", ${workItemOf("r")} AS "workItem"
         FROM "Run" r WHERE r."tenantId" = ${scope.tenantId}
       ),
       items AS (
-        SELECT "workItem", bool_or("status" NOT IN (${terminal}) OR "completedAt" IS NULL) AS "live", MAX("completedAt") AS "lastRunEnd"
+        SELECT "workItem", bool_or("status" NOT IN (${terminal}) OR "completedAt" IS NULL) AS "live", MAX("completedAt") AS "lastRunEnd",
+          -- DI-21.355. The product of a work item is the product of its first run.
+          (array_agg("productId" ORDER BY "createdAt", "id"))[1] AS "productId"
         FROM runs GROUP BY "workItem"
       ),
       pulls AS (
@@ -262,14 +268,13 @@ export class PrismaResultsStore {
       ended AS (
         SELECT i."workItem", GREATEST(i."lastRunEnd", pl."lastClose") AS "endedAt"
         FROM items i LEFT JOIN pulls pl ON pl."workItem" = i."workItem"
-        WHERE NOT i."live" AND NOT COALESCE(pl."open", false) AND NOT COALESCE(pl."merged", false)
+        WHERE ${productOf("i", scope.productId)} AND NOT i."live" AND NOT COALESCE(pl."open", false) AND NOT COALESCE(pl."merged", false)
       )
       SELECT r."id" AS "runId", e."workItem", e."endedAt",
         COALESCE((SELECT SUM(s."cost_usd") FROM "AgentSession" s WHERE s."run_id" = r."id"), 0)::float8 AS "costUsd",
         COALESCE((SELECT array_agg(s."id") FROM "AgentSession" s WHERE s."run_id" = r."id" AND s."cost_usd" IS NULL), '{}') AS "withoutCost"
       FROM ended e JOIN "Run" r ON r."tenantId" = ${scope.tenantId} AND ${workItemOf("r")} = e."workItem"
       WHERE e."endedAt" >= ${scope.window.from} AND e."endedAt" < ${scope.window.to}
-        AND ${productOf("r", scope.productId)}
         AND NOT ${isBringCurrentWithoutSession("r")}`;
     return rows.map((row) => ({ runId: row.runId, workItem: row.workItem, endedAt: row.endedAt, costUsd: row.costUsd, sessionsWithoutCost: row.withoutCost }));
   }
