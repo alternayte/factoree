@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Results page (#136). Results, beside Runs, shows what the factory delivered over the last 7, 30 or 90 days, for all products or one: work items delegated, runs by end state, pull requests opened, merged and closed unmerged, the merge rate, delegation to pull request (median, p90, and factory, human, slot and blocker time apart), pull request open to merge, first-pass rate, repairs per run, failed runs by category, PR follow-up runs, failed-deploy share, cost per run, cost per merged pull request, the cost of work that did not merge, and human touches. Each number has weekly buckets in UTC, and each number and each week opens the runs or pull requests behind it. A rate over fewer than 5 items shows its count and no rate. A session with no cost is named, not read as zero. `GET /admin/results` returns the same numbers, and is in the OpenAPI document (docs/specs/results-page.md, DI-21.347 to DI-21.357).
+- The Runs list takes `metric`, `from`, `to` and `failureCategory`, and a new Pull requests list (`GET /admin/pull-requests`) takes `metric`, `from`, `to` and `productId`. Each list returns the count of its rows.
+
 ## [0.30.0] - 2026-12-01
 
 ### Added

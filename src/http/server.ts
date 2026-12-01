@@ -30,9 +30,11 @@ import { checkRegistryLogin } from "~/adapters/registry/registry-login-check.js"
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { registerRunRoutes } from "./admin/runs.routes.js";
 import { registerFloorRoutes } from "./admin/floor.routes.js";
+import { registerResultRoutes } from "./admin/results.routes.js";
 import { PrismaFloorReader } from "~/persistence/prisma/floor.prisma.js";
 import { registerTemporalUi } from "./admin/temporal-ui.routes.js";
 import { PrismaRunViewReader } from "~/persistence/prisma/run-view.prisma.js";
+import { PrismaResultsStore } from "~/persistence/prisma/results.prisma.js";
 import { PrismaRunEventStore } from "~/persistence/prisma/run-event.prisma.js";
 import { registerProductSessionRoutes } from "./admin/product-sessions.routes.js";
 import { registerCostLimitRoutes } from "./admin/cost-limits.routes.js";
@@ -338,8 +340,12 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       const runEvents = new PrismaRunEventStore(dependencies.prisma);
       // docs/specs/factory-floor.md.
       registerFloorRoutes(admin, { tenants: dependencies.tenants, floor: new PrismaFloorReader(dependencies.prisma) });
+      // docs/specs/results-page.md.
+      const results = new PrismaResultsStore(dependencies.prisma);
+      registerResultRoutes(admin, { tenants: dependencies.tenants, products: dependencies.products, results });
       registerRunRoutes(admin, {
         tenants: dependencies.tenants,
+        results,
         runViews: new PrismaRunViewReader(dependencies.prisma),
         events: runEvents,
         artifacts: new PrismaStoredArtifactStore(dependencies.prisma),

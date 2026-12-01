@@ -10,6 +10,9 @@ import { principalOf } from "../auth/admin-guard.js";
 import { errorSchema, schemaOf, SESSION_SECURITY, useSchemasAsDocumentation } from "../openapi.js";
 import type { RunEventStore } from "~/domain/diagnostics/run-event.js";
 import { runDiagnosisOf } from "~/domain/diagnostics/diagnosis.js";
+import { RUN_METRICS } from "~/domain/results/results.js";
+import type { PrismaResultsStore } from "~/persistence/prisma/results.prisma.js";
+import { resultListQuerySchema, runIdsFor, windowOf } from "./results.routes.js";
 import { diagnosisSchema, eventsQuerySchema, runEventPageSchema, toDiagnosisJson, toEventJson } from "./run-events.schemas.js";
 
 /** The most runs one page returns. */
@@ -17,13 +20,17 @@ export const MAX_RUNS_PER_PAGE = 100;
 
 const TAGS = ["runs"];
 
-const listQuerySchema = z.object({
-  linearWorkspaceId: z.string().min(1),
-  productId: z.string().min(1).optional(),
-  status: z.string().min(1).optional(),
-  cursor: z.string().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_RUNS_PER_PAGE).default(50),
-});
+const listQuerySchema = z
+  .object({
+    linearWorkspaceId: z.string().min(1),
+    productId: z.string().min(1).optional(),
+    status: z.string().min(1).optional(),
+    /** docs/specs/results-page.md. The failure category of a number of failed runs by category. */
+    failureCategory: z.string().min(1).optional(),
+    cursor: z.string().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(MAX_RUNS_PER_PAGE).default(50),
+  })
+  .and(resultListQuerySchema(RUN_METRICS));
 
 const detailQuerySchema = z.object({ linearWorkspaceId: z.string().min(1) });
 const stopBodySchema = z.object({ linearWorkspaceId: z.string().min(1) });
@@ -219,6 +226,8 @@ export const registerRunRoutes = (
     events: RunEventStore;
     /** docs/specs/s3-object-store.md. The stored evidence of a run. */
     artifacts: Pick<PrismaStoredArtifactStore, "runArtifacts">;
+    /** docs/specs/results-page.md. The rows behind each Results number, for a list with a metric. */
+    results: PrismaResultsStore;
   },
 ): void => {
   useSchemasAsDocumentation(app);
@@ -232,7 +241,19 @@ export const registerRunRoutes = (
         security: SESSION_SECURITY,
         querystring: schemaOf(listQuerySchema),
         response: {
-          200: schemaOf(z.object({ items: z.array(runListItemSchema), nextCursor: z.string().nullable() })),
+          200: schemaOf(
+            z.object({
+              items: z.array(
+                runListItemSchema.extend({
+                  /** docs/specs/results-page.md. The human touches of the run in the window of the touched list, or null. */
+                  humanTouches: z.number().nullable(),
+                }),
+              ),
+              nextCursor: z.string().nullable(),
+              /** docs/specs/results-page.md. The runs of a list with a metric on every page, or null without a metric. */
+              total: z.number().nullable(),
+            }),
+          ),
           400: errorSchema,
           404: errorSchema,
         },
@@ -243,13 +264,29 @@ export const registerRunRoutes = (
       if (!query.success) return reply.code(400).send({ error: query.error.flatten() });
       const tenant = await dependencies.tenants.findByWorkspace(query.data.linearWorkspaceId);
       if (!tenant) return reply.code(404).send({ error: "tenant not found" });
-      return dependencies.runViews.list({
+      // docs/specs/results-page.md. A metric names the runs behind one Results number.
+      const metric =
+        query.data.metric === undefined
+          ? null
+          : await runIdsFor(dependencies.results, {
+              tenantId: tenant.id,
+              productId: query.data.productId ?? null,
+              metric: query.data.metric,
+              window: windowOf(query.data),
+            });
+      const page = await dependencies.runViews.list({
         tenantId: tenant.id,
         limit: query.data.limit,
         ...(query.data.productId === undefined ? {} : { productId: query.data.productId }),
         ...(query.data.status === undefined ? {} : { status: query.data.status }),
+        ...(query.data.failureCategory === undefined ? {} : { failureCategory: query.data.failureCategory }),
+        ...(metric === null ? {} : { ids: metric.ids }),
         ...(query.data.cursor === undefined ? {} : { cursor: query.data.cursor }),
       });
+      return {
+        ...page,
+        items: page.items.map((item) => ({ ...item, humanTouches: metric?.touches?.get(item.id) ?? null })),
+      };
     },
   );
 

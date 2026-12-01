@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/utils";
 import { pickWorkspace } from "@/lib/workspace";
 import { WorkspacePicker } from "@/features/products/workspace-picker";
 import { BudgetWarnings } from "@/features/products/cost-limits";
+import { ResultFilterNote } from "@/features/results/result-filter";
 import {
   formatCost,
   formatDuration,
@@ -21,14 +22,40 @@ import {
   statusTone,
 } from "./run-format";
 
-export type RunsSearch = { ws?: string; product?: string; status?: string };
+const METRICS = ["delegated", "counted", "failed", "pr_follow_up", "unmerged_work", "touched"] as const;
+type Metric = (typeof METRICS)[number];
+
+/**
+ * docs/specs/results-page.md. metric, from and to name the runs behind one Results number, and
+ * category the failure category of a number of failed runs by category.
+ */
+export type RunsSearch = {
+  ws?: string;
+  product?: string;
+  status?: string;
+  metric?: Metric;
+  from?: string;
+  to?: string;
+  category?: string;
+};
 
 export function runsSearch(search: Record<string, unknown>): RunsSearch {
   const text = (value: unknown) => (typeof value === "string" && value ? value : undefined);
   const ws = text(search.ws);
   const product = text(search.product);
   const status = text(search.status);
-  return { ...(ws ? { ws } : {}), ...(product ? { product } : {}), ...(status ? { status } : {}) };
+  const metric = METRICS.find((candidate) => candidate === search.metric);
+  const from = text(search.from);
+  const to = text(search.to);
+  const category = text(search.category);
+  return {
+    ...(ws ? { ws } : {}),
+    ...(product ? { product } : {}),
+    ...(status ? { status } : {}),
+    // A metric names its rows only with both edges of its window.
+    ...(metric && from && to ? { metric, from, to } : {}),
+    ...(category ? { category } : {}),
+  };
 }
 
 /** docs/specs/run-visibility.md. Every run of a workspace, newest first. Read-only. */
@@ -43,7 +70,16 @@ export function RunsPage({ search }: { search: RunsSearch }) {
     enabled: Boolean(workspace),
   });
   const runs = useInfiniteQuery({
-    queryKey: ["runs", linearWorkspaceId, search.product ?? null, search.status ?? null],
+    queryKey: [
+      "runs",
+      linearWorkspaceId,
+      search.product ?? null,
+      search.status ?? null,
+      search.metric ?? null,
+      search.from ?? null,
+      search.to ?? null,
+      search.category ?? null,
+    ],
     enabled: Boolean(workspace),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
@@ -53,6 +89,8 @@ export function RunsPage({ search }: { search: RunsSearch }) {
             linearWorkspaceId,
             ...(search.product ? { productId: search.product } : {}),
             ...(search.status ? { status: search.status } : {}),
+            ...(search.metric && search.from && search.to ? { metric: search.metric, from: search.from, to: search.to } : {}),
+            ...(search.category ? { failureCategory: search.category } : {}),
             ...(pageParam ? { cursor: pageParam } : {}),
           },
           throwOnError: true,
@@ -73,6 +111,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
   const filter = (next: Partial<RunsSearch>) =>
     void navigate({ to: "/runs", search: runsSearch({ ...search, ws: linearWorkspaceId, ...next }) });
   const items = runs.data?.pages.flatMap((page) => page.items) ?? [];
+  const touched = search.metric === "touched";
 
   return (
     <>
@@ -110,6 +149,20 @@ export function RunsPage({ search }: { search: RunsSearch }) {
           ))}
         </Select>
       </div>
+      {search.metric && search.from && search.to ? (
+        <ResultFilterNote
+          metric={search.metric}
+          from={search.from}
+          to={search.to}
+          total={runs.data?.pages[0]?.total}
+          extra={[search.status, search.category].filter(Boolean).join(" · ") || undefined}
+          clear={
+            <Link to="/runs" search={runsSearch({ ws: linearWorkspaceId, product: search.product })} className="link">
+              Show every run
+            </Link>
+          }
+        />
+      ) : null}
       {runs.isPending ? <SkeletonTable columns={7} label="Loading the runs" /> : null}
       {runs.isError ? <ErrorAlert error={runs.error} title="The runs did not load" /> : null}
       {runs.isSuccess && items.length === 0 ? (
@@ -134,6 +187,11 @@ export function RunsPage({ search }: { search: RunsSearch }) {
                 <th scope="col" className="text-right">
                   Repairs
                 </th>
+                {touched ? (
+                  <th scope="col" className="text-right">
+                    Human touches
+                  </th>
+                ) : null}
                 <th scope="col">Started</th>
                 <th scope="col">Targets</th>
               </tr>
@@ -182,6 +240,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
                     {run.repairCount}
                     {run.repairLimit === null ? "" : ` of ${run.repairLimit}`}
                   </td>
+                  {touched ? <td className="t-value text-right">{run.humanTouches ?? 0}</td> : null}
                   <td className="whitespace-nowrap text-mute">{formatDate(run.createdAt)}</td>
                   <td className="min-w-[170px]">
                     {/* docs/specs/change-sets.md. Each target with its base, its pull request and its status. */}

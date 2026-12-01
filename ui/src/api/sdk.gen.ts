@@ -90,6 +90,9 @@ import type {
   GetProductGitHubAccessErrors,
   GetProductGitHubAccessResponses,
   GetProductResponses,
+  GetResultsData,
+  GetResultsErrors,
+  GetResultsResponses,
   GetRetroData,
   GetRetroErrors,
   GetRetroResponses,
@@ -135,6 +138,9 @@ import type {
   ListProductSecretsResponses,
   ListProductsErrors,
   ListProductsResponses,
+  ListPullRequestsData,
+  ListPullRequestsErrors,
+  ListPullRequestsResponses,
   ListRepositorySetupEventsData,
   ListRepositorySetupEventsErrors,
   ListRepositorySetupEventsResponses,
@@ -827,6 +833,52 @@ export const getFloorReplay = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/floor/replay",
+    ...options,
+  });
+
+/**
+ * The numbers of the Results page, each with its count, its weekly buckets and its list filter
+ */
+export const getResults = <ThrowOnError extends boolean = false>(
+  options: Options<GetResultsData, ThrowOnError>,
+): RequestResult<GetResultsResponses, GetResultsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetResultsResponses, GetResultsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/results",
+    ...options,
+  });
+
+/**
+ * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ */
+export const listPullRequests = <ThrowOnError extends boolean = false>(
+  options: Options<ListPullRequestsData, ThrowOnError>,
+): RequestResult<ListPullRequestsResponses, ListPullRequestsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListPullRequestsResponses, ListPullRequestsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/pull-requests",
     ...options,
   });
 

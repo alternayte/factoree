@@ -2184,6 +2184,866 @@ export type GetFloorReplayResponses = {
 
 export type GetFloorReplayResponse = GetFloorReplayResponses[keyof GetFloorReplayResponses];
 
+export type GetResultsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+    days?: number;
+  };
+  url: "/admin/results";
+};
+
+export type GetResultsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetResultsError = GetResultsErrors[keyof GetResultsErrors];
+
+export type GetResultsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    from: string;
+    to: string;
+    days: number;
+    productId: string | null;
+    weeks: Array<{
+      from: string;
+      to: string;
+    }>;
+    minRateItems: number;
+    throughput: {
+      workItemsDelegated: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      runsEnded: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      runsByEndState: Array<{
+        key: string;
+        number: {
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+          weeks: Array<{
+            from: string;
+            to: string;
+            value: number | null;
+            count: number;
+            list: {
+              list: "runs" | "pullRequests";
+              metric: string;
+              productId: string | null;
+              from: string;
+              to: string;
+              status?: string;
+              failureCategory?: string;
+            };
+          }>;
+        };
+      }>;
+      pullRequestsOpened: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      pullRequestsMerged: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      pullRequestsClosedUnmerged: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      mergeRate: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+    };
+    time: {
+      delegationToPullRequestMedianMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      delegationToPullRequestP90Ms: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      factoryMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      humanMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      slotMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      blockerMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      openToMergeMedianMs: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+    };
+    quality: {
+      firstPassRate: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      repairsPerRun: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      failedRuns: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      failedRunsByCategory: Array<{
+        key: string;
+        number: {
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+          weeks: Array<{
+            from: string;
+            to: string;
+            value: number | null;
+            count: number;
+            list: {
+              list: "runs" | "pullRequests";
+              metric: string;
+              productId: string | null;
+              from: string;
+              to: string;
+              status?: string;
+              failureCategory?: string;
+            };
+          }>;
+        };
+      }>;
+      prFollowUpRuns: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      prFollowUpRunsPerPullRequest: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      failedDeployShare: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+    };
+    cost: {
+      costPerRunUsd: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      costPerMergedPullRequestUsd: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      spentOnUnmergedWorkUsd: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      sessionsWithoutCost: number;
+    };
+    humanTouches: {
+      touches: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      touchesPerRun: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+    };
+  };
+};
+
+export type GetResultsResponse = GetResultsResponses[keyof GetResultsResponses];
+
+export type ListPullRequestsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+    cursor?: string;
+    limit?: number;
+    metric?: "opened" | "merged" | "closed_unmerged" | "closed";
+    from?: string;
+    to?: string;
+  };
+  url: "/admin/pull-requests";
+};
+
+export type ListPullRequestsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListPullRequestsError = ListPullRequestsErrors[keyof ListPullRequestsErrors];
+
+export type ListPullRequestsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    items: Array<{
+      id: string;
+      number: number;
+      url: string;
+      repositoryFullName: string;
+      productId: string;
+      productName: string;
+      state: string;
+      createdAt: string;
+      closedAt: string | null;
+      originRunId: string;
+      workItemTitle: string | null;
+      workItemUrl: string | null;
+      failedDeploy: boolean;
+      delegation: {
+        totalMs: number;
+        factoryMs: number;
+        humanMs: number;
+        slotMs: number;
+        blockerMs: number;
+      } | null;
+      openToMergeMs: number | null;
+      costUsd: number | null;
+    }>;
+    nextCursor: string | null;
+    total: number;
+  };
+};
+
+export type ListPullRequestsResponse = ListPullRequestsResponses[keyof ListPullRequestsResponses];
+
 export type ListRunsData = {
   body?: never;
   path?: never;
@@ -2191,8 +3051,12 @@ export type ListRunsData = {
     linearWorkspaceId: string;
     productId?: string;
     status?: string;
+    failureCategory?: string;
     cursor?: string;
     limit?: number;
+    metric?: "delegated" | "counted" | "failed" | "pr_follow_up" | "unmerged_work" | "touched";
+    from?: string;
+    to?: string;
   };
   url: "/admin/runs";
 };
@@ -2252,8 +3116,10 @@ export type ListRunsResponses = {
         state: string;
         pullRequestUrls: Array<string>;
       }> | null;
+      humanTouches: number | null;
     }>;
     nextCursor: string | null;
+    total: number | null;
   };
 };
 

@@ -172,6 +172,10 @@ export interface RunListQuery {
   tenantId: string;
   productId?: string;
   status?: string;
+  /** docs/specs/results-page.md. Only runs with this failure category. */
+  failureCategory?: string;
+  /** docs/specs/results-page.md. Only these runs: the rows of one Results number. */
+  ids?: readonly string[];
   /** The cursor the previous page returned, or absent for the first page. */
   cursor?: string;
   limit: number;
@@ -181,6 +185,11 @@ export interface RunListPage {
   items: RunListItem[];
   /** The cursor of the next page, or null on the last page. */
   nextCursor: string | null;
+  /**
+   * docs/specs/results-page.md. The number of runs that match on every page, when the query names
+   * its runs by id. Null otherwise.
+   */
+  total: number | null;
 }
 
 export interface RunViewReader {
