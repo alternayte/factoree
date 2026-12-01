@@ -127,6 +127,24 @@ describe("coverage of added lines", () => {
     );
   });
 
+  it("never maps a changed file to another file of the same name (DI-21.344)", () => {
+    const report = parseCoverageReport("SF:/work/primary/src/b/index.ts\nDA:1,1\nend_of_record\nSF:/work/primary/handler.go\nDA:1,1\nend_of_record\n")!;
+
+    const summary = summarizeCoverage(report, new Map([["src/a/index.ts", [1]], ["pkg/__init__.py", [1]]]));
+
+    expect(summary).toEqual({ kind: "measured", covered: 0, executable: 0, missingFiles: ["pkg/__init__.py", "src/a/index.ts"] });
+  });
+
+  it("takes for each changed file the report file with the longest suffix, and leaves out a tie of two report files", () => {
+    const report = parseCoverageReport(
+      "SF:/w/src/a/index.ts\nDA:1,1\nend_of_record\nSF:/w/src/b/index.ts\nDA:1,0\nend_of_record\nSF:/x/lib/util.ts\nDA:1,1\nend_of_record\nSF:/y/lib/util.ts\nDA:1,1\nend_of_record\n",
+    )!;
+
+    const summary = summarizeCoverage(report, new Map([["src/a/index.ts", [1]], ["src/b/index.ts", [1]], ["lib/util.ts", [1]]]));
+
+    expect(summary).toEqual({ kind: "measured", covered: 1, executable: 2, missingFiles: ["lib/util.ts"] });
+  });
+
   it("maps a report file to the repository path with the longest suffix", () => {
     const report = parseCoverageReport("SF:./a/service.ts\nDA:1,1\nend_of_record\n")!;
 

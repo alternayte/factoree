@@ -278,8 +278,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           if (!(error instanceof SandboxFaultError)) throw error;
           return await didNotRun(`the base sprite stopped on a sandbox fault: ${dependencies.redactor.redactText(error.message)}`);
         }
-        const failedTests = outcome.outcomes.some((result) => result.result === "FAIL" && result.method === "test");
-        const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
+        const failedTests = outcome.outcomes.some((result) => result.result === "FAIL" && result.method === "test");        const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
         let buildFailed: boolean | null = null;
         let buildEvidence: Record<string, unknown> | null = null;
         if (failedTests && build !== undefined) {
@@ -296,11 +295,20 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           buildFailed = check === undefined ? null : !check.passed;
           buildEvidence = check === undefined ? null : { command: check.command, exitCode: check.exitCode, log: check.log };
         }
+        // DI-21.345. A test check whose frozen test file is not in the base sprite proves nothing there.
+        const absentTests = new Set<string>();
+        for (const assertion of assertions) {
+          if (assertion.method !== "test" || assertion.testPath === undefined) continue;
+          const present = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath}`] });
+          if (present.exitCode !== 0) absentTests.add(assertion.id);
+        }
         const results = outcome.outcomes.map((result) => {
-          const kind = baseOutcomeOf(result.result, result.method, result.method === "test" ? buildFailed : null);
+          const absent = absentTests.has(result.assertionId);
+          const kind = baseOutcomeOf(result.result, result.method, result.method === "test" ? buildFailed : null, !absent);
           const buildNotChecked = kind === "fails_on_base" && result.method === "test" && build === undefined;
-          const reason =
-            kind === "did_not_build_on_base"
+          const reason = absent
+            ? `The test path ${assertions.find((assertion) => assertion.id === result.assertionId)?.testPath ?? ""} is not in the base sprite, so the check cannot show on base that it depends on the change.`
+            : kind === "did_not_build_on_base"
               ? `${result.reason} The verify command "${BUILD_COMMAND_NAME}" also failed on base, so the test did not build there.`
               : kind === "base_did_not_run"
                 ? `The check gave no result on base: ${result.reason}`
@@ -631,7 +639,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
 
     /**
      * docs/specs/proof-without-a-page.md. Runs `verify.coverage` once in the validator's check sprite
-     * of the last passed attempt, after review, and reads the share of added lines the tests ran.
+     * of the last passed attempt, after publication captured the verified patch
+     * there (DI-21.343), and reads the share of added lines the tests ran.
      * The number gates nothing: a command that fails or writes no report reads "coverage did not run".
      */
     async measureCoverage(input: {
@@ -644,6 +653,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
       primaryPath: string;
       repositoryUrl: string;
       coverage: CoverageConfig;
+      /** The attempt that passed, whose check sprite runs the command. */
+      attempt: number;
       timeoutMs: number;
     }): Promise<{ summary: CoverageSummary; line: string }> {
       await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
@@ -667,7 +678,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
         tenantId: input.tenantId,
         runId: input.runId,
         stage: "coverage",
-        attempt: 1,
+        attempt: input.attempt,
         sandboxId: input.spriteId,
         startedAt: new Date(check?.startedAt ?? Date.now()),
         endedAt: new Date(check?.endedAt ?? Date.now()),

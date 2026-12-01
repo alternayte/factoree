@@ -942,7 +942,8 @@ export const observedOf = (metadata: ReadonlyArray<Record<string, unknown>>): st
   }
   for (const item of metadata) {
     if (typeof item["matchedLine"] === "string") return `"${item["matchedLine"]}"`;
-    if (typeof item["probe"] === "string") return "no matching line";
+    // A check that expected an output and found no line holding it says so, never only its exit code.
+    if (typeof item["probe"] === "string" || typeof item["expectOutputContains"] === "string") return "no matching line";
   }
   for (const item of metadata) {
     if (typeof item["exitCode"] === "number" && typeof item["command"] === "string") return `exit ${String(item["exitCode"])}`;

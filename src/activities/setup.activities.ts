@@ -454,14 +454,20 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         };
       };
       /** docs/specs/proof-without-a-page.md. Runs one probe as a check sprite runs it, as `agent`, with its proof input. */
-      const proveProbe = async (path: string, probe: { name: string; run: string }, probeInput: string): Promise<SetupPartResult> => {
+      const proveProbe = async (
+        path: string,
+        probe: { name: string; run: string },
+        probeInput: string,
+        /** The product test secrets a check gives the probe, so the proof runs it the same way. */
+        environment: Record<string, string>,
+      ): Promise<SetupPartResult> => {
         const withInput = `with the input \`${dependencies.redactor.redactText(probeInput)}\``;
         try {
           const result = await dependencies.sandbox.exec(ref, {
             file: "sh",
             args: ["-c", probe.run],
             cwd: path,
-            env: { LANG: "C.UTF-8", FACTOREE_PROBE_INPUT: probeInput },
+            env: { LANG: "C.UTF-8", ...environment, FACTOREE_PROBE_INPUT: probeInput },
             isolated: true,
             timeoutMs: PROBE_PROOF_TIMEOUT_MS,
           });
@@ -661,7 +667,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               record({ kind: "probe", name: probe.name, passed: false, reason: "the setup agent named no proof input for it" });
               continue;
             }
-            record(await proveProbe(primary.path, probe, probeInput));
+            record(await proveProbe(primary.path, probe, probeInput, environment));
           }
           if (preview !== null && preview.enabled) {
             try {

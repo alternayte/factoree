@@ -323,32 +323,52 @@ const commonSuffix = (a: readonly string[], b: readonly string[]): number => {
   return count;
 };
 
-/** Maps each report path to a repository path of `added` by the longest suffix match on path segments (at least the file name); no match or a tie leaves the report file out. covered = added lines the report marks run; executable = added lines the report marks executable. missingFiles = changed source files with added lines that no report file maps to, sorted. */
+/**
+ * Maps each changed file of `added` to the one report file whose path is a suffix of its path, or
+ * whose path it is a suffix of, with the most equal trailing segments. A match on the file name
+ * alone counts only when one whole path is that name: `src/a/index.ts` never takes the data of
+ * `src/b/index.ts`. No match, or two report files with the same longest match, leaves the changed
+ * file out (DI-21.344). covered = added lines the report marks run; executable = added lines the
+ * report marks executable. missingFiles = changed source files with added lines that no report
+ * file maps to, sorted.
+ */
 export const summarizeCoverage = (
   report: CoverageReport,
   added: ReadonlyMap<string, readonly number[]>,
 ): Extract<CoverageSummary, { kind: "measured" }> => {
-  const repositoryPaths = [...added.keys()].map((path) => ({ path, segments: segmentsOf(path) }));
+  const reportFiles = report.files.map((file) => ({ file, segments: segmentsOf(file.path) }));
   const mapped = new Map<string, { executable: Set<number>; covered: Set<number> }>();
-  for (const file of report.files) {
-    const segments = segmentsOf(file.path);
+  const chosen: Array<{ path: string; reportPath: string; length: number; files: CoverageFile[] }> = [];
+  for (const path of added.keys()) {
+    const segments = segmentsOf(path);
     let best = 0;
-    let match: string | null = null;
-    for (const candidate of repositoryPaths) {
+    let matches: CoverageFile[] = [];
+    for (const candidate of reportFiles) {
       const length = commonSuffix(segments, candidate.segments);
-      if (length === 0) continue;
+      // One whole path must be a suffix of the other.
+      if (length === 0 || length < Math.min(segments.length, candidate.segments.length)) continue;
       if (length > best) {
         best = length;
-        match = candidate.path;
+        matches = [candidate.file];
       } else if (length === best) {
-        match = null;
+        matches.push(candidate.file);
       }
     }
-    if (match === null) continue;
-    const entry = mapped.get(match) ?? { executable: new Set<number>(), covered: new Set<number>() };
-    for (const line of file.executable) entry.executable.add(line);
-    for (const line of file.covered) entry.covered.add(line);
-    mapped.set(match, entry);
+    // The same report path twice is one file; two different paths are a tie.
+    const distinct = new Set(matches.map((file) => normalisePath(file.path)));
+    if (matches.length === 0 || distinct.size > 1) continue;
+    chosen.push({ path, reportPath: [...distinct][0]!, length: best, files: matches });
+  }
+  // A report file that two changed files match equally is a tie too: it maps to neither.
+  for (const choice of chosen) {
+    const rivals = chosen.filter((other) => other.reportPath === choice.reportPath && other.length === choice.length);
+    if (rivals.length > 1) continue;
+    const entry = { executable: new Set<number>(), covered: new Set<number>() };
+    for (const file of choice.files) {
+      for (const line of file.executable) entry.executable.add(line);
+      for (const line of file.covered) entry.covered.add(line);
+    }
+    mapped.set(choice.path, entry);
   }
   let covered = 0;
   let executable = 0;

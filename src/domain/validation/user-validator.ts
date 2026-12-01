@@ -255,6 +255,30 @@ const runCommandCheck = (
     check,
   );
 
+/**
+ * docs/specs/sandbox-memory-and-size.md. A setup command the kernel killed out of memory, or that hit
+ * a full disk, proves nothing about the change: the pass stops on the sandbox fault, in a check
+ * sprite and in a base sprite alike (DI-21.346).
+ */
+const throwOnSetupFault = async (
+  dependencies: UserValidatorDependencies,
+  input: UserValidationInput,
+  ran: CommandCheckResult,
+  assertionId: string,
+): Promise<string | null> => {
+  const failed = ran.failedSetup;
+  if (failed === null) return null;
+  const output = `--- stdout ---\n${dependencies.redactor.redactText(failed.result.stdout)}\n--- stderr ---\n${dependencies.redactor.redactText(failed.result.stderr)}\n`;
+  return await throwOnSandboxFault(dependencies.sandbox, input.ref, {
+    exitCode: failed.result.exitCode,
+    stoppedByFactoree: failed.result.timedOut,
+    output,
+    step: "validate",
+    checkName: `a setup command of ${assertionId}`,
+    command: dependencies.redactor.redactText(failed.command),
+  });
+};
+
 /** A reason with a capital first letter. */
 const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
@@ -318,11 +342,12 @@ const executeCommandAssertion = async (
       : "";
   const before = ran.steps === "" ? "" : `${ran.steps}, then `;
   if (ran.stoppedBy !== null) {
+    const setupNote = await throwOnSetupFault(dependencies, input, ran, assertion.id);
     return {
       assertionId: assertion.id,
       method: assertion.method,
       result: ran.result,
-      reason: sentence(`${before}${ran.stoppedBy}.${swapped}`),
+      reason: sentence(`${before}${ran.stoppedBy}.${swapped}${setupNote === null ? "" : ` ${setupNote}`}`),
       artifacts: [artifact],
     };
   }
@@ -396,11 +421,12 @@ const executeProbeAssertion = async (
   const before = ran.steps === "" ? "" : `${ran.steps}, then `;
   const named = `the probe ${probe.name} with input "${redactedInput}"`;
   if (ran.stoppedBy !== null) {
+    const setupNote = await throwOnSetupFault(dependencies, input, ran, assertion.id);
     return {
       assertionId: assertion.id,
       method: assertion.method,
       result: ran.result,
-      reason: sentence(`${before}${ran.stoppedBy}, so ${named} did not run.`),
+      reason: sentence(`${before}${ran.stoppedBy}, so ${named} did not run.${setupNote === null ? "" : ` ${setupNote}`}`),
       artifacts: [artifact],
     };
   }

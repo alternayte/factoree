@@ -17,6 +17,7 @@ import { publishChangeSet, publishSetFollowUp, type PublishedTarget, type SetPub
 import { publishProofPack, type PullRequestFollowUpFacts } from "./proof-pack.js";
 import type { Refined } from "./refinement.js";
 import { reportL1 } from "./reports.js";
+import { measurePublishedCoverage } from "./base-run.js";
 import type { ValidationContract } from "./validation-contract.js";
 
 /**
@@ -376,6 +377,11 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   }
   if (run.stopped) await run.cancel();
 
+  // docs/specs/proof-without-a-page.md, DI-21.343. Coverage runs once the verified patch is published,
+  // so a report it writes in the check sprite never reaches the published tree.
+  const coverage = set === null ? await measurePublishedCoverage(run, { checked, workspace, attempt: verified.reviewAttempt }) : undefined;
+  if (run.stopped) await run.cancel();
+
   const proofPackSha256 = await publishProofPack(run, {
     published,
     set,
@@ -385,7 +391,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     baseSha: publishInput.baseSha,
     baseBranch: publishInput.baseBranch,
     refined,
-    verified,
+    verified: coverage === undefined ? verified : { ...verified, coverage },
     forYourEye: plan.forYourEye,
     visualEvidenceGap: plan.visualEvidenceGap,
     work: workspace.work,

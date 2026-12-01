@@ -22,6 +22,14 @@ describe("the base outcome of a check (docs/specs/proof-without-a-page.md)", () 
     expect(baseOutcomeOf("BLOCKED", "http", null)).toBe("base_did_not_run");
     expect(baseOutcomeOf("UNSTABLE", "browser", null)).toBe("base_did_not_run");
   });
+
+  it("gives base did not run for a test whose frozen test file is not in the base sprite (DI-21.345)", () => {
+    // It fails on base only because the file is absent, so it must not read Proven.
+    expect(baseOutcomeOf("FAIL", "test", null, false)).toBe("base_did_not_run");
+    expect(baseOutcomeOf("FAIL", "test", true, false)).toBe("base_did_not_run");
+    expect(proofLabelOf("fails", baseOutcomeOf("FAIL", "test", null, false), "PASS")).toBe("Base did not run");
+    expect(baseOutcomeOf("FAIL", "test", null, true)).toBe("fails_on_base");
+  });
 });
 
 describe("the label of a check (docs/specs/proof-without-a-page.md)", () => {

@@ -571,7 +571,6 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       return {
         ...(proof.notProven ? { notProven: true } : {}),
         ...(proof.baseRunNote === undefined ? {} : { baseRunNote: proof.baseRunNote }),
-        ...(proof.coverage === undefined ? {} : { coverage: proof.coverage }),
         checked,
         changedFiles: passed.changedFiles,
         verificationSummary: verification.summary,

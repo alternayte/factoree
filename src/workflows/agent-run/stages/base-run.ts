@@ -31,8 +31,6 @@ export type BaseProof =
       notProven: boolean;
       /** Why the run has no base run, for the proof pack. */
       baseRunNote?: string;
-      /** The coverage line of the added lines. */
-      coverage?: string;
     };
 
 export interface BaseProofInput {
@@ -142,8 +140,16 @@ const notProvenOf = (input: BaseProofInput, results: ReadonlyMap<string, BaseChe
     .filter((change) => change.result === "PASS" && isNotProven(input.onBase[change.assertionId], results.get(change.assertionId)?.outcome))
     .map((change) => change.assertionId);
 
-/** The coverage of the added lines, in the validator's check sprite. A fault reads "coverage did not run". */
-const measureCoverage = async (run: Run, input: BaseProofInput): Promise<string | undefined> => {
+/**
+ * docs/specs/proof-without-a-page.md, DI-21.343. The coverage of the added lines, in the validator's
+ * check sprite of the last passed attempt. It runs after publication captured the verified patch
+ * from that sprite, so a report the command writes never reaches the published tree. A fault reads
+ * "coverage did not run".
+ */
+export const measurePublishedCoverage = async (
+  run: Run,
+  input: { checked: PrepareCheckSandboxActivityOutput; workspace: Workspace; attempt: number },
+): Promise<string | undefined> => {
   const coverage = input.checked.runtime.coverage ?? null;
   if (coverage === null || input.workspace.bases.length > 1) return undefined;
   if (!patched(PATCH.coverage)) return undefined;
@@ -157,6 +163,7 @@ const measureCoverage = async (run: Run, input: BaseProofInput): Promise<string 
       ...spriteOf(input.checked),
       repositoryUrl: input.workspace.prepareInput.primary.url,
       coverage,
+      attempt: input.attempt,
       timeoutMs: budget,
     });
     return measured.line;
@@ -169,16 +176,15 @@ const measureCoverage = async (run: Run, input: BaseProofInput): Promise<string 
 /**
  * docs/specs/proof-without-a-page.md. The proof steps after the last attempt passed verification,
  * user validation and review: the reviewer's check sprite goes, the base run runs the stored plan
- * in a base sprite, each Not proven check gets one more validator round per run, and the coverage
- * command runs in the validator's check sprite. A change set has no base run, and the product
+ * in a base sprite, each Not proven check gets one more validator round per run, and publication later runs the coverage
+ * command in the validator's check sprite. A change set has no base run, and the product
  * setting `baseRun` turns it off. A rewritten check that fails on the change starts a repair.
  */
 export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<BaseProof> => {
   if (!patched(PATCH.baseRun)) return { kind: "done", notProven: false, roundUsed: false };
   if (input.workspace.bases.length > 1) return { kind: "done", notProven: false, roundUsed: false, baseRunNote: BASE_RUN_NOT_AVAILABLE_FOR_SET };
   if (run.input.product.baseRun === false) {
-    const coverage = await measureCoverage(run, input);
-    return { kind: "done", notProven: false, roundUsed: false, baseRunNote: BASE_RUN_OFF, ...(coverage === undefined ? {} : { coverage }) };
+    return { kind: "done", notProven: false, roundUsed: false, baseRunNote: BASE_RUN_OFF };
   }
 
   // The held slot covers three sandboxes, and the validator's check sprite must live until publication.
@@ -254,8 +260,7 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
       }
     }
   }
-  const coverage = await measureCoverage(run, input);
-  return { kind: "done", notProven: notProven.length > 0, roundUsed, ...(coverage === undefined ? {} : { coverage }) };
+  return { kind: "done", notProven: notProven.length > 0, roundUsed };
 };
 
 /** The Linear line after a base run: how many checks it proved, and which ones it did not. */

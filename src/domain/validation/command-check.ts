@@ -50,6 +50,11 @@ export interface CommandCheckResult {
   waitedMs: number;
   /** The setup step that stopped the check, with its reason. */
   stoppedBy: string | null;
+  /**
+   * The setup command that did not exit 0, with its run, so the caller can tell a sandbox fault
+   * (out of memory, a full disk) from a failure of the change. Null otherwise.
+   */
+  failedSetup: { command: string; result: CommandResult } | null;
 }
 
 /** The output a check matches: stdout and stderr together. */
@@ -84,7 +89,7 @@ export const executeCommandCheck = async (dependencies: CommandCheckDependencies
   const sleep = dependencies.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = dependencies.now ?? Date.now;
   const done: string[] = [];
-  const stopped = (result: "FAIL" | "BLOCKED", stoppedBy: string): CommandCheckResult => ({
+  const stopped = (result: "FAIL" | "BLOCKED", stoppedBy: string, failedSetup: CommandCheckResult["failedSetup"] = null): CommandCheckResult => ({
     result,
     steps: done.join(", then "),
     last: null,
@@ -95,6 +100,7 @@ export const executeCommandCheck = async (dependencies: CommandCheckDependencies
     polls: 0,
     waitedMs: 0,
     stoppedBy,
+    failedSetup,
   });
   for (const [index, step] of check.setup.entries()) {
     const number = String(index + 1);
@@ -102,7 +108,7 @@ export const executeCommandCheck = async (dependencies: CommandCheckDependencies
       const ran = await dependencies.exec(step.command, check.environment);
       const label = `the setup command ${number}, "${redactor.redactText(step.command)}",`;
       if (ran.exitCode !== 0) {
-        return stopped("FAIL", `${label} exited with code ${String(ran.exitCode)}, so the check did not run`);
+        return stopped("FAIL", `${label} exited with code ${String(ran.exitCode)}, so the check did not run`, { command: step.command, result: ran });
       }
       done.push(`setup command ${number} exited 0`);
       continue;
@@ -142,6 +148,7 @@ export const executeCommandCheck = async (dependencies: CommandCheckDependencies
     polls,
     waitedMs: now() - started,
     stoppedBy: null,
+    failedSetup: null,
   };
 };
 

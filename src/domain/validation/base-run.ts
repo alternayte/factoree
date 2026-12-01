@@ -33,9 +33,17 @@ export const BUILD_COMMAND_NAME = "build";
  * sprite. A PASS passes on base. A FAIL fails on base, except a `test` entry when the repository's
  * `build` command also failed there: then it did not build. A BLOCKED or an UNSTABLE result gives
  * no fact about the base, so the base did not run for that check (DI-21.333). `buildFailed` is
- * null when the repository has no `build` command, or the entry is no `test` entry.
+ * null when the repository has no `build` command, or the entry is no `test` entry. A `test` check
+ * whose frozen test file is not in the base sprite fails there only because the file is absent, so
+ * the base did not run for it either (DI-21.345).
  */
-export const baseOutcomeOf = (result: AssertionResult, method: ValidationMethod, buildFailed: boolean | null): BaseOutcome => {
+export const baseOutcomeOf = (
+  result: AssertionResult,
+  method: ValidationMethod,
+  buildFailed: boolean | null,
+  testFileInBase = true,
+): BaseOutcome => {
+  if (method === "test" && !testFileInBase) return "base_did_not_run";
   if (result === "PASS") return "passes_on_base";
   if (result === "FAIL") return method === "test" && buildFailed === true ? "did_not_build_on_base" : "fails_on_base";
   return "base_did_not_run";
