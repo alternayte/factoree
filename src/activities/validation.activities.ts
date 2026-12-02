@@ -1,4 +1,5 @@
 import { flippedAssertions, flipReason, planEntrySha256Of, type FlippedAssertion } from "~/domain/validation/flip.js";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { ValidationResultStore } from "~/domain/validation/validation-result-store.js";
 import type { AccountConfig, ProbeConfig, ServicesConfig } from "~/domain/runs/project-runtime-config.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
@@ -134,6 +135,8 @@ export interface UserValidationActivityDependencies {
   fetchImpl: HttpValidationFetch;
   probe: ReadinessProbe;
   evidencePersistence: EvidencePersistence;
+  /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+  registryMappings?: RegistryMappingReader | undefined;
 }
 
 export interface ValidationActivityDependencies {
@@ -583,7 +586,9 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         uv.secrets,
         input.tenantId,
         input.productId,
+        uv.registryMappings,
       );
+      const registryMappings = (await uv.registryMappings?.list(input.tenantId, input.productId)) ?? [];
       const validationDirectory = `${input.workspacePath}/validation`;
 
       // Step 4. The scratch directory the validator session works from. It is never the
@@ -703,6 +708,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
         verifyCommands,
         probes,
+        registryMappings,
       });
 
       // Step 6. The fresh validator session. It never receives the Implementer transcript, the
@@ -960,6 +966,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
             verifyCommands,
             probes,
+            registryMappings,
           });
           const promptVersion = `${freshInput.promptVersion}+${round.message.promptVersion}`;
           const fresh = await steps.step(`${round.name}-fresh`, { key: round.key, continues: null }, (control) =>
@@ -1259,6 +1266,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         probe: uv.probe,
         redactor: uv.redactor,
         logger: dependencies.logger,
+        registryMappings,
       };
       // docs/specs/sandbox-memory-and-size.md. A check the kernel killed out of memory, or that hit a
       // full disk, ends the run with no repair and starts a setup run of the repository.

@@ -62,6 +62,7 @@ import { SignalSourcesSection } from "./signal-sources-section";
 import { cn } from "@/lib/utils";
 import { SecretsSection, type KeyRequest } from "./secrets-section";
 import { HostCredentialsSection } from "./host-credentials-section";
+import { RegistryMappingsSection } from "./registry-mappings-section";
 import { AgentsSection } from "./model-picker";
 import { CopyProduct } from "./copy-product";
 import { CostLimitsSection, ProductBudgetBanner } from "./cost-limits";
@@ -607,6 +608,7 @@ function ProductEditor({
             canEdit={canEdit}
             prefill={credentialPrefill}
           />
+          <RegistryMappingsSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
           <ContextSourcesSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
           <SignalSourcesSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
         </div>

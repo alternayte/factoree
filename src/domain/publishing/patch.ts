@@ -1,6 +1,10 @@
+export { TRUSTED_GIT, trustedGit } from "./trusted-git.js";
 import { SKILL_PROPOSALS_DIRECTORY } from "~/domain/runs/skill-registry.js";
 import { createHash } from "node:crypto";
-import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import { TRUSTED_ENVIRONMENT, TRUSTED_GIT, TRUSTED_GIT_OPTIONS, trustedGit } from "./trusted-git.js";
+import { withPrivateSources } from "./registry-rewrite.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { grepPatternsOf, heldIn, scanPatch, type KnownSecret, type SecretHit } from "~/domain/security/secret-scan.js";
 
@@ -23,38 +27,6 @@ export const PATCH_GIT_OPTIONS = [
   "-c", "diff.external=",
   "-c", "diff.orderFile=/dev/null",
 ];
-
-/**
- * docs/specs/check-isolation.md. Factoree runs its own git by absolute path, with no user
- * configuration, so a shim on the agent PATH or a config the agent wrote cannot run during a
- * capture or an apply. The repository config can still name a filter or a monitor, so the
- * options below switch those off for every command.
- */
-export const TRUSTED_GIT = "/usr/bin/git";
-
-const TRUSTED_ENVIRONMENT: Record<string, string> = {
-  PATH: "/usr/bin:/bin",
-  HOME: "/tmp",
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_TERMINAL_PROMPT: "0",
-  // docs/specs/secret-in-patch.md. The implementer controls `.git`, so a `refs/replace` object it
-  // wrote must not change what a capture or a base check reads.
-  GIT_NO_REPLACE_OBJECTS: "1",
-};
-
-const TRUSTED_GIT_OPTIONS = [
-  "-c", "core.fsmonitor=false",
-  "-c", "core.hooksPath=/dev/null",
-  "-c", "core.sshCommand=false",
-];
-
-/**
- * docs/specs/change-sets.md, DI-21.149. One git command under the trusted binary, options and
- * environment, outside the environment of the sandbox. A caller reads the exit code itself.
- */
-export const trustedGit = (sandbox: Sandbox, ref: SandboxRef, args: string[]): Promise<CommandResult> =>
-  sandbox.exec(ref, { file: TRUSTED_GIT, args: [...TRUSTED_GIT_OPTIONS, ...args], env: TRUSTED_ENVIRONMENT, isolated: true });
 
 /** SDD section 44. The diff of the staged tree against the base SHA, in an applicable form. */
 export const PATCH_DIFF_ARGS = [
@@ -160,6 +132,12 @@ export const changedFilesOfPatch = (patch: string): string[] => {
 export interface PatchDependencies {
   sandbox: Sandbox;
   redactor: Redactor;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. A capture maps each
+   * target prefix back to its source first and applies the forward rewrite again after it, so the
+   * patch names only the private sources. Absent or empty captures the worktree as it is.
+   */
+  registryMappings?: readonly RegistryMapping[] | undefined;
 }
 
 export interface PatchInput {
@@ -194,7 +172,10 @@ const git = async (
  * The patch is never redacted. DI-9.5. A redacted patch does not apply and its
  * hash does not match, so redaction here would break the SDD section 46 assertion.
  */
-export const capturePatch = async (
+export const capturePatch = (dependencies: PatchDependencies, input: PatchInput): Promise<VerifiedPatch> =>
+  withPrivateSources(dependencies.sandbox, input.ref, input.primaryPath, dependencies.registryMappings, () => captureWorktree(dependencies, input));
+
+const captureWorktree = async (
   dependencies: PatchDependencies,
   input: PatchInput,
 ): Promise<VerifiedPatch> => {

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Registry mappings (#126). A product lists private package sources that the sandbox cannot reach, each pointed to a target that it can reach: a URL prefix to a URL prefix, or a Go module path to a GOPROXY URL. Every sandbox applies them after its checkout and before its bootstrap, and each patch capture maps them back, so the repository and the pull request keep the private sources. A mapping whose target the repository already holds fails the setup and names the file. The setup report lists each mapping and the count of files it rewrote, and a mapping change makes the next setup run again (docs/specs/registry-mapping.md, DI-21.381 to DI-21.384).
+
 ## [0.32.0] - 2026-12-02
 
 ### Added

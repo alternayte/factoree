@@ -799,6 +799,7 @@ model Product {
   appChangeIssueRows           SetupAppChangeIssue[]
   secrets                      ProductSecret[]
   hostCredentials              HostCredential[]
+  registryMappings             RegistryMapping[]
   contextSources               ContextSourceConfiguration[]
   runs                         Run[]
   policyChanges                ProductPolicyChange[]
@@ -886,6 +887,25 @@ model HostCredential {
   @@unique([productId, host])
   @@index([tenantId])
   @@map("host_credential")
+}
+
+// docs/specs/registry-mapping.md. One registry mapping of a product. `url` maps a URL prefix to a URL
+// prefix in the files of every sandbox. `go` maps a Go module path prefix to a GOPROXY URL.
+model RegistryMapping {
+  id        String   @id @default(uuid())
+  tenantId  String   @map("tenant_id")
+  productId String   @map("product_id")
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position  Int
+  // url or go.
+  kind      String
+  source    String
+  target    String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([productId, kind, source])
+  @@index([tenantId])
+  @@map("registry_mapping")
 }
 
 model ProductSecret {

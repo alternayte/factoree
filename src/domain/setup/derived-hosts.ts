@@ -1,4 +1,5 @@
 import { credentialHostsOf, type HostCredential } from "~/domain/products/host-credentials.js";
+import { mappedHostsOf, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { allowListCovers } from "~/domain/runs/sandbox.js";
 import { ECOSYSTEM_HOSTS } from "./ecosystem-hosts.js";
 
@@ -370,6 +371,11 @@ export interface DerivedHostCoverage {
   credentialHosts: readonly string[];
   /** The `owner/name` repositories that the product's `github` host credential and its registered repositories cover. */
   githubRepositories: readonly string[];
+  /**
+   * docs/specs/registry-mapping.md. The private hosts that the product's registry mappings replace.
+   * No sandbox connects to one, so none needs the operator. Absent means none.
+   */
+  mappedHosts?: readonly string[];
 }
 
 /** The coverage of one product: its allow list, its host credentials, and its registered repositories. */
@@ -377,19 +383,23 @@ export const derivedHostCoverageOf = (
   allowedDomains: readonly string[],
   credentials: readonly HostCredential[],
   registeredRepositories: readonly string[],
+  registryMappings: readonly RegistryMapping[] = [],
 ): DerivedHostCoverage => ({
   allowedDomains,
+  mappedHosts: mappedHostsOf(registryMappings),
   credentialHosts: credentialHostsOf(credentials).filter((host) => host !== "github.com"),
   githubRepositories: [...new Set([...credentials.flatMap((credential) => (credential.kind === "github" ? credential.repositories : [])), ...registeredRepositories])],
 });
 
 /**
  * The derived hosts that need the operator: neither the ecosystem host list, the product allow
- * list, a host credential nor the `github` credential covers them.
+ * list, a host credential, the `github` credential nor a registry mapping covers them.
  */
 export const uncoveredDerivedHosts = (derived: readonly DerivedHost[], coverage: DerivedHostCoverage): DerivedHost[] => {
   const repositories = new Set(coverage.githubRepositories.map((name) => name.toLowerCase()));
+  const mapped = new Set(coverage.mappedHosts ?? []);
   return derived.filter((entry) => {
+    if (mapped.has(entry.host)) return false;
     if (entry.kind === "git" && entry.host === "github.com") {
       return entry.repository !== undefined && !repositories.has(entry.repository.toLowerCase());
     }

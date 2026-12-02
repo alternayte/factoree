@@ -96,10 +96,13 @@ const UNREACHABLE = new Set([6, 7, 28]);
 /**
  * docs/specs/private-stack-onboarding.md. What to do about a host that a sandbox cannot reach: a
  * sandbox reaches public-internet hosts only, so the fix is a registry it can reach.
+ * docs/specs/registry-mapping.md. A registry mapping points the private source at that registry
+ * inside the sandbox only, so the repository keeps its private source.
  */
 export const PUBLIC_HOSTS_ONLY =
   "Sandboxes reach public-internet hosts only: a host that does not resolve publicly, or that resolves to a private, loopback or link-local address, is refused. " +
-  "Use a registry the sandbox can reach, with a host credential: GitHub Packages of your organization, a cloud feed such as Azure Artifacts or JFrog Cloud, or a proxy that faces the internet.";
+  "Use a registry the sandbox can reach, with a host credential: GitHub Packages of your organization, a cloud feed such as Azure Artifacts or JFrog Cloud, or a proxy that faces the internet. " +
+  "To keep the private source in the repository, add a registry mapping on the product page from the private source to that registry. Factoree applies it in every sandbox and never commits it.";
 
 /**
  * Each host must resolve and connect from inside the sandbox. A feed on a private network is

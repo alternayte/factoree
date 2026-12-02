@@ -58,6 +58,7 @@ import {
   listProducts,
   listProductSecrets,
   listPullRequests,
+  listRegistryMappings,
   listRepositorySetupEvents,
   listRepositorySetupHistory,
   listRepositorySetups,
@@ -76,6 +77,7 @@ import {
   putHostCredentials,
   putLinearApp,
   putProductSecret,
+  putRegistryMappings,
   putRetroSettings,
   putSandbox,
   retryRetroSchedule,
@@ -233,6 +235,9 @@ import type {
   ListPullRequestsData,
   ListPullRequestsError,
   ListPullRequestsResponse,
+  ListRegistryMappingsData,
+  ListRegistryMappingsError,
+  ListRegistryMappingsResponse,
   ListRepositorySetupEventsData,
   ListRepositorySetupEventsError,
   ListRepositorySetupEventsResponse,
@@ -282,6 +287,9 @@ import type {
   PutProductSecretData,
   PutProductSecretError,
   PutProductSecretResponse,
+  PutRegistryMappingsData,
+  PutRegistryMappingsError,
+  PutRegistryMappingsResponse,
   PutRetroSettingsData,
   PutRetroSettingsError,
   PutRetroSettingsResponse,
@@ -876,6 +884,48 @@ export const putHostCredentialsMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await putHostCredentials({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listRegistryMappingsQueryKey = (options: Options<ListRegistryMappingsData>) =>
+  createQueryKey("listRegistryMappings", options);
+
+export const listRegistryMappingsOptions = (options: Options<ListRegistryMappingsData>) =>
+  queryOptions<
+    ListRegistryMappingsResponse,
+    ListRegistryMappingsError,
+    ListRegistryMappingsResponse,
+    ReturnType<typeof listRegistryMappingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listRegistryMappings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listRegistryMappingsQueryKey(options),
+  });
+
+export const putRegistryMappingsMutation = (
+  options?: Partial<Options<PutRegistryMappingsData>>,
+): UseMutationOptions<PutRegistryMappingsResponse, PutRegistryMappingsError, Options<PutRegistryMappingsData>> => {
+  const mutationOptions: UseMutationOptions<
+    PutRegistryMappingsResponse,
+    PutRegistryMappingsError,
+    Options<PutRegistryMappingsData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await putRegistryMappings({
         ...options,
         ...fnOptions,
         throwOnError: true,

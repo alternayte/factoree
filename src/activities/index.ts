@@ -1,5 +1,6 @@
 import type { DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import type { HostCredentialAccess } from "~/domain/products/host-credentials.js";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { CredentialBindingStore } from "~/domain/runs/credential-egress.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
@@ -127,6 +128,8 @@ export interface ActivityDependencies {
     /** docs/specs/private-stack-onboarding.md. What already covers a derived host. Absent means only the ecosystem list. */
     coverage?: (tenantId: string, productId: string) => Promise<DerivedHostCoverage>;
   };
+  /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+  registryMappings?: RegistryMappingReader | undefined;
   runs: RunRepository;
   /** docs/specs/release-0-1-0.md, DI-15.13. The maxConcurrentRuns slots of each Product. */
   runSlots: RunSlots;
@@ -423,6 +426,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     runs: dependencies.runs,
     reaper: dependencies.reaper,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     redactor: dependencies.redactor,
     runners: dependencies.runners,
     logger: dependencies.logger,
@@ -458,6 +462,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     sessions: dependencies.sessions,
     stages: dependencies.stages,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     redactor: dependencies.redactor,
     logger: dependencies.logger,
     evidence: dependencies.evidence,
@@ -475,6 +480,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       sessions: dependencies.sessions,
       stages: dependencies.stages,
       secrets: dependencies.secrets,
+      registryMappings: dependencies.registryMappings,
       redactor: dependencies.redactor,
     },
   }),
@@ -504,6 +510,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       sessions: dependencies.sessions,
       stages: dependencies.stages,
       secrets: dependencies.secrets,
+      registryMappings: dependencies.registryMappings,
       redactor: dependencies.redactor,
       browser: dependencies.browser,
       fetchImpl: dependencies.httpValidationFetch,
@@ -527,6 +534,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     probe: dependencies.previewProbe,
     redactor: dependencies.redactor,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     logger: dependencies.logger,
     stages: dependencies.stages,
     events: dependencies.events,
@@ -548,6 +556,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     sessions: dependencies.sessions,
     stages: dependencies.stages,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     redactor: dependencies.redactor,
     contracts: dependencies.validationContracts,
     reviewFindings: dependencies.reviewFindings,
@@ -556,6 +565,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...createPublishingActivities({
     sandbox: dependencies.sandbox,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     redactor: dependencies.redactor,
     runs: dependencies.runs,
     pullRequests: dependencies.pullRequests,
@@ -629,6 +639,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     sandbox: dependencies.sandbox,
     evidence: dependencies.evidence,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     redactor: dependencies.redactor,
     logger: dependencies.logger,
     stages: dependencies.stages,
@@ -646,6 +657,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     providerSelector: dependencies.providerSelector,
     runners: dependencies.runners,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     tokens: dependencies.tokens,
     discoveryClient: dependencies.discoveryClient,
     repositoryFiles: dependencies.repositoryFiles ?? NO_FILE_READER,
@@ -688,6 +700,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     repositories: dependencies.repositories,
     discoveryClient: dependencies.discoveryClient,
     secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
     tokens: dependencies.tokens,
     redactor: dependencies.redactor,
     repositoryBaseUrl: dependencies.repositoryBaseUrl,

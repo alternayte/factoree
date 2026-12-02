@@ -1,0 +1,169 @@
+/**
+ * docs/specs/registry-mapping.md. A product setting that points a private package source the
+ * sandbox cannot reach to a target it can reach. `url` maps a URL prefix to a URL prefix in the
+ * files of every sandbox. `go` maps a Go module path prefix to a `GOPROXY` URL in the environment of
+ * every exec, because a module path is a name, not a URL. Factoree never commits a mapping.
+ */
+export const REGISTRY_MAPPING_KINDS = ["url", "go"] as const;
+export type RegistryMappingKind = (typeof REGISTRY_MAPPING_KINDS)[number];
+
+/** DI-21.381. The most mappings a product holds. Each URL mapping costs a pass per capture. */
+export const MAX_REGISTRY_MAPPINGS = 16;
+/** DI-21.381. The longest prefix, so a mapping fits one exec environment with room to spare. */
+export const MAX_REGISTRY_PREFIX_LENGTH = 512;
+
+export interface RegistryMapping {
+  kind: RegistryMappingKind;
+  /** `url`: the private URL prefix. `go`: the module path prefix, such as `git.acme.example/team`. */
+  source: string;
+  /** `url`: the reachable URL prefix. `go`: the `GOPROXY` URL. */
+  target: string;
+}
+
+export interface RegistryMappingReader {
+  list(tenantId: string, productId: string): Promise<RegistryMapping[]>;
+}
+
+export interface RegistryMappingStore extends RegistryMappingReader {
+  /** Replaces the whole list of the product, in the given order. */
+  replace(tenantId: string, productId: string, mappings: readonly RegistryMapping[]): Promise<void>;
+}
+
+/** The Go default that a `GOPROXY` mapping goes before when the environment sets none. */
+export const GO_DEFAULT_PROXY = "https://proxy.golang.org,direct";
+
+// Whitespace and control characters cannot be one literal prefix in a text file, and the Go
+// variables split on a comma and a pipe.
+const SPACE_OR_CONTROL = /[\s\u0000-\u001f\u007f]/;
+const GO_SEPARATORS = /[,|]/;
+/** A module path prefix: a host with at least one dot, then path elements. No wildcard. */
+const MODULE_PATH = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(\/[A-Za-z0-9._~+-]+)*\/?$/;
+
+const httpsUrlProblem = (value: string): string | null => {
+  if (!value.startsWith("https://")) return "does not start with https://";
+  if (SPACE_OR_CONTROL.test(value)) return "holds a space or a control character";
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return "is not a URL";
+  }
+  if (parsed.hostname === "" || !parsed.hostname.includes(".")) return "names no host with a dot";
+  if (parsed.username !== "" || parsed.password !== "") return "holds a user name or a password";
+  return null;
+};
+
+/** The normalised record of one input: trimmed, and a module path without its trailing slash. */
+export const registryMappingOf = (input: RegistryMapping): RegistryMapping => {
+  const source = input.source.trim();
+  return {
+    kind: input.kind,
+    source: input.kind === "go" ? source.replace(/\/+$/, "") : source,
+    target: input.target.trim(),
+  };
+};
+
+/**
+ * The checks of one save, in the order the operator reads them. An empty result means the list is
+ * valid. DI-21.381: no URL source is a prefix of another source or of a target, and no target is a
+ * prefix of another target, so the forward and the reverse rewrite each have one result and the
+ * forward rewrite gives the same bytes when it runs twice.
+ */
+export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): string[] => {
+  const errors: string[] = [];
+  if (inputs.length > MAX_REGISTRY_MAPPINGS) errors.push(`A product holds at most ${MAX_REGISTRY_MAPPINGS} registry mappings.`);
+  const mappings = inputs.map(registryMappingOf);
+  for (const [index, mapping] of mappings.entries()) {
+    const label = `Registry mapping ${index + 1}`;
+    if (mapping.source.length > MAX_REGISTRY_PREFIX_LENGTH || mapping.target.length > MAX_REGISTRY_PREFIX_LENGTH) {
+      errors.push(`${label}: a prefix is longer than ${MAX_REGISTRY_PREFIX_LENGTH} characters.`);
+      continue;
+    }
+    if (mapping.kind === "url") {
+      const source = httpsUrlProblem(mapping.source);
+      if (source !== null) errors.push(`${label}: the source "${mapping.source}" ${source}.`);
+    } else if (!MODULE_PATH.test(mapping.source)) {
+      errors.push(`${label}: "${mapping.source}" is not a Go module path prefix, such as git.acme.example/team. A wildcard is not allowed.`);
+    }
+    const target = httpsUrlProblem(mapping.target);
+    if (target !== null) errors.push(`${label}: the target "${mapping.target}" ${target}.`);
+    if (mapping.kind === "go" && GO_SEPARATORS.test(mapping.target)) errors.push(`${label}: a GOPROXY target holds no comma and no pipe.`);
+    if (mapping.source === mapping.target) errors.push(`${label}: the source and the target are the same.`);
+  }
+  for (const [index, mapping] of mappings.entries()) {
+    const label = `Registry mapping ${index + 1}`;
+    for (const [otherIndex, other] of mappings.entries()) {
+      if (otherIndex === index || other.kind !== mapping.kind) continue;
+      if (otherIndex > index && other.source === mapping.source) errors.push(`${label}: the source ${mapping.source} is listed twice.`);
+      if (mapping.kind !== "url") continue;
+      if (other.source !== mapping.source && other.source.startsWith(mapping.source)) {
+        errors.push(`${label}: the source ${mapping.source} is a prefix of the source ${other.source}. Each rewrite must have one result.`);
+      }
+      if (otherIndex > index && other.target === mapping.target) errors.push(`${label}: the target ${mapping.target} is listed twice. Each reverse rewrite must have one result.`);
+      if (other.target !== mapping.target && other.target.startsWith(mapping.target)) {
+        errors.push(`${label}: the target ${mapping.target} is a prefix of the target ${other.target}. Each reverse rewrite must have one result.`);
+      }
+    }
+    if (mapping.kind !== "url") continue;
+    for (const other of mappings) {
+      if (other.kind === "url" && other.target.includes(mapping.source)) {
+        errors.push(`${label}: the target ${other.target} holds the source ${mapping.source}, so a second rewrite would change it again.`);
+      }
+    }
+  }
+  return [...new Set(errors)];
+};
+
+export const urlMappingsOf = (mappings: readonly RegistryMapping[]): RegistryMapping[] => mappings.filter((mapping) => mapping.kind === "url");
+export const goMappingsOf = (mappings: readonly RegistryMapping[]): RegistryMapping[] => mappings.filter((mapping) => mapping.kind === "go");
+
+const joined = (values: ReadonlyArray<string | undefined>): string =>
+  values.filter((value): value is string => value !== undefined && value !== "").join(",");
+
+/**
+ * docs/specs/registry-mapping.md, DI-21.383. The Go variables of every exec in a sandbox of a product
+ * with a `go` mapping. `GOPROXY` is each target, then the existing value or the Go default.
+ * `GOPRIVATE` and `GONOSUMDB` add each module path prefix to their existing value, so the checksum
+ * database is not asked about a private module, and `go.sum` still checks the content. `GONOPROXY`
+ * keeps its existing value, else the existing `GOPRIVATE`, else `none`: Go reads an unset `GONOPROXY`
+ * as `GOPRIVATE`, which would fetch a mapped module direct from its private host and never through
+ * the target. An empty result means the product has no `go` mapping.
+ */
+export const goEnvironmentOf = (mappings: readonly RegistryMapping[], existing: Readonly<Record<string, string>>): Record<string, string> => {
+  const go = goMappingsOf(mappings);
+  if (go.length === 0) return {};
+  const prefixes = [...new Set(go.map((mapping) => mapping.source))];
+  const existingPrivate = existing.GOPRIVATE;
+  return {
+    GOPROXY: joined([...new Set(go.map((mapping) => mapping.target)), existing.GOPROXY === undefined || existing.GOPROXY === "" ? GO_DEFAULT_PROXY : existing.GOPROXY]),
+    GOPRIVATE: joined([...prefixes, existingPrivate]),
+    GONOSUMDB: joined([...prefixes, existing.GONOSUMDB ?? existingPrivate]),
+    GONOPROXY: existing.GONOPROXY ?? (existingPrivate === undefined || existingPrivate === "" ? "none" : existingPrivate),
+  };
+};
+
+/**
+ * docs/specs/registry-mapping.md. The private hosts the mappings replace: each URL source host and
+ * the host of each module path. No sandbox connects to one, so none is a derived host or an egress
+ * entry.
+ */
+export const mappedHostsOf = (mappings: readonly RegistryMapping[]): string[] => {
+  const hosts = new Set<string>();
+  for (const mapping of mappings) {
+    if (mapping.kind === "go") {
+      hosts.add((mapping.source.split("/")[0] ?? "").toLowerCase());
+      continue;
+    }
+    try {
+      hosts.add(new URL(mapping.source).hostname.toLowerCase());
+    } catch {
+      continue;
+    }
+  }
+  hosts.delete("");
+  return [...hosts].sort();
+};
+
+/** One line per mapping, as a prompt, a log line and the setup report name it. */
+export const registryMappingLine = (mapping: RegistryMapping): string =>
+  mapping.kind === "go" ? `Go modules under ${mapping.source} through GOPROXY ${mapping.target}` : `${mapping.source} to ${mapping.target}`;

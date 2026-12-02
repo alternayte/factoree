@@ -3,6 +3,7 @@ import { isForbiddenName } from "~/domain/runs/implementer-input.js";
 import type { ProjectSecretKind, SecretStore } from "~/domain/products/secret-store.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import { goEnvironmentOf, type RegistryMappingReader } from "./registry-mappings.js";
 
 /**
  * SDD section 30 forbids a Linear token, a GitHub write credential, a production secret, and a
@@ -52,6 +53,11 @@ export const loadRunnerEnvironment = async (
   secrets: SecretStore,
   tenantId: string,
   productId: string,
+  /**
+   * docs/specs/registry-mapping.md, DI-21.383. The registry mappings of the product. A `go` mapping
+   * adds the Go variables, so every exec of the sandbox restores through its `GOPROXY`.
+   */
+  registryMappings?: RegistryMappingReader,
 ): Promise<Record<string, string>> => {
   const descriptors = await secrets.list(tenantId, productId);
   const environment: Record<string, string> = {};
@@ -62,7 +68,8 @@ export const loadRunnerEnvironment = async (
     assertRunnerCredential(descriptor.name, value);
     environment[descriptor.name] = value;
   }
-  return environment;
+  if (registryMappings === undefined) return environment;
+  return { ...environment, ...goEnvironmentOf(await registryMappings.list(tenantId, productId), environment) };
 };
 
 /**
@@ -78,6 +85,7 @@ export const attachRunnerEnvironment = async (
   secrets: SecretStore,
   tenantId: string,
   productId: string,
+  registryMappings?: RegistryMappingReader,
 ): Promise<void> => {
-  sandbox.attachEnvironment(ref, await loadRunnerEnvironment(secrets, tenantId, productId));
+  sandbox.attachEnvironment(ref, await loadRunnerEnvironment(secrets, tenantId, productId, registryMappings));
 };

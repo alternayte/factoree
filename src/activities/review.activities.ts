@@ -1,4 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import { metrics } from "~/telemetry/metrics.js";
 import type { ValidationContractStore } from "~/domain/validation/validation-contract-store.js";
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
@@ -187,6 +188,8 @@ export interface TriageActivityOutput {
 }
 
 export interface ReviewActivityDependencies {
+  /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+  registryMappings?: RegistryMappingReader | undefined;
   /** docs/specs/run-diagnostics.md. The writer of run events, absent in a test that records none. */
   events?: RunEventRecorder | undefined;
   sandbox: Sandbox;
@@ -422,6 +425,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         dependencies.secrets,
         input.tenantId,
         input.productId,
+        dependencies.registryMappings,
       );
       const reviewDirectory = `${input.workspacePath}/review`;
 
@@ -436,7 +440,13 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       // here.
       // docs/specs/change-sets.md. A change set shows the diff of every target, and the guard below
       // covers every target.
-      const gitDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+      // docs/specs/registry-mapping.md. The diff and the tree are read with the private sources, as
+      // the publication captures them.
+      const gitDependencies = {
+        sandbox: dependencies.sandbox,
+        redactor: dependencies.redactor,
+        registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+      };
       const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
       const diff =
         setTargets === null
@@ -780,11 +790,15 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
     });
     const actionPolicy = buildActionPolicy({ role: "reviewer" });
     const ref = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
-    await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId);
+    await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, dependencies.registryMappings);
     const triageDirectory = `${input.workspacePath}/triage`;
     await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", triageDirectory] });
 
-    const gitDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+    const gitDependencies = {
+      sandbox: dependencies.sandbox,
+      redactor: dependencies.redactor,
+      registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+    };
     const diff = await captureSourceDiff(gitDependencies, { ref, primaryPath: input.primaryPath, baseSha: input.baseSha });
     // docs/specs/agent-reattach.md. A later attempt reads the values the first attempt took.
     const beforeFingerprint = await steps.fact("tree", () => worktreeFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath }));

@@ -1,4 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import { GitHubApiError } from "~/adapters/github/github-pull-requests.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
@@ -164,6 +165,11 @@ export interface PublishActivityOutput {
 }
 
 export interface PublishingActivityDependencies {
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of each product. The publication captures
+   * the check sprite with the private sources, as the review read it. Absent means none.
+   */
+  registryMappings?: RegistryMappingReader | undefined;
   sandbox: Sandbox;
   secrets: SecretStore;
   redactor: Redactor;
@@ -582,7 +588,11 @@ const captureForPublication = async (
   // Temporal retry therefore recaptures and rehashes, which keeps the activity
   // self-contained.
   const patch = await captureVerifiedPatch(
-    { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
+    {
+      sandbox: dependencies.sandbox,
+      redactor: dependencies.redactor,
+      registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+    },
     { ref, primaryPath: input.primaryPath, baseSha: input.baseSha },
   );
 
@@ -1161,7 +1171,11 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
           // A target the implementer left unchanged must still be unchanged, with the tree the review saw.
           assertInstallation(target.githubInstallationId);
           const patch = await captureVerifiedPatch(
-            { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
+            {
+              sandbox: dependencies.sandbox,
+              redactor: dependencies.redactor,
+              registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+            },
             { ref, primaryPath: target.primaryPath, baseSha: target.baseSha },
           );
           assertSameChangedFiles([], patch.changedFiles);

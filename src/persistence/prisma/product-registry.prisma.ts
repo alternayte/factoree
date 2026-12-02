@@ -243,13 +243,13 @@ export class PrismaProductRegistry implements ProductRegistry {
     return this.prisma.$transaction(async (tx) => {
       const source = await tx.product.findFirst({
         where: { id: sourceId, tenantId },
-        include: { secrets: true, hostCredentials: true, contextSources: true, signalSources: true },
+        include: { secrets: true, hostCredentials: true, registryMappings: true, contextSources: true, signalSources: true },
       });
       if (source === null) return null;
-      const { secrets, hostCredentials, contextSources, signalSources, riskCaps } = source;
+      const { secrets, hostCredentials, registryMappings, contextSources, signalSources, riskCaps } = source;
       const row = await tx.product.create({
         data: {
-          ...omitColumns(source, ["id", "status", "createdAt", "updatedAt", "secrets", "hostCredentials", "contextSources", "signalSources", "riskCaps"]),
+          ...omitColumns(source, ["id", "status", "createdAt", "updatedAt", "secrets", "hostCredentials", "registryMappings", "contextSources", "signalSources", "riskCaps"]),
           riskCaps: riskCaps ?? Prisma.DbNull,
           slug: input.slug,
           name: input.name,
@@ -264,6 +264,10 @@ export class PrismaProductRegistry implements ProductRegistry {
       });
       await tx.hostCredential.createMany({
         data: hostCredentials.map((credential) => ({ ...omitColumns(credential, ["id", "productId", "createdAt"]), productId: row.id })),
+      });
+      // docs/specs/registry-mapping.md. A registry mapping is product configuration, as a host credential is.
+      await tx.registryMapping.createMany({
+        data: registryMappings.map((mapping) => ({ ...omitColumns(mapping, ["id", "productId", "createdAt"]), productId: row.id })),
       });
       await tx.contextSourceConfiguration.createMany({
         data: contextSources.map((context) => ({

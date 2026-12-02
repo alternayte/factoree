@@ -1,4 +1,5 @@
 import type { ActionPolicy } from "~/domain/policy/action-policy.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
 import { guardAgainstForbiddenMaterial } from "~/domain/runs/implementer-input.js";
 import {
@@ -42,6 +43,11 @@ export interface BuildUserValidatorInput {
   verifyCommands?: ReadonlyArray<{ name: string; run: string }>;
   /** docs/specs/proof-without-a-page.md. The probes of the repository, each with its description. */
   probes?: ReadonlyArray<{ name: string; description: string }>;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. Empty or absent when it
+   * has none, and the prompt then holds no section for them.
+   */
+  registryMappings?: readonly RegistryMapping[];
 }
 
 export interface UserValidatorInput {
@@ -128,6 +134,7 @@ export const buildUserValidatorInput = (input: BuildUserValidatorInput): UserVal
       ...(input.targets === undefined ? {} : { targets: input.targets, setServer: input.setServer ?? null }),
       ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: [...(input.verifyCommands ?? [])] }),
       probes: (input.probes ?? []).map((probe) => `${probe.name}: ${probe.description}`),
+      registryMappings: input.registryMappings ?? [],
     }),
     promptVersion: USER_VALIDATOR_PROMPT_VERSION,
     environment: { ...input.projectTestSecrets },

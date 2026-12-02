@@ -1,4 +1,5 @@
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { RepositorySetupMarks } from "~/domain/setup/repository-setup.js";
 import { repositoryNamesOf } from "~/activities/repository-credential.js";
 import type { RepositoryDiscoveryClient } from "~/adapters/github/repository-discovery-client.js";
@@ -27,6 +28,8 @@ import type { Redactor } from "~/telemetry/redaction.js";
 import { isMember } from "~/domain/products/membership.js";
 
 export interface BuildAheadActivityDependencies {
+  /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+  registryMappings?: RegistryMappingReader | undefined;
   sandboxManager: SandboxManager;
   /** docs/specs/sandbox-provider-spillover.md. The enabled providers. Absent means the default one. */
   providerIds?: (() => Promise<string[]>) | undefined;
@@ -134,7 +137,7 @@ export const createBuildAheadActivities = (dependencies: BuildAheadActivityDepen
       // docs/specs/change-sets.md. Each installation mints one credential that reads its own members.
       if (prepared === null) {
         await registerProjectSecrets(dependencies.redactor, dependencies.secrets, request.tenantId, product.id, dependencies.logger);
-        const environment = await loadRunnerEnvironment(dependencies.secrets, request.tenantId, product.id);
+        const environment = await loadRunnerEnvironment(dependencies.secrets, request.tenantId, product.id, dependencies.registryMappings);
         const credentials = new Map<string, string | null>();
         for (const member of members) {
           const installation = member.repository.githubInstallationId;

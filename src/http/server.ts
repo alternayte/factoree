@@ -26,6 +26,8 @@ import { verifyGitHubSignature } from "~/adapters/github/webhook-verifier.js";
 import { registerHealthRoutes, registerMetricsRoute } from "./health.routes.js";
 import { registerProductRoutes, type ProductRouteDependencies } from "./admin/products.routes.js";
 import { registerHostCredentialRoutes } from "./admin/host-credentials.routes.js";
+import { registerRegistryMappingRoutes } from "./admin/registry-mappings.routes.js";
+import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mapping.prisma.js";
 import { checkRegistryLogin } from "~/adapters/registry/registry-login-check.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { registerRunRoutes } from "./admin/runs.routes.js";
@@ -334,6 +336,12 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
           dependencies.repositorySetup?.listInstallationRepositories ?? (() => Promise.reject(new Error("this server lists no repository"))),
         buildAhead: dependencies.buildAhead,
       });
+      // docs/specs/registry-mapping.md.
+      registerRegistryMappingRoutes(admin, {
+        products: dependencies.products,
+        tenants: dependencies.tenants,
+        mappings: new PrismaRegistryMappingStore(dependencies.prisma),
+      });
       registerModelCatalogRoutes(admin, { modelCatalog: dependencies.modelCatalog });
       const sessions = new PrismaAgentSessionStore(dependencies.prisma);
       // docs/specs/run-diagnostics.md.
@@ -401,7 +409,12 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         derivedHostCoverage: async (tenantId, productId) => {
           const product = await prisma.product.findUnique({ where: { id: productId }, select: { allowedDomains: true } });
           const registered = await prisma.repository.findMany({ where: { tenantId, productId, absentSince: null, membership: "accepted" }, select: { fullName: true } });
-          return derivedHostCoverageOf(product?.allowedDomains ?? [], await new PrismaHostCredentialStore(prisma).list(tenantId, productId), registered.map((row) => row.fullName));
+          return derivedHostCoverageOf(
+            product?.allowedDomains ?? [],
+            await new PrismaHostCredentialStore(prisma).list(tenantId, productId),
+            registered.map((row) => row.fullName),
+            await new PrismaRegistryMappingStore(prisma).list(tenantId, productId),
+          );
         },
         buildAheadFailures: async (tenantId) => {
           const names = new Map((await sandboxProviders.list()).map((provider) => [provider.id, provider.name]));

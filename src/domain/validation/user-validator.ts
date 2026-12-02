@@ -1,4 +1,5 @@
 import type { AccountConfig, PreviewConfig, ProbeConfig } from "~/domain/runs/project-runtime-config.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { executeCommandCheck, pollClause, type CommandCheckResult } from "~/domain/validation/command-check.js";
 import { isCommandSetupStep, PROBE_INPUT_VARIABLE } from "~/domain/validation/validation-plan.js";
 import type { VerifyCommandText } from "~/domain/validation/verify-command-rule.js";
@@ -59,6 +60,11 @@ export interface UserValidatorDependencies {
   probe: ReadinessProbe;
   redactor: Redactor;
   logger: Logger;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. The in-between check of a
+   * change set resets a consumer to its base, so the checkout takes the forward rewrite again.
+   */
+  registryMappings?: readonly RegistryMapping[] | undefined;
 }
 
 export interface UserValidationInput {

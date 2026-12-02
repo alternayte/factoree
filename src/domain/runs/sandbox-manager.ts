@@ -74,6 +74,8 @@ import {
   type CredentialEgress,
 } from "./credential-egress.js";
 import { recordRunEvent, type RunEventRecorder, type RunEventSubject } from "~/domain/diagnostics/run-event.js";
+import type { RegistryMapping, RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import { applyRegistryMappings, rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
 import { faultEgressFacts, withDeniedHosts } from "~/domain/diagnostics/egress-facts.js";
 
 export interface PrepareSandboxInput {
@@ -394,6 +396,12 @@ export interface SandboxManagerOptions {
   redactor?: Redactor;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
   onSandboxFault?: SandboxFaultSink;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of a product. Each checkout of a sandbox
+   * takes the forward rewrite after the checkout and any patch, and before the bootstrap. Absent
+   * means no product has any.
+   */
+  registryMappings?: RegistryMappingReader | undefined;
 }
 
 /**
@@ -657,6 +665,7 @@ export class SandboxManager {
     ]);
     const access = await this.credentialAccessOf(input, checkoutRepositories);
     assertBindable(sandbox, access);
+    const mappings: RegistryMapping[] = (await this.options.registryMappings?.list(input.tenantId, input.productId)) ?? [];
     const egress: CredentialEgress = {
       tenantId: input.tenantId,
       productId: input.productId,
@@ -856,6 +865,19 @@ export class SandboxManager {
           targets.map((target) => ({ repository: target.repository, path: target.checkout.path })),
         );
       }
+      // docs/specs/registry-mapping.md. Each checkout reaches the targets of the product's registry
+      // mappings, after the checkout, the pull request change and the patch, and before the bootstrap.
+      // A target prefix that the base holds fails the preparation and names the file.
+      for (const target of targets) {
+        const rewrites = await applyRegistryMappings(sandbox, ref, target.checkout.path, target.checkout.baseSha, mappings);
+        if (rewrites.length === 0) continue;
+        this.options.logger?.info("the registry mappings rewrote the checkout", {
+          run_id: input.runId,
+          step: "registry_mapping",
+          repository: target.repository,
+          files: rewrites.map((rewrite) => `${rewrite.mapping.source}=${String(rewrite.files)}`).join(", "),
+        });
+      }
 
       // docs/specs/proof-pack-and-visual-evidence.md. A work sprite with a preview gets the browser
       // tools for the implementer's self-check. The install runs beside the bootstrap, under
@@ -987,7 +1009,11 @@ export class SandboxManager {
 
       // DI-21.301. The agent starts on the conflicted merge, with the dependencies the bootstrap
       // installed from the head. The instructions, the skills and the baseline checkpoint read it.
-      for (const { merge } of conflicted) await applyConflictedMerge(sandbox, ref, merge);
+      for (const { merge } of conflicted) {
+        await applyConflictedMerge(sandbox, ref, merge);
+        // The merge tree replaces the worktree, so it takes the forward rewrite again.
+        await rewriteRegistrySources(sandbox, ref, merge.checkout.path, mappings, "forward");
+      }
       const mergeConflicts: MergeConflict[] = conflicted.map(({ target, merge }) => ({
         repository: target.repository,
         path: target.checkout.path,

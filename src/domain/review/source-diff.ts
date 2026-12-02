@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { PATCH_GIT_OPTIONS } from "~/domain/publishing/patch.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { withPrivateSources } from "~/domain/publishing/registry-rewrite.js";
 
 /**
  * The byte ceiling of the diff text the Reviewer prompt carries. A diff above it is truncated,
@@ -30,6 +32,12 @@ export class SourceDiffError extends Error {
 export interface SourceDiffDependencies {
   sandbox: Sandbox;
   redactor: Redactor;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. The diff and the tree are
+   * read with the private sources back, as the patch capture reads them, so the reviewed files and
+   * tree equal the published ones. Absent or empty reads the worktree as it is.
+   */
+  registryMappings?: readonly RegistryMapping[] | undefined;
 }
 
 export interface SourceDiffInput {
@@ -70,7 +78,10 @@ const git = async (
  * `--binary` is deliberately absent. A binary file appears in the changed-file list by name, and
  * binary bytes help no Reviewer. See DI-8.14.
  */
-export const captureSourceDiff = async (
+export const captureSourceDiff = (dependencies: SourceDiffDependencies, input: SourceDiffInput): Promise<SourceDiff> =>
+  withPrivateSources(dependencies.sandbox, input.ref, input.primaryPath, dependencies.registryMappings, () => readSourceDiff(dependencies, input));
+
+const readSourceDiff = async (
   dependencies: SourceDiffDependencies,
   input: SourceDiffInput,
 ): Promise<SourceDiff> => {
@@ -138,13 +149,14 @@ export const captureSourceDiff = async (
  * Anything under `.git/` stays outside it as well. A Reviewer write to such a path is invisible
  * here. The published patch is not affected, because the patch capture skips the same paths.
  */
-export const worktreeFingerprint = async (
+export const worktreeFingerprint = (
   dependencies: SourceDiffDependencies,
   input: { ref: SandboxRef; primaryPath: string },
-): Promise<string> => {
-  await git(dependencies, input, ["add", "-A"]);
-  return (await git(dependencies, input, ["write-tree"])).trim();
-};
+): Promise<string> =>
+  withPrivateSources(dependencies.sandbox, input.ref, input.primaryPath, dependencies.registryMappings, async () => {
+    await git(dependencies, input, ["add", "-A"]);
+    return (await git(dependencies, input, ["write-tree"])).trim();
+  });
 
 /**
  * The git state of the primary worktree, outside the tracked content.
