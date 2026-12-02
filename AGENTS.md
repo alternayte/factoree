@@ -135,3 +135,4 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - base sprite: a check sprite built from the base SHA plus only the test paths that a test criterion names. Avoid: base sandbox, baseline sprite.
 - probe: a named read-only command in .factoree/config.yaml that a plan entry polls to look at service state, proven by the setup run. Avoid: state query, observer, inspector.
 - not proven: the label of a criterion whose base result differs from the result the contract froze. Avoid: unproven, weak check, false pass.
+- registry mapping: a product setting that points a private package source the sandbox cannot reach to a reachable target, applied in every sandbox and mapped back at patch capture, never committed. Avoid: registry swap, feed swap, registry rewrite.
