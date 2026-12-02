@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-02
+
 ### Added
 
 - Linear first (#135). The README, the quickstart and the first step of /setup, Requirements, state that Factoree needs a Linear workspace and a GitHub organisation or user account, and that it supports no other work source. A new install opens setup on the Requirements step. Sign-in stays Linear only. `npm run lint` runs `checks/linear-names.sh`: it fails when `src/domain`, `src/workflows` or `src/activities` holds a Linear-named word that is not in `checks/linear-names.allow`, and when that file lists a word the source no longer holds (docs/specs/linear-first.md, DI-21.380).
