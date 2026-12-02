@@ -1,6 +1,13 @@
 # docs/specs/linear-first.md, DI-21.380. The Linear-named words that src/domain, src/workflows and
 # src/activities hold. checks/linear-names.sh fails on a word that is not in this list, and on a
-# word in this list that the source no longer holds. Remove a word when its last use goes.
+# word in this list that the source no longer holds. Remove a word when its last use goes. The
+# check also fails on a word that this file did not hold at the merge base with origin/main.
+GITHUB_OR_LINEAR_VALUE_PATTERNS
+LINEAR_IMAGE
+LINEAR_ISSUE_PATH
+LINEAR_SILENCE_MS
+LINEAR_TOKEN_PATTERN
+LINEAR_UPLOADS_HOST
 Linear
 LinearActivityDependencies
 LinearAppSettings

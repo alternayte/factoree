@@ -11,7 +11,10 @@ import { SETUP_STEPS } from "./steps";
 export function FinishStep() {
   const { status, handleAuthError } = useSetup();
   const navigate = useNavigate();
-  const open = SETUP_STEPS.filter((step) => step.id !== "finish" && !step.done(status)).map((step) => step.title);
+  // The requirements step changes nothing, so it never holds back the finish (DI-21.380).
+  const open = SETUP_STEPS.filter(
+    (step) => step.id !== "finish" && step.id !== "requirements" && !step.done(status),
+  ).map((step) => step.title);
 
   const complete = useMutation({
     mutationFn: async () => (await completeSetup({ throwOnError: true })).data,
