@@ -1512,11 +1512,36 @@ export const waitFor = async (
  * terminate it. A terminate while the worker still completes a task makes the time-skipping test
  * server log "Task not found when completing", and every later `environment.sleep` in the file
  * then runs at wall-clock speed.
+ *
+ * DI-21.379. It reads one history, not `describe`: the time-skipping test server never fills
+ * `pendingWorkflowTask`, so `describe` showed a workflow idle while the workflow task that takes an
+ * activity result was still scheduled or running. The workflow is idle when its last workflow task
+ * event is a completion and every scheduled activity has a close event. A failed or timed-out task
+ * is not idle, because its retry is transient and is not in the history.
  */
-export const waitForIdle = async (handle: Pick<WorkflowHandle, "describe">, what = "the workflow to go idle"): Promise<void> => {
+export const waitForIdle = async (handle: Pick<WorkflowHandle, "fetchHistory">, what = "the workflow to go idle"): Promise<void> => {
   await waitFor(async () => {
-    const { raw } = await handle.describe();
-    return (raw.pendingWorkflowTask ?? null) === null && (raw.pendingActivities ?? []).length === 0;
+    const events = (await handle.fetchHistory()).events ?? [];
+    const lastTask = events.findLast(
+      (event) =>
+        event.workflowTaskScheduledEventAttributes ??
+        event.workflowTaskStartedEventAttributes ??
+        event.workflowTaskCompletedEventAttributes ??
+        event.workflowTaskFailedEventAttributes ??
+        event.workflowTaskTimedOutEventAttributes,
+    );
+    if (!lastTask?.workflowTaskCompletedEventAttributes) return false;
+    const open = new Set<string>();
+    for (const event of events) {
+      if (event.activityTaskScheduledEventAttributes) open.add(String(event.eventId));
+      const closed =
+        event.activityTaskCompletedEventAttributes ??
+        event.activityTaskFailedEventAttributes ??
+        event.activityTaskTimedOutEventAttributes ??
+        event.activityTaskCanceledEventAttributes;
+      if (closed) open.delete(String(closed.scheduledEventId));
+    }
+    return open.size === 0;
   }, what);
 };
 
