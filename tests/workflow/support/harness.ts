@@ -197,7 +197,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const checkPrepareErrors = new Map<string, (input: PrepareCheckSandboxActivityInput) => Error | null>();
   /** docs/specs/refiner-agent.md. The refiner sessions, and the proposal a test sets per Run. */
   const refinerCalls: ProposeRefinementActivityInput[] = [];
-  const refinerOutcomes = new Map<string, ProposeRefinementActivityOutput>();
+  /** A proposal, or a function of the refiner input that gives one, such as a criterion only for a finding the work item names. */
+  const refinerOutcomes = new Map<string, ProposeRefinementActivityOutput | ((input: ProposeRefinementActivityInput) => ProposeRefinementActivityOutput)>();
   const releasedChecks: string[] = [];
   /** A run id in this map holds preparation open until the test resolves the promise. */
   const heldPreparations = new Map<string, Promise<void>>();
@@ -247,6 +248,12 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const triageHangs = new Map<string, (call: TriageActivityInput) => { silenceLimitMs: number } | null>();
   /** docs/specs/pr-review-merge-and-deploy.md. Every recorded `triagePullRequestFindings` call, in order. */
   const triageCalls: TriageActivityInput[] = [];
+  /** DI-21.363. The verdicts the triage of one run id gives. A run with none keeps no finding. */
+  const triageOutcomes = new Map<string, (call: TriageActivityInput) => TriageActivityOutput["decisions"]>();
+  /** The dropped findings each `answerDroppedFindings` call answers, by key. */
+  const droppedReplyCalls: Array<{ pullRequestId: string; dropped: Array<{ key: string }> }> = [];
+  /** DI-21.370. Every `recordTriageSkipped` call, in order. */
+  const triageSkippedCalls: Array<{ runId: string; findings: number; reason: string }> = [];
   // docs/specs/pr-feedback-loop.md, DI-21.215 and DI-21.216. The answers and the thread replies a PR follow-up run sends.
   const decisionAnswerCalls: Array<{ pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }> = [];
   const handledThreadCalls: Array<{ pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }> }> = [];
@@ -768,7 +775,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         };
       }
       const outcome = refinerOutcomes.get(activityInput.runId);
-      if (outcome !== undefined) return outcome;
+      if (outcome !== undefined) return typeof outcome === "function" ? outcome(activityInput) : outcome;
       return { status: "proposed" as const, accepted: [], decisions: [], visualEvidenceGap: null, reason: "", hang: null };
     },
     releaseCheckSandbox: async (activityInput: { spriteId: string }) => {
@@ -1112,9 +1119,17 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         };
       }
       // The default triage keeps no finding, so the Run ends REPORTED with no change.
-      return { decisions: [], reportUsable: true, reportProblem: null, hang: null };
+      return { decisions: triageOutcomes.get(activityInput.runId)?.(activityInput) ?? [], reportUsable: true, reportProblem: null, hang: null };
     },
-    answerDroppedFindings: async () => undefined,
+    recordTriageSkipped: async (activityInput: { runId: string; findings: number; reason: string }) => {
+      activityOrder.push("recordTriageSkipped");
+      triageSkippedCalls.push(activityInput);
+    },
+    answerDroppedFindings: async (activityInput: { pullRequestId: string; dropped: Array<{ key: string }> }) => {
+      activityOrder.push("answerDroppedFindings");
+      droppedReplyCalls.push(activityInput);
+      return { answered: activityInput.dropped.length };
+    },
     answerHumanDecisions: async (activityInput: { pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }) => {
       activityOrder.push("answerHumanDecisions");
       decisionAnswerCalls.push(activityInput);
@@ -1346,6 +1361,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     releasedChecks,
     refinerCalls,
     refinerOutcomes,
+    triageOutcomes,
+    droppedReplyCalls,
+    triageSkippedCalls,
     heldPreparations,
     heldImplementations,
     heldVerifications,
@@ -1487,6 +1505,30 @@ export const waitFor = async (
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+};
+
+/**
+ * Polls until the workflow has no workflow task and no activity in flight, so the test can
+ * terminate it. A terminate while the worker still completes a task makes the time-skipping test
+ * server log "Task not found when completing", and every later `environment.sleep` in the file
+ * then runs at wall-clock speed.
+ */
+export const waitForIdle = async (handle: Pick<WorkflowHandle, "describe">, what = "the workflow to go idle"): Promise<void> => {
+  await waitFor(async () => {
+    const { raw } = await handle.describe();
+    return (raw.pendingWorkflowTask ?? null) === null && (raw.pendingActivities ?? []).length === 0;
+  }, what);
+};
+
+/**
+ * Fails when one day of test time takes more than 5 seconds of wall time, the sign that an
+ * earlier terminate broke the time skipping of a shared test environment.
+ */
+export const expectTimeSkips = async (environment: TestWorkflowEnvironment): Promise<void> => {
+  const started = Date.now();
+  await environment.sleep("1 day");
+  const elapsed = Date.now() - started;
+  if (elapsed > 5_000) throw new Error(`one day of test time took ${elapsed} ms of wall time: the time skipping broke`);
 };
 
 /** Resolves the promise a held activity waits on. */

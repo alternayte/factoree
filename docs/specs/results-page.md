@@ -12,7 +12,7 @@ A Results page per workspace shows what the factory delivered over the last 7, 3
 - A rate over fewer than 5 items shows the count and no rate, in the total and in each bucket — a rate over three pull requests misleads.
 - A work item is the Linear issue of a run, or its agent session when the run has no issue — follow-up runs and PR follow-up runs share it.
 - A counted run is a run that ended in the period, except a bring-current run with no agent session — an update that runs no agent is no work.
-- Every member of the workspace reads the page, as for the Runs pages. A member of another workspace gets 404 — cost is already on each run page.
+- Every member of the workspace reads the page, as for the Runs pages. A member of another workspace gets 403, as on every other admin route, and a product of another workspace gets 404 — cost is already on each run page.
 
 ### Throughput
 - Work items delegated: work items whose first run was created in the period.
@@ -69,6 +69,6 @@ A Results page per workspace shows what the factory delivered over the last 7, 3
 - A run that ended READY_FOR_HUMAN and whose pull request closed unmerged counts under closed unmerged, and its cost under "spent on work that did not merge".
 - A run that asked one question, got an answer and then got a "request changes" review counts 2 human touches.
 - A run that waited 2 hours for an answer shows those 2 hours as human time, not as factory time.
-- A member of another workspace gets 404 for this workspace's results.
+- A member of another workspace gets 403 for this workspace's results.
 - Integration tests on seeded rows give each number of `GET /admin/results`, and the count of each list equals its number.
 - `just verify` passes.

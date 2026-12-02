@@ -2205,6 +2205,12 @@ export type GetResultsErrors = {
   /**
    * Default Response
    */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
   404: {
     error: unknown;
   };
@@ -3001,6 +3007,12 @@ export type ListPullRequestsErrors = {
   /**
    * Default Response
    */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
   404: {
     error: unknown;
   };
@@ -3483,6 +3495,19 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "triage_skipped";
+            message: string;
+            detail: {
+              findings: number;
+              reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "run_ended";
             message: string;
             detail: {
@@ -3941,6 +3966,19 @@ export type ListRunEventsResponses = {
               line: number | null;
               secret: string;
             }>;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "triage_skipped";
+          message: string;
+          detail: {
+            findings: number;
+            reason: string;
           };
           createdAt: string;
         }
@@ -4704,6 +4742,19 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "triage_skipped";
+          message: string;
+          detail: {
+            findings: number;
+            reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -5055,6 +5106,19 @@ export type ListRepositorySetupHistoryResponses = {
                 line: number | null;
                 secret: string;
               }>;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "triage_skipped";
+            message: string;
+            detail: {
+              findings: number;
+              reason: string;
             };
             createdAt: string;
           }

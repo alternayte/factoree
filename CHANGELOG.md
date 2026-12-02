@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A finding that a human decision references is triaged before the refiner, not after it. The refiner reads each verdict under the decision that references the finding, so a question about a kept finding can get its criterion in the frozen contract, and "ignore S-2" gets none. The verdict on a finding that a change request references is discarded, with no reply and no proof-pack count. An L0 run skips this triage, and a fault of it records a `triage_skipped` run event and the run goes on. An open run from 0.31.0 keeps the triage after the refiner (DI-21.363, DI-21.370, DI-21.372).
+- An agent session row no longer stays `running` after a worker shutdown. The heartbeat keeps the processes an attempt cancelled for an earlier attempt, so the next attempt ends their rows and never takes one of them over. A stop, or a provider that cannot reattach, ends those rows too (DI-21.362, DI-21.364, DI-21.371).
+- `GET /admin/results` and `GET /admin/pull-requests` answer 403 to a caller who is no member of the workspace, as every other admin route does. A product of another workspace still gives 404 (DI-21.361).
+- `tests/workflow/pr.workflow.test.ts` no longer breaks the time skipping of its shared test environment. Each test waits until the workflow has no task and no activity in flight before it terminates the workflow, and a check after each test fails when one day of test time takes more than 5 seconds.
+
 ## [0.31.0] - 2026-12-02
 
 ### Added

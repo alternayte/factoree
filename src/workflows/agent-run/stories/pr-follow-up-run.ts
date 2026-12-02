@@ -22,7 +22,7 @@ import { notify } from "../failures.js";
 import { PATCH } from "../patches.js";
 import type { Run, RunEnding } from "../run.js";
 import type { PrepareInput } from "../stages/preparation.js";
-import { triageReviewerFindings } from "../stages/triage.js";
+import { triageReferencedFindings, triageReviewerFindings } from "../stages/triage.js";
 import type { HandledThreads } from "../stages/publication.js";
 import { runChange, type ChangePlan } from "./change.js";
 import { deployFailureFindings } from "./new-run.js";
@@ -140,6 +140,22 @@ const droppedFindingsOf = (followUp: PrFollowUpInput, triaged: readonly TriagedF
     });
 };
 
+/** Issue #157. A finding a decision references, as the triage reads a review app finding. */
+const referencedFindingOf = (finding: NamedFinding): ReviewAppFinding => ({
+  key: `comment-${String(finding.commentId)}`,
+  appSlug: finding.appSlug,
+  label: finding.label,
+  reviewId: 0,
+  commentId: finding.commentId,
+  author: `${finding.appSlug}[bot]`,
+  path: finding.path,
+  line: finding.line,
+  body: finding.body,
+});
+
+/** The place of a triaged finding for the proof pack. */
+const droppedPlaceOf = (source: ReviewAppFinding | undefined): string => `${source?.author ?? "a review app"} at ${findingPlace(source ?? { path: null, line: null })}`;
+
 const reviewerName = (followUp: PrFollowUpInput): string =>
   followUp.reviewer === undefined || followUp.reviewer === null ? "PR reviewer" : `${followUp.reviewer.appSlug} (${followUp.reviewer.checkName})`;
 
@@ -178,6 +194,21 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
   const members = followUp.changeSet?.members ?? null;
   const memberOf = (slug: string) => members?.find((member) => member.repositoryFullName.toLowerCase() === slug.toLowerCase()) ?? null;
   const parts = followUpParts(followUp);
+  const decisions = followUp.decisions ?? [];
+  // Issue #157, DI-21.363. Each open finding that any human decision references joins the triage
+  // before the refiner, once per thread. The refiner does not yet know which decision is a question.
+  const referencedOpen = new Map<number, NamedFinding>();
+  for (const decision of decisions) {
+    for (const finding of decision.namedFindings ?? []) if (finding.state === "open") referencedOpen.set(finding.commentId, finding);
+  }
+  const pretriage = referencedOpen.size > 0 && patched(PATCH.questionFindingPretriage);
+  const reviewAppComments = new Set(parts.reviewAppFindings.map((finding) => finding.commentId));
+  const referenced: ReviewAppFinding[] = pretriage ? [...referencedOpen.values()].filter((finding) => !reviewAppComments.has(finding.commentId)).map(referencedFindingOf) : [];
+  /**
+   * DI-21.363, DI-21.370. The verdicts of the referenced findings, which count only once the refiner
+   * reads their decisions as questions. Empty when the triage did not run.
+   */
+  let referencedVerdicts: TriagedFinding[] = [];
   let triaged: TriagedFinding[] = [];
   let description = followUp.trigger === "reviewer" ? input.workItem.description : renderPrFollowUpDescription({ description: input.workItem.description, followUp, kept: [] });
   let initialFindings = [
@@ -222,9 +253,8 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       const source = findingByKey.get(finding.key);
       return source === undefined ? [] : [{ finding: source, defect: finding.defect }];
     }),
-    decisions: followUp.decisions ?? [],
+    decisions,
   };
-  const decisions = followUp.decisions ?? [];
   const proofPack = {
     contractRevision: followUp.contractRevision,
     trigger: followUp.trigger,
@@ -233,6 +263,30 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     dropped: triaged.filter((finding) => !finding.kept).length,
     droppedFindings: droppedFindingsOf(followUp, triaged),
     ...(parts.ciFindings.length === 0 ? {} : { ciFailures: parts.ciFindings.map((finding) => finding.name) }),
+  };
+  /**
+   * Issue #157, DI-21.363. The verdicts of the triage before the refiner, for the open findings that
+   * only question decisions reference. A kept one joins the repairs, the threads to answer and the
+   * proof pack; a dropped one gets the usual reply and joins the dropped list. The verdicts of the
+   * findings a change-request decision references are discarded: the human owns them (DI-21.312).
+   */
+  const countQuestionVerdicts = async (open: ReadonlyMap<number, NamedFinding>): Promise<void> => {
+    const byKey = new Map(referenced.map((finding) => [finding.key, finding]));
+    const keys = new Set([...open.keys()].map((commentId) => `comment-${String(commentId)}`));
+    const verdicts = referencedVerdicts.filter((finding) => keys.has(finding.key));
+    const kept = verdicts.filter((finding) => finding.kept);
+    initialFindings.push(...keptFindingLines(kept, referenced));
+    for (const finding of kept) {
+      const source = byKey.get(finding.key);
+      if (source !== undefined) handled.kept.push({ finding: source, defect: finding.defect });
+      keptFindings.push(finding);
+      proofPack.kept.push({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
+    }
+    const dropped = verdicts.filter((finding) => !finding.kept);
+    if (dropped.length === 0) return;
+    await notify(() => pullRequestReplyActivities.answerDroppedFindings({ tenantId: input.tenantId, pullRequestId: followUp.pullRequestId, findings: referenced, dropped }));
+    proofPack.dropped += dropped.length;
+    proofPack.droppedFindings.push(...dropped.map((finding) => ({ place: droppedPlaceOf(byKey.get(finding.key)), reason: finding.reason })));
   };
   /**
    * Issue #157, DI-21.316. A label in a decision is a reference, not an order. When the refiner reads
@@ -251,18 +305,15 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       if (!asked.has(decision.key)) continue;
       for (const finding of decision.namedFindings ?? []) if (finding.state === "open" && !owned.has(finding.commentId)) open.set(finding.commentId, finding);
     }
-    if (open.size === 0 || !patched(PATCH.questionFindingTriage)) return;
-    const findings: ReviewAppFinding[] = [...open.values()].map((finding) => ({
-      key: `comment-${String(finding.commentId)}`,
-      appSlug: finding.appSlug,
-      label: finding.label,
-      reviewId: 0,
-      commentId: finding.commentId,
-      author: `${finding.appSlug}[bot]`,
-      path: finding.path,
-      line: finding.line,
-      body: finding.body,
-    }));
+    if (open.size === 0) return;
+    // DI-21.363. A run that triaged the referenced findings before the refiner takes their verdicts.
+    // The triage after the refiner serves the histories from before 0.31.1 only.
+    if (pretriage) {
+      await countQuestionVerdicts(open);
+      return;
+    }
+    if (!patched(PATCH.questionFindingTriage)) return;
+    const findings: ReviewAppFinding[] = [...open.values()].map(referencedFindingOf);
     const again = await triageReviewerFindings(
       run,
       {
@@ -288,7 +339,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     }
     const dropped = again.filter((finding) => !finding.kept);
     proofPack.dropped += dropped.length;
-    proofPack.droppedFindings.push(...dropped.map((finding) => ({ place: `${byKey.get(finding.key)?.author ?? "a review app"} at ${findingPlace(byKey.get(finding.key) ?? { path: null, line: null })}`, reason: finding.reason })));
+    proofPack.droppedFindings.push(...dropped.map((finding) => ({ place: droppedPlaceOf(byKey.get(finding.key)), reason: finding.reason })));
   };
   const answering = decisions.length > 0 && patched(PATCH.decisionAnswers);
   const decisionPlan: ChangePlan["decisions"] = !answering
@@ -311,8 +362,36 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
           await run.progress(answersProgress(followUp.url, questions));
         },
       };
+  /**
+   * Issue #157, DI-21.363, DI-21.370. After an L0 report could end the run and before the work sprite,
+   * the referenced findings go to their own triage. The refiner reads each verdict under the decision
+   * that references its finding, never as a defect to repair, so the decision stays the authority.
+   */
+  const beforeRefiner =
+    referenced.length === 0
+      ? undefined
+      : async (): Promise<string> => {
+          const verdicts = await triageReferencedFindings(run, {
+            pullRequestId: followUp.pullRequestId,
+            url: followUp.url,
+            repositoryId: followUp.repositoryId,
+            repositoryFullName: followUp.repositoryFullName,
+            baseSha: followUp.baseSha,
+            headSha: followUp.headSha,
+            reviewerName: [...new Set(referenced.map((finding) => finding.appSlug))].join(", "),
+            findings: referenced,
+          });
+          referencedVerdicts = verdicts ?? [];
+          return renderPrFollowUpDescription({
+            description: input.workItem.description,
+            followUp,
+            kept: triaged.filter((finding) => finding.kept),
+            referencedVerdicts: verdicts === null ? null : new Map(verdicts.map((finding) => [finding.key, finding])),
+          });
+        };
   return await runChange(run, {
     ...(decisionPlan === undefined ? {} : { decisions: decisionPlan }),
+    ...(beforeRefiner === undefined ? {} : { beforeRefiner }),
     description,
     primaryRepository: followUp.repositoryFullName,
     targets: () => ({

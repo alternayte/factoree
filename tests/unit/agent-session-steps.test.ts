@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { runAgentActivity, type AgentSessionHeartbeat, type AgentSessionSubject } from "~/activities/agent-session-steps.js";
+import { ActivityCancellationDetails } from "@temporalio/common";
+import { AGENT_REATTACH_ERROR_TYPE, AGENT_REATTACH_UNSUPPORTED_TYPE, runAgentActivity, type AgentSessionHeartbeat, type AgentSessionSubject } from "~/activities/agent-session-steps.js";
 import { selectorRecheckHashOf } from "~/activities/validation.activities.js";
-import type { AgentInvocationControl, AgentRunResult } from "~/domain/runs/agent-runner.js";
+import { AgentWaitAbortedError, type AgentInvocationControl, type AgentRunResult } from "~/domain/runs/agent-runner.js";
 import type { SelectorRecheckRequest } from "~/domain/validation/user-validator.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 import { MemoryAgentSessionStore } from "../support/memory-agent-session-store.js";
+import { MemoryRunEventStore } from "../support/memory-run-event-store.js";
 
 /**
  * docs/specs/agent-reattach.md. The step layer across worker restarts, driven with the heartbeat
@@ -193,6 +195,85 @@ describe("the agent step layer across worker restarts", () => {
 
     expect(launched).toBe(false);
     expect(replayed.toolInputs).toEqual(['{"file_path":"/skills/a/SKILL.md"}']);
+  });
+
+  // DI-21.362. The cancelled process of an earlier attempt outlives the attempt that cancelled it.
+  it("ends the row of a process a diverged attempt cancelled when a later attempt after a worker shutdown finishes", async () => {
+    const { sandbox, sessions, dependencies: base } = world();
+    const store = new MemoryRunEventStore();
+    const dependencies = { ...base, events: { store, redactor: new Redactor(), logger: base.logger } };
+    // Attempt 1 started process A on key-a, and the worker stopped.
+    await sessions.start({ ...subject, idempotencyKey: "key-a", processId: "process-a", sandboxId: "sprite-1", processStartedAt: new Date() });
+    const first = heartbeatOf({ processId: "process-a", startedAt: 1_000, step: "old", marker: "m", index: 0, key: "key-a" });
+
+    // Attempt 2 takes another step at that index, cancels A, starts B, and a worker shutdown cancels it.
+    const second = new MockActivityEnvironment({ attempt: 2, heartbeatDetails: first });
+    let details: unknown = null;
+    second.on("heartbeat", (value: unknown) => {
+      details = structuredClone(value);
+    });
+    const shutdown = second.run(() =>
+      runAgentActivity(dependencies, subject, (steps) =>
+        steps.step("new", { key: "key-b", continues: null }, async (control) => {
+          await control.onProcess?.({ processId: "process-b", startedAt: 2_000, marker: "n" });
+          second.cancel("WORKER_SHUTDOWN", new ActivityCancellationDetails({ workerShutdown: true }));
+          throw new AgentWaitAbortedError("process-b");
+        }),
+      ),
+    );
+    await expect(shutdown).rejects.toMatchObject({ type: AGENT_REATTACH_ERROR_TYPE });
+    expect(sandbox.calls.filter((call) => call === "cancelProcess")).toHaveLength(1);
+    expect(sessions.rows.find((row) => row.idempotencyKey === "key-a")?.outcome).toBe("running");
+
+    // Attempt 3 takes B over and finishes.
+    await new MockActivityEnvironment({ attempt: 3, heartbeatDetails: details }).run(() =>
+      runAgentActivity(dependencies, subject, (steps) =>
+        steps.step("new", { key: "key-b", continues: null }, async (control) => {
+          expect(control.attach?.processId).toBe("process-b");
+          await sessions.record({ ...subject, idempotencyKey: "key-b", cliSessionId: null, model: null, effort: null, usage: null, durationMs: 10, outcome: "finished" });
+          return resultOf("process-b", "process-b");
+        }),
+      ),
+    );
+
+    const outcomes = Object.fromEntries(sessions.rows.map((row) => [row.idempotencyKey, row.outcome]));
+    expect(outcomes).toEqual({ "key-a": "failed", "key-b": "finished" });
+    const reattached = store.events.filter((event) => event.kind === "agent_reattached").map((event) => (event.detail as { processId: string }).processId);
+    expect(reattached).toEqual(["process-b"]);
+  });
+
+  // DI-21.371. A provider that cannot reattach ends the activity for good, so its attempt ends the rows.
+  it("ends the rows of the cancelled processes when the provider cannot reattach", async () => {
+    const { sessions, dependencies: base } = world();
+    const sandbox = new FakeSandbox({ ...new FakeSandbox().capabilities, processesOutliveWorker: false });
+    const dependencies = { ...base, sandbox };
+    await sessions.start({ ...subject, idempotencyKey: "key-a", processId: "process-a", sandboxId: "sprite-1", processStartedAt: new Date() });
+    const prior = heartbeatOf({ processId: "process-b", startedAt: 2_000, step: "new", marker: "n", index: 0, key: "key-b", abandoned: ["process-a"] });
+
+    const attempt = new MockActivityEnvironment({ attempt: 3, heartbeatDetails: prior }).run(() =>
+      runAgentActivity(dependencies, subject, (steps) => steps.step("new", { key: "key-b", continues: null }, () => Promise.resolve(resultOf("process-b", "process-b")))),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ type: AGENT_REATTACH_UNSUPPORTED_TYPE });
+    expect(sessions.rows.find((row) => row.idempotencyKey === "key-a")?.outcome).toBe("failed");
+  });
+
+  // DI-21.362. A running row that still names a cancelled process is not a process to take over.
+  it("starts a fresh process for a key whose running row names a process an earlier attempt cancelled", async () => {
+    const { sessions, dependencies } = world();
+    await sessions.start({ ...subject, idempotencyKey: "key-a", processId: "process-a", sandboxId: "sprite-1", processStartedAt: new Date() });
+    let control: AgentInvocationControl | null = null;
+
+    await new MockActivityEnvironment({ attempt: 3, heartbeatDetails: heartbeatOf({ abandoned: ["process-a"] }) }).run(() =>
+      runAgentActivity(dependencies, subject, (steps) =>
+        steps.step("old", { key: "key-a", continues: null }, (given) => {
+          control = given;
+          return Promise.resolve(resultOf("process-c", "process-c"));
+        }),
+      ),
+    );
+
+    expect(control!.attach).toBeUndefined();
   });
 });
 

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { agentRunWorkflow, stopSignal } from "~/workflows/agent-run.workflow.js";
 import { buildWorkflowId } from "~/temporal/workflow-id.js";
-import { createWorkflowHarness, hold, waitFor } from "./support/harness.js";
+import { createWorkflowHarness, hold, waitFor, waitForIdle } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
 
@@ -68,6 +68,7 @@ describe("AT-30 — the Proof Pack completes a successful Run", () => {
       const child = environment.client.workflow.getHandle(workflowId);
       const described = await child.describe();
       // The child waits for GitHub events. It ends here, so it cannot hold the clock of a later test.
+      await waitForIdle(child);
       await child.terminate("the test ended");
       return { result: ended, description: described };
     });

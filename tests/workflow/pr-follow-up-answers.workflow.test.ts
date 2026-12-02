@@ -100,38 +100,101 @@ describe("the human decisions of a PR follow-up run", () => {
     expect(harness.handledThreadCalls.at(-1)?.decisions.map((decision) => decision.key)).toEqual([change.key]);
   });
 
-  // Issue #157, DI-21.316. A label in a decision is a reference. A question that references an open
-  // finding gives that finding back to the triage of this run, and the implementer does not get it as
-  // part of a change request. A change request keeps its referenced finding out of the triage.
-  it("triages the open finding a question references, and keeps the finding a change request references out of the triage", async () => {
+  // Issue #157, DI-21.316, DI-21.363 and DI-21.370. A label in a decision is a reference. Every open
+  // referenced finding goes to a triage before the refiner, and the refiner reads each verdict under
+  // the decision that references it, never as a defect to repair, so the decision stays the
+  // authority. After the refiner, a verdict counts only for a finding that a question references.
+  // The verdict on a finding that a change request references is discarded: no reply and no count.
+  const named = (label: string, commentId: number, state: "open" | "answered") => ({
+    label,
+    appSlug: "sayso",
+    commentId,
+    path: "src/a.ts",
+    line: commentId,
+    body: `**${label} · major** Finding ${label}.`,
+    url: null,
+    state,
+  });
+  const criterionOf = (label: string) => ({ id: `AC-${label}`, statement: `The defect of ${label} is fixed.`, source: "ticket:quote", method: "test" as const, target: "tests/a.test.ts" });
+  /**
+   * The refiner of these tests proposes a criterion for a finding that the work item text asks to
+   * repair, or for a kept finding under a decision that does not say to ignore it.
+   */
+  const criteriaOf = (text: string) => {
+    const lines = text.split("\n");
+    return ["S-1", "S-2"]
+      .filter((label) => {
+        const repair = text.indexOf("## Defects the review apps found");
+        if (repair >= 0 && text.slice(repair).includes(`sayso ${label},`)) return true;
+        const at = lines.findIndex((line) => line.includes(`Finding ${label} of sayso`) && line.includes("The triage kept this finding; follow the decision."));
+        if (at < 0) return false;
+        const decision = lines.slice(0, at).reverse().find((line) => line.startsWith("- ")) ?? "";
+        return !decision.includes("ignore");
+      })
+      .map(criterionOf);
+  };
+
+  it("triages the open findings decisions reference before the refiner, and freezes a criterion only for the question's kept finding", async () => {
     const runId = "run-answer-referenced";
-    const named = (label: string, commentId: number, state: "open" | "answered") => ({
-      label,
-      appSlug: "sayso",
-      commentId,
-      path: "src/a.ts",
-      line: commentId,
-      body: `**${label} · major** Finding ${label}.`,
-      url: null,
-      state,
-    });
-    const asks = { ...question, body: "@factoreetemp what does S-1 mean?", namedFindings: [named("S-1", 21, "open")] };
+    const asks = { ...question, body: "@factoreetemp what about S-1?", namedFindings: [named("S-1", 21, "open")] };
     const orders = { ...change, body: "@factoreetemp ignore S-2", namedFindings: [named("S-2", 22, "open")] };
-    harness.refinerOutcomes.set(
-      runId,
-      proposed([
+    // The triage keeps both findings.
+    harness.triageOutcomes.set(runId, (call) =>
+      call.findings.map((finding) => ({ key: finding.key, kept: true, defect: `The defect at ${finding.key}.`, rule: "A prop is never null.", evidence: `src/a.ts:${String(finding.line)}`, reason: "" })),
+    );
+    harness.refinerOutcomes.set(runId, (call) => ({
+      ...proposed([
         { key: asks.key, changeRequested: false, answer: "S-1 says the caller passes null, see src/a.ts:21." },
         { key: orders.key, changeRequested: true, answer: "" },
       ]),
-    );
+      accepted: criteriaOf(call.workItemText),
+    }));
+    const before = harness.activityOrder.length;
+    const repliesBefore = harness.droppedReplyCalls.length;
 
     const result = await harness.runWorker(async () => (await harness.start("answer-referenced", { prFollowUp: followUp([asks, orders]) })).result());
 
     expect(result.status).toBe("READY_FOR_HUMAN");
-    expect(harness.triageCalls.filter((call) => call.runId === runId).map((call) => call.findings.map((finding) => finding.key))).toEqual([["comment-21"]]);
-    const decisions = harness.implementCalls.find((call) => call.runId === runId)?.humanDecisions.join("\n") ?? "";
+    expect(harness.triageCalls.filter((call) => call.runId === runId).map((call) => call.findings.map((finding) => finding.key))).toEqual([["comment-21", "comment-22"]]);
+    const order = harness.activityOrder.slice(before);
+    expect(order.indexOf("triagePullRequestFindings")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("triagePullRequestFindings")).toBeLessThan(order.indexOf("proposeRefinement"));
+    const refinerText = harness.refinerCalls.find((call) => call.runId === runId)?.workItemText ?? "";
+    expect(refinerText).not.toContain("## Defects the review apps found");
+    expect(refinerText).toContain("The triage kept this finding; follow the decision. Defect: The defect at comment-21. Rule: A prop is never null.. Evidence: src/a.ts:21.");
+    expect(harness.validationCalls.find((call) => call.runId === runId)?.acceptanceCriteria).toEqual([criterionOf("S-1")]);
+    const implement = harness.implementCalls.find((call) => call.runId === runId);
+    const decisions = implement?.humanDecisions.join("\n") ?? "";
     expect(decisions).toContain("Finding S-2 of sayso at src/a.ts:22, referenced by this decision");
     expect(decisions).not.toContain("Finding S-1");
+    expect(implement?.repairFindings).toEqual(["Review app finding at src/a.ts:21: The defect at comment-21. Rule: A prop is never null. (sayso S-1, src/a.ts:21)"]);
+    // DI-21.312. The human owns S-2: its verdict gets no reply and no proof-pack count.
+    expect(harness.droppedReplyCalls.slice(repliesBefore)).toEqual([]);
+    const proofPack = harness.proofPackCalls.filter((call) => call.runId === runId).at(-1)?.pullRequestFollowUp;
+    expect(proofPack?.kept).toEqual([{ evidence: "src/a.ts:21", defect: "The defect at comment-21.", rule: "A prop is never null." }]);
+    expect(proofPack?.dropped).toBe(0);
+  });
+
+  // DI-21.370. The triage of referenced findings is optional: a run of human decisions goes on without it.
+  it("goes on with no verdict when the triage of the referenced findings does not run", async () => {
+    const runId = "run-answer-referenced-skipped";
+    const asks = { ...question, body: "@factoreetemp what about S-1?", namedFindings: [named("S-1", 31, "open")] };
+    harness.triageHangs.set(runId, () => ({ silenceLimitMs: 600_000 }));
+    harness.refinerOutcomes.set(
+      runId,
+      proposed([
+        { key: asks.key, changeRequested: false, answer: "S-1 is about null." },
+        { key: change.key, changeRequested: true, answer: "" },
+      ]),
+    );
+    const skippedBefore = harness.triageSkippedCalls.length;
+
+    const result = await harness.runWorker(async () => (await harness.start("answer-referenced-skipped", { prFollowUp: followUp([asks, change]) })).result());
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    expect(harness.refinerCalls.find((call) => call.runId === runId)?.workItemText).toContain("The triage did not run; follow the decision.");
+    expect(harness.triageSkippedCalls.slice(skippedBefore).map((call) => call.runId)).toEqual([runId]);
+    expect(harness.implementCalls.find((call) => call.runId === runId)?.repairFindings).toEqual([]);
   });
 
   it("builds a decision the refiner did not answer", async () => {

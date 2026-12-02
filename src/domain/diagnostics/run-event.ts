@@ -112,6 +112,11 @@ export const runEventDetailSchemas = {
     where: z.enum(["capture", "publication", "setup"]),
     hits: z.array(z.object({ file: z.string(), line: z.number().nullable(), secret: z.string() })),
   }),
+  /**
+   * Issue #157, DI-21.370. The triage of the findings that human decisions reference did not run or
+   * gave no usable report, so the run went on with no verdict. `findings` is how many it held.
+   */
+  triage_skipped: z.object({ findings: z.number(), reason: z.string() }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),

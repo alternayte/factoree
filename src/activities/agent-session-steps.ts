@@ -66,7 +66,9 @@ export interface StepOptions {
  * step. DI-21.262 adds `marker` (for the CPU samples), `index` and `key` (the step's place and its
  * session row), `done` (the steps that ended, so the activity runs only the steps after the
  * reattached one) and `facts` (what the activity read before its first step, such as the worktree
- * fingerprint a session must not change).
+ * fingerprint a session must not change). DI-21.362 adds `abandoned`: the processes of an earlier
+ * attempt that an attempt cancelled and whose running rows no attempt has ended yet. A heartbeat of
+ * a worker before 0.31.1 has no such field.
  */
 export interface AgentSessionHeartbeat {
   processId: string | null;
@@ -79,6 +81,7 @@ export interface AgentSessionHeartbeat {
   key: string | null;
   done: StepMemo[];
   facts: Record<string, string>;
+  abandoned?: string[];
 }
 
 const isHeartbeat = (value: unknown): value is AgentSessionHeartbeat =>
@@ -157,7 +160,11 @@ export class AgentSessionSteps {
   private readonly onCancel = (): void => this.cancelled();
   /** The process ids this attempt waited on or knows from the heartbeat, so a running row of another process reads as new. */
   private readonly known = new Set<string>();
-  /** DI-21.270. The processes of an earlier attempt that this attempt cancelled. Their running rows end when the attempt ends. */
+  /**
+   * DI-21.270, DI-21.362. The processes of an earlier attempt that this attempt or an earlier one
+   * cancelled. Their running rows end when an attempt ends, and the heartbeat carries them across a
+   * worker shutdown, so no later attempt takes one over.
+   */
   private readonly abandoned: string[] = [];
   /**
    * docs/specs/cost-limits.md. True once a session of this activity ended `cost_cap`: its runner's
@@ -197,6 +204,14 @@ export class AgentSessionSteps {
             done: [...prior.done],
             facts: { ...prior.facts },
           };
+    // A heartbeat of a worker before 0.31.1 has no list, so the check stays lenient.
+    const priorAbandoned: unknown = prior?.abandoned;
+    for (const processId of Array.isArray(priorAbandoned) ? (priorAbandoned as unknown[]) : []) {
+      if (typeof processId !== "string" || this.abandoned.includes(processId)) continue;
+      this.abandoned.push(processId);
+      this.known.add(processId);
+    }
+    if (this.abandoned.length > 0) this.heartbeat.abandoned = [...this.abandoned];
     for (const memo of this.prior?.done ?? []) {
       this.known.add(memo.result.session.processId);
       const cli = memo.result.session.sessionId;
@@ -478,7 +493,10 @@ export class AgentSessionSteps {
    * still names a cancelled process ends, as `failed`. A failed write is logged.
    */
   async closeAbandoned(): Promise<void> {
-    for (const processId of this.abandoned.splice(0)) {
+    const closing = this.abandoned.splice(0);
+    if (closing.length === 0) return;
+    delete this.heartbeat.abandoned;
+    for (const processId of closing) {
       try {
         await this.dependencies.sessions.closeRunning(this.subject.tenantId, this.subject.runId, processId);
       } catch (error) {
@@ -508,7 +526,12 @@ export class AgentSessionSteps {
 
   /** Cancels a process of an earlier attempt. Once the cancel reached it, its running row ends with the attempt. */
   private async abandon(processId: string): Promise<void> {
-    if (await this.cancelProcess(processId)) this.abandoned.push(processId);
+    if (!(await this.cancelProcess(processId)) || this.abandoned.includes(processId)) return;
+    this.abandoned.push(processId);
+    this.known.add(processId);
+    // DI-21.362. The next attempt after a worker shutdown ends the row and never takes the process over.
+    this.heartbeat.abandoned = [...this.abandoned];
+    this.beat();
   }
 
   /** True when the sandbox took the cancel. */
@@ -659,7 +682,12 @@ export const runAgentActivity = async <T>(
     if (steps.costCapped) throw steps.capFailure();
     return output;
   } catch (error) {
-    if (error instanceof ApplicationFailure && (error.type === AGENT_REATTACH_ERROR_TYPE || error.type === AGENT_REATTACH_UNSUPPORTED_TYPE)) throw error;
+    if (error instanceof ApplicationFailure && error.type === AGENT_REATTACH_ERROR_TYPE) throw error;
+    if (error instanceof ApplicationFailure && error.type === AGENT_REATTACH_UNSUPPORTED_TYPE) {
+      // DI-21.371. The failure is not retryable, so no later attempt ends the rows of the processes this attempt cancelled.
+      await steps.closeAbandoned();
+      throw error;
+    }
     // docs/specs/cost-limits.md. Whatever the activity code made of the capped step, the run reads the cap.
     if (steps.costCapped) {
       await steps.finish();
@@ -672,9 +700,14 @@ export const runAgentActivity = async <T>(
         role: subject.role,
         activity_attempt: context.info.attempt,
       });
+      // DI-21.362. The heartbeat keeps the cancelled processes of earlier attempts, and the next attempt ends their rows.
       throw ApplicationFailure.retryable(`The worker stopped during the ${subject.label} session, and its process keeps running.`, AGENT_REATTACH_ERROR_TYPE);
     }
-    if (error instanceof CancelledFailure || (error instanceof Error && error.name === "AbortError")) throw error;
+    if (error instanceof CancelledFailure || (error instanceof Error && error.name === "AbortError")) {
+      // DI-21.362. A stop ends the rows of the processes it cancelled for earlier attempts.
+      await steps.closeAbandoned();
+      throw error;
+    }
     // A failed attempt leaves no agent behind.
     await steps.cancelCurrent();
     await steps.closeAbandoned();

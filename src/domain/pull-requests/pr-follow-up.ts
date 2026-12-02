@@ -309,15 +309,32 @@ export const unresolvedSentences = (decision: HumanDecision): string[] => (decis
  * each reference that names no finding. A label is a reference, not an order: the decision's words
  * say what to do with the finding. A decision of a history from before issue #157 has none.
  */
-export const namedFindingLines = (decision: HumanDecision, indent = "  "): string[] => [
-  ...(decision.namedFindings ?? []).map(
-    (finding) =>
+export const namedFindingLines = (decision: HumanDecision, indent = "  ", verdictOf?: (finding: NamedFinding) => string | null): string[] => [
+  ...(decision.namedFindings ?? []).map((finding) => {
+    const verdict = verdictOf?.(finding) ?? null;
+    return (
       `${indent}- Finding ${finding.label} of ${finding.appSlug} at ${findingPlace(finding)}, referenced by this decision` +
       `${finding.url === null ? "" : ` (thread ${finding.url})`}. Do what the decision says about it: fix it, leave it, or change it the way the decision asks. ` +
-      `Its text: ${quoted(oneLine(finding.body, MAX_FINDING_BODY_CHARACTERS))}`,
-  ),
+      `Its text: ${quoted(oneLine(finding.body, MAX_FINDING_BODY_CHARACTERS))}` +
+      (verdict === null ? "" : ` ${verdict}`)
+    );
+  }),
   ...unresolvedSentences(decision).map((sentence) => `${indent}- ${sentence}`),
 ];
+
+/**
+ * DI-21.370. The triage verdict on an open finding a decision references, as one sentence after the
+ * finding. The decision stays the authority, so every verdict says to follow it.
+ */
+const referencedVerdictSentence = (finding: NamedFinding, verdicts: ReadonlyMap<string, TriagedFinding> | null): string | null => {
+  if (finding.state !== "open") return null;
+  if (verdicts === null) return "The triage did not run; follow the decision.";
+  const verdict = verdicts.get(`comment-${String(finding.commentId)}`);
+  if (verdict === undefined) return null;
+  return verdict.kept
+    ? `The triage kept this finding; follow the decision. Defect: ${oneLine(verdict.defect, 600)} Rule: ${oneLine(verdict.rule, 300)}. Evidence: ${oneLine(verdict.evidence, 200)}.`
+    : `The triage dropped this finding; follow the decision. Reason: ${oneLine(verdict.reason, 600)}`;
+};
 
 /**
  * DI-21.312. The body of a decision for the refiner: the human's words, then each finding it names and
@@ -352,6 +369,12 @@ export const renderPrFollowUpDescription = (input: {
   description: string;
   followUp: PrFollowUpInput;
   kept: readonly TriagedFinding[];
+  /**
+   * DI-21.363, DI-21.370. The triage of the open findings that human decisions reference, before the
+   * refiner: each verdict by the key `comment-<id>`, or null when the triage did not run. Each verdict
+   * shows under the decision that references its finding, never as a defect to repair.
+   */
+  referencedVerdicts?: ReadonlyMap<string, TriagedFinding> | null;
 }): string => {
   const followUp = input.followUp;
   const header = [
@@ -369,6 +392,8 @@ export const renderPrFollowUpDescription = (input: {
   }
   const parts = followUpParts(followUp);
   const byKey = new Map(parts.reviewAppFindings.map((finding) => [finding.key, finding]));
+  const verdicts = input.referencedVerdicts;
+  const verdictOf = verdicts === undefined ? undefined : (finding: NamedFinding): string | null => referencedVerdictSentence(finding, verdicts);
   const decisions =
     parts.decisions.length === 0
       ? []
@@ -379,7 +404,7 @@ export const renderPrFollowUpDescription = (input: {
           "",
           ...parts.decisions.flatMap((decision) => [
             `- ${decision.author} (${decisionPlace(decision)}): ${quoted(oneLine(decision.body, MAX_FINDING_BODY_CHARACTERS))}`,
-            ...namedFindingLines(decision),
+            ...namedFindingLines(decision, "  ", verdictOf),
           ]),
           ...(followUp.omittedFindings > 0 ? [`- ${String(followUp.omittedFindings)} more comments on the pull request.`] : []),
           "",

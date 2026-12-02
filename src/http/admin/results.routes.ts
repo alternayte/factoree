@@ -175,8 +175,8 @@ const mapValues = <T extends Record<string, ResultNumber>>(numbers: T) =>
 
 /**
  * docs/specs/results-page.md. What the factory delivered, and the list behind each number. Every
- * member of the workspace reads it, as the Runs pages. A member of another workspace gets 404
- * (DI-21.347): the guard hides the workspace, and a product of another tenant is not found.
+ * member of the workspace reads it, as the Runs pages. A member of another workspace gets 403
+ * from the guard (DI-21.361), and a product of another tenant is not found.
  */
 export const registerResultRoutes = (
   app: FastifyInstance,
@@ -193,14 +193,13 @@ export const registerResultRoutes = (
   app.get(
     "/admin/results",
     {
-      config: { hideFromStrangers: true },
       schema: {
         tags: ["results"],
         operationId: "getResults",
         summary: "The numbers of the Results page, each with its count, its weekly buckets and its list filter",
         security: SESSION_SECURITY,
         querystring: schemaOf(resultsQuerySchema),
-        response: { 200: schemaOf(resultsSchema), 400: errorSchema, 404: errorSchema },
+        response: { 200: schemaOf(resultsSchema), 400: errorSchema, 403: errorSchema, 404: errorSchema },
       },
     },
     async (request, reply) => {
@@ -261,7 +260,6 @@ export const registerResultRoutes = (
   app.get(
     "/admin/pull-requests",
     {
-      config: { hideFromStrangers: true },
       schema: {
         tags: ["results"],
         operationId: "listPullRequests",
@@ -271,6 +269,7 @@ export const registerResultRoutes = (
         response: {
           200: schemaOf(z.object({ items: z.array(pullRequestListItemSchema), nextCursor: z.string().nullable(), total: z.number() })),
           400: errorSchema,
+          403: errorSchema,
           404: errorSchema,
         },
       },
