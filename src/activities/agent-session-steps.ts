@@ -682,7 +682,12 @@ export const runAgentActivity = async <T>(
     if (steps.costCapped) throw steps.capFailure();
     return output;
   } catch (error) {
-    if (error instanceof ApplicationFailure && (error.type === AGENT_REATTACH_ERROR_TYPE || error.type === AGENT_REATTACH_UNSUPPORTED_TYPE)) throw error;
+    if (error instanceof ApplicationFailure && error.type === AGENT_REATTACH_ERROR_TYPE) throw error;
+    if (error instanceof ApplicationFailure && error.type === AGENT_REATTACH_UNSUPPORTED_TYPE) {
+      // DI-21.371. The failure is not retryable, so no later attempt ends the rows of the processes this attempt cancelled.
+      await steps.closeAbandoned();
+      throw error;
+    }
     // docs/specs/cost-limits.md. Whatever the activity code made of the capped step, the run reads the cap.
     if (steps.costCapped) {
       await steps.finish();

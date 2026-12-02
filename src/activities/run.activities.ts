@@ -288,4 +288,22 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
   async recordDecision(input: { tenantId: string; runId: string; decision: FactoreeDecision }): Promise<void> {
     await dependencies.runs.appendDecision(input.tenantId, input.runId, input.decision);
   },
+
+  /**
+   * Issue #157, DI-21.370. Records that the triage of the findings human decisions reference did
+   * not run, so the run goes on with no verdict. A second call writes no second row.
+   */
+  async recordTriageSkipped(input: { tenantId: string; runId: string; stage: string; findings: number; reason: string }): Promise<void> {
+    await recordRunEvent(dependencies.events, {
+      tenantId: input.tenantId,
+      subject: { runId: input.runId },
+      stage: input.stage,
+      attempt: 0,
+      role: "reviewer",
+      kind: "triage_skipped",
+      message: `Factoree could not triage the ${String(input.findings)} ${input.findings === 1 ? "finding" : "findings"} that human decisions reference, so the run went on without a verdict. ${input.reason}`,
+      detail: { findings: input.findings, reason: input.reason },
+      idempotencyKey: `run:${input.runId}:triage-skipped`,
+    });
+  },
 });

@@ -42,6 +42,11 @@ export interface ChangePlan {
     lines: RefinerDecisionLine[];
     afterRefiner: (answers: DecisionAnswer[]) => Promise<void>;
   };
+  /**
+   * Issue #157, DI-21.370. A step after the L0 report and before the work sprite, which gives the
+   * work item text the refiner reads. Absent for every run whose decisions reference no open finding.
+   */
+  beforeRefiner?: () => Promise<string>;
 }
 
 /**
@@ -61,6 +66,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   await run.checkpoint();
   const bases = await pinTargetBases(run, firstContext, targets);
   if (refined.autonomyLevel === "L0") await reportL0(run, refined, firstContext);
+  const refinerDescription = plan.beforeRefiner === undefined ? plan.description : await plan.beforeRefiner();
 
   const workspace = await prepareWorkspace(run, {
     context: firstContext,
@@ -73,7 +79,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   });
   const refiner = await runRefiner(
     run,
-    { ...source, description: plan.description, ...(plan.decisions === undefined ? {} : { humanDecisions: plan.decisions.lines }) },
+    { ...source, description: refinerDescription, ...(plan.decisions === undefined ? {} : { humanDecisions: plan.decisions.lines }) },
     firstContext,
     workspace,
   );

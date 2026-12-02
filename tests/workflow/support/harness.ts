@@ -252,6 +252,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const triageOutcomes = new Map<string, (call: TriageActivityInput) => TriageActivityOutput["decisions"]>();
   /** The dropped findings each `answerDroppedFindings` call answers, by key. */
   const droppedReplyCalls: Array<{ pullRequestId: string; dropped: Array<{ key: string }> }> = [];
+  /** DI-21.370. Every `recordTriageSkipped` call, in order. */
+  const triageSkippedCalls: Array<{ runId: string; findings: number; reason: string }> = [];
   // docs/specs/pr-feedback-loop.md, DI-21.215 and DI-21.216. The answers and the thread replies a PR follow-up run sends.
   const decisionAnswerCalls: Array<{ pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }> = [];
   const handledThreadCalls: Array<{ pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }> }> = [];
@@ -1119,6 +1121,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       // The default triage keeps no finding, so the Run ends REPORTED with no change.
       return { decisions: triageOutcomes.get(activityInput.runId)?.(activityInput) ?? [], reportUsable: true, reportProblem: null, hang: null };
     },
+    recordTriageSkipped: async (activityInput: { runId: string; findings: number; reason: string }) => {
+      activityOrder.push("recordTriageSkipped");
+      triageSkippedCalls.push(activityInput);
+    },
     answerDroppedFindings: async (activityInput: { pullRequestId: string; dropped: Array<{ key: string }> }) => {
       activityOrder.push("answerDroppedFindings");
       droppedReplyCalls.push(activityInput);
@@ -1357,6 +1363,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     refinerOutcomes,
     triageOutcomes,
     droppedReplyCalls,
+    triageSkippedCalls,
     heldPreparations,
     heldImplementations,
     heldVerifications,

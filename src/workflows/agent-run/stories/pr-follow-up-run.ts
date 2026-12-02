@@ -22,7 +22,7 @@ import { notify } from "../failures.js";
 import { PATCH } from "../patches.js";
 import type { Run, RunEnding } from "../run.js";
 import type { PrepareInput } from "../stages/preparation.js";
-import { triageReviewerFindings } from "../stages/triage.js";
+import { triageReferencedFindings, triageReviewerFindings } from "../stages/triage.js";
 import type { HandledThreads } from "../stages/publication.js";
 import { runChange, type ChangePlan } from "./change.js";
 import { deployFailureFindings } from "./new-run.js";
@@ -204,8 +204,10 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
   const pretriage = referencedOpen.size > 0 && patched(PATCH.questionFindingPretriage);
   const reviewAppComments = new Set(parts.reviewAppFindings.map((finding) => finding.commentId));
   const referenced: ReviewAppFinding[] = pretriage ? [...referencedOpen.values()].filter((finding) => !reviewAppComments.has(finding.commentId)).map(referencedFindingOf) : [];
-  const referencedKeys = new Set(referenced.map((finding) => finding.key));
-  /** DI-21.363. The verdicts of the referenced findings, which count only once the refiner reads their decisions as questions. */
+  /**
+   * DI-21.363, DI-21.370. The verdicts of the referenced findings, which count only once the refiner
+   * reads their decisions as questions. Empty when the triage did not run.
+   */
   let referencedVerdicts: TriagedFinding[] = [];
   let triaged: TriagedFinding[] = [];
   let description = followUp.trigger === "reviewer" ? input.workItem.description : renderPrFollowUpDescription({ description: input.workItem.description, followUp, kept: [] });
@@ -215,7 +217,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     ...ciFindingLines(parts.ciFindings),
   ];
   // A reviewer run of an open history triages always, as it did before the review apps.
-  if (followUp.trigger === "reviewer" || parts.reviewAppFindings.length > 0 || referenced.length > 0) {
+  if (followUp.trigger === "reviewer" || parts.reviewAppFindings.length > 0) {
     // docs/specs/pr-feedback-loop.md, DI-21.210. A run with failed CI checks or human decisions goes
     // on when the triage keeps nothing. Only an automatic run counts toward the limit.
     const legacy = followUp.trigger === "reviewer";
@@ -228,28 +230,13 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
         repositoryFullName: followUp.repositoryFullName,
         baseSha: followUp.baseSha,
         headSha: followUp.headSha,
-        reviewerName: legacy ? reviewerName(followUp) : [...new Set([...parts.reviewAppFindings, ...referenced].map((finding) => finding.appSlug))].join(", "),
-        findings: legacy ? (followUp.findings ?? []) : [...parts.reviewAppFindings, ...referenced],
+        reviewerName: legacy ? reviewerName(followUp) : [...new Set(parts.reviewAppFindings.map((finding) => finding.appSlug))].join(", "),
+        findings: legacy ? (followUp.findings ?? []) : parts.reviewAppFindings,
       },
-      legacy
-        ? undefined
-        : {
-            endWhenNothingKept: followUp.trigger === "automatic" && parts.ciFindings.length === 0 && referenced.length === 0,
-            count: followUp.trigger === "automatic",
-            ...(referenced.length === 0 ? {} : { replyLater: referencedKeys }),
-          },
+      legacy ? undefined : { endWhenNothingKept: followUp.trigger === "automatic" && parts.ciFindings.length === 0, count: followUp.trigger === "automatic" },
     );
-    referencedVerdicts = triaged.filter((finding) => referencedKeys.has(finding.key));
-    triaged = triaged.filter((finding) => !referencedKeys.has(finding.key));
     const kept = triaged.filter((finding) => finding.kept);
-    // DI-21.363. The refiner reads the kept referenced findings with the kept review app findings.
-    const keptReferenced = referencedVerdicts.filter((finding) => finding.kept);
-    description = renderPrFollowUpDescription({
-      description: input.workItem.description,
-      followUp,
-      kept: [...kept, ...keptReferenced],
-      ...(referenced.length === 0 ? {} : { referenced }),
-    });
+    description = renderPrFollowUpDescription({ description: input.workItem.description, followUp, kept });
     initialFindings = [...initialFindings, ...keptFindingLines(kept, parts.reviewAppFindings)];
   }
   // DI-21.210. An automatic run with failed CI checks counts once, by its run id, whatever the triage kept.
@@ -375,8 +362,36 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
           await run.progress(answersProgress(followUp.url, questions));
         },
       };
+  /**
+   * Issue #157, DI-21.363, DI-21.370. After an L0 report could end the run and before the work sprite,
+   * the referenced findings go to their own triage. The refiner reads each verdict under the decision
+   * that references its finding, never as a defect to repair, so the decision stays the authority.
+   */
+  const beforeRefiner =
+    referenced.length === 0
+      ? undefined
+      : async (): Promise<string> => {
+          const verdicts = await triageReferencedFindings(run, {
+            pullRequestId: followUp.pullRequestId,
+            url: followUp.url,
+            repositoryId: followUp.repositoryId,
+            repositoryFullName: followUp.repositoryFullName,
+            baseSha: followUp.baseSha,
+            headSha: followUp.headSha,
+            reviewerName: [...new Set(referenced.map((finding) => finding.appSlug))].join(", "),
+            findings: referenced,
+          });
+          referencedVerdicts = verdicts ?? [];
+          return renderPrFollowUpDescription({
+            description: input.workItem.description,
+            followUp,
+            kept: triaged.filter((finding) => finding.kept),
+            referencedVerdicts: verdicts === null ? null : new Map(verdicts.map((finding) => [finding.key, finding])),
+          });
+        };
   return await runChange(run, {
     ...(decisionPlan === undefined ? {} : { decisions: decisionPlan }),
+    ...(beforeRefiner === undefined ? {} : { beforeRefiner }),
     description,
     primaryRepository: followUp.repositoryFullName,
     targets: () => ({

@@ -71,10 +71,11 @@ export const PATCH = {
    */
   questionFindingTriage: "question-finding-triage",
   /**
-   * DI-21.363, replacing `questionFindingTriage` for a new run. A `patched` gate: the open findings
-   * that any human decision references join the triage before the refiner, the kept ones reach the
-   * refiner's work item text, and after the refiner only the verdicts of findings that question
-   * decisions alone reference count. Only a decision with referenced findings reaches it.
+   * DI-21.363, DI-21.370, replacing `questionFindingTriage` for a new run. A `patched` gate: the open
+   * findings that any human decision references go to their own triage before the refiner, each
+   * verdict reaches the refiner under its decision, and after the refiner only the verdicts of
+   * findings that question decisions alone reference count. Only a decision with referenced findings
+   * reaches it.
    */
   questionFindingPretriage: "question-finding-pretriage",
   /**

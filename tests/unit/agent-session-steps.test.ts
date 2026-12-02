@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { ActivityCancellationDetails } from "@temporalio/common";
-import { AGENT_REATTACH_ERROR_TYPE, runAgentActivity, type AgentSessionHeartbeat, type AgentSessionSubject } from "~/activities/agent-session-steps.js";
+import { AGENT_REATTACH_ERROR_TYPE, AGENT_REATTACH_UNSUPPORTED_TYPE, runAgentActivity, type AgentSessionHeartbeat, type AgentSessionSubject } from "~/activities/agent-session-steps.js";
 import { selectorRecheckHashOf } from "~/activities/validation.activities.js";
 import { AgentWaitAbortedError, type AgentInvocationControl, type AgentRunResult } from "~/domain/runs/agent-runner.js";
 import type { SelectorRecheckRequest } from "~/domain/validation/user-validator.js";
@@ -240,6 +240,22 @@ describe("the agent step layer across worker restarts", () => {
     expect(outcomes).toEqual({ "key-a": "failed", "key-b": "finished" });
     const reattached = store.events.filter((event) => event.kind === "agent_reattached").map((event) => (event.detail as { processId: string }).processId);
     expect(reattached).toEqual(["process-b"]);
+  });
+
+  // DI-21.371. A provider that cannot reattach ends the activity for good, so its attempt ends the rows.
+  it("ends the rows of the cancelled processes when the provider cannot reattach", async () => {
+    const { sessions, dependencies: base } = world();
+    const sandbox = new FakeSandbox({ ...new FakeSandbox().capabilities, processesOutliveWorker: false });
+    const dependencies = { ...base, sandbox };
+    await sessions.start({ ...subject, idempotencyKey: "key-a", processId: "process-a", sandboxId: "sprite-1", processStartedAt: new Date() });
+    const prior = heartbeatOf({ processId: "process-b", startedAt: 2_000, step: "new", marker: "n", index: 0, key: "key-b", abandoned: ["process-a"] });
+
+    const attempt = new MockActivityEnvironment({ attempt: 3, heartbeatDetails: prior }).run(() =>
+      runAgentActivity(dependencies, subject, (steps) => steps.step("new", { key: "key-b", continues: null }, () => Promise.resolve(resultOf("process-b", "process-b")))),
+    );
+
+    await expect(attempt).rejects.toMatchObject({ type: AGENT_REATTACH_UNSUPPORTED_TYPE });
+    expect(sessions.rows.find((row) => row.idempotencyKey === "key-a")?.outcome).toBe("failed");
   });
 
   // DI-21.362. A running row that still names a cancelled process is not a process to take over.
