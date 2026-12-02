@@ -123,11 +123,14 @@ export interface FloorMoment {
 
 const ms = (iso: string): number => new Date(iso).getTime();
 
+/** Reads an ISO time as epoch milliseconds. A FloorIndex reads the times it parsed once. */
+export type TimeOf = (iso: string) => number;
+
 /** The newest change at or before `at`, or null before the first change. */
-const changeAt = <T extends { at: string }>(changes: T[], at: number): { change: T; index: number } | null => {
+const changeAt = <T extends { at: string }>(changes: T[], at: number, time: TimeOf = ms): { change: T; index: number } | null => {
   let found: { change: T; index: number } | null = null;
   changes.forEach((change, index) => {
-    if (ms(change.at) <= at) found = { change, index };
+    if (time(change.at) <= at) found = { change, index };
   });
   return found;
 };
@@ -190,11 +193,11 @@ export const statusWords = (status: string): string => STATUS_WORDS[status] ?? s
  * Where one run is at `at`, or null when it is not on the floor: not created yet, or ended so
  * long ago that the floor dropped it.
  */
-export const crateAt = (run: FloorRunJson, at: number): CrateState | null => {
-  const current = changeAt(run.statuses, at);
+export const crateAt = (run: FloorRunJson, at: number, time: TimeOf = ms): CrateState | null => {
+  const current = changeAt(run.statuses, at, time);
   if (current === null) return null;
   const status = current.change.status;
-  const since = ms(current.change.at);
+  const since = time(current.change.at);
   const previous = current.index > 0 ? run.statuses[current.index - 1]!.status : null;
   const previousPlace = current.index > 0 ? placeAtIndex(run.statuses, current.index - 1) : null;
   const repairs = run.statuses.filter((change, index) => index <= current.index && change.status === "REPAIRING").length;
@@ -210,24 +213,24 @@ export const crateAt = (run: FloorRunJson, at: number): CrateState | null => {
   }
 
   // The run ended. Its pull requests decide where it is now.
-  const opened = run.pullRequests.filter((pr) => ms(pr.openedAt) <= at);
-  const open = opened.filter((pr) => pr.closedAt === null || ms(pr.closedAt) > at);
-  const merged = opened.filter((pr) => pr.state === "merged" && pr.closedAt !== null && ms(pr.closedAt) <= at);
-  const closed = opened.filter((pr) => pr.state === "closed" && pr.closedAt !== null && ms(pr.closedAt) <= at);
+  const opened = run.pullRequests.filter((pr) => time(pr.openedAt) <= at);
+  const open = opened.filter((pr) => pr.closedAt === null || time(pr.closedAt) > at);
+  const merged = opened.filter((pr) => pr.state === "merged" && pr.closedAt !== null && time(pr.closedAt) <= at);
+  const closed = opened.filter((pr) => pr.state === "closed" && pr.closedAt !== null && time(pr.closedAt) <= at);
   const fromDock = { from: "dock" as Place, repair: false };
   if (open.length > 0) {
     return { ...base, ...fromDock, place: "yard", label: "PR open · waits for review", tone: "warning", human: true };
   }
   if (merged.length > 0) {
-    const mergedAt = Math.max(...merged.map((pr) => ms(pr.closedAt!)));
-    const deployed = run.deploys.filter((deploy) => deploy.state === "success" && ms(deploy.at) <= at);
+    const mergedAt = Math.max(...merged.map((pr) => time(pr.closedAt!)));
+    const deployed = run.deploys.filter((deploy) => deploy.state === "success" && time(deploy.at) <= at);
     if (deployed.length > 0) {
-      const deployedAt = Math.max(...deployed.map((deploy) => ms(deploy.at)));
+      const deployedAt = Math.max(...deployed.map((deploy) => time(deploy.at)));
       if (at - deployedAt > 60_000) return null;
       return { ...base, from: "gate", repair: false, place: "gone", since: deployedAt, label: `Deployed to ${deployed.at(-1)!.environment}`, tone: "success", human: false, mark: "deployed" };
     }
     if (at - mergedAt > MERGED_VISIBLE_MS) return null;
-    const failedDeploy = run.deploys.some((deploy) => deploy.state === "failure" && ms(deploy.at) <= at);
+    const failedDeploy = run.deploys.some((deploy) => deploy.state === "failure" && time(deploy.at) <= at);
     return {
       ...base,
       from: "yard",
@@ -257,12 +260,12 @@ export const crateAt = (run: FloorRunJson, at: number): CrateState | null => {
 };
 
 /** The checks that failed into a repair within ALERT_MS before `at`, by machine. */
-const alertsAt = (runs: FloorRunJson[], at: number): FloorMoment["alerts"] => {
+const alertsAt = (runs: FloorRunJson[], at: number, time: TimeOf): FloorMoment["alerts"] => {
   const alerts: FloorMoment["alerts"] = [];
   for (const run of runs) {
     run.statuses.forEach((change, index) => {
       if (change.status !== "REPAIRING" || index === 0) return;
-      const when = ms(change.at);
+      const when = time(change.at);
       if (when > at || at - when > ALERT_MS) return;
       const place = placeAtIndex(run.statuses, index - 1);
       if (place === "test" || place === "lab" || place === "inspect") alerts.push({ productId: run.productId, station: place });
@@ -275,9 +278,9 @@ const alertsAt = (runs: FloorRunJson[], at: number): FloorMoment["alerts"] => {
  * The floor at `at`. Live passes the present and the newest pulses. Replay passes a moment of the
  * window, and each session shows its newest pulse of the 15 seconds before it.
  */
-export const floorAt = (floor: FloorJson, at: number, live: boolean): FloorMoment => {
+export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeOf = ms): FloorMoment => {
   const crates = floor.runs.flatMap((run) => {
-    const crate = crateAt(run, at);
+    const crate = crateAt(run, at, time);
     return crate === null ? [] : [crate];
   });
   // The oldest run takes the first slot of a place, so crates keep their slots from frame to frame.
@@ -287,16 +290,16 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean): FloorMomen
   const newest = new Map<string, FloorJson["pulses"][number]>();
   const retroPulses = new Map<string, FloorJson["pulses"][number]>();
   for (const pulse of floor.pulses) {
-    const when = ms(pulse.at);
+    const when = time(pulse.at);
     if (!live && (when > at || at - when > REPLAY_PULSE_MS)) continue;
     if (pulse.retroId !== null) {
       const known = retroPulses.get(pulse.retroId);
-      if (known === undefined || ms(known.at) < when) retroPulses.set(pulse.retroId, pulse);
+      if (known === undefined || time(known.at) < when) retroPulses.set(pulse.retroId, pulse);
       continue;
     }
     const key = `${pulse.runId ?? `setup:${pulse.setupId ?? ""}`}:${pulse.role}`;
     const known = newest.get(key);
-    if (known === undefined || ms(known.at) < when) newest.set(key, pulse);
+    if (known === undefined || time(known.at) < when) newest.set(key, pulse);
   }
   const placeOfRun = new Map(crates.map((crate) => [crate.run.id, crate]));
   const operators: OperatorState[] = [];
@@ -309,33 +312,87 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean): FloorMomen
       owner: pulse.runId ?? `setup:${pulse.setupId ?? ""}`,
       role: pulse.role,
       toolKind: pulse.toolKind,
-      lastOutputAt: ms(pulse.lastOutputAt),
+      lastOutputAt: time(pulse.lastOutputAt),
       productId,
     });
   }
   const setups = floor.setups.flatMap((setup) => {
-    const current = changeAt(setup.statuses, at);
+    const current = changeAt(setup.statuses, at, time);
     if (current === null) return [];
     const status = current.change.status;
     return status === "queued" || status === "running" ? [{ setup, status }] : [];
   });
   // A retro is on the floor from its start until it ends. Live, a retro with no end runs while its status says so.
   const retros = floor.retros.flatMap((retro): RetroState[] => {
-    if (ms(retro.startedAt) > at) return [];
-    if (retro.endedAt === null ? retro.status !== "running" : ms(retro.endedAt) <= at) return [];
+    if (time(retro.startedAt) > at) return [];
+    if (retro.endedAt === null ? retro.status !== "running" : time(retro.endedAt) <= at) return [];
     const pulse = retroPulses.get(retro.id);
     return [
       {
         retro,
         productId: pulse?.productId ?? null,
         toolKind: pulse?.toolKind ?? null,
-        lastOutputAt: pulse === undefined ? null : ms(pulse.lastOutputAt),
+        lastOutputAt: pulse === undefined ? null : time(pulse.lastOutputAt),
       },
     ];
   });
   const human = crates.filter((crate) => crate.human);
   const running = crates.filter((crate) => !crate.human && !isEnded(crate) && crate.place !== "intake").length;
-  return { at, crates, operators, setups, retros, alerts: alertsAt(floor.runs, at), human, running };
+  return { at, crates, operators, setups, retros, alerts: alertsAt(floor.runs, at, time), human, running };
+};
+
+/**
+ * docs/specs/floor-replay.md, DI-21.377. A floor answer with every time parsed once, and every time
+ * at which floorAt can give another answer, in order. Between two of them the moment is the same
+ * but for its `at`, so the scene computes it again only when the clock reaches the next one.
+ */
+export interface FloorIndex {
+  json: FloorJson;
+  live: boolean;
+  time: TimeOf;
+  changes: number[];
+}
+
+export const indexFloor = (json: FloorJson, live: boolean): FloorIndex => {
+  const parsed = new Map<string, number>();
+  const time: TimeOf = (iso) => {
+    let value = parsed.get(iso);
+    if (value === undefined) {
+      value = ms(iso);
+      parsed.set(iso, value);
+    }
+    return value;
+  };
+  return { json, live, time, changes: changeTimes(json, live, time) };
+};
+
+/**
+ * Every time at which floorAt can change its answer. A rule that compares with `<=` changes at its
+ * time, and a rule that compares with `>` one millisecond after. A new time rule in crateAt,
+ * alertsAt or floorAt adds its time here.
+ */
+export const changeTimes = (floor: FloorJson, live: boolean, time: TimeOf = ms): number[] => {
+  const times: number[] = [];
+  for (const run of floor.runs) {
+    run.statuses.forEach((change) => {
+      const when = time(change.at);
+      times.push(when, when + ENDED_VISIBLE_MS + 1);
+      if (change.status === "REPAIRING") times.push(when + ALERT_MS + 1);
+    });
+    for (const pr of run.pullRequests) {
+      times.push(time(pr.openedAt));
+      if (pr.closedAt !== null) times.push(time(pr.closedAt), time(pr.closedAt) + MERGED_VISIBLE_MS + 1);
+    }
+    for (const deploy of run.deploys) times.push(time(deploy.at), time(deploy.at) + 60_000 + 1);
+  }
+  // Live shows the newest pulse of each session whatever its time.
+  if (!live) for (const pulse of floor.pulses) times.push(time(pulse.at), time(pulse.at) + REPLAY_PULSE_MS + 1);
+  for (const setup of floor.setups) for (const change of setup.statuses) times.push(time(change.at));
+  for (const retro of floor.retros) {
+    times.push(time(retro.startedAt));
+    if (retro.endedAt !== null) times.push(time(retro.endedAt));
+  }
+  return times.sort((a, b) => a - b);
 };
 
 /** True for a crate whose run ended: in the yard, at the gate, in the bin, gone or at the dock after its end. */

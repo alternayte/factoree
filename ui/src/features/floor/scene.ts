@@ -4,8 +4,8 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import type { FloorClock } from "./clock";
-import { builtAt, floorAt, nextBuilding, ROLE_STATION, SILENT_MS, STATION_CREW, STATIONS, stationIndex, type CrateState, type FloorJson, type FloorMoment, type Place, type StationKey, type Tone } from "./model";
+import { nextChangeAfter, type FloorClock } from "./clock";
+import { builtAt, floorAt, indexFloor, nextBuilding, ROLE_STATION, SILENT_MS, STATION_CREW, STATIONS, stationIndex, type CrateState, type FloorIndex, type FloorJson, type FloorMoment, type Place, type StationKey, type Tone } from "./model";
 import { MODEL_BASE, MODELS, type ModelName } from "./models";
 import { barrels, crewFigure, emptyAnimated, lampPost, pallet, propMaterials, racks, rail, seeded, silo, tankFarm, truckBay, walkway, warehouse, type Animated } from "./props";
 
@@ -488,14 +488,18 @@ export class FloorScene {
   private repairBelts = new Map<string, THREE.MeshStandardMaterial[]>();
   private readonly puffGeometry = new THREE.SphereGeometry(0.28, 10, 8);
   private belts: THREE.Texture[] = [];
-  /** docs/specs/floor-replay.md, DI-21.373. The floor answer, and the moment of the clock the last frame drew. */
-  private floor: { json: FloorJson; live: boolean } | null = null;
+  /** docs/specs/floor-replay.md, DI-21.373. The floor answer, parsed once, and the moment the frames draw. */
+  private floor: FloorIndex | null = null;
   private floorChanged = false;
   private moment: FloorMoment | null = null;
+  /** DI-21.377. The floor time the moment was computed at, and the next time it can change. */
+  private momentFrom = 0;
+  private nextChange = Infinity;
   private seenJumps = -1;
-  /** The moment React last saw, by its key, and the wall time it got it. */
+  /** What React last got: the key of its moment, the frame time and the floor time. */
   private shownKey = "";
-  private shownAt = 0;
+  private shownAt = -Infinity;
+  private shownFloorAt = NaN;
   private selected: Pick | null = null;
   private frame = 0;
   private readonly raycaster = new THREE.Raycaster();
@@ -519,7 +523,10 @@ export class FloorScene {
       clock: FloorClock;
       /** Called each frame with the floor time, for the clock text and the scrubber. */
       onFrame: (at: number) => void;
-      /** Called with the moment when what it shows changes, and at least four times a second while it moves. */
+      /**
+       * Called with the moment and the clock time: at once when what the moment shows changes, and
+       * about four times a second while the clock moves. At most once per frame.
+       */
       onMoment: (moment: FloorMoment) => void;
       onPick: (pick: Pick | null) => void;
       /** Called each frame with the screen position of the selected object, or null. */
@@ -653,7 +660,7 @@ export class FloorScene {
 
   /** The floor answer that each frame reads at the time of the clock. Live takes the newest pulses. */
   setFloor(floor: FloorJson, live: boolean): void {
-    this.floor = { json: floor, live };
+    this.floor = indexFloor(floor, live);
     this.floorChanged = true;
   }
 
@@ -1043,22 +1050,31 @@ export class FloorScene {
     // places the crates and names the state; the loop time of the same clock runs the looping
     // motion, and stops with it on pause.
     const clock = this.options.clock;
-    clock.advance(performance.timeOrigin + frameTime);
+    clock.advance(frameTime);
     const now = clock.loop;
     const dt = clock.loopDelta / 1000;
     /** The floor time of the frame before: a change seen now happened after it. */
     const before = clock.at - clock.delta;
     const jumped = clock.jumps !== this.seenJumps;
     this.seenJumps = clock.jumps;
-    if (this.floor !== null && (this.floorChanged || this.moment === null || this.moment.at !== clock.at)) {
+    // DI-21.377. The moment changes only at the change times of the floor, so the scene computes it
+    // again only when the clock reaches the next one, after a jump, or with a new answer. A frame
+    // between them only moves the parts.
+    const floor = this.floor;
+    let changed = false;
+    if (floor !== null && (this.floorChanged || jumped || this.moment === null || clock.at >= this.nextChange || clock.at < this.momentFrom)) {
       this.floorChanged = false;
-      this.moment = floorAt(this.floor.json, clock.at, this.floor.live);
+      this.moment = floorAt(floor.json, clock.at, floor.live, floor.time);
+      this.momentFrom = clock.at;
+      this.nextChange = nextChangeAfter(floor.changes, clock.at);
       const key = FloorScene.momentKey(this.moment);
-      if (key !== this.shownKey || frameTime - this.shownAt >= 250) {
-        this.shownKey = key;
-        this.shownAt = frameTime;
-        this.options.onMoment(this.moment);
-      }
+      changed = key !== this.shownKey;
+      this.shownKey = key;
+    }
+    if (this.moment !== null && (changed || (frameTime - this.shownAt >= 250 && clock.at !== this.shownFloorAt))) {
+      this.shownAt = frameTime;
+      this.shownFloorAt = clock.at;
+      this.options.onMoment({ ...this.moment, at: clock.at });
     }
     this.options.onFrame(clock.at);
     const motion = !this.options.reducedMotion;
@@ -1182,7 +1198,7 @@ export class FloorScene {
         figuresSeen.add(key);
         const count = perMachine.get(`${operator.productId}:${station}`) ?? 0;
         perMachine.set(`${operator.productId}:${station}`, count + 1);
-        const silent = moment.at - operator.lastOutputAt;
+        const silent = clock.at - operator.lastOutputAt;
         const crewMember = this.stationCrew.get(`${operator.productId}:${station}`);
         if (count === 0 && crewMember !== undefined) {
           // The crew member works this session: its pill rides above it.
@@ -1279,13 +1295,13 @@ export class FloorScene {
         const order = retro.retro.productIds.length === 0 ? [...known] : retro.retro.productIds.filter((id) => known.has(id));
         if (order.length === 0) continue;
         consultantsSeen.add(retro.retro.id);
-        const elapsed = Math.max(0, moment.at - Date.parse(retro.retro.startedAt));
+        const elapsed = Math.max(0, clock.at - (floor?.time(retro.retro.startedAt) ?? clock.at));
         // The pulse names the product the session reads. Before the first pulse, the walk goes line by line.
         const productId =
           retro.productId !== null && known.has(retro.productId)
             ? retro.productId
             : order[Math.floor(elapsed / CONSULTANT_DWELL_MS) % order.length]!;
-        const lap = (moment.at % CONSULTANT_LAP_MS) / CONSULTANT_LAP_MS;
+        const lap = (clock.at % CONSULTANT_LAP_MS) / CONSULTANT_LAP_MS;
         const along = motion ? 1 - Math.abs(1 - 2 * lap) : 0.5;
         const target = new THREE.Vector3(this.x(0) - 1 + along * (this.x(9) + 2), 0, this.lineZ(productId) + CONSULTANT_Z);
         let consultant = this.consultants.get(retro.retro.id);
@@ -1325,10 +1341,10 @@ export class FloorScene {
           consultant.group.rotation.y = Math.atan2(target.x - position.x, target.z - position.z);
         }
         position.y = motion && distance > 0.05 ? Math.abs(Math.sin(now / 160)) * 0.06 : 0;
-        const silent = retro.lastOutputAt !== null && moment.at - retro.lastOutputAt > SILENT_MS;
+        const silent = retro.lastOutputAt !== null && clock.at - retro.lastOutputAt > SILENT_MS;
         consultant.head.color.setHex(silent ? TOKENS.warning : TOKENS.accent);
         const name = this.lines.find((line) => line.productId === productId)?.name ?? "";
-        const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(moment.at - retro.lastOutputAt!) : retro.toolKind;
+        const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(clock.at - retro.lastOutputAt!) : retro.toolKind;
         consultant.pill.textContent = `Retro · ${name} · ${doing}`;
         consultant.pill.dataset.tone = silent ? "warn" : "accent";
         this.place(consultant.pill, position.clone().setY(2.9));

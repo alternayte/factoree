@@ -23,6 +23,18 @@ export const replayAdvance = (at: number, delta: number, spans: ReplaySpans, to:
   return upcoming === undefined ? to : Math.min(to, Math.max(next, upcoming - lead));
 };
 
+/** DI-21.377. The first of the sorted change `times` after `at`, or Infinity: when the floor moment can next change. */
+export const nextChangeAfter = (times: readonly number[], at: number): number => {
+  let low = 0;
+  let high = times.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (times[middle]! <= at) low = middle + 1;
+    else high = middle;
+  }
+  return times[low] ?? Infinity;
+};
+
 /** The longest wall time one frame may move the clock: a hidden tab does not fast-forward the replay. */
 export const MAX_FRAME_MS = 250;
 
@@ -33,7 +45,10 @@ export const MAX_FRAME_MS = 250;
  */
 export const LOOP_SPEED_MAX = 10;
 
-type Mode = { kind: "live"; offset: number } | { kind: "replay"; to: number; spans: ReplaySpans; lead: number };
+/** DI-21.376. How long the live clock takes to move most of the way to a new server offset. */
+export const OFFSET_SMOOTH_MS = 1000;
+
+type Mode = { kind: "live"; offset: number; target: number } | { kind: "replay"; to: number; spans: ReplaySpans; lead: number };
 
 export class FloorClock {
   /** The floor time now, in epoch milliseconds. */
@@ -51,16 +66,29 @@ export class FloorClock {
   /** The floor and loop milliseconds the last advance moved. */
   delta = 0;
   loopDelta = 0;
-  private wall: number | null = null;
-  private mode: Mode = { kind: "live", offset: 0 };
+  private frame: number | null = null;
+  private mode: Mode | null = null;
 
-  constructor(at: number) {
+  /** `now` reads the wall time in epoch milliseconds. */
+  constructor(
+    at: number,
+    private readonly now: () => number = Date.now,
+  ) {
     this.at = at;
   }
 
-  /** Live: the floor time is the wall time plus the offset to the server clock. */
+  /**
+   * Live: the floor time is the wall time plus the offset to the server clock. DI-21.376: a new
+   * offset of the same live mode is a target that the clock moves to over about OFFSET_SMOOTH_MS,
+   * so the latency of each poll does not shake the floor.
+   */
   live(offset: number): void {
-    this.mode = { kind: "live", offset };
+    if (this.mode?.kind === "live") {
+      this.mode.target = offset;
+      return;
+    }
+    this.mode = { kind: "live", offset, target: offset };
+    this.seek(this.now() + offset);
   }
 
   replay(to: number, spans: ReplaySpans, lead: number): void {
@@ -72,24 +100,31 @@ export class FloorClock {
     this.jumps += 1;
   }
 
-  /** Moves the clock to the wall time `wall`, in epoch milliseconds. */
-  advance(wall: number): void {
-    const last = this.wall;
-    this.wall = wall;
-    const elapsed = last === null ? 0 : Math.max(0, Math.min(MAX_FRAME_MS, wall - last));
+  /**
+   * Moves the clock to the animation frame at `frameTime`, in the milliseconds of
+   * requestAnimationFrame. The frame time gives only the elapsed time of replay and the loops; live
+   * reads the wall time, which a sleep of the computer does not stop (DI-21.375).
+   */
+  advance(frameTime: number): void {
+    const last = this.frame;
+    this.frame = frameTime;
+    const elapsed = last === null ? 0 : Math.max(0, Math.min(MAX_FRAME_MS, frameTime - last));
     const before = this.at;
-    if (this.mode.kind === "live") {
-      this.at = wall + this.mode.offset;
-    } else if (this.playing && elapsed > 0) {
+    const mode = this.mode;
+    if (mode?.kind === "live") {
+      mode.offset += (mode.target - mode.offset) * Math.min(1, elapsed / OFFSET_SMOOTH_MS);
+      // A smaller offset never moves the floor back: it holds until the time catches up.
+      this.at = Math.max(before, this.now() + mode.offset);
+    } else if (mode?.kind === "replay" && this.playing && elapsed > 0) {
       const step = elapsed * this.speed;
-      this.at = replayAdvance(before, step, this.mode.spans, this.mode.to, this.mode.lead);
+      this.at = replayAdvance(before, step, mode.spans, mode.to, mode.lead);
       // More than the step is a jump over quiet time.
       if (this.at > before + step + 1) this.jumps += 1;
     }
     this.delta = this.at - before;
     // A loop moves as far as the floor moved, at most LOOP_SPEED_MAX times the wall time: paused
     // or at the window end it stands still.
-    this.loopDelta = this.mode.kind === "live" ? elapsed : Math.min(LOOP_SPEED_MAX * elapsed, Math.max(0, this.delta));
+    this.loopDelta = mode?.kind === "live" ? elapsed : Math.min(LOOP_SPEED_MAX * elapsed, Math.max(0, this.delta));
     this.loop += this.loopDelta;
   }
 }

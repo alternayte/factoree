@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- Floor replay keeps every part of the floor in sync at the selected speed. One floor clock moves the crates, the belts, the crew, the props, the retro consultant, the labels, the clock text and the scrubber, per animation frame and not in 250 ms steps. A crate walks between two stations at the replay speed, pause stops everything, and a seek, a timeline mark, previous and next, and a jump over quiet time put each crate where that moment puts it. Looping motion such as the belt stripes runs at the replay speed up to 10x, so it does not flicker at 60x and 120x (DI-21.373, DI-21.374).
+- Floor replay keeps every part of the floor in sync at the selected speed. One floor clock moves the crates, the belts, the crew, the props, the retro consultant, the labels, the clock text and the scrubber, per animation frame and not in 250 ms steps. A crate walks between two stations at the replay speed, pause stops everything, and a seek, a timeline mark, previous and next, and a jump over quiet time put each crate where that moment puts it. Looping motion such as the belt stripes runs at the replay speed up to 10x, so it does not flicker at 60x and 120x. Live time follows the wall clock after the computer sleeps, does not shake with the latency of each poll, and runs while the models load (DI-21.373 to DI-21.378).
 
 ## [0.31.1] - 2026-12-02
 

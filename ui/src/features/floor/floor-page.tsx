@@ -201,9 +201,9 @@ function Floor({
     if (target !== undefined) jumpToRun(target.id);
   };
 
-  // The moment React shows: the one the scene draws, or the clock's own until the scene is ready.
-  const [sceneMoment, setSceneMoment] = useState<FloorMoment | null>(null);
-  const moment: FloorMoment = useMemo(() => sceneMoment ?? floorAt(floor, clock.at, !replay), [sceneMoment, floor, clock, replay]);
+  // The moment React shows: the one the clock's owner hands it, or the clock's own before the first.
+  const [shownMoment, setShownMoment] = useState<FloorMoment | null>(null);
+  const moment: FloorMoment = useMemo(() => shownMoment ?? floorAt(floor, clock.at, !replay), [shownMoment, floor, clock, replay]);
   const clockText = useRef<HTMLSpanElement>(null);
   const scrubber = useRef<HTMLInputElement>(null);
   const replayRef = useRef(replay);
@@ -212,6 +212,38 @@ function Floor({
     // The clock text belongs to the clock, not to React: React writes it once, the frames after.
     if (clockText.current !== null) clockText.current.textContent = formatClock(clock.at, replay);
   }, [clock, replay]);
+  // The clock text and the scrubber follow the clock each frame, outside React.
+  const showClock = useRef((at: number) => {
+    const text = formatClock(at, replayRef.current);
+    if (clockText.current !== null && clockText.current.textContent !== text) clockText.current.textContent = text;
+    const input = scrubber.current;
+    if (input !== null) input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), at)));
+  }).current;
+
+  // DI-21.378. Until the models load, the page advances the clock, so live keeps time and replay
+  // plays. The frame the scene exists, the page loop stops and the scene owns the clock: one owner
+  // advances it at any moment.
+  const floorRef = useRef({ floor, live: !replay });
+  useEffect(() => {
+    floorRef.current = { floor, live: !replay };
+  }, [floor, replay]);
+  useEffect(() => {
+    if (ready) return;
+    let frame = 0;
+    let shownAt = -Infinity;
+    const tick = (frameTime: number) => {
+      if (scene.current !== null) return;
+      clock.advance(frameTime);
+      showClock(clock.at);
+      if (frameTime - shownAt >= 250) {
+        shownAt = frameTime;
+        setShownMoment(floorAt(floorRef.current.floor, clock.at, floorRef.current.live));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [ready, clock, showClock]);
 
   // The scene: built once the models load, kept for the life of the page.
   useEffect(() => {
@@ -224,14 +256,8 @@ function Floor({
         scene.current = new FloorScene(container, models, {
           reducedMotion,
           clock,
-          onFrame: (at) => {
-            // The clock text and the scrubber follow the clock each frame, outside React.
-            const text = formatClock(at, replayRef.current);
-            if (clockText.current !== null && clockText.current.textContent !== text) clockText.current.textContent = text;
-            const input = scrubber.current;
-            if (input !== null) input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), at)));
-          },
-          onMoment: setSceneMoment,
+          onFrame: showClock,
+          onMoment: setShownMoment,
           onPick: (next) => {
             if (next?.kind === "retro") {
               void navigateRef.current({ to: "/retro/$retroId", params: { retroId: next.id }, search: { ws: workspaceRef.current } });
@@ -255,7 +281,7 @@ function Floor({
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [reducedMotion, clock]);
+  }, [reducedMotion, clock, showClock]);
 
   useEffect(() => {
     scene.current?.setLines(floor.lines);
