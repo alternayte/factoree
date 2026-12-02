@@ -1,0 +1,39 @@
+# docs/specs/linear-first.md, DI-21.380. The Linear-named words that src/domain, src/workflows and
+# src/activities hold. checks/linear-names.sh fails on a word that is not in this list, and on a
+# word in this list that the source no longer holds. Remove a word when its last use goes.
+Linear
+LinearActivityDependencies
+LinearAppSettings
+LinearContextSource
+LinearInstallationError
+LinearOAuthPort
+LinearTeamLookup
+LinearTokenProvider
+PullRequestLinearReplyEvent
+RefreshedLinearToken
+createLinearActivities
+findByLinearTeamId
+isDeliveredLinearItem
+isGithubOrLinearCredentialValue
+linear
+linearAgentSessionId
+linearDecisionRef
+linearIssue
+linearIssueId
+linearIssueIdentifier
+linearIssueUrl
+linearIssues
+linearProject
+linearProjects
+linearSilent
+linearTeamId
+linearTeamKey
+linearTeamLookup
+linearWorkspaceId
+linear_issue
+linear_reply
+linear_team_key_renamed
+linear_token
+linear_workspace_id
+normalizeLinearMarkup
+renameLinearTeamKey

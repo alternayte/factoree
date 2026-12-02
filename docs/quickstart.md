@@ -5,6 +5,10 @@ real GitHub repository, a real sandbox provider, a local Temporal dev server,
 and a PostgreSQL container. With Fly Sprites, `docs/live-acceptance.md` calls
 this Path A-Sprite. It is not SDD section 66 proof.
 
+Factoree needs a Linear workspace and a GitHub organisation or user account.
+You delegate work and answer Factoree's questions in Linear. GitHub holds the
+code and the pull requests. Factoree does not support other work sources.
+
 The environment file holds infrastructure only. The setup screens of the UI
 configure the GitHub App, the Linear app, the sandbox provider and the first
 Product. Factoree stores these settings in PostgreSQL and encrypts every

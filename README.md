@@ -6,6 +6,10 @@ An agent claim is never evidence. Factoree runs the checks itself and decides fr
 
 Factoree is a Temporal worker and an HTTP API in TypeScript on Node 24, with PostgreSQL for its state. One image, `ghcr.io/alternayte/factoree`, holds both.
 
+## Requirements
+
+Factoree needs a Linear workspace and a GitHub organisation or user account. You delegate work and answer Factoree's questions in Linear. GitHub holds the code and the pull requests. Factoree does not support other work sources.
+
 ## Install
 
 **Docker Compose** on one machine. It starts PostgreSQL, a Temporal server on the same PostgreSQL, a one-time migration, the API and the worker from the released images, with no checkout:

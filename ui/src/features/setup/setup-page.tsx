@@ -6,6 +6,7 @@ import { GitHubAppStep } from "./github-app-step";
 import { GitHubInstallStep } from "./github-install-step";
 import { LinearStep } from "./linear-step";
 import { ProductStep } from "./product-step";
+import { RequirementsStep } from "./requirements-step";
 import { SandboxStep } from "./sandbox-step";
 import { useSetup } from "./setup-context";
 import { firstOpenStep, SETUP_STEPS, type SetupStepId } from "./steps";
@@ -56,6 +57,7 @@ export function SetupSteps({ linearError }: { linearError?: string }) {
       }
     >
       <div key={active}>
+        {active === "requirements" ? <RequirementsStep onContinue={() => setChosen("github-app")} /> : null}
         {active === "github-app" ? <GitHubAppStep /> : null}
         {active === "linear" ? <LinearStep linearError={linearError} /> : null}
         {active === "github-install" ? <GitHubInstallStep /> : null}
