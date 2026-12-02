@@ -4,7 +4,8 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { builtAt, nextBuilding, ROLE_STATION, SILENT_MS, STATION_CREW, STATIONS, stationIndex, type CrateState, type FloorMoment, type Place, type StationKey, type Tone } from "./model";
+import { nextChangeAfter, type FloorClock } from "./clock";
+import { builtAt, floorAt, indexFloor, nextBuilding, ROLE_STATION, SILENT_MS, STATION_CREW, STATIONS, stationIndex, type CrateState, type FloorIndex, type FloorJson, type FloorMoment, type Place, type StationKey, type Tone } from "./model";
 import { MODEL_BASE, MODELS, type ModelName } from "./models";
 import { barrels, crewFigure, emptyAnimated, lampPost, pallet, propMaterials, racks, rail, seeded, silo, tankFarm, truckBay, walkway, warehouse, type Animated } from "./props";
 
@@ -141,6 +142,7 @@ const BELT_OFFSET = 0;
 const REPAIR_OFFSET = 1.6;
 const MACHINE_OFFSET = -2.9;
 const BIN_OFFSET = 3.5;
+/** How fast a crate walks, in world units per second of floor time (DI-21.373). */
 const MOVE_SPEED = 3.2;
 /** How far along the belt a machine behind it appears, seen from CAMERA_OFFSET. */
 const BELT_STOP_SHIFT = (-MACHINE_OFFSET * CAMERA_OFFSET.x) / CAMERA_OFFSET.z;
@@ -199,7 +201,10 @@ const ACTIVE_COLOR: Partial<Record<StationKey, number>> = {
   dock: 0x9fd46a,
 };
 
-/** The moving parts of one station: built once, animated each frame while the station works. */
+/**
+ * The moving parts of one station: built once, animated each frame while the station works. `now`
+ * and `dt` are the loop time of the floor clock, in milliseconds and seconds.
+ */
 interface ActiveParts {
   group: THREE.Group;
   animate: (now: number, on: boolean, dt: number) => void;
@@ -317,11 +322,13 @@ const activeParts = (station: StationKey, box: THREE.Box3, beltZ: number, crateX
   }
 };
 
+const pathLength = (path: THREE.Vector3[]): number => path.reduce((sum, point, index) => (index === 0 ? 0 : sum + point.distanceTo(path[index - 1]!)), 0);
+
 interface CrateView {
   group: THREE.Group;
   body: THREE.MeshStandardMaterial;
   band: THREE.MeshBasicMaterial;
-  /** The path the crate walks now, and when it started. */
+  /** The path the crate walks now, and the floor time it started. */
   path: THREE.Vector3[];
   /** Where the crate is on its path now, without its lift and bounce. */
   at: THREE.Vector3;
@@ -357,7 +364,7 @@ interface Consultant {
 const CONSULTANT_DWELL_MS = 20_000;
 /** One walk from the intake to the deploy gate and back. */
 const CONSULTANT_LAP_MS = 40_000;
-/** How fast the consultant walks to its next point, in world units a second. */
+/** How fast the consultant walks to its next point, in world units a second of floor time. */
 const CONSULTANT_SPEED = 8;
 /** The consultant walks the walkway in front of the line. */
 const CONSULTANT_Z = 5.4;
@@ -481,10 +488,20 @@ export class FloorScene {
   private repairBelts = new Map<string, THREE.MeshStandardMaterial[]>();
   private readonly puffGeometry = new THREE.SphereGeometry(0.28, 10, 8);
   private belts: THREE.Texture[] = [];
+  /** docs/specs/floor-replay.md, DI-21.373. The floor answer, parsed once, and the moment the frames draw. */
+  private floor: FloorIndex | null = null;
+  private floorChanged = false;
   private moment: FloorMoment | null = null;
+  /** DI-21.377. The floor time the moment was computed at, and the next time it can change. */
+  private momentFrom = 0;
+  private nextChange = Infinity;
+  private seenJumps = -1;
+  /** What React last got: the key of its moment, the frame time and the floor time. */
+  private shownKey = "";
+  private shownAt = -Infinity;
+  private shownFloorAt = NaN;
   private selected: Pick | null = null;
   private frame = 0;
-  private lastFrame = performance.now();
   private readonly raycaster = new THREE.Raycaster();
   private readonly resizeObserver: ResizeObserver;
   private readonly materials = {
@@ -502,6 +519,15 @@ export class FloorScene {
     private readonly models: Record<ModelName, THREE.Group>,
     private readonly options: {
       reducedMotion: boolean;
+      /** The one floor clock. The scene advances it once per frame, and every part reads it. */
+      clock: FloorClock;
+      /** Called each frame with the floor time, for the clock text and the scrubber. */
+      onFrame: (at: number) => void;
+      /**
+       * Called with the moment and the clock time: at once when what the moment shows changes, and
+       * about four times a second while the clock moves. At most once per frame.
+       */
+      onMoment: (moment: FloorMoment) => void;
       onPick: (pick: Pick | null) => void;
       /** Called each frame with the screen position of the selected object, or null. */
       onAnchor: (point: { x: number; y: number } | null) => void;
@@ -632,9 +658,10 @@ export class FloorScene {
     this.fit();
   }
 
-  /** Shows the floor at one moment. */
-  setMoment(moment: FloorMoment): void {
-    this.moment = moment;
+  /** The floor answer that each frame reads at the time of the clock. Live takes the newest pulses. */
+  setFloor(floor: FloorJson, live: boolean): void {
+    this.floor = indexFloor(floor, live);
+    this.floorChanged = true;
   }
 
   select(pick: Pick | null): void {
@@ -956,7 +983,7 @@ export class FloorScene {
     this.world.add(group);
     const start = this.stationPoint(crate.run.productId, crate.from ?? crate.place, 0);
     group.position.copy(start);
-    const view: CrateView = { group, body, band, path: [start], at: start.clone(), pathLength: 0, startedAt: performance.now(), place: crate.from ?? crate.place };
+    const view: CrateView = { group, body, band, path: [start], at: start.clone(), pathLength: 0, startedAt: crate.since, place: crate.from ?? crate.place };
     this.crates.set(crate.run.id, view);
     return view;
   }
@@ -1003,9 +1030,53 @@ export class FloorScene {
     return badge;
   }
 
-  private readonly tick = (now: number): void => {
-    const dt = Math.min(0.1, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
+  /**
+   * docs/specs/floor-replay.md, DI-21.373. The key of what a moment shows, without its time: React
+   * renders again when it changes, so the bubble, the panel and the counts change on the frame the
+   * scene does.
+   */
+  private static momentKey(moment: FloorMoment): string {
+    return [
+      moment.crates.map((crate) => `${crate.run.id}:${crate.place}:${crate.status}:${crate.label}:${crate.tone}`).join(","),
+      moment.operators.map((operator) => `${operator.owner}:${operator.role}:${operator.toolKind}`).join(","),
+      moment.setups.map((setup) => `${setup.setup.id}:${setup.status}`).join(","),
+      moment.retros.map((retro) => `${retro.retro.id}:${retro.productId ?? ""}:${retro.toolKind ?? ""}`).join(","),
+      moment.alerts.map((alert) => `${alert.productId}:${alert.station}`).join(","),
+    ].join("|");
+  }
+
+  private readonly tick = (frameTime: number): void => {
+    // docs/specs/floor-replay.md, DI-21.373. One clock moves every part of the floor. Floor time
+    // places the crates and names the state; the loop time of the same clock runs the looping
+    // motion, and stops with it on pause.
+    const clock = this.options.clock;
+    clock.advance(frameTime);
+    const now = clock.loop;
+    const dt = clock.loopDelta / 1000;
+    /** The floor time of the frame before: a change seen now happened after it. */
+    const before = clock.at - clock.delta;
+    const jumped = clock.jumps !== this.seenJumps;
+    this.seenJumps = clock.jumps;
+    // DI-21.377. The moment changes only at the change times of the floor, so the scene computes it
+    // again only when the clock reaches the next one, after a jump, or with a new answer. A frame
+    // between them only moves the parts.
+    const floor = this.floor;
+    let changed = false;
+    if (floor !== null && (this.floorChanged || jumped || this.moment === null || clock.at >= this.nextChange || clock.at < this.momentFrom)) {
+      this.floorChanged = false;
+      this.moment = floorAt(floor.json, clock.at, floor.live, floor.time);
+      this.momentFrom = clock.at;
+      this.nextChange = nextChangeAfter(floor.changes, clock.at);
+      const key = FloorScene.momentKey(this.moment);
+      changed = key !== this.shownKey;
+      this.shownKey = key;
+    }
+    if (this.moment !== null && (changed || (frameTime - this.shownAt >= 250 && clock.at !== this.shownFloorAt))) {
+      this.shownAt = frameTime;
+      this.shownFloorAt = clock.at;
+      this.options.onMoment({ ...this.moment, at: clock.at });
+    }
+    this.options.onFrame(clock.at);
     const motion = !this.options.reducedMotion;
     if (motion) this.belts.forEach((texture) => (texture.offset.x -= dt * 0.6));
     const moment = this.moment;
@@ -1031,18 +1102,31 @@ export class FloorScene {
         const slot = slots.get(slotKey) ?? 0;
         slots.set(slotKey, slot + 1);
         const overflow = crate.place !== "gone" && slot >= this.capacityOf(crate.place);
+        const fresh = !this.crates.has(crate.run.id);
         const view = this.crateView(crate);
         const goal = this.stationPoint(crate.run.productId, crate.place, slot, Math.min(counts.get(slotKey) ?? 1, this.capacityOf(crate.place)));
         const end = view.path.at(-1)!;
-        if (view.place !== crate.place || end.distanceTo(goal) > 0.01) {
-          const from = view.at.clone();
-          view.path = view.place !== crate.place ? this.pathOf(crate.run.productId, from, goal, crate.place, crate.repair) : [from, goal];
-          view.pathLength = view.path.reduce((sum, point, index) => (index === 0 ? 0 : sum + point.distanceTo(view.path[index - 1]!)), 0);
-          view.startedAt = now;
+        if (fresh || jumped) {
+          // A new crate, or a seek: the crate stands where this moment puts it, on its walk from
+          // its last place since its change, or at its place.
+          const from = crate.from ?? crate.place;
+          view.path = from !== crate.place ? this.pathOf(crate.run.productId, this.stationPoint(crate.run.productId, from, 0), goal, crate.place, crate.repair) : [goal];
+          view.startedAt = crate.since;
           view.place = crate.place;
+          view.pathLength = pathLength(view.path);
+        } else if (view.place !== crate.place || end.distanceTo(goal) > 0.01) {
+          // A change while the clock plays: the crate walks on from where it stands. Live sees a
+          // change up to a poll late, so the walk starts when the floor first sees it.
+          const from = view.at.clone();
+          const moved = view.place !== crate.place;
+          view.path = moved ? this.pathOf(crate.run.productId, from, goal, crate.place, crate.repair) : [from, goal];
+          view.startedAt = moved ? Math.max(crate.since, before) : before;
+          view.place = crate.place;
+          view.pathLength = pathLength(view.path);
         }
-        // The crate walks its path at a fixed speed. With reduced motion it is at the end at once.
-        let remaining = motion ? ((now - view.startedAt) / 1000) * MOVE_SPEED : view.pathLength;
+        // The crate walks its path at a fixed speed in floor time, so it moves at the replay speed and
+        // stops on pause. With reduced motion it is at the end at once.
+        let remaining = motion ? Math.max(0, ((clock.at - view.startedAt) / 1000) * MOVE_SPEED) : view.pathLength;
         const position = view.path.at(-1)!.clone();
         let moving = false;
         for (let index = 1; index < view.path.length; index += 1) {
@@ -1114,7 +1198,7 @@ export class FloorScene {
         figuresSeen.add(key);
         const count = perMachine.get(`${operator.productId}:${station}`) ?? 0;
         perMachine.set(`${operator.productId}:${station}`, count + 1);
-        const silent = moment.at - operator.lastOutputAt;
+        const silent = clock.at - operator.lastOutputAt;
         const crewMember = this.stationCrew.get(`${operator.productId}:${station}`);
         if (count === 0 && crewMember !== undefined) {
           // The crew member works this session: its pill rides above it.
@@ -1211,13 +1295,13 @@ export class FloorScene {
         const order = retro.retro.productIds.length === 0 ? [...known] : retro.retro.productIds.filter((id) => known.has(id));
         if (order.length === 0) continue;
         consultantsSeen.add(retro.retro.id);
-        const elapsed = Math.max(0, moment.at - Date.parse(retro.retro.startedAt));
+        const elapsed = Math.max(0, clock.at - (floor?.time(retro.retro.startedAt) ?? clock.at));
         // The pulse names the product the session reads. Before the first pulse, the walk goes line by line.
         const productId =
           retro.productId !== null && known.has(retro.productId)
             ? retro.productId
             : order[Math.floor(elapsed / CONSULTANT_DWELL_MS) % order.length]!;
-        const lap = (moment.at % CONSULTANT_LAP_MS) / CONSULTANT_LAP_MS;
+        const lap = (clock.at % CONSULTANT_LAP_MS) / CONSULTANT_LAP_MS;
         const along = motion ? 1 - Math.abs(1 - 2 * lap) : 0.5;
         const target = new THREE.Vector3(this.x(0) - 1 + along * (this.x(9) + 2), 0, this.lineZ(productId) + CONSULTANT_Z);
         let consultant = this.consultants.get(retro.retro.id);
@@ -1249,17 +1333,18 @@ export class FloorScene {
         const position = consultant.group.position;
         const step = target.clone().sub(position).setY(0);
         const distance = step.length();
-        if (!motion || distance > 80) {
+        // The consultant walks at its speed in floor time. A seek puts it where the moment does.
+        if (!motion || jumped || distance > 80) {
           position.copy(target);
         } else if (distance > 0.01) {
-          position.add(step.multiplyScalar(Math.min(1, (CONSULTANT_SPEED * dt) / distance)));
+          position.add(step.multiplyScalar(Math.min(1, (CONSULTANT_SPEED * Math.max(0, clock.delta / 1000)) / distance)));
           consultant.group.rotation.y = Math.atan2(target.x - position.x, target.z - position.z);
         }
         position.y = motion && distance > 0.05 ? Math.abs(Math.sin(now / 160)) * 0.06 : 0;
-        const silent = retro.lastOutputAt !== null && moment.at - retro.lastOutputAt > SILENT_MS;
+        const silent = retro.lastOutputAt !== null && clock.at - retro.lastOutputAt > SILENT_MS;
         consultant.head.color.setHex(silent ? TOKENS.warning : TOKENS.accent);
         const name = this.lines.find((line) => line.productId === productId)?.name ?? "";
-        const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(moment.at - retro.lastOutputAt!) : retro.toolKind;
+        const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(clock.at - retro.lastOutputAt!) : retro.toolKind;
         consultant.pill.textContent = `Retro · ${name} · ${doing}`;
         consultant.pill.dataset.tone = silent ? "warn" : "accent";
         this.place(consultant.pill, position.clone().setY(2.9));

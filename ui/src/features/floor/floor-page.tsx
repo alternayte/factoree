@@ -1,7 +1,7 @@
 import "./floor.css";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   getFloorOptions,
   getFloorReplayOptions,
@@ -28,6 +28,7 @@ import {
   type FloorMoment,
   type StationKey,
 } from "./model";
+import { FloorClock } from "./clock";
 import { FloorScene, loadModels, type Pick } from "./scene";
 import { REPLAY_SPEEDS, type FloorSearch } from "./search";
 
@@ -152,62 +153,97 @@ function Floor({
     navigateRef.current = navigate;
   }, [linearWorkspaceId, navigate]);
 
-  // The clock. Live follows the server time of the newest answer. Replay plays the window.
+  // docs/specs/floor-replay.md, DI-21.373. The one floor clock. Live follows the server time of
+  // the newest answer. Replay plays the window at its speed. The scene advances it each frame and
+  // moves every part of the floor by it; the clock text and the scrubber follow it each frame, and
+  // React renders the moment the scene draws.
   const from = Date.parse(floor.from);
   const to = Date.parse(floor.to);
   const offset = Date.parse(floor.generatedAt) - receivedAt;
   const startOf = () => (replay ? (search.run !== undefined ? (runStart(floor, search.run) ?? from) - LEAD_MS : from) : Date.now() + offset);
-  const [at, setAt] = useState(startOf);
+  const [clock] = useState(() => new FloorClock(startOf()));
   const [playing, setPlaying] = useState(!reducedMotion);
   const speed = search.speed ?? (replay ? DEFAULT_SPEED : 1);
+  // docs/specs/floor-replay.md. Replay plays at its speed while a run is on the line, and jumps over
+  // the quiet time between runs to LEAD_MS before the next change, so a window shows its work.
+  const timeline = useMemo(() => replayTimeline(floor, from, to), [floor, from, to]);
+  useEffect(() => {
+    if (replay) clock.replay(to, timeline, LEAD_MS);
+    else clock.live(offset);
+  }, [clock, replay, to, timeline, offset]);
+  useEffect(() => {
+    clock.speed = speed;
+    clock.playing = playing;
+  }, [clock, speed, playing]);
   // docs/specs/floor-replay.md. A new mode, window or run starts the clock again; the stage stays.
   const windowKey = replay ? `replay|${floor.from}|${floor.to}|${search.run ?? ""}` : "live";
   const shownWindow = useRef(windowKey);
   useEffect(() => {
     if (shownWindow.current === windowKey) return;
     shownWindow.current = windowKey;
-    setAt(startOf());
+    clock.seek(startOf());
     setPlaying(!reducedMotion);
     // startOf reads the props of this render; the key names every one that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [windowKey]);
-
-  // docs/specs/floor-replay.md. Replay plays at its speed while a run is on the line, and jumps over
-  // the quiet time between runs to LEAD_MS before the next change, so a window shows its work.
-  const timeline = useMemo(() => replayTimeline(floor, from, to), [floor, from, to]);
-  useEffect(() => {
-    if (!replay) {
-      const timer = setInterval(() => setAt(Date.now() + offset), 250);
-      return () => clearInterval(timer);
-    }
-    if (!playing) return;
-    const timer = setInterval(
-      () =>
-        setAt((value) => {
-          const next = Math.min(to, value + 250 * speed);
-          if (timeline.busy.some(([start, end]) => start <= next && next <= end)) return next;
-          const upcoming = timeline.changes.find((time) => time > next);
-          return upcoming === undefined ? to : Math.min(to, Math.max(next, upcoming - LEAD_MS));
-        }),
-      250,
-    );
-    return () => clearInterval(timer);
-  }, [replay, playing, speed, offset, to, timeline]);
   const jumpToRun = (id: string) => {
     const start = timeline.runs.find((run) => run.id === id)?.start;
     if (start === undefined) return;
-    setAt(Math.max(from, start - LEAD_MS));
+    clock.seek(Math.max(from, start - LEAD_MS));
     setPick({ kind: "run", id });
     setPlaying(true);
   };
   const stepRun = (direction: 1 | -1) => {
+    const at = clock.at;
     const ordered = direction === 1 ? timeline.runs : [...timeline.runs].reverse();
     // Previous skips the run that started in the last three seconds on screen, as a media player does.
     const target = ordered.find((run) => (direction === 1 ? run.start - LEAD_MS > at + 1000 : run.start - LEAD_MS < at - 3000 * speed));
     if (target !== undefined) jumpToRun(target.id);
   };
 
-  const moment: FloorMoment = useMemo(() => floorAt(floor, at, !replay), [floor, at, replay]);
+  // The moment React shows: the one the clock's owner hands it, or the clock's own before the first.
+  const [shownMoment, setShownMoment] = useState<FloorMoment | null>(null);
+  const moment: FloorMoment = useMemo(() => shownMoment ?? floorAt(floor, clock.at, !replay), [shownMoment, floor, clock, replay]);
+  const clockText = useRef<HTMLSpanElement>(null);
+  const scrubber = useRef<HTMLInputElement>(null);
+  const replayRef = useRef(replay);
+  useLayoutEffect(() => {
+    replayRef.current = replay;
+    // The clock text belongs to the clock, not to React: React writes it once, the frames after.
+    if (clockText.current !== null) clockText.current.textContent = formatClock(clock.at, replay);
+  }, [clock, replay]);
+  // The clock text and the scrubber follow the clock each frame, outside React.
+  const showClock = useRef((at: number) => {
+    const text = formatClock(at, replayRef.current);
+    if (clockText.current !== null && clockText.current.textContent !== text) clockText.current.textContent = text;
+    const input = scrubber.current;
+    if (input !== null) input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), at)));
+  }).current;
+
+  // DI-21.378. Until the models load, the page advances the clock, so live keeps time and replay
+  // plays. The frame the scene exists, the page loop stops and the scene owns the clock: one owner
+  // advances it at any moment.
+  const floorRef = useRef({ floor, live: !replay });
+  useEffect(() => {
+    floorRef.current = { floor, live: !replay };
+  }, [floor, replay]);
+  useEffect(() => {
+    if (ready) return;
+    let frame = 0;
+    let shownAt = -Infinity;
+    const tick = (frameTime: number) => {
+      if (scene.current !== null) return;
+      clock.advance(frameTime);
+      showClock(clock.at);
+      if (frameTime - shownAt >= 250) {
+        shownAt = frameTime;
+        setShownMoment(floorAt(floorRef.current.floor, clock.at, floorRef.current.live));
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [ready, clock, showClock]);
 
   // The scene: built once the models load, kept for the life of the page.
   useEffect(() => {
@@ -219,6 +255,9 @@ function Floor({
         if (disposed) return;
         scene.current = new FloorScene(container, models, {
           reducedMotion,
+          clock,
+          onFrame: showClock,
+          onMoment: setShownMoment,
           onPick: (next) => {
             if (next?.kind === "retro") {
               void navigateRef.current({ to: "/retro/$retroId", params: { retroId: next.id }, search: { ws: workspaceRef.current } });
@@ -242,14 +281,14 @@ function Floor({
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, clock, showClock]);
 
   useEffect(() => {
     scene.current?.setLines(floor.lines);
   }, [floor.lines, ready]);
   useEffect(() => {
-    scene.current?.setMoment(moment);
-  }, [moment, ready]);
+    scene.current?.setFloor(floor, !replay);
+  }, [floor, replay, ready]);
   useEffect(() => {
     scene.current?.select(pick);
   }, [pick, ready]);
@@ -406,8 +445,9 @@ function Floor({
                   min={from}
                   max={to}
                   step={1000}
-                  value={Math.min(to, Math.max(from, at))}
-                  onChange={(event) => setAt(Number(event.target.value))}
+                  ref={scrubber}
+                  defaultValue={Math.min(to, Math.max(from, clock.at))}
+                  onChange={(event) => clock.seek(Number(event.target.value))}
                 />
                 {/* docs/specs/floor-replay.md. One mark per work item at its first status; a click plays it. */}
                 <div className="floor-marks">
@@ -431,7 +471,7 @@ function Floor({
           ) : (
             <span className="ml-auto font-mono text-xs text-success">● live</span>
           )}
-          <span className="font-mono text-xs text-ink tabular-nums">{formatClock(at, replay)}</span>
+          <span ref={clockText} className="font-mono text-xs text-ink tabular-nums" />
           <button type="button" className="floor-icon-button" aria-label="Zoom out" onClick={() => scene.current?.zoomBy(1 / 1.25)}>
             −
           </button>
