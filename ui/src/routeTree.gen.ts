@@ -18,6 +18,8 @@ import { Route as AppWorkspacesRouteImport } from './routes/_app/workspaces'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
 import { Route as AppProductsProductIdRouteImport } from './routes/_app/products/$productId'
+import { Route as AppPullRequestsIndexRouteImport } from './routes/_app/pull-requests/index'
+import { Route as AppResultsIndexRouteImport } from './routes/_app/results/index'
 import { Route as AppRetroIndexRouteImport } from './routes/_app/retro/index'
 import { Route as AppRetroRetroIdRouteImport } from './routes/_app/retro/$retroId'
 import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
@@ -71,6 +73,16 @@ const AppProductsIndexRoute = AppProductsIndexRouteImport.update({
 const AppProductsProductIdRoute = AppProductsProductIdRouteImport.update({
   id: '/products/$productId',
   path: '/products/$productId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPullRequestsIndexRoute = AppPullRequestsIndexRouteImport.update({
+  id: '/pull-requests/',
+  path: '/pull-requests/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppResultsIndexRoute = AppResultsIndexRouteImport.update({
+  id: '/results/',
+  path: '/results/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppRetroIndexRoute = AppRetroIndexRouteImport.update({
@@ -141,6 +153,8 @@ export interface FileRoutesByFullPath {
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
   '/products/': typeof AppProductsIndexRoute
+  '/pull-requests/': typeof AppPullRequestsIndexRoute
+  '/results/': typeof AppResultsIndexRoute
   '/retro/': typeof AppRetroIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
@@ -161,6 +175,8 @@ export interface FileRoutesByTo {
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
   '/products': typeof AppProductsIndexRoute
+  '/pull-requests': typeof AppPullRequestsIndexRoute
+  '/results': typeof AppResultsIndexRoute
   '/retro': typeof AppRetroIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
@@ -183,6 +199,8 @@ export interface FileRoutesById {
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
   '/_app/products/': typeof AppProductsIndexRoute
+  '/_app/pull-requests/': typeof AppPullRequestsIndexRoute
+  '/_app/results/': typeof AppResultsIndexRoute
   '/_app/retro/': typeof AppRetroIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/products/$productId_/setups': typeof AppProductsProductIdSetupsRoute
@@ -205,6 +223,8 @@ export interface FileRouteTypes {
     | '/setup/github/created'
     | '/setup/github/installed'
     | '/products/'
+    | '/pull-requests/'
+    | '/results/'
     | '/retro/'
     | '/runs/'
     | '/products/$productId/setups'
@@ -225,6 +245,8 @@ export interface FileRouteTypes {
     | '/setup/github/created'
     | '/setup/github/installed'
     | '/products'
+    | '/pull-requests'
+    | '/results'
     | '/retro'
     | '/runs'
     | '/products/$productId/setups'
@@ -246,6 +268,8 @@ export interface FileRouteTypes {
     | '/setup/github/created'
     | '/setup/github/installed'
     | '/_app/products/'
+    | '/_app/pull-requests/'
+    | '/_app/results/'
     | '/_app/retro/'
     | '/_app/runs/'
     | '/_app/products/$productId_/setups'
@@ -325,6 +349,20 @@ declare module '@tanstack/react-router' {
       path: '/products/$productId'
       fullPath: '/products/$productId'
       preLoaderRoute: typeof AppProductsProductIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pull-requests/': {
+      id: '/_app/pull-requests/'
+      path: '/pull-requests'
+      fullPath: '/pull-requests/'
+      preLoaderRoute: typeof AppPullRequestsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/results/': {
+      id: '/_app/results/'
+      path: '/results'
+      fullPath: '/results/'
+      preLoaderRoute: typeof AppResultsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/retro/': {
@@ -409,6 +447,8 @@ interface AppRouteChildren {
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsInstallRoute: typeof AppSettingsInstallRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
+  AppPullRequestsIndexRoute: typeof AppPullRequestsIndexRoute
+  AppResultsIndexRoute: typeof AppResultsIndexRoute
   AppRetroIndexRoute: typeof AppRetroIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppProductsProductIdSetupsRoute: typeof AppProductsProductIdSetupsRoute
@@ -425,6 +465,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsInstallRoute: AppSettingsInstallRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
+  AppPullRequestsIndexRoute: AppPullRequestsIndexRoute,
+  AppResultsIndexRoute: AppResultsIndexRoute,
   AppRetroIndexRoute: AppRetroIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppProductsProductIdSetupsRoute: AppProductsProductIdSetupsRoute,

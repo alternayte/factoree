@@ -195,6 +195,8 @@ model Run {
   @@index([linearAgentSessionId, createdAt])
   // docs/specs/blocked-by-wait.md. The sweep reads every waiting run each minute.
   @@index([status])
+  // docs/specs/results-page.md. The runs that ended in a period.
+  @@index([tenantId, completedAt])
 }
 
 model AgentExecution {
@@ -1321,6 +1323,8 @@ model PullRequest {
   @@index([tenantId, headSha])
   @@index([originRunId])
   @@index([tenantId, state, closedAt])
+  // docs/specs/results-page.md. The pull requests opened in a period.
+  @@index([tenantId, createdAt])
   @@map("pull_request")
 }
 
@@ -1340,6 +1344,8 @@ model PullRequestEvent {
 
   @@unique([pullRequestId, deliveryId])
   @@index([tenantId])
+  // docs/specs/results-page.md. The human touches received in a period.
+  @@index([tenantId, receivedAt])
   @@map("pull_request_event")
 }
 

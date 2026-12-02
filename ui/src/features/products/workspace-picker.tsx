@@ -11,7 +11,7 @@ export function WorkspacePicker({
   memberships: Membership[];
   current: Membership;
   /** The page that opens for the new workspace. */
-  to?: "/products" | "/retro";
+  to?: "/products" | "/retro" | "/results" | "/runs" | "/pull-requests";
 }) {
   const navigate = useNavigate();
   if (memberships.length < 2) {

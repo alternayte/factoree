@@ -41,16 +41,25 @@ const DONE = new Set(["READY_FOR_HUMAN", "REPORTED", "ANSWERED"]);
 
 export const isDoneStatus = (status: string): boolean => DONE.has(status);
 
+/**
+ * A run that ended done with no repair. docs/specs/results-page.md: the Results page counts the
+ * first-pass rate with this same definition.
+ */
+export const isFirstPass = (run: { status: string; repairCount: number }): boolean => isDoneStatus(run.status) && run.repairCount === 0;
+
+/** The repairs of the runs over their number, or null with no run. The Results page uses it too. */
+export const repairsPerRunOf = (runs: readonly { repairCount: number }[]): number | null =>
+  runs.length === 0 ? null : runs.reduce((sum, run) => sum + run.repairCount, 0) / runs.length;
+
 export const retroMetricsOf = (runs: readonly RetroRunExport[]): RetroMetrics => {
   if (runs.length === 0) return { runs: 0, firstPassRate: null, repairsPerRun: null, hungSessions: 0, costPerRun: null };
-  const firstPass = runs.filter((run) => isDoneStatus(run.status) && run.repairCount === 0).length;
-  const repairs = runs.reduce((sum, run) => sum + run.repairCount, 0);
+  const firstPass = runs.filter(isFirstPass).length;
   const hung = runs.reduce((sum, run) => sum + run.sessions.filter((session) => session.outcome === "hung").length, 0);
   const costs = runs.flatMap((run) => run.sessions.map((session) => session.costUsd).filter((cost): cost is number => cost !== null));
   return {
     runs: runs.length,
     firstPassRate: firstPass / runs.length,
-    repairsPerRun: repairs / runs.length,
+    repairsPerRun: repairsPerRunOf(runs),
     hungSessions: hung,
     costPerRun: costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0) / runs.length,
   };

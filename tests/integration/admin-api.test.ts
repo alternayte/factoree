@@ -402,6 +402,8 @@ describe("administration API", () => {
     expect(list.json<{ items: Array<{ id: string; productSlug: string }>; nextCursor: string | null }>()).toEqual({
       items: [expect.objectContaining({ id: run.id, productSlug: "run-sessions" })],
       nextCursor: null,
+      // docs/specs/results-page.md. A list without a metric has no total.
+      total: null,
     });
   });
 

@@ -40,6 +40,7 @@ import {
   getProductAutoMergeAttention,
   getProductCost,
   getProductGitHubAccess,
+  getResults,
   getRetro,
   getRetroSettings,
   getRun,
@@ -56,6 +57,7 @@ import {
   listProductAgentSessions,
   listProducts,
   listProductSecrets,
+  listPullRequests,
   listRepositorySetupEvents,
   listRepositorySetupHistory,
   listRepositorySetups,
@@ -180,6 +182,9 @@ import type {
   GetProductGitHubAccessError,
   GetProductGitHubAccessResponse,
   GetProductResponse,
+  GetResultsData,
+  GetResultsError,
+  GetResultsResponse,
   GetRetroData,
   GetRetroError,
   GetRetroResponse,
@@ -225,6 +230,9 @@ import type {
   ListProductSecretsResponse,
   ListProductsError,
   ListProductsResponse,
+  ListPullRequestsData,
+  ListPullRequestsError,
+  ListPullRequestsResponse,
   ListRepositorySetupEventsData,
   ListRepositorySetupEventsError,
   ListRepositorySetupEventsResponse,
@@ -944,12 +952,15 @@ export const getFloorReplayOptions = (options: Options<GetFloorReplayData>) =>
     queryKey: getFloorReplayQueryKey(options),
   });
 
-export const listRunsQueryKey = (options: Options<ListRunsData>) => createQueryKey("listRuns", options);
+export const getResultsQueryKey = (options: Options<GetResultsData>) => createQueryKey("getResults", options);
 
-export const listRunsOptions = (options: Options<ListRunsData>) =>
-  queryOptions<ListRunsResponse, ListRunsError, ListRunsResponse, ReturnType<typeof listRunsQueryKey>>({
+/**
+ * The numbers of the Results page, each with its count, its weekly buckets and its list filter
+ */
+export const getResultsOptions = (options: Options<GetResultsData>) =>
+  queryOptions<GetResultsResponse, GetResultsError, GetResultsResponse, ReturnType<typeof getResultsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
-      const { data } = await listRuns({
+      const { data } = await getResults({
         ...options,
         ...queryKey[0],
         signal,
@@ -957,7 +968,32 @@ export const listRunsOptions = (options: Options<ListRunsData>) =>
       });
       return data;
     },
-    queryKey: listRunsQueryKey(options),
+    queryKey: getResultsQueryKey(options),
+  });
+
+export const listPullRequestsQueryKey = (options: Options<ListPullRequestsData>) =>
+  createQueryKey("listPullRequests", options);
+
+/**
+ * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ */
+export const listPullRequestsOptions = (options: Options<ListPullRequestsData>) =>
+  queryOptions<
+    ListPullRequestsResponse,
+    ListPullRequestsError,
+    ListPullRequestsResponse,
+    ReturnType<typeof listPullRequestsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listPullRequests({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listPullRequestsQueryKey(options),
   });
 
 const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], "body" | "headers" | "path" | "query">>(
@@ -991,6 +1027,64 @@ const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], "body" | "hea
   }
   return params as unknown as typeof page;
 };
+
+export const listPullRequestsInfiniteQueryKey = (
+  options: Options<ListPullRequestsData>,
+): QueryKey<Options<ListPullRequestsData>> => createQueryKey("listPullRequests", options, true);
+
+/**
+ * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ */
+export const listPullRequestsInfiniteOptions = (options: Options<ListPullRequestsData>) => {
+  const opts = infiniteQueryOptions<
+    ListPullRequestsResponse,
+    ListPullRequestsError,
+    InfiniteData<ListPullRequestsResponse>,
+    QueryKey<Options<ListPullRequestsData>>,
+    string | Pick<QueryKey<Options<ListPullRequestsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListPullRequestsData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  cursor: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listPullRequests({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listPullRequestsInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+export const listRunsQueryKey = (options: Options<ListRunsData>) => createQueryKey("listRuns", options);
+
+export const listRunsOptions = (options: Options<ListRunsData>) =>
+  queryOptions<ListRunsResponse, ListRunsError, ListRunsResponse, ReturnType<typeof listRunsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listRuns({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listRunsQueryKey(options),
+  });
 
 export const listRunsInfiniteQueryKey = (options: Options<ListRunsData>): QueryKey<Options<ListRunsData>> =>
   createQueryKey("listRuns", options, true);

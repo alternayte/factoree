@@ -127,11 +127,16 @@ export class PrismaRunViewReader implements RunViewReader {
 
   async list(query: RunListQuery): Promise<RunListPage> {
     const cursor = query.cursor === undefined ? null : decodeRunCursor(query.cursor);
+    const filter = {
+      tenantId: query.tenantId,
+      ...(query.productId === undefined ? {} : { productId: query.productId }),
+      ...(query.status === undefined ? {} : { status: query.status }),
+      ...(query.failureCategory === undefined ? {} : { failureCategory: query.failureCategory }),
+      ...(query.ids === undefined ? {} : { id: { in: [...query.ids] } }),
+    } satisfies Prisma.RunWhereInput;
     const rows = await this.prisma.run.findMany({
       where: {
-        tenantId: query.tenantId,
-        ...(query.productId === undefined ? {} : { productId: query.productId }),
-        ...(query.status === undefined ? {} : { status: query.status }),
+        ...filter,
         ...(cursor === null
           ? {}
           : {
@@ -155,6 +160,7 @@ export class PrismaRunViewReader implements RunViewReader {
     return {
       items: page.map((row) => toListItem(row, costs.get(row.id) ?? null, names)),
       nextCursor: rows.length > query.limit && last !== undefined ? encodeRunCursor(last.createdAt, last.id) : null,
+      total: query.ids === undefined ? null : await this.prisma.run.count({ where: filter }),
     };
   }
 

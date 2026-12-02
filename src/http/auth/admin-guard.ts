@@ -10,6 +10,13 @@ declare module "fastify" {
   interface FastifyRequest {
     principal?: Principal;
   }
+  interface FastifyContextConfig {
+    /**
+     * docs/specs/results-page.md, DI-21.347. The route answers 404, not 403, to a caller who is no
+     * member of the workspace it names, so the route tells a stranger nothing about that workspace.
+     */
+    hideFromStrangers?: boolean;
+  }
 }
 
 export interface AdminGuardDependencies {
@@ -61,13 +68,13 @@ const isRead = (request: FastifyRequest): boolean => request.method === "GET" ||
  * A call that names no workspace changes nothing unless the caller is an admin somewhere, and a
  * route with a narrower rule checks it itself.
  */
-export const authorize = (principal: Principal, request: FastifyRequest): { status: 403; error: string } | null => {
+export const authorize = (principal: Principal, request: FastifyRequest): { status: 403; error: string; stranger?: true } | null => {
   const workspace = workspaceOf(request);
   if (workspace !== undefined) {
     const membership: Membership | undefined = principal.memberships.find(
       (candidate) => candidate.linearWorkspaceId === workspace,
     );
-    if (membership === undefined) return { status: 403, error: "not a member of this Linear workspace" };
+    if (membership === undefined) return { status: 403, error: "not a member of this Linear workspace", stranger: true };
     if (!isRead(request) && !membership.admin) return { status: 403, error: "a Linear workspace admin must make this change" };
     return null;
   }
@@ -87,6 +94,9 @@ export const registerAdminGuard = (app: FastifyInstance, dependencies: AdminGuar
     if (principal === null) return reply.code(401).send({ error: "unauthorized" });
     request.principal = principal;
     const refusal = authorize(principal, request);
+    if (refusal?.stranger === true && request.routeOptions.config.hideFromStrangers === true) {
+      return reply.code(404).send({ error: "not found" });
+    }
     if (refusal !== null) return reply.code(refusal.status).send({ error: refusal.error });
   });
 
