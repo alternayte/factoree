@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-02
+
 ### Fixed
 
 - A finding that a human decision references is triaged before the refiner, not after it. The refiner reads each verdict under the decision that references the finding, so a question about a kept finding can get its criterion in the frozen contract, and "ignore S-2" gets none. The verdict on a finding that a change request references is discarded, with no reply and no proof-pack count. An L0 run skips this triage, and a fault of it records a `triage_skipped` run event and the run goes on. An open run from 0.31.0 keeps the triage after the refiner (DI-21.363, DI-21.370, DI-21.372).
