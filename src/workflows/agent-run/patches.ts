@@ -71,6 +71,13 @@ export const PATCH = {
    */
   questionFindingTriage: "question-finding-triage",
   /**
+   * DI-21.363, replacing `questionFindingTriage` for a new run. A `patched` gate: the open findings
+   * that any human decision references join the triage before the refiner, the kept ones reach the
+   * refiner's work item text, and after the refiner only the verdicts of findings that question
+   * decisions alone reference count. Only a decision with referenced findings reaches it.
+   */
+  questionFindingPretriage: "question-finding-pretriage",
+  /**
    * docs/specs/agent-reattach.md, DI-21.264. A `patched` gate: the run cancels an agent process by
    * its process id with `cancelAgentProcess`, and cancels the process of a running session row when
    * an agent activity failed for good or a stop came between two of its attempts.

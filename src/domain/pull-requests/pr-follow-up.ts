@@ -352,6 +352,8 @@ export const renderPrFollowUpDescription = (input: {
   description: string;
   followUp: PrFollowUpInput;
   kept: readonly TriagedFinding[];
+  /** DI-21.363. The findings that human decisions reference, which the triage read with the review app findings. */
+  referenced?: readonly ReviewAppFinding[];
 }): string => {
   const followUp = input.followUp;
   const header = [
@@ -368,7 +370,7 @@ export const renderPrFollowUpDescription = (input: {
     return [...header, ...baseUpdateSection(followUp.baseBranch, followUp.baseSha, followUp.baseUpdate)].join("\n");
   }
   const parts = followUpParts(followUp);
-  const byKey = new Map(parts.reviewAppFindings.map((finding) => [finding.key, finding]));
+  const byKey = new Map([...parts.reviewAppFindings, ...(input.referenced ?? [])].map((finding) => [finding.key, finding]));
   const decisions =
     parts.decisions.length === 0
       ? []

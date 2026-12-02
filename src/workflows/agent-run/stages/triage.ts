@@ -33,6 +33,11 @@ export interface TriageOptions {
   endWhenNothingKept: boolean;
   /** Only an automatic run counts toward the product limit of automatic follow-up runs. */
   count: boolean;
+  /**
+   * DI-21.363. The keys of the findings whose dropped reply the caller posts, or never posts, once
+   * the refiner has read their decisions. The triage answers every other dropped finding.
+   */
+  replyLater?: ReadonlySet<string>;
 }
 
 export const triageReviewerFindings = async (
@@ -104,13 +109,20 @@ export const triageReviewerFindings = async (
   }
   const kept = triage.decisions.filter((decision) => decision.kept);
   const dropped = triage.decisions.filter((decision) => !decision.kept);
-  if (dropped.length > 0) {
-    await notify(() => pullRequestReplyActivities.answerDroppedFindings({ tenantId: input.tenantId, pullRequestId: check.pullRequestId, findings: check.findings, dropped }));
+  const answered = options.replyLater === undefined ? dropped : dropped.filter((decision) => !options.replyLater?.has(decision.key));
+  if (answered.length > 0) {
+    await notify(() =>
+      pullRequestReplyActivities.answerDroppedFindings({ tenantId: input.tenantId, pullRequestId: check.pullRequestId, findings: check.findings, dropped: answered }),
+    );
   }
   const triageLine =
     `Factoree triaged ${String(triage.decisions.length)} ${triage.decisions.length === 1 ? "finding" : "findings"} of ${check.reviewerName} on ${check.url}: ` +
     `it kept ${String(kept.length)} and dropped ${String(dropped.length)}.` +
-    (dropped.length === 0 ? "" : " It answered each dropped finding on the pull request with the reason.");
+    (answered.length === 0
+      ? ""
+      : answered.length === dropped.length
+        ? " It answered each dropped finding on the pull request with the reason."
+        : ` It answered ${String(answered.length)} dropped ${answered.length === 1 ? "finding" : "findings"} on the pull request with the reason.`);
   if (kept.length === 0 && options.endWhenNothingKept) {
     await run.report(
       [

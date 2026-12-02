@@ -2205,6 +2205,12 @@ export type GetResultsErrors = {
   /**
    * Default Response
    */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
   404: {
     error: unknown;
   };
@@ -2996,6 +3002,12 @@ export type ListPullRequestsErrors = {
    * Default Response
    */
   400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  403: {
     error: unknown;
   };
   /**

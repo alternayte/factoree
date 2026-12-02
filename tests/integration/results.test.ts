@@ -474,11 +474,11 @@ describe("GET /admin/results", () => {
     }
   });
 
-  it("answers 404 to a member of another workspace, and for a product of another workspace", async () => {
+  it("answers 403 to a member of another workspace, and 404 for a product of another workspace", async () => {
     const stranger = await app.inject({ method: "GET", url: `/admin/results?linearWorkspaceId=${WORKSPACE}`, headers: strangerAuth });
-    expect(stranger.statusCode).toBe(404);
+    expect(stranger.statusCode).toBe(403);
     const pulls = await app.inject({ method: "GET", url: `/admin/pull-requests?linearWorkspaceId=${WORKSPACE}`, headers: strangerAuth });
-    expect(pulls.statusCode).toBe(404);
+    expect(pulls.statusCode).toBe(403);
     const foreign = await app.inject({ method: "GET", url: `/admin/results?linearWorkspaceId=${WORKSPACE}&productId=${otherProductId}`, headers: auth });
     expect(foreign.statusCode).toBe(404);
     const window = `from=${ago(DAY).toISOString()}&to=${ago(0).toISOString()}`;

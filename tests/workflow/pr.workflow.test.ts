@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { defaultPayloadConverter } from "@temporalio/common";
 import { WorkflowNotFoundError } from "@temporalio/client";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
@@ -14,7 +14,7 @@ import { Context } from "@temporalio/activity";
 import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow, rereadWakeSignal } from "~/workflows/pr.workflow.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
-import { waitFor } from "./support/harness.js";
+import { expectTimeSkips, waitFor, waitForIdle } from "./support/harness.js";
 
 /**
  * The result of a child run that already completed, read from its history. `result()` would release
@@ -42,6 +42,11 @@ let environment: TestWorkflowEnvironment;
 
 beforeAll(async () => {
   environment = await TestWorkflowEnvironment.createTimeSkipping();
+});
+
+// Every test shares the environment, so a broken time skipping fails the test that broke it.
+afterEach(async () => {
+  await expectTimeSkips(environment);
 });
 
 afterAll(async () => {
@@ -199,6 +204,7 @@ describe("pullRequestWorkflow", () => {
       await waitFor(() => calls.length === 3, "the deploy");
       expect((await handle.describe()).status.name).toBe("RUNNING");
       // The workflow stays open for the deploy window, so the test ends it.
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
     expect(calls).toEqual(["take", "amend", "notice deployed"]);
@@ -240,6 +246,7 @@ describe("pullRequestWorkflow", () => {
       });
       await waitFor(async () => (await handle.query(pullRequestStateQuery)).taken === 1, "the duplicate close");
       expect(closes).toBe(0);
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
   });
@@ -373,6 +380,7 @@ describe("pullRequestWorkflow", () => {
       await waitFor(() => (times.take?.length ?? 0) === 1, "the review");
       await environment.sleep("5 minutes");
       await waitFor(() => planned.length === 1, "the plan");
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
     const start = times.take?.[0] ?? 0;
@@ -404,6 +412,7 @@ describe("pullRequestWorkflow", () => {
       await waitFor(() => (times.take?.length ?? 0) === 1, "the mention");
       await environment.sleep("35 minutes");
       await waitFor(() => planned.length === 1, "the plan");
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
     const start = times.take?.[0] ?? 0;
@@ -506,6 +515,7 @@ describe("pullRequestWorkflow re-read", () => {
       await waitFor(() => taken.includes("github:close-10"), "the late close");
       // The deploy window of the first close still runs.
       expect((await handle.describe()).status.name).toBe("RUNNING");
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
     expect(closes).toHaveLength(1);
@@ -586,6 +596,7 @@ describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
       await waitFor(() => rereads === 1, "the re-read");
       expect(taken).toEqual(["github:edit-old"]);
       expect((await handle.describe()).status.name).toBe("RUNNING");
+      await waitForIdle(handle);
       await handle.terminate("test done");
     });
   });
