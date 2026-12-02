@@ -119,6 +119,9 @@ model Run {
   // docs/specs/external-context-delivery.md. One entry per context file of the work sprite: ref,
   // path, SHA-256, verified and the skip reason. It holds no content (SDD section 55).
   deliveredContext          Json?                       @map("delivered_context")
+  // docs/specs/registry-mapping.md, DI-21.387. The registry mappings of the product, stored at the
+  // first read of the run, so every sandbox and capture of the run uses one list.
+  registryMappings          Json?                       @map("registry_mappings")
   contextContractVersion    String?
   validationContractVersion String?
   proofPackSha256           String?

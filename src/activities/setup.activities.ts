@@ -29,7 +29,6 @@ import { PreviewStartError, startPreview, stopPreview, type PreviewHandle, type 
 import { bootstrapAllowListOf, toProjectRuntimeConfig } from "~/domain/runs/project-runtime-config.js";
 import { allowListCovers, narrowAllowList, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
 import { BOOTSTRAP_TIMEOUT_MS, bootstrapScript } from "~/domain/runs/sandbox-manager.js";
-import { readDerivedHosts, uncoveredDerivedHosts, type DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import { dockerLogSize, dockerPullFailures, ensureDocker, listFakes, seedServices, startServices } from "~/domain/runs/services.js";
 import { runVerification } from "~/domain/runs/verification.js";
 import { alreadyRequested, type AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
@@ -69,7 +68,9 @@ import { higherPeak, killedOf, readSandboxFault, readSandboxPeak, reportSandboxF
 import { faultEgressFacts, withDeniedHosts } from "~/domain/diagnostics/egress-facts.js";
 import { recordSessionFaults } from "./agent-session-recording.js";
 import { isMember } from "~/domain/products/membership.js";
-import { mappedHostsOf, registryMappingLine, type RegistryMapping, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import { mappedConfigOf } from "~/domain/runs/mapped-config.js";
+import { forwardText, registryMappingLine, type RegistryMapping, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import { isMappedEntry, readDerivedHosts, uncoveredDerivedHosts, type DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import { applyRegistryMappings, RegistryMappingConflictError, rewriteRegistrySources, withPrivateSources } from "~/domain/publishing/registry-rewrite.js";
 
 export interface SetupActivityDependencies {
@@ -161,6 +162,11 @@ export type SetupSessionOutput =
       leftOut?: SetupPartResult[];
       /** docs/specs/proof-without-a-page.md. The proof input of each probe, by probe name. Absent in an older session. */
       probeInputs?: Record<string, string>;
+      /**
+       * docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze before its session.
+       * The proof uses them. Absent in a session of an older release.
+       */
+      registryMappings?: RegistryMapping[];
     }
   | { kind: "failed"; reason: string };
 
@@ -291,9 +297,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     setupId: string,
     egress: CredentialEgress,
     allowedDomains: string[],
+    /** docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze. */
+    mappings: readonly RegistryMapping[],
   ): Promise<SandboxRef> => {
     const ref = await sandbox.create({ runId: setupSandboxRunId(setupId), tenantId: egress.tenantId, productId: egress.productId });
-    await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, egress.tenantId, egress.productId, dependencies.registryMappings);
+    await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, egress.tenantId, egress.productId, mappings);
     await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
     await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", ref.workspacePath], cwd: "/" });
     await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
@@ -313,6 +321,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     product: { sandboxProviderIds: string[] },
     url: string,
     allowedDomains: string[],
+    mappings: readonly RegistryMapping[],
   ): Promise<{ ref: SandboxRef; warm: boolean; egress: CredentialEgress }> => {
     const sandbox = await sandboxOf(setup, product, url, await storedMinimumOf(setup));
     const egress = await credentialEgressOf(sandbox, setup.tenantId, setup.productId, setup.repositoryFullName);
@@ -324,7 +333,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     if (provider !== undefined && snapshot !== null && snapshot.template === provider.template) {
       try {
         const ref = await provider.restore({ runId: setupSandboxRunId(setup.id), tenantId: setup.tenantId, productId: setup.productId }, snapshot.snapshotId);
-        await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, dependencies.registryMappings);
+        await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
         await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
         await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
         await startResourceSampler(dependencies.sandbox, ref);
@@ -338,7 +347,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         });
       }
     }
-    return { ref: await createSandbox(sandbox, setup.id, egress, allowedDomains), warm: false, egress };
+    return { ref: await createSandbox(sandbox, setup.id, egress, allowedDomains, mappings), warm: false, egress };
   };
 
   /** The proof of one setup. proveAndPublishSetup times it. */
@@ -351,8 +360,12 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       } catch (error) {
         return { status: "failed", pullRequestUrl: null, failureMessage: `The proposed config is invalid: ${error instanceof Error ? error.message : String(error)}` };
       }
-      const { runtime, verifyCommands, preview } = toProjectRuntimeConfig(config, projectDefaultsOf(product));
-      const mappings = await mappingsOf(setup.tenantId, setup.productId);
+      // docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze before its session. A
+      // session of an older release names none, and the proof reads the product's current list.
+      const mappings = session.registryMappings ?? (await mappingsOf(setup.tenantId, setup.productId));
+      // DI-21.385. The proposal names the private sources. Each command runs with the targets.
+      const resolved = mappedConfigOf(toProjectRuntimeConfig(config, projectDefaultsOf(product)), mappings);
+      const { runtime, verifyCommands, preview } = resolved;
       const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings: mappings };
       let mappingRewrites: SetupReport["registryMappings"];
       const readToken = await dependencies.tokens.tokenForInstallation(setup.githubInstallationId, { contents: "read" }, [setup.repositoryFullName]);
@@ -368,7 +381,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // the size it proves is the size the merge gives every later run.
       const proofSandbox = await sandboxOf(setup, product, url, sandboxMinimumOf(config));
       const egress = await credentialEgressOf(proofSandbox, setup.tenantId, setup.productId, setup.repositoryFullName);
-      let ref = await createSandbox(proofSandbox, setup.id, egress, repositoryHosts);
+      let ref = await createSandbox(proofSandbox, setup.id, egress, repositoryHosts, mappings);
       const parts: SetupPartResult[] = [];
       // docs/specs/run-diagnostics.md. The allow list of the phase a part ran in, for its host hints.
       let phaseAllowList: string[] = repositoryHosts;
@@ -581,7 +594,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           await recordProofFaults();
           await dependencies.sandbox.destroy(ref).catch(() => undefined);
           ref = await snapshots.restore({ runId: setupSandboxRunId(setup.id), tenantId: setup.tenantId, productId: setup.productId }, snapshotId);
-          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, dependencies.registryMappings);
+          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
           phaseAllowList = repositoryHosts;
           await applyEgress(dependencies.sandbox, ref, repositoryHosts, egress);
           await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
@@ -661,7 +674,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               sandbox: dependencies.sandbox,
               ref,
               workingDirectory: primary.path,
-              commands: [{ name: "coverage", run: coverage.run }],
+              commands: [{ name: "coverage", run: forwardText(coverage.run, mappings) }],
               environment,
               timeoutMs: PROOF_COMMAND_TIMEOUT_MS,
               redactor: dependencies.redactor,
@@ -893,14 +906,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const existingConfig = await files.readFile(setup.repositoryFullName, CONFIG, headSha, setup.githubInstallationId);
       // docs/specs/private-stack-onboarding.md. The hosts the committed files name, before any sandbox.
       const mappings = await mappingsOf(setup.tenantId, setup.productId);
-      // docs/specs/registry-mapping.md. A mapped private host is no derived host: no sandbox connects to it.
-      const mappedHosts = new Set(mappedHostsOf(mappings));
+      // docs/specs/registry-mapping.md, DI-21.386. An entry the mappings cover is no derived host: no
+      // sandbox connects to its URLs. Another entry of the same host stays.
       const derivedHosts = (
         await readDerivedHosts(files, setup.repositoryFullName, headSha, setup.githubInstallationId).catch((error: unknown) => {
           dependencies.logger.warn("the derived hosts were not read", { setup_id: setup.id, error: String(error) });
           return [];
         })
-      ).filter((entry) => !mappedHosts.has(entry.host));
+      ).filter((entry) => !isMappedEntry(entry, mappings));
       await dependencies.setups.update(setup.id, { derivedHosts });
       let repositoryInstructions: SetupPromptInputs["repositoryInstructions"] = null;
       for (const file of REPOSITORY_INSTRUCTION_FILES) {
@@ -985,7 +998,9 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // docs/specs/claude-code-runner.md. The Product selects the setup runner. A claude setup
       // needs an Anthropic credential, and its sandbox reaches the model host.
       const runnerName = resolveRole(product, "setup").runner;
-      const runnerEnvironment = await loadRunnerEnvironment(dependencies.secrets, setup.tenantId, setup.productId, dependencies.registryMappings);
+      // docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze in its prompt.
+      const mappings = prompt.registryMappings ?? [];
+      const runnerEnvironment = await loadRunnerEnvironment(dependencies.secrets, setup.tenantId, setup.productId, mappings);
       if (runnerName === "claude" && !hasClaudeCredential(runnerEnvironment)) {
         return {
           kind: "failed",
@@ -996,7 +1011,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const sessionHosts = [
         ...new Set([...hostsOf(url), ...ECOSYSTEM_HOSTS, ...product.allowedDomains, ...(claudeHost === null ? [] : [claudeHost])]),
       ];
-      const { ref, warm, egress } = await startSessionSandbox(setup, product, url, sessionHosts);
+      const { ref, warm, egress } = await startSessionSandbox(setup, product, url, sessionHosts, mappings);
       await dependencies.setups.update(setup.id, { warm });
       const started = Date.now();
       try {
@@ -1005,7 +1020,6 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           : await checkoutPrimary(dependencies.sandbox, ref, { url, ref: headSha }, token);
         // docs/specs/registry-mapping.md, DI-21.384. The setup agent restores through the mappings, as
         // the proof and every run do.
-        const mappings = prompt.registryMappings ?? [];
         try {
           await applyRegistryMappings(dependencies.sandbox, ref, primary.path, primary.baseSha, mappings);
         } catch (error) {
@@ -1176,6 +1190,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           egressRecorded: log !== null,
           appChanges,
           warm,
+          registryMappings: [...mappings],
           ...(leftOut.length === 0 ? {} : { leftOut }),
           ...(Object.keys(probeInputs).length === 0 ? {} : { probeInputs }),
         };

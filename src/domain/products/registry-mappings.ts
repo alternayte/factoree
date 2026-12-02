@@ -24,6 +24,16 @@ export interface RegistryMappingReader {
   list(tenantId: string, productId: string): Promise<RegistryMapping[]>;
 }
 
+/**
+ * docs/specs/registry-mapping.md, DI-21.387. The mappings of one run: the first read stores the
+ * product's list on the run, and every later read of that run returns the stored list. Every rewrite,
+ * capture and exec environment of the run then uses one list, also when an operator changes the
+ * product while the run is open. A run id with no run row reads the product's current list.
+ */
+export interface RegistryMappingSource extends RegistryMappingReader {
+  forRun(tenantId: string, productId: string, runId: string): Promise<RegistryMapping[]>;
+}
+
 export interface RegistryMappingStore extends RegistryMappingReader {
   /** Replaces the whole list of the product, in the given order. */
   replace(tenantId: string, productId: string, mappings: readonly RegistryMapping[]): Promise<void>;
@@ -106,8 +116,12 @@ export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): st
     }
     if (mapping.kind !== "url") continue;
     for (const other of mappings) {
-      if (other.kind === "url" && other.target.includes(mapping.source)) {
+      if (other.kind !== "url") continue;
+      if (other.target.includes(mapping.source)) {
         errors.push(`${label}: the target ${other.target} holds the source ${mapping.source}, so a second rewrite would change it again.`);
+      }
+      if (mapping.source.includes(other.target)) {
+        errors.push(`${label}: the source ${mapping.source} holds the target ${other.target}, so the reverse rewrite would change a source.`);
       }
     }
   }
@@ -117,52 +131,81 @@ export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): st
 export const urlMappingsOf = (mappings: readonly RegistryMapping[]): RegistryMapping[] => mappings.filter((mapping) => mapping.kind === "url");
 export const goMappingsOf = (mappings: readonly RegistryMapping[]): RegistryMapping[] => mappings.filter((mapping) => mapping.kind === "go");
 
-const joined = (values: ReadonlyArray<string | undefined>): string =>
-  values.filter((value): value is string => value !== undefined && value !== "").join(",");
+/** A Go variable that is unset or empty. Go reads both the same way. */
+const valueOf = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value);
+
+const joined = (values: ReadonlyArray<string | undefined>, separator = ","): string =>
+  values.filter((value): value is string => value !== undefined && value !== "").join(separator);
+
+/** One element of a Go glob pattern, as `path.Match` reads it, as a regular expression. */
+const elementPattern = (element: string): RegExp =>
+  new RegExp(
+    `^${element
+      .replace(/[.+^${}()|\\]/g, "\\$&")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\?/g, "[^/]")}$`,
+  );
 
 /**
- * docs/specs/registry-mapping.md, DI-21.383. The Go variables of every exec in a sandbox of a product
- * with a `go` mapping. `GOPROXY` is each target, then the existing value or the Go default.
- * `GOPRIVATE` and `GONOSUMDB` add each module path prefix to their existing value, so the checksum
- * database is not asked about a private module, and `go.sum` still checks the content. `GONOPROXY`
- * keeps its existing value, else the existing `GOPRIVATE`, else `none`: Go reads an unset `GONOPROXY`
- * as `GOPRIVATE`, which would fetch a mapped module direct from its private host and never through
- * the target. An empty result means the product has no `go` mapping.
+ * True when the Go pattern and the module path prefix name one module: each element of the shorter
+ * one matches the same element of the other. A pattern then sends a mapped module direct, or covers
+ * part of it.
+ */
+const overlaps = (pattern: string, prefix: string): boolean => {
+  const left = pattern.split("/");
+  const right = prefix.split("/");
+  const count = Math.min(left.length, right.length);
+  for (let index = 0; index < count; index += 1) {
+    if (!elementPattern(left[index] ?? "").test(right[index] ?? "")) return false;
+  }
+  return true;
+};
+
+/**
+ * docs/specs/registry-mapping.md, DI-21.383, DI-21.389. The Go variables of every exec in a sandbox
+ * of a product with a `go` mapping. `GOPROXY` is each target, then the existing value or the Go
+ * default, joined with `|`, so a 401 or a 403 from a target falls through to the next entry as a 404
+ * does. `GOPRIVATE` and `GONOSUMDB` add each module path prefix to their existing value, so the
+ * checksum database is not asked about a private module, and `go.sum` still checks the content.
+ * `GONOPROXY` is the existing `GONOPROXY`, else the existing `GOPRIVATE`, without each pattern that
+ * names a mapped module, else `none`: Go reads an unset `GONOPROXY` as `GOPRIVATE`, which would fetch
+ * a mapped module direct from its private host. An empty variable counts as unset. An empty result
+ * means the product has no `go` mapping.
  */
 export const goEnvironmentOf = (mappings: readonly RegistryMapping[], existing: Readonly<Record<string, string>>): Record<string, string> => {
   const go = goMappingsOf(mappings);
   if (go.length === 0) return {};
   const prefixes = [...new Set(go.map((mapping) => mapping.source))];
-  const existingPrivate = existing.GOPRIVATE;
+  const existingPrivate = valueOf(existing.GOPRIVATE);
+  const direct = (valueOf(existing.GONOPROXY) ?? existingPrivate ?? "")
+    .split(",")
+    .map((pattern) => pattern.trim())
+    .filter((pattern) => pattern !== "" && pattern !== "none" && pattern !== "off" && !prefixes.some((prefix) => overlaps(pattern, prefix)));
   return {
-    GOPROXY: joined([...new Set(go.map((mapping) => mapping.target)), existing.GOPROXY === undefined || existing.GOPROXY === "" ? GO_DEFAULT_PROXY : existing.GOPROXY]),
+    GOPROXY: joined([...new Set(go.map((mapping) => mapping.target)), valueOf(existing.GOPROXY) ?? GO_DEFAULT_PROXY], "|"),
     GOPRIVATE: joined([...prefixes, existingPrivate]),
-    GONOSUMDB: joined([...prefixes, existing.GONOSUMDB ?? existingPrivate]),
-    GONOPROXY: existing.GONOPROXY ?? (existingPrivate === undefined || existingPrivate === "" ? "none" : existingPrivate),
+    GONOSUMDB: joined([...prefixes, valueOf(existing.GONOSUMDB) ?? existingPrivate]),
+    GONOPROXY: direct.length === 0 ? "none" : direct.join(","),
   };
 };
 
 /**
- * docs/specs/registry-mapping.md. The private hosts the mappings replace: each URL source host and
- * the host of each module path. No sandbox connects to one, so none is a derived host or an egress
- * entry.
+ * docs/specs/registry-mapping.md, DI-21.385. A configuration command string, such as the bootstrap,
+ * the warm, a verify or a preview command, with each URL source replaced by its target, as the
+ * forward rewrite replaces it in a file. The bootstrap key reads the command before this.
  */
-export const mappedHostsOf = (mappings: readonly RegistryMapping[]): string[] => {
-  const hosts = new Set<string>();
-  for (const mapping of mappings) {
-    if (mapping.kind === "go") {
-      hosts.add((mapping.source.split("/")[0] ?? "").toLowerCase());
-      continue;
-    }
-    try {
-      hosts.add(new URL(mapping.source).hostname.toLowerCase());
-    } catch {
-      continue;
-    }
-  }
-  hosts.delete("");
-  return [...hosts].sort();
+export const forwardText = (text: string, mappings: readonly RegistryMapping[]): string =>
+  urlMappingsOf(mappings).reduce((current, mapping) => current.split(mapping.source).join(mapping.target), text);
+
+/** True when a URL that a repository names starts with a URL source, so the forward rewrite replaces it. */
+export const urlIsMapped = (url: string, mappings: readonly RegistryMapping[]): boolean => {
+  const text = url.trim().replace(/^(?:sparse|git)\+/, "");
+  return urlMappingsOf(mappings).some((mapping) => text.startsWith(mapping.source));
 };
+
+/** True when a Go module pattern lies under a module path prefix of a `go` mapping. */
+export const modulePatternIsMapped = (pattern: string, mappings: readonly RegistryMapping[]): boolean =>
+  goMappingsOf(mappings).some((mapping) => pattern === mapping.source || pattern.startsWith(`${mapping.source}/`));
 
 /** One line per mapping, as a prompt, a log line and the setup report name it. */
 export const registryMappingLine = (mapping: RegistryMapping): string =>

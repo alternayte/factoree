@@ -1,5 +1,5 @@
 import { flippedAssertions, flipReason, planEntrySha256Of, type FlippedAssertion } from "~/domain/validation/flip.js";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { ValidationResultStore } from "~/domain/validation/validation-result-store.js";
 import type { AccountConfig, ProbeConfig, ServicesConfig } from "~/domain/runs/project-runtime-config.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
@@ -136,7 +136,7 @@ export interface UserValidationActivityDependencies {
   probe: ReadinessProbe;
   evidencePersistence: EvidencePersistence;
   /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
 }
 
 export interface ValidationActivityDependencies {
@@ -580,15 +580,16 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       const ref = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
       // SDD section 30. The runner credential is attached again here, because the attachment lives
       // in the worker process that made it, and another worker can run this activity.
+      // docs/specs/registry-mapping.md, DI-21.387. The mappings the run froze at its first read.
+      const registryMappings = (await uv.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [];
       await attachRunnerEnvironment(
         uv.sandbox,
         ref,
         uv.secrets,
         input.tenantId,
         input.productId,
-        uv.registryMappings,
+        registryMappings,
       );
-      const registryMappings = (await uv.registryMappings?.list(input.tenantId, input.productId)) ?? [];
       const validationDirectory = `${input.workspacePath}/validation`;
 
       // Step 4. The scratch directory the validator session works from. It is never the

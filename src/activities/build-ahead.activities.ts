@@ -137,7 +137,7 @@ export const createBuildAheadActivities = (dependencies: BuildAheadActivityDepen
       // docs/specs/change-sets.md. Each installation mints one credential that reads its own members.
       if (prepared === null) {
         await registerProjectSecrets(dependencies.redactor, dependencies.secrets, request.tenantId, product.id, dependencies.logger);
-        const environment = await loadRunnerEnvironment(dependencies.secrets, request.tenantId, product.id, dependencies.registryMappings);
+        const environment = await loadRunnerEnvironment(dependencies.secrets, request.tenantId, product.id, (await dependencies.registryMappings?.list(request.tenantId, product.id)) ?? []);
         const credentials = new Map<string, string | null>();
         for (const member of members) {
           const installation = member.repository.githubInstallationId;

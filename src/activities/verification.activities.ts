@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
@@ -25,7 +25,7 @@ const EMPTY_SHA256 = createHash("sha256").update("", "utf8").digest("hex");
 
 export interface VerificationActivityDependencies {
   /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
   sandbox: Sandbox;
   evidence: EvidenceStore;
   secrets: SecretStore;
@@ -119,7 +119,7 @@ export const createVerificationActivities = (dependencies: VerificationActivityD
       dependencies.secrets,
       input.tenantId,
       input.productId,
-      dependencies.registryMappings,
+      (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)),
     );
 
     // SDD section 30. The implementer, the user validator, and the reviewer all reject forbidden

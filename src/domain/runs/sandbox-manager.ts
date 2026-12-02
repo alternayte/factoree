@@ -76,6 +76,7 @@ import {
 import { recordRunEvent, type RunEventRecorder, type RunEventSubject } from "~/domain/diagnostics/run-event.js";
 import type { RegistryMapping, RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import { applyRegistryMappings, rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
+import { mappedConfigOf } from "./mapped-config.js";
 import { faultEgressFacts, withDeniedHosts } from "~/domain/diagnostics/egress-facts.js";
 
 export interface PrepareSandboxInput {
@@ -99,6 +100,11 @@ export interface PrepareSandboxInput {
   siblings?: SiblingReader;
   /** Project test secrets only. SDD section 30 forbids every other credential here. */
   environment?: Record<string, string>;
+  /**
+   * docs/specs/registry-mapping.md, DI-21.387. The registry mappings the run froze. Absent for a
+   * sandbox that serves no run, such as a build-ahead, which reads the product's current list.
+   */
+  registryMappings?: readonly RegistryMapping[];
   /** SDD section 16. The organization-wide skills repository of the Project, when it has one. */
   organizationSkills?: RepositorySpec;
   /**
@@ -665,7 +671,7 @@ export class SandboxManager {
     ]);
     const access = await this.credentialAccessOf(input, checkoutRepositories);
     assertBindable(sandbox, access);
-    const mappings: RegistryMapping[] = (await this.options.registryMappings?.list(input.tenantId, input.productId)) ?? [];
+    const mappings: readonly RegistryMapping[] = input.registryMappings ?? (await this.options.registryMappings?.list(input.tenantId, input.productId)) ?? [];
     const egress: CredentialEgress = {
       tenantId: input.tenantId,
       productId: input.productId,
@@ -749,7 +755,9 @@ export class SandboxManager {
         // SDD section 15. The primary repository owns the configuration of the Run.
         const file = await readRepositoryConfig(sandbox, ref, primary.path);
         const resolved = toProjectRuntimeConfig(file, input.defaults);
-        targets = [{ repository: repositoryOfUrl(primary.url), checkout: primary, ...resolved, environment: {} }];
+        // docs/specs/registry-mapping.md, DI-21.385. Each command runs with the targets. The bootstrap
+        // key below reads the committed configuration.
+        targets = [{ repository: repositoryOfUrl(primary.url), checkout: primary, ...mappedConfigOf(resolved, mappings), environment: {} }];
 
         // docs/specs/run-speed.md. A warm snapshot ran one bootstrap command, one warm command and one
         // allow list. A change of any of them means the snapshot no longer fits, and the cold run
@@ -802,12 +810,14 @@ export class SandboxManager {
             await sandbox.destroy(ref).catch(() => undefined);
             return null;
           }
-          const services = resolved.runtime.services ?? null;
+          // DI-21.385. Each command runs with the targets, after the key read the committed configuration.
+          const mapped = mappedConfigOf(resolved, mappings);
+          const services = mapped.runtime.services ?? null;
           targets.push({
             repository: target.repository,
             checkout,
-            ...resolved,
-            runtime: { ...resolved.runtime, services: services === null ? null : { ...services, project: composeProjectOf(target.repository) } },
+            ...mapped,
+            runtime: { ...mapped.runtime, services: services === null ? null : { ...services, project: composeProjectOf(target.repository) } },
             environment: targetEnvironmentOf(checkout.path),
           });
         }

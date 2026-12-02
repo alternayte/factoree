@@ -1,5 +1,5 @@
 import { ApplicationFailure } from "@temporalio/activity";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import { GitHubApiError } from "~/adapters/github/github-pull-requests.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
@@ -169,7 +169,7 @@ export interface PublishingActivityDependencies {
    * docs/specs/registry-mapping.md. The registry mappings of each product. The publication captures
    * the check sprite with the private sources, as the review read it. Absent means none.
    */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
   sandbox: Sandbox;
   secrets: SecretStore;
   redactor: Redactor;
@@ -591,7 +591,7 @@ const captureForPublication = async (
     {
       sandbox: dependencies.sandbox,
       redactor: dependencies.redactor,
-      registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+      registryMappings: (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [],
     },
     { ref, primaryPath: input.primaryPath, baseSha: input.baseSha },
   );
@@ -1174,7 +1174,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
             {
               sandbox: dependencies.sandbox,
               redactor: dependencies.redactor,
-              registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+              registryMappings: (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [],
             },
             { ref, primaryPath: target.primaryPath, baseSha: target.baseSha },
           );

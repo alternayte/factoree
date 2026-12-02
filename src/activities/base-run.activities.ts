@@ -1,5 +1,5 @@
 import { Context } from "@temporalio/activity";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
@@ -52,7 +52,7 @@ import type { CoverageConfig } from "~/domain/runs/project-runtime-config.js";
 /** docs/specs/proof-without-a-page.md. What the base run, the Not proven round and the coverage step need. */
 export interface BaseRunActivityDependencies {
   /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
   contracts: ValidationContractStore;
   plans: ValidationPlanStore;
   baseOutcomes: BaseOutcomeStore;
@@ -457,7 +457,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           };
           if (plan === null) return await rejected("the run holds no passing Validation Plan");
           const actionPolicy = buildActionPolicy({ role: "validator" });
-          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, dependencies.registryMappings);
+          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)));
           const directory = `${input.sprite.workspacePath}/validation`;
           await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", directory] });
           const planPath = `${directory}/not-proven-plan.json`;

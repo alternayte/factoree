@@ -29,7 +29,7 @@ import type { RepositorySpec } from "~/domain/runs/checkout.js";
 import { repositorySlugOfUrl } from "~/domain/products/repository-url.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import { loadRunnerEnvironment } from "~/domain/products/runner-credentials.js";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { PatchDependencies } from "~/domain/publishing/patch.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import { asRunConfigurationErrorIfDeterministic } from "~/domain/runs/github-app-auth-fault.js";
@@ -93,7 +93,7 @@ export interface SandboxActivityDependencies {
    * docs/specs/registry-mapping.md. The registry mappings of each product: the Go variables of every
    * exec, and the reverse rewrite around each patch capture. Absent means no product has any.
    */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
   /** docs/specs/sandbox-provider-spillover.md. Absent in a test with one bare sandbox. */
   failover?: ProviderFailover | undefined;
   sandbox: Sandbox;
@@ -371,11 +371,11 @@ const release = async (
  */
 const patchDependenciesOf = async (
   dependencies: SandboxActivityDependencies,
-  input: { tenantId: string; productId: string },
+  input: { tenantId: string; productId: string; runId: string },
 ): Promise<PatchDependencies> => ({
   sandbox: dependencies.sandbox,
   redactor: dependencies.redactor,
-  registryMappings: (await dependencies.registryMappings?.list(input.tenantId, input.productId)) ?? [],
+  registryMappings: (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [],
 });
 
 const build = async (
@@ -396,11 +396,13 @@ const build = async (
   // SDD section 30. A model provider credential of the coding agent reaches the sandbox from the
   // Project secret store, never from a workflow argument, so no Temporal history holds its value.
   // The workflow passes an empty environment, and this activity fills it.
+  // docs/specs/registry-mapping.md, DI-21.387. The mappings the run froze at its first read.
+  const registryMappings = (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [];
   const runnerEnvironment = await loadRunnerEnvironment(
     dependencies.secrets,
     input.tenantId,
     input.productId,
-    dependencies.registryMappings,
+    registryMappings,
   );
 
   // docs/specs/claude-code-runner.md. The Product selects the runner of each role. A claude role
@@ -589,6 +591,7 @@ const build = async (
     // Issue #43, DI-21.67. The Product repair budget applies when the repository sets none.
     defaults: { ...input.defaults, runners, ...(product === null ? {} : { repairMaxAttempts: product.repairMaxAttempts }) },
     environment: { ...input.environment, ...runnerEnvironment },
+    registryMappings,
     agentHosts,
     ...(repositoryCredential === null ? {} : { repositoryCredential }),
     ...(input.organizationSkills === null ? {} : { organizationSkills: input.organizationSkills }),

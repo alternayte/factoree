@@ -58,6 +58,8 @@ beforeAll(() => {
     "NuGet.config": NUGET_CONFIG,
     "package-lock.json": LOCKFILE(["left-pad"]),
     "README.md": "No registry here.\n",
+    // DI-21.388. Many repositories mark their lockfiles -diff, which git grep -I reads as binary.
+    ".gitattributes": "package-lock.json -diff\n",
     // A binary file that names the source keeps its bytes.
     "blob.bin": `\u0000${PRIVATE_NPM}\u0000`,
   });
@@ -113,7 +115,6 @@ describe("registry mapping rewrite (docs/specs/registry-mapping.md)", () => {
     const patch = await capturePatch(dependencies, { ref: work.ref, primaryPath: work.path, baseSha });
     const text = Buffer.from(patch.patchBase64, "base64").toString("utf8");
     expect(patch.changedFiles).toEqual(["package-lock.json", "tools.lock"]);
-    expect(text).toContain(`${PRIVATE_NPM}is-odd/-/is-odd-3.0.1.tgz`);
     expect(text).toContain(`${PRIVATE_NPM}tool/-/tool-1.0.0.tgz`);
     expect(text).not.toContain(TARGET_NPM);
     expect(text).not.toContain("NuGet.config");
@@ -124,6 +125,9 @@ describe("registry mapping rewrite (docs/specs/registry-mapping.md)", () => {
     const check = await sandboxWith(bare);
     const checkDependencies = { sandbox: check.sandbox, redactor: new Redactor([]), registryMappings: MAPPINGS };
     await applyPatch(checkDependencies, { ref: check.ref, primaryPath: check.path, baseSha, patchBase64: patch.patchBase64 });
+    // The -diff lockfile travels as a binary hunk, so its text is read from the applied patch.
+    expect(read(check.path, "package-lock.json")).toContain(`${PRIVATE_NPM}is-odd/-/is-odd-3.0.1.tgz`);
+    expect(read(check.path, "package-lock.json")).not.toContain(TARGET_NPM);
     const recaptured = await capturePatch(checkDependencies, { ref: check.ref, primaryPath: check.path, baseSha });
     expect(recaptured.patchSha256).toBe(patch.patchSha256);
     await applyRegistryMappings(check.sandbox, check.ref, check.path, baseSha, MAPPINGS);
@@ -135,11 +139,17 @@ describe("registry mapping rewrite (docs/specs/registry-mapping.md)", () => {
   });
 
   it("refuses a mapping whose target prefix the repository holds at the base, and names the file", async () => {
-    const holding = commitRepository("holding", { "docs/mirrors.md": `Mirror: ${TARGET_NUGET}\n`, "NuGet.config": NUGET_CONFIG });
+    // DI-21.388. The file that holds the target is marked -diff, and a real binary that holds it does not count.
+    const holding = commitRepository("holding", {
+      ".gitattributes": "*.lock -diff\n",
+      "a-binary.bin": `\u0000${TARGET_NUGET}\u0000`,
+      "docs/mirrors.lock": `Mirror: ${TARGET_NUGET}\n`,
+      "NuGet.config": NUGET_CONFIG,
+    });
     const { sandbox, ref, path } = await sandboxWith(holding.bare);
     const refused = applyRegistryMappings(sandbox, ref, path, holding.sha, MAPPINGS);
     await expect(refused).rejects.toBeInstanceOf(RegistryMappingConflictError);
-    await expect(refused).rejects.toThrow(`docs/mirrors.md holds the target prefix ${TARGET_NUGET}`);
+    await expect(refused).rejects.toThrow(`docs/mirrors.lock holds the target prefix ${TARGET_NUGET}`);
     expect(read(path, "NuGet.config")).toContain(PRIVATE_NUGET);
   });
 });

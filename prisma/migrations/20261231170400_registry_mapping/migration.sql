@@ -14,3 +14,7 @@ CREATE TABLE "registry_mapping" (
 CREATE UNIQUE INDEX "registry_mapping_product_id_kind_source_key" ON "registry_mapping"("product_id", "kind", "source");
 CREATE INDEX "registry_mapping_tenant_id_idx" ON "registry_mapping"("tenant_id");
 ALTER TABLE "registry_mapping" ADD CONSTRAINT "registry_mapping_product_id_fkey" FOREIGN KEY ("product_id") REFERENCES "Product"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- DI-21.387. The registry mappings a run stored at its first read, so every sandbox and capture of
+-- the run uses one list. Null until the first read.
+ALTER TABLE "Run" ADD COLUMN "registry_mappings" JSONB;

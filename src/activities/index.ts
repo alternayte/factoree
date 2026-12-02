@@ -1,6 +1,6 @@
 import type { DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import type { HostCredentialAccess } from "~/domain/products/host-credentials.js";
-import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { CredentialBindingStore } from "~/domain/runs/credential-egress.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
@@ -129,7 +129,7 @@ export interface ActivityDependencies {
     coverage?: (tenantId: string, productId: string) => Promise<DerivedHostCoverage>;
   };
   /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
-  registryMappings?: RegistryMappingReader | undefined;
+  registryMappings?: RegistryMappingSource | undefined;
   runs: RunRepository;
   /** docs/specs/release-0-1-0.md, DI-15.13. The maxConcurrentRuns slots of each Product. */
   runSlots: RunSlots;
