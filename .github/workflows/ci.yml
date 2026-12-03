@@ -3,15 +3,19 @@ on:
   push:
     branches: [main]
   pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# The stages of `npm run verify` run as parallel jobs here (DI-21.420). `npm run verify` stays the
+# serial local gate.
 jobs:
-  verify:
+  static:
     runs-on: ubuntu-latest
     # The Prisma CLI resolves FACTOREE_DATABASE_URL eagerly, so every CLI call needs a value.
-    # The integration tests inject the real per-container URL, so a placeholder is correct.
     env:
       FACTOREE_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
     steps:
-      # The workflow replay tests read an earlier release's workflow source from its git tag.
+      # `checks/linear-names.sh` in lint compares with the allow file at the merge base with origin/main.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -23,15 +27,55 @@ jobs:
             package-lock.json
             ui/package-lock.json
       - run: npm ci
-      # The verify gate lints and builds the UI, and checks its generated client.
       - run: npm ci --prefix ui
       - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run ui:lint
+      - run: npm run ui:build
+      - run: npm run gen:check
+  integration:
+    runs-on: ubuntu-latest
+    # The integration tests inject the real per-container URL, so a placeholder is correct.
+    env:
+      FACTOREE_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      # `tests/integration/built-artifact-startup.test.ts` starts the compiled entry points in dist/.
+      - run: npm run build
       # `tests/integration/playwright-browser-driver.test.ts` drives a real browser, and the
-      # runner carries none. The integration stage never reached it before, because the unit
-      # stage failed first and `npm run verify` stops at the first failing stage. Chromium alone
-      # is enough: `src/adapters/browser/playwright/playwright-browser-driver.ts` launches it.
+      # runner carries none. Chromium alone is enough:
+      # `src/adapters/browser/playwright/playwright-browser-driver.ts` launches it.
       - run: npx playwright install --with-deps chromium
-      - run: npm run verify
+      - run: npm run test:integration
+  workflow:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      FACTOREE_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+    steps:
+      # The workflow replay tests read an earlier release's workflow source from its git tag.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run test:workflow -- --shard=${{ matrix.shard }}/4
   # docs/specs/release-0-1-0.md. A released migration never changes, and the previous release
   # migrates to this commit. Both pass with a message while no release tag exists.
   migrations:

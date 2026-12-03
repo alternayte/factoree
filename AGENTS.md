@@ -98,6 +98,13 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - retro agent: the fresh agent role that reads the ended runs of a tenant's products on a schedule and proposes findings. Avoid: review agent, improvement agent, meta agent.
 - retro: one pass of the retro agent, run as its own workflow outside any run. Avoid: retrospective run, improvement pass, analysis run.
 - retro finding: one proposed improvement that targets one product and cites its runs, and that becomes a Linear issue only when a human creates it. Avoid: insight, recommendation, lesson.
+- self retro: one install-level pass that reads the shared tenants' runs and Factoree's own source at the running commit, and proposes self findings. Avoid: meta retro, self-improvement run.
+- self finding: a proposed change to Factoree itself, of kind defect, behaviour or diet, with a failure class, cited runs and lines, a prediction and a fingerprint. Avoid: harness proposal.
+- protected core: the paths a self pull request may not change: the verifier, its permissions, the outward scrub and the self retro's own check. Avoid: core files, locked code.
+- outward scrub: the removal of install data from any self retro text that leaves the tenants it came from. Avoid: sanitiser, anonymiser.
+- upstream report: a pre-filled issue form on the upstream repository for one self finding, scrubbed, and submitted by an install admin. Avoid: telemetry, crash report.
+- Factoree product: the product of an install that owns the repository its running build came from. Avoid: self product, dogfood product.
+- human touch: one human correction of a run: a follow-up reply, a request-changes review, a mention, a failed-run draft request or a manual "Needs your attention" item. Avoid: intervention, steering event.
 - product goal: the optional markdown text per product that tells the retro agent what the product must achieve and what to improve first. Only the retro agent reads it. Avoid: retro goal, factory goal, mandate.
 - signal source: a product's MCP server for production errors or analytics, with the queries that the operator set, which Factoree runs before a retro. Avoid: data source, telemetry source.
 - signal result: the redacted output of one signal source query in one retro, which a finding cites by id. Avoid: signal item, signal output.
