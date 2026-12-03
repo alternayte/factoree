@@ -410,6 +410,12 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       if (!parsed.success) return reply.code(200).send({ status: "ignored", reason: "unsupported payload" });
       if (dependencies.pullRequestEvents === undefined) return reply.code(200).send({ status: "ignored", reason: "unsupported event" });
       const { action, check_run: checkRun, repository } = parsed.data;
+      // docs/specs/pr-live-state.md, DI-21.407. Factoree's own state check is no event of the pull
+      // request: it must not start a settle, a steer or a plan, or each write would answer itself.
+      const self = (await dependencies.factoreeAppSlug?.()) ?? null;
+      if (self !== null && checkRun.app?.slug?.toLowerCase() === self.toLowerCase()) {
+        return reply.code(200).send({ status: "ignored", reason: "a check run of Factoree" });
+      }
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const routed = await dependencies.pullRequestEvents.byCommit(tenantId, repository.full_name, checkRun.head_sha, {

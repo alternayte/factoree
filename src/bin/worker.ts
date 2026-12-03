@@ -98,6 +98,7 @@ import { PullRequestCloseHandler } from "~/domain/runs/pull-request-close.js";
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
 import { PrismaPullRequestStore } from "~/persistence/prisma/pull-request-store.prisma.js";
 import { GitHubCommitStatuses } from "~/adapters/github/github-commit-statuses.js";
+import { GitHubStateCheck } from "~/adapters/github/github-state-check.js";
 import { GitHubRepositoryDiscoveryClient } from "~/adapters/github/repository-discovery-client.js";
 import { TenantScopedLinearTeamLookup } from "~/adapters/linear/team-lookup-by-tenant.js";
 import { DiscoveryService } from "~/domain/products/discovery-service.js";
@@ -337,6 +338,7 @@ const agentSession: AgentSessionPort = {
   respond: (sessionId, body) => call(sessionId, (client) => client.respond(sessionId, body)),
   fail: (sessionId, message) => call(sessionId, (client) => client.fail(sessionId, message)),
   addLink: (sessionId, label, url) => call(sessionId, (client) => client.addLink(sessionId, label, url)),
+  url: (sessionId) => call(sessionId, (client) => client.url(sessionId)),
 };
 
 // SDD section 28. The session identifier resolves the workspace client, in the same way it
@@ -694,7 +696,13 @@ const worker = await Worker.create({
     // docs/specs/change-sets.md, slices 8 and 9. The pull requests of a set, and the factoree/change-set status.
     changeSets: pullRequestRecords,
     commitStatuses: new GitHubCommitStatuses({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
-    productPageUrl: (productId: string) => `${env.FACTOREE_PUBLIC_URL}/products/${productId}`,
+    // docs/specs/pr-live-state.md. The `Factoree` check run of each pull request head.
+    stateChecks: new GitHubStateCheck({
+      apiBaseUrl: githubApiBaseUrl(settings),
+      tokens: githubTokens,
+      appSlug: async () => (await settings.read()).github.appSlug,
+    }),
+    productPageUrl: (productId: string) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/products/${productId}`,
     runPageUrl: (runId: string) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/runs/${runId}`,
     // docs/specs/pr-body-for-humans.md, DI-21.217. The proof pack step writes each pull request body.
     pullRequestBodies: new GitHubPullRequests({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
@@ -750,6 +758,7 @@ const worker = await Worker.create({
         repository,
         githubInstallationId,
         proposals: new GitHubSkillProposals({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
+        runPageUrl: (runId: string) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/runs/${runId}`,
       }),
   }),
 });

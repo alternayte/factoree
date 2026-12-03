@@ -35,6 +35,8 @@ export interface LinearApi {
     id: string,
     input: { addedExternalUrls: Array<{ label: string; url: string }> },
   ): Promise<unknown>;
+  /** docs/specs/pr-live-state.md. The session, for its web URL. */
+  agentSession(id: string): Promise<{ url?: string | null }>;
 }
 
 export class LinearAgentClient implements AgentSessionPort {
@@ -76,6 +78,12 @@ export class LinearAgentClient implements AgentSessionPort {
 
   async addLink(sessionId: string, label: string, url: string): Promise<void> {
     await this.client.updateAgentSession(sessionId, { addedExternalUrls: [{ label, url }] });
+  }
+
+  /** docs/specs/pr-live-state.md, DI-21.405. The web URL Linear gives the session, or null. */
+  async url(sessionId: string): Promise<string | null> {
+    const session = await this.client.agentSession(sessionId);
+    return typeof session.url === "string" && session.url !== "" ? session.url : null;
   }
 
   /**

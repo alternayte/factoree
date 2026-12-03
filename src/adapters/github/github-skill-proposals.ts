@@ -3,6 +3,7 @@ import { GitHubApiError } from "./github-pull-requests.js";
 import { assertRepositorySlug } from "~/domain/products/repository-url.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import type { SkillProposalFile } from "~/domain/runs/skill-registry.js";
+import { withTrailers } from "~/domain/publishing/commit-trailers.js";
 
 const GITHUB_API_TIMEOUT_MS = 30_000;
 
@@ -16,6 +17,8 @@ export interface SkillProposalPullRequestInput {
   body: string;
   /** The files, with paths relative to the repository root. */
   files: SkillProposalFile[];
+  /** docs/specs/pr-live-state.md, DI-21.403. The run page the `Factoree-Run` trailer of the commit names, or null. */
+  runUrl?: string | null;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -68,7 +71,7 @@ export class GitHubSkillProposals {
     });
     const commit = await call("/git/commits", {
       method: "POST",
-      body: JSON.stringify({ message: input.title, tree: stringAt(tree, "sha"), parents: [baseSha] }),
+      body: JSON.stringify({ message: withTrailers(input.title, { causes: [], runUrl: input.runUrl ?? null }), tree: stringAt(tree, "sha"), parents: [baseSha] }),
     });
     const commitSha = stringAt(commit, "sha");
     try {

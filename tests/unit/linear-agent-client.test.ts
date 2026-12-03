@@ -11,6 +11,7 @@ const spyClient = () => {
     }),
     issue: vi.fn(() => Promise.resolve(null)),
     updateAgentSession: vi.fn(() => Promise.resolve({ success: true })),
+    agentSession: vi.fn(() => Promise.resolve({ url: null })),
   };
 };
 
@@ -62,6 +63,7 @@ describe("the Work Item labels of SDD section 28 and its Linear project", () => 
     const client = new LinearAgentClient({
       createAgentActivity: () => Promise.resolve({}),
       updateAgentSession: () => Promise.resolve({}),
+      agentSession: () => Promise.resolve({}),
       issue: () =>
         Promise.resolve({
           labels: () => Promise.resolve({ nodes: [{ name: "security" }, { name: "backend" }] }),
@@ -75,6 +77,7 @@ describe("the Work Item labels of SDD section 28 and its Linear project", () => 
     const client = new LinearAgentClient({
       createAgentActivity: () => Promise.resolve({}),
       updateAgentSession: () => Promise.resolve({}),
+      agentSession: () => Promise.resolve({}),
       issue: () => Promise.resolve(null),
     });
     expect(await client.facts("issue-1")).toEqual({ labels: [], project: null });

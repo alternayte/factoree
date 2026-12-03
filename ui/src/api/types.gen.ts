@@ -79,6 +79,11 @@ export type GetSetupStatusResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -206,6 +211,11 @@ export type ConvertGitHubAppManifestResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -288,6 +298,11 @@ export type PutLinearAppResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -408,6 +423,11 @@ export type AdoptSetupLinearInstallResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -499,6 +519,11 @@ export type BindGitHubInstallationResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -586,6 +611,11 @@ export type PutSandboxResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -820,6 +850,11 @@ export type CompleteSetupResponses = {
     githubInstall: {
       done: boolean;
       accounts: Array<string>;
+      lacking: Array<{
+        accountLogin: string;
+        settingsUrl: string | null;
+        missingPermissions: Array<string>;
+      }>;
     };
     sandbox: {
       done: boolean;
@@ -3606,6 +3641,21 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "state_check_refused";
+            message: string;
+            detail: {
+              pullRequest: string;
+              headSha: string;
+              status: number;
+              reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "run_ended";
             message: string;
             detail: {
@@ -4076,6 +4126,21 @@ export type ListRunEventsResponses = {
           message: string;
           detail: {
             findings: number;
+            reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "state_check_refused";
+          message: string;
+          detail: {
+            pullRequest: string;
+            headSha: string;
+            status: number;
             reason: string;
           };
           createdAt: string;
@@ -4853,6 +4918,21 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "state_check_refused";
+          message: string;
+          detail: {
+            pullRequest: string;
+            headSha: string;
+            status: number;
+            reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -5216,6 +5296,21 @@ export type ListRepositorySetupHistoryResponses = {
             message: string;
             detail: {
               findings: number;
+              reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "state_check_refused";
+            message: string;
+            detail: {
+              pullRequest: string;
+              headSha: string;
+              status: number;
               reason: string;
             };
             createdAt: string;
@@ -5968,6 +6063,47 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetInstallGitHubAccessData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/github-access";
+};
+
+export type GetInstallGitHubAccessErrors = {
+  /**
+   * Default Response
+   */
+  503: {
+    error: unknown;
+  };
+};
+
+export type GetInstallGitHubAccessError = GetInstallGitHubAccessErrors[keyof GetInstallGitHubAccessErrors];
+
+export type GetInstallGitHubAccessResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    installations: Array<{
+      installationId: string;
+      accountLogin: string | null;
+      settingsUrl: string | null;
+      repositories: Array<string>;
+      missingPermissions: Array<{
+        name: string;
+        required: string;
+        granted: string | null;
+      }>;
+      missingEvents: Array<string>;
+      error: string | null;
+    }>;
+  };
+};
+
+export type GetInstallGitHubAccessResponse = GetInstallGitHubAccessResponses[keyof GetInstallGitHubAccessResponses];
 
 export type GetInstallSettingsData = {
   body?: never;

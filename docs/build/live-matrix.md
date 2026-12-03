@@ -477,6 +477,19 @@ Spec: [`docs/specs/pr-feedback-loop.md`](../specs/pr-feedback-loop.md).
 | 10 | An L4 PR with a Sayso check `neutral` stays open without auto-merge, and "Needs your attention" names Sayso. | not run | by hand |  |  |  |  |  |
 | 11 | No thread on a Factoree PR shows "resolved by" the Factoree app. | not run | by hand |  |  |  |  |  |
 
+## pr-live-state
+
+Spec: [`docs/specs/pr-live-state.md`](../specs/pr-live-state.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A review app review on a Factoree pull request shows the `Factoree` check as `queued` with the pending apps and the latest time. | not run | by hand |  |  |  |  |  |
+| 2 | A PR follow-up run shows the check as `in_progress` with the findings it handles, and the summary links the run page and the agent session. | not run | by hand |  |  |  |  |  |
+| 3 | The push of that run shows the check as `completed` and `success` with the new SHA. The old head's check shows "Superseded by <sha>". | not run | by hand |  |  |  |  |  |
+| 4 | A triage that keeps no finding shows "No commit: triage kept no finding" and `neutral`. | not run | by hand |  |  |  |  |  |
+| 5 | `git log -1 --format='%(trailers:key=Factoree-Cause)'` on a follow-up commit names the review app and the finding ids. | not run | by hand |  |  |  |  |  |
+| 6 | An installation without `checks: write` still runs the PR workflow, records the run event, and the install settings show the permission to accept. | not run | by hand |  |  |  |  |  |
+
 ## pr-review-merge-and-deploy
 
 Spec: [`docs/specs/pr-review-merge-and-deploy.md`](../specs/pr-review-merge-and-deploy.md).

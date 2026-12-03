@@ -56,6 +56,8 @@ it("waits for a scheduled workflow task and a running activity before it calls t
         await held;
         return { isNew: true, state: "open", headSha: "head-1", mergedAt: null };
       },
+      // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+      writeStateCheck: async () => ({ written: false }),
       steerAutoMerge: async () => ({ state: "off" }),
       readPullRequestMergeability: async () => ({ mergeability: "clean" }),
     },

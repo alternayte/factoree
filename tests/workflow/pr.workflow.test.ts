@@ -96,6 +96,8 @@ describe("pullRequestWorkflow", () => {
           state = input.merged ? "merged" : "closed";
           return state;
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async (input: { trigger: string }) => {
           steers.push(input.trigger);
           return { state: "off" };
@@ -159,6 +161,8 @@ describe("pullRequestWorkflow", () => {
           state = "merged";
           return state;
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async () => ({ state: "off" }),
         planPullRequestFollowUp: async () => ({ kind: "none", reason: "no change request" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
@@ -228,6 +232,8 @@ describe("pullRequestWorkflow", () => {
           closes += 1;
           return "closed";
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async () => ({ state: "off" }),
         planPullRequestFollowUp: async () => ({ kind: "none", reason: "no change request" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
@@ -279,6 +285,8 @@ describe("pullRequestWorkflow", () => {
           state = "closed";
           return state;
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async () => ({ state: "off" }),
         planPullRequestFollowUp: async () => ({ kind: "none", reason: "no change request" }),
         readPullRequestMergeability: async () => ({ mergeability: "conflict" }),
@@ -347,6 +355,8 @@ describe("pullRequestWorkflow", () => {
           times.take?.push(now());
           return { isNew: true, state: "open", headSha: "head-1" };
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async () => ({ state: "off" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         planProofPackAmendment: async () => ({ amend: null }),
@@ -451,6 +461,8 @@ describe("pullRequestWorkflow re-read", () => {
           state = input.merged ? "merged" : "closed";
           return state;
         },
+        // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+        writeStateCheck: async () => ({ written: false }),
         steerAutoMerge: async () => ({ state: "off" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         rereadPullRequest: async () => {
@@ -527,24 +539,26 @@ describe("pullRequestWorkflow re-read", () => {
  * The worker of this release replays it, the one wake-up passes the patch, and the re-read comes
  * 6 hours later. A second wake-up changes nothing.
  */
+/** The bundle of `pr.workflow.ts` at a release tag, with its relative imports at today's modules. */
+const bundleOfRelease = async (tag: string): Promise<string> => {
+  const repository = new URL("../../", import.meta.url).pathname;
+  const source = execFileSync("git", ["show", `${tag}:src/workflows/pr.workflow.ts`], { cwd: repository, encoding: "utf8" })
+    .replaceAll('from "./', `from "${repository}src/workflows/`)
+    .replaceAll('from "../', `from "${repository}src/`);
+  const file = join(realpathSync(mkdtempSync(join(tmpdir(), `pr-${tag}-`))), "pr.workflow.ts");
+  writeFileSync(file, source);
+  // The file sits outside the repository, so the packages resolve from its node_modules.
+  const modules = `${repository}node_modules`;
+  return (
+    await bundleWorkflowCode({
+      workflowsPath: file,
+      webpackConfigHook: (config) => ({ ...config, resolve: { ...config.resolve, modules: [modules, ...(config.resolve?.modules ?? ["node_modules"])] } }),
+    })
+  ).code;
+};
+
 describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
-  /** The bundle of `pr.workflow.ts` at the tag v0.25.0, with its relative imports at today's modules. */
-  const bundleOf025 = async (): Promise<string> => {
-    const repository = new URL("../../", import.meta.url).pathname;
-    const source = execFileSync("git", ["show", "v0.25.0:src/workflows/pr.workflow.ts"], { cwd: repository, encoding: "utf8" })
-      .replaceAll('from "./', `from "${repository}src/workflows/`)
-      .replaceAll('from "../', `from "${repository}src/`);
-    const file = join(realpathSync(mkdtempSync(join(tmpdir(), "pr-0-25-0-"))), "pr.workflow.ts");
-    writeFileSync(file, source);
-    // The file sits outside the repository, so the packages resolve from its node_modules.
-    const modules = `${repository}node_modules`;
-    return (
-      await bundleWorkflowCode({
-        workflowsPath: file,
-        webpackConfigHook: (config) => ({ ...config, resolve: { ...config.resolve, modules: [modules, ...(config.resolve?.modules ?? ["node_modules"])] } }),
-      })
-    ).code;
-  };
+  const bundleOf025 = () => bundleOfRelease("v0.25.0");
 
   it("arms the re-read of an old waiting workflow after one wake-up", async () => {
     const taskQueue = `pr-${randomUUID()}`;
@@ -555,6 +569,8 @@ describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
         taken.push(input.event.deliveryId);
         return { isNew: true, state: "open", headSha: "head-1", mergedAt: null };
       },
+      // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+      writeStateCheck: async () => ({ written: false }),
       steerAutoMerge: async () => ({ state: "off" }),
       readPullRequestMergeability: async () => ({ mergeability: "clean" }),
       rereadPullRequest: async () => {
@@ -602,3 +618,95 @@ describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
   });
 });
 
+
+/**
+ * docs/specs/pr-live-state.md, DI-21.404. A PR workflow that 0.33.0 started holds no `pr-state-check`
+ * marker. The worker of this release replays its start without a state check, and writes the state
+ * only for what happens after the upgrade. A new workflow writes it from its start.
+ */
+describe("pullRequestWorkflow state check", () => {
+  const botReview: PullRequestEvent = { ...review, deliveryId: "github:review-bot", reviewerLogin: "sayso[bot]", reviewerType: "Bot", body: "" };
+  const workerActivities = (intents: string[], taken: string[]) => ({
+    takePullRequestEvent: async (input: { event: PullRequestEvent }) => {
+      taken.push(input.event.deliveryId);
+      return { isNew: true, state: "open", headSha: "head-1", mergedAt: null };
+    },
+    steerAutoMerge: async () => ({ state: "off" }),
+    readPullRequestMergeability: async () => ({ mergeability: "clean" }),
+    planProofPackAmendment: async () => ({ amend: null }),
+    readReviewSettle: async () => ({ pending: false }),
+    planSettledFollowUp: async () => ({ kind: "none", reason: "nothing to act on" }),
+    writeStateCheck: async (input: { intent: { kind: string } }) => {
+      intents.push(input.intent.kind);
+      return { written: true };
+    },
+  });
+  const failedTasks = async (workflowId: string): Promise<number> =>
+    (await environment.client.workflow.getHandle(workflowId).fetchHistory()).events?.filter((event) => event.workflowTaskFailedEventAttributes).length ?? 0;
+
+  it("replays a workflow of 0.33.0 with no nondeterminism, and shows only the settle that ends after the upgrade", async () => {
+    const taskQueue = `pr-${randomUUID()}`;
+    const intents: string[] = [];
+    const taken: string[] = [];
+    const activities = workerActivities(intents, taken);
+    const workflowId = `pr:tenant-1:acme/api#${randomUUID()}`;
+    // No sticky cache, so the next workflow task goes to the worker of this release.
+    const old = await Worker.create({ connection: environment.nativeConnection, taskQueue, workflowBundle: { code: await bundleOfRelease("v0.33.0") }, activities, maxCachedWorkflows: 0 });
+    await old.runUntil(async () => {
+      await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-upgrade" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [botReview],
+      });
+      await waitFor(() => taken.length === 1, "the review on 0.33.0");
+      await waitForIdle(environment.client.workflow.getHandle(workflowId));
+    });
+    expect(intents).toEqual([]);
+
+    const current = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("../../src/workflows/pr.workflow.ts", import.meta.url).pathname,
+      activities,
+    });
+    await current.runUntil(async () => {
+      const handle = environment.client.workflow.getHandle(workflowId);
+      await environment.sleep("5 minutes");
+      await waitFor(() => intents.length === 1, "the state after the settle");
+      await waitForIdle(handle);
+      expect((await handle.describe()).status.name).toBe("RUNNING");
+      await handle.terminate("test done");
+    });
+    expect(intents).toEqual(["waiting"]);
+    expect(await failedTasks(workflowId)).toBe(0);
+  });
+
+  it("shows a new workflow from its start, while the reviews settle, and after the settle", async () => {
+    const taskQueue = `pr-${randomUUID()}`;
+    const intents: string[] = [];
+    const taken: string[] = [];
+    const worker = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("../../src/workflows/pr.workflow.ts", import.meta.url).pathname,
+      activities: workerActivities(intents, taken),
+    });
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-new" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [botReview],
+      });
+      await waitFor(() => taken.length === 1, "the review");
+      await environment.sleep("5 minutes");
+      await waitFor(() => intents.length === 3, "the state after the settle");
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
+    expect(intents).toEqual(["waiting", "settling", "waiting"]);
+  });
+});

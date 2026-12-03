@@ -225,6 +225,8 @@ export interface RunRepository {
   findById(tenantId: string, id: string): Promise<RunRecord | null>;
   /** The newest run of the agent session. A follow-up run is newer than the run it follows. */
   findByAgentSession(tenantId: string, agentSessionId: string): Promise<RunRecord | null>;
+  /** docs/specs/pr-live-state.md, DI-21.405. The id of the run of a workflow, or null before its workflow created it. */
+  findIdByWorkflowId(tenantId: string, temporalWorkflowId: string): Promise<string | null>;
   /**
    * docs/specs/run-recovery.md, docs/specs/change-sets.md. Records the last patch a check sprite
    * captured of the run target of `repositoryFullName`, and the attempt it served
