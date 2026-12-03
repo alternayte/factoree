@@ -5,13 +5,13 @@ import {
   type RegistryMappingKind,
   type RegistryMappingSource,
   type RegistryMappingStore,
+  usableMappings,
 } from "~/domain/products/registry-mappings.js";
 import type { FactoreePrismaClient } from "./client.js";
 
 const kindOf = (value: string): RegistryMappingKind =>
   (REGISTRY_MAPPING_KINDS as readonly string[]).includes(value) ? (value as RegistryMappingKind) : "url";
 
-/** docs/specs/registry-mapping.md. The registry mappings of each product, in the order the operator set. */
 /** The stored list of a run, or null when the value is no list of mappings. */
 const frozenOf = (value: Prisma.JsonValue | null): RegistryMapping[] | null => {
   if (!Array.isArray(value)) return null;
@@ -25,6 +25,7 @@ const frozenOf = (value: Prisma.JsonValue | null): RegistryMapping[] | null => {
   return mappings;
 };
 
+/** docs/specs/registry-mapping.md. The registry mappings of each product, in the order the operator set. */
 export class PrismaRegistryMappingStore implements RegistryMappingStore, RegistryMappingSource {
   constructor(private readonly prisma: FactoreePrismaClient) {}
 
@@ -36,16 +37,26 @@ export class PrismaRegistryMappingStore implements RegistryMappingStore, Registr
   /** DI-21.387. Stores the product's list on the run once, where the run holds none, and reads it back. */
   async forRun(tenantId: string, productId: string, runId: string): Promise<RegistryMapping[]> {
     const run = await this.prisma.run.findFirst({ where: { id: runId, tenantId }, select: { registryMappings: true } });
-    if (run === null) return this.list(tenantId, productId);
+    if (run === null) return this.usable(tenantId, productId);
     const stored = frozenOf(run.registryMappings);
-    if (stored !== null) return stored;
-    const current = await this.list(tenantId, productId);
+    if (stored !== null) return usableMappings(stored);
+    const current = await this.usable(tenantId, productId);
     await this.prisma.run.updateMany({
       where: { id: runId, tenantId, registryMappings: { equals: Prisma.DbNull } },
       data: { registryMappings: current.map((mapping) => ({ kind: mapping.kind, source: mapping.source, target: mapping.target })) },
     });
     const winner = await this.prisma.run.findFirst({ where: { id: runId, tenantId }, select: { registryMappings: true } });
-    return frozenOf(winner?.registryMappings ?? null) ?? current;
+    return usableMappings(frozenOf(winner?.registryMappings ?? null) ?? current);
+  }
+
+  /** DI-21.392. The product's current list for a sandbox, which fails on a list the save refuses. */
+  async usable(tenantId: string, productId: string): Promise<RegistryMapping[]> {
+    return usableMappings(await this.list(tenantId, productId));
+  }
+
+  /** DI-21.392. The reader every sandbox uses: the run's frozen list, or the product's usable list. */
+  forSandboxes(): RegistryMappingSource {
+    return { list: (tenantId, productId) => this.usable(tenantId, productId), forRun: (tenantId, productId, runId) => this.forRun(tenantId, productId, runId) };
   }
 
   async replace(tenantId: string, productId: string, mappings: readonly RegistryMapping[]): Promise<void> {

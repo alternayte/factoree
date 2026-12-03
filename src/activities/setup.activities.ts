@@ -69,7 +69,8 @@ import { faultEgressFacts, withDeniedHosts } from "~/domain/diagnostics/egress-f
 import { recordSessionFaults } from "./agent-session-recording.js";
 import { isMember } from "~/domain/products/membership.js";
 import { mappedConfigOf } from "~/domain/runs/mapped-config.js";
-import { forwardText, registryMappingLine, type RegistryMapping, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import { forwardText, GoMappingConflictError, registryMappingLine, type RegistryMapping, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import { isMappedEntry, readDerivedHosts, uncoveredDerivedHosts, type DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import { applyRegistryMappings, RegistryMappingConflictError, rewriteRegistrySources, withPrivateSources } from "~/domain/publishing/registry-rewrite.js";
 
@@ -806,7 +807,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         credentialHosts: egress.access.hosts,
         githubRepositories: [],
       };
-      const derivedHosts = uncoveredDerivedHosts(setup.derivedHosts ?? [], coverage);
+      // DI-21.393. The report reads the mappings the proof used, not the product's current list.
+      const derivedHosts = uncoveredDerivedHosts(setup.derivedHosts ?? [], { ...coverage, registryMappings: mappings });
       // The closures above set the peak, so the compiler cannot narrow it here.
       const measured = proofPeak as SandboxPeak | null;
       const report: SetupReport = {
@@ -905,7 +907,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const headSha = await files.headSha(setup.repositoryFullName, defaultBranch, setup.githubInstallationId);
       const existingConfig = await files.readFile(setup.repositoryFullName, CONFIG, headSha, setup.githubInstallationId);
       // docs/specs/private-stack-onboarding.md. The hosts the committed files name, before any sandbox.
-      const mappings = await mappingsOf(setup.tenantId, setup.productId);
+      // DI-21.392. A list the save refuses fails the setup before any sandbox.
+      let mappings: RegistryMapping[];
+      try {
+        mappings = await mappingsOf(setup.tenantId, setup.productId);
+      } catch (error) {
+        if (error instanceof RunConfigurationError) return { kind: "failed", reason: error.message };
+        throw error;
+      }
       // docs/specs/registry-mapping.md, DI-21.386. An entry the mappings cover is no derived host: no
       // sandbox connects to its URLs. Another entry of the same host stays.
       const derivedHosts = (
@@ -1000,7 +1009,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const runnerName = resolveRole(product, "setup").runner;
       // docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze in its prompt.
       const mappings = prompt.registryMappings ?? [];
-      const runnerEnvironment = await loadRunnerEnvironment(dependencies.secrets, setup.tenantId, setup.productId, mappings);
+      let runnerEnvironment: Record<string, string>;
+      try {
+        runnerEnvironment = await loadRunnerEnvironment(dependencies.secrets, setup.tenantId, setup.productId, mappings);
+      } catch (error) {
+        // DI-21.391. A Go pattern wider than a mapped prefix fails the setup before any restore.
+        if (error instanceof GoMappingConflictError) return { kind: "failed", reason: error.message };
+        throw error;
+      }
       if (runnerName === "claude" && !hasClaudeCredential(runnerEnvironment)) {
         return {
           kind: "failed",

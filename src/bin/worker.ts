@@ -223,7 +223,7 @@ const onSandboxFault = createSetupAfterFault({
   logger,
 });
 // docs/specs/registry-mapping.md. The registry mappings of each product.
-const registryMappings = new PrismaRegistryMappingStore(prisma);
+const registryMappings = new PrismaRegistryMappingStore(prisma).forSandboxes();
 const sandboxManager = new SandboxManager({
   sandbox,
   registryMappings,

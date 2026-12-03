@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setupInputKeyOf, type SetupPromptInputs } from "~/activities/setup.activities.js";
-import { goEnvironmentOf, validateRegistryMappings, type RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { goEnvironmentOf, GoMappingConflictError, validateRegistryMappings, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { deriveHosts, uncoveredDerivedHosts } from "~/domain/setup/derived-hosts.js";
 
 /** docs/specs/registry-mapping.md. */
@@ -19,17 +19,24 @@ describe("Go environment of the registry mappings (DI-21.383)", () => {
     });
   });
 
-  it("keeps the existing values after the mapping, and drops each direct pattern that names a mapped module", () => {
+  it("keeps the existing values after the mapping, and drops each direct pattern the mapped prefix covers", () => {
     const environment = goEnvironmentOf([GO], {
       GOPROXY: "https://proxy.example.test",
-      GOPRIVATE: "github.com/acme,*.acme.example,git.acme.example/team/tools",
+      GOPRIVATE: "github.com/acme,git.acme.example/team/tools",
     });
     expect(environment).toEqual({
       GOPROXY: "https://goproxy.acme-cloud.example|https://proxy.example.test",
-      GOPRIVATE: "git.acme.example/team,github.com/acme,*.acme.example,git.acme.example/team/tools",
-      GONOSUMDB: "git.acme.example/team,github.com/acme,*.acme.example,git.acme.example/team/tools",
+      GOPRIVATE: "git.acme.example/team,github.com/acme,git.acme.example/team/tools",
+      GONOSUMDB: "git.acme.example/team,github.com/acme,git.acme.example/team/tools",
       GONOPROXY: "github.com/acme",
     });
+  });
+
+  it("fails on a direct pattern wider than the mapped prefix, so no private module goes to a public proxy (DI-21.391)", () => {
+    expect(() => goEnvironmentOf([GO], { GOPRIVATE: "github.com/acme,*.acme.example" })).toThrow(GoMappingConflictError);
+    expect(() => goEnvironmentOf([GO], { GONOPROXY: "git.acme.example" })).toThrow(
+      "GONOPROXY holds the pattern git.acme.example, which also names modules outside git.acme.example/team",
+    );
   });
 
   it("reads an empty variable as unset", () => {
@@ -52,6 +59,12 @@ describe("registry mapping checks (DI-21.381)", () => {
       { kind: "url", source: "https://cloud.example/x/private/", target: "https://cloud.example/y/" },
     ]);
     expect(problems.join(" ")).toContain("holds the target https://cloud.example/x/");
+  });
+
+  it("refuses a URL prefix with no closing slash, which would match another host (DI-21.392)", () => {
+    const problems = validateRegistryMappings([{ kind: "url", source: "https://npm.acme.internal", target: "https://acme.jfrog.example/npm" }]);
+    expect(problems.join(" ")).toContain('the source "https://npm.acme.internal" must end with "/"');
+    expect(problems.join(" ")).toContain('the target "https://acme.jfrog.example/npm" must end with "/"');
   });
 });
 
@@ -79,23 +92,44 @@ describe("setup input key of the registry mappings", () => {
   });
 });
 
-describe("derived hosts that a registry mapping covers (DI-21.386)", () => {
+describe("derived hosts that a registry mapping covers (DI-21.386, DI-21.390)", () => {
   const coverage = (registryMappings: RegistryMapping[]) => ({ allowedDomains: [], credentialHosts: [], githubRepositories: [], registryMappings });
+  const leftOf = (derived: ReturnType<typeof deriveHosts>, mappings: RegistryMapping[]) =>
+    uncoveredDerivedHosts(derived, coverage(mappings)).map((entry) => `${entry.host} ${entry.repository ?? ""}`.trim());
 
-  it("drops an entry only when a source covers each URL the repository names for it", () => {
+  it("drops an entry only when a source starts the literal text of each URL the repository names for it", () => {
     const derived = deriveHosts([
       { path: ".npmrc", text: "registry=https://npm.acme.internal/repository/npm/\n" },
       { path: "tools/.npmrc", text: "@tools:registry=https://npm.acme.internal/repository/tools/\n" },
-      { path: "package.json", text: JSON.stringify({ dependencies: { a: "github:acme/private-a", b: "github:acme/private-b" } }) },
+      {
+        path: "package.json",
+        text: JSON.stringify({ dependencies: { a: "git+https://github.com/acme/a.git", b: "git+https://github.com/other/b.git", c: "github:acme/c" } }),
+      },
     ]);
     const mappings: RegistryMapping[] = [
       { kind: "url", source: "https://npm.acme.internal/repository/npm/", target: "https://acme.jfrog.example/npm/" },
-      { kind: "url", source: "https://github.com/acme/private-a", target: "https://git.acme-cloud.example/private-a" },
+      { kind: "url", source: "https://github.com/acme/", target: "https://git.acme-cloud.example/acme/" },
     ];
-    const left = uncoveredDerivedHosts(derived, coverage(mappings)).map((entry) => `${entry.host} ${entry.repository ?? ""}`.trim());
-    // The tools feed on the same host is not mapped, and private-b is another repository of github.com.
-    expect(left).toEqual(["github.com acme/private-b", "npm.acme.internal"]);
-    const both: RegistryMapping[] = [...mappings, { kind: "url", source: "https://npm.acme.internal/repository/tools/", target: "https://acme.jfrog.example/tools/" }];
-    expect(uncoveredDerivedHosts(derived, coverage(both)).map((entry) => entry.repository ?? entry.host)).toEqual(["acme/private-b"]);
+    // The tools feed on the same host is not mapped, other/b is another repository, and the shorthand
+    // github:acme/c is text the rewrite never touches.
+    expect(leftOf(derived, mappings)).toEqual(["github.com acme/c", "github.com other/b", "npm.acme.internal"]);
+  });
+
+  it("never drops an entry whose URL list was cut", () => {
+    const lock = Array.from({ length: 25 }, (_, index) => `"resolved": "https://npm.acme.internal/repository/npm/p${index}.tgz"`).join(",\n");
+    const derived = deriveHosts([{ path: "package-lock.json", text: `{${lock}}` }]);
+    expect(derived[0]?.partial).toBe(true);
+    expect(leftOf(derived, [{ kind: "url", source: "https://npm.acme.internal/repository/npm/", target: "https://acme.jfrog.example/npm/" }])).toEqual([
+      "npm.acme.internal",
+    ]);
+  });
+
+  it("keeps a git dependency apart from a Go module pattern of the same host", () => {
+    const derived = deriveHosts([
+      { path: ".github/workflows/ci.yml", text: "env:\n  GOPRIVATE: git.acme.example/team\n" },
+      { path: "requirements.txt", text: "git+ssh://git@git.acme.example/tools/lib.git\n" },
+    ]);
+    const left = uncoveredDerivedHosts(derived, coverage([{ kind: "go", source: "git.acme.example/team", target: "https://goproxy.acme-cloud.example" }]));
+    expect(left.map((entry) => `${entry.kind} ${entry.host} ${(entry.modules ?? []).join(",")}`.trim())).toEqual(["git git.acme.example"]);
   });
 });

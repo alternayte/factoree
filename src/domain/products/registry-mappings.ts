@@ -4,6 +4,8 @@
  * files of every sandbox. `go` maps a Go module path prefix to a `GOPROXY` URL in the environment of
  * every exec, because a module path is a name, not a URL. Factoree never commits a mapping.
  */
+import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+
 export const REGISTRY_MAPPING_KINDS = ["url", "go"] as const;
 export type RegistryMappingKind = (typeof REGISTRY_MAPPING_KINDS)[number];
 
@@ -33,6 +35,19 @@ export interface RegistryMappingReader {
 export interface RegistryMappingSource extends RegistryMappingReader {
   forRun(tenantId: string, productId: string, runId: string): Promise<RegistryMapping[]>;
 }
+
+/**
+ * docs/specs/registry-mapping.md, DI-21.392. The list a sandbox uses. A list that the save checks
+ * refuse, such as a URL prefix without a closing `/` saved by an earlier build, fails the run or the
+ * setup with the problems, so no rewrite runs with it.
+ */
+export const usableMappings = (mappings: readonly RegistryMapping[]): RegistryMapping[] => {
+  const problems = validateRegistryMappings(mappings);
+  if (problems.length > 0) {
+    throw new RunConfigurationError(`The registry mappings of the product cannot apply. Edit them on the product page. ${problems.join(" ")}`);
+  }
+  return [...mappings];
+};
 
 export interface RegistryMappingStore extends RegistryMappingReader {
   /** Replaces the whole list of the product, in the given order. */
@@ -92,6 +107,10 @@ export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): st
     if (mapping.kind === "url") {
       const source = httpsUrlProblem(mapping.source);
       if (source !== null) errors.push(`${label}: the source "${mapping.source}" ${source}.`);
+      // DI-21.392. Without a path boundary, https://npm.acme.internal would also match
+      // https://npm.acme.internal-mirror.example.
+      if (!mapping.source.endsWith("/")) errors.push(`${label}: the source "${mapping.source}" must end with "/", so it matches no other host or path.`);
+      if (!mapping.target.endsWith("/")) errors.push(`${label}: the target "${mapping.target}" must end with "/", so it matches no other host or path.`);
     } else if (!MODULE_PATH.test(mapping.source)) {
       errors.push(`${label}: "${mapping.source}" is not a Go module path prefix, such as git.acme.example/team. A wildcard is not allowed.`);
     }
@@ -161,15 +180,40 @@ const overlaps = (pattern: string, prefix: string): boolean => {
   return true;
 };
 
+const GLOB = /[*?[\\]/;
+
+/** True when every module the Go pattern names lies under the module path prefix. */
+const coveredBy = (pattern: string, prefix: string): boolean => {
+  const left = pattern.split("/");
+  const right = prefix.split("/");
+  if (left.length < right.length) return false;
+  return right.every((element, index) => left[index] === element && !GLOB.test(left[index] ?? ""));
+};
+
 /**
- * docs/specs/registry-mapping.md, DI-21.383, DI-21.389. The Go variables of every exec in a sandbox
+ * docs/specs/registry-mapping.md, DI-21.391. An existing `GONOPROXY` or `GOPRIVATE` pattern that names
+ * a mapped module and modules outside the mapped prefix. The run or the setup fails before any
+ * restore, so no private module path reaches a public proxy.
+ */
+export class GoMappingConflictError extends RunConfigurationError {
+  constructor(variable: string, pattern: string, prefix: string) {
+    super(
+      `The Go registry mapping of ${prefix} cannot apply: ${variable} holds the pattern ${pattern}, which also names modules outside ${prefix}. ` +
+        `Map the wider prefix ${pattern} on the product page, or narrow ${variable} so that no pattern names more than a mapped prefix.`,
+    );
+  }
+}
+
+/**
+ * docs/specs/registry-mapping.md, DI-21.383, DI-21.389, DI-21.391. The Go variables of every exec in a sandbox
  * of a product with a `go` mapping. `GOPROXY` is each target, then the existing value or the Go
  * default, joined with `|`, so a 401 or a 403 from a target falls through to the next entry as a 404
  * does. `GOPRIVATE` and `GONOSUMDB` add each module path prefix to their existing value, so the
  * checksum database is not asked about a private module, and `go.sum` still checks the content.
- * `GONOPROXY` is the existing `GONOPROXY`, else the existing `GOPRIVATE`, without each pattern that
- * names a mapped module, else `none`: Go reads an unset `GONOPROXY` as `GOPRIVATE`, which would fetch
- * a mapped module direct from its private host. An empty variable counts as unset. An empty result
+ * `GONOPROXY` is the existing `GONOPROXY`, else the existing `GOPRIVATE`, without each pattern that a
+ * mapped prefix covers, else `none`: Go reads an unset `GONOPROXY` as `GOPRIVATE`, which would fetch
+ * a mapped module direct from its private host. A pattern that names a mapped module and modules
+ * outside it throws `GoMappingConflictError`. An empty variable counts as unset. An empty result
  * means the product has no `go` mapping.
  */
 export const goEnvironmentOf = (mappings: readonly RegistryMapping[], existing: Readonly<Record<string, string>>): Record<string, string> => {
@@ -177,10 +221,18 @@ export const goEnvironmentOf = (mappings: readonly RegistryMapping[], existing: 
   if (go.length === 0) return {};
   const prefixes = [...new Set(go.map((mapping) => mapping.source))];
   const existingPrivate = valueOf(existing.GOPRIVATE);
-  const direct = (valueOf(existing.GONOPROXY) ?? existingPrivate ?? "")
-    .split(",")
-    .map((pattern) => pattern.trim())
-    .filter((pattern) => pattern !== "" && pattern !== "none" && pattern !== "off" && !prefixes.some((prefix) => overlaps(pattern, prefix)));
+  const variable = valueOf(existing.GONOPROXY) === undefined ? "GOPRIVATE" : "GONOPROXY";
+  const direct: string[] = [];
+  for (const pattern of (valueOf(existing.GONOPROXY) ?? existingPrivate ?? "").split(",").map((entry) => entry.trim())) {
+    if (pattern === "" || pattern === "none" || pattern === "off") continue;
+    // DI-21.391. A pattern under a mapped prefix leaves the direct list. A pattern that also names
+    // modules outside it cannot leave, because Go has no exception inside GONOPROXY, and it would send
+    // those private module paths to the public proxy.
+    if (prefixes.some((prefix) => coveredBy(pattern, prefix))) continue;
+    const wider = prefixes.find((prefix) => overlaps(pattern, prefix));
+    if (wider !== undefined) throw new GoMappingConflictError(variable, pattern, wider);
+    direct.push(pattern);
+  }
   return {
     GOPROXY: joined([...new Set(go.map((mapping) => mapping.target)), valueOf(existing.GOPROXY) ?? GO_DEFAULT_PROXY], "|"),
     GOPRIVATE: joined([...prefixes, existingPrivate]),

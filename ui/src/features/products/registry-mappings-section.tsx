@@ -18,9 +18,9 @@ const KINDS: { value: Kind; label: string; source: string; sourceHint: string; t
     value: "url",
     label: "URL prefix",
     source: "Private URL prefix",
-    sourceHint: "The start of each URL the sandbox cannot reach, such as https://pkgs.dev.azure.com/acme/_packaging/feed/.",
+    sourceHint: "The start of each URL the sandbox cannot reach, ending with /, such as https://pkgs.dev.azure.com/acme/_packaging/feed/.",
     target: "Target URL prefix",
-    targetHint: "The start of the URL that replaces it. Add a host credential for its host when it needs one.",
+    targetHint: "The start of the URL that replaces it, ending with /. Add a host credential for its host when it needs one.",
   },
   {
     value: "go",
