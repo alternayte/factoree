@@ -4,7 +4,7 @@ import type { DiscoveredRepository } from "~/adapters/github/repository-discover
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { RepositoryRecord, RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
-import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { validateRegistryMappings, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
 import { setupWorkflowId, type RepositorySetupRecord, type RepositorySetupStore } from "~/domain/setup/repository-setup.js";
@@ -410,8 +410,11 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
         credentialHosts: [],
         githubRepositories: [],
       };
-      // DI-21.402. The read stores the mapping coverage on each entry.
-      const derived = await dependencies.derivedHosts(candidate.fullName, candidate.githubInstallationId, coverage.registryMappings ?? []);
+      // DI-21.402. The read stores the mapping coverage on each entry. A list that the save checks
+      // refuse applies in no sandbox (DI-21.392), so it covers nothing here either.
+      const stored = coverage.registryMappings ?? [];
+      const mappings = validateRegistryMappings(stored).length === 0 ? stored : [];
+      const derived = await dependencies.derivedHosts(candidate.fullName, candidate.githubInstallationId, mappings);
       return { hosts: uncoveredDerivedHosts(derived, coverage) };
     },
   );

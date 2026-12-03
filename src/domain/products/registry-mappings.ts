@@ -56,14 +56,15 @@ export interface RegistryMappingStore extends RegistryMappingReader {
 
 /**
  * docs/specs/registry-mapping.md, DI-21.401. The characters that end a URL after a URL prefix
- * written without its closing `/`: a line end, whitespace, a quote, `<`, `>` or `#`. The end of the
- * text ends it too. A regular expression character class that JavaScript and perl read the same way,
+ * written without its closing `/`: a line end, whitespace, a quote, `<`, `>`, `#`, `,` or `}`. The
+ * end of the text ends it too. The derived host reader cuts a URL at `,` and `}` too, so the reader
+ * and the rewrite agree. A regular expression character class that JavaScript and perl read the same way,
  * so the TypeScript checks and the perl rewrite agree. A URL prefix holds none of them.
  */
-export const URL_END_CLASS = String.raw`[\t\n\x0b\f\r '"<>#]`;
+export const URL_END_CLASS = String.raw`[\t\n\x0b\f\r '"<>#,}]`;
 const URL_END = new RegExp(`^${URL_END_CLASS}`);
 // The characters of URL_END_CLASS that SPACE_OR_CONTROL does not already refuse.
-const URL_END_MARK = /['"<>#]/;
+const URL_END_MARK = /['"<>#,}]/;
 
 /** A URL prefix without its closing `/`. */
 export const withoutClosingSlash = (prefix: string): string => prefix.replace(/\/$/, "");
@@ -136,7 +137,7 @@ export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): st
       // DI-21.401. A prefix without its closing `/` matches only before one of these characters, so a
       // prefix that holds one could match inside another prefix.
       for (const [name, value] of [["source", mapping.source], ["target", mapping.target]] as const) {
-        if (URL_END_MARK.test(value)) errors.push(`${label}: the ${name} "${value}" holds a quote, "<", ">" or "#".`);
+        if (URL_END_MARK.test(value)) errors.push(`${label}: the ${name} "${value}" holds a quote, "<", ">", "#", "," or "}".`);
       }
     } else if (!MODULE_PATH.test(mapping.source)) {
       errors.push(`${label}: "${mapping.source}" is not a Go module path prefix, such as git.acme.example/team. A wildcard is not allowed.`);

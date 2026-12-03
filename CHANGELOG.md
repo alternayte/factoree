@@ -18,8 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The retro detail page shows again (#179). `GET /admin/retros/:id` now returns `webResults`, which the page reads for every retro.
-- Registry mappings match a URL written without the closing `/` (#178). `registry=https://npm.acme.internal` now maps with the mapping of `https://npm.acme.internal/`, and the capture maps it back. A mapping still never matches a longer host such as `https://npm.acme.internal-mirror.example`. A URL prefix with a quote, `<`, `>` or `#` is refused (DI-21.401).
-- A derived host entry with more than 20 URLs is covered when a mapping covers each URL (#178). The setup report and the repository picker no longer list it, and the setup reachability check no longer probes it (DI-21.402).
+- Registry mappings match a URL written without the closing `/` (#178). The mapping of `https://npm.acme.internal/` now maps `registry=https://npm.acme.internal`, and the capture maps it back. A mapping still never matches a longer host such as `https://npm.acme.internal-mirror.example` (DI-21.401).
+- Two new refusals can fail a setup or a run as `CONFIGURATION_INVALID` after the upgrade (#178, DI-21.401). Factoree refuses a URL prefix that holds a quote, `<`, `>`, `#`, `,` or `}`, also in a list that an earlier release saved. Edit such a mapping on the product page. Factoree also refuses a mapping when a tracked text file at the base holds its target without the closing `/` before the end of a URL, such as `"https://mirror.example/npm"`. Choose another target prefix.
+- A mapping now covers a derived host entry with more than 20 URLs when it covers each URL (#178). The setup report and the repository picker no longer list such an entry, and the setup reachability check no longer probes it (DI-21.402).
 
 ## [0.33.0] - 2026-12-03
 

@@ -190,6 +190,19 @@ describe("registry mapping rewrite (docs/specs/registry-mapping.md)", () => {
     expect(text).not.toContain("mirror.example/npm");
   });
 
+  it("maps a source before a comma or a closing brace, as the derived host reader cuts it, and maps it back (DI-21.401)", async () => {
+    const mappings: RegistryMapping[] = [{ kind: "url", source: "https://goproxy.acme.internal/", target: "https://mirror.example/go/" }];
+    const workflow = "env:\n  GOPROXY: https://goproxy.acme.internal,direct\n  OTHER: {url: https://goproxy.acme.internal}\n";
+    const repository = commitRepository("comma-source", { ".github/workflows/ci.yml": workflow });
+    const work = await sandboxWith(repository.bare);
+    await applyRegistryMappings(work.sandbox, work.ref, work.path, repository.sha, mappings);
+    expect(read(work.path, ".github/workflows/ci.yml")).toBe("env:\n  GOPROXY: https://mirror.example/go,direct\n  OTHER: {url: https://mirror.example/go}\n");
+    const dependencies = { sandbox: work.sandbox, redactor: new Redactor([]), registryMappings: mappings };
+    const untouched = await capturePatch(dependencies, { ref: work.ref, primaryPath: work.path, baseSha: repository.sha });
+    expect(untouched.changedFiles).toEqual([]);
+    expect(read(work.path, ".github/workflows/ci.yml")).toContain("GOPROXY: https://mirror.example/go,direct");
+  });
+
   it("refuses a target that the base holds without its closing slash, and allows a longer path (DI-21.401)", async () => {
     const mappings: RegistryMapping[] = [{ kind: "url", source: "https://npm.acme.internal/", target: "https://mirror.example/npm/" }];
     const longer = commitRepository("longer-target", { "docs/hosts.md": "See https://mirror.example/npm-old/ and https://mirror.example/npmjs.\n" });

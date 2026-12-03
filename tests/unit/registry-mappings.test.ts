@@ -103,13 +103,15 @@ describe("a URL source without its closing slash (DI-21.401)", () => {
     const others = "https://npm.acme.internal-mirror.example/ https://npm.acme.internal.example https://npm.acme.internal:8443/";
     expect(forwardText(others, mappings)).toBe(others);
     expect(urlIsMapped("https://npm.acme.internal", mappings)).toBe(true);
+    expect(forwardText("GOPROXY=https://npm.acme.internal,direct", mappings)).toBe("GOPROXY=https://mirror.example/npm,direct");
     expect(urlIsMapped("https://npm.acme.internal-mirror.example", mappings)).toBe(false);
     expect(urlIsMapped("https://npm.acme.internal-mirror.example/npm/", mappings)).toBe(false);
   });
 
-  it("refuses a prefix that holds a quote, an angle bracket or a hash", () => {
+  it("refuses a prefix that holds a quote, an angle bracket, a hash, a comma or a closing brace", () => {
     const problems = validateRegistryMappings([{ kind: "url", source: "https://npm.acme.internal/#a/", target: "https://mirror.example/npm/" }]);
-    expect(problems.join(" ")).toContain('holds a quote, "<", ">" or "#"');
+    expect(problems.join(" ")).toContain('holds a quote, "<", ">", "#", "," or "}"');
+    expect(validateRegistryMappings([{ kind: "url", source: "https://npm.acme.internal/a,b/", target: "https://mirror.example/npm/" }])).toHaveLength(1);
   });
 });
 
