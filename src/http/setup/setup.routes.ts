@@ -213,23 +213,26 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
   const lackingAccess = async (settings: InstallSettings, accounts: ReadonlyArray<{ githubInstallationId: string; accountLogin: string }>) => {
     const { appId, privateKey, apiBaseUrl } = settings.github;
     if (appId === null || privateKey === null) return [];
-    const lacking: Array<{ accountLogin: string; settingsUrl: string | null; missingPermissions: string[] }> = [];
-    for (const account of accounts) {
-      try {
-        const installation = await dependencies.github.readInstallation({ credentials: { appId, privateKey, apiBaseUrl }, installationId: account.githubInstallationId });
-        if (installation?.permissions === undefined) continue;
-        const missing = missingGitHubAccess({ permissions: installation.permissions, events: installation.events ?? [] }).permissions;
-        if (missing.length === 0) continue;
-        lacking.push({
-          accountLogin: installation.accountLogin,
-          settingsUrl: installation.settingsUrl ?? null,
-          missingPermissions: missing.map((permission) => `${permission.name}: ${permission.required}${permission.granted === null ? "" : ` (has ${permission.granted})`}`),
-        });
-      } catch (error) {
-        dependencies.logger.warn("setup could not read the permissions of a GitHub installation", { github_installation_id: account.githubInstallationId, error: String(error), step: "setup" });
-      }
-    }
-    return lacking;
+    type Lacking = { accountLogin: string; settingsUrl: string | null; missingPermissions: string[] };
+    const read = await Promise.all(
+      accounts.map(async (account): Promise<Lacking | null> => {
+        try {
+          const installation = await dependencies.github.readInstallation({ credentials: { appId, privateKey, apiBaseUrl }, installationId: account.githubInstallationId });
+          if (installation?.permissions === undefined) return null;
+          const missing = missingGitHubAccess({ permissions: installation.permissions, events: installation.events ?? [] }).permissions;
+          if (missing.length === 0) return null;
+          return {
+            accountLogin: installation.accountLogin,
+            settingsUrl: installation.settingsUrl ?? null,
+            missingPermissions: missing.map((permission) => `${permission.name}: ${permission.required}${permission.granted === null ? "" : ` (has ${permission.granted})`}`),
+          };
+        } catch (error) {
+          dependencies.logger.warn("setup could not read the permissions of a GitHub installation", { github_installation_id: account.githubInstallationId, error: String(error), step: "setup" });
+          return null;
+        }
+      }),
+    );
+    return read.filter((entry): entry is Lacking => entry !== null);
   };
 
   const status = async (): Promise<SetupStatus> => {

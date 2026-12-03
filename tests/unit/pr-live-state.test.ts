@@ -12,6 +12,7 @@ import { causesOfMessage, commitCauses, withTrailers } from "~/domain/publishing
 import type { PrFollowUpInput, PullRequestReviewPort } from "~/domain/pull-requests/pr-follow-up.js";
 import type { PublishedPullRequest, PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
+import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
 import { stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -162,7 +163,7 @@ const checkRun = (appSlug: string, completed: boolean): CheckOnCommit => ({
   detailsUrl: null,
 });
 
-const build = (stateChecks: StateCheckPort) => {
+const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean } = {}) => {
   const events: NewRunEvent[] = [];
   const store: RunEventStore = {
     record: (event) => {
@@ -181,7 +182,7 @@ const build = (stateChecks: StateCheckPort) => {
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const activities = createPullRequestActivities({
     pullRequests: {
-      find: () => Promise.resolve({ ...record }),
+      find: () => Promise.resolve({ ...record, state: options.state ?? "open" }),
       originFacts: () =>
         Promise.resolve({
           productId: "product-1",
@@ -204,7 +205,7 @@ const build = (stateChecks: StateCheckPort) => {
     workItems: { facts: reject },
     repositoryBaseUrl: () => Promise.resolve("https://github.com"),
     changeSets: {
-      changeSetOfPullRequest: () => Promise.resolve(null),
+      changeSetOfPullRequest: () => Promise.resolve(options.inSet === true ? ({} as ChangeSet) : null),
       changeSetOfRun: () => Promise.resolve(null),
       markChangeSetStatus: reject,
       changeSetLock: reject,
@@ -241,6 +242,41 @@ describe("writeStateCheck", () => {
     expect(events.map((event) => [event.kind, event.subject, event.idempotencyKey])).toEqual([["state_check_refused", { runId: "run-1" }, "pull_request:pr-1:state_check_refused"]]);
   });
 
+  const recording = () => {
+    const writes: Array<{ headSha: string; status: string; conclusion: string | null; title: string; when: string }> = [];
+    const port: StateCheckPort = {
+      write: (input) => {
+        writes.push({ headSha: input.headSha, status: input.view.status, conclusion: input.view.conclusion, title: input.view.title, when: input.when });
+        return Promise.resolve({ kind: "written" });
+      },
+      commitMessage: reject,
+    };
+    return { writes, port };
+  };
+
+  // DI-21.408. A set run that pushed nothing to this member is no handover.
+  it("shows a set run that pushed nothing to this pull request as no commit", async () => {
+    const { writes, port } = recording();
+    const { activities } = build(port, { inSet: true });
+    await write(activities, { kind: "run_ended", workflowId: "pr-follow-up:1", headSha: HEAD, result: { runId: "run-2", status: "READY_FOR_HUMAN" } });
+    expect(writes).toEqual([{ headSha: HEAD, status: "completed", conclusion: "neutral", title: "No commit: the change set pushed no commit to this pull request", when: "always" }]);
+  });
+
+  // DI-21.408. No state stays queued or in progress on a merged or closed pull request.
+  it("completes the check run of a closed pull request, and writes nothing else there", async () => {
+    const { writes, port } = recording();
+    const { activities } = build(port, { state: "closed" });
+    await write(activities, { kind: "waiting" });
+    await write(activities, { kind: "ended" });
+    expect(writes).toEqual([{ headSha: HEAD, status: "completed", conclusion: "neutral", title: "The pull request closed", when: "present" }]);
+  });
+
+  it("records once why an install with no App slug writes no state check", async () => {
+    const { activities, events } = build({ write: () => Promise.resolve({ kind: "unconfigured", message: "the install settings name no GitHub App slug" }), commitMessage: reject });
+    expect(await write(activities, { kind: "waiting" })).toEqual({ written: false });
+    expect(events.map((event) => event.message)).toEqual(["Factoree wrote no Factoree check run on acme/api#12, because the install settings name no GitHub App slug."]);
+  });
+
   it("writes the pushed head with the causes of its commit and supersedes the head the run read", async () => {
     const writes: Array<{ headSha: string; title: string; when: string; detailsUrl: string | null }> = [];
     const { activities } = build({
@@ -269,6 +305,17 @@ describe("GitHubStateCheck", () => {
     const error = new GitHubAppAuthError("422", 422, "42", ["acme/api"], "The permissions requested are not granted to this installation.");
     const port = new GitHubStateCheck({ apiBaseUrl: "https://api.github.com", tokens: tokens(error), appSlug: () => Promise.resolve("factoreetemp") });
     expect((await port.write(input)).kind).toBe("refused");
+  });
+
+  it("writes nothing when the install settings name no App slug", async () => {
+    const port = new GitHubStateCheck({ apiBaseUrl: "https://api.github.com", tokens: tokens(null), appSlug: () => Promise.resolve(null), fetch: reject });
+    expect((await port.write(input)).kind).toBe("unconfigured");
+  });
+
+  it("throws a 403 of a secondary rate limit, so Temporal tries again", async () => {
+    const fetch = () => Promise.resolve(new Response(JSON.stringify({ message: "You have exceeded a secondary rate limit" }), { status: 403 }));
+    const port = new GitHubStateCheck({ apiBaseUrl: "https://api.github.com", tokens: tokens(null), appSlug: () => Promise.resolve("factoreetemp"), fetch });
+    await expect(port.write(input)).rejects.toThrow(/secondary rate limit/);
   });
 
   it("answers refused when GitHub answers 403", async () => {

@@ -36,8 +36,11 @@ export class GitHubStateCheck implements StateCheckPort {
 
   async write(input: Parameters<StateCheckPort["write"]>[0]): Promise<StateCheckWriteResult> {
     if (!SHA.test(input.headSha)) throw new Error(`the commit "${input.headSha}" of ${input.slug} is not forty hexadecimal characters`);
+    // DI-21.408. With no slug, Factoree cannot find its own run, and the webhook route cannot drop its events.
+    const self = (await this.options.appSlug())?.toLowerCase() ?? null;
+    if (self === null) return { kind: "unconfigured", message: "the install settings name no GitHub App slug" };
     try {
-      const existing = await this.find(input.slug, input.headSha, input.installationId);
+      const existing = await this.find(input.slug, input.headSha, input.installationId, self);
       if (input.when === "absent" && existing !== null) return { kind: "skipped" };
       if (input.when === "present" && existing === null) return { kind: "skipped" };
       const body = bodyOf(input.view, input.detailsUrl);
@@ -68,9 +71,7 @@ export class GitHubStateCheck implements StateCheckPort {
   }
 
   /** The id of the newest `Factoree` check run of Factoree's App on the head, or null. */
-  private async find(slug: string, sha: string, installationId: string): Promise<number | null> {
-    const self = (await this.options.appSlug())?.toLowerCase() ?? null;
-    if (self === null) return null;
+  private async find(slug: string, sha: string, installationId: string, self: string): Promise<number | null> {
     const body = await this.http.repository(
       slug,
       `/commits/${sha}/check-runs?${new URLSearchParams({ check_name: STATE_CHECK_NAME, filter: "latest", per_page: "100" }).toString()}`,
@@ -106,9 +107,15 @@ const bodyOf = (view: StateCheckView, detailsUrl: string | null): Record<string,
   ...(detailsUrl === null || !detailsUrl.startsWith("https://") ? {} : { details_url: detailsUrl }),
 });
 
-/** DI-21.406. A missing `checks: write`: a 403 of the call, or a token mint the installation refused for its permissions. */
+/**
+ * DI-21.406, DI-21.408. A missing `checks: write`: a 403 "Resource not accessible by integration", or a
+ * token mint the installation refused for its permissions. Any other 403, such as a secondary rate
+ * limit, is thrown, so Temporal tries the write again.
+ */
 const refusalOf = (error: unknown): StateCheckWriteResult | null => {
-  if (error instanceof GitHubApiError && error.status === 403) return { kind: "refused", status: 403, message: error.message };
+  if (error instanceof GitHubApiError && error.status === 403 && /resource not accessible by integration/i.test(error.message)) {
+    return { kind: "refused", status: 403, message: error.message };
+  }
   if (error instanceof GitHubAppAuthError && (error.status === 403 || (error.status === 422 && /permission/i.test(error.githubMessage ?? "")))) {
     return { kind: "refused", status: error.status, message: error.message };
   }

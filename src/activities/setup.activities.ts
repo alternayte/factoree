@@ -882,7 +882,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           runUrl:
             dependencies.productPageUrl === undefined
               ? null
-              : `${dependencies.productPageUrl(setup.productId)}/setups?${new URLSearchParams({ repository: setup.repositoryFullName }).toString()}`,
+              : `${dependencies.productPageUrl(setup.productId).replace(/\/+$/, "")}/setups?${new URLSearchParams({ repository: setup.repositoryFullName }).toString()}`,
         }),
         knownSecrets: [...known, { name: "GitHub App token of this setup", value: token }],
         commitTimestamp: commitTimestampOf(input.commitTimestamp),

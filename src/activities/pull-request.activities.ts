@@ -151,7 +151,11 @@ export type StateCheckIntent =
   /** The run ended, or did not start. `headSha` is the head it started from. */
   | { kind: "run_ended"; workflowId: string; headSha: string; result: AgentRunWorkflowResult | null }
   /** Factoree hands the pull request to a human, for this reason. */
-  | { kind: "handover"; reason: string };
+  | { kind: "handover"; reason: string }
+  /** DI-21.408. A run waits to start, for this reason: drain mode or a spent budget. */
+  | { kind: "held"; reason: string }
+  /** DI-21.408. The pull request merged or closed. */
+  | { kind: "ended" };
 
 /**
  * docs/specs/pr-feedback-loop.md, DI-21.209. The review apps whose check on the head still runs. A
@@ -169,10 +173,15 @@ const pendingReviewApps = async (dependencies: PullRequestActivityDependencies, 
   return apps.filter((app) => reviewAppVerdict(checks, app) === "pending");
 };
 
-/** DI-21.404. The reason a run ended with no commit, or null when a human decides the next step. */
-const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string): string | null => {
+/**
+ * DI-21.404. The reason a run ended with no commit, or null when a human decides the next step.
+ * DI-21.408: a run that ended READY_FOR_HUMAN and pushed nothing here is a set run that changed
+ * another pull request of its change set.
+ */
+const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string, inSet: boolean): string | null => {
   if (result.noCommit === "triage_kept_none") return "triage kept no finding";
   if (result.status === "ANSWERED") return "Factoree answered the question in its thread";
+  if (result.status === "READY_FOR_HUMAN") return inSet ? "the change set pushed no commit to this pull request" : "the run pushed no commit to this pull request";
   const update = result.bringCurrent;
   if (update?.kind === "conflict") return `the merge of ${baseBranch} conflicts in ${String(update.conflicts.length)} ${update.conflicts.length === 1 ? "file" : "files"}`;
   if (update?.kind === "failed") return `a check failed after the merge of ${baseBranch}`;
@@ -864,9 +873,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const checks = dependencies.stateChecks;
     if (checks === undefined) return { written: false };
     const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
-    if (record === null || record.state !== "open") return { written: false };
-    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
     const intent = input.intent;
+    // DI-21.408. A merged or closed pull request takes only the end of its state: no state stays queued or in progress.
+    const ending = intent.kind === "ended" || intent.kind === "run_ended";
+    if (record === null || (record.state !== "open" && !ending) || (record.state === "open" && intent.kind === "ended")) return { written: false };
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
     const slug = record.repositoryFullName;
     const installationId = origin.githubInstallationId;
     const label = `${slug}#${String(record.number)}`;
@@ -893,7 +904,10 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const links = { runPage, agentSession };
 
     const writes: Array<{ headSha: string; state: StateCheckState; when: "always" | "absent" | "present" }> = [];
-    switch (intent.kind) {
+    if (record.state !== "open") {
+      const heads = new Set([record.headSha, ...(intent.kind === "run_ended" ? [intent.headSha] : [])]);
+      for (const headSha of heads) writes.push({ headSha, state: { kind: "ended", merged: record.state === "merged" }, when: "present" });
+    } else switch (intent.kind) {
       case "waiting":
         writes.push({ headSha: record.headSha, state: { kind: "waiting" }, when: "always" });
         break;
@@ -949,7 +963,8 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
           writes.push({ headSha: intent.headSha, state: { kind: "waiting" }, when: "always" });
           break;
         }
-        const reason = noCommitReason(result, record.baseBranch);
+        const inSet = result.status === "READY_FOR_HUMAN" && (await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id)) !== null;
+        const reason = noCommitReason(result, record.baseBranch, inSet);
         writes.push({
           headSha: intent.headSha,
           state: reason === null ? { kind: "handover", reason: `the run ended ${result.status}` } : { kind: "no_commit", reason },
@@ -960,18 +975,28 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       case "handover":
         writes.push({ headSha: record.headSha, state: { kind: "handover", reason: intent.reason }, when: "always" });
         break;
+      case "held":
+        writes.push({ headSha: record.headSha, state: { kind: "held", reason: intent.reason }, when: "always" });
+        break;
+      case "ended":
+        break;
     }
 
     let written = false;
     for (const write of writes) {
-      const view = stateCheckView(write.state, links);
+      // DI-21.408. The summary quotes human and app text, and anyone who reads the repository reads it.
+      const rendered = stateCheckView(write.state, links);
+      const redact = dependencies.redactText ?? ((text: string) => text);
+      const view = { ...rendered, title: redact(rendered.title), summary: redact(rendered.summary) };
       const outcome = await checks.write({ slug, headSha: write.headSha, installationId, view, detailsUrl: runPage, when: write.when });
       if (outcome.kind === "written") {
         written = true;
         dependencies.logger.info("the state check was written", { ...log, sha: write.headSha, status: view.status, title: view.title });
-      } else if (outcome.kind === "refused") {
+      } else if (outcome.kind === "refused" || outcome.kind === "unconfigured") {
         // DI-21.406. The state is information: a missing permission records an event and stops nothing.
-        dependencies.logger.warn("the installation refused the state check, so Factoree goes on without it", { ...log, status: outcome.status, error: outcome.message });
+        // DI-21.408: so does an install with no GitHub App slug, where Factoree writes no state check.
+        const refused = outcome.kind === "refused";
+        dependencies.logger.warn("Factoree wrote no state check, and goes on without it", { ...log, ...(refused ? { status: outcome.status } : {}), error: outcome.message });
         await recordRunEvent(dependencies.events, {
           tenantId: input.tenantId,
           subject: { runId: record.verifiedRunId ?? record.originRunId },
@@ -979,8 +1004,10 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
           attempt: 0,
           role: null,
           kind: "state_check_refused",
-          message: `The GitHub App installation refused the Factoree check run on ${label}. An owner must accept the checks: write permission on the installation page.`,
-          detail: { pullRequest: label, headSha: write.headSha, status: outcome.status, reason: outcome.message },
+          message: refused
+            ? `The GitHub App installation refused the Factoree check run on ${label}. An owner must accept the checks: write permission on the installation page.`
+            : `Factoree wrote no Factoree check run on ${label}, because the install settings name no GitHub App slug.`,
+          detail: { pullRequest: label, headSha: write.headSha, status: refused ? outcome.status : 0, reason: outcome.message },
           idempotencyKey: `pull_request:${record.id}:state_check_refused`,
         });
         return { written: false };

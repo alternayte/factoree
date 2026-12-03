@@ -42,7 +42,11 @@ export type StateCheckState =
   /** The run ended, and a human decides the next step. */
   | { kind: "handover"; reason: string }
   /** A newer head holds the state now. */
-  | { kind: "superseded"; by: string };
+  | { kind: "superseded"; by: string }
+  /** DI-21.408. A run waits to start, for this reason, such as drain mode or a spent budget. */
+  | { kind: "held"; reason: string }
+  /** DI-21.408. The pull request merged or closed, so Factoree does nothing more on it. */
+  | { kind: "ended"; merged: boolean };
 
 /** The next step while Factoree waits. Each completed state but a superseded one ends with it. */
 export const NEXT_EVENT = "Next: Factoree acts on a review app finding, a failed check, a human decision or a base conflict";
@@ -183,11 +187,35 @@ export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): 
         title: title(`Superseded by ${short(state.by)}`),
         summary: `The state of this pull request is on its new head ${state.by}.`,
       };
+    case "held":
+      return {
+        status: "queued",
+        conclusion: null,
+        title: title(`Waits to start a run: ${state.reason}`),
+        summary: summaryOf([`Factoree holds the next run of this pull request: ${state.reason}`, linkLines(links), "Next: Factoree starts the run when the hold ends."]),
+      };
+    case "ended": {
+      const ended = state.merged ? "merged" : "closed";
+      return {
+        status: "completed",
+        conclusion: "neutral",
+        title: title(`The pull request ${ended}`),
+        summary: summaryOf([`The pull request ${ended}, so Factoree does nothing more on it.`, linkLines(links)]),
+      };
+    }
   }
 };
 
-/** How one write went. A refusal is the 403 of an installation that did not accept `checks: write`. */
-export type StateCheckWriteResult = { kind: "written" } | { kind: "skipped" } | { kind: "refused"; status: number; message: string };
+/**
+ * How one write went. A refusal is the 403 of an installation that did not accept `checks: write`.
+ * `unconfigured` means the install settings name no GitHub App slug, so Factoree cannot tell its own
+ * check run from another app's, and writes none (DI-21.408).
+ */
+export type StateCheckWriteResult =
+  | { kind: "written" }
+  | { kind: "skipped" }
+  | { kind: "refused"; status: number; message: string }
+  | { kind: "unconfigured"; message: string };
 
 /**
  * The GitHub side of the state check. `when` chooses the write: `always` creates or updates the check

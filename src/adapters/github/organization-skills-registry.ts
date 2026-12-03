@@ -17,6 +17,8 @@ export interface OrganizationSkillsRegistryOptions {
   repository: RepositorySpec;
   githubInstallationId: string;
   proposals: GitHubSkillProposals;
+  /** docs/specs/pr-live-state.md, DI-21.408. The run page that the `Factoree-Run` trailer of a proposal commit names. */
+  runPageUrl?: ((runId: string) => string) | undefined;
 }
 
 /**
@@ -57,7 +59,7 @@ export class OrganizationSkillsRegistry implements SkillRegistry {
         proposal.rationale,
       ].join("\n"),
       files: proposal.files.map((file) => ({ path: `${directory}/${file.path}`, content: file.content })),
-      runUrl: proposal.runLink,
+      runUrl: this.options.runPageUrl?.(proposal.runId) ?? null,
     });
     return { state: "submitted", reference: String(pull.number), url: pull.url };
   }

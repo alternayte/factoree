@@ -43,8 +43,10 @@ export function GitHubInstallStep() {
           {status.githubInstall.lacking.map((installation) => (
             <Alert key={installation.accountLogin} tone="warning" title={`The installation on ${installation.accountLogin} must accept new permissions`}>
               <p>
-                Not accepted: <span className="font-mono">{installation.missingPermissions.join(", ")}</span>. Factoree writes its Factoree check
-                run on a pull request only with checks: write.
+                Not accepted: <span className="font-mono">{installation.missingPermissions.join(", ")}</span>.
+                {installation.missingPermissions.some((permission) => permission.startsWith("checks:"))
+                  ? " Factoree writes its Factoree check run on a pull request only with checks: write."
+                  : null}
               </p>
               {installation.settingsUrl ? (
                 <a className="link inline-flex items-center gap-1" href={installation.settingsUrl} target="_blank" rel="noreferrer">

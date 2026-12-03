@@ -14,7 +14,8 @@ import {
   workflowInfo,
 } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
-import type { AutoMergeTrigger, PullRequestFollowUpPlan, StateCheckIntent, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
+import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
+import { stateCheckWriter } from "./pr-state-check.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -32,7 +33,7 @@ import { releaseMemo } from "./release.js";
 import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
 import {
   PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH,
-  CHANGE_SET_STATUS_PATCH, SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, STATE_CHECK_PATCH, PR_REREAD_PATCH,
+  CHANGE_SET_STATUS_PATCH, SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH,
 } from "./pr-workflow-patches.js";
 import { HELD_LINE } from "../domain/runs/drain-mode.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
@@ -121,12 +122,6 @@ const followUpActivities = proxyActivities<Activities>({
 
 /** docs/specs/drain-mode.md. A held PR workflow reads drain mode again this often. */
 const DRAIN_MODE_POLL = "60 seconds";
-
-/** DI-21.404. A state check write goes again a few times. A failure after that costs only the state. */
-const stateCheckActivities = proxyActivities<Activities>({
-  startToCloseTimeout: "2 minutes",
-  retry: { maximumAttempts: 6, initialInterval: "2 seconds", backoffCoefficient: 2, maximumInterval: "30 seconds" },
-});
 
 /** DI-21.258. An open pull request with no event is read from GitHub after this long. */
 const REREAD_WAIT = "6 hours";
@@ -312,19 +307,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
   };
 
-  /**
-   * docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull
-   * request. The state is information: a failure costs only the state, and the workflow goes on.
-   */
-  const showState = async (intent: StateCheckIntent): Promise<void> => {
-    if (!patched(STATE_CHECK_PATCH)) return;
-    try {
-      await stateCheckActivities.writeStateCheck({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, intent });
-    } catch (error) {
-      if (isCancellation(error)) throw error;
-      log.warn("the state check was not written", { intent: intent.kind, error: String(error) });
-    }
-  };
+  // docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull request.
+  const showState = stateCheckWriter(input.tenantId, input.pullRequestId);
 
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
   const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
@@ -379,6 +363,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
           if (isCancellation(error)) throw error;
           log.warn("the held line was not posted", { workflow_id: plan.workflowId, error: String(error) });
         }
+        // DI-21.408. The check run of the head says why the run waits, not the state before the hold.
+        await showState({ kind: "held", reason: line });
       }
       if (await condition(() => queue.some((queued) => queued.kind === "closed"), DRAIN_MODE_POLL)) return false;
     }
@@ -735,6 +721,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         mergeCommitSha: event.mergeCommitSha,
         ...(event.mergedAt === undefined ? {} : { closedAt: event.mergedAt }),
       });
+      // DI-21.408. A merge or a close completes a queued or running state check.
+      await showState({ kind: "ended" });
       // DI-21.155. A provider that merged or closed moves the status of each consumer of its set.
       if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
       // Slice 5, DI-21.121. A merge keeps the workflow open for the deploys of the merge commit. The
