@@ -27,6 +27,7 @@ import {
   FINDING_STATUS_LABEL,
   formatBytes,
   formatDay,
+  formatVersionRange,
   KIND_TONE,
   percent,
   retroTone,
@@ -257,9 +258,10 @@ function FindingItem({
 }) {
   const qc = useQueryClient();
   const key = getRetroQueryKey({ path: { id: retro.id }, query: { linearWorkspaceId } });
-  const replace = (next: Finding) =>
+  // The decide routes answer the stored finding, so the computed version range stays from the detail.
+  const replace = (next: Omit<Finding, "runVersionRange">) =>
     qc.setQueryData<RetroDetail>(key, (old) =>
-      old ? { ...old, findings: old.findings.map((entry) => (entry.id === next.id ? next : entry)) } : old,
+      old ? { ...old, findings: old.findings.map((entry) => (entry.id === next.id ? { ...entry, ...next } : entry)) } : old,
     );
   const create = useMutation({
     mutationFn: async () =>
@@ -302,6 +304,12 @@ function FindingItem({
                 </Link>
               ))}
             </dd>
+          </>
+        ) : null}
+        {finding.runVersionRange ? (
+          <>
+            <dt className="t-label text-mute">Factoree version</dt>
+            <dd className="min-w-0 font-mono break-words">{formatVersionRange(finding.runVersionRange)}</dd>
           </>
         ) : null}
         {finding.signalResultIds.length > 0 ? (

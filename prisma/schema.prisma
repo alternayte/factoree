@@ -122,6 +122,10 @@ model Run {
   // docs/specs/registry-mapping.md, DI-21.387. The registry mappings of the product, stored at the
   // first read of the run, so every sandbox and capture of the run uses one list.
   registryMappings          Json?                       @map("registry_mappings")
+  // docs/specs/retro-agent.md, DI-21.410. The Factoree release and commit of the worker that
+  // created or adopted the run, as /version reports them. Null on a run from before 0.34.2.
+  factoreeVersion           String?                     @map("factoree_version")
+  factoreeCommit            String?                     @map("factoree_commit")
   contextContractVersion    String?
   validationContractVersion String?
   proofPackSha256           String?

@@ -16,6 +16,11 @@ A retro agent runs on a schedule, outside any run, and reads the runs that ended
 - "Run now" starts the workflow with the id `retro-<tenantId>-<time>`. While a retro runs, the button is disabled and says "A retro is running" — one retro at a time, with the reason shown.
 - A save that cannot reach Temporal keeps the settings, shows "Schedule not saved: Temporal is unreachable" with a retry button, and the worker reconciles the schedule from the stored settings at start — the stored settings are the truth, and the schedule follows them.
 - A retro reads the runs of its products that ended since the last successful retro, capped at 200 — each run is read once, and one retro stays inside the model's context.
+- The first retro of a tenant has no earlier retro. It reads the runs and the signals of the 7 days before its end (DI-21.411) — older runs ran on older releases, and their faults may be fixed.
+- Each run records the Factoree release and commit of the worker that created or adopted it, as `/version` reports them. A run from before 0.34.2 holds no release (DI-21.410) — a retro must tell a fault that a later release fixed from one that still happens.
+- The run export holds the release and commit of each run. The retro prompt names the release and commit the retro runs on, and counts the runs per release. It tells the agent that a fault seen only on runs of an older release may already be fixed, and that each finding names the release range of its cited runs (DI-21.410) — the human reads the same range on the finding.
+- The Retro page shows on each finding the release range of its cited runs, computed from the runs when the page loads, and the count of runs with no release (DI-21.412) — a human sees how old the evidence is.
+- A factory finding proposes only a change that the product can make: in a repository of the product (`.factoree/config.yaml`, AGENTS.md, tests or code) or in the product settings, and it names which. It never proposes a change to Factoree's own code, prompts or workflow. A Factoree-side cause appears in the evidence as "Factoree side: ...", never as the proposed change. A finding with both parts keeps only the product part (DI-21.413) — "Create issue" delegates the finding to a run on the product's repositories, and that run cannot change Factoree.
 - Factoree exports, per run, the stages, review findings, repairs, failed checks with their retained logs, hung sessions, human replies of follow-up runs, cost per session and the transcript when kept, as files in the sandbox — the agent reads data, and P-12 holds.
 - A retro runs one agent session per product in scope, in sequence, with that product's runner credential, sandbox provider, signal sources and product goal. The retro stops before the next product when its sessions have spent the cost cap — runner credentials are product secrets, and one session never sees another product's data.
 - The retro agent runs through the existing runner in a sandbox from the sandbox image, with no repository and no network beyond the model provider — P-08 forbids a direct model call, and the agent needs no code.
@@ -53,7 +58,7 @@ A retro agent runs on a schedule, outside any run, and reads the runs that ended
 - Swapping a role definition into a running run.
 - An orchestrator or manager agent inside a run.
 - A retro that reads more than one tenant.
-- Proposals against Factoree's own prompts.
+- Proposals against Factoree's own code, prompts or workflow, and a finding kind for them. The self retro (#128) is their later home.
 - Automatic issue creation or delegation from a finding.
 - Factoree deciding or delegating a product change by itself (SDD §4, autonomous product ownership).
 - Live MCP access for the retro agent, and queries that the agent writes.
@@ -81,3 +86,6 @@ A retro agent runs on a schedule, outside any run, and reads the runs that ended
 - With "Keep transcripts" off, no transcript row exists for a new run.
 - The Retro page at 390 px shows the numbers and the findings without horizontal scroll.
 - While a retro runs, the factory floor shows the consultant on the lines of its products, and a click on it opens the retro with its status.
+- A first retro reads no run that ended more than 7 days before its end.
+- After an upgrade to 0.34.2 or later, a retro on FAC shows on each factory finding the Factoree version range of its cited runs, and the finding description names the same range.
+- No factory finding of a retro on FAC proposes a change to Factoree's own code or prompts. A Factoree-side cause appears only as "Factoree side: ..." in the evidence.

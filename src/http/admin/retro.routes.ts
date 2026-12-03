@@ -111,7 +111,12 @@ export const retroDetailSchema = retroSummarySchema.extend({
       failureMessage: z.string().nullable(),
     }),
   ),
-  findings: z.array(findingSchema),
+  /** DI-21.412. The Factoree release range of the runs a finding cites, null with no cited run. */
+  findings: z.array(
+    findingSchema.extend({
+      runVersionRange: z.object({ oldest: z.string().nullable(), newest: z.string().nullable(), unknownRuns: z.number() }).nullable(),
+    }),
+  ),
   signalResults: z.array(
     z.object({
       id: z.string(),

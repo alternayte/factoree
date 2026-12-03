@@ -43,6 +43,7 @@ const DETAIL: RetroDetail = {
       decidedBy: null,
       decidedAt: null,
       createdAt: new Date("2026-11-30T00:09:00Z"),
+      runVersionRange: null,
     },
   ],
   signalResults: [],

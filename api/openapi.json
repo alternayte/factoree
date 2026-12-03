@@ -27159,6 +27159,38 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "runVersionRange": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "oldest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "newest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "unknownRuns": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "oldest",
+                                  "newest",
+                                  "unknownRuns"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -27180,7 +27212,8 @@
                           "linearIssueUrl",
                           "decidedBy",
                           "decidedAt",
-                          "createdAt"
+                          "createdAt",
+                          "runVersionRange"
                         ]
                       }
                     },

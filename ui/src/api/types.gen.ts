@@ -6790,6 +6790,11 @@ export type GetRetroResponses = {
       decidedBy: string | null;
       decidedAt: string | null;
       createdAt: string;
+      runVersionRange: {
+        oldest: string | null;
+        newest: string | null;
+        unknownRuns: number;
+      } | null;
     }>;
     signalResults: Array<{
       id: string;

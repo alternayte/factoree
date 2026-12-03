@@ -679,6 +679,8 @@ Spec: [`docs/specs/retro-agent.md`](../specs/retro-agent.md).
 | 15 | With the S3 fields set, the transcript lands in the bucket and the row holds the object key. With `FACTOREE_TRANSCRIPT_S3_BUCKET` set, the field shows locked. | not run | by hand |  |  |  |  |  |
 | 16 | With "Keep transcripts" off, no transcript row exists for a new run. | not run | by hand |  |  |  |  |  |
 | 18 | While a retro runs, the factory floor shows the consultant on the lines of its products, and a click on it opens the retro with its status. | not run | by hand |  |  |  |  |  |
+| 20 | After an upgrade to 0.34.2 or later, a retro on FAC shows on each factory finding the Factoree version range of its cited runs, and the finding description names the same range. | not run | by hand |  |  |  |  |  |
+| 21 | No factory finding of a retro on FAC proposes a change to Factoree's own code or prompts. A Factoree-side cause appears only as "Factoree side: ..." in the evidence. | not run | by hand |  |  |  |  |  |
 
 ## retro-web-research
 
