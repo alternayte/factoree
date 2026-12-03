@@ -1,4 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import type { AgentRunResult, AgentRunner, AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
@@ -120,6 +121,8 @@ export interface RefinementActivityDependencies {
     stages?: RunStageStore | undefined;
     secrets: SecretStore;
     redactor: Redactor;
+    /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+    registryMappings?: RegistryMappingSource | undefined;
   };
 }
 
@@ -393,7 +396,7 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     }
 
     const ref = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
-    await attachRunnerEnvironment(agent.sandbox, ref, agent.secrets, input.tenantId, input.productId);
+    await attachRunnerEnvironment(agent.sandbox, ref, agent.secrets, input.tenantId, input.productId, await agent.registryMappings?.forRun(input.tenantId, input.productId, input.runId));
     const directory = `${input.workspacePath}/refinement`;
     await agent.sandbox.exec(ref, { file: "mkdir", args: ["-p", directory] });
     const unreachableRetry = input.unreachableRetry ?? 0;

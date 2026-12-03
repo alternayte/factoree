@@ -14,6 +14,7 @@ import { applyEgress, type CredentialBindingStore } from "~/domain/runs/credenti
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
+import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mapping.prisma.js";
 import type { Logger } from "~/telemetry/logger.js";
 
 /** docs/specs/host-credentials.md. The host credentials of each product, as the worker reads them. */
@@ -50,7 +51,12 @@ export const createHostCredentialWiring = (dependencies: {
     coverage: async (tenantId: string, productId: string): Promise<DerivedHostCoverage> => {
       const product = await dependencies.prisma.product.findUnique({ where: { id: productId }, select: { allowedDomains: true } });
       const repositories = await dependencies.prisma.repository.findMany({ where: { tenantId, productId, absentSince: null, membership: "accepted" }, select: { fullName: true } });
-      return derivedHostCoverageOf(product?.allowedDomains ?? [], await store.list(tenantId, productId), repositories.map((row) => row.fullName));
+      return derivedHostCoverageOf(
+        product?.allowedDomains ?? [],
+        await store.list(tenantId, productId),
+        repositories.map((row) => row.fullName),
+        await new PrismaRegistryMappingStore(dependencies.prisma).list(tenantId, productId),
+      );
     },
   };
 };

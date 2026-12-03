@@ -1921,6 +1921,104 @@ export type PutHostCredentialsResponses = {
 
 export type PutHostCredentialsResponse = PutHostCredentialsResponses[keyof PutHostCredentialsResponses];
 
+export type ListRegistryMappingsData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/registry-mappings";
+};
+
+export type ListRegistryMappingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListRegistryMappingsError = ListRegistryMappingsErrors[keyof ListRegistryMappingsErrors];
+
+export type ListRegistryMappingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    mappings: Array<{
+      kind: "url" | "go";
+      source: string;
+      target: string;
+    }>;
+  };
+};
+
+export type ListRegistryMappingsResponse = ListRegistryMappingsResponses[keyof ListRegistryMappingsResponses];
+
+export type PutRegistryMappingsData = {
+  body: {
+    mappings: Array<{
+      kind: "url" | "go";
+      source: string;
+      target: string;
+    }>;
+  };
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/registry-mappings";
+};
+
+export type PutRegistryMappingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  422: {
+    error: unknown;
+  };
+};
+
+export type PutRegistryMappingsError = PutRegistryMappingsErrors[keyof PutRegistryMappingsErrors];
+
+export type PutRegistryMappingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    mappings: Array<{
+      kind: "url" | "go";
+      source: string;
+      target: string;
+    }>;
+  };
+};
+
+export type PutRegistryMappingsResponse = PutRegistryMappingsResponses[keyof PutRegistryMappingsResponses];
+
 export type GetModelCatalogData = {
   body?: never;
   path?: never;

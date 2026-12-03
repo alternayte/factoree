@@ -39,8 +39,9 @@ export function DerivedHostsPanel({
   return (
     <div className="my-2 rounded-md border border-hairline p-3">
       <p className="text-body">
-        The repository&apos;s committed files name these hosts, and no allow list or host credential covers them.
-        Sandboxes reach public-internet hosts only.
+        The repository&apos;s committed files name these hosts, and no allow list, host credential or registry mapping
+        covers them. Sandboxes reach public-internet hosts only. For a feed on a private network, add a registry mapping
+        to a feed they can reach.
       </p>
       <ul className="my-2 space-y-1">
         {hosts.map((entry) => (

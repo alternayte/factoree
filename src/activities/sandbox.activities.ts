@@ -29,6 +29,8 @@ import type { RepositorySpec } from "~/domain/runs/checkout.js";
 import { repositorySlugOfUrl } from "~/domain/products/repository-url.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import { loadRunnerEnvironment } from "~/domain/products/runner-credentials.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
+import type { PatchDependencies } from "~/domain/publishing/patch.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import { asRunConfigurationErrorIfDeterministic } from "~/domain/runs/github-app-auth-fault.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
@@ -87,6 +89,11 @@ export interface ProviderFailover {
 
 export interface SandboxActivityDependencies {
   sandboxManager: SandboxManager;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of each product: the Go variables of every
+   * exec, and the reverse rewrite around each patch capture. Absent means no product has any.
+   */
+  registryMappings?: RegistryMappingSource | undefined;
   /** docs/specs/sandbox-provider-spillover.md. Absent in a test with one bare sandbox. */
   failover?: ProviderFailover | undefined;
   sandbox: Sandbox;
@@ -358,6 +365,19 @@ const release = async (
  * The body of `prepareSandbox`. It sits outside the activity, so the activity itself holds only
  * the redaction boundary of SDD section 60 and one path for every error the preparation raises.
  */
+/**
+ * docs/specs/registry-mapping.md. The patch dependencies of one product: a capture maps each target
+ * prefix back to its source first, so the verified patch names only the private sources.
+ */
+const patchDependenciesOf = async (
+  dependencies: SandboxActivityDependencies,
+  input: { tenantId: string; productId: string; runId: string },
+): Promise<PatchDependencies> => ({
+  sandbox: dependencies.sandbox,
+  redactor: dependencies.redactor,
+  registryMappings: (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [],
+});
+
 const build = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareSandboxActivityInput,
@@ -376,10 +396,13 @@ const build = async (
   // SDD section 30. A model provider credential of the coding agent reaches the sandbox from the
   // Project secret store, never from a workflow argument, so no Temporal history holds its value.
   // The workflow passes an empty environment, and this activity fills it.
+  // docs/specs/registry-mapping.md, DI-21.387. The mappings the run froze at its first read.
+  const registryMappings = (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [];
   const runnerEnvironment = await loadRunnerEnvironment(
     dependencies.secrets,
     input.tenantId,
     input.productId,
+    registryMappings,
   );
 
   // docs/specs/claude-code-runner.md. The Product selects the runner of each role. A claude role
@@ -568,6 +591,7 @@ const build = async (
     // Issue #43, DI-21.67. The Product repair budget applies when the repository sets none.
     defaults: { ...input.defaults, runners, ...(product === null ? {} : { repairMaxAttempts: product.repairMaxAttempts }) },
     environment: { ...input.environment, ...runnerEnvironment },
+    registryMappings,
     agentHosts,
     ...(repositoryCredential === null ? {} : { repositoryCredential }),
     ...(input.organizationSkills === null ? {} : { organizationSkills: input.organizationSkills }),
@@ -875,7 +899,7 @@ const prepareSetCheckSandbox = async (
   input: PrepareCheckSandboxActivityInput,
   workTargets: SandboxTarget[],
 ): Promise<PrepareCheckSandboxActivityOutput> => {
-  const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+  const patchDependencies = await patchDependenciesOf(dependencies, input);
   const workRef = { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath };
   const captured: Array<SandboxTarget & VerifiedPatch> = [];
   for (const target of workTargets) {
@@ -974,7 +998,7 @@ const prepareSetBringCurrentSandbox = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareSandboxActivityInput & { patchSha256: string; mergeRepository: string },
 ): Promise<PrepareCheckSandboxActivityOutput> => {
-  const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+  const patchDependencies = await patchDependenciesOf(dependencies, input);
   const merged = (input.targets ?? []).find((target) => target.repository.toLowerCase() === input.mergeRepository.toLowerCase());
   if (merged === undefined) throw new PatchError(`the change set holds no target ${input.mergeRepository}, so Factoree checks nothing.`);
   const patchBase64 = await dependencies.runs.lastPatch(input.tenantId, input.runId, merged.repository);
@@ -1203,7 +1227,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
       input.productId,
       dependencies.logger,
     );
-    const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+    const patchDependencies = await patchDependenciesOf(dependencies, input);
 
     try {
       return await timeStage(
@@ -1364,7 +1388,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
     },
   ): Promise<PrepareCheckSandboxActivityOutput> {
     await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
-    const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+    const patchDependencies = await patchDependenciesOf(dependencies, input);
     const baseSha = input.primary.ref;
     try {
       return await timeStage(
@@ -1444,7 +1468,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
     },
   ): Promise<PrepareSandboxActivityOutput & { baseFiles: string[] }> {
     await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
-    const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+    const patchDependencies = await patchDependenciesOf(dependencies, input);
     const baseSha = input.work.baseSha;
     try {
       const baseFiles = baseSpriteFiles(input.changedFiles, input.testPaths);

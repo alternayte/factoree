@@ -1,4 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
+import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
 import type { AgentRunResult, AgentRunnerRegistry, AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import { agentSessionKey, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
@@ -32,6 +33,8 @@ import { parseImplementerRepositories, parseImplementerResult, type MissingRepos
 import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 
 export interface AgentActivityDependencies {
+  /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
+  registryMappings?: RegistryMappingSource | undefined;
   /** docs/specs/run-diagnostics.md. The writer of run events, absent in a test that records none. */
   events?: RunEventRecorder | undefined;
   runners: AgentRunnerRegistry;
@@ -220,6 +223,8 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       await dependencies.sandbox.exec(sandboxRef, { file: "mkdir", args: ["-p", `${input.workspacePath}/implementer`], cwd: "/" });
     }
     const setTargets = input.targets !== undefined && input.targets.length > 1 ? input.targets : null;
+    // DI-21.387. The list the run froze at its first read.
+    const registryMappings = (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [];
     const implementerInput = buildImplementerInput({
       goal: input.goal,
       humanDecisions: input.humanDecisions,
@@ -242,12 +247,13 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       selfCheck: input.selfCheck !== undefined && input.selfCheck !== null && input.selfCheck !== false,
       egress: input.egress ?? null,
       resultPath,
+      registryMappings,
     });
 
     // SDD section 30. The runner credential is attached again here, because the attachment lives
     // in the worker process that made it, and another worker can run this activity. It reaches
     // the agent process environment, never the prompt and never `ImplementerInput`.
-    await attachRunnerEnvironment(dependencies.sandbox, sandboxRef, dependencies.secrets, input.tenantId, input.productId);
+    await attachRunnerEnvironment(dependencies.sandbox, sandboxRef, dependencies.secrets, input.tenantId, input.productId, registryMappings);
 
     const runner = dependencies.runners.get(input.runnerName);
     const deadline = sessionDeadlineOf(input);

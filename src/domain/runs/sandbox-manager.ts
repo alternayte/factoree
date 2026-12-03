@@ -74,6 +74,9 @@ import {
   type CredentialEgress,
 } from "./credential-egress.js";
 import { recordRunEvent, type RunEventRecorder, type RunEventSubject } from "~/domain/diagnostics/run-event.js";
+import type { RegistryMapping, RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import { applyRegistryMappings, rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
+import { mappedConfigOf } from "./mapped-config.js";
 import { faultEgressFacts, withDeniedHosts } from "~/domain/diagnostics/egress-facts.js";
 
 export interface PrepareSandboxInput {
@@ -97,6 +100,11 @@ export interface PrepareSandboxInput {
   siblings?: SiblingReader;
   /** Project test secrets only. SDD section 30 forbids every other credential here. */
   environment?: Record<string, string>;
+  /**
+   * docs/specs/registry-mapping.md, DI-21.387. The registry mappings the run froze. Absent for a
+   * sandbox that serves no run, such as a build-ahead, which reads the product's current list.
+   */
+  registryMappings?: readonly RegistryMapping[];
   /** SDD section 16. The organization-wide skills repository of the Project, when it has one. */
   organizationSkills?: RepositorySpec;
   /**
@@ -394,6 +402,12 @@ export interface SandboxManagerOptions {
   redactor?: Redactor;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
   onSandboxFault?: SandboxFaultSink;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of a product. Each checkout of a sandbox
+   * takes the forward rewrite after the checkout and any patch, and before the bootstrap. Absent
+   * means no product has any.
+   */
+  registryMappings?: RegistryMappingReader | undefined;
 }
 
 /**
@@ -657,6 +671,7 @@ export class SandboxManager {
     ]);
     const access = await this.credentialAccessOf(input, checkoutRepositories);
     assertBindable(sandbox, access);
+    const mappings: readonly RegistryMapping[] = input.registryMappings ?? (await this.options.registryMappings?.list(input.tenantId, input.productId)) ?? [];
     const egress: CredentialEgress = {
       tenantId: input.tenantId,
       productId: input.productId,
@@ -740,7 +755,9 @@ export class SandboxManager {
         // SDD section 15. The primary repository owns the configuration of the Run.
         const file = await readRepositoryConfig(sandbox, ref, primary.path);
         const resolved = toProjectRuntimeConfig(file, input.defaults);
-        targets = [{ repository: repositoryOfUrl(primary.url), checkout: primary, ...resolved, environment: {} }];
+        // docs/specs/registry-mapping.md, DI-21.385. Each command runs with the targets. The bootstrap
+        // key below reads the committed configuration.
+        targets = [{ repository: repositoryOfUrl(primary.url), checkout: primary, ...mappedConfigOf(resolved, mappings), environment: {} }];
 
         // docs/specs/run-speed.md. A warm snapshot ran one bootstrap command, one warm command and one
         // allow list. A change of any of them means the snapshot no longer fits, and the cold run
@@ -793,12 +810,14 @@ export class SandboxManager {
             await sandbox.destroy(ref).catch(() => undefined);
             return null;
           }
-          const services = resolved.runtime.services ?? null;
+          // DI-21.385. Each command runs with the targets, after the key read the committed configuration.
+          const mapped = mappedConfigOf(resolved, mappings);
+          const services = mapped.runtime.services ?? null;
           targets.push({
             repository: target.repository,
             checkout,
-            ...resolved,
-            runtime: { ...resolved.runtime, services: services === null ? null : { ...services, project: composeProjectOf(target.repository) } },
+            ...mapped,
+            runtime: { ...mapped.runtime, services: services === null ? null : { ...services, project: composeProjectOf(target.repository) } },
             environment: targetEnvironmentOf(checkout.path),
           });
         }
@@ -855,6 +874,19 @@ export class SandboxManager {
           primary.path,
           targets.map((target) => ({ repository: target.repository, path: target.checkout.path })),
         );
+      }
+      // docs/specs/registry-mapping.md. Each checkout reaches the targets of the product's registry
+      // mappings, after the checkout, the pull request change and the patch, and before the bootstrap.
+      // A target prefix that the base holds fails the preparation and names the file.
+      for (const target of targets) {
+        const rewrites = await applyRegistryMappings(sandbox, ref, target.checkout.path, target.checkout.baseSha, mappings);
+        if (rewrites.length === 0) continue;
+        this.options.logger?.info("the registry mappings rewrote the checkout", {
+          run_id: input.runId,
+          step: "registry_mapping",
+          repository: target.repository,
+          files: rewrites.map((rewrite) => `${rewrite.mapping.source}=${String(rewrite.files)}`).join(", "),
+        });
       }
 
       // docs/specs/proof-pack-and-visual-evidence.md. A work sprite with a preview gets the browser
@@ -987,7 +1019,11 @@ export class SandboxManager {
 
       // DI-21.301. The agent starts on the conflicted merge, with the dependencies the bootstrap
       // installed from the head. The instructions, the skills and the baseline checkpoint read it.
-      for (const { merge } of conflicted) await applyConflictedMerge(sandbox, ref, merge);
+      for (const { merge } of conflicted) {
+        await applyConflictedMerge(sandbox, ref, merge);
+        // The merge tree replaces the worktree, so it takes the forward rewrite again.
+        await rewriteRegistrySources(sandbox, ref, merge.checkout.path, mappings, "forward");
+      }
       const mergeConflicts: MergeConflict[] = conflicted.map(({ target, merge }) => ({
         repository: target.repository,
         path: target.checkout.path,

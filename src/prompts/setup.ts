@@ -1,7 +1,9 @@
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@18";
+export const SETUP_PROMPT_VERSION = "setup@19";
 
 export interface SetupPromptFields {
   repository: string;
@@ -22,6 +24,11 @@ export interface SetupPromptFields {
    * hosts included. Factoree adds each credential outside the sandbox. Absent in older setups.
    */
   credentialHosts?: readonly string[];
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. The rendered prompt holds
+   * them, so the setup input key changes with them. Absent in older setups.
+   */
+  registryMappings?: readonly RegistryMapping[];
   /** The file the agent writes the app changes it needs to. */
   appChangesPath: string;
   /**
@@ -281,7 +288,12 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
             list(fields.credentialHosts ?? [], "None.") +
             "\n\nRestore private packages and pull private images from them with no login: no `docker login`, no `npm login`, no token. " +
             "Commit no credential entry, such as `_authToken` in `.npmrc` or `<packageSourceCredentials>` in `nuget.config`. A file names the source and nothing more. " +
-            "A private git dependency on github.com fetches with no token too."),
+            "A private git dependency on github.com fetches with no token too.") +
+        ((fields.registryMappings ?? []).length === 0
+          ? ""
+          : "\n\n" +
+            registryMappingsBody(fields.registryMappings ?? []) +
+            "\nWrite no registry mapping in a file of the repository or of .factoree/. Factoree applies the mappings in every sandbox and never commits them."),
     ),
     section(
       "What you cannot configure",

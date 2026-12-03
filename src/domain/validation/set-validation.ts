@@ -1,4 +1,5 @@
 import type { SandboxRef } from "~/domain/runs/sandbox.js";
+import { rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
 import {
   aloneNotes,
   checkGroupsOf,
@@ -303,7 +304,8 @@ const inBetweenCheck = async (
   },
 ): Promise<Array<{ consumer: string; finding: string }>> => {
   const findings: Array<{ consumer: string; finding: string }> = [];
-  const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor };
+  const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings: dependencies.registryMappings };
+  const mappings = dependencies.registryMappings ?? [];
   for (const { consumer, providers } of inBetweenConsumersOf(input.facts, input.edges, input.changed)) {
     const target = input.facts.targets.find((candidate) => candidate.repository === consumer);
     if (target === undefined) continue;
@@ -318,6 +320,8 @@ const inBetweenCheck = async (
     try {
       await git(["reset", "-q", "--hard", target.baseSha]);
       await git(["clean", "-fdq"]);
+      // docs/specs/registry-mapping.md. The base restores through the registry mappings too.
+      await rewriteRegistrySources(dependencies.sandbox, input.ref, target.path, mappings, "forward");
       // The base needs its own dependencies, with its stack up for a migration, then its verify commands.
       await pass.withGroup([consumer], async () => {
         if (target.bootstrapCommand !== null) {
@@ -358,6 +362,7 @@ const inBetweenCheck = async (
       await git(["reset", "-q", "--hard", target.baseSha]);
       await git(["clean", "-fdq"]);
       await applyPatch(patchDependencies, { ref: input.ref, primaryPath: target.path, baseSha: target.baseSha, patchBase64: saved.patchBase64 });
+      await rewriteRegistrySources(dependencies.sandbox, input.ref, target.path, mappings, "forward");
     }
     if (failures.length === 0) continue;
     dependencies.logger.warn("the in-between check failed", { run_id: input.runId, step: "user_validate", consumer, providers: providers.join(", ") });

@@ -72,6 +72,12 @@ export interface SetupReport {
    * the memory and the disk the guest had, in MB. Absent when no sampler ran.
    */
   resources?: { peakMemoryMb: number; peakDiskMb: number; memoryMb: number; diskMb: number };
+  /**
+   * docs/specs/registry-mapping.md. Each registry mapping that applied in the proof, with the count
+   * of files its forward rewrite changed. A `go` mapping changes no file, so its count is null.
+   * Absent when the product has no mapping, and in a report made before it existed.
+   */
+  registryMappings?: Array<{ kind: "url" | "go"; source: string; target: string; files: number | null }>;
 }
 
 /** Why a part that depends on another part did not run. */
@@ -373,6 +379,20 @@ export const renderSetupReport = (report: SetupReport): string => {
       "",
     );
   }
+  if ((report.registryMappings ?? []).length > 0) {
+    lines.push(
+      "### Registry mappings",
+      "",
+      "Factoree applied these registry mappings in the proof sandbox. This pull request and the repository keep the private sources.",
+      "",
+      ...(report.registryMappings ?? []).map((mapping) =>
+        mapping.kind === "go"
+          ? `- Go modules under \`${mapping.source}\` through GOPROXY \`${mapping.target}\``
+          : `- \`${mapping.source}\` to \`${mapping.target}\`: ${String(mapping.files ?? 0)} ${mapping.files === 1 ? "file" : "files"} rewritten`,
+      ),
+      "",
+    );
+  }
   if (report.warmProof === "passed") {
     lines.push("The bootstrap and the services also passed in a sandbox restored from a snapshot, as every run starts.", "");
   } else if (report.warmProof === "skipped") {
@@ -393,7 +413,7 @@ export const renderSetupReport = (report: SetupReport): string => {
     lines.push(
       "### Hosts the repository names",
       "",
-      "The committed files name these hosts, and no allow list or host credential covers them. Add each one to the product allow list, or add a host credential for a private feed. Sandboxes reach public-internet hosts only.",
+      "The committed files name these hosts, and no allow list, host credential or registry mapping covers them. Add each one to the product allow list, or add a host credential for a private feed. Sandboxes reach public-internet hosts only, so a feed on a private network needs a registry mapping to a feed they can reach.",
       "",
       ...(report.derivedHosts ?? []).map((entry) =>
         `- \`${entry.host}\`${entry.repository === undefined ? "" : ` (\`${entry.repository}\`)`}, from \`${entry.source}\``,

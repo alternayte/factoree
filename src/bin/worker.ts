@@ -1,6 +1,7 @@
 import { PrismaSessionPulseStore } from "~/persistence/prisma/session-pulse.prisma.js";
 import { readTextWithCap } from "~/adapters/http/capped-response-body.js";
 import { createHostCredentialWiring, rebindGitHubTokens } from "./host-credential-wiring.js";
+import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mapping.prisma.js";
 import { PrismaCredentialBindingStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { GITHUB_REBIND_INTERVAL_MS } from "~/domain/products/host-credentials.js";
 import { PrismaRepositorySetupStore } from "~/persistence/prisma/repository-setup.prisma.js";
@@ -221,8 +222,11 @@ const onSandboxFault = createSetupAfterFault({
   startSetup: (input) => createRepositorySetupStarter(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE)(input),
   logger,
 });
+// docs/specs/registry-mapping.md. The registry mappings of each product.
+const registryMappings = new PrismaRegistryMappingStore(prisma).forSandboxes();
 const sandboxManager = new SandboxManager({
   sandbox,
+  registryMappings,
   // docs/specs/sandbox-memory-and-size.md. The size each sandbox of a repository needs.
   sandboxMinimum: (tenantId, repositoryUrls) => sandboxMinimumOfRepositories(repositories, tenantId, repositoryUrls),
   logger,
@@ -619,6 +623,7 @@ const worker = await Worker.create({
     drainModeOn: () => drainMode.isOn(),
     budgetHeldLine: (productId) => monthlyBudget.heldLineOf(productId),
     hostCredentials: { access: hostCredentials.access, hosts: hostCredentials.hosts, key: hostCredentials.key, bindings: credentialBindings, coverage: hostCredentials.coverage },
+    registryMappings,
     runs,
     runSlots: new PrismaRunSlots(prisma),
     products,

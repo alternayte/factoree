@@ -1,4 +1,5 @@
 import { credentialHostsOf, type HostCredential } from "~/domain/products/host-credentials.js";
+import { modulePatternIsMapped, urlIsMapped, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { allowListCovers } from "~/domain/runs/sandbox.js";
 import { ECOSYSTEM_HOSTS } from "./ecosystem-hosts.js";
 
@@ -15,7 +16,23 @@ export interface DerivedHost {
   kind: "registry" | "git";
   /** For a git dependency on github.com: the `owner/name` it clones. */
   repository?: string;
+  /**
+   * docs/specs/registry-mapping.md. The URLs the committed files name for this entry, at most
+   * `DERIVED_HOST_URL_LIMIT`. Absent in an entry read before it existed, or when no file names a URL.
+   */
+  urls?: string[];
+  /** docs/specs/registry-mapping.md. The Go module patterns, from GOPRIVATE or GONOPROXY, that name this host. */
+  modules?: string[];
+  /**
+   * docs/specs/registry-mapping.md, DI-21.390. True when `urls` or `modules` is not the whole list: a
+   * file named the entry with no URL text, or the list passed `DERIVED_HOST_URL_LIMIT`. Such an entry
+   * is never mapped.
+   */
+  partial?: boolean;
 }
+
+/** The most URLs or module patterns one derived host entry keeps. */
+export const DERIVED_HOST_URL_LIMIT = 20;
 
 /** One committed file, by its path in the repository. */
 export interface RepositoryTextFile {
@@ -132,8 +149,6 @@ const hostOfUrl = (raw: string): string | null => {
   }
 };
 
-/** A host written as `//host/path` in `.npmrc` and `.yarnrc.yml`. */
-const hostOfProtocolRelative = (raw: string): string | null => (raw.startsWith("//") ? hostOfUrl(`https:${raw}`) : null);
 
 /** `owner/name` of a github.com URL path, or null. */
 const githubRepositoryOf = (url: string): string | null => {
@@ -171,9 +186,19 @@ const gitDependencyOf = (spec: string): { host: string; repository?: string } | 
 
 type Found = Omit<DerivedHost, "source">;
 
-const registry = (host: string | null): Found[] => (host === null ? [] : [{ host, kind: "registry" }]);
+/** A feed URL: its host, with the URL as the repository names it. */
+const registryAt = (raw: string): Found[] => {
+  const host = hostOfUrl(raw);
+  return host === null ? [] : [{ host, kind: "registry", urls: [raw.trim()] }];
+};
 
-const git = (dependency: { host: string; repository?: string } | null): Found[] => (dependency === null ? [] : [{ kind: "git", ...dependency }]);
+/**
+ * DI-21.390. A git dependency with the text the file writes for it, such as `git+https://…`,
+ * `github:owner/name` or `git@github.com:…`. The forward rewrite replaces only that text, so only it
+ * can be mapped.
+ */
+const git = (dependency: { host: string; repository?: string } | null, literal: string): Found[] =>
+  dependency === null ? [] : [{ kind: "git", ...dependency, urls: [literal.trim()] }];
 
 /** A lockfile URL: `codeload.github.com` and `github.com` archives are git dependencies, the rest are feeds. */
 const fromLockUrl = (url: string): Found[] => {
@@ -181,9 +206,9 @@ const fromLockUrl = (url: string): Found[] => {
   if (host === null) return [];
   if (host === "codeload.github.com" || host === "github.com") {
     const repository = githubRepositoryOf(url);
-    return [{ host: "github.com", kind: "git", ...(repository === null ? {} : { repository }) }];
+    return [{ host: "github.com", kind: "git", ...(repository === null ? {} : { repository }), urls: [url.trim()] }];
   }
-  return /^git\+|^git:\/\/|^ssh:\/\//.test(url) ? git(gitDependencyOf(url)) : registry(host);
+  return /^git\+|^git:\/\/|^ssh:\/\//.test(url) ? git(gitDependencyOf(url), url) : registryAt(url);
 };
 
 const fromNpmrc = (text: string): Found[] => {
@@ -192,17 +217,17 @@ const fromNpmrc = (text: string): Found[] => {
     const entry = line.trim();
     if (entry.startsWith("#") || entry.startsWith(";")) continue;
     const value = /^(?:@[^:=\s]+:)?registry\s*=\s*(\S+)/.exec(entry);
-    if (value !== null) found.push(...registry(hostOfUrl(value[1]!)));
+    if (value !== null) found.push(...registryAt(value[1]!));
     const auth = /^(\/\/[^:\s]+):/.exec(entry);
-    if (auth !== null) found.push(...registry(hostOfProtocolRelative(auth[1]!)));
+    if (auth !== null) found.push(...registryAt(`https:${auth[1]!}`));
   }
   return found;
 };
 
 const fromYarnrc = (text: string): Found[] => {
   const found: Found[] = [];
-  for (const match of text.matchAll(/(?:npmRegistryServer|registry)\s*[:\s]\s*["']?([^"'\s]+)/g)) found.push(...registry(hostOfUrl(match[1]!)));
-  for (const match of text.matchAll(/^\s*["']?(\/\/[^"':\s]+)["']?\s*:/gm)) found.push(...registry(hostOfProtocolRelative(match[1]!)));
+  for (const match of text.matchAll(/(?:npmRegistryServer|registry)\s*[:\s]\s*["']?([^"'\s]+)/g)) found.push(...registryAt(match[1]!));
+  for (const match of text.matchAll(/^\s*["']?(\/\/[^"':\s]+)["']?\s*:/gm)) found.push(...registryAt(`https:${match[1]!}`));
   return found;
 };
 
@@ -221,7 +246,7 @@ const fromPackageJson = (text: string): Found[] => {
     const dependencies = (manifest as Record<string, unknown>)[field];
     if (typeof dependencies !== "object" || dependencies === null) continue;
     for (const spec of Object.values(dependencies as Record<string, unknown>)) {
-      if (typeof spec === "string") found.push(...git(gitDependencyOf(spec)));
+      if (typeof spec === "string") found.push(...git(gitDependencyOf(spec), spec));
     }
   }
   // `publishConfig.registry` is where a release goes, not where an install reads, so it stays out.
@@ -239,20 +264,20 @@ const fromLockfile = (text: string): Found[] => {
 
 const fromNugetConfig = (text: string): Found[] => {
   const sources = /<packageSources>([\s\S]*?)<\/packageSources>/i.exec(text)?.[1] ?? "";
-  return [...sources.matchAll(/<add\b[^>]*\bvalue\s*=\s*"([^"]+)"/gi)].flatMap((match) => registry(hostOfUrl(match[1]!)));
+  return [...sources.matchAll(/<add\b[^>]*\bvalue\s*=\s*"([^"]+)"/gi)].flatMap((match) => registryAt(match[1]!));
 };
 
 const fromPipConfig = (text: string): Found[] =>
-  [...text.matchAll(/^\s*(?:index-url|extra-index-url|find-links)\s*[=:]\s*(\S+)/gim)].flatMap((match) => registry(hostOfUrl(match[1]!)));
+  [...text.matchAll(/^\s*(?:index-url|extra-index-url|find-links)\s*[=:]\s*(\S+)/gim)].flatMap((match) => registryAt(match[1]!));
 
 const fromRequirements = (text: string): Found[] => {
   const found: Found[] = [];
   for (const line of text.split("\n")) {
     const entry = line.trim();
     const option = /^(?:-i|--index-url|--extra-index-url|-f|--find-links)[=\s]+(\S+)/.exec(entry);
-    if (option !== null) found.push(...registry(hostOfUrl(option[1]!)));
+    if (option !== null) found.push(...registryAt(option[1]!));
     const vcs = /(?:^|@\s*)(git\+\S+)/.exec(entry);
-    if (vcs !== null) found.push(...git(gitDependencyOf(vcs[1]!.replace(/@[^@/]*$/, ""))));
+    if (vcs !== null) found.push(...git(gitDependencyOf(vcs[1]!.replace(/@[^@/]*$/, "")), vcs[1]!));
   }
   return found;
 };
@@ -268,13 +293,13 @@ const fromToml = (text: string): Found[] => {
       continue;
     }
     const value = /^\s*(url|index|registry)\s*=\s*["']([^"']+)["']/.exec(line);
-    if (value !== null && /source|index|registr|repositor/.test(table)) found.push(...registry(hostOfUrl(value[2]!)));
+    if (value !== null && /source|index|registr|repositor/.test(table)) found.push(...registryAt(value[2]!));
     const gitValue = /\bgit\s*=\s*["']([^"']+)["']/.exec(line);
     if (gitValue !== null) {
       const host = hostOfUrl(gitValue[1]!);
       if (host !== null) {
         const repository = githubRepositoryOf(gitValue[1]!);
-        found.push({ host, kind: "git", ...(repository === null ? {} : { repository }) });
+        found.push({ host, kind: "git", ...(repository === null ? {} : { repository }), urls: [gitValue[1]!.trim()] });
       }
     }
   }
@@ -285,7 +310,7 @@ const fromToml = (text: string): Found[] => {
 const fromPipfileLock = (text: string): Found[] => {
   try {
     const sources = (JSON.parse(text) as { _meta?: { sources?: Array<{ url?: unknown }> } })._meta?.sources ?? [];
-    return sources.flatMap((source) => (typeof source.url === "string" ? registry(hostOfUrl(source.url)) : []));
+    return sources.flatMap((source) => (typeof source.url === "string" ? registryAt(source.url) : []));
   } catch {
     return [];
   }
@@ -297,14 +322,14 @@ const fromMaven = (text: string): Found[] => {
   const found: Found[] = [];
   for (const block of reads.matchAll(/<(repository|pluginRepository|mirror)>([\s\S]*?)<\/\1>/gi)) {
     const url = /<url>\s*([^<\s]+)\s*<\/url>/i.exec(block[2]!)?.[1];
-    if (url !== undefined) found.push(...registry(hostOfUrl(url)));
+    if (url !== undefined) found.push(...registryAt(url));
   }
   return found;
 };
 
 /** Gradle: the URL of each `maven { … }` or `maven(…)` repository. */
 const fromGradle = (text: string): Found[] =>
-  [...text.matchAll(/maven\s*[({][^})]*?["']((?:https?):\/\/[^"']+)["']/g)].flatMap((match) => registry(hostOfUrl(match[1]!)));
+  [...text.matchAll(/maven\s*[({][^})]*?["']((?:https?):\/\/[^"']+)["']/g)].flatMap((match) => registryAt(match[1]!));
 
 /**
  * CI workflows, Dockerfiles and devcontainer files: the registry settings they pass to the package
@@ -315,13 +340,14 @@ const SETTING = /(?<![\w-])(registry-url|source-url|nuget[_-]source|npm_config_r
 const fromBuildSettings = (text: string): Found[] => {
   const found: Found[] = [];
   for (const match of text.matchAll(SETTING)) {
-    for (const part of match[2]!.split(",")) found.push(...registry(hostOfUrl(part)));
+    for (const part of match[2]!.split(",")) found.push(...registryAt(part));
   }
   // GOPRIVATE names module path patterns. An exact host is a git dependency host.
   for (const match of text.matchAll(/\bgo(?:private|noproxy)\b["']?\s*[:=\s]\s*["']?([^\s"'#]+)/gi)) {
     for (const part of match[1]!.split(",")) {
-      const host = part.trim().toLowerCase().split("/")[0] ?? "";
-      if (HOST.test(host)) found.push({ host, kind: "git" });
+      const pattern = part.trim();
+      const host = pattern.toLowerCase().split("/")[0] ?? "";
+      if (HOST.test(host)) found.push({ host, kind: "git", modules: [pattern] });
     }
   }
   return found;
@@ -355,8 +381,27 @@ export const deriveHosts = (files: readonly RepositoryTextFile[]): DerivedHost[]
     const parse = parserOf(file.path);
     if (parse === null) continue;
     for (const found of parse(file.text)) {
-      const key = `${found.kind}:${found.host}:${found.repository ?? ""}`;
-      if (!byKey.has(key)) byKey.set(key, { ...found, source: file.path });
+      // DI-21.390. A Go module pattern entry has its own key, so it never merges with a git
+      // dependency of the same host.
+      const key = `${found.modules === undefined ? found.kind : "module"}:${found.host}:${found.repository ?? ""}`;
+      const named = (found.urls ?? []).length + (found.modules ?? []).length > 0;
+      const known = byKey.get(key);
+      if (known === undefined) {
+        byKey.set(key, { ...found, source: file.path, ...(named ? {} : { partial: true }) });
+        continue;
+      }
+      // docs/specs/registry-mapping.md. Each URL and module pattern of the entry, so a mapping covers it only when it covers all.
+      const allUrls = [...new Set([...(known.urls ?? []), ...(found.urls ?? [])])];
+      const allModules = [...new Set([...(known.modules ?? []), ...(found.modules ?? [])])];
+      const partial = known.partial === true || !named || allUrls.length > DERIVED_HOST_URL_LIMIT || allModules.length > DERIVED_HOST_URL_LIMIT;
+      const urls = allUrls.slice(0, DERIVED_HOST_URL_LIMIT);
+      const modules = allModules.slice(0, DERIVED_HOST_URL_LIMIT);
+      byKey.set(key, {
+        ...known,
+        ...(urls.length === 0 ? {} : { urls }),
+        ...(modules.length === 0 ? {} : { modules }),
+        ...(partial ? { partial: true } : {}),
+      });
     }
   }
   return [...byKey.values()].sort((left, right) => left.host.localeCompare(right.host) || (left.repository ?? "").localeCompare(right.repository ?? ""));
@@ -370,6 +415,11 @@ export interface DerivedHostCoverage {
   credentialHosts: readonly string[];
   /** The `owner/name` repositories that the product's `github` host credential and its registered repositories cover. */
   githubRepositories: readonly string[];
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. An entry they cover needs
+   * no sandbox to reach its host. Absent means none.
+   */
+  registryMappings?: readonly RegistryMapping[];
 }
 
 /** The coverage of one product: its allow list, its host credentials, and its registered repositories. */
@@ -377,19 +427,23 @@ export const derivedHostCoverageOf = (
   allowedDomains: readonly string[],
   credentials: readonly HostCredential[],
   registeredRepositories: readonly string[],
+  registryMappings: readonly RegistryMapping[] = [],
 ): DerivedHostCoverage => ({
   allowedDomains,
+  registryMappings,
   credentialHosts: credentialHostsOf(credentials).filter((host) => host !== "github.com"),
   githubRepositories: [...new Set([...credentials.flatMap((credential) => (credential.kind === "github" ? credential.repositories : [])), ...registeredRepositories])],
 });
 
 /**
  * The derived hosts that need the operator: neither the ecosystem host list, the product allow
- * list, a host credential nor the `github` credential covers them.
+ * list, a host credential, the `github` credential nor a registry mapping covers them.
  */
 export const uncoveredDerivedHosts = (derived: readonly DerivedHost[], coverage: DerivedHostCoverage): DerivedHost[] => {
   const repositories = new Set(coverage.githubRepositories.map((name) => name.toLowerCase()));
+  const mappings = coverage.registryMappings ?? [];
   return derived.filter((entry) => {
+    if (isMappedEntry(entry, mappings)) return false;
     if (entry.kind === "git" && entry.host === "github.com") {
       return entry.repository !== undefined && !repositories.has(entry.repository.toLowerCase());
     }
@@ -398,6 +452,19 @@ export const uncoveredDerivedHosts = (derived: readonly DerivedHost[], coverage:
     if (coverage.credentialHosts.some((host) => host.toLowerCase() === entry.host)) return false;
     return !allowListCovers(coverage.allowedDomains, entry.host);
   });
+};
+
+/**
+ * docs/specs/registry-mapping.md, DI-21.386, DI-21.390. True when the mappings cover a derived host
+ * entry: its list is whole, it names at least one URL or module pattern, a URL source starts the
+ * literal text of each of its URLs, and a module path prefix covers each of its module patterns.
+ * Another entry of the same host stays.
+ */
+export const isMappedEntry = (entry: DerivedHost, mappings: readonly RegistryMapping[]): boolean => {
+  const urls = entry.urls ?? [];
+  const modules = entry.modules ?? [];
+  if (mappings.length === 0 || entry.partial === true || urls.length + modules.length === 0) return false;
+  return urls.every((url) => urlIsMapped(url, mappings)) && modules.every((pattern) => modulePatternIsMapped(pattern, mappings));
 };
 
 /** The reader of the committed files at one commit, through the GitHub App. */

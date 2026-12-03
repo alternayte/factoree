@@ -141,6 +141,9 @@ import type {
   ListPullRequestsData,
   ListPullRequestsErrors,
   ListPullRequestsResponses,
+  ListRegistryMappingsData,
+  ListRegistryMappingsErrors,
+  ListRegistryMappingsResponses,
   ListRepositorySetupEventsData,
   ListRepositorySetupEventsErrors,
   ListRepositorySetupEventsResponses,
@@ -190,6 +193,9 @@ import type {
   PutProductSecretData,
   PutProductSecretErrors,
   PutProductSecretResponses,
+  PutRegistryMappingsData,
+  PutRegistryMappingsErrors,
+  PutRegistryMappingsResponses,
   PutRetroSettingsData,
   PutRetroSettingsErrors,
   PutRetroSettingsResponses,
@@ -763,6 +769,50 @@ export const putHostCredentials = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/products/{id}/host-credentials",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const listRegistryMappings = <ThrowOnError extends boolean = false>(
+  options: Options<ListRegistryMappingsData, ThrowOnError>,
+): RequestResult<ListRegistryMappingsResponses, ListRegistryMappingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListRegistryMappingsResponses, ListRegistryMappingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/registry-mappings",
+    ...options,
+  });
+
+export const putRegistryMappings = <ThrowOnError extends boolean = false>(
+  options: Options<PutRegistryMappingsData, ThrowOnError>,
+): RequestResult<PutRegistryMappingsResponses, PutRegistryMappingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutRegistryMappingsResponses, PutRegistryMappingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/registry-mappings",
     ...options,
     headers: {
       "Content-Type": "application/json",

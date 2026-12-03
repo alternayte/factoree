@@ -1,9 +1,11 @@
 import type { EgressFacts } from "~/domain/runs/egress.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { registryMappingsBody } from "./registry-mappings.js";
 import { imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@14";
+export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@15";
 
 export interface UserValidatorPromptFields {
   goal: string;
@@ -41,6 +43,11 @@ export interface UserValidatorPromptFields {
    * description. Absent or empty when the repository names none.
    */
   probes?: string[];
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. Empty or absent when it
+   * has none, and the prompt then holds no section for them.
+   */
+  registryMappings?: readonly RegistryMapping[];
 }
 
 /** docs/specs/change-sets.md. What the validator learns of one target of a change set. */
@@ -149,6 +156,7 @@ export const renderUserValidatorPrompt = (fields: UserValidatorPromptFields): st
       ].join("\n\n"),
     ),
         ]),
+    ...((fields.registryMappings ?? []).length === 0 ? [] : [section("Registry mappings", registryMappingsBody(fields.registryMappings ?? []))]),
     ...(fields.egress === undefined || fields.egress === null
       ? []
       : [

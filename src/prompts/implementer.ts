@@ -1,9 +1,11 @@
 import type { EgressFacts } from "~/domain/runs/egress.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { registryMappingsBody } from "./registry-mappings.js";
 import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const IMPLEMENTER_PROMPT_VERSION = "implementer/14";
+export const IMPLEMENTER_PROMPT_VERSION = "implementer/15";
 
 export interface ImplementerPromptFields {
   goal: string;
@@ -50,6 +52,11 @@ export interface ImplementerPromptFields {
   egress?: EgressFacts | null;
   /** The file the implementer writes the hosts it needs and cannot reach to. It is outside the repository. */
   resultPath?: string | null;
+  /**
+   * docs/specs/registry-mapping.md. The registry mappings of the product. Empty or absent when it
+   * has none, and the prompt then holds no section for them.
+   */
+  registryMappings?: readonly RegistryMapping[];
 }
 
 /** DI-21.301. One target that starts on a conflicted merge: its worktree, the conflicted files and its install command. */
@@ -195,6 +202,7 @@ export const renderImplementerPrompt = (fields: ImplementerPromptFields): string
               "Factoree lists the repository as not built, and a human decides on it.",
           ),
         ]),
+    ...((fields.registryMappings ?? []).length === 0 ? [] : [section("Registry mappings", registryMappingsBody(fields.registryMappings ?? []))]),
     ...((fields.mergeConflicts ?? []).length === 0 ? [] : [section("Merge conflict", mergeConflictBody(fields.mergeConflicts ?? []))]),
     section("Repair findings", list(fields.repairFindings, "None. This is the first attempt.")),
     section(
