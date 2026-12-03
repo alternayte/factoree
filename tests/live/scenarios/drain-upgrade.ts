@@ -12,7 +12,7 @@ import { compareReleases } from "~/domain/runs/upgrade-check.js";
 import { delegate, MINUTE, POLL_MS, RUN_TIMEOUT_MS, waitForNewRun, waitForStatus, waitUntil } from "../context.js";
 import { FIXTURE, fixtureDescription, liveToken } from "../fixtures.js";
 import { agentPosts } from "../linear.js";
-import { releaseVerdict } from "../release.js";
+import { newestTaggedVersion, releaseVerdict } from "../release.js";
 import type { Scenario } from "../scenario.js";
 
 const HELD_AT_DELEGATION = { slug: "drain-mode", line: 1 };
@@ -28,6 +28,7 @@ const OPEN_STATUSES = ["PREPARING", "IMPLEMENTING", "VERIFYING", "USER_VALIDATIN
 
 export const drainUpgrade = (): Scenario => {
   let previous = "";
+  let drainTurnedOn = false;
   return {
     name: "drain-upgrade",
     rows: [HELD_AT_DELEGATION, OPEN_RUN_FINISHES, HELD_RUN_STARTS],
@@ -39,6 +40,10 @@ export const drainUpgrade = (): Scenario => {
       const verdict = await releaseVerdict(installed);
       if (!verdict.tagged) missing.push(`The install must run the previous release before drain-upgrade: ${verdict.reason}.`);
       previous = installed.version;
+      const newest = await newestTaggedVersion();
+      if (verdict.tagged && newest === installed.version) {
+        missing.push(`The install already runs ${installed.version}, the newest tag. drain-upgrade starts on the previous release and needs a newer candidate tag to deploy.`);
+      }
       if ((await context.api.drain()).on) missing.push("Drain mode is on. Turn it off in Settings > Install first.");
       if (!(await context.api.me()).operatorAdmin) missing.push("The owner of LIVE_FACTOREE_API_KEY is no operator admin, so it cannot turn on drain mode.");
       return missing;
@@ -55,6 +60,7 @@ export const drainUpgrade = (): Scenario => {
       await waitForStatus(context, openRun.id, OPEN_STATUSES, 20 * MINUTE);
 
       await context.api.setDrain(true);
+      drainTurnedOn = true;
       context.log("Turned on drain mode.");
       const heldIssue = await delegate(context, {
         title: `Factoree live drain-upgrade held run ${token}`,
@@ -70,6 +76,7 @@ export const drainUpgrade = (): Scenario => {
         HELD_AT_DELEGATION,
         held.status === "WAITING_FOR_UPDATE" && heldPost !== null,
         `run ${held.id.slice(0, 8)} is ${held.status}; ${heldPost === null ? "no post holds the held line" : "the session shows the held line"}`,
+        { atStart: true },
       );
 
       // The drain page lists the open run on every read until it ends.
@@ -87,6 +94,7 @@ export const drainUpgrade = (): Scenario => {
         OPEN_RUN_FINISHES,
         finished.status === "READY_FOR_HUMAN" && reads > 0 && unlisted === 0,
         `the open run ${openRun.id.slice(0, 8)} ended ${finished.status}; the drain page listed it on ${reads - unlisted} of ${reads} reads`,
+        { atStart: true },
       );
 
       context.log(`Deploy the release candidate now. The scenario waits for GET /version to change from ${previous}.`);
@@ -107,6 +115,20 @@ export const drainUpgrade = (): Scenario => {
         later && !view.on && started !== null && started.at - deployedAt <= START_LIMIT_MS && release === candidate.version,
         `the install moved from ${previous} to ${candidate.version}${later ? "" : ", which is no later release"}; drain mode is ${view.on ? "on" : "off"}; ${started === null ? "the held run did not start" : `the held run started ${Math.round((started.at - deployedAt) / 1000)} s after the new version answered, on release ${release ?? "unknown"}`}`,
       );
+    },
+    // A failure must not leave the install in drain mode. On the previous release no worker ends it,
+    // so the scenario turns it off. On a newer release the worker should have ended it at boot.
+    async afterCleanUp(context, record) {
+      if (!drainTurnedOn) return;
+      const view = await context.api.drain();
+      if (!view.on) return;
+      const installed = await context.api.version();
+      if (installed.version === previous) {
+        await context.api.setDrain(false);
+        record.fact("Drain mode is off after the scenario", true, `the scenario turned drain mode off on ${previous}`);
+      } else {
+        record.fact("Drain mode is off after the scenario", false, `drain mode is still on with ${installed.version}. Turn it off in Settings > Install.`);
+      }
     },
   };
 };

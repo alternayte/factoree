@@ -31,9 +31,8 @@ const triaged = (run: RunDetail): boolean => {
   return ordered.slice(0, firstImplementer === -1 ? ordered.length : firstImplementer).some((session) => session.role === "reviewer");
 };
 
-/** Waits for the next follow-up run of the work item to end. */
-const nextFollowUp = async (context: LiveContext, issue: LiveIssue, origin: string): Promise<RunDetail> => {
-  const known = await runsOf(context, issue);
+/** Waits for the first run of the work item that `known`, read before the trigger, does not hold, and for its end. */
+const nextFollowUp = async (context: LiveContext, issue: LiveIssue, origin: string, known: string[]): Promise<RunDetail> => {
   const started = await waitForNewRun(context, issue, known, 30 * MINUTE);
   const run = await waitForEnd(context, started.id, RUN_TIMEOUT_MS);
   if (run.followUpOfRunId === null) throw new Error(`run ${run.id} of ${issue.identifier} is no follow-up run of ${origin}`);
@@ -76,9 +75,11 @@ export const prFollowUp = (env: NodeJS.ProcessEnv): Scenario => {
 
       // A "request changes" review is a human decision: it starts a PR follow-up run with no triage.
       let head = (await context.driver.pullRequest(FIXTURE, pull.number)).head.sha;
+      const reviewHead = head;
+      const beforeReview = await runsOf(context, issue);
       await writer.requestChanges(FIXTURE, pull.number, `Rename \`${PROOF_FILE}\` to \`${RENAMED}\`. Keep its content.`);
       context.log("Requested changes as the write account.");
-      const reviewRun = await nextFollowUp(context, issue, origin.id);
+      const reviewRun = await nextFollowUp(context, issue, origin.id, beforeReview);
       const afterReview = await context.driver.pullRequest(FIXTURE, pull.number);
       const reviewFiles = await context.driver.pullRequestFiles(FIXTURE, pull.number);
       record.row(
@@ -96,8 +97,9 @@ export const prFollowUp = (env: NodeJS.ProcessEnv): Scenario => {
       const refusalHolds = refusedRun === null && headAfterRefusal === head;
 
       // A mention from an account with write access is a human decision: 👀, then a commit.
+      const beforeMention = await runsOf(context, issue);
       const mention = await writer.comment(FIXTURE, pull.number, `@${appSlug} rename \`${RENAMED}\` to \`${MENTIONED}\`.`);
-      const mentionRun = await nextFollowUp(context, issue, origin.id);
+      const mentionRun = await nextFollowUp(context, issue, origin.id, beforeMention);
       const reactions = await context.driver.reactions(FIXTURE, mention.id);
       const eyes = reactions.some((reaction) => reaction.content === "eyes" && reaction.user?.type === "Bot");
       const afterMention = await context.driver.pullRequest(FIXTURE, pull.number);
@@ -110,8 +112,9 @@ export const prFollowUp = (env: NodeJS.ProcessEnv): Scenario => {
       head = afterMention.head.sha;
 
       // A question gets an answer that cites a file and a line, and no commit.
+      const beforeQuestion = await runsOf(context, issue);
       const asked = await writer.comment(FIXTURE, pull.number, `@${appSlug} why does \`${MENTIONED}\` hold only one line?`);
-      const questionRun = await nextFollowUp(context, issue, origin.id);
+      const questionRun = await nextFollowUp(context, issue, origin.id, beforeQuestion);
       const answer = await waitUntil("Factoree's answer on the pull request", 5 * MINUTE, async () =>
         (await context.driver.comments(FIXTURE, pull.number)).find(
           (comment) => comment.user?.type === "Bot" && comment.created_at > asked.created_at && /\S+\.\w+(:|#L|, line | line )\d+/.test(comment.body),
@@ -123,14 +126,20 @@ export const prFollowUp = (env: NodeJS.ProcessEnv): Scenario => {
         questionRun.status === "ANSWERED" && answer !== null && headAfterQuestion === head,
         `run ${questionRun.id.slice(0, 8)} ended ${questionRun.status}; ${answer === null ? "no answer cites a file and a line" : "the answer cites a file and a line"}; head ${headAfterQuestion === head ? "unchanged" : "moved"}`,
       );
-    },
-    // docs/specs/live-matrix.md. The scenario passes and leaves no open pull request in the fixture.
-    async afterCleanUp(context, record, heldSoFar) {
+
+      // docs/specs/live-matrix.md. The scenario closes its own pull request, then counts the open
+      // pull requests of the fixture before the generic cleanup, which would close any it left.
+      const reviewHeld = afterReview.head.sha !== reviewHead && reviewFiles.includes(RENAMED) && !reviewFiles.includes(PROOF_FILE) && !triaged(reviewRun);
+      const mentionHeld = refusalHolds && eyes && afterMention.head.sha !== afterReview.head.sha && mentionFiles.includes(MENTIONED);
+      const questionHeld = questionRun.status === "ANSWERED" && answer !== null && headAfterQuestion === head;
+      await context.driver.closePullRequest(FIXTURE, pull.number);
+      await context.driver.deleteBranch(FIXTURE, afterMention.head.ref);
       const open = await context.driver.openPullRequests(FIXTURE);
+      const allHeld = reviewHeld && mentionHeld && questionHeld;
       record.row(
         NO_OPEN_PULL_REQUEST,
-        heldSoFar && open.length === 0,
-        `${heldSoFar ? "every check held" : "a check failed"}; ${open.length} open pull requests in ${FIXTURE} after the cleanup`,
+        allHeld && open.length === 0,
+        `${allHeld ? "every check held" : "a check failed"}; ${open.length} open pull requests in ${FIXTURE} after the scenario closed its own`,
       );
     },
   };

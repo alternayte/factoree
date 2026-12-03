@@ -40,3 +40,28 @@ export const releaseVerdict = async (installed: InstallVersion): Promise<Release
   return { tagged: true, reason: `${tag} at ${commit}` };
 };
 
+
+/** Orders two releases: by their numbers, and a release after each of its candidates. */
+export const compareTagged = (a: string, b: string): number => {
+  const parts = (version: string): number[] => {
+    const [core = "", candidate] = version.split("-rc.");
+    return [...core.split(".").map(Number), candidate === undefined ? Number.MAX_SAFE_INTEGER : Number(candidate)];
+  };
+  const left = parts(a);
+  const right = parts(b);
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const difference = (left[index] ?? 0) - (right[index] ?? 0);
+    if (difference !== 0) return difference;
+  }
+  return 0;
+};
+
+/** The newest release or release candidate that origin tags, without its `v`, or null. */
+export const newestTaggedVersion = async (): Promise<string | null> => {
+  const { stdout } = await run("git", ["ls-remote", "--tags", "origin", "refs/tags/v*"]);
+  const versions = stdout
+    .split("\n")
+    .map((line) => line.split("\t")[1]?.replace(/^refs\/tags\/v/, "").replace(/\^\{\}$/, "") ?? "")
+    .filter((version) => RELEASE.test(version));
+  return [...new Set(versions)].sort(compareTagged).at(-1) ?? null;
+};

@@ -35,16 +35,28 @@ export const MINUTE = 60_000;
 /** A run from delegation to its end. */
 export const RUN_TIMEOUT_MS = 60 * MINUTE;
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class WaitTimeout extends Error {}
 
-/** Polls `probe` until it returns a value, or throws WaitTimeout naming `what`. */
+/** A deliberate end of a wait: the awaited state can no longer come, such as a run that ended otherwise. */
+export class WaitAbandoned extends Error {}
+
+/**
+ * Polls `probe` until it returns a value, or throws WaitTimeout naming `what`. A probe error is
+ * transient, such as a network fault or a 502 of the install during a deploy: it is logged and the
+ * poll goes on until the deadline (DI-21.400). Only WaitAbandoned ends the wait at once.
+ */
 export const waitUntil = async <T>(what: string, timeoutMs: number, probe: () => Promise<T | null | undefined>): Promise<T> => {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const value = await probe();
-    if (value !== null && value !== undefined) return value;
+    try {
+      const value = await probe();
+      if (value !== null && value !== undefined) return value;
+    } catch (error) {
+      if (error instanceof WaitAbandoned) throw error;
+      process.stderr.write(`[${new Date().toISOString()}] ${what || "a watch"}: a poll failed, the wait goes on: ${error instanceof Error ? error.message : String(error)}\n`);
+    }
     if (Date.now() > deadline) throw new WaitTimeout(`${what} did not happen within ${Math.round(timeoutMs / MINUTE)} minutes`);
     await sleep(POLL_MS);
   }
@@ -104,7 +116,7 @@ export const waitForStatus = async (
     const run = await context.api.run(context.workspaceId, runId);
     onPoll?.(run);
     if (statuses.includes(run.status)) return run;
-    if (run.terminal) throw new Error(`run ${runId} ended ${run.status} (${run.failureReason ?? "no reason"}: ${run.failureMessage ?? ""})`);
+    if (run.terminal) throw new WaitAbandoned(`run ${runId} ended ${run.status} (${run.failureReason ?? "no reason"}: ${run.failureMessage ?? ""})`);
     return null;
   });
 

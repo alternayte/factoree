@@ -95,9 +95,6 @@ export class GitHub {
   resetBranch = (repository: string, branch: string, sha: string): Promise<unknown> =>
     this.call("PATCH", `/repos/${repository}/git/refs/heads/${branch}`, { sha, force: true });
 
-  branchHead = async (repository: string, branch: string): Promise<string> =>
-    (await this.call<{ object: { sha: string } }>("GET", `/repos/${repository}/git/ref/heads/${branch}`)).object.sha;
-
   deleteBranch = async (repository: string, branch: string): Promise<void> => {
     try {
       await this.call("DELETE", `/repos/${repository}/git/refs/heads/${branch}`);
@@ -149,11 +146,11 @@ export class GitHub {
   reactions = (repository: string, commentId: number): Promise<Reaction[]> =>
     this.call("GET", `/repos/${repository}/issues/comments/${commentId}/reactions`);
 
-  /** The commit statuses of one context on a ref, newest first. */
-  statuses = async (repository: string, ref: string, context: string): Promise<string[]> =>
-    (await this.call<{ context: string; state: string }[]>("GET", `/repos/${repository}/commits/${ref}/statuses?per_page=100`))
-      .filter((status) => status.context === context)
-      .map((status) => status.state);
+  /** The event names of the timeline of a pull request, such as `auto_merge_enabled`. */
+  timelineEvents = async (repository: string, number: number): Promise<string[]> =>
+    (await this.call<{ event?: string }[]>("GET", `/repos/${repository}/issues/${number}/timeline?per_page=100`)).flatMap((entry) =>
+      entry.event === undefined ? [] : [entry.event],
+    );
 
   /** True when `head` holds `commit`: GitHub compares `commit...head` as ahead or identical. */
   contains = async (repository: string, commit: string, head: string): Promise<boolean> => {

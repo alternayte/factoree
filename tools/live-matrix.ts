@@ -23,7 +23,7 @@ const README = "README.md";
 const README_START = "<!-- preview-features:start -->";
 const README_END = "<!-- preview-features:end -->";
 
-/** The scenarios of `just live`, in the order `just live` runs them. tests/live/scenarios.ts holds the code. */
+/** The scenarios of `just live`, in the order `just live` runs them. tests/live/scenarios/ holds the code. */
 export const SCENARIOS = [
   "drain-upgrade",
   "first-run",

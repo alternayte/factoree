@@ -1,5 +1,5 @@
 /**
- * SDD section 66, docs/specs/live-matrix.md (DI-21.394 to DI-21.399). The entry point of `just live`.
+ * SDD section 66, docs/specs/live-matrix.md (DI-21.394 to DI-21.400). The entry point of `just live`.
  *
  *   just live                 runs every scenario in the order of SCENARIOS
  *   just live <scenario>...   runs the named scenarios
@@ -37,7 +37,18 @@ type Outcome = "passed" | "failed" | "blocked";
 interface RowResult extends RowRef {
   state: "passed" | "not run" | "blocked external";
   detail: string;
+  /** The release a passed row names. */
+  release: string;
 }
+
+/** Whether a held check fills its row on one install version, and why not. */
+interface Judgement {
+  fills: boolean;
+  release: string;
+  why: string;
+}
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const scenarioFor = (name: string, env: NodeJS.ProcessEnv): Scenario | null => {
   switch (name) {
@@ -67,7 +78,7 @@ const write = (line = ""): void => {
 const cell = (text: string): string => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /** The rows of one scenario, grouped under the section heading of their spec, ready to paste. */
-const printRows = (scenario: Scenario, rows: RowResult[], pass: { date: string; release: string; evidence: string }): void => {
+const printRows = (scenario: Scenario, rows: RowResult[], pass: { date: string; evidence: string }): void => {
   write(`Rows of ${scenario.name} for docs/build/live-matrix.md:`);
   for (const slug of [...new Set(rows.map((row) => row.slug))]) {
     write();
@@ -76,7 +87,7 @@ const printRows = (scenario: Scenario, rows: RowResult[], pass: { date: string; 
     const blob = specBlob(slug);
     for (const row of rows.filter((candidate) => candidate.slug === slug)) {
       const text = cell(lines[row.line - 1] ?? "");
-      const passColumns = row.state === "passed" ? [pass.date, pass.release, cell(pass.evidence), blob] : ["", "", "", ""];
+      const passColumns = row.state === "passed" ? [pass.date, row.release, cell(pass.evidence), blob] : ["", "", "", ""];
       write(`| ${row.line} | ${text} | ${row.state} | auto | ${scenario.name} | ${passColumns.join(" | ")} |`);
     }
   }
@@ -89,7 +100,7 @@ const runScenario = async (scenario: Scenario, env: NodeJS.ProcessEnv, profile: 
   const log = (line: string): void => write(`[${new Date().toISOString()}] ${scenario.name}: ${line}`);
   const checked = await precheck(env, profile, scenario, log).catch((error: unknown) => ({
     context: null,
-    missing: [`the pre-check could not finish: ${error instanceof Error ? error.message : String(error)}`],
+    missing: [`the pre-check could not finish: ${messageOf(error)}`],
   }));
   if (checked.context === null) {
     write("BLOCKED_EXTERNAL");
@@ -98,19 +109,19 @@ const runScenario = async (scenario: Scenario, env: NodeJS.ProcessEnv, profile: 
     write("Read docs/live-acceptance.md for the fixtures and the keys. BLOCKED_EXTERNAL is not equivalent to DONE. See SDD section 66.");
     printRows(
       scenario,
-      scenario.rows.map((row) => ({ ...row, state: "blocked external", detail: "the pre-check found a missing item" })),
-      { date: "", release: "", evidence: "" },
+      scenario.rows.map((row) => ({ ...row, state: "blocked external", detail: "the pre-check found a missing item", release: "" })),
+      { date: "", evidence: "" },
     );
     return "blocked";
   }
 
   const context = checked.context;
-  const verdicts = new Map<string, { holds: boolean; detail: string }>();
+  const verdicts = new Map<string, { holds: boolean; detail: string; atStart: boolean }>();
   const facts: { name: string; holds: boolean; detail: string }[] = [];
   const evidence: string[] = [];
   const keyOf = (row: RowRef): string => `${row.slug}#${row.line}`;
   const recorder: ScenarioRecorder = {
-    row: (ref, holds, detail) => verdicts.set(keyOf(ref), { holds, detail }),
+    row: (ref, holds, detail, options) => verdicts.set(keyOf(ref), { holds, detail, atStart: options?.atStart === true }),
     fact: (name, holds, detail) => facts.push({ name, holds, detail }),
     evidence: (text) => evidence.push(text),
   };
@@ -122,40 +133,53 @@ const runScenario = async (scenario: Scenario, env: NodeJS.ProcessEnv, profile: 
     await resetFixtures(context, scenario.repositories);
     await scenario.run(context, recorder);
   } catch (error) {
-    failure = error instanceof Error ? error.message : String(error);
+    failure = messageOf(error);
   }
   const problems = await cleanUp(context, scenario.repositories);
   for (const problem of problems) log(`cleanup: ${problem}`);
   const heldSoFar = failure === null && facts.every((fact) => fact.holds) && [...verdicts.values()].every((verdict) => verdict.holds);
   if (scenario.afterCleanUp !== undefined) {
     await scenario.afterCleanUp(context, recorder, heldSoFar && problems.length === 0).catch((error: unknown) => {
-      failure ??= error instanceof Error ? error.message : String(error);
+      failure ??= messageOf(error);
     });
   }
 
-  const end = await context.api.version();
-  const verdict = await releaseVerdict(end);
+  // A failed read of /version or of the tag judges no row as passed; the next scenario still runs.
+  let endError: string | null = null;
+  const end = await context.api.version().catch((error: unknown) => {
+    endError = messageOf(error);
+    return null;
+  });
+  const judge = async (installed: InstallVersion | null, steady: boolean, moved: string): Promise<Judgement> => {
+    if (installed === null) return { fills: false, release: "", why: `GET /version failed: ${endError ?? "no answer"}` };
+    if (profile !== "full") return { fills: false, release: installed.version, why: `the ${profile} profile fills no row` };
+    if (!steady) return { fills: false, release: installed.version, why: moved };
+    try {
+      const verdict = await releaseVerdict(installed);
+      return { fills: verdict.tagged, release: installed.version, why: verdict.reason };
+    } catch (error) {
+      return { fills: false, release: installed.version, why: `the release check failed: ${messageOf(error)}` };
+    }
+  };
   // Only drain-upgrade moves the install to another release on purpose.
-  const steady = scenario.name === "drain-upgrade" || start === null || (start.version === end.version && start.commit === end.commit);
-  const fills = profile === "full" && verdict.tagged && steady;
-  const why =
-    profile !== "full"
-      ? `the ${profile} profile fills no row`
-      : !steady
-        ? `the install moved from ${start?.version ?? "?"} to ${end.version} during the scenario`
-        : verdict.reason;
+  const steady =
+    scenario.name === "drain-upgrade" || start === null || end === null || (start.version === end.version && start.commit === end.commit);
+  const atEnd = await judge(end, steady, `the install moved from ${start?.version ?? "?"} to ${end?.version ?? "?"} during the scenario`);
+  // drain-upgrade sees its first rows on the release it started on.
+  const atStart = await judge(start, true, "");
 
   for (const fact of facts) write(`  [${fact.holds ? "OK" : "FAIL"}] ${fact.name}: ${fact.detail}`);
   if (failure !== null) write(`  [FAIL] ${scenario.name} stopped: ${failure}`);
   const rows: RowResult[] = scenario.rows.map((row) => {
     const result = verdicts.get(keyOf(row));
-    if (result === undefined) return { ...row, state: "not run", detail: `no verdict: ${failure ?? "the scenario did not reach this check"}` };
-    if (!result.holds) return { ...row, state: "not run", detail: `the check failed: ${result.detail}` };
-    return fills
-      ? { ...row, state: "passed", detail: result.detail }
-      : { ...row, state: "not run", detail: `the check held, but ${why}: ${result.detail}` };
+    if (result === undefined) return { ...row, state: "not run", detail: `no verdict: ${failure ?? "the scenario did not reach this check"}`, release: "" };
+    if (!result.holds) return { ...row, state: "not run", detail: `the check failed: ${result.detail}`, release: "" };
+    const judgement = result.atStart ? atStart : atEnd;
+    return judgement.fills
+      ? { ...row, state: "passed", detail: result.detail, release: judgement.release }
+      : { ...row, state: "not run", detail: `the check held, but ${judgement.why}: ${result.detail}`, release: "" };
   });
-  printRows(scenario, rows, { date: new Date().toISOString().slice(0, 10), release: end.version, evidence: evidence.join(", ") });
+  printRows(scenario, rows, { date: new Date().toISOString().slice(0, 10), evidence: evidence.join(", ") });
   if (profile !== "full") write(PROFILE_BANNER[profile]);
   const failed = failure !== null || facts.some((fact) => !fact.holds) || [...verdicts.values()].some((entry) => !entry.holds);
   return failed ? "failed" : "passed";
@@ -176,7 +200,12 @@ const main = async (): Promise<number> => {
   for (const name of names.length > 0 ? names : SCENARIOS) {
     const scenario = scenarioFor(name, env);
     if (scenario === null) continue;
-    outcomes.push([name, await runScenario(scenario, env, profile)]);
+    const outcome = await runScenario(scenario, env, profile).catch((error: unknown): Outcome => {
+      write(`  [FAIL] ${name} stopped: ${messageOf(error)}`);
+      printRows(scenario, scenario.rows.map((row) => ({ ...row, state: "not run", detail: messageOf(error), release: "" })), { date: "", evidence: "" });
+      return "failed";
+    });
+    outcomes.push([name, outcome]);
     write();
   }
   write("=== summary ===");

@@ -16,6 +16,8 @@ import {
   pullRequestOfRun,
   RUN_TIMEOUT_MS,
   runsOf,
+  sleep,
+  WaitAbandoned,
   waitForEnd,
   waitForNewRun,
   waitUntil,
@@ -41,10 +43,36 @@ const toMerge = async (
   const opened = await context.driver.pullRequest(FIXTURE, pull.number);
   const merged = await waitUntil(`${FIXTURE}#${pull.number} merging`, 30 * MINUTE, async () => {
     const current = await context.driver.pullRequest(FIXTURE, pull.number);
-    if (current.state === "closed" && !current.merged) throw new Error(`${FIXTURE}#${pull.number} closed without a merge`);
+    if (current.state === "closed" && !current.merged) throw new WaitAbandoned(`${FIXTURE}#${pull.number} closed without a merge`);
     return current.merged ? current : null;
   });
-  return { run, number: pull.number, url: pull.url, autoMerge: opened.auto_merge !== null, draft: opened.draft, mergeCommit: merged.merge_commit_sha ?? "" };
+  // A fast check lets GitHub merge before the first read, and a merged pull request reads
+  // auto_merge as null, so the timeline event is the record that auto-merge was on.
+  const autoMerge = opened.auto_merge !== null || (await context.driver.timelineEvents(FIXTURE, pull.number)).includes("auto_merge_enabled");
+  return { run, number: pull.number, url: pull.url, autoMerge, draft: opened.draft, mergeCommit: merged.merge_commit_sha ?? "" };
+};
+
+/**
+ * Reads the state type of an issue every few seconds from now until `stop`, so a move to Done and
+ * back between two waits is still seen.
+ */
+const watchIssueStates = (context: LiveContext, issue: LiveIssue): { seen: Set<string>; stop: () => Promise<void> } => {
+  const seen = new Set<string>();
+  let running = true;
+  const loop = (async () => {
+    while (running) {
+      const state = await issueStateType(context.linear, issue.id).catch(() => null);
+      if (state !== null) seen.add(state);
+      await sleep(5_000);
+    }
+  })();
+  return {
+    seen,
+    stop: async () => {
+      running = false;
+      await loop;
+    },
+  };
 };
 
 /** The deploy of `sha` to production that the stored proof pack of the run records. */
@@ -105,19 +133,27 @@ export const l4MergeDeploy = (): Scenario => ({
       l3: false,
     });
     record.evidence(bad.identifier);
-    const second = await toMerge(context, bad);
-    record.evidence(`${FIXTURE}#${second.number}`);
-    let sawDone = false;
-    const failure = await waitUntil(`a failed ${DEPLOY_ENVIRONMENT} deploy of ${second.mergeCommit.slice(0, 7)}`, 30 * MINUTE, async () => {
-      if ((await issueStateType(context.linear, bad.id)) === "completed") sawDone = true;
-      const deploy = (await context.api.run(context.workspaceId, second.run.id)).proofPackDocument?.afterPublication?.deploys.find(
-        (entry) => entry.environment === DEPLOY_ENVIRONMENT && entry.sha === second.mergeCommit && entry.state === "failure",
-      );
-      return deploy;
-    }).catch(() => null);
-    const movedBack = await waitUntil(`${bad.identifier} moving back from Done`, 5 * MINUTE, async () =>
-      (await issueStateType(context.linear, bad.id)) !== "completed" ? true : null,
-    ).catch(() => false);
+    // The watch starts before the merge, so a quick Done and back is seen.
+    const states = watchIssueStates(context, bad);
+    let second: Awaited<ReturnType<typeof toMerge>>;
+    let failure: ProofPackDeploy | null;
+    try {
+      second = await toMerge(context, bad);
+      record.evidence(`${FIXTURE}#${second.number}`);
+      const merged = second;
+      failure = await waitUntil(`a failed ${DEPLOY_ENVIRONMENT} deploy of ${merged.mergeCommit.slice(0, 7)}`, 30 * MINUTE, async () =>
+        (await context.api.run(context.workspaceId, merged.run.id)).proofPackDocument?.afterPublication?.deploys.find(
+          (entry) => entry.environment === DEPLOY_ENVIRONMENT && entry.sha === merged.mergeCommit && entry.state === "failure",
+        ),
+      ).catch(() => null);
+      await waitUntil(`${bad.identifier} moving back from Done`, 5 * MINUTE, async () =>
+        (await issueStateType(context.linear, bad.id)) !== "completed" ? true : null,
+      ).catch(() => false);
+    } finally {
+      await states.stop();
+    }
+    const sawDone = states.seen.has("completed");
+    const movedBack = (await issueStateType(context.linear, bad.id)) !== "completed";
     const logPosted =
       failure?.logUrl !== null && failure?.logUrl !== undefined && (await agentPosts(context.linear, bad.id)).some((post) => post.body.includes(failure.logUrl ?? ""));
 

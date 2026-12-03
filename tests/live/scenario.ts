@@ -12,14 +12,12 @@ export interface RowRef {
   line: number;
 }
 
-export interface Verdict {
-  holds: boolean;
-  detail: string;
-}
-
 export interface ScenarioRecorder {
-  /** The verdict of one matrix row the scenario names. */
-  row(ref: RowRef, holds: boolean, detail: string): void;
+  /**
+   * The verdict of one matrix row the scenario names. `atStart` marks a row seen on the release
+   * the install ran at the start, which drain-upgrade needs before it moves to the candidate.
+   */
+  row(ref: RowRef, holds: boolean, detail: string, options?: { atStart?: boolean }): void;
   /** A fact the scenario needs that is no matrix row, such as an SDD section 67 live fact. */
   fact(name: string, holds: boolean, detail: string): void;
   /** A run, an issue or a pull request that a passed row names as its evidence. */
