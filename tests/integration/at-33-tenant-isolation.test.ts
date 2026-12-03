@@ -162,6 +162,8 @@ describe("AT-33 tenant isolation", () => {
         "web_result",
         "stored_artifact",
         "validation_base_outcome",
+        // docs/specs/self-retro.md, DI-21.434. A review app finding that the triage of one tenant's pull request dropped.
+        "pull_request_triage_drop",
       ].sort(),
     );
   });
@@ -203,6 +205,11 @@ describe("AT-33 tenant isolation", () => {
     // webhook health and the App webhook redeliveries hold no tenant.
     "webhook_redelivery",
     "webhook_source",
+    // docs/specs/self-retro.md. The self retro is install-level: it reads the runs of each tenant that
+    // shares them, by that tenant's consent, and its findings hold only scrubbed prose and typed
+    // fields. An install admin reads them.
+    "self_retro",
+    "self_finding",
   ];
 
   it("gives every other table a tenant column", async () => {
