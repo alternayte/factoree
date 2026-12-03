@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-03
+
 ### Added
 
 - Self retro (#128). An install-level retro whose subject is Factoree. On a schedule or with "Run now", one agent session reads the ended runs of each workspace that shares its runs, and the source archive that the image now ships for its build commit. It proposes self findings: a `defect`, a `behaviour` or a `diet`, each with a failure class from a fixed list, cited runs, cited `path:line` at the running commit, a prediction and a fingerprint. Factoree drops a finding whose run or line does not exist, or that predicts no number. The page is under Install settings and needs an install admin. It shows the runs read, the cost, the findings, "Predictions held: N of M", and the human touches per run, first-pass rate, repairs, hung sessions and cost per run, per release and per prompt version (DI-21.430 to DI-21.450).
