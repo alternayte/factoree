@@ -24,11 +24,18 @@ export interface DerivedHost {
   /** docs/specs/registry-mapping.md. The Go module patterns, from GOPRIVATE or GONOPROXY, that name this host. */
   modules?: string[];
   /**
-   * docs/specs/registry-mapping.md, DI-21.390. True when `urls` or `modules` is not the whole list: a
-   * file named the entry with no URL text, or the list passed `DERIVED_HOST_URL_LIMIT`. Such an entry
-   * is never mapped.
+   * docs/specs/registry-mapping.md, DI-21.390, DI-21.402. True when `urls` or `modules` is not the
+   * whole list: a file named the entry with no URL text, or the list passed `DERIVED_HOST_URL_LIMIT`.
+   * For display only: `mapped` decides the coverage.
    */
   partial?: boolean;
+  /**
+   * docs/specs/registry-mapping.md, DI-21.402. True when the registry mappings of the read cover the
+   * entry: every file that names it names a URL or a module pattern, and a mapping covers each URL and
+   * each module pattern, also those past `DERIVED_HOST_URL_LIMIT`. Absent means not covered, also in
+   * an entry stored before the field existed.
+   */
+  mapped?: boolean;
 }
 
 /** The most URLs or module patterns one derived host entry keeps. */
@@ -372,10 +379,23 @@ const parserOf = (path: string): ((text: string) => Found[]) | null => {
 };
 
 /**
- * The derived hosts of a repository, one entry per host, from the first file that names it. A git
- * dependency host keeps every `owner/name` it clones, as separate entries.
+ * DI-21.402. True when the mappings cover one finding: it names at least one URL or module pattern,
+ * a URL source covers each of its URLs, and a module path prefix covers each of its module patterns.
  */
-export const deriveHosts = (files: readonly RepositoryTextFile[]): DerivedHost[] => {
+const foundIsMapped = (found: Found, mappings: readonly RegistryMapping[]): boolean => {
+  const urls = found.urls ?? [];
+  const modules = found.modules ?? [];
+  if (mappings.length === 0 || urls.length + modules.length === 0) return false;
+  return urls.every((url) => urlIsMapped(url, mappings)) && modules.every((pattern) => modulePatternIsMapped(pattern, mappings));
+};
+
+/**
+ * The derived hosts of a repository, one entry per host, from the first file that names it. A git
+ * dependency host keeps every `owner/name` it clones, as separate entries. DI-21.402: the coverage
+ * by `mappings` is decided on every URL and module pattern of an entry, before its lists are cut to
+ * `DERIVED_HOST_URL_LIMIT`, and stored as `mapped`.
+ */
+export const deriveHosts = (files: readonly RepositoryTextFile[], mappings: readonly RegistryMapping[] = []): DerivedHost[] => {
   const byKey = new Map<string, DerivedHost>();
   for (const file of files) {
     const parse = parserOf(file.path);
@@ -385,9 +405,10 @@ export const deriveHosts = (files: readonly RepositoryTextFile[]): DerivedHost[]
       // dependency of the same host.
       const key = `${found.modules === undefined ? found.kind : "module"}:${found.host}:${found.repository ?? ""}`;
       const named = (found.urls ?? []).length + (found.modules ?? []).length > 0;
+      const mapped = foundIsMapped(found, mappings);
       const known = byKey.get(key);
       if (known === undefined) {
-        byKey.set(key, { ...found, source: file.path, ...(named ? {} : { partial: true }) });
+        byKey.set(key, { ...found, source: file.path, ...(named ? {} : { partial: true }), ...(mapped ? { mapped: true } : {}) });
         continue;
       }
       // docs/specs/registry-mapping.md. Each URL and module pattern of the entry, so a mapping covers it only when it covers all.
@@ -396,11 +417,13 @@ export const deriveHosts = (files: readonly RepositoryTextFile[]): DerivedHost[]
       const partial = known.partial === true || !named || allUrls.length > DERIVED_HOST_URL_LIMIT || allModules.length > DERIVED_HOST_URL_LIMIT;
       const urls = allUrls.slice(0, DERIVED_HOST_URL_LIMIT);
       const modules = allModules.slice(0, DERIVED_HOST_URL_LIMIT);
+      const { mapped: knownMapped, ...rest } = known;
       byKey.set(key, {
-        ...known,
+        ...rest,
         ...(urls.length === 0 ? {} : { urls }),
         ...(modules.length === 0 ? {} : { modules }),
         ...(partial ? { partial: true } : {}),
+        ...(knownMapped === true && mapped ? { mapped: true } : {}),
       });
     }
   }
@@ -416,8 +439,8 @@ export interface DerivedHostCoverage {
   /** The `owner/name` repositories that the product's `github` host credential and its registered repositories cover. */
   githubRepositories: readonly string[];
   /**
-   * docs/specs/registry-mapping.md. The registry mappings of the product. An entry they cover needs
-   * no sandbox to reach its host. Absent means none.
+   * docs/specs/registry-mapping.md. The registry mappings of the product, which a read of the derived
+   * hosts takes to decide `mapped` (DI-21.402). Absent means none.
    */
   registryMappings?: readonly RegistryMapping[];
 }
@@ -437,13 +460,13 @@ export const derivedHostCoverageOf = (
 
 /**
  * The derived hosts that need the operator: neither the ecosystem host list, the product allow
- * list, a host credential, the `github` credential nor a registry mapping covers them.
+ * list, a host credential, the `github` credential nor a registry mapping covers them. DI-21.402: the
+ * mapping coverage is the `mapped` that the read stored on the entry.
  */
 export const uncoveredDerivedHosts = (derived: readonly DerivedHost[], coverage: DerivedHostCoverage): DerivedHost[] => {
   const repositories = new Set(coverage.githubRepositories.map((name) => name.toLowerCase()));
-  const mappings = coverage.registryMappings ?? [];
   return derived.filter((entry) => {
-    if (isMappedEntry(entry, mappings)) return false;
+    if (entry.mapped === true) return false;
     if (entry.kind === "git" && entry.host === "github.com") {
       return entry.repository !== undefined && !repositories.has(entry.repository.toLowerCase());
     }
@@ -454,19 +477,6 @@ export const uncoveredDerivedHosts = (derived: readonly DerivedHost[], coverage:
   });
 };
 
-/**
- * docs/specs/registry-mapping.md, DI-21.386, DI-21.390. True when the mappings cover a derived host
- * entry: its list is whole, it names at least one URL or module pattern, a URL source starts the
- * literal text of each of its URLs, and a module path prefix covers each of its module patterns.
- * Another entry of the same host stays.
- */
-export const isMappedEntry = (entry: DerivedHost, mappings: readonly RegistryMapping[]): boolean => {
-  const urls = entry.urls ?? [];
-  const modules = entry.modules ?? [];
-  if (mappings.length === 0 || entry.partial === true || urls.length + modules.length === 0) return false;
-  return urls.every((url) => urlIsMapped(url, mappings)) && modules.every((pattern) => modulePatternIsMapped(pattern, mappings));
-};
-
 /** The reader of the committed files at one commit, through the GitHub App. */
 export interface DerivedHostFileSource {
   readFile(fullName: string, path: string, ref: string, githubInstallationId: string): Promise<string | null>;
@@ -474,12 +484,16 @@ export interface DerivedHostFileSource {
   listFiles?(fullName: string, ref: string, githubInstallationId: string): Promise<Array<{ path: string }> | null>;
 }
 
-/** Reads the derived hosts of a repository at a commit. A file that does not read is skipped. */
+/**
+ * Reads the derived hosts of a repository at a commit. A file that does not read is skipped. Each
+ * entry stores whether `mappings` cover it (DI-21.402).
+ */
 export const readDerivedHosts = async (
   source: DerivedHostFileSource,
   fullName: string,
   ref: string,
   githubInstallationId: string,
+  mappings: readonly RegistryMapping[] = [],
 ): Promise<DerivedHost[]> => {
   const listed = source.listFiles === undefined ? null : await source.listFiles(fullName, ref, githubInstallationId).catch(() => null);
   const paths = listed === null ? DERIVED_HOST_ROOT_FILES : derivedHostFilesOf(listed.map((entry) => entry.path));
@@ -489,5 +503,8 @@ export const readDerivedHosts = async (
       return text === null ? null : { path, text };
     }),
   );
-  return deriveHosts(files.filter((file): file is RepositoryTextFile => file !== null));
+  return deriveHosts(
+    files.filter((file): file is RepositoryTextFile => file !== null),
+    mappings,
+  );
 };

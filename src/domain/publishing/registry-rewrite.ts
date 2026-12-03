@@ -1,6 +1,6 @@
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
-import { registryMappingLine, urlMappingsOf, type RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { registryMappingLine, URL_END_CLASS, urlMappingsOf, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { TRUSTED_ENVIRONMENT, TRUSTED_GIT, TRUSTED_GIT_OPTIONS } from "./trusted-git.js";
 
 /**
@@ -30,16 +30,28 @@ export class RegistryMappingConflictError extends RunConfigurationError {}
  * Rewrites every file of `$1` (a NUL-separated list on standard input) in place. A file that holds
  * a NUL byte is binary and stays as it is. The write keeps the inode, so the owner and the mode
  * stay. The prefixes come from the environment, so no quoting reaches the script, and `\Q` makes
- * the source a literal. It prints the count of files it changed.
+ * the prefix a literal. DI-21.401: the pattern is the prefix without its closing `/`, followed by
+ * `/`, by a character of URL_END_CLASS or by the end of the file, and the replacement is the other
+ * prefix without its closing `/`. So a URL written without the closing `/` maps too, and the reverse
+ * pass gives back the same bytes. With the argument `rewrite` it prints the count of files it
+ * changed. With `count` it changes nothing and prints the count of text files that hold the new
+ * prefix by the same pattern.
  */
 const PERL_REWRITE = [
+  "my $mode = shift @ARGV;",
+  "my ($from, $to) = ($ENV{FACTOREE_FROM}, $ENV{FACTOREE_TO});",
+  "$from =~ s{/\\z}{}; $to =~ s{/\\z}{};",
+  "my $find = $mode eq 'count' ? $to : $from;",
+  `my $pattern = qr/\\Q$find\\E(?=\\/|${URL_END_CLASS}|\\z)/;`,
   'my $n = 0; $/ = "\\0";',
   "while (defined(my $f = <STDIN>)) {",
   "  chomp $f; next if -l $f || ! -f $f;",
-  '  open(my $h, "+<:raw", $f) or die "$f: $!\\n";',
+  `  open(my $h, $mode eq 'count' ? "<:raw" : "+<:raw", $f) or die "$f: $!\\n";`,
   "  my $c = do { local $/; <$h> };",
+  "  $c = '' if !defined $c;",
   "  if ($c =~ /\\0/) { close $h; next; }",
-  "  my $k = ($c =~ s/\\Q$ENV{FACTOREE_FROM}\\E/$ENV{FACTOREE_TO}/g);",
+  "  if ($mode eq 'count') { $n++ if $c =~ $pattern; close $h; next; }",
+  "  my $k = ($c =~ s/$pattern/$to/g);",
   "  if ($k) { seek($h, 0, 0) or die; print $h $c or die; truncate($h, tell($h)) or die; $n++; }",
   "  close $h or die;",
   "}",
@@ -49,36 +61,41 @@ const PERL_REWRITE = [
 const GIT = `${TRUSTED_GIT} ${TRUSTED_GIT_OPTIONS.join(" ")}`;
 
 /**
- * `git grep -lF` lists the files that hold the prefix: the tracked files and the untracked files
- * that no ignore rule matches. DI-21.382: a check sprite applies the captured patch with `git apply`,
- * which leaves a new file untracked, and a new lockfile there must restore too. DI-21.388: no `-I`,
- * because git reads a file that `.gitattributes` marks `-diff`, as many repositories mark their
- * lockfiles, as binary. The perl script skips a file with a NUL byte instead. The script prints the
- * count of files that hold the new prefix after the rewrite: a file that an earlier pass of the same
- * direction rewrote counts too.
+ * `git grep -lF` lists the files that hold the prefix without its closing `/`: the tracked files and
+ * the untracked files that no ignore rule matches. Perl then checks the full pattern. DI-21.382: a
+ * check sprite applies the captured patch with `git apply`, which leaves a new file untracked, and a
+ * new lockfile there must restore too. DI-21.388: no `-I`, because git reads a file that
+ * `.gitattributes` marks `-diff`, as many repositories mark their lockfiles, as binary. The perl
+ * script skips a file with a NUL byte instead. The script prints the count of text files that hold
+ * the new prefix after the rewrite: a file that an earlier pass of the same direction rewrote counts
+ * too.
  */
 const REWRITE_SCRIPT = [
   'list="$(mktemp)" || exit 2',
-  `${GIT} -C "$1" grep -l -z -F --untracked -e "$FACTOREE_FROM" > "$list"`,
+  `${GIT} -C "$1" grep -l -z -F --untracked -e "\${FACTOREE_FROM%/}" > "$list"`,
   "status=$?",
   'if [ "$status" -gt 1 ]; then rm -f "$list"; exit "$status"; fi',
   'cd "$1" || exit 2',
-  '/usr/bin/perl -e "$0" < "$list" > /dev/null',
+  '/usr/bin/perl -e "$0" rewrite < "$list" > /dev/null',
   "status=$?",
-  'rm -f "$list"',
-  'if [ "$status" -ne 0 ]; then exit "$status"; fi',
-  `${GIT} -C "$1" grep -l -z -F --untracked -e "$FACTOREE_TO" > "$list"`,
+  'if [ "$status" -ne 0 ]; then rm -f "$list"; exit "$status"; fi',
+  `${GIT} -C "$1" grep -l -z -F --untracked -e "\${FACTOREE_TO%/}" > "$list"`,
   "status=$?",
   'if [ "$status" -gt 1 ]; then rm -f "$list"; exit "$status"; fi',
-  "tr -cd '\\000' < \"$list\" | wc -c",
+  '/usr/bin/perl -e "$0" count < "$list"',
+  "status=$?",
   'rm -f "$list"',
+  'exit "$status"',
 ].join("\n");
 
 /**
- * DI-21.388. Prints the first entry of a NUL-separated `git grep -l` list at a commit whose blob holds
- * no NUL byte, so a real binary file never fails the base check and a `-diff` lockfile does.
+ * DI-21.388, DI-21.401. Prints the first entry of a NUL-separated `git grep -l` list at a commit whose
+ * blob holds no NUL byte and holds the target, also without its closing `/` before the end of a URL,
+ * so a real binary file never fails the base check and a `-diff` lockfile does.
  */
 const FIRST_TEXT_BLOB = [
+  "my $target = $ENV{FACTOREE_TARGET}; $target =~ s{/\\z}{};",
+  `my $pattern = qr/\\Q$target\\E(?=\\/|${URL_END_CLASS}|\\z)/;`,
   '$/ = "\\0";',
   "while (defined(my $entry = <STDIN>)) {",
   "  chomp $entry;",
@@ -86,7 +103,7 @@ const FIRST_TEXT_BLOB = [
   "  binmode $h;",
   "  my $content = do { local $/; <$h> };",
   "  close $h;",
-  "  next if !defined($content) || $content =~ /\\0/;",
+  "  next if !defined($content) || $content =~ /\\0/ || $content !~ $pattern;",
   '  print "$entry\\n";',
   "  exit 0;",
   "}",
@@ -94,7 +111,7 @@ const FIRST_TEXT_BLOB = [
 
 const BASE_CHECK_SCRIPT = [
   'list="$(mktemp)" || exit 2',
-  `${GIT} -C "$1" grep -l -z -F -e "$FACTOREE_TARGET" "$2" -- > "$list"`,
+  `${GIT} -C "$1" grep -l -z -F -e "\${FACTOREE_TARGET%/}" "$2" -- > "$list"`,
   "status=$?",
   'if [ "$status" -gt 1 ]; then rm -f "$list"; exit "$status"; fi',
   '/usr/bin/perl -e "$0" "$1" < "$list"',

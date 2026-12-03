@@ -8,8 +8,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Live matrix (#133). `docs/build/live-matrix.md` lists each "How I know it works" line of each spec that needs a real service, with its state, its mode and its evidence. `checks/live-matrix.sh` fails `npm run lint` when a spec has no section, or when a spec changed after a pass of one of its rows. `just live <scenario>` runs one of seven scenarios against the install at `LIVE_FACTOREE_URL`: `drain-upgrade`, `first-run`, `setup-fresh`, `pr-follow-up`, `bring-current`, `change-set` and `l4-merge-deploy`. `just live` runs all of them in that order. A scenario acts through Linear and GitHub, asserts from the administration API with `LIVE_FACTOREE_API_KEY`, and prints its matrix rows. A row reads `passed` only on a tagged release or release candidate. A missing key or fixture exits 78 with `BLOCKED_EXTERNAL` before any side effect. `docs/live-acceptance.md` lists the fixtures.
 - PR live state (#175). Each Factoree pull request has one `Factoree` check run on its head. It shows what Factoree does now and what comes next: `queued` while the reviews settle, with the pending review apps and the latest end; `in_progress` during a PR follow-up run or a bring-current run, with the start post and links to the run page and the agent session; `completed` with "Pushed <sha>", "No commit: …", a handover to a human, or the next event Factoree acts on. Its conclusion is `success` or `neutral`, never `failure`, and a new head supersedes the check run of the old one. Each commit that Factoree pushes ends with git trailers: `Factoree-Cause` per review app finding, CI check, human decision or base update that it answers, and `Factoree-Run` with the run page. The GitHub App asks for Checks write: an installation that has not accepted it gets no check run, the run records a `state_check_refused` event, and the install settings page and the setup page name the permission to accept (docs/specs/pr-live-state.md, DI-21.403 to DI-21.407).
+
+## [0.34.1] - 2026-12-03
+
+### Fixed
+
+- The retro detail page shows again (#179). `GET /admin/retros/:id` now returns `webResults`, which the page reads for every retro.
+- Registry mappings match a URL written without the closing `/` (#178). The mapping of `https://npm.acme.internal/` now maps `registry=https://npm.acme.internal`, and the capture maps it back. A mapping still never matches a longer host such as `https://npm.acme.internal-mirror.example` (DI-21.401).
+- Two new refusals can fail a setup or a run as `CONFIGURATION_INVALID` after the upgrade (#178, DI-21.401). Factoree refuses a URL prefix that holds a quote, `<`, `>`, `#`, `,` or `}`, also in a list that an earlier release saved. Edit such a mapping on the product page. Factoree also refuses a mapping when a tracked text file at the base holds its target without the closing `/` before the end of a URL, such as `"https://mirror.example/npm"`. Choose another target prefix.
+- A mapping now covers a derived host entry with more than 20 URLs when it covers each URL (#178). The setup report and the repository picker no longer list such an entry, and the setup reachability check no longer probes it (DI-21.402).
+
+## [0.34.0] - 2026-12-03
+
+### Added
+
+- Live matrix (#133). `docs/build/live-matrix.md` lists each "How I know it works" line of each spec that needs a real service, with its state, its mode and its evidence. `checks/live-matrix.sh` fails `npm run lint` when a spec has no section, or when a spec changed after a pass of one of its rows. `just live <scenario>` runs one of seven scenarios against the install at `LIVE_FACTOREE_URL`: `drain-upgrade`, `first-run`, `setup-fresh`, `pr-follow-up`, `bring-current`, `change-set` and `l4-merge-deploy`. `just live` runs all of them in that order. A scenario acts through Linear and GitHub, asserts from the administration API with `LIVE_FACTOREE_API_KEY`, and prints its matrix rows. A row reads `passed` only on a tagged release or release candidate. A missing key or fixture exits 78 with `BLOCKED_EXTERNAL` before any side effect. `docs/live-acceptance.md` lists the fixtures.
 - Preview features. `npm run gen` writes each feature with a live row that has not passed to `ui/src/generated/preview-features.json` and to the "Preview features" list of the README. The UI shows "Preview" on the page or the setting of each such feature.
 
 ### Changed

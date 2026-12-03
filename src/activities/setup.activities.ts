@@ -72,7 +72,7 @@ import { isMember } from "~/domain/products/membership.js";
 import { mappedConfigOf } from "~/domain/runs/mapped-config.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { forwardText, GoMappingConflictError, registryMappingLine, type RegistryMapping, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
-import { isMappedEntry, readDerivedHosts, uncoveredDerivedHosts, type DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
+import { readDerivedHosts, uncoveredDerivedHosts, type DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
 import { applyRegistryMappings, RegistryMappingConflictError, rewriteRegistrySources, withPrivateSources } from "~/domain/publishing/registry-rewrite.js";
 
 export interface SetupActivityDependencies {
@@ -523,9 +523,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const bootstrapAllowList = [...new Set([...repositoryHosts, ...bootstrapAllowListOf(runtime)])];
       // docs/specs/private-stack-onboarding.md. The derived hosts that the bootstrap may reach
       // must resolve and connect, so a private feed fails here with a reason, not in the bootstrap.
+      // DI-21.402. An entry that the mappings cover needs no connection to its host.
       const reachableDerivedHosts = [
         ...new Set(
           (setup.derivedHosts ?? [])
+            .filter((entry) => entry.mapped !== true)
             .map((entry) => entry.host)
             .filter((host) => host !== "github.com" && !ECOSYSTEM_HOSTS.includes(host) && (allowListCovers(bootstrapAllowList, host) || egress.access.hosts.includes(host))),
         ),
@@ -813,8 +815,9 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         credentialHosts: egress.access.hosts,
         githubRepositories: [],
       };
-      // DI-21.393. The report reads the mappings the proof used, not the product's current list.
-      const derivedHosts = uncoveredDerivedHosts(setup.derivedHosts ?? [], { ...coverage, registryMappings: mappings });
+      // DI-21.393, DI-21.402. The report reads the coverage that prepareSetup stored with the list the
+      // proof uses, not the product's current list.
+      const derivedHosts = uncoveredDerivedHosts(setup.derivedHosts ?? [], coverage);
       // The closures above set the peak, so the compiler cannot narrow it here.
       const measured = proofPeak as SandboxPeak | null;
       const report: SetupReport = {
@@ -928,14 +931,15 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         if (error instanceof RunConfigurationError) return { kind: "failed", reason: error.message };
         throw error;
       }
-      // docs/specs/registry-mapping.md, DI-21.386. An entry the mappings cover is no derived host: no
-      // sandbox connects to its URLs. Another entry of the same host stays.
+      // docs/specs/registry-mapping.md, DI-21.386, DI-21.402. An entry the mappings cover is no derived
+      // host: no sandbox connects to its URLs. Another entry of the same host stays. The read decides
+      // the coverage on every URL of the entry, before it cuts the list.
       const derivedHosts = (
-        await readDerivedHosts(files, setup.repositoryFullName, headSha, setup.githubInstallationId).catch((error: unknown) => {
+        await readDerivedHosts(files, setup.repositoryFullName, headSha, setup.githubInstallationId, mappings).catch((error: unknown) => {
           dependencies.logger.warn("the derived hosts were not read", { setup_id: setup.id, error: String(error) });
           return [];
         })
-      ).filter((entry) => !isMappedEntry(entry, mappings));
+      ).filter((entry) => entry.mapped !== true);
       await dependencies.setups.update(setup.id, { derivedHosts });
       let repositoryInstructions: SetupPromptInputs["repositoryInstructions"] = null;
       for (const file of REPOSITORY_INSTRUCTION_FILES) {

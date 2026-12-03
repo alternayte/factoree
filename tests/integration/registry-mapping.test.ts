@@ -152,4 +152,66 @@ describe("registry mapping rewrite (docs/specs/registry-mapping.md)", () => {
     await expect(refused).rejects.toThrow(`docs/mirrors.lock holds the target prefix ${TARGET_NUGET}`);
     expect(read(path, "NuGet.config")).toContain(PRIVATE_NUGET);
   });
+
+  it("maps a source written without its closing slash, back and forth, and never another host (DI-21.401)", async () => {
+    const mappings: RegistryMapping[] = [{ kind: "url", source: "https://npm.acme.internal/", target: "https://mirror.example/npm/" }];
+    const npmrc = "registry=https://npm.acme.internal\n@acme:registry=https://npm.acme.internal\r\n# https://npm.acme.internal#comment\n";
+    const yarnrc = 'npmRegistryServer: "https://npm.acme.internal"\nother: <https://npm.acme.internal>\n';
+    const mirror = "registry=https://npm.acme.internal-mirror.example/npm/\nhttps://npm.acme.internal.example\n";
+    const repository = commitRepository("bare-source", {
+      // Keeps the CRLF line of .npmrc under any core.autocrlf.
+      ".gitattributes": "* -text\n",
+      ".npmrc": npmrc,
+      ".yarnrc.yml": yarnrc,
+      // The text ends at the source, with no line end.
+      "registry.txt": "https://npm.acme.internal",
+      "mirror.txt": mirror,
+      "package-lock.json": '{ "resolved": "https://npm.acme.internal/a/-/a-1.0.0.tgz" }\n',
+    });
+    const work = await sandboxWith(repository.bare);
+    const rewrites = await applyRegistryMappings(work.sandbox, work.ref, work.path, repository.sha, mappings);
+    expect(rewrites.map((rewrite) => rewrite.files)).toEqual([4]);
+    expect(read(work.path, ".npmrc")).toBe("registry=https://mirror.example/npm\n@acme:registry=https://mirror.example/npm\r\n# https://mirror.example/npm#comment\n");
+    expect(read(work.path, ".yarnrc.yml")).toBe('npmRegistryServer: "https://mirror.example/npm"\nother: <https://mirror.example/npm>\n');
+    expect(read(work.path, "registry.txt")).toBe("https://mirror.example/npm");
+    expect(read(work.path, "package-lock.json")).toContain("https://mirror.example/npm/a/-/a-1.0.0.tgz");
+    expect(read(work.path, "mirror.txt")).toBe(mirror);
+
+    // Each file whose only change is the rewrite leaves the patch, and a new line maps back.
+    const dependencies = { sandbox: work.sandbox, redactor: new Redactor([]), registryMappings: mappings };
+    const untouched = await capturePatch(dependencies, { ref: work.ref, primaryPath: work.path, baseSha: repository.sha });
+    expect(untouched.changedFiles).toEqual([]);
+    expect(read(work.path, "registry.txt")).toBe("https://mirror.example/npm");
+    writeFileSync(join(work.path, ".npmrc"), `${read(work.path, ".npmrc")}@tools:registry=https://mirror.example/npm\n`);
+    const patch = await capturePatch(dependencies, { ref: work.ref, primaryPath: work.path, baseSha: repository.sha });
+    const text = Buffer.from(patch.patchBase64, "base64").toString("utf8");
+    expect(patch.changedFiles).toEqual([".npmrc"]);
+    expect(text).toContain("+@tools:registry=https://npm.acme.internal\n");
+    expect(text).not.toContain("mirror.example/npm");
+  });
+
+  it("maps a source before a comma or a closing brace, as the derived host reader cuts it, and maps it back (DI-21.401)", async () => {
+    const mappings: RegistryMapping[] = [{ kind: "url", source: "https://goproxy.acme.internal/", target: "https://mirror.example/go/" }];
+    const workflow = "env:\n  GOPROXY: https://goproxy.acme.internal,direct\n  OTHER: {url: https://goproxy.acme.internal}\n";
+    const repository = commitRepository("comma-source", { ".github/workflows/ci.yml": workflow });
+    const work = await sandboxWith(repository.bare);
+    await applyRegistryMappings(work.sandbox, work.ref, work.path, repository.sha, mappings);
+    expect(read(work.path, ".github/workflows/ci.yml")).toBe("env:\n  GOPROXY: https://mirror.example/go,direct\n  OTHER: {url: https://mirror.example/go}\n");
+    const dependencies = { sandbox: work.sandbox, redactor: new Redactor([]), registryMappings: mappings };
+    const untouched = await capturePatch(dependencies, { ref: work.ref, primaryPath: work.path, baseSha: repository.sha });
+    expect(untouched.changedFiles).toEqual([]);
+    expect(read(work.path, ".github/workflows/ci.yml")).toContain("GOPROXY: https://mirror.example/go,direct");
+  });
+
+  it("refuses a target that the base holds without its closing slash, and allows a longer path (DI-21.401)", async () => {
+    const mappings: RegistryMapping[] = [{ kind: "url", source: "https://npm.acme.internal/", target: "https://mirror.example/npm/" }];
+    const longer = commitRepository("longer-target", { "docs/hosts.md": "See https://mirror.example/npm-old/ and https://mirror.example/npmjs.\n" });
+    const allowed = await sandboxWith(longer.bare);
+    await expect(applyRegistryMappings(allowed.sandbox, allowed.ref, allowed.path, longer.sha, mappings)).resolves.toHaveLength(1);
+    const holding = commitRepository("bare-target", { "docs/hosts.md": 'Mirror: "https://mirror.example/npm"\n' });
+    const refused = await sandboxWith(holding.bare);
+    await expect(applyRegistryMappings(refused.sandbox, refused.ref, refused.path, holding.sha, mappings)).rejects.toThrow(
+      "docs/hosts.md holds the target prefix https://mirror.example/npm/",
+    );
+  });
 });
