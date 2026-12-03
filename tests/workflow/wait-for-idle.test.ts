@@ -73,3 +73,21 @@ it("waits for a scheduled workflow task and a running activity before it calls t
   });
   await expectTimeSkips(environment);
 });
+
+/**
+ * Issue #192. A leak holds the time-skipping lock, so `environment.sleep` runs at wall-clock speed.
+ * The guard fails within seconds, not at the hook timeout, so the test file can replace the server.
+ */
+it("fails the time-skip guard within seconds when the time skipping is locked", async () => {
+  const testService = environment.connection.testService;
+  if (testService === undefined) throw new Error("the time-skipping environment has no test service");
+  await testService.lockTimeSkipping({});
+  const started = Date.now();
+  try {
+    await expect(expectTimeSkips(environment)).rejects.toThrow("the time skipping broke");
+    expect(Date.now() - started).toBeLessThan(10_000);
+  } finally {
+    await testService.unlockTimeSkipping({});
+  }
+  await expectTimeSkips(environment);
+}, 30_000);

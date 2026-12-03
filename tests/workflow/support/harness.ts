@@ -1550,12 +1550,28 @@ export const waitForIdle = async (handle: Pick<WorkflowHandle, "fetchHistory">, 
 /**
  * Fails when one day of test time takes more than 5 seconds of wall time, the sign that an
  * earlier terminate broke the time skipping of a shared test environment.
+ *
+ * Issue #192. A broken time skipping runs the sleep at wall-clock speed, so the guard stops waiting
+ * after 5 seconds instead of at the hook timeout.
  */
 export const expectTimeSkips = async (environment: TestWorkflowEnvironment): Promise<void> => {
-  const started = Date.now();
-  await environment.sleep("1 day");
-  const elapsed = Date.now() - started;
-  if (elapsed > 5_000) throw new Error(`one day of test time took ${elapsed} ms of wall time: the time skipping broke`);
+  const limitMs = 5_000;
+  const abort = new AbortController();
+  const sleep = environment.connection.withAbortSignal(abort.signal, () => environment.sleep("1 day")).then(() => "skipped" as const);
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), limitMs);
+  });
+  try {
+    if ((await Promise.race([sleep, late])) === "late") {
+      // Cancel the call, so a teardown after the failure leaves no call to retry on a closed channel.
+      abort.abort();
+      await sleep.catch(() => undefined);
+      throw new Error(`one day of test time took more than ${limitMs} ms of wall time: the time skipping broke`);
+    }
+  } finally {
+    clearTimeout(timer);
+  }
 };
 
 /** Resolves the promise a held activity waits on. */
