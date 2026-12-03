@@ -126,6 +126,11 @@ export class PrismaRunRepository implements RunRepository {
     return row ? toRecord(row) : null;
   }
 
+  async findIdByWorkflowId(tenantId: string, temporalWorkflowId: string): Promise<string | null> {
+    const row = await this.prisma.run.findFirst({ where: { tenantId, temporalWorkflowId }, select: { id: true } });
+    return row?.id ?? null;
+  }
+
   /**
    * docs/specs/change-sets.md. The run target of one repository. GitHub names a repository with its
    * own case, so the match ignores case. The tenant filter is part of the query (SDD section 52).

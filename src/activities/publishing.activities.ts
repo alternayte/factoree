@@ -4,6 +4,7 @@ import { GitHubApiError } from "~/adapters/github/github-pull-requests.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
+import { withTrailers } from "~/domain/publishing/commit-trailers.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { GitHubTokenProvider, GitHubTokenScope } from "~/domain/products/github-token-provider.js";
 import {
@@ -196,7 +197,12 @@ export interface PublishingActivityDependencies {
   bringCurrent?: typeof bringCurrentOnTrustedCheckout;
   /** docs/specs/secret-in-patch.md. Where a secret that publication refused is recorded. */
   events?: RunEventRecorder | undefined;
+  /** docs/specs/pr-live-state.md, DI-21.403. The run page URL that the `Factoree-Run` trailer names. Absent names none. */
+  runPageUrl?: ((runId: string) => string) | undefined;
 }
+
+/** DI-21.403. The run page URL of a run, or null when the worker builds none. */
+const runUrlOf = (dependencies: PublishingActivityDependencies, runId: string): string | null => dependencies.runPageUrl?.(runId) ?? null;
 
 /**
  * docs/specs/secret-in-patch.md. The secret values the trusted checkout scans the pushed bytes for:
@@ -234,17 +240,23 @@ const failedPublication = async (
   return asNonRetryable(dependencies.redactor, error);
 };
 
-/** Slice 4. The message of a bring-current merge commit. The compute and the push build the same one. */
-const bringCurrentMessage = (input: BringCurrentMergeActivityInput) => (baseSha: string): string =>
-  [
-    `Merge ${input.baseBranch} into ${input.branch}`,
-    "",
-    `Factoree brought pull request #${String(input.pullRequestNumber)} current with ${input.baseBranch}.`,
-    "",
-    `Run ID: ${input.runId}`,
-    `Base SHA: ${baseSha}`,
-    `Contract revision: ${String(input.contractRevision)}`,
-  ].join("\n");
+/**
+ * Slice 4. The message of a bring-current merge commit. The compute and the push build the same one.
+ * DI-21.403: it ends with the `bring-current <base>` cause and the run page.
+ */
+const bringCurrentMessage = (input: BringCurrentMergeActivityInput, runUrl: string | null) => (baseSha: string): string =>
+  withTrailers(
+    [
+      `Merge ${input.baseBranch} into ${input.branch}`,
+      "",
+      `Factoree brought pull request #${String(input.pullRequestNumber)} current with ${input.baseBranch}.`,
+      "",
+      `Run ID: ${input.runId}`,
+      `Base SHA: ${baseSha}`,
+      `Contract revision: ${String(input.contractRevision)}`,
+    ].join("\n"),
+    { causes: [`bring-current ${input.baseBranch}`], runUrl },
+  );
 
 /**
  * Proves the clone URL scheme is exactly `https:`. A `git clone` of an `ext::` URL or a `file:`
@@ -363,6 +375,11 @@ export interface PublishFollowUpActivityInput extends Omit<PublishActivityInput,
   pullRequestNumber: number;
   /** The contract revision of the new head. The commit message names it. */
   contractRevision: number;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.403. The `Factoree-Cause` values of the commit, one per cause.
+   * Absent in a history scheduled before the trailers.
+   */
+  causes?: string[];
   /**
    * docs/specs/change-sets.md, slice 9, DI-21.162. A target of a set PR follow-up run whose verified
    * tree equals its head pushes nothing and answers `unchanged`.
@@ -688,13 +705,11 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
 
       // Step 9. SDD section 46 steps 1 to 8. The trusted checkout runs on the control plane.
       const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
-      const commitMessage = [
-        title,
-        "",
-        `Run ID: ${input.runId}`,
-        `Base SHA: ${input.baseSha}`,
-        `Patch SHA-256: ${patch.patchSha256}`,
-      ].join("\n");
+      // DI-21.403. The first publication names the run page, and no cause.
+      const commitMessage = withTrailers(
+        [title, "", `Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patch.patchSha256}`].join("\n"),
+        { causes: [], runUrl: runUrlOf(dependencies, input.runId) },
+      );
 
       const publish = dependencies.publishToBranch ?? publishToBranchDefault;
       // docs/specs/release-0-1-0.md. The git author is an install setting, read for each publish.
@@ -821,14 +836,18 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
       // branch, which for a merge holds the base side too.
       const { token, plainUrl, patch } = await captureForPublication(dependencies, input, "clone");
       const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
-      const commitMessage = [
-        `${title} (contract revision ${String(input.contractRevision)})`,
-        "",
-        `Run ID: ${input.runId}`,
-        `Base SHA: ${input.baseSha}`,
-        `Patch SHA-256: ${patch.patchSha256}`,
-        `Contract revision: ${String(input.contractRevision)}`,
-      ].join("\n");
+      // DI-21.403. A follow-up commit names each cause it answers, and the run page.
+      const commitMessage = withTrailers(
+        [
+          `${title} (contract revision ${String(input.contractRevision)})`,
+          "",
+          `Run ID: ${input.runId}`,
+          `Base SHA: ${input.baseSha}`,
+          `Patch SHA-256: ${patch.patchSha256}`,
+          `Contract revision: ${String(input.contractRevision)}`,
+        ].join("\n"),
+        { causes: input.causes ?? [], runUrl: runUrlOf(dependencies, input.runId) },
+      );
       const publish = dependencies.publishToBranch ?? publishToBranchDefault;
       const author = await dependencies.gitAuthor();
       const publication = await publish({
@@ -952,7 +971,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         branch: input.branch,
         headSha: input.headSha,
         baseBranch: input.baseBranch,
-        commitMessage: bringCurrentMessage(input),
+        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId)),
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
@@ -1004,7 +1023,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         headSha: input.headSha,
         baseBranch: input.baseBranch,
         baseSha: input.baseSha,
-        commitMessage: bringCurrentMessage(input),
+        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId)),
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
@@ -1094,15 +1113,11 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
       }
 
       const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
-      const commitMessage = [
-        title,
-        "",
-        "Draft of a failed run. Factoree did not prove this change.",
-        "",
-        `Run ID: ${input.runId}`,
-        `Base SHA: ${input.baseSha}`,
-        `Patch SHA-256: ${patchSha256}`,
-      ].join("\n");
+      // DI-21.403. A draft is a first publication: it names the run page, and no cause.
+      const commitMessage = withTrailers(
+        [title, "", "Draft of a failed run. Factoree did not prove this change.", "", `Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patchSha256}`].join("\n"),
+        { causes: [], runUrl: runUrlOf(dependencies, input.runId) },
+      );
       const publish = dependencies.publishToBranch ?? publishToBranchDefault;
       const author = await dependencies.gitAuthor();
       const publication = await publish({

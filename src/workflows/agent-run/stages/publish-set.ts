@@ -253,7 +253,7 @@ export const publishSetFollowUp = async (
   checked: PrepareCheckSandboxActivityOutput,
   bases: TargetBase[],
   facts: SetPublicationFacts,
-  pullRequest: { pullRequestId: string; mergesBase: boolean; members: PrSetMember[] },
+  pullRequest: { pullRequestId: string; mergesBase: boolean; members: PrSetMember[]; causes?: (mergesBase: boolean) => string[] },
 ): Promise<SetPublication> => {
   const words: SetWords = { subject: "pull request", nothing: "pushed nothing", everything: "every pull request of the change set", done: "pushed" };
   const set = await preflight(run, checked, bases, facts, pullRequest.members, words);
@@ -304,6 +304,8 @@ export const publishSetFollowUp = async (
         pullRequestNumber: member.number,
         contractRevision: member.contractRevision + 1,
         allowUnchanged: true,
+        // DI-21.403. Each commit of the set names the causes of the run; only the merging member names the base.
+        ...(pullRequest.causes === undefined ? {} : { causes: pullRequest.causes(merges) }),
       });
       if (pushed.unchanged === true) {
         outcome.unchanged.push({ slug: entry.slug, baseSha: entry.fact.baseSha });

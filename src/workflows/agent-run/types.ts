@@ -100,6 +100,11 @@ export interface AgentRunWorkflowResult {
   status: RunStatus;
   /** Slice 4. What a bring-current run did. The PR workflow reads it. Absent for every other run. */
   bringCurrent?: BringCurrentOutcome;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.404. A PR follow-up run whose triage kept no finding, and that
+   * so ended with no commit. The PR workflow shows it on the state check. Absent for every other run.
+   */
+  noCommit?: "triage_kept_none";
 }
 
 export interface RunSnapshot {

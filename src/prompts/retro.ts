@@ -1,4 +1,4 @@
-import { FIRST_VERSIONED_RELEASE, type RetroMetrics } from "~/domain/retro/retro-export.js";
+import { FIRST_VERSIONED_RELEASE, isReleaseVersion, type RetroMetrics } from "~/domain/retro/retro-export.js";
 import { MAX_FINDINGS } from "~/domain/retro/retro-finding.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
@@ -46,8 +46,11 @@ const number = (value: number | null, digits = 2): string => (value === null ? "
 
 const UNKNOWN_VERSION = `unknown version, before ${FIRST_VERSIONED_RELEASE}`;
 
+const versionLabel = (version: string | null): string =>
+  version === null ? UNKNOWN_VERSION : isReleaseVersion(version) ? version : `${version} (unknown build, not a release)`;
+
 const versionLine = (entry: { version: string | null; runs: number }): string =>
-  `${entry.version ?? UNKNOWN_VERSION}: ${entry.runs} ${entry.runs === 1 ? "run" : "runs"}`;
+  `${versionLabel(entry.version)}: ${entry.runs} ${entry.runs === 1 ? "run" : "runs"}`;
 
 const gatewaySection = (gateway: { webResearch: boolean; signalTools: string[] }): string =>
   section(
@@ -108,15 +111,15 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
           "A run with kept transcripts names their files under `transcripts`.",
         "",
         // DI-21.410. A fault of an older release may be fixed in the release the retro runs on.
-        `This retro runs on Factoree ${fields.factoreeVersion} (commit ${fields.factoreeCommit}). ` +
+        `This retro runs on Factoree ${versionLabel(fields.factoreeVersion)} (commit ${fields.factoreeCommit}). ` +
           "Each run file holds `factoreeVersion` and `factoreeCommit`, the release and commit that the run ran on. " +
-          `A null \`factoreeVersion\` means an ${UNKNOWN_VERSION}.`,
+          `A null \`factoreeVersion\` means an ${UNKNOWN_VERSION}. A version that is not a release number, such as \`dev\`, is an unknown build: it is neither older nor newer than a release.`,
         "",
         "Runs per Factoree version:",
         list(fields.runsPerVersion.map(versionLine), "- none"),
         "",
         "A fault that only runs of an older version show may already be fixed in a later version. Weigh it lower than a fault that the newest runs still show, and say so in the finding. " +
-          `Each finding that cites runs names the version range of its cited runs in its description, for example "Runs on 0.30.1 to 0.34.2" or "Runs on ${UNKNOWN_VERSION}".`,
+          `Each finding that cites runs names the version range of its cited runs in its description, for example "Runs on ${FIRST_VERSIONED_RELEASE} to 0.36.1" or "Runs on ${UNKNOWN_VERSION}".`,
         "",
         `Measured by Factoree over these runs: first-pass rate ${number(fields.metrics.firstPassRate)}, repairs per run ${number(fields.metrics.repairsPerRun)}, hung sessions ${fields.metrics.hungSessions}, cost per run ${number(fields.metrics.costPerRun)} USD.`,
       ].join("\n"),

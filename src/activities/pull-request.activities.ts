@@ -77,6 +77,11 @@ import {
   type CommitStatusPort,
 } from "~/domain/pull-requests/change-set-status.js";
 import type { AmendProofPackActivityInput } from "./evidence.activities.js";
+import type { AgentRunWorkflowResult } from "~/workflows/agent-run.workflow.js";
+import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
+import { bringCurrentGreeting, prFollowUpGreeting } from "~/domain/pull-requests/start-post.js";
+import { causesOfMessage } from "~/domain/publishing/commit-trailers.js";
 import {
   actingCheckRunsOf,
   actionsJobIdOf,
@@ -102,7 +107,7 @@ export interface PullRequestActivityDependencies {
   /** docs/specs/pr-review-merge-and-deploy.md. The GitHub calls of the L4 merge. */
   autoMerge: AutoMergePort;
   products: Pick<ProductRegistry, "findById">;
-  agentSession: Pick<AgentSessionPort, "respond">;
+  agentSession: Pick<AgentSessionPort, "respond" | "url">;
   /** docs/specs/pr-review-merge-and-deploy.md, slice 3. The review reads and the replies on GitHub. */
   reviews: PullRequestReviewPort;
   repositories: Pick<RepositoryRegistry, "listByProduct">;
@@ -127,7 +132,68 @@ export interface PullRequestActivityDependencies {
   triageDrops?: {
     record(input: { tenantId: string; pullRequestId: string; runId: string; drops: ReadonlyArray<{ findingKey: string; author: string; place: string; body: string; reason: string }> }): Promise<void>;
   };
+  /** docs/specs/pr-live-state.md, DI-21.404. The `Factoree` state check of each head. Absent writes none. */
+  stateChecks?: StateCheckPort | undefined;
+  /** DI-21.405. The run page URL of a run, which the state check links. */
+  runPageUrl?: ((runId: string) => string) | undefined;
+  /** DI-21.405. The id of the run of a workflow, or null before the workflow created it. */
+  runIdOfWorkflow?: ((tenantId: string, workflowId: string) => Promise<string | null>) | undefined;
+  /** DI-21.406. Where a refused state check is recorded. */
+  events?: RunEventRecorder | undefined;
 }
+
+/**
+ * docs/specs/pr-live-state.md, DI-21.404. What the PR workflow asks the state check of its pull
+ * request to show. The activity reads the facts and renders the check run.
+ */
+export type StateCheckIntent =
+  /** Factoree waits for the next event of the head. */
+  | { kind: "waiting" }
+  /** A new head: its check run, unless a run already wrote one, and the old head superseded. */
+  | { kind: "new_head"; beforeSha: string | null }
+  /** The reviews of the head settle until `until`, in milliseconds since the epoch. */
+  | { kind: "settling"; until: number }
+  /** The PR workflow started a PR follow-up run or a bring-current run. */
+  | { kind: "run_started"; workflowId: string; prFollowUp?: PrFollowUpInput; bringCurrent?: BringCurrentInput }
+  /** The run ended, or did not start. `headSha` is the head it started from. */
+  | { kind: "run_ended"; workflowId: string; headSha: string; result: AgentRunWorkflowResult | null }
+  /** Factoree hands the pull request to a human, for this reason. */
+  | { kind: "handover"; reason: string }
+  /** DI-21.408. A run waits to start, for this reason: drain mode or a spent budget. */
+  | { kind: "held"; reason: string }
+  /** DI-21.408. The pull request merged or closed. */
+  | { kind: "ended" };
+
+/**
+ * docs/specs/pr-feedback-loop.md, DI-21.209. The review apps whose check on the head still runs. A
+ * pull request with no review app has none. Factoree is no review app, so its own state check never
+ * counts (docs/specs/pr-live-state.md).
+ */
+const pendingReviewApps = async (dependencies: PullRequestActivityDependencies, record: PublishedPullRequest, origin: PullRequestOriginFacts): Promise<string[]> => {
+  const product = await dependencies.products.findById(record.tenantId, origin.productId);
+  const self = (await dependencies.factoreeAppSlug?.()) ?? null;
+  const installationId = origin.githubInstallationId;
+  const reviews = await dependencies.reviews.reviews(record.repositoryFullName, record.number, installationId);
+  const apps = reviewAppsOf(reviews, self, product?.reviewAppDenyList ?? []);
+  if (apps.length === 0) return [];
+  const checks = await dependencies.reviews.checksOnCommit(record.repositoryFullName, record.headSha, installationId);
+  return apps.filter((app) => reviewAppVerdict(checks, app) === "pending");
+};
+
+/**
+ * DI-21.404. The reason a run ended with no commit, or null when a human decides the next step.
+ * DI-21.408: a run that ended READY_FOR_HUMAN and pushed nothing here is a set run that changed
+ * another pull request of its change set.
+ */
+const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string, inSet: boolean): string | null => {
+  if (result.noCommit === "triage_kept_none") return "triage kept no finding";
+  if (result.status === "ANSWERED") return "Factoree answered the question in its thread";
+  if (result.status === "READY_FOR_HUMAN") return inSet ? "the change set pushed no commit to this pull request" : "the run pushed no commit to this pull request";
+  const update = result.bringCurrent;
+  if (update?.kind === "conflict") return `the merge of ${baseBranch} conflicts in ${String(update.conflicts.length)} ${update.conflicts.length === 1 ? "file" : "files"}`;
+  if (update?.kind === "failed") return `a check failed after the merge of ${baseBranch}`;
+  return null;
+};
 
 /**
  * Slice 5, DI-21.122. What one deployment status did for a merged pull request: nothing, or a
@@ -154,7 +220,11 @@ const proofPackDeploys = (deploys: readonly PullRequestDeployRecord[]): ProofPac
  * set run, which takes the set first (DI-21.158).
  */
 export type PullRequestFollowUpPlan =
-  | { kind: "none"; reason: string }
+  /**
+   * `handover` names why a human must decide the next step: docs/specs/pr-live-state.md shows it on
+   * the state check (DI-21.404). Absent when Factoree only waits for the next event.
+   */
+  | { kind: "none"; reason: string; handover?: string }
   | { kind: "start"; workflowId: string; input: AgentRunWorkflowInput; changeSet?: boolean };
 
 /** DI-21.158. A PR workflow that held the set longer than this died with it, so another one may take it. */
@@ -795,14 +865,162 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
     if (record === null || record.state !== "open") return { pending: false };
     const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    const product = await dependencies.products.findById(input.tenantId, origin.productId);
-    const self = (await dependencies.factoreeAppSlug?.()) ?? null;
+    return { pending: (await pendingReviewApps(dependencies, record, origin)).length > 0 };
+  },
+
+  /**
+   * docs/specs/pr-live-state.md, DI-21.404 to DI-21.406. Writes the `Factoree` state check of the
+   * pull request for one intent of the PR workflow. A pushed head gets "Pushed <sha>" with the causes
+   * of its commit, and the head the run read gets "Superseded by <sha>". An installation that has not
+   * accepted `checks: write` refuses: the activity records a run event once per pull request, writes
+   * nothing, and answers. A run whose row does not exist yet fails the activity, so Temporal tries
+   * again once its workflow created it.
+   */
+  async writeStateCheck(input: { tenantId: string; pullRequestId: string; intent: StateCheckIntent }): Promise<{ written: boolean }> {
+    const checks = dependencies.stateChecks;
+    if (checks === undefined) return { written: false };
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    const intent = input.intent;
+    // DI-21.408. A merged or closed pull request takes only the end of its state: no state stays queued or in progress.
+    const ending = intent.kind === "ended" || intent.kind === "run_ended";
+    if (record === null || (record.state !== "open" && !ending) || (record.state === "open" && intent.kind === "ended")) return { written: false };
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
+    const slug = record.repositoryFullName;
     const installationId = origin.githubInstallationId;
-    const reviews = await dependencies.reviews.reviews(record.repositoryFullName, record.number, installationId);
-    const apps = reviewAppsOf(reviews, self, product?.reviewAppDenyList ?? []);
-    if (apps.length === 0) return { pending: false };
-    const checks = await dependencies.reviews.checksOnCommit(record.repositoryFullName, record.headSha, installationId);
-    return { pending: apps.some((app) => reviewAppVerdict(checks, app) === "pending") };
+    const label = `${slug}#${String(record.number)}`;
+    const log = { pull_request: label, step: "state_check", intent: intent.kind };
+
+    // DI-21.405. The run page of the run the state is about, and the agent session.
+    let runId = record.verifiedRunId ?? record.originRunId;
+    if (intent.kind === "run_started" && dependencies.runIdOfWorkflow !== undefined) {
+      const started = await dependencies.runIdOfWorkflow(input.tenantId, intent.workflowId);
+      if (started === null) throw new Error(`the run of ${intent.workflowId} has no row yet`);
+      runId = started;
+    } else if (intent.kind === "run_ended" && intent.result !== null) {
+      runId = intent.result.runId;
+    }
+    let agentSession: string | null = null;
+    if ((intent.kind === "run_started" || intent.kind === "run_ended") && dependencies.agentSession.url !== undefined) {
+      try {
+        agentSession = await dependencies.agentSession.url(origin.linearAgentSessionId);
+      } catch (error) {
+        dependencies.logger.warn("the agent session link of the state check was not read", { ...log, error: String(error) });
+      }
+    }
+    const runPage = dependencies.runPageUrl?.(runId) ?? null;
+    const links = { runPage, agentSession };
+
+    const writes: Array<{ headSha: string; state: StateCheckState; when: "always" | "absent" | "present" }> = [];
+    if (record.state !== "open") {
+      const heads = new Set([record.headSha, ...(intent.kind === "run_ended" ? [intent.headSha] : [])]);
+      for (const headSha of heads) writes.push({ headSha, state: { kind: "ended", merged: record.state === "merged" }, when: "present" });
+    } else switch (intent.kind) {
+      case "waiting":
+        writes.push({ headSha: record.headSha, state: { kind: "waiting" }, when: "always" });
+        break;
+      case "new_head":
+        // A run that pushed this head wrote its check run already.
+        writes.push({ headSha: record.headSha, state: { kind: "waiting" }, when: "absent" });
+        if (intent.beforeSha !== null && intent.beforeSha !== record.headSha) {
+          writes.push({ headSha: intent.beforeSha, state: { kind: "superseded", by: record.headSha }, when: "present" });
+        }
+        break;
+      case "settling":
+        writes.push({
+          headSha: record.headSha,
+          state: { kind: "settling", headSha: record.headSha, pendingApps: await pendingReviewApps(dependencies, record, origin), until: intent.until },
+          when: "always",
+        });
+        break;
+      case "run_started":
+        if (intent.prFollowUp !== undefined) {
+          const followUp = intent.prFollowUp;
+          writes.push({ headSha: followUp.headSha, state: { kind: "follow_up", followUp, startPost: prFollowUpGreeting(followUp) }, when: "always" });
+        } else if (intent.bringCurrent !== undefined) {
+          const update = intent.bringCurrent;
+          writes.push({ headSha: update.headSha, state: { kind: "bring_current", update, startPost: bringCurrentGreeting(update) }, when: "always" });
+        }
+        break;
+      case "run_ended": {
+        const result = intent.result;
+        const pushedSha =
+          result?.bringCurrent?.kind === "pushed"
+            ? result.bringCurrent.commitSha
+            : result !== null && record.verifiedRunId === result.runId && record.verifiedHeadSha !== null && record.verifiedHeadSha !== intent.headSha
+              ? record.verifiedHeadSha
+              : null;
+        if (pushedSha !== null) {
+          let causes: string[] = [];
+          try {
+            causes = causesOfMessage(await checks.commitMessage(slug, pushedSha, installationId));
+          } catch (error) {
+            dependencies.logger.warn("the commit of the state check was not read", { ...log, sha: pushedSha, error: String(error) });
+          }
+          writes.push({ headSha: pushedSha, state: { kind: "pushed", sha: pushedSha, causes }, when: "always" });
+          writes.push({ headSha: intent.headSha, state: { kind: "superseded", by: pushedSha }, when: "present" });
+          break;
+        }
+        // A head that moved during the run has its own check run, and its old one is superseded.
+        if (record.headSha !== intent.headSha) break;
+        if (result === null) {
+          writes.push({ headSha: intent.headSha, state: { kind: "handover", reason: "the run did not start or did not finish" }, when: "always" });
+          break;
+        }
+        if (result.bringCurrent?.kind === "current" || result.bringCurrent?.kind === "moved") {
+          writes.push({ headSha: intent.headSha, state: { kind: "waiting" }, when: "always" });
+          break;
+        }
+        const inSet = result.status === "READY_FOR_HUMAN" && (await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id)) !== null;
+        const reason = noCommitReason(result, record.baseBranch, inSet);
+        writes.push({
+          headSha: intent.headSha,
+          state: reason === null ? { kind: "handover", reason: `the run ended ${result.status}` } : { kind: "no_commit", reason },
+          when: "always",
+        });
+        break;
+      }
+      case "handover":
+        writes.push({ headSha: record.headSha, state: { kind: "handover", reason: intent.reason }, when: "always" });
+        break;
+      case "held":
+        writes.push({ headSha: record.headSha, state: { kind: "held", reason: intent.reason }, when: "always" });
+        break;
+      case "ended":
+        break;
+    }
+
+    let written = false;
+    for (const write of writes) {
+      // DI-21.408. The summary quotes human and app text, and anyone who reads the repository reads it.
+      const rendered = stateCheckView(write.state, links);
+      const redact = dependencies.redactText ?? ((text: string) => text);
+      const view = { ...rendered, title: redact(rendered.title), summary: redact(rendered.summary) };
+      const outcome = await checks.write({ slug, headSha: write.headSha, installationId, view, detailsUrl: runPage, when: write.when });
+      if (outcome.kind === "written") {
+        written = true;
+        dependencies.logger.info("the state check was written", { ...log, sha: write.headSha, status: view.status, title: view.title });
+      } else if (outcome.kind === "refused" || outcome.kind === "unconfigured") {
+        // DI-21.406. The state is information: a missing permission records an event and stops nothing.
+        // DI-21.408: so does an install with no GitHub App slug, where Factoree writes no state check.
+        const refused = outcome.kind === "refused";
+        dependencies.logger.warn("Factoree wrote no state check, and goes on without it", { ...log, ...(refused ? { status: outcome.status } : {}), error: outcome.message });
+        await recordRunEvent(dependencies.events, {
+          tenantId: input.tenantId,
+          subject: { runId: record.verifiedRunId ?? record.originRunId },
+          stage: "PULL_REQUEST",
+          attempt: 0,
+          role: null,
+          kind: "state_check_refused",
+          message: refused
+            ? `The GitHub App installation refused the Factoree check run on ${label}. An owner must accept the checks: write permission on the installation page.`
+            : `Factoree wrote no Factoree check run on ${label}, because the install settings name no GitHub App slug.`,
+          detail: { pullRequest: label, headSha: write.headSha, status: refused ? outcome.status : 0, reason: outcome.message },
+          idempotencyKey: `pull_request:${record.id}:state_check_refused`,
+        });
+        return { written: false };
+      }
+    }
+    return { written };
   },
 
   /**
@@ -1034,8 +1252,9 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       const counted = changeSet === null ? record.reviewerFollowUps : setReviewerFollowUps(changeSet);
       if (counted >= product.automaticFollowUpLimit) {
         const key = `limit:${record.headSha}`;
+        const handover = `the limit of ${String(product.automaticFollowUpLimit)} automatic follow-up runs holds`;
         if (record.reviewerHandledKey === key || !(await store.markReviewerHandled(input.tenantId, record.id, key))) {
-          return { kind: "none", reason: "the limit notice of this head was posted" };
+          return { kind: "none", reason: "the limit notice of this head was posted", handover };
         }
         const notice = automaticLimitNotice(record.url, product.automaticFollowUpLimit, [...actingApps, ...ciFindings.map((finding) => finding.name)], changeSet !== null);
         dependencies.logger.info("the automatic follow-up limit holds", log);
@@ -1045,13 +1264,13 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         } catch (error) {
           dependencies.logger.warn("the limit notice did not reach the pull request", { ...log, error: String(error) });
         }
-        return { kind: "none", reason: "the automatic follow-up limit holds" };
+        return { kind: "none", reason: "the automatic follow-up limit holds", handover };
       }
     }
     if (record.verifiedBaseSha === null) {
       dependencies.logger.warn("the pull request holds no verified base, so no PR follow-up run starts", log);
       await say(`Factoree cannot start a PR follow-up run on ${record.url}, because it holds no verified base for it.`);
-      return { kind: "none", reason: "no verified base" };
+      return { kind: "none", reason: "no verified base", handover: "Factoree holds no verified base for this pull request" };
     }
     const carried = reviewAppFindings.slice(0, MAX_FINDINGS);
     const followUp: PrFollowUpInput = {
@@ -1075,7 +1294,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     if (setRun !== null && "problem" in setRun) {
       dependencies.logger.warn("the change set of the pull request cannot run as a set, so no PR follow-up run starts", { ...log, problem: setRun.problem });
       await say(`Factoree cannot start a PR follow-up run on ${record.url}, which runs as its whole change set. ${setRun.problem}`);
-      return { kind: "none", reason: setRun.problem };
+      return { kind: "none", reason: setRun.problem, handover: setRun.problem };
     }
     if (setRun !== null) followUp.changeSet = setRun.changeSet;
     const start = await runStartOf(dependencies, {

@@ -14,10 +14,7 @@ export const bringCurrentEnding = (update: BringCurrentInput): RunEnding => ({
   draftOnInternalError: true,
 });
 
-export const bringCurrentGreeting = (update: BringCurrentInput): string =>
-  update.reason === "conflict"
-    ? `${update.url} conflicts with ${update.baseBranch}, so Factoree brings it current. It merges the base and checks the merge with no agent.`
-    : `${update.baseBranch} requires ${update.url} to be up to date before the merge, so Factoree brings it current. It merges the base and checks the merge with no agent.`;
+export { bringCurrentGreeting } from "../../../domain/pull-requests/start-post.js";
 
 /** Ends the Run through `end`, and names what the bring-current run did. The PR workflow reads it. */
 const withOutcome = async (end: Promise<never>, outcome: BringCurrentOutcome): Promise<never> => {

@@ -77,6 +77,9 @@ import type {
   GetFloorReplayErrors,
   GetFloorReplayResponses,
   GetFloorResponses,
+  GetInstallGitHubAccessData,
+  GetInstallGitHubAccessErrors,
+  GetInstallGitHubAccessResponses,
   GetInstallSettingsData,
   GetInstallSettingsResponses,
   GetMeData,
@@ -1489,6 +1492,26 @@ export const getMe = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/me",
+    ...options,
+  });
+
+export const getInstallGitHubAccess = <ThrowOnError extends boolean = false>(
+  options?: Options<GetInstallGitHubAccessData, ThrowOnError>,
+): RequestResult<GetInstallGitHubAccessResponses, GetInstallGitHubAccessErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetInstallGitHubAccessResponses, GetInstallGitHubAccessErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/github-access",
     ...options,
   });
 

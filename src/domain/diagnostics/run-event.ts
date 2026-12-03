@@ -117,6 +117,11 @@ export const runEventDetailSchemas = {
    * gave no usable report, so the run went on with no verdict. `findings` is how many it held.
    */
   triage_skipped: z.object({ findings: z.number(), reason: z.string() }),
+  /**
+   * docs/specs/pr-live-state.md, DI-21.406. The GitHub App installation refused the `Factoree` state
+   * check of a pull request, because it has not accepted `checks: write`. The PR workflow goes on.
+   */
+  state_check_refused: z.object({ pullRequest: z.string(), headSha: z.string(), status: z.number(), reason: z.string() }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),

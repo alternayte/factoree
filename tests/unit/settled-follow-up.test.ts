@@ -237,8 +237,9 @@ describe("planSettledFollowUp", () => {
 
   it("starts no automatic run at the product limit, and posts Needs your attention once per head", async () => {
     const { plan, said, commented } = build({ followUps: 3 });
-    expect(await plan()).toEqual({ kind: "none", reason: "the automatic follow-up limit holds" });
-    expect(await plan()).toEqual({ kind: "none", reason: "the limit notice of this head was posted" });
+    const handover = "the limit of 3 automatic follow-up runs holds";
+    expect(await plan()).toEqual({ kind: "none", reason: "the automatic follow-up limit holds", handover });
+    expect(await plan()).toEqual({ kind: "none", reason: "the limit notice of this head was posted", handover });
     expect(said).toHaveLength(1);
     expect(said[0]).toContain("sayso, test still fail");
     expect(commented).toEqual(said);

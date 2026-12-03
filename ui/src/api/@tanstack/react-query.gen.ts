@@ -35,6 +35,7 @@ import {
   getDrainMode,
   getFloor,
   getFloorReplay,
+  getInstallGitHubAccess,
   getInstallSettings,
   getMe,
   getModelCatalog,
@@ -183,6 +184,9 @@ import type {
   GetFloorReplayError,
   GetFloorReplayResponse,
   GetFloorResponse,
+  GetInstallGitHubAccessData,
+  GetInstallGitHubAccessError,
+  GetInstallGitHubAccessResponse,
   GetInstallSettingsData,
   GetInstallSettingsResponse,
   GetMeData,
@@ -1805,6 +1809,28 @@ export const getMeOptions = (options?: Options<GetMeData>) =>
       return data;
     },
     queryKey: getMeQueryKey(options),
+  });
+
+export const getInstallGitHubAccessQueryKey = (options?: Options<GetInstallGitHubAccessData>) =>
+  createQueryKey("getInstallGitHubAccess", options);
+
+export const getInstallGitHubAccessOptions = (options?: Options<GetInstallGitHubAccessData>) =>
+  queryOptions<
+    GetInstallGitHubAccessResponse,
+    GetInstallGitHubAccessError,
+    GetInstallGitHubAccessResponse,
+    ReturnType<typeof getInstallGitHubAccessQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getInstallGitHubAccess({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getInstallGitHubAccessQueryKey(options),
   });
 
 export const getInstallSettingsQueryKey = (options?: Options<GetInstallSettingsData>) =>

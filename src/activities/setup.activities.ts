@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { withTrailers } from "~/domain/publishing/commit-trailers.js";
 import { parseDocument } from "yaml";
 import type { RepositoryDiscoveryClient, RepositoryFileReader } from "~/adapters/github/repository-discovery-client.js";
 import { parseFactoreeConfig, sandboxMinimumOf } from "~/domain/products/factoree-config.js";
@@ -115,6 +116,11 @@ export interface SetupActivityDependencies {
    * name the one that serves a fake. Absent means the prompt names none.
    */
   repositories?: Pick<RepositoryRegistry, "listByProduct" | "findByFullName"> | undefined;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.403. The product page of a product. The setup commit names the
+   * setup history of its repository in its `Factoree-Run` trailer. Absent names none.
+   */
+  productPageUrl?: ((productId: string) => string) | undefined;
   /**
    * docs/specs/registry-mapping.md. The registry mappings of each product. The session and the proof
    * apply them as a run does, and the setup prompt and its input key hold them. Absent means none.
@@ -870,7 +876,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         patchBase64: finalPatch.patchBase64,
         verifiedPatchSha256: finalPatch.patchSha256,
         verifiedGitVersion: finalPatch.gitVersion,
-        commitMessage: `Factoree setup\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`,
+        // DI-21.403. A setup pull request is a first publication: its commit names the setup history, and no cause.
+        commitMessage: withTrailers(`Factoree setup\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`, {
+          causes: [],
+          runUrl:
+            dependencies.productPageUrl === undefined
+              ? null
+              : `${dependencies.productPageUrl(setup.productId).replace(/\/+$/, "")}/setups?${new URLSearchParams({ repository: setup.repositoryFullName }).toString()}`,
+        }),
         knownSecrets: [...known, { name: "GitHub App token of this setup", value: token }],
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,

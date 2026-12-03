@@ -8,12 +8,14 @@ import { S3ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { randomUUID } from "node:crypto";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import { linearInstallUrl } from "~/adapters/linear/linear-app-flows.js";
+import { missingGitHubAccess, type GitHubAppInstallation } from "~/adapters/github/app-manifest.js";
 import { errorSchema, schemaOf, SESSION_SECURITY, useSchemasAsDocumentation } from "../openapi.js";
 import type { AuthHandle } from "../auth/auth.js";
 import { principalOf } from "../auth/admin-guard.js";
 import { signFlowState } from "../setup/setup-token.js";
 import {
   apiKeySchema,
+  githubAccessSchema,
   installSettingsUpdateSchema,
   installSettingsViewSchema,
   linearInstallCallbackUrl,
@@ -42,6 +44,11 @@ export interface SettingsRouteDependencies {
   buildAhead?: Pick<BuildAheadTrigger, "afterTemplateChange">;
   /** docs/specs/retro-agent.md. The transcript bucket env vars, which lock their fields. */
   objectStoreEnv?: ObjectStoreEnv;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.406. Reads one GitHub App installation with its accepted
+   * permissions. Absent in a server that reads none.
+   */
+  readGitHubAccess?: (installationId: string) => Promise<GitHubAppInstallation | null>;
   /** The object store client of a test. A unit test passes a fake. */
   objectStoreFor?: (location: { endpoint: string; bucket: string; region: string; accessKey: string; secretKey: string }) => Pick<S3ObjectStore, "put" | "get" | "delete">;
 }
@@ -83,6 +90,49 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
         operatorAdmin: principal.operatorAdmin,
         temporalNamespace: dependencies.temporalNamespace,
       };
+    },
+  );
+
+  // docs/specs/pr-live-state.md, DI-21.406. Each GitHub App installation of the caller's workspaces,
+  // with the permissions and events it has not accepted, such as `checks: write` for the state check.
+  app.get(
+    "/admin/github-access",
+    {
+      schema: {
+        tags: ["install"],
+        operationId: "getInstallGitHubAccess",
+        security: SESSION_SECURITY,
+        response: { 200: schemaOf(githubAccessSchema), 503: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      const read = dependencies.readGitHubAccess;
+      if (read === undefined) return reply.code(503).send({ error: "this server reads no GitHub App installation" });
+      const tenantIds = principalOf(request).memberships.map((membership) => membership.tenantId);
+      const bound = await dependencies.prisma.gitHubInstallation.findMany({ where: { tenantId: { in: tenantIds } }, orderBy: { accountLogin: "asc" } });
+      const installations = await Promise.all(
+        bound.map(async (row) => {
+          const repositories = (
+            await dependencies.prisma.repository.findMany({
+              where: { tenantId: row.tenantId, githubInstallationId: row.githubInstallationId, absentSince: null },
+              select: { fullName: true },
+              orderBy: { fullName: "asc" },
+            })
+          ).map((repository) => repository.fullName);
+          const base = { installationId: row.githubInstallationId, repositories };
+          try {
+            const installation = await read(row.githubInstallationId);
+            if (installation === null) {
+              return { ...base, accountLogin: row.accountLogin, settingsUrl: null, missingPermissions: [], missingEvents: [], error: "The installation belongs to another GitHub App, or it was removed." };
+            }
+            const missing = missingGitHubAccess(installation);
+            return { ...base, accountLogin: installation.accountLogin, settingsUrl: installation.settingsUrl, missingPermissions: missing.permissions, missingEvents: missing.events, error: null };
+          } catch (error) {
+            return { ...base, accountLogin: row.accountLogin, settingsUrl: null, missingPermissions: [], missingEvents: [], error: `Factoree could not read the installation: ${(error as Error).message}` };
+          }
+        }),
+      );
+      return { installations };
     },
   );
 

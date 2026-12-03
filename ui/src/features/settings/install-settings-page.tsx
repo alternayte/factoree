@@ -14,6 +14,7 @@ import { emptySandboxForm, SandboxFields, type SandboxForm } from "./sandbox-fie
 import { SandboxProvidersSection } from "./sandbox-providers-section";
 import { DrainSection } from "./drain-section";
 import { WebhookHealthSection } from "./webhook-health-section";
+import { GitHubAccessSection } from "./github-access-section";
 import { PreviewTitle } from "@/components/preview-badge";
 
 type Settings = GetInstallSettingsResponse;
@@ -45,6 +46,7 @@ export function InstallSettingsPage() {
       {settings.data ? (
         <Stack className="lg:grid lg:grid-cols-2 lg:items-start">
           <GitHubSection settings={settings.data} canEdit={canEdit} />
+          <GitHubAccessSection />
           <LinearSection settings={settings.data} canEdit={canEdit} />
           <SandboxImageSection settings={settings.data} canEdit={canEdit} />
           <GitAuthorSection settings={settings.data} canEdit={canEdit} />

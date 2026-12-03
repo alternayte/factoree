@@ -3,7 +3,7 @@ import type { TriageActivityOutput } from "~/activities/review.activities.js";
 import type { PrReviewFinding, TriagedFinding } from "~/domain/pull-requests/pr-follow-up.js";
 import { activities, buildSessionActivities, cancelActivities, pullRequestReplyActivities } from "../activities.js";
 import { notify } from "../failures.js";
-import { CostCapReached, rethrowControl, type Run } from "../run.js";
+import { CostCapReached, RunEnded, rethrowControl, type Run } from "../run.js";
 import { failHung, failProviderUnreachable, hangOf, providerUnreachableOf, runSession, sandboxRefOf, spriteOf } from "../sessions.js";
 import { oneOffSpriteInput, prepareOneOffSprite, tryPrepareOneOffSprite } from "./one-off-sprite.js";
 
@@ -18,6 +18,16 @@ export interface ReviewerCheck {
   reviewerName: string;
   findings: PrReviewFinding[];
 }
+
+/** DI-21.404. Ends the run through `end`, and names in the result that the triage kept no finding. */
+const keptNone = async (end: Promise<never>): Promise<never> => {
+  try {
+    return await end;
+  } catch (error) {
+    if (error instanceof RunEnded) error.result = { ...error.result, noCommit: "triage_kept_none" };
+    throw error;
+  }
+};
 
 /**
  * docs/specs/pr-review-merge-and-deploy.md, DI-21.110. A fresh reviewer session in a check sprite of
@@ -54,14 +64,17 @@ export const triageReviewerFindings = async (
     `it kept ${String(kept.length)} and dropped ${String(dropped.length)}.` +
     (dropped.length === 0 ? "" : " It answered each dropped finding on the pull request with the reason.");
   if (kept.length === 0 && options.endWhenNothingKept) {
-    await run.report(
-      [
-        "## Factoree triage",
-        "",
-        triageLine,
-        "",
-        "No finding names a concrete defect, a rule and evidence, so Factoree changed nothing. This triage does not count toward the automatic follow-up limit.",
-      ].join("\n"),
+    // docs/specs/pr-live-state.md, DI-21.404. The PR workflow reads that the triage kept no finding.
+    await keptNone(
+      run.report(
+        [
+          "## Factoree triage",
+          "",
+          triageLine,
+          "",
+          "No finding names a concrete defect, a rule and evidence, so Factoree changed nothing. This triage does not count toward the automatic follow-up limit.",
+        ].join("\n"),
+      ),
     );
   }
   await run.progress(triageLine);

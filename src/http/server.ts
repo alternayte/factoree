@@ -461,6 +461,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         temporalNamespace: dependencies.temporalNamespace ?? "default",
         listLinearTeams: dependencies.setup.linear.listTeams,
         ...(dependencies.buildAhead === undefined ? {} : { buildAhead: dependencies.buildAhead }),
+        ...(dependencies.readGitHubAccess === undefined ? {} : { readGitHubAccess: dependencies.readGitHubAccess }),
         objectStoreEnv: {
           FACTOREE_S3_ENDPOINT: dependencies.env.FACTOREE_S3_ENDPOINT,
           FACTOREE_S3_BUCKET: dependencies.env.FACTOREE_S3_BUCKET,
