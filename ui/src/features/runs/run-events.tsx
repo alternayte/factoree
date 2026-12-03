@@ -1,5 +1,6 @@
 import type { GetRunResponse, ListRunEventsResponse } from "@/api/types.gen";
 import { Alert, Badge, Empty } from "@/components/layout";
+import { PreviewTitle } from "@/components/preview-badge";
 import { formatDate } from "@/lib/utils";
 
 export type RunEventItem = ListRunEventsResponse["items"][number];
@@ -126,7 +127,7 @@ export function Diagnosis({ diagnosis, className }: { diagnosis: DiagnosisView; 
     .filter(Boolean)
     .join(", ");
   return (
-    <Alert tone="warning" className={className} title={`Why it ended${where ? ` (${where})` : ""}`}>
+    <Alert tone="warning" className={className} title={<PreviewTitle features={["run-failure-detail", "run-recovery"]}>{`Why it ended${where ? ` (${where})` : ""}`}</PreviewTitle>}>
       <p className="whitespace-pre-wrap">{diagnosis.message}</p>
       {diagnosis.cause ? (
         <div className="mt-3 border-t border-hairline pt-3">

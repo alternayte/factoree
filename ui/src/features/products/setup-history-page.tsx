@@ -11,6 +11,7 @@ import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { pickWorkspace } from "@/lib/workspace";
 import { setupStatus } from "./repository-setup-section";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Entry = ListRepositorySetupHistoryResponse[number];
 
@@ -68,7 +69,7 @@ export function SetupHistoryPage({
         description="Every setup run of this repository, newest first."
       />
       {!workspace ? <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert> : null}
-      <Section title="Setup history" flush={entries.length > 0}>
+      <Section title={<PreviewTitle features={["setup-speed-and-history", "run-diagnostics"]}>Setup history</PreviewTitle>} flush={entries.length > 0}>
         {history.isPending && workspace ? <SkeletonRows label="Loading the setup history" /> : null}
         <ErrorAlert error={history.error} title="The setup history did not load" />
         {history.data && entries.length === 0 ? <Empty>This repository has no setup run.</Empty> : null}

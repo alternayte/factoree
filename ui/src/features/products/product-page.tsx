@@ -66,6 +66,7 @@ import { RegistryMappingsSection } from "./registry-mappings-section";
 import { AgentsSection } from "./model-picker";
 import { CopyProduct } from "./copy-product";
 import { CostLimitsSection, ProductBudgetBanner } from "./cost-limits";
+import { PreviewTitle } from "@/components/preview-badge";
 
 /** docs/specs/skill-registry.md. The Product secret that holds the registry service key. */
 const SKILL_REGISTRY_KEY = "SKILL_REGISTRY_KEY";
@@ -313,7 +314,7 @@ function ProductEditor({
           />
 
           <Section
-            title="Policy"
+            title={<PreviewTitle features={["autonomy-levels", "egress-honesty-and-issue-status"]}>Policy</PreviewTitle>}
             description="The default autonomy, the risk caps per Linear label, and the domains agents may reach."
           >
             <div className="flex flex-col gap-5">
@@ -393,7 +394,7 @@ function ProductEditor({
           <CostLimitsSection productId={product.id} linearWorkspaceId={linearWorkspaceId} form={form} set={set} disabled={disabled} />
 
           <Section
-            title="Sandbox providers"
+            title={<PreviewTitle features={["sandbox-provider-spillover"]}>Sandbox providers</PreviewTitle>}
             description="The providers this product's runs may use. With none chosen, runs may use every enabled provider. Choose your own hosts only to keep this product's code and secrets off a cloud provider."
           >
             <SandboxProviderChoice
@@ -404,7 +405,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title="App change issues"
+            title={<PreviewTitle features={["setup-app-change-issues"]}>App change issues</PreviewTitle>}
             description="When a setup pull request merges, Factoree creates and delegates a Linear issue for the app changes its report names. When every one has ended, Factoree runs the setup again."
           >
             <Field label="Issues per merged setup">
@@ -423,7 +424,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title="Review apps"
+            title={<PreviewTitle features={["pr-feedback-loop", "pr-review-merge-and-deploy"]}>Review apps</PreviewTitle>}
             description="Factoree acts on the findings of every GitHub App that reviews its pull requests, after triage. Name an app here to mute it. The automatic follow-up limit in Limits counts the runs that review apps and failed CI checks start on one pull request."
           >
             <Field label="Muted review apps" hint="One GitHub App slug per line, as in the app URL on GitHub.">
@@ -442,7 +443,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title="Skill registry"
+            title={<PreviewTitle features={["skill-registry"]}>Skill registry</PreviewTitle>}
             description="Factoree resolves the registry on the worker for each run, checks every digest, and gives the skills to the implementer. A Skael server is the one registry kind."
           >
             <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
@@ -499,7 +500,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title="Retro data"
+            title={<PreviewTitle features={["retro-agent"]}>Retro data</PreviewTitle>}
             description="A kept transcript is the redacted, gzipped output and tool inputs of one agent session. The retro agent reads it. Factoree deletes kept transcripts, signal results and web results after the retention."
           >
             <div className="flex flex-col gap-4">
@@ -677,7 +678,7 @@ function ProductGoalSection({
   const over = bytes > PRODUCT_GOAL_MAX_BYTES;
   return (
     <Section
-      title="Product goal"
+      title={<PreviewTitle features={["retro-agent"]}>Product goal</PreviewTitle>}
       description="What the product must achieve and what to improve first, in markdown. Only the retro agent reads it. Runs do not."
       actions={
         <div role="radiogroup" aria-label="Product goal view" className="segmented">

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DRIVER_CREDENTIALS,
-  COMMON_INFRASTRUCTURE_REQUIREMENTS,
   LOCAL_SANDBOX_REQUIREMENTS,
+  PR_FOLLOW_UP_CREDENTIALS,
   SPRITE_SANDBOX_REQUIREMENTS,
   unmetRequirementsFor,
 } from "../live/required-credentials.js";
@@ -14,23 +14,19 @@ const fillPresent = (env: NodeJS.ProcessEnv, requirements: { name: string; kind:
   }
 };
 
-describe("the live acceptance driver credentials", () => {
-  it("names exactly the four values tests/live/scenario.ts reads", () => {
+describe("the live scenario driver credentials", () => {
+  // docs/specs/live-matrix.md. A scenario drives the install through its API, Linear and GitHub.
+  it("names exactly the five values every scenario reads", () => {
     const names = DRIVER_CREDENTIALS.map((entry) => entry.name).sort();
     expect(names).toEqual(
-      [
-        "LIVE_LINEAR_API_KEY",
-        "LIVE_LINEAR_TEAM_ID",
-        "LIVE_GITHUB_TOKEN",
-        "LIVE_GITHUB_REPOSITORY",
-      ].sort(),
+      ["LIVE_FACTOREE_URL", "LIVE_FACTOREE_API_KEY", "LIVE_LINEAR_API_KEY", "LIVE_LINEAR_TEAM_ID", "LIVE_GITHUB_TOKEN"].sort(),
     );
   });
 
-  it("documents every driver credential in .env.example", async () => {
+  it("documents every driver and pr-follow-up credential in .env.example", async () => {
     const { readFile } = await import("node:fs/promises");
     const example = await readFile(new URL("../../.env.example", import.meta.url), "utf8");
-    for (const entry of DRIVER_CREDENTIALS) {
+    for (const entry of [...DRIVER_CREDENTIALS, ...PR_FOLLOW_UP_CREDENTIALS]) {
       expect(example, `${entry.name} is absent from .env.example`).toContain(entry.name);
     }
   });
@@ -38,8 +34,7 @@ describe("the live acceptance driver credentials", () => {
 
 describe("unmetRequirementsFor", () => {
   it("reports every absent requirement", () => {
-    const requirements = [...DRIVER_CREDENTIALS, ...COMMON_INFRASTRUCTURE_REQUIREMENTS];
-    expect(unmetRequirementsFor({}, requirements)).toHaveLength(requirements.length);
+    expect(unmetRequirementsFor({}, DRIVER_CREDENTIALS)).toHaveLength(DRIVER_CREDENTIALS.length);
   });
 
   it("reports nothing when every present requirement is supplied", () => {
@@ -81,27 +76,17 @@ describe("unmetRequirementsFor", () => {
     expect(names).toEqual(["install.sandbox.apiKey", "install.sandbox.provider"]);
   });
 
-  it("documents every common infrastructure requirement in .env.example", async () => {
-    const { readFile } = await import("node:fs/promises");
-    const example = await readFile(new URL("../../.env.example", import.meta.url), "utf8");
-    for (const entry of COMMON_INFRASTRUCTURE_REQUIREMENTS) {
-      expect(example, `${entry.name} is absent from .env.example`).toContain(entry.name);
-    }
-  });
-
-  it("documents every driver credential in docs/live-acceptance.md", async () => {
+  it("documents every driver and pr-follow-up credential in docs/live-acceptance.md", async () => {
     const { readFile } = await import("node:fs/promises");
     const document = await readFile(new URL("../../docs/live-acceptance.md", import.meta.url), "utf8");
-    for (const entry of DRIVER_CREDENTIALS) {
+    for (const entry of [...DRIVER_CREDENTIALS, ...PR_FOLLOW_UP_CREDENTIALS]) {
       expect(document, `${entry.name} is absent from docs/live-acceptance.md`).toContain(entry.name);
     }
   });
 });
 
 describe("no invented LIVE_ variable remains", () => {
-  it("keeps credentialsFor(full) to exactly the driver credentials plus common infrastructure plus sprite sandbox requirements", () => {
-    expect(credentialsFor("full")).toHaveLength(
-      DRIVER_CREDENTIALS.length + COMMON_INFRASTRUCTURE_REQUIREMENTS.length + SPRITE_SANDBOX_REQUIREMENTS.length,
-    );
+  it("keeps credentialsFor(full) to exactly the driver credentials plus the sprite sandbox requirements", () => {
+    expect(credentialsFor("full")).toHaveLength(DRIVER_CREDENTIALS.length + SPRITE_SANDBOX_REQUIREMENTS.length);
   });
 });

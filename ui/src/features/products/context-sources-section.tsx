@@ -14,6 +14,7 @@ import { Field, Input, Select } from "@/components/form";
 import { Alert, Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Source = ListContextSourcesResponse[number];
 type Kind = Source["kind"];
@@ -96,7 +97,7 @@ export function ContextSourcesSection({
 
   return (
     <Section
-      title="Context sources"
+      title={<PreviewTitle features={["external-context-delivery"]}>Context sources</PreviewTitle>}
       description="Backstage catalogs, MCP servers and llms.txt files that a run reads context from. Linear and the repositories need no entry."
       actions={
         canEdit && adding === null ? (

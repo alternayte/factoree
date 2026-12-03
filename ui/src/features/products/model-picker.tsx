@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { EFFORT_ROLES } from "@/lib/workspace";
 import { CLAUDE_EFFORTS, DEFAULT_EFFORT, DEFAULT_MODEL } from "./model-defaults";
 import { resolvedRole, type ProductForm, type Runner } from "./product-form";
+import { PreviewTitle } from "@/components/preview-badge";
 
 /**
  * docs/specs/model-picker.md. One summary row per role, and a dialog that offers only valid
@@ -127,7 +128,7 @@ export function AgentsSection({
 
   return (
     <Section
-      title="Agents per role"
+      title={<PreviewTitle features={["model-picker", "claude-code-runner"]}>Agents per role</PreviewTitle>}
       description="The coding agent, the model and the reasoning effort of each role. A role without its own choice takes the default."
     >
       {opencode.data?.available === false ? (

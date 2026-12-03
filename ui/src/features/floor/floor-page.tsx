@@ -10,6 +10,7 @@ import {
 } from "@/api/@tanstack/react-query.gen";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { Alert, Badge, Empty, ErrorAlert, KeyValue, Loading, PageHeader, Skeleton, SkeletonRows } from "@/components/layout";
+import { PreviewBadge } from "@/components/preview-badge";
 import { SetupDetail } from "@/features/products/setup-history-page";
 import { Diagnosis } from "@/features/runs/run-events";
 import { formatCost, formatDuration, issueIdentifier, statusTone } from "@/features/runs/run-format";
@@ -366,6 +367,7 @@ function Floor({
           <span className="floor-chip floor-title">
             Floor <span className="text-mute">·</span> <span className={replay ? "text-body" : "text-success"}>{title}</span>
           </span>
+          <PreviewBadge features={["factory-floor", "floor-active", "floor-full-screen", "floor-growth", "floor-replay"]} />
           <button type="button" className="floor-chip" data-tone="warn" onClick={showHuman} title="Pan to the next work item that waits for a human">
             <span className="floor-dot" />
             Needs a human <b>{moment.human.length}</b>

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { listProductAgentSessionsOptions } from "@/api/@tanstack/react-query.gen";
 import { Alert, Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { formatDate } from "@/lib/utils";
+import { PreviewTitle } from "@/components/preview-badge";
 
 /**
  * Issue 6. What an empty field means. With no model, the opencode runner passes no --model
@@ -63,7 +64,7 @@ export function RecentSessionsSection({
   );
   return (
     <Section
-      title="Recent agent sessions"
+      title={<PreviewTitle features={["agent-session-usage-and-hangs"]}>Recent agent sessions</PreviewTitle>}
       description="The model and the effort that each of the last sessions ran with. The model is the one the runner reported."
       flush={Boolean(sessions.data?.length)}
     >

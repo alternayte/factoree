@@ -110,16 +110,15 @@ api:
     npm run ui:build
     node dist/bin/api.js
 
-# Write the OpenAPI document from the route schemas, then the UI client from the document.
+# Write the OpenAPI document from the route schemas, the UI client from the document, and the
+# preview features of the UI and the README from docs/build/live-matrix.md.
 gen:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="{{node_path}}:$PATH"
-    npm run build
-    node dist/bin/openapi.js > api/openapi.json
-    npm --prefix ui run gen:api
+    npm run gen
 
-# Fail when api/openapi.json or the UI client differs from what `just gen` writes.
+# Fail when api/openapi.json, the UI client or the preview features differ from what `just gen` writes.
 gen-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -187,7 +186,8 @@ chart:
     helm template factoree deploy/helm/factoree >/dev/null
     helm template factoree deploy/helm/factoree --set worker.metrics.podMonitor.enabled=true >/dev/null
 
-# Run the live acceptance scenario against local infrastructure.
+# Run the first-run scenario against an install on the local sandbox provider. Its pass fills no
+# row of docs/build/live-matrix.md.
 live-local:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -198,7 +198,8 @@ live-local:
     done < .env
     npm run acceptance:live:local
 
-# Run the live acceptance scenario against local infrastructure, plus a real Fly Sprite.
+# Run the first-run scenario against an install on Fly Sprites. Its pass fills no row of
+# docs/build/live-matrix.md.
 live-sprite:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -209,16 +210,20 @@ live-sprite:
     done < .env
     npm run acceptance:live:sprite
 
-# Run the live acceptance scenario against every real SDD section 66 dependency.
-live:
+# Run live scenarios against the install at LIVE_FACTOREE_URL: all of them in order, or the named
+# ones (first-run, pr-follow-up, bring-current, l4-merge-deploy, change-set, drain-upgrade,
+# setup-fresh). Each prints its rows of docs/build/live-matrix.md. A missing key or fixture exits 78.
+live *SCENARIOS:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="{{node_path}}:$PATH"
-    while IFS="=" read -r key value; do
-        [[ -z "${key}" || -z "${value}" || "${key}" == \#* ]] && continue
-        export "${key}=${value}"
-    done < .env
-    npm run acceptance:live
+    if [ -f .env ]; then
+        while IFS="=" read -r key value; do
+            [[ -z "${key}" || -z "${value}" || "${key}" == \#* ]] && continue
+            export "${key}=${value}"
+        done < .env
+    fi
+    npm run --silent acceptance:live -- {{SCENARIOS}}
 
 # Stop the local PostgreSQL container and delete its named volume.
 nuke:

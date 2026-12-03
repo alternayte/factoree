@@ -18,6 +18,7 @@ import { Link } from "@tanstack/react-router";
 import { Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { formatDate } from "@/lib/utils";
 import { DerivedHostsPanel, type CredentialPrefill, type DerivedHost } from "./derived-hosts";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Repository = ListRepositorySetupsResponse[number];
 type Setup = NonNullable<Repository["setup"]>;
@@ -219,7 +220,7 @@ export function RepositorySetupSection({
 
   return (
     <Section
-      title="Repositories"
+      title={<PreviewTitle features={["repository-setup-and-services", "repository-membership", "setup-speed-and-history"]}>Repositories</PreviewTitle>}
       description="The repositories the GitHub App can read. A setup run writes and proves the Factoree config, then opens a pull request with the parts that passed."
       flush={all.length > 0}
       actions={

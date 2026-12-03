@@ -20,6 +20,7 @@ import {
   type ResultsView,
 } from "./result-format";
 import { ListLink } from "./list-link";
+import { PreviewTitle } from "@/components/preview-badge";
 
 export type ResultsSearch = { ws?: string; product?: string; days?: Period };
 
@@ -53,7 +54,7 @@ export function ResultsPage({ search }: { search: ResultsSearch }) {
   if (!workspace) {
     return (
       <>
-        <PageHeader title="Results" />
+        <PageHeader title={<PreviewTitle features={["results-page"]}>Results</PreviewTitle>} />
         <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert>
       </>
     );
@@ -65,7 +66,7 @@ export function ResultsPage({ search }: { search: ResultsSearch }) {
   return (
     <>
       <PageHeader
-        title="Results"
+        title={<PreviewTitle features={["results-page"]}>Results</PreviewTitle>}
         description="What the factory delivered: throughput, merge rate, time to a pull request, quality, cost and human touches. Each number opens the runs or pull requests behind it."
       />
       <div className="mb-5 flex flex-wrap items-center gap-3">

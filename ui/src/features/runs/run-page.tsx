@@ -43,6 +43,7 @@ import {
   temporalWorkflowUrl,
   waitsWithoutWorkflow,
 } from "./run-format";
+import { PreviewBadge, PreviewTitle } from "@/components/preview-badge";
 
 type Run = GetRunResponse;
 
@@ -171,7 +172,10 @@ function RunDetail({
               Stop run
             </Button>
           ) : admin && run.draftQualifies && !draftSent ? (
-            <Button onClick={() => setConfirmingDraft(true)}>Publish as draft</Button>
+            <span className="flex items-center gap-2">
+              <PreviewBadge features={["draft-of-failed-run"]} />
+              <Button onClick={() => setConfirmingDraft(true)}>Publish as draft</Button>
+            </span>
           ) : null
         }
         crumb={
@@ -318,7 +322,7 @@ function RunDetail({
           </div>
         </Section>
         <Section
-          title="Stages"
+          title={<PreviewTitle features={["run-speed", "early-review-sprite"]}>Stages</PreviewTitle>}
           description="Each stage of the run, in order, with the attempt it served."
           className="lg:col-span-2"
         >
@@ -326,17 +330,17 @@ function RunDetail({
         </Section>
       </div>
       <Section
-        title="Events"
+        title={<PreviewTitle features={["run-diagnostics"]}>Events</PreviewTitle>}
         description="Each fault and each Factoree decision, in order, with the output tail and the egress facts of a fault."
         className="mt-4"
       >
         <RunEvents runId={run.id} workspaceId={workspaceId} />
       </Section>
-      <Section title="Agent sessions" className="mt-4">
+      <Section title={<PreviewTitle features={["agent-session-usage-and-hangs", "agent-reattach"]}>Agent sessions</PreviewTitle>} className="mt-4">
         <Sessions run={run} />
       </Section>
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-        <Section title="Assertions" description="The result of each frozen assertion in each attempt.">
+        <Section title={<PreviewTitle features={["check-faults", "proof-without-a-page"]}>Assertions</PreviewTitle>} description="The result of each frozen assertion in each attempt.">
           <Assertions run={run} />
         </Section>
         <Section title="Review findings">
@@ -344,14 +348,14 @@ function RunDetail({
         </Section>
       </div>
       <Section
-        title="Artifacts"
+        title={<PreviewTitle features={["s3-object-store"]}>Artifacts</PreviewTitle>}
         description="Each stored artifact of the run: its kind, its store, its size and its SHA-256."
         className="mt-4"
       >
         <RunArtifacts runId={run.id} workspaceId={workspaceId} />
       </Section>
       {run.skills.length > 0 || run.skillProposals.length > 0 ? (
-        <Section title="Skills" className="mt-4">
+        <Section title={<PreviewTitle features={["skill-registry"]}>Skills</PreviewTitle>} className="mt-4">
           <Skills run={run} />
         </Section>
       ) : null}

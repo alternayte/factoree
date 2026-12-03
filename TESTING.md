@@ -26,7 +26,7 @@ npx playwright install --with-deps chromium
 
 ### Live
 
-`just live` runs the live acceptance scenario against every dependency of SDD §66. Only `just live` is SDD §66 proof. `just live-sprite` and `just live-local` use local infrastructure. A missing credential exits 78 with `BLOCKED_EXTERNAL`. [docs/live-acceptance.md](docs/live-acceptance.md) has the three paths.
+`just live` runs the seven live scenarios against the install at `LIVE_FACTOREE_URL`, and `just live <scenario>` runs one. Only `just live` is SDD §66 proof, and only on a tagged release or release candidate. `just live-sprite` and `just live-local` run the `first-run` scenario code, and their pass fills no row. A missing key or fixture exits 78 with `BLOCKED_EXTERNAL` before any side effect. [docs/build/live-matrix.md](docs/build/live-matrix.md) lists every live line of every spec with its state. [docs/live-acceptance.md](docs/live-acceptance.md) has the scenarios and the fixtures.
 
 ## The gate
 

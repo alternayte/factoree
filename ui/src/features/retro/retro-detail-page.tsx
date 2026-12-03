@@ -35,6 +35,7 @@ import {
   type RetroDetail,
   type WebResultRef,
 } from "./retro-format";
+import { PreviewTitle } from "@/components/preview-badge";
 
 const RUNNING_POLL_MS = 5_000;
 
@@ -57,7 +58,7 @@ export function RetroDetailPage({ retroId, ws }: { retroId: string; ws?: string 
   if (!workspace) {
     return (
       <>
-        <PageHeader crumb={crumb} title="Retro" />
+        <PageHeader crumb={crumb} title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Retro</PreviewTitle>} />
         <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert>
       </>
     );
@@ -79,7 +80,7 @@ export function RetroDetailPage({ retroId, ws }: { retroId: string; ws?: string 
   if (retro.isError) {
     return (
       <>
-        <PageHeader crumb={crumb} title="Retro" />
+        <PageHeader crumb={crumb} title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Retro</PreviewTitle>} />
         <ErrorAlert error={retro.error} title="The retro did not load" />
       </>
     );

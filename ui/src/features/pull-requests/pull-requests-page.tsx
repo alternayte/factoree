@@ -11,6 +11,7 @@ import { formatCost, formatDuration, issueIdentifier, pullRequestLabel, pullRequ
 import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
 import { pickWorkspace } from "@/lib/workspace";
+import { PreviewTitle } from "@/components/preview-badge";
 
 const METRICS = ["opened", "opened_settled", "merged", "closed_unmerged", "closed"] as const;
 type Metric = (typeof METRICS)[number];
@@ -65,7 +66,7 @@ export function PullRequestsPage({ search }: { search: PullRequestsSearch }) {
   if (!workspace) {
     return (
       <>
-        <PageHeader title="Pull requests" />
+        <PageHeader title={<PreviewTitle features={["results-page"]}>Pull requests</PreviewTitle>} />
         <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert>
       </>
     );
@@ -77,7 +78,7 @@ export function PullRequestsPage({ search }: { search: PullRequestsSearch }) {
   return (
     <>
       <PageHeader
-        title="Pull requests"
+        title={<PreviewTitle features={["results-page"]}>Pull requests</PreviewTitle>}
         crumb={
           <Link to="/results" search={{ ws: linearWorkspaceId }} className="link">
             Results

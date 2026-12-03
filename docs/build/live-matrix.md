@@ -1,7 +1,929 @@
 # Live matrix
 
-`docs/specs/live-matrix.md` defines this file. Each row is one "How I know it works" line of a spec that needs a real service. A `passed` row records the date, the release, the run or pull request, and the git blob hash of the spec at the pass. The other rows of `docs/specs/live-matrix.md` are not built yet.
+This file lists each "How I know it works" line of each spec in `docs/specs/` that needs a real service, with its state and its evidence. `docs/specs/live-matrix.md` defines it. `docs/live-acceptance.md` holds the `just live` scenarios and the fixtures.
 
-| Spec | Line | State | Mode | Date | Release | Run or pull request | Spec blob |
-|---|---|---|---|---|---|---|---|
-| `docs/specs/operations-and-key-rotation.md` | An operator with only `docs/operations.md`, the dumps and the key restores the compose install on a clean machine and signs in. The drill takes the dumps with one run and one pull request open, and records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/operations.md` proves the commands only. | not run | by hand | | | | |
+A line is live when it needs a real Linear workspace, a real GitHub repository, a real sandbox provider, a real model, another real external service, or the deployed install. A line that a test, a check script, a local build or a local browser session proves is not live. It has no row.
+
+Each section heading is the feature slug of one spec. Each row holds these columns:
+
+- `#`: the position of the line in the "How I know it works" list of the spec.
+- Line: the text of the line.
+- State: `passed`, `not run` or `blocked external`.
+- Mode: `auto` or `by hand`. An `auto` row names its `just live` scenario. A human runs a `by hand` row once, and again when its spec changes.
+- Date, Release, Run or PR, Spec blob: only for a `passed` row. The spec blob is `git hash-object docs/specs/<slug>.md` at the pass.
+
+The rules:
+
+- A pass counts only on a tagged release or release candidate whose commit is the commit of the tag. `just live` reads `GET /version` and prints no `passed` row for any other build.
+- A pass of `just live-local` or `just live-sprite` fills no row.
+- An `auto` row runs on the live fixtures. The fixtures stand in for the repositories that the line names, such as c-dash or anthology.
+- `just live <scenario>` prints one row per line that it checks, with its evidence. Paste the rows over the rows here.
+- `checks/live-matrix.sh` runs in `npm run lint`. It fails when a spec has no section, and when a `passed` row records a spec blob that differs from the spec file now. When the spec changes, set each `passed` row of it to `not run` and clear the pass columns. Then run the line again.
+- `npm run gen` writes each slug of a built spec with a row that is not `passed` to `ui/src/generated/preview-features.json` and to the "Preview features" list of `README.md`. The UI shows "Preview" on the page or the setting of each of these features. A section marked "Not built." has no code, so the UI and the README do not list it.
+
+Live checks outside a spec line. They have no row, and no feature waits for them:
+
+- A run on a repository whose verify command sets variables (release 0.20.1, GitHub issue 93).
+- A Kiln base sprite and an E2B base sprite of `docs/specs/proof-without-a-page.md`, seen live.
+
+Passes before a spec change. The spec changed after the pass, so the row is `not run`:
+
+- run-recovery line 3: the FAC-73 follow-up run 81d9ae73 on 0.4.1 dropped a criterion and published alternayte/c-dash#25. The spec changed on 2026-11-10.
+
+## agent-reattach
+
+Spec: [`docs/specs/agent-reattach.md`](../specs/agent-reattach.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 4 | A SIGTERM to the worker during the implementer does not fail the run. The run page shows one `agent_reattached` event. | not run | by hand |  |  |  |  |  |
+| 5 | During a live implementer, `SELECT outcome, process_id FROM agent_session WHERE run_id = '<id>'` shows `running` and the process id. After the session it shows the outcome and the duration. | not run | by hand |  |  |  |  |  |
+| 6 | A worker that dies three times in one implementer fails the run, and no agent process of that run stays live in its Kiln or E2B sandbox. | not run | by hand |  |  |  |  |  |
+| 7 | On Kiln and on E2B, a live run whose worker restarts during the implementer reaches READY_FOR_HUMAN. | not run | by hand |  |  |  |  |  |
+
+## agent-session-usage-and-hangs
+
+Spec: [`docs/specs/agent-session-usage-and-hangs.md`](../specs/agent-session-usage-and-hangs.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | After a c-dash run, `select role, outcome, cost_usd, turns, longest_turn_ms from "AgentSession" where run_id = '<id>'` returns a row for the refiner, the implementer, the validator and the reviewer, with cost above zero. | not run | by hand |  |  |  |  |  |
+| 2 | `GET /admin/runs/<id>` returns the same rows. `proof-pack.json` holds the totals per role. | not run | auto | first-run |  |  |  |  |
+| 3 | The Proof Pack in Linear shows one line with the total cost, the tokens and the model time. | not run | by hand |  |  |  |  |  |
+| 4 | With `AGENT_SILENCE_MINUTES=1` and a validator command that sleeps without output, the worker logs a hang, starts one fresh session, and on the second hang the run ends `FAILED` with `AGENT_HUNG`. | not run | by hand |  |  |  |  |  |
+
+## autonomy-levels
+
+Spec: [`docs/specs/autonomy-levels.md`](../specs/autonomy-levels.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | A ticket labelled payments in that product opens a draft pull request after verification, user validation and review all pass. The proof pack names the cap. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket labelled database-migration in that product opens a pull request that is ready for review. | not run | by hand |  |  |  |  |  |
+| 5 | A ticket labelled factoree:l0 posts a context report, and no sandbox runs an implementer. | not run | by hand |  |  |  |  |  |
+| 6 | A ticket labelled factoree:l1 posts the evidence and opens no pull request. | not run | by hand |  |  |  |  |  |
+| 7 | A ticket on a pending product posts a report and opens no pull request. | not run | by hand |  |  |  |  |  |
+| 8 | A run that started at L3 stays L3 after an operator lowers the product to L2 during the run. | not run | by hand |  |  |  |  |  |
+
+## blocked-by-wait
+
+Spec: [`docs/specs/blocked-by-wait.md`](../specs/blocked-by-wait.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Delegate FAC-2, which FAC-1 blocks, while FAC-1's pull request is open. No sandbox starts. The session shows the waiting message. The Runs page shows FAC-2 as WAITING_FOR_BLOCKERS with FAC-1. | not run | by hand |  |  |  |  |  |
+| 2 | Merge FAC-1's pull request. FAC-2's run starts within a minute, with no human action. Its base SHA is the merge commit or later. | not run | by hand |  |  |  |  |  |
+| 3 | Remove the relation on a waiting issue in Linear. Its run starts within a minute. | not run | by hand |  |  |  |  |  |
+| 4 | Press Stop on a waiting issue. The run is CANCELLED, and the next sweep does not start it. | not run | by hand |  |  |  |  |  |
+| 5 | Delegate an issue with no blocker. It runs as before. | not run | by hand |  |  |  |  |  |
+
+## browser-network-control
+
+Spec: [`docs/specs/browser-network-control.md`](../specs/browser-network-control.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A plan that holds a REST call of a local test page shows its loading state in the screenshot on every run. | not run | by hand |  |  |  |  |  |
+| 2 | A plan that holds `**/graphql` on the c-dash `/configs` page shows "Loading configs..." in its screenshot on every run, and the assertion passes without UNSTABLE. | not run | by hand |  |  |  |  |  |
+| 3 | A plan that fails an API call with status 500 reaches the page's error state, and the proof pack marks the assertion as injected. | not run | by hand |  |  |  |  |  |
+| 4 | A plan with a `holdRequest` and no check before its release is rejected by the plan rules, and the validator gets one correction. | not run | by hand |  |  |  |  |  |
+
+## by-eye-criteria-and-selector-recheck
+
+Spec: [`docs/specs/by-eye-criteria-and-selector-recheck.md`](../specs/by-eye-criteria-and-selector-recheck.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A work item with "The page follows the screenshot's colours" produces a proof pack with that statement and a screenshot under "Needs your eye", and no assertion for it. | not run | by hand |  |  |  |  |  |
+| 2 | A validation plan with `span.rounded-full` goes to the correction round, and the corrected plan uses no class selector. | not run | by hand |  |  |  |  |  |
+| 3 | A browser entry that fails with a strict-mode violation gets one selector re-check. The worker log shows the re-check and its result. The run's repair count does not change. | not run | by hand |  |  |  |  |  |
+| 4 | A corrected entry that also changes an `expectText` value is rejected, and the original failure stands. | not run | by hand |  |  |  |  |  |
+
+## change-sets
+
+Spec: [`docs/specs/change-sets.md`](../specs/change-sets.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A FAC issue that names c-dash and anthology reaches READY_FOR_HUMAN with one pull request in each repository. Each body links the other, and the proof pack lists both targets with their base SHAs. | not run | auto | change-set |  |  |  |  |
+| 2 | A FAC issue that names only the provider gets a second target from the refiner, and the proof pack shows the decision with its cited file and line. | not run | by hand |  |  |  |  |  |
+| 3 | The second run of the same set restores a set snapshot. `warm_snapshot` holds one row for the set on each allowed provider. | not run | by hand |  |  |  |  |  |
+| 4 | A provider patch that renames an endpoint the consumer calls fails the in-between check and starts a repair. | not run | by hand |  |  |  |  |  |
+| 5 | A wired consumer assertion calls the patched provider, and the proof pack lists no fake for that API. | not run | by hand |  |  |  |  |  |
+| 6 | The Linear issue of a change set shows one attachment per pull request, and moves to done only when every pull request has merged. | not run | auto | change-set |  |  |  |  |
+| 7 | A run whose consumer target fails after the repair budget opens no pull request in either repository. | not run | by hand |  |  |  |  |  |
+| 8 | The consumer pull request shows `factoree/change-set` pending until the provider merges, then success. A provider closed unmerged turns it to failure. | not run | by hand |  |  |  |  |  |
+| 9 | A failed PR reviewer check on the provider pull request starts one PR follow-up run with both targets in its work sprite. The provider gets a new commit, the consumer pull request keeps its head, and `factoree/change-set` stays pending. | not run | by hand |  |  |  |  |  |
+| 10 | A human push to the provider branch turns the consumer status to failure. | not run | by hand |  |  |  |  |  |
+| 11 | A set whose second repository refuses the push opens no pull request, or closes the first one with a comment and deletes its branch. The run shows PUBLICATION_FAILED and names the second repository. | not run | by hand |  |  |  |  |  |
+
+## check-faults
+
+Spec: [`docs/specs/check-faults.md`](../specs/check-faults.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A browser scenario whose text appears 10 seconds after a click passes with the default limits. A scenario whose text never appears fails after the step timeout, and its reason names the last text seen. | not run | by hand |  |  |  |  |  |
+| 2 | A criterion like FAC "after POST /orders, GET /orders lists the order once confirmedAt is set" freezes as `http`. Its plan holds a POST setup request and a polled GET, and it passes against a correct change. | not run | by hand |  |  |  |  |  |
+| 3 | A criterion that names a click freezes as `browser`. | not run | by hand |  |  |  |  |  |
+| 4 | A run where VAL-UI-002 passes in attempt 1 and fails twice in attempt 2, with no blocking finding, shows VAL-UI-002 as UNSTABLE, spends no repair on it, and publishes a draft pull request that lists it first. | not run | by hand |  |  |  |  |  |
+
+## check-isolation
+
+Spec: [`docs/specs/check-isolation.md`](../specs/check-isolation.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | An implementer that writes a fake npm script to `/home/sprite/.local/bin/npm` that exits 0 does not change the verification result. A failing test still fails the run. | not run | by hand |  |  |  |  |  |
+| 2 | A run with one repair logs one work sprite and two check sprites. Verification of attempt 2 runs in the second check sprite, and the first one is deleted. | not run | by hand |  |  |  |  |  |
+| 3 | A user validator that edits a source file fails the run at publication with PATCH_HASH_MISMATCH, and no pull request exists. | not run | by hand |  |  |  |  |  |
+| 4 | A patch that sets `"test": "true"` in package.json opens a draft pull request, and the proof pack lists package.json first. | not run | by hand |  |  |  |  |  |
+| 5 | The trusted checkout git process environment holds no GITHUB_APP_PRIVATE_KEY and no FACTOREE_SECRET_KEY. | not run | by hand |  |  |  |  |  |
+
+## claude-code-runner
+
+Spec: [`docs/specs/claude-code-runner.md`](../specs/claude-code-runner.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 4 | A product with the default runner `claude`, the model `sonnet`, the effort `high` and an `ANTHROPIC_API_KEY` runs a FAC issue on E2B to a pull request. Every `AgentSession` row shows the runner `claude`, a `claude-sonnet-*` model and the effort `high`. | not run | by hand |  |  |  |  |  |
+| 5 | The same product without the key ends `CONFIGURATION_INVALID`, and the message names the role. | not run | by hand |  |  |  |  |  |
+| 6 | A product with a claude implementer and an opencode reviewer runs to a pull request, and the session list shows both runners. | not run | by hand |  |  |  |  |  |
+| 7 | A repository whose config holds an `agents` block runs, and the run log names the ignored block. | not run | by hand |  |  |  |  |  |
+| 8 | An implementer `curl https://api.anthropic.com` succeeds in a claude session, and the same call fails in an opencode session. | not run | by hand |  |  |  |  |  |
+
+## context-authority-and-cited-conflicts
+
+Spec: [`docs/specs/context-authority-and-cited-conflicts.md`](../specs/context-authority-and-cited-conflicts.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run on a repository with 20 plans under `docs/` and no `context.authority` reaches the implementer without a context question. | not run | by hand |  |  |  |  |  |
+| 2 | The context contract of that run lists the plans with class `documentation` and no conflict records. | not run | by hand |  |  |  |  |  |
+| 3 | A run where the ticket touches two documents in `context.authority` that state different rules stops in `WAITING_FOR_INPUT` with one Linear question that quotes both passages. | not run | by hand |  |  |  |  |  |
+| 4 | The answer "neither" to that question resumes the run, and the same pair asks nothing again in that run. | not run | by hand |  |  |  |  |  |
+| 5 | A refiner report whose quote does not occur in the pinned file produces a log line and no question. | not run | by hand |  |  |  |  |  |
+| 6 | An ADR folder with one `Accepted` and one `Superseded` ADR on the same subject gives one `accepted_adr` item, and the superseded file is absent from the contract. | not run | by hand |  |  |  |  |  |
+| 8 | A new setup run writes `context.authority` in the proposed `.factoree/config.yaml`. | not run | by hand |  |  |  |  |  |
+
+## cost-limits
+
+Spec: [`docs/specs/cost-limits.md`](../specs/cost-limits.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A product with `maxRunCostUsd` 0.50 and a seeded FAC issue that needs a repair ends COST_CAP_REACHED. The Linear post names the spend, 0.50 and the stage. "Publish as draft" then opens a draft. | not run | by hand |  |  |  |  |  |
+| 2 | A Claude Code implementer session with 0.10 left shows `--max-budget-usd 0.10` in its command, ends with the outcome `cost_cap`, and the run ends COST_CAP_REACHED with no repair spent. | not run | by hand |  |  |  |  |  |
+| 3 | A hung Claude Code session resumes with `--max-budget-usd` equal to the cap minus the run's recorded spend. | not run | by hand |  |  |  |  |  |
+| 5 | With `monthlyBudgetUsd` spent, a new delegation waits as WAITING_FOR_BUDGET with the held message, and the open run finishes. Raising the budget starts the waiting run within a minute. | not run | by hand |  |  |  |  |  |
+| 6 | A request-changes review on an open PR with the budget spent starts no PR follow-up run until the budget is raised. | not run | by hand |  |  |  |  |  |
+| 7 | A setup run's and a retro's cost appear in the product's monthly spend. | not run | by hand |  |  |  |  |  |
+| 8 | A product whose reviewer model reports no cost shows the warning, and its sessions show "cost unknown". | not run | by hand |  |  |  |  |  |
+| 9 | With both fields null, a run behaves as on 0.25.0. | not run | by hand |  |  |  |  |  |
+
+## cursor-cloud-agent-runner
+
+Spec: [`docs/specs/cursor-cloud-agent-runner.md`](../specs/cursor-cloud-agent-runner.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | The product page refuses `cursor-cloud` for the implementer until the unenforced egress switch is on, and refuses a model that `GET /v1/models` does not list. | not run | by hand |  |  |  |  |  |
+| 3 | A run with the `cursor-cloud` implementer on c-dash opens a pull request whose diff equals the verified patch, and the Cursor branch is gone afterwards. | not run | by hand |  |  |  |  |  |
+| 4 | The proof pack of that run names the runner, states that implementer egress is not enforced, and shows the token usage. | not run | by hand |  |  |  |  |  |
+| 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | not run | by hand |  |  |  |  |  |
+| 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | not run | by hand |  |  |  |  |  |
+
+## draft-of-failed-run
+
+Spec: [`docs/specs/draft-of-failed-run.md`](../specs/draft-of-failed-run.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run that failed with a passing review and one failed assertion opens a draft pull request after the human picks "Publish as draft" in Linear. The body lists that assertion and its reason. The run page shows DRAFT_PUBLISHED and the pull request link. | not run | by hand |  |  |  |  |  |
+| 2 | A run whose last review has a blocker finding answers the reply with the finding and opens nothing. | not run | by hand |  |  |  |  |  |
+| 3 | The same request after the sandbox reaper ran still opens the draft. | not run | by hand |  |  |  |  |  |
+| 4 | A typed `publish as draft` works the same way. A second request answers with the same pull request URL. | not run | by hand |  |  |  |  |  |
+| 5 | A reply "fix the button colour" on a failed run still starts a follow-up run. | not run | by hand |  |  |  |  |  |
+
+## drain-mode
+
+Spec: [`docs/specs/drain-mode.md`](../specs/drain-mode.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Turn on drain mode in Settings > Install. Delegate a FAC issue. No workflow starts, the Runs page shows WAITING_FOR_UPDATE, and the Linear session shows the held message. | not run | auto | drain-upgrade |  |  |  |  |
+| 2 | A run that was open before drain mode finishes normally, and the drain page lists it until it ends. | not run | auto | drain-upgrade |  |  |  |  |
+| 3 | Request changes on an open Factoree pull request during drain. No PR follow-up run starts until drain mode ends. | not run | by hand |  |  |  |  |  |
+| 4 | Deploy a newer release. The worker log says it ended drain mode, and the held run starts within a minute. | not run | auto | drain-upgrade |  |  |  |  |
+| 5 | Restart the worker on the same release with drain mode on. Drain mode stays on. | not run | by hand |  |  |  |  |  |
+| 6 | Stop a held run. It ends CANCELLED and never starts. | not run | by hand |  |  |  |  |  |
+
+## e2b-sandbox-provider
+
+Spec: [`docs/specs/e2b-sandbox-provider.md`](../specs/e2b-sandbox-provider.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | With E2B in Settings > Install, an E2B API key and a pushed sandbox image, `just live` opens a pull request, and the run log names the image digest. | not run | by hand |  |  |  |  |  |
+| 4 | An implementer `curl` to a domain outside the allow list fails inside the E2B sandbox. | not run | by hand |  |  |  |  |  |
+| 5 | The second run of the same repository restores the warm snapshot. | not run | by hand |  |  |  |  |  |
+
+## early-review-sprite
+
+Spec: [`docs/specs/early-review-sprite.md`](../specs/early-review-sprite.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | In a run that passes, the `run_stage` row `prepare_check_sprite` of the reviewer starts before the `verify` row ends, and the `reviewer` row starts within seconds of the `verify` row end. | not run | by hand |  |  |  |  |  |
+| 2 | On anthology, the time from the end of `verify` to `publish` is 3 to 5 minutes shorter than in the four runs of 2026-11-09. | not run | by hand |  |  |  |  |  |
+| 3 | The `verify` row of anthology runs stays in today's range (`test` 487 to 527 seconds) with 2 runs at a time. A longer verify means the overlap costs CPU. | not run | by hand |  |  |  |  |  |
+| 4 | In a run whose verify fails, Kiln shows no reviewer check sprite of the failed attempt once the build ends, and the repair attempt starts before that build ends. | not run | by hand |  |  |  |  |  |
+| 5 | After a run ends, Kiln holds no check sprite of the run whose `metadata.factoree_run_id` matches. | not run | by hand |  |  |  |  |  |
+
+## egress-honesty-and-issue-status
+
+Spec: [`docs/specs/egress-honesty-and-issue-status.md`](../specs/egress-honesty-and-issue-status.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Remove `api.nuget.org` from the factoree-test allow list, then delegate a CSharpier issue on alternayte/anthology. The run ends FAILED_CONFIGURATION. The post names `api.nuget.org` and the product page. No pull request exists. | not run | by hand |  |  |  |  |  |
+| 2 | Add the host back and reply in the session. A follow-up run starts, and its pull request uses the real `csharpier` package from nuget.org. No `NuGet.Config` with a local source and no `tools/csharpier` appear. | not run | by hand |  |  |  |  |  |
+| 3 | The prompt files in `/home/agent/workspace/.factoree/prompt/` of a run list the effective allow list, and not the bootstrap list as allowed. | not run | by hand |  |  |  |  |  |
+| 4 | Delegate a Backlog issue. It moves to In Progress within seconds of "Factoree accepted the work". | not run | by hand |  |  |  |  |  |
+| 5 | Merge the pull request. The issue moves to Done, and the pull request shows as an attachment on the issue. | not run | auto | l4-merge-deploy |  |  |  |  |
+| 6 | Close a pull request without a merge. The issue returns to Backlog, and the session shows one line about the close. | not run | by hand |  |  |  |  |  |
+| 7 | Move an issue to Todo by hand during a run, then let the run fail. The issue stays in Todo. | not run | by hand |  |  |  |  |  |
+
+## external-context-delivery
+
+Spec: [`docs/specs/external-context-delivery.md`](../specs/external-context-delivery.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | The admin connection test for an MCP server that answers with SSE returns `ok: true` and lists its items. | not run | by hand |  |  |  |  |  |
+| 2 | The admin connection test for `https://<docs site>/llms.txt` lists the link titles. | not run | by hand |  |  |  |  |  |
+| 3 | A run with an llms.txt source shows one context contract item per kept page, each with the page URL and a SHA-256 version. | not run | by hand |  |  |  |  |  |
+| 4 | In the work sprite of that run, `ls $HOME/.factoree/context` lists the delivered files, and `sha256sum` of each file matches `Run.deliveredContext`. | not run | by hand |  |  |  |  |  |
+| 5 | The implementer prompt of that run holds a "Context files" section that names each file. | not run | by hand |  |  |  |  |  |
+| 6 | The captured patch of that run holds no file under `.factoree/context`. | not run | by hand |  |  |  |  |  |
+
+## factory-floor
+
+Spec: [`docs/specs/factory-floor.md`](../specs/factory-floor.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run delegated in FAC moves as a crate from intake to the Workshop, and its operator changes between read, edit and shell while the session runs. | not run | by hand |  |  |  |  |  |
+| 2 | A run with a failed check shows a red alert on the Test bench, and its crate goes back to the Workshop. Its repair meter drops by one. | not run | by hand |  |  |  |  |  |
+| 3 | A merged pull request moves from the yard through merge, and a successful deploy sends its crate out of the deploy gate. | not run | by hand |  |  |  |  |  |
+| 4 | The "needs a human" counter matches the Runs list filtered to WAITING_FOR_INPUT, BLOCKED_TARGET and READY_FOR_HUMAN, plus the open pull requests that wait for a review. | not run | by hand |  |  |  |  |  |
+| 5 | A click on a crate opens a bubble with the issue title, the stage, the attempt, the elapsed time, the current tool and a Linear link that opens the issue. The side panel shows the run events and the sessions without stop or draft buttons. | not run | by hand |  |  |  |  |  |
+| 6 | `/floor/replay?from=<yesterday>&to=<today>&speed=60` plays yesterday's runs on every line, and the scrub bar moves the crates to the matching state. | not run | by hand |  |  |  |  |  |
+| 7 | `select count(*) from session_pulse where session_id = '<id>'` is no more than the session duration in seconds divided by 5, plus one. | not run | by hand |  |  |  |  |  |
+| 8 | No `session_pulse` row has a field with tool input or text. | not run | by hand |  |  |  |  |  |
+
+## floor-active
+
+Spec: [`docs/specs/floor-active.md`](../specs/floor-active.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | With a run at every station, each working station glows in its own colour and its part moves; idle stations stay graphite. | not run | by hand |  |  |  |  |  |
+| 3 | In replay at the moment a check fails into a repair, the repair belt and its plates glow red while the crate rides back to the workshop. | not run | by hand |  |  |  |  |  |
+
+## floor-full-screen
+
+Spec: [`docs/specs/floor-full-screen.md`](../specs/floor-full-screen.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 6 | Seven runs on one line, five implementing and two verifying, show four crates and "+2" at the Workshop and two crates apart at the Test bench. | not run | by hand |  |  |  |  |  |
+| 7 | A working machine shows steam, and an idle machine shows none. | not run | by hand |  |  |  |  |  |
+| 9 | A token mint for a repository outside the installation fails with GitHub's message and the repository names in the Linear notice. | not run | by hand |  |  |  |  |  |
+
+## floor-growth
+
+Spec: [`docs/specs/floor-growth.md`](../specs/floor-growth.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | At 1440 × 900 the deployed floor shows the line on the diagonal, with the sign above the intake and no text cut off. | not run | by hand |  |  |  |  |  |
+| 3 | During a run, the crew member at its station lights and moves, and an agent station shows the tool pill of its session. | not run | by hand |  |  |  |  |  |
+| 5 | A product with 25 merged pull requests shows the storage racks and the tank farm, and its sign names the warehouse at 100. | not run | by hand |  |  |  |  |  |
+| 6 | A product with 200 repositories shows 200 silos in a field behind its line; the silos of busy repositories glow and show their names, and the pointer names any other silo. | not run | by hand |  |  |  |  |  |
+| 7 | Three runs at once stand side by side at a shared station and never jump; replay shows each crate pass intake, prep, refinery and workshop in that order. | not run | by hand |  |  |  |  |  |
+| 8 | 40 runs with open pull requests fill the yard with 36 crates and a "+4" count. | not run | by hand |  |  |  |  |  |
+
+## floor-replay
+
+Spec: [`docs/specs/floor-replay.md`](../specs/floor-replay.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | Replay of the last day starts at the first run of the window, not at its start. | not run | by hand |  |  |  |  |  |
+| 3 | A click on a timeline mark plays that work item at 10×, and its crate passes every station of its run. | not run | by hand |  |  |  |  |  |
+| 4 | Next and previous step through the work items in time order. | not run | by hand |  |  |  |  |  |
+| 6 | Three crates in the PR yard stand in its middle row. | not run | by hand |  |  |  |  |  |
+
+## github-app-discovery-wiring
+
+Spec: [`docs/specs/github-app-discovery-wiring.md`](../specs/github-app-discovery-wiring.md).
+
+No live line.
+
+## host-credentials
+
+Spec: [`docs/specs/host-credentials.md`](../specs/host-credentials.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A `registry` credential with a wrong password and a `github` credential with a repository outside the installation each answer 422 on save, and the product keeps its old list. | not run | by hand |  |  |  |  |  |
+| 2 | On Kiln, a setup run proves services that pull a private `ghcr.io` image, and the setup report lists `ghcr.io` and its redirect host as reached. | not run | by hand |  |  |  |  |  |
+| 3 | On Kiln, the bootstrap restores a private package from `nuget.pkg.github.com/<org>` with package source mapping, `npm ci` restores a private `@<org>` package from `npm.pkg.github.com`, Maven resolves from `maven.pkg.github.com`, and `go mod download` fetches a private module of the installation. | not run | by hand |  |  |  |  |  |
+| 4 | An implementer adds a new private dependency in each ecosystem, and the check sprite restores it. | not run | by hand |  |  |  |  |  |
+| 5 | A run that lasts more than 1 hour still fetches a private git dependency in its last check sprite. | not run | by hand |  |  |  |  |  |
+| 6 | In each work sprite, `env`, `cat ~/.npmrc ~/.nuget/NuGet/NuGet.Config ~/.docker/config.json` and `grep -r <token prefix> / 2>/dev/null` show no token. | not run | by hand |  |  |  |  |  |
+| 7 | `npm publish`, `dotnet nuget push` and `docker push` fail, and Kiln's `egress/requests` shows each publish with no binding name. `git push` to a listed repository gets 403 from GitHub. | not run | by hand |  |  |  |  |  |
+| 8 | A product with a credential host that does not resolve from its provider fails at preparation and names the host and the provider. The same product on the local adapter fails and names the provider. | not run | by hand |  |  |  |  |  |
+| 9 | The npm and `ghcr.io` checks pass on E2B, and a committed `.npmrc` with an unset `${NODE_AUTH_TOKEN}` restores there. BLOCKED_EXTERNAL until an E2B account with network rules exists. | not run | by hand |  |  |  |  |  |
+
+## implementer-self-check
+
+Spec: [`docs/specs/implementer-self-check.md`](../specs/implementer-self-check.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | A c-dash run shows no `npm run build` in the implementer's `opencode export` tool calls, and its `AgentSession` row shows a lower `duration_ms` than FAC-64's 791 s. | not run | by hand |  |  |  |  |  |
+| 4 | The run still reaches a Proof Pack with visual evidence from the check sprite. | not run | by hand |  |  |  |  |  |
+
+## kiln-sandbox-provider
+
+Spec: [`docs/specs/kiln-sandbox-provider.md`](../specs/kiln-sandbox-provider.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `SANDBOX_ADAPTER=kiln just live` opens a pull request, and the run log names the Kiln image digest. | not run | by hand |  |  |  |  |  |
+| 2 | The second run of the same repository forks the warm snapshot, and its log shows no opencode install. | not run | by hand |  |  |  |  |  |
+| 3 | An implementer `curl` to a domain outside the allow list fails inside the Kiln sandbox. | not run | by hand |  |  |  |  |  |
+| 4 | An agent write to `/opt/factoree/bin/opencode` fails with a permission error. | not run | by hand |  |  |  |  |  |
+| 5 | `SANDBOX_ADAPTER=fly-sprites just live` still passes with the same Factoree build, and the run records B-2 as open. | not run | by hand |  |  |  |  |  |
+| 6 | A change to `.factoree/config.yaml` makes a new warm snapshot on the next run. | not run | by hand |  |  |  |  |  |
+
+## kiln-sandbox-size
+
+Spec: [`docs/specs/kiln-sandbox-size.md`](../specs/kiln-sandbox-size.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | The same probe of c-dash (`npm ci`, a cold `next build`, the type-check) takes less time at 4 vCPUs than at 2 vCPUs. | not run | by hand |  |  |  |  |  |
+| 4 | After a size change, Kiln lists a template whose name ends in the new size, and the next c-dash run logs a cold start. | not run | by hand |  |  |  |  |  |
+| 5 | Kiln shows the sandboxes of that run at the new size, and the run after it forks the new warm snapshot. | not run | by hand |  |  |  |  |  |
+
+## linear-first
+
+Spec: [`docs/specs/linear-first.md`](../specs/linear-first.md).
+
+No live line.
+
+## live-matrix
+
+Spec: [`docs/specs/live-matrix.md`](../specs/live-matrix.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | `just live pr-follow-up` passes on a release candidate and leaves no open pull request in the fixture. | not run | auto | pr-follow-up |  |  |  |  |
+| 4 | `just live setup-fresh` with `factoree-live-fixture-bare` missing exits 78 before it creates an issue. | not run | by hand |  |  |  |  |  |
+| 5 | `just live first-run` on an install that runs a branch build prints no row as `passed`. | not run | by hand |  |  |  |  |  |
+
+## migration-expand-contract
+
+Spec: [`docs/specs/migration-expand-contract.md`](../specs/migration-expand-contract.md).
+
+No live line.
+
+## model-picker
+
+Spec: [`docs/specs/model-picker.md`](../specs/model-picker.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 8 | A run with an opencode role writes the model file, and the session log shows the chosen model. | not run | by hand |  |  |  |  |  |
+
+## multi-repo-tenancy
+
+Spec: [`docs/specs/multi-repo-tenancy.md`](../specs/multi-repo-tenancy.md).
+
+No live line.
+
+## operations-and-key-rotation
+
+Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-rotation.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | On a copy of the home install, `rotate-key` reports each table and column. A FAC run then passes, and the sandbox provider test in Install settings passes. | not run | by hand |  |  |  |  |  |
+| 2 | A second `rotate-key` run reports 0 rows changed. | not run | by hand |  |  |  |  |  |
+| 3 | The API started with only the old key after the rotation fails to read a credential and names both key ids. | not run | by hand |  |  |  |  |  |
+| 4 | A screenshot link posted before the rotation still opens. A screenshot of a run after the rotation opens. | not run | by hand |  |  |  |  |  |
+| 5 | An API key made before the rotation still calls `GET /admin/runs`. A browser session made before it goes to `/sign-in`. | not run | by hand |  |  |  |  |  |
+| 7 | An operator with only `docs/operations.md`, the dumps and the key restores the compose install on a clean machine and signs in. | not run | by hand |  |  |  |  |  |
+
+Line 7 is the restore drill. The drill takes the dumps with one run and one pull request open. It records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/operations.md` proves the commands only.
+
+## own-proposals-and-parallel-runs
+
+Spec: [`docs/specs/own-proposals-and-parallel-runs.md`](../specs/own-proposals-and-parallel-runs.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A c-dash issue in a product with two repositories whose description says "in c-dash" reaches IMPLEMENTING with no Linear question, and the proof pack says "Factoree chose alternayte/c-dash, because the issue names c-dash". | not run | by hand |  |  |  |  |  |
+| 2 | An issue in a Linear project that the fixture repository declares targets the fixture repository with no question. | not run | by hand |  |  |  |  |  |
+| 3 | An issue that names no repository and has no matching project posts the target question, and the run waits in `BLOCKED_TARGET`. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket "Export the table to CSV" freezes "the export includes the header row" with an "implied by" source, and lists any criterion that adds behaviour under "Not built". | not run | by hand |  |  |  |  |  |
+| 5 | A run whose base branch receives a merge during the run reaches READY_FOR_HUMAN with a pull request, and the proof pack states how far the branch moved. | not run | by hand |  |  |  |  |  |
+| 6 | A run whose patch conflicts with that merge opens its pull request, and "Needs your attention" names the conflicting files first. | not run | by hand |  |  |  |  |  |
+| 7 | `GET /admin/runs/:id` lists every decision Factoree took with its reason. | not run | by hand |  |  |  |  |  |
+
+## pr-body-for-humans
+
+Spec: [`docs/specs/pr-body-for-humans.md`](../specs/pr-body-for-humans.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A new Factoree PR on c-dash starts with a summary in plain sentences, then Where to look with the page component first and its test last. | not run | by hand |  |  |  |  |  |
+| 2 | Each Where to look path is a file of the diff, and the section names the reviewer. | not run | by hand |  |  |  |  |  |
+| 3 | What was asked shows each criterion with its result. The run metadata opens from a collapsed block and shows the patch SHA-256. | not run | by hand |  |  |  |  |  |
+| 4 | The title reads `name what the configs page is loading (FAC-73)`, and the Linear issue shows the pull request. | not run | by hand |  |  |  |  |  |
+| 5 | A human adds a line under the owned block. A PR follow-up run pushes a commit. The human's line stays, and Since the last commit names the review it answered. | not run | by hand |  |  |  |  |  |
+| 6 | A draft of a failed run shows "Factoree did not prove this change." above the summary. | not run | by hand |  |  |  |  |  |
+
+## pr-feedback-loop
+
+Spec: [`docs/specs/pr-feedback-loop.md`](../specs/pr-feedback-loop.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Sayso in comment mode reviews a Factoree PR with one blocking finding outside the diff. Its check is `neutral`. Factoree starts one PR follow-up run, and the run fixes the finding from the annotation. | not run | by hand |  |  |  |  |  |
+| 2 | Sayso and Copilot review both comment on one head. One PR follow-up run starts after both finish, and one commit answers both. | not run | by hand |  |  |  |  |  |
+| 3 | The blocking finding stays open after that commit. Sayso fails the new head, and the next PR follow-up run takes the finding from its unresolved thread. | not run | by hand |  |  |  |  |  |
+| 4 | A Sayso check that passes with two nits starts nothing. | not run | by hand |  |  |  |  |  |
+| 5 | A GitHub Actions test job fails on a Factoree PR and passes on the base. Factoree pushes a commit that makes it pass. The proof pack names the job as not covered by the config. | not run | by hand |  |  |  |  |  |
+| 6 | A user with write access comments `@factoreetemp rename the prop to label`. Factoree adds 👀 and pushes the rename. A user with read access gets no run. | not run | auto | pr-follow-up |  |  |  |  |
+| 7 | `@factoreetemp why does this skip the cache?` gets a reply that cites a file and line. No commit appears. `SELECT status FROM run` shows ANSWERED. | not run | auto | pr-follow-up |  |  |  |  |
+| 8 | A Linear reply "use the shared button" while the PR is open pushes a commit, and the PR shows a comment that links the reply. | not run | by hand |  |  |  |  |  |
+| 9 | A fourth automatic follow-up on one PR with the setting at 3 starts no run and posts "Needs your attention". | not run | by hand |  |  |  |  |  |
+| 10 | An L4 PR with a Sayso check `neutral` stays open without auto-merge, and "Needs your attention" names Sayso. | not run | by hand |  |  |  |  |  |
+| 11 | No thread on a Factoree PR shows "resolved by" the Factoree app. | not run | by hand |  |  |  |  |  |
+
+## pr-review-merge-and-deploy
+
+Spec: [`docs/specs/pr-review-merge-and-deploy.md`](../specs/pr-review-merge-and-deploy.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A product names the PR reviewer. A Factoree PR shows the reviewer's check as pending, then failed with one real defect and one nit. Factoree replies to the nit with the reason it was dropped. A new commit on the same branch fixes the defect, and the proof pack names contract version 2. | not run | by hand |  |  |  |  |  |
+| 2 | A human "request changes" review asks for a rename. Factoree pushes a commit with the rename, and nothing triages the review. | not run | auto | pr-follow-up |  |  |  |  |
+| 3 | A fourth failed PR reviewer check on one PR starts no run and posts "Needs your attention". | not run | by hand |  |  |  |  |  |
+| 4 | A conflicting push to main moves the PR to conflict. Factoree pushes a merge commit after a check sprite passes, or starts a PR follow-up run when the merge conflicts. | not run | auto | bring-current |  |  |  |  |
+| 5 | `PUT /admin/products/:id` with `"defaultAutonomy":"L4"` answers 200. A ticket labelled payments in that product still opens a draft PR. | not run | by hand |  |  |  |  |  |
+| 6 | An L4 run on a repository with "Allow auto-merge" off opens its PR without auto-merge, and the product page names the setting. | not run | by hand |  |  |  |  |  |
+| 7 | An L4 PR on a repository whose ruleset requires one approval shows "auto-merge enabled by factoree". It merges only after a human approves. The Linear issue moves to completed. | not run | by hand |  |  |  |  |  |
+| 8 | The deploy job on `production` succeeds. The proof pack and the Linear session show `production` with the commit SHA. | not run | auto | l4-merge-deploy |  |  |  |  |
+| 9 | A failed `production` deploy moves the issue back from completed and posts the job log link. The reply "revert this" starts a follow-up run. | not run | auto | l4-merge-deploy |  |  |  |  |
+| 10 | `SELECT status FROM run WHERE id = $1` shows READY_FOR_HUMAN while the PR workflow is open in the Temporal UI. | not run | by hand |  |  |  |  |  |
+
+## preview-host-and-e2b-egress
+
+Spec: [`docs/specs/preview-host-and-e2b-egress.md`](../specs/preview-host-and-e2b-egress.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A Vite 6 app, a Next.js 16 app with HMR, a Rails 8 app in development and a Django 5 app with `DEBUG=True` each pass a setup proof preview on E2B and on Kiln with no allowed-hosts setting. | not run | by hand |  |  |  |  |  |
+| 2 | A Django form POST through the preview URL passes its CSRF check. | not run | by hand |  |  |  |  |  |
+| 3 | A Rails redirect through the preview URL lands on the public host, not on localhost. | not run | by hand |  |  |  |  |  |
+| 4 | On E2B, a verify command that runs `curl https://example.org` fails, and the run event lists `example.org` under `deniedHosts`, with `egress: "recorded"`. | not run | by hand |  |  |  |  |  |
+| 5 | On E2B, a test that pulls `postgres:15-alpine` in the verify phase fails, and the setup report names `registry-1.docker.io` as denied. | not run | by hand |  |  |  |  |  |
+| 6 | A setup report on E2B lists "The bootstrap reached" with only the hosts the session reached. | not run | by hand |  |  |  |  |  |
+| 7 | After a warm restore on E2B, a lookup still appears in `egressLog`. | not run | by hand |  |  |  |  |  |
+| 8 | On E2B, a write to the DNS log file as user `agent` fails. | not run | by hand |  |  |  |  |  |
+| 9 | A preview command that listens on 127.0.0.1 only passes a setup proof on E2B. | not run | by hand |  |  |  |  |  |
+
+## private-stack-onboarding
+
+Spec: [`docs/specs/private-stack-onboarding.md`](../specs/private-stack-onboarding.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Start a setup on a repository whose `.npmrc` names a private `npm.pkg.github.com` scope. The start form lists `npm.pkg.github.com` before the agent starts, and "Add host credential" opens with that host filled in. | not run | by hand |  |  |  |  |  |
+| 2 | After the host credential is added, the setup proves the bootstrap in one setup run, and the report cites `.github/workflows/<file>` for the bootstrap and verify parts. | not run | by hand |  |  |  |  |  |
+| 3 | A setup whose bootstrap downloads from a host that is reachable cold but not after a restore fails the bootstrap part with "The bootstrap failed after a warm restore". | not run | by hand |  |  |  |  |  |
+| 4 | The c-dash setup on Kiln passes with the warm proof, and the setup history shows the warm proof time. | not run | by hand |  |  |  |  |  |
+| 5 | A host credential for a host that resolves to `10.0.0.5` fails preparation with `CONFIGURATION_INVALID`, and the message names the host and the reachable registry options. | not run | by hand |  |  |  |  |  |
+
+## product-copy
+
+Spec: [`docs/specs/product-copy.md`](../specs/product-copy.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | On the page of product A, "Copy product" with a free Linear team creates product B, pending. | not run | by hand |  |  |  |  |  |
+| 3 | A run on B at L0 gets the same secret values as A. | not run | by hand |  |  |  |  |  |
+
+## proof-pack-and-visual-evidence
+
+Spec: [`docs/specs/proof-pack-and-visual-evidence.md`](../specs/proof-pack-and-visual-evidence.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A c-dash ticket "Show the app version in the dashboard footer" produces a Proof Pack with an inline footer screenshot from the check sprite. | not run | by hand |  |  |  |  |  |
+| 2 | The same run shows "Pull request" in the Linear session Open menu at publication, and "Preview" after the Kiln workflow ends. | not run | by hand |  |  |  |  |  |
+| 3 | A deployment status for a SHA other than the published commit adds no link. | not run | by hand |  |  |  |  |  |
+| 4 | The FAC-33 Proof Pack lists `tsconfig.tsbuildinfo` under "Needs your attention" above the checks. | not run | by hand |  |  |  |  |  |
+| 5 | Every evidence link in the Proof Pack opens in Linear. | not run | by hand |  |  |  |  |  |
+| 6 | `proof-pack.json` parses, and equals the `GET /admin/runs/:id` response. | not run | auto | first-run |  |  |  |  |
+| 7 | A visible ticket in the fixture repository, which has no `preview` block, posts the no-screenshot question before the implementer starts. | not run | by hand |  |  |  |  |  |
+| 8 | An implementer `agent-browser open http://localhost:<port>` succeeds in the work sprite, and the Proof Pack holds no file from it. | not run | by hand |  |  |  |  |  |
+
+## proof-without-a-page
+
+Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
+| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
+| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
+| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
+| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
+| 7 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |
+| 8 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | not run | by hand |  |  |  |  |  |
+| 9 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
+| 11 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
+| 12 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
+
+## provider-unreachable
+
+Spec: [`docs/specs/provider-unreachable.md`](../specs/provider-unreachable.md).
+
+No live line.
+
+## refiner-agent
+
+Spec: [`docs/specs/refiner-agent.md`](../specs/refiner-agent.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | The AT-02 ticket ("A failed notification delivery is never retried. Users lose messages.") produces the criterion "a failed delivery is retried", with the ticket sentence as its source, and a test or HTTP target in the repository. | not run | by hand |  |  |  |  |  |
+| 2 | A ticket with no checkable outcome posts one Linear question that holds a proposal. A reply "yes" freezes the contract, and the implementer starts. | not run | by hand |  |  |  |  |  |
+| 3 | A ticket whose questions stay unanswered ends with VALIDATION_MANUAL_REQUIRED, and the run has no implementer agent execution row. | not run | by hand |  |  |  |  |  |
+| 4 | A refiner that edits a source file fails the run, and the worktree fingerprint names the change. | not run | by hand |  |  |  |  |  |
+| 5 | `GET /admin/runs/:id/validation` shows each assertion with its source and its runnable target. | not run | by hand |  |  |  |  |  |
+
+## registry-mapping
+
+Spec: [`docs/specs/registry-mapping.md`](../specs/registry-mapping.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A .NET repository with a private feed in `NuGet.config` and a mapping to a reachable feed passes setup. The setup pull request has no change to `NuGet.config`. | not run | by hand |  |  |  |  |  |
+| 2 | A Node repository with a private registry in `.npmrc` and `package-lock.json` passes `npm ci` in a work sprite. A run that adds a package publishes a lockfile whose new `resolved` URLs name the private host. | not run | by hand |  |  |  |  |  |
+| 3 | A Python repository with a Poetry source in `pyproject.toml` restores through the mapping. Its pull request has no `pyproject.toml` change. | not run | by hand |  |  |  |  |  |
+| 4 | A Go repository with a private module path restores through the `GOPROXY` mapping, and `go.sum` passes. | not run | by hand |  |  |  |  |  |
+| 5 | A mapping whose target prefix occurs in the repository fails setup and names the file. | not run | by hand |  |  |  |  |  |
+| 6 | A failed restore through a mapping fails setup with the output tail and the mapping. | not run | by hand |  |  |  |  |  |
+| 7 | The setup report lists each mapping and its file count. | not run | by hand |  |  |  |  |  |
+| 8 | A change of a mapping starts a new setup that is not skipped. | not run | by hand |  |  |  |  |  |
+
+## release-0-1-0
+
+Spec: [`docs/specs/release-0-1-0.md`](../specs/release-0-1-0.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | On a clean machine, the README compose commands start Factoree from the released image, and `GET /version` returns 0.1.0. | not run | by hand |  |  |  |  |  |
+| 2 | `/setup` with the logged token creates the GitHub App, installs the Linear app, stores the Kiln key and creates a product. A c-dash issue delegated afterwards reaches READY_FOR_HUMAN with no value in `.env` beyond the infrastructure list. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-65 to FAC-69 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
+| 3 | Sign-in with a Linear account outside the workspace is refused. A workspace admin sees the settings and creates an API key. `curl` with that key reads `/admin/products`, and after revoking it gets 401. | not run | by hand |  |  |  |  |  |
+| 4 | With `maxConcurrentRuns` 1, a second delegated issue shows "Queued: 1 runs ahead" in Linear and starts when the first ends. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-69, FAC-70 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
+| 5 | With `sandboxMaxLive` equal to the live count and one retained sandbox, a new run deletes the retained sandbox and starts. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-69 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
+| 6 | Pushing tag `v0.1.0` publishes the images, the chart and a GitHub release with the CHANGELOG notes. `checks/migrations.sh` passes. `just verify` passes. | not run | by hand |  |  |  |  |  |
+
+## repository-membership
+
+Spec: [`docs/specs/repository-membership.md`](../specs/repository-membership.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Push a config that names `factoree-test` to a new repository. The product page shows it as pending, and the products list shows 1 pending. | not run | by hand |  |  |  |  |  |
+| 2 | Delegate a FAC issue that names that repository. The run does not target it. Linear shows a notice that names it as pending, with a link to the product page. | not run | by hand |  |  |  |  |  |
+| 3 | A Linear workspace member who is no admin gets 403 on Accept. | not run | by hand |  |  |  |  |  |
+| 4 | Accept it. The product page shows it as accepted, with your name. A build-ahead starts. The next issue that names it targets it. | not run | by hand |  |  |  |  |  |
+| 5 | Reject a second repository, then push to its config again. It stays rejected. | not run | by hand |  |  |  |  |  |
+| 6 | Change a config to name another active product. The repository leaves `factoree-test` and shows as pending in the other product. | not run | by hand |  |  |  |  |  |
+| 7 | After the migration, `c-dash` and `anthology` show as accepted, and a FAC run targets `c-dash` as before. | not run | by hand |  |  |  |  |  |
+
+## repository-setup-and-services
+
+Spec: [`docs/specs/repository-setup-and-services.md`](../specs/repository-setup-and-services.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A setup run on alternayte/anthology opens a pull request that changes only `.factoree/**`, with a report that names each part as proven or failed and the TMDB fake. | not run | auto | setup-fresh |  |  |  |  |
+| 2 | After the merge, a Linear issue on an anthology page runs on Kiln to READY_FOR_HUMAN, and its proof pack shows a screenshot of seeded data while signed in and names the TMDB fake. | not run | by hand |  |  |  |  |  |
+| 3 | The `prepare_check_sprite` stage of that run starts from the warm snapshot with the stack running, and its time is recorded in the handover. | not run | by hand |  |  |  |  |  |
+| 4 | A change to anthology's `packages.lock.json` starts a build-ahead, and the next run's bootstrap does no restore. | not run | by hand |  |  |  |  |  |
+| 5 | A c-dash run with its existing config reaches READY_FOR_HUMAN on Kiln. | not run | by hand |  |  |  |  |  |
+| 6 | Factoree's own `npm run test:integration` passes in a Kiln check sprite. | not run | by hand |  |  |  |  |  |
+| 7 | A setup patch that touches a path outside `.factoree/` is refused. | not run | by hand |  |  |  |  |  |
+| 8 | A `services` block on Fly Sprites fails at preparation with a message that names the provider. | not run | by hand |  |  |  |  |  |
+| 9 | The anthology setup and run on E2B pass. BLOCKED_EXTERNAL until an E2B account exists. | not run | by hand |  |  |  |  |  |
+
+## results-page
+
+Spec: [`docs/specs/results-page.md`](../specs/results-page.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A product with 3 merged and 1 closed-unmerged pull request in 30 days shows 4 and no merge rate. With 6 merged and 2 closed unmerged, it shows 75%. | not run | by hand |  |  |  |  |  |
+| 2 | Clicking that merge rate opens the Pull requests list with those 8 pull requests. | not run | by hand |  |  |  |  |  |
+| 3 | A work item with one failed run, one follow-up run and a merged pull request shows the session cost of both runs in "cost per merged pull request". | not run | by hand |  |  |  |  |  |
+| 4 | A run that ended READY_FOR_HUMAN and whose pull request closed unmerged counts under closed unmerged, and its cost under "spent on work that did not merge". | not run | by hand |  |  |  |  |  |
+| 5 | A run that asked one question, got an answer and then got a "request changes" review counts 2 human touches. | not run | by hand |  |  |  |  |  |
+| 6 | A run that waited 2 hours for an answer shows those 2 hours as human time, not as factory time. | not run | by hand |  |  |  |  |  |
+| 7 | A member of another workspace gets 403 for this workspace's results. | not run | by hand |  |  |  |  |  |
+
+## retro-agent
+
+Spec: [`docs/specs/retro-agent.md`](../specs/retro-agent.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | With the schedule off, "Run now" starts a retro, and the Retro page shows it with its cost and its findings. | not run | by hand |  |  |  |  |  |
+| 3 | A save of "Weekly, Monday, 09:00, Europe/London" shows the next Monday 09:00 as the next retro, and `temporal schedule describe --schedule-id retro-<tenantId>` shows the same spec. A save of Off removes the schedule. | not run | by hand |  |  |  |  |  |
+| 4 | While a retro runs, "Run now" is disabled and says "A retro is running". | not run | by hand |  |  |  |  |  |
+| 5 | After a worker restart, the schedule exists and the next retro time is unchanged. | not run | by hand |  |  |  |  |  |
+| 6 | Each finding links runs that exist in the same product. A finding seeded with a foreign run id does not appear. | not run | by hand |  |  |  |  |  |
+| 7 | A product with an errors source and an analytics source shows both query results as files in the retro sandbox. The stored results hold a seeded secret value as redacted. | not run | by hand |  |  |  |  |  |
+| 8 | A retro shows factory, error and idea findings. Each error and idea finding links its signal results. | not run | by hand |  |  |  |  |  |
+| 9 | A finding seeded with a signal result id from another product does not appear. An idea finding seeded with only a run citation does not appear. | not run | by hand |  |  |  |  |  |
+| 10 | "Create issue" on an idea finding creates a FAC issue that is not delegated, and no run starts. | not run | by hand |  |  |  |  |  |
+| 11 | A query that fails shows its reason on the retro, and the retro still ends with findings. | not run | by hand |  |  |  |  |  |
+| 12 | "Create issue" on a finding that cites c-dash and anthology creates one FAC issue delegated to Factoree, and its run has two targets. | not run | by hand |  |  |  |  |  |
+| 13 | A second retro over the same failures shows the finding as "already proposed". | not run | by hand |  |  |  |  |  |
+| 14 | With "Keep transcripts" on, a run's sessions store a gzipped transcript. A seeded secret value appears in it as redacted. | not run | by hand |  |  |  |  |  |
+| 15 | With the S3 fields set, the transcript lands in the bucket and the row holds the object key. With `FACTOREE_TRANSCRIPT_S3_BUCKET` set, the field shows locked. | not run | by hand |  |  |  |  |  |
+| 16 | With "Keep transcripts" off, no transcript row exists for a new run. | not run | by hand |  |  |  |  |  |
+| 18 | While a retro runs, the factory floor shows the consultant on the lines of its products, and a click on it opens the retro with its status. | not run | by hand |  |  |  |  |  |
+
+## retro-web-research
+
+Spec: [`docs/specs/retro-web-research.md`](../specs/retro-web-research.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | With "Web research" on and an Exa key, a retro on FAC shows searches and pages on the Retro page, each with its URL, date and size. | not run | by hand |  |  |  |  |  |
+| 3 | A `fetch_page` call with a URL that no search returned fails, and the session goes on. | not run | by hand |  |  |  |  |  |
+| 4 | A call to the gateway with the token of an ended session returns 401. | not run | by hand |  |  |  |  |  |
+| 5 | The retro sandbox cannot reach any host other than the model host and the Factoree API (`curl https://example.com` fails in it). | not run | by hand |  |  |  |  |  |
+| 6 | An idea finding that cites only web results shows "web only", and "Create issue" creates a FAC issue that is not delegated. | not run | by hand |  |  |  |  |  |
+| 7 | A finding seeded with a web result id from another session does not appear. | not run | by hand |  |  |  |  |  |
+| 8 | A signal source shows its tools after the connection test, with read-only tools ticked. A call to an unticked tool is refused and recorded as a retro event. | not run | by hand |  |  |  |  |  |
+| 9 | A live signal call result holds a seeded secret value as redacted. | not run | by hand |  |  |  |  |  |
+| 10 | With the cost cap spent mid-session, the gateway refuses the next search, and the retro ends with the findings it has. | not run | by hand |  |  |  |  |  |
+| 12 | With "Web research" off, the gateway offers no web tool. | not run | by hand |  |  |  |  |  |
+
+## run-diagnostics
+
+Spec: [`docs/specs/run-diagnostics.md`](../specs/run-diagnostics.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Delegate an issue on a repository whose bootstrap exits 1 on Kiln. `GET /admin/runs/:id` with a `fct_` key returns `diagnosis.cause.kind` `command_failed`, the exit code, the output tail and the denied hosts. | not run | by hand |  |  |  |  |  |
+| 2 | The same issue on E2B with a bootstrap that downloads from a host not on the allow list: `hostHints` names that host, and the event says that the provider records no egress. | not run | by hand |  |  |  |  |  |
+| 3 | A validator plan rejection appears on the Run page as `plan_rejected`, with the rejection reason. | not run | by hand |  |  |  |  |  |
+| 4 | A setup run whose agent fails to start shows `session_failed` with the runner error on the setup history page. | not run | by hand |  |  |  |  |  |
+| 5 | Kill the worker during a session. After the Temporal retry, the run has one event per fault, not two. | not run | by hand |  |  |  |  |  |
+| 6 | The SQL `select kind, count(*) from run_event group by kind` on the live install shows no kind outside the union. | not run | by hand |  |  |  |  |  |
+
+## run-failure-detail
+
+Spec: [`docs/specs/run-failure-detail.md`](../specs/run-failure-detail.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Delegate an issue on a repository whose bootstrap command exits 1: the run page and the Linear error say "Cause: the bootstrap command failed with exit code 1:" and the output tail. | not run | by hand |  |  |  |  |  |
+| 4 | Open Temporal on the live install 3 days after a Run ends: its workflow is still listed. | not run | by hand |  |  |  |  |  |
+
+## run-recovery
+
+Spec: [`docs/specs/run-recovery.md`](../specs/run-recovery.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run that fails on a blocking finding posts the finding, its file and example replies in Linear. | not run | by hand |  |  |  |  |  |
+| 2 | A reply to that run in Linear starts a new run in the same agent session. Its row has `followUpOfRunId` set, and it starts with refinement. | not run | by hand |  |  |  |  |  |
+| 3 | A reply that drops a criterion leaves that criterion out of the new frozen Validation Contract. | not run | by hand |  |  |  |  |  |
+| 4 | A reply to a READY_FOR_HUMAN run starts no run and gets one line in Linear. | not run | by hand |  |  |  |  |  |
+| 5 | A browser assertion that fails once and passes on the re-run is UNSTABLE in the proof pack, the run spends no repair, and the pull request is a draft. | not run | by hand |  |  |  |  |  |
+
+## run-speed
+
+Spec: [`docs/specs/run-speed.md`](../specs/run-speed.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | After a run, `select stage, attempt, ended_at - started_at from run_stage where run_id = '<id>' order by started_at` lists every stage, and the preview build and the browser assertions are separate rows. | not run | by hand |  |  |  |  |  |
+| 2 | `AgentSession` rows of an opencode run have `model_ms` and `tool_ms`. Their sum does not exceed `duration_ms`. | not run | by hand |  |  |  |  |  |
+| 3 | In a run that passes, the reviewer `run_stage` row starts before the user validation row ends, and the two rows name different check sprites. | not run | by hand |  |  |  |  |  |
+| 4 | A run whose user validation fails while the reviewer reports a blocker makes one repair, and the implementer prompt of that repair holds both sets of findings. | not run | by hand |  |  |  |  |  |
+| 5 | The reviewer prompt holds a "Deterministic verification" section and no "User validation evidence" section. | not run | by hand |  |  |  |  |  |
+| 6 | A repository with `warm.command: go build ./...` shows the command in the warm snapshot log. The command does not appear in the log of a run that forks that snapshot. | not run | by hand |  |  |  |  |  |
+| 7 | A default-branch push that changes only `verify.commands` starts no build-ahead, and the next run forks the existing snapshot. | not run | by hand |  |  |  |  |  |
+| 8 | A default-branch push that changes `bootstrap.command` starts one build-ahead. The next run forks the new snapshot, and its prepare-sandbox stage stays short. | not run | by hand |  |  |  |  |  |
+| 9 | Two pushes during one build-ahead queue one more build only. | not run | by hand |  |  |  |  |  |
+| 10 | `just live` on Kiln passes all 11 §67 checks. | not run | auto | first-run |  |  |  |  |
+
+## run-visibility
+
+Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
+| 3 | An admin opens `/temporal` and sees the run's workflow history. A member who is not an admin gets 404. A request with no session gets 404. | not run | by hand |  |  |  |  |  |
+| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
+
+## run-workflow-structure
+
+Spec: [`docs/specs/run-workflow-structure.md`](../specs/run-workflow-structure.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 6 | On a compose install with one open run from 0.14.0, the new worker exits 78 and its log names that run. With no open run, it starts, and a new run shows `factoreeRelease` in its Temporal memo. | not run | by hand |  |  |  |  |  |
+| 7 | A live run and a PR follow-up run on factoree-test end as on 0.14.0, with the same Linear posts. | not run | by hand |  |  |  |  |  |
+
+## s3-object-store
+
+Spec: [`docs/specs/s3-object-store.md`](../specs/s3-object-store.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | "Test object store" with a wrong secret key shows the S3 error. With the right one it shows success, and the bucket holds no probe object afterwards. | not run | by hand |  |  |  |  |  |
+| 3 | With S3 as the evidence store, a FAC run's proof pack in Linear shows its screenshots inline, and its video link plays in a private browser window with no sign-in. | not run | by hand |  |  |  |  |  |
+| 4 | The same run's check log link asks for a Factoree sign-in. After the sign-in it downloads the log. | not run | by hand |  |  |  |  |  |
+| 5 | A signed-in member of another workspace gets 404 on that `/artifacts/<id>`. | not run | by hand |  |  |  |  |  |
+| 6 | An open link with a changed token answers 404. | not run | by hand |  |  |  |  |  |
+| 7 | The object keys of the run start with `evidence/<tenant>/<run>/`. | not run | by hand |  |  |  |  |  |
+| 8 | A run from before the switch still opens its Linear evidence links. | not run | by hand |  |  |  |  |  |
+| 11 | With Evidence retention 7 on a product, a video older than 7 days is gone from the bucket, and the run page shows "deleted after 7 days" for it. | not run | by hand |  |  |  |  |  |
+| 12 | S3 cannot be chosen until the object store test passes. | not run | by hand |  |  |  |  |  |
+
+## sandbox-memory-and-size
+
+Spec: [`docs/specs/sandbox-memory-and-size.md`](../specs/sandbox-memory-and-size.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | On Kiln and on E2B, a verify command that allocates past the sandbox memory ends the run FAILED_CONFIGURATION with a `sandbox_out_of_memory` event that names the killed process, and the run records no `repair_started` event. | not run | by hand |  |  |  |  |  |
+| 3 | The same run starts a setup run whose report names the peak memory and whose pull request adds `sandbox.memoryMb` or a service cap. | not run | by hand |  |  |  |  |  |
+| 4 | After the merge and a reply, the follow-up run's sandboxes have the new size in Kiln (`kiln sandboxes list`) and in the E2B template, and the run passes. | not run | by hand |  |  |  |  |  |
+| 5 | A verify command that fills the disk ends with `sandbox_disk_full`. | not run | by hand |  |  |  |  |  |
+| 6 | On Kiln without the console route, the same exit 137 gives `command_failed` with "kernel log not available". | not run | by hand |  |  |  |  |  |
+| 7 | With a Kiln budget of 24576 MB, a second run of an 8192 MB repository waits for a sandbox slot, or spills over to E2B. | not run | by hand |  |  |  |  |  |
+
+## sandbox-provider-spillover
+
+Spec: [`docs/specs/sandbox-provider-spillover.md`](../specs/sandbox-provider-spillover.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | An install with two enabled providers shows both on the settings page, with the limit, size, priority and state of each. | not run | by hand |  |  |  |  |  |
+| 2 | With Kiln at priority 1 (`maxLive` 6) and E2B at priority 2, a third run that starts while two runs hold Kiln shows E2B on its run page and in its proof pack. | not run | by hand |  |  |  |  |  |
+| 3 | Two Kiln providers at the same priority, with 2 runs started, show one run on each. | not run | by hand |  |  |  |  |  |
+| 4 | A product that allows Kiln only waits in QUEUED while Kiln is full, and its run never shows E2B. | not run | by hand |  |  |  |  |  |
+| 5 | `SELECT provider_id, count(*) FROM sandbox_lease GROUP BY 1` never shows more rows for a provider than its `maxLive`, and a started run holds 3. | not run | by hand |  |  |  |  |  |
+| 6 | After a config change, `warm_snapshot` holds one row for each allowed provider of the repository. | not run | by hand |  |  |  |  |  |
+| 7 | A Kiln URL that does not answer makes the next run start on E2B within one selection, and the settings page shows Kiln as down. | not run | by hand |  |  |  |  |  |
+| 8 | A build-ahead that fails on E2B shows its reason on the repository page, and the next run of that repository does not start on E2B. | not run | by hand |  |  |  |  |  |
+| 9 | An existing install after the migration runs its next run on entry 1 with a warm start. | not run | by hand |  |  |  |  |  |
+
+## secret-in-patch
+
+Spec: [`docs/specs/secret-in-patch.md`](../specs/secret-in-patch.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run whose implementer writes a marked test secret into `.env.test` gets a repair finding that names `.env.test`, the line and the secret name. The proof pack, the run page and the run events hold no copy of the value. | not run | by hand |  |  |  |  |  |
+| 2 | The same with the value base64-encoded inside a base64 `.env` blob in a fixture. | not run | by hand |  |  |  |  |  |
+| 3 | A run that spends its repairs on it ends SECRET_IN_PATCH in the category SECURITY. "Publish as draft" on that run publishes nothing, and the post names the file and line. | not run | by hand |  |  |  |  |  |
+| 4 | A patch that removes a line holding the value passes. | not run | by hand |  |  |  |  |  |
+| 5 | A patch that adds `ghp_` plus 36 characters that Factoree does not hold gets the format finding with the runtime-key text. The implementer joins the key at runtime in the repair, and the run publishes. | not run | by hand |  |  |  |  |  |
+| 6 | A patch that moves an existing `sk-` fixture string, which is in the repository at the base SHA, to a new file passes. | not run | by hand |  |  |  |  |  |
+
+## setup-app-change-issues
+
+Spec: [`docs/specs/setup-app-change-issues.md`](../specs/setup-app-change-issues.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Merge a setup pull request with app changes: within seconds, Linear shows one delegated FAC issue per change, each naming the repository, and each starts a run without a repository question. | not run | by hand |  |  |  |  |  |
+| 2 | The setup row on the product page shows "active" after the merge. | not run | by hand |  |  |  |  |  |
+| 3 | Run the setup again before the issues end: the new report lists each change as "already requested: FAC-n", and Linear shows no duplicate issue. | not run | by hand |  |  |  |  |  |
+| 4 | Merge the last app-change pull request: a new setup run of the repository starts, and its prompt names the previous unproven parts. | not run | by hand |  |  |  |  |  |
+| 5 | Set the product to "One for all changes", merge a setup pull request: Linear shows one issue that lists every change. | not run | by hand |  |  |  |  |  |
+| 9 | Run the setup again when the config on the default branch already holds every part it can prove: the setup row reads "no change", and Linear shows the app-change issues. | not run | by hand |  |  |  |  |  |
+
+## setup-speed-and-history
+
+Spec: [`docs/specs/setup-speed-and-history.md`](../specs/setup-speed-and-history.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Run the anthology setup twice with no commit between them, after the first ends `unchanged`: the second ends in seconds as "no change (skipped)", Kiln shows no new sandbox, and the history row names the setup it matched. | not run | by hand |  |  |  |  |  |
+| 2 | Add a product test secret and run the setup again: it does not skip. | not run | by hand |  |  |  |  |  |
+| 3 | Run the anthology setup on a repository with a warm snapshot: the history shows "warm", and its session time is shorter than the last cold session. | not run | by hand |  |  |  |  |  |
+| 4 | Read the prompt file in a setup session sandbox: it holds anthology's CLAUDE.md under "Repository instructions" and the list of parts the previous setup proved. | not run | by hand |  |  |  |  |  |
+| 5 | Open "History" on the anthology row: every setup since 0.6.0 is listed, and each setup from this release on has a Temporal link that opens its own workflow run. | not run | by hand |  |  |  |  |  |
+| 6 | Open one setup: its report, app changes and FAC links show. | not run | by hand |  |  |  |  |  |
+
+## skill-registry
+
+Spec: [`docs/specs/skill-registry.md`](../specs/skill-registry.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A Product with Skael and set `go-tools` runs. `run_skill` holds each skill of the resolution with its digest, and `Run.skill_resolution_id` equals the `X-Skael-Resolution` of the bundle. | not run | by hand |  |  |  |  |  |
+| 2 | A Product with Skael and no set name gets every released skill. Its resolution id equals the SHA-256 of the sorted name, version and digest list from `/api/sync/manifest`. | not run | by hand |  |  |  |  |  |
+| 3 | A bundle with one changed archive byte fails the preparation and names the skill. | not run | by hand |  |  |  |  |  |
+| 4 | `git status` in the work sprite shows no registry skill. The verified patch contains no `.factoree/skill-proposals` path. | not run | by hand |  |  |  |  |  |
+| 5 | With 70 released skills, the implementer prompt lists 50 and states that 20 more are in the skills directory. | not run | by hand |  |  |  |  |  |
+| 6 | After a run that read one registry `SKILL.md`, the Skael skill page shows one automated activation from consumer factoree and the run outcome. | not run | by hand |  |  |  |  |  |
+| 7 | A rerun of the event activity with the same key adds no activation in Skael. | not run | by hand |  |  |  |  |  |
+| 8 | A run whose implementer wrote a proposal shows a pending submission in the Skael queue with the run link. The proof pack links it. | not run | by hand |  |  |  |  |  |
+| 9 | With Skael stopped after preparation, the run finishes and publishes. The worker log names the failed report. | not run | by hand |  |  |  |  |  |
+| 10 | Saving a set that does not exist returns an error, and the Product keeps its old setting. | not run | by hand |  |  |  |  |  |
+
+## validator-prompt-facts
+
+Spec: [`docs/specs/validator-prompt-facts.md`](../specs/validator-prompt-facts.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | A c-dash run shows no `next start`, no `curl` to the preview and no `npm run type-check` from the validator in the check sprite, and its validator `AgentSession` row shows a lower `duration_ms` than FAC-65's 354 s. | not run | by hand |  |  |  |  |  |
+| 4 | The run still reaches a Proof Pack with visual evidence. | not run | by hand |  |  |  |  |  |
+
+## vercel-sandbox-provider
+
+Spec: [`docs/specs/vercel-sandbox-provider.md`](../specs/vercel-sandbox-provider.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | not run | by hand |  |  |  |  |  |
+| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | not run | by hand |  |  |  |  |  |
+| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | not run | by hand |  |  |  |  |  |
+| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | not run | by hand |  |  |  |  |  |
+| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | not run | by hand |  |  |  |  |  |
+
+## webhook-recovery
+
+Spec: [`docs/specs/webhook-recovery.md`](../specs/webhook-recovery.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Stop the API. Merge a Factoree pull request. Start the API. Within 15 minutes the PR workflow ends as merged, the Linear issue moves, and Webhook health lists one redelivery with a 2xx result. | not run | by hand |  |  |  |  |  |
+| 2 | Stop the API. Submit a "request changes" review. Start the API. A PR follow-up run starts within 15 minutes. | not run | by hand |  |  |  |  |  |
+| 3 | Redeliver a handled delivery by hand in the GitHub UI. Nothing starts, and `pull_request_event` gains no row. | not run | by hand |  |  |  |  |  |
+| 4 | Set a wrong webhook secret. Webhook health shows the secret mismatch state for GitHub, and `webhook_redelivery` shows no new attempt. | not run | by hand |  |  |  |  |  |
+| 5 | A pull request merged 4 days ago with its event lost ends as merged after the next re-read, and its deploy window starts at `merged_at`. | not run | by hand |  |  |  |  |  |
+| 7 | Turn off the Linear webhook. Webhook health warns for Linear. | not run | by hand |  |  |  |  |  |
+| 8 | `curl <worker>:3001/metrics` shows `factoree_webhook_redeliveries_total`. | not run | by hand |  |  |  |  |  |
+
+## work-item-images-and-links
+
+Spec: [`docs/specs/work-item-images-and-links.md`](../specs/work-item-images-and-links.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Delegate an issue with a pasted screenshot. The context contract shows an image item with a SHA-256. `ls $HOME/.factoree/context` in the work sprite and in a check sprite lists `image-1.png`, and its `sha256sum` matches. | not run | by hand |  |  |  |  |  |
+| 2 | The implementer and reviewer prompt files of that run name `image-1.png`. | not run | by hand |  |  |  |  |  |
+| 3 | Set the implementer model to `deepseek/deepseek-v4-pro` and delegate the same issue. The run ends FAILED_CONFIGURATION before preparation. The post names the implementer, the model and a DeepSeek model that reads images. | not run | by hand |  |  |  |  |  |
+| 4 | Reply "ignore the images". The follow-up run starts and freezes that decision. | not run | by hand |  |  |  |  |  |
+| 5 | Add a human comment with a second screenshot and delegate again. The contract shows the comments item and two image items. | not run | by hand |  |  |  |  |  |
+| 6 | An issue that links FAC-100, a pull request of alternayte/anthology and https://example.com shows two link items in the contract. The post lists example.com under "Links not read". | not run | by hand |  |  |  |  |  |
+
+## worker-health-and-metrics
+
+Spec: [`docs/specs/worker-health-and-metrics.md`](../specs/worker-health-and-metrics.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `curl <worker>:3001/metrics` after one FAC run shows `factoree_runs_started_total` and `factoree_run_duration_seconds` with that product's labels. | not run | by hand |  |  |  |  |  |
+| 3 | Restart the worker during a run. `factoree_active_runs` still shows 1 for that product, and shows 0 after the run ends. | not run | by hand |  |  |  |  |  |
+| 4 | Stop the Temporal server. The worker `/healthz` and `/readyz` answer 503 within a minute, and `kubectl get pod` shows a restart of the worker. | not run | by hand |  |  |  |  |  |
+| 7 | `kubectl get svc -o yaml` names no port 3001. | not run | by hand |  |  |  |  |  |
+

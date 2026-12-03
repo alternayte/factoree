@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { methodFor } from "~/domain/validation/validation-contract-builder.js";
 import { parseWorkItem } from "~/domain/refinement/work-item.js";
-import { fixtureDescription } from "../live/scenario.js";
+import { fixtureDescription } from "../live/fixtures.js";
 
 /**
  * SDD section 36 forbids an L3 Run from completing while one assertion needs a human, so a

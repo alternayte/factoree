@@ -7,6 +7,7 @@ import { Alert, Badge, ErrorAlert, Section, SkeletonRows } from "@/components/la
 import { formatDate } from "@/lib/utils";
 import { formatUsd } from "@/features/runs/run-format";
 import type { ProductForm } from "./product-form";
+import { PreviewTitle } from "@/components/preview-badge";
 
 /**
  * docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC calendar month of a
@@ -129,7 +130,7 @@ export function CostLimitsSection({
   const unknown = data?.roles.filter((role) => role.costUnknown) ?? [];
   return (
     <Section
-      title="Cost limits"
+      title={<PreviewTitle features={["cost-limits"]}>Cost limits</PreviewTitle>}
       description="Factoree checks the run's spend before each agent session and ends the run at the cap. At the monthly budget, new runs wait and open runs finish. The month is the calendar month in UTC."
     >
       <div className="flex flex-col gap-5">
