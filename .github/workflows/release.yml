@@ -133,6 +133,17 @@ jobs:
     steps:
       - name: Check out the repository.
         uses: actions/checkout@v4
+        with:
+          # docs/specs/self-retro.md, DI-21.433. The commit list of the build needs the full history.
+          fetch-depth: 0
+
+      # docs/specs/self-retro.md, DI-21.433, DI-21.445. The image ships the first-parent commits of its build, newest first, so
+      # the self retro finds the first release that holds a merged self pull request with no GitHub call.
+      - name: Write the commit list of the build.
+        run: |
+          mkdir -p build-meta
+          git rev-list --first-parent HEAD > build-meta/commits.txt
+          head -1 build-meta/commits.txt | grep -qx "${{ github.sha }}"
 
       - name: Set up QEMU.
         uses: docker/setup-qemu-action@v3
@@ -175,6 +186,8 @@ jobs:
             COMMIT=${{ github.sha }}
             BUILD_DATE=${{ steps.date.outputs.value }}
             SANDBOX_IMAGE=${{ needs.sandbox-image.outputs.image }}
+            UPSTREAM_REPOSITORY=${{ github.repository }}
+            UPSTREAM_RELEASE=true
           cache-from: type=gha,scope=factoree
           cache-to: type=gha,mode=max,scope=factoree
 

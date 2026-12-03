@@ -11,6 +11,9 @@ export const registerHealthRoutes = (app: FastifyInstance, prisma: FactoreePrism
     version: buildInfo.version,
     commit: buildInfo.commit,
     buildDate: buildInfo.buildDate,
+    // docs/specs/self-retro.md, DI-21.432. Where a report goes, and whether the build is a release.
+    upstreamRepository: buildInfo.upstreamRepository,
+    modifiedBuild: buildInfo.modifiedBuild,
   }));
 
   app.get("/readyz", async (_request, reply) => {

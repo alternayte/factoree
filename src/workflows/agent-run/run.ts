@@ -166,6 +166,8 @@ export class Run {
   checkSprite: PrepareCheckSandboxActivityOutput | null = null;
   /** docs/specs/run-speed.md. The reviewer's check sprite of the current attempt. */
   reviewSprite: PrepareCheckSandboxActivityOutput | null = null;
+  /** docs/specs/self-retro.md. True for a `self-improvement` work item: the reviewer applies its veto rules. */
+  selfImprovement = false;
   /** docs/specs/proof-without-a-page.md. The base sprite while the base run uses it. */
   baseSprite: PrepareSandboxActivityOutput | null = null;
   /** docs/specs/early-review-sprite.md. The reviewer's sprite build that the end of the Run waits for. */

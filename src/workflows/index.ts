@@ -8,4 +8,5 @@ export * from "./setup-after-push.workflow.js";
 export * from "./draft-run.workflow.js";
 export * from "./pr.workflow.js";
 export * from "./retro.workflow.js";
+export * from "./self-retro.workflow.js";
 export * from "./github-redelivery.workflow.js";

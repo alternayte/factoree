@@ -29707,6 +29707,3746 @@
         }
       }
     },
+    "/admin/self-retro/settings": {
+      "get": {
+        "operationId": "getSelfRetroSettings",
+        "tags": [
+          "self-retro"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "daily",
+                            "weekly"
+                          ]
+                        },
+                        "weekday": {
+                          "type": "number"
+                        },
+                        "hour": {
+                          "type": "number"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "runner": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "effort": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "costCapUsd": {
+                          "type": "number"
+                        },
+                        "credentialName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "credentialSet": {
+                          "type": "boolean"
+                        },
+                        "credentialLocked": {
+                          "type": "boolean"
+                        },
+                        "modelHost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "upstreamReports": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "schedule",
+                        "weekday",
+                        "hour",
+                        "timeZone",
+                        "runner",
+                        "model",
+                        "effort",
+                        "costCapUsd",
+                        "credentialName",
+                        "credentialSet",
+                        "credentialLocked",
+                        "modelHost",
+                        "upstreamReports"
+                      ]
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    },
+                    "nextRunAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduleError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sharingTenants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "predictions": {
+                      "type": "object",
+                      "properties": {
+                        "held": {
+                          "type": "number"
+                        },
+                        "checked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "held",
+                        "checked"
+                      ]
+                    },
+                    "factoreeProduct": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "build": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "commit": {
+                          "type": "string"
+                        },
+                        "upstreamRepository": {
+                          "type": "string"
+                        },
+                        "modifiedBuild": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "commit",
+                        "upstreamRepository",
+                        "modifiedBuild"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "saved",
+                    "nextRunAt",
+                    "scheduleError",
+                    "running",
+                    "last",
+                    "sharingTenants",
+                    "predictions",
+                    "factoreeProduct",
+                    "build"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSelfRetroSettings",
+        "tags": [
+          "self-retro"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schedule": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "daily",
+                      "weekly"
+                    ]
+                  },
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "hour": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "runner": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "opencode",
+                          "claude"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "model": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "effort": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "costCapUsd": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1000
+                  },
+                  "credentialName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "credential": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 4096
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "modelHost": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "upstreamReports": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "schedule",
+                  "weekday",
+                  "hour",
+                  "timeZone",
+                  "runner",
+                  "model",
+                  "effort",
+                  "costCapUsd",
+                  "credentialName",
+                  "modelHost",
+                  "upstreamReports"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "daily",
+                            "weekly"
+                          ]
+                        },
+                        "weekday": {
+                          "type": "number"
+                        },
+                        "hour": {
+                          "type": "number"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "runner": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "effort": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "costCapUsd": {
+                          "type": "number"
+                        },
+                        "credentialName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "credentialSet": {
+                          "type": "boolean"
+                        },
+                        "credentialLocked": {
+                          "type": "boolean"
+                        },
+                        "modelHost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "upstreamReports": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "schedule",
+                        "weekday",
+                        "hour",
+                        "timeZone",
+                        "runner",
+                        "model",
+                        "effort",
+                        "costCapUsd",
+                        "credentialName",
+                        "credentialSet",
+                        "credentialLocked",
+                        "modelHost",
+                        "upstreamReports"
+                      ]
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    },
+                    "nextRunAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduleError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sharingTenants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "predictions": {
+                      "type": "object",
+                      "properties": {
+                        "held": {
+                          "type": "number"
+                        },
+                        "checked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "held",
+                        "checked"
+                      ]
+                    },
+                    "factoreeProduct": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "build": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "commit": {
+                          "type": "string"
+                        },
+                        "upstreamRepository": {
+                          "type": "string"
+                        },
+                        "modifiedBuild": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "commit",
+                        "upstreamRepository",
+                        "modifiedBuild"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "saved",
+                    "nextRunAt",
+                    "scheduleError",
+                    "running",
+                    "last",
+                    "sharingTenants",
+                    "predictions",
+                    "factoreeProduct",
+                    "build"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retro/settings/schedule": {
+      "post": {
+        "operationId": "retrySelfRetroSchedule",
+        "summary": "Saves the Temporal Schedule from the stored self retro settings again",
+        "tags": [
+          "self-retro"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "daily",
+                            "weekly"
+                          ]
+                        },
+                        "weekday": {
+                          "type": "number"
+                        },
+                        "hour": {
+                          "type": "number"
+                        },
+                        "timeZone": {
+                          "type": "string"
+                        },
+                        "runner": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "model": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "effort": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "costCapUsd": {
+                          "type": "number"
+                        },
+                        "credentialName": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "credentialSet": {
+                          "type": "boolean"
+                        },
+                        "credentialLocked": {
+                          "type": "boolean"
+                        },
+                        "modelHost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "upstreamReports": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "schedule",
+                        "weekday",
+                        "hour",
+                        "timeZone",
+                        "runner",
+                        "model",
+                        "effort",
+                        "costCapUsd",
+                        "credentialName",
+                        "credentialSet",
+                        "credentialLocked",
+                        "modelHost",
+                        "upstreamReports"
+                      ]
+                    },
+                    "saved": {
+                      "type": "boolean"
+                    },
+                    "nextRunAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduleError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "running": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "trigger": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "running",
+                                "succeeded",
+                                "failed"
+                              ]
+                            },
+                            "windowStart": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "windowEnd": {
+                              "type": "string"
+                            },
+                            "promptVersion": {
+                              "type": "string"
+                            },
+                            "factoreeVersion": {
+                              "type": "string"
+                            },
+                            "modifiedBuild": {
+                              "type": "boolean"
+                            },
+                            "tenantCount": {
+                              "type": "number"
+                            },
+                            "runCount": {
+                              "type": "number"
+                            },
+                            "costUsd": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "findingCount": {
+                              "type": "number"
+                            },
+                            "failureMessage": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "startedAt": {
+                              "type": "string"
+                            },
+                            "endedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "trigger",
+                            "status",
+                            "windowStart",
+                            "windowEnd",
+                            "promptVersion",
+                            "factoreeVersion",
+                            "modifiedBuild",
+                            "tenantCount",
+                            "runCount",
+                            "costUsd",
+                            "findingCount",
+                            "failureMessage",
+                            "startedAt",
+                            "endedAt"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "sharingTenants": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "predictions": {
+                      "type": "object",
+                      "properties": {
+                        "held": {
+                          "type": "number"
+                        },
+                        "checked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "held",
+                        "checked"
+                      ]
+                    },
+                    "factoreeProduct": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "build": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "commit": {
+                          "type": "string"
+                        },
+                        "upstreamRepository": {
+                          "type": "string"
+                        },
+                        "modifiedBuild": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "commit",
+                        "upstreamRepository",
+                        "modifiedBuild"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "saved",
+                    "nextRunAt",
+                    "scheduleError",
+                    "running",
+                    "last",
+                    "sharingTenants",
+                    "predictions",
+                    "factoreeProduct",
+                    "build"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retro/run": {
+      "post": {
+        "operationId": "runSelfRetroNow",
+        "tags": [
+          "self-retro"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflowId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workflowId"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retros": {
+      "get": {
+        "operationId": "listSelfRetros",
+        "tags": [
+          "self-retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "selfRetros": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "trigger": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "succeeded",
+                              "failed"
+                            ]
+                          },
+                          "windowStart": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "windowEnd": {
+                            "type": "string"
+                          },
+                          "promptVersion": {
+                            "type": "string"
+                          },
+                          "factoreeVersion": {
+                            "type": "string"
+                          },
+                          "modifiedBuild": {
+                            "type": "boolean"
+                          },
+                          "tenantCount": {
+                            "type": "number"
+                          },
+                          "runCount": {
+                            "type": "number"
+                          },
+                          "costUsd": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "findingCount": {
+                            "type": "number"
+                          },
+                          "failureMessage": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "trigger",
+                          "status",
+                          "windowStart",
+                          "windowEnd",
+                          "promptVersion",
+                          "factoreeVersion",
+                          "modifiedBuild",
+                          "tenantCount",
+                          "runCount",
+                          "costUsd",
+                          "findingCount",
+                          "failureMessage",
+                          "startedAt",
+                          "endedAt"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "selfRetros",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retros/{id}": {
+      "get": {
+        "operationId": "getSelfRetro",
+        "tags": [
+          "self-retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "trigger": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "running",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "windowStart": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "windowEnd": {
+                      "type": "string"
+                    },
+                    "promptVersion": {
+                      "type": "string"
+                    },
+                    "factoreeVersion": {
+                      "type": "string"
+                    },
+                    "modifiedBuild": {
+                      "type": "boolean"
+                    },
+                    "tenantCount": {
+                      "type": "number"
+                    },
+                    "runCount": {
+                      "type": "number"
+                    },
+                    "costUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "findingCount": {
+                      "type": "number"
+                    },
+                    "failureMessage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "endedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "factoreeCommit": {
+                      "type": "string"
+                    },
+                    "runner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "durationMs": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "message",
+                          "at"
+                        ]
+                      }
+                    },
+                    "metrics": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "overall": {
+                              "type": "object",
+                              "properties": {
+                                "runs": {
+                                  "type": "number"
+                                },
+                                "firstPassRate": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "repairsPerRun": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "hungSessionsPerRun": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "costPerRun": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "humanTouchesPerRun": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "runs",
+                                "firstPassRate",
+                                "repairsPerRun",
+                                "hungSessionsPerRun",
+                                "costPerRun",
+                                "humanTouchesPerRun"
+                              ]
+                            },
+                            "byRelease": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "runs": {
+                                    "type": "number"
+                                  },
+                                  "firstPassRate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "repairsPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "hungSessionsPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "costPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "humanTouchesPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "release": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "runs",
+                                  "firstPassRate",
+                                  "repairsPerRun",
+                                  "hungSessionsPerRun",
+                                  "costPerRun",
+                                  "humanTouchesPerRun",
+                                  "release"
+                                ]
+                              }
+                            },
+                            "byPromptVersion": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "runs": {
+                                    "type": "number"
+                                  },
+                                  "firstPassRate": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "repairsPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "hungSessionsPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "costPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "humanTouchesPerRun": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "promptVersion": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "runs",
+                                  "firstPassRate",
+                                  "repairsPerRun",
+                                  "hungSessionsPerRun",
+                                  "costPerRun",
+                                  "humanTouchesPerRun",
+                                  "promptVersion"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "overall",
+                            "byRelease",
+                            "byPromptVersion"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "selfRetroId": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "defect",
+                              "behaviour",
+                              "diet"
+                            ]
+                          },
+                          "failureClass": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "cause": {
+                            "type": "string"
+                          },
+                          "change": {
+                            "type": "string"
+                          },
+                          "runIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "citedLines": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "line": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "line",
+                                "text"
+                              ]
+                            }
+                          },
+                          "prediction": {
+                            "type": "object",
+                            "properties": {
+                              "metric": {
+                                "type": "string",
+                                "enum": [
+                                  "first_pass_rate",
+                                  "repairs_per_run",
+                                  "failure_class_rate",
+                                  "hung_sessions_per_run",
+                                  "cost_per_run",
+                                  "human_touches_per_run"
+                                ]
+                              },
+                              "direction": {
+                                "type": "string",
+                                "enum": [
+                                  "up",
+                                  "down"
+                                ]
+                              },
+                              "amount": {
+                                "type": "number"
+                              },
+                              "regressions": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "metric",
+                              "direction",
+                              "amount",
+                              "regressions"
+                            ]
+                          },
+                          "counts": {
+                            "type": "object",
+                            "properties": {
+                              "runs": {
+                                "type": "number"
+                              },
+                              "workItems": {
+                                "type": "number"
+                              },
+                              "repairs": {
+                                "type": "number"
+                              },
+                              "humanTouches": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "runs",
+                              "workItems",
+                              "repairs",
+                              "humanTouches"
+                            ]
+                          },
+                          "fingerprint": {
+                            "type": "string"
+                          },
+                          "protectedCore": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "proposed",
+                              "already_proposed",
+                              "creating",
+                              "created",
+                              "reported",
+                              "dismissed"
+                            ]
+                          },
+                          "duplicateOfId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "revertOfId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "factoreeVersion": {
+                            "type": "string"
+                          },
+                          "modifiedBuild": {
+                            "type": "boolean"
+                          },
+                          "linearIssueIdentifier": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "linearIssueUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "delegated": {
+                            "type": "boolean"
+                          },
+                          "reportedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reportedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "dismissReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decidedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decidedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "predictionRelease": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "predictionState": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "held",
+                                  "not_held",
+                                  "too_few_runs"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "predictionDetail": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "notSeenSince": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "selfRetroId",
+                          "kind",
+                          "failureClass",
+                          "title",
+                          "cause",
+                          "change",
+                          "runIds",
+                          "citedLines",
+                          "prediction",
+                          "counts",
+                          "fingerprint",
+                          "protectedCore",
+                          "status",
+                          "duplicateOfId",
+                          "revertOfId",
+                          "factoreeVersion",
+                          "modifiedBuild",
+                          "linearIssueIdentifier",
+                          "linearIssueUrl",
+                          "delegated",
+                          "reportedAt",
+                          "reportedBy",
+                          "dismissReason",
+                          "decidedBy",
+                          "decidedAt",
+                          "predictionRelease",
+                          "predictionState",
+                          "predictionDetail",
+                          "notSeenSince",
+                          "createdAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "trigger",
+                    "status",
+                    "windowStart",
+                    "windowEnd",
+                    "promptVersion",
+                    "factoreeVersion",
+                    "modifiedBuild",
+                    "tenantCount",
+                    "runCount",
+                    "costUsd",
+                    "findingCount",
+                    "failureMessage",
+                    "startedAt",
+                    "endedAt",
+                    "factoreeCommit",
+                    "runner",
+                    "model",
+                    "outcome",
+                    "durationMs",
+                    "events",
+                    "metrics",
+                    "findings"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retro/findings/{id}/issue": {
+      "post": {
+        "operationId": "createSelfFindingIssue",
+        "summary": "Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.",
+        "tags": [
+          "self-retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "selfRetroId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "defect",
+                        "behaviour",
+                        "diet"
+                      ]
+                    },
+                    "failureClass": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string"
+                    },
+                    "change": {
+                      "type": "string"
+                    },
+                    "runIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "citedLines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "line",
+                          "text"
+                        ]
+                      }
+                    },
+                    "prediction": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "enum": [
+                            "first_pass_rate",
+                            "repairs_per_run",
+                            "failure_class_rate",
+                            "hung_sessions_per_run",
+                            "cost_per_run",
+                            "human_touches_per_run"
+                          ]
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "regressions": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "direction",
+                        "amount",
+                        "regressions"
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "runs": {
+                          "type": "number"
+                        },
+                        "workItems": {
+                          "type": "number"
+                        },
+                        "repairs": {
+                          "type": "number"
+                        },
+                        "humanTouches": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "runs",
+                        "workItems",
+                        "repairs",
+                        "humanTouches"
+                      ]
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "protectedCore": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "proposed",
+                        "already_proposed",
+                        "creating",
+                        "created",
+                        "reported",
+                        "dismissed"
+                      ]
+                    },
+                    "duplicateOfId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "revertOfId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "factoreeVersion": {
+                      "type": "string"
+                    },
+                    "modifiedBuild": {
+                      "type": "boolean"
+                    },
+                    "linearIssueIdentifier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "linearIssueUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delegated": {
+                      "type": "boolean"
+                    },
+                    "reportedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reportedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dismissReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "predictionRelease": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "predictionState": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "held",
+                            "not_held",
+                            "too_few_runs"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "predictionDetail": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notSeenSince": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "selfRetroId",
+                    "kind",
+                    "failureClass",
+                    "title",
+                    "cause",
+                    "change",
+                    "runIds",
+                    "citedLines",
+                    "prediction",
+                    "counts",
+                    "fingerprint",
+                    "protectedCore",
+                    "status",
+                    "duplicateOfId",
+                    "revertOfId",
+                    "factoreeVersion",
+                    "modifiedBuild",
+                    "linearIssueIdentifier",
+                    "linearIssueUrl",
+                    "delegated",
+                    "reportedAt",
+                    "reportedBy",
+                    "dismissReason",
+                    "decidedBy",
+                    "decidedAt",
+                    "predictionRelease",
+                    "predictionState",
+                    "predictionDetail",
+                    "notSeenSince",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retro/findings/{id}/report": {
+      "get": {
+        "operationId": "getSelfFindingReport",
+        "summary": "The rendered upstream report of a self finding, scrubbed, for the review dialog",
+        "tags": [
+          "self-retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "removed": {
+                      "type": "number"
+                    },
+                    "searchUrl": {
+                      "type": "string"
+                    },
+                    "upstreamRepository": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title",
+                    "body",
+                    "removed",
+                    "searchUrl",
+                    "upstreamRepository"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "openSelfFindingReport",
+        "summary": "Records \"Report opened\" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.",
+        "tags": [
+          "self-retro"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 60000
+                  }
+                },
+                "required": [
+                  "title",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "cut": {
+                      "type": "boolean"
+                    },
+                    "finding": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "selfRetroId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "defect",
+                            "behaviour",
+                            "diet"
+                          ]
+                        },
+                        "failureClass": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "cause": {
+                          "type": "string"
+                        },
+                        "change": {
+                          "type": "string"
+                        },
+                        "runIds": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "citedLines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "number"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "line",
+                              "text"
+                            ]
+                          }
+                        },
+                        "prediction": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string",
+                              "enum": [
+                                "first_pass_rate",
+                                "repairs_per_run",
+                                "failure_class_rate",
+                                "hung_sessions_per_run",
+                                "cost_per_run",
+                                "human_touches_per_run"
+                              ]
+                            },
+                            "direction": {
+                              "type": "string",
+                              "enum": [
+                                "up",
+                                "down"
+                              ]
+                            },
+                            "amount": {
+                              "type": "number"
+                            },
+                            "regressions": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "direction",
+                            "amount",
+                            "regressions"
+                          ]
+                        },
+                        "counts": {
+                          "type": "object",
+                          "properties": {
+                            "runs": {
+                              "type": "number"
+                            },
+                            "workItems": {
+                              "type": "number"
+                            },
+                            "repairs": {
+                              "type": "number"
+                            },
+                            "humanTouches": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "runs",
+                            "workItems",
+                            "repairs",
+                            "humanTouches"
+                          ]
+                        },
+                        "fingerprint": {
+                          "type": "string"
+                        },
+                        "protectedCore": {
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "proposed",
+                            "already_proposed",
+                            "creating",
+                            "created",
+                            "reported",
+                            "dismissed"
+                          ]
+                        },
+                        "duplicateOfId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "revertOfId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "factoreeVersion": {
+                          "type": "string"
+                        },
+                        "modifiedBuild": {
+                          "type": "boolean"
+                        },
+                        "linearIssueIdentifier": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "linearIssueUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "delegated": {
+                          "type": "boolean"
+                        },
+                        "reportedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "reportedBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "dismissReason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decidedBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "predictionRelease": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "predictionState": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "held",
+                                "not_held",
+                                "too_few_runs"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "predictionDetail": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "notSeenSince": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "selfRetroId",
+                        "kind",
+                        "failureClass",
+                        "title",
+                        "cause",
+                        "change",
+                        "runIds",
+                        "citedLines",
+                        "prediction",
+                        "counts",
+                        "fingerprint",
+                        "protectedCore",
+                        "status",
+                        "duplicateOfId",
+                        "revertOfId",
+                        "factoreeVersion",
+                        "modifiedBuild",
+                        "linearIssueIdentifier",
+                        "linearIssueUrl",
+                        "delegated",
+                        "reportedAt",
+                        "reportedBy",
+                        "dismissReason",
+                        "decidedBy",
+                        "decidedAt",
+                        "predictionRelease",
+                        "predictionState",
+                        "predictionDetail",
+                        "notSeenSince",
+                        "createdAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "cut",
+                    "finding"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/self-retro/findings/{id}/dismiss": {
+      "post": {
+        "operationId": "dismissSelfFinding",
+        "tags": [
+          "self-retro"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "selfRetroId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "defect",
+                        "behaviour",
+                        "diet"
+                      ]
+                    },
+                    "failureClass": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "cause": {
+                      "type": "string"
+                    },
+                    "change": {
+                      "type": "string"
+                    },
+                    "runIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "citedLines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "line",
+                          "text"
+                        ]
+                      }
+                    },
+                    "prediction": {
+                      "type": "object",
+                      "properties": {
+                        "metric": {
+                          "type": "string",
+                          "enum": [
+                            "first_pass_rate",
+                            "repairs_per_run",
+                            "failure_class_rate",
+                            "hung_sessions_per_run",
+                            "cost_per_run",
+                            "human_touches_per_run"
+                          ]
+                        },
+                        "direction": {
+                          "type": "string",
+                          "enum": [
+                            "up",
+                            "down"
+                          ]
+                        },
+                        "amount": {
+                          "type": "number"
+                        },
+                        "regressions": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "metric",
+                        "direction",
+                        "amount",
+                        "regressions"
+                      ]
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "runs": {
+                          "type": "number"
+                        },
+                        "workItems": {
+                          "type": "number"
+                        },
+                        "repairs": {
+                          "type": "number"
+                        },
+                        "humanTouches": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "runs",
+                        "workItems",
+                        "repairs",
+                        "humanTouches"
+                      ]
+                    },
+                    "fingerprint": {
+                      "type": "string"
+                    },
+                    "protectedCore": {
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "proposed",
+                        "already_proposed",
+                        "creating",
+                        "created",
+                        "reported",
+                        "dismissed"
+                      ]
+                    },
+                    "duplicateOfId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "revertOfId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "factoreeVersion": {
+                      "type": "string"
+                    },
+                    "modifiedBuild": {
+                      "type": "boolean"
+                    },
+                    "linearIssueIdentifier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "linearIssueUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delegated": {
+                      "type": "boolean"
+                    },
+                    "reportedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reportedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dismissReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "predictionRelease": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "predictionState": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "held",
+                            "not_held",
+                            "too_few_runs"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "predictionDetail": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notSeenSince": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "selfRetroId",
+                    "kind",
+                    "failureClass",
+                    "title",
+                    "cause",
+                    "change",
+                    "runIds",
+                    "citedLines",
+                    "prediction",
+                    "counts",
+                    "fingerprint",
+                    "protectedCore",
+                    "status",
+                    "duplicateOfId",
+                    "revertOfId",
+                    "factoreeVersion",
+                    "modifiedBuild",
+                    "linearIssueIdentifier",
+                    "linearIssueUrl",
+                    "delegated",
+                    "reportedAt",
+                    "reportedBy",
+                    "dismissReason",
+                    "decidedBy",
+                    "decidedAt",
+                    "predictionRelease",
+                    "predictionState",
+                    "predictionDetail",
+                    "notSeenSince",
+                    "createdAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/retro/share": {
+      "get": {
+        "operationId": "getSelfRetroShare",
+        "tags": [
+          "self-retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "share"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSelfRetroShare",
+        "tags": [
+          "self-retro"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "share": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId",
+                  "share"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "share": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "share"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/install/drain": {
       "get": {
         "operationId": "getDrainMode",

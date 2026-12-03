@@ -156,6 +156,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `sandbox-memory-and-size`: [Sandbox memory and size](docs/specs/sandbox-memory-and-size.md)
 - `sandbox-provider-spillover`: [Sandbox provider spillover](docs/specs/sandbox-provider-spillover.md)
 - `secret-in-patch`: [Secret in patch](docs/specs/secret-in-patch.md)
+- `self-retro`: [Self retro](docs/specs/self-retro.md)
 - `setup-app-change-issues`: [Setup app-change issues](docs/specs/setup-app-change-issues.md)
 - `setup-speed-and-history`: [Setup speed and history](docs/specs/setup-speed-and-history.md)
 - `skill-registry`: [Skill registry](docs/specs/skill-registry.md)

@@ -331,6 +331,8 @@ export const runReview = async (
       deadline: run.deadline,
       attempt: pass.attempt,
       ...retryFields(pass.afterHang === true, pass.unreachableRetry ?? 0),
+      // docs/specs/self-retro.md. An input field only, so no command changes.
+      ...(run.selfImprovement ? { selfImprovement: true } : {}),
     }),
     { role: "reviewer", attempt: pass.attempt, ref: sandboxRefOf(prepared) },
   );

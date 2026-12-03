@@ -50,6 +50,8 @@ export const refine = async (run: Run, workItem: { description: string; facts: W
     refined = await refineActivities.refine(refinementInput());
   }
 
+  // docs/specs/self-retro.md. A field of the run object, so no command changes.
+  run.selfImprovement = (refined.selfImprovement ?? null) !== null;
   await activities.setRunAutonomyLevel({ tenantId: input.tenantId, runId: run.id, autonomyLevel: refined.autonomyLevel });
   const riskMessage = renderRisks(refined.risks);
   if (riskMessage !== null) await run.progress(riskMessage);

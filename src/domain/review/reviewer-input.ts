@@ -2,6 +2,7 @@ import type { ActionPolicy } from "~/domain/policy/action-policy.js";
 import { guardAgainstForbiddenMaterial } from "~/domain/runs/implementer-input.js";
 import { REVIEW_REPORT_SCHEMA_TEXT } from "~/domain/review/review-report.js";
 import { REVIEWER_PROMPT_VERSION, renderReviewerPrompt } from "~/prompts/reviewer.js";
+import { unbumpedPromptFiles } from "~/domain/self-retro/self-improvement.js";
 
 /**
  * SDD section 40 and SDD section 43. Exactly the fixed review baseline, plus the change under
@@ -24,6 +25,10 @@ export interface BuildReviewerInput {
   projectTestSecrets: Record<string, string>;
   /** docs/specs/work-item-images-and-links.md. One line per image file of the check sprite. */
   imageFiles?: string[];
+  /** docs/specs/self-retro.md. True for a `self-improvement` work item. */
+  selfImprovement?: boolean;
+  /** DI-21.443. Every file under src/prompts/ of the reviewed tree, read only for such a work item. */
+  promptFiles?: ReadonlyMap<string, string>;
 }
 
 export interface ReviewerInput {
@@ -50,6 +55,7 @@ export const buildReviewerInput = (input: BuildReviewerInput): ReviewerInput => 
       actionPolicy: input.actionPolicy.describe(),
       reportSchema: REVIEW_REPORT_SCHEMA_TEXT,
       imageFiles: input.imageFiles ?? [],
+      selfImprovement: input.selfImprovement === true ? { unbumpedPrompts: unbumpedPromptFiles(input.sourceDiff, input.promptFiles ?? new Map()) } : null,
     }),
     promptVersion: REVIEWER_PROMPT_VERSION,
     environment: { ...input.projectTestSecrets },

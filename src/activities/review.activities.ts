@@ -61,6 +61,22 @@ import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-
  * Implementer transcript or an Implementer summary. An absent field is the guarantee, and this
  * interface adds none.
  */
+/** docs/specs/self-retro.md, DI-21.443. Every file under src/prompts/ of a worktree, by its path. */
+const FILE_MARK = "\n@@factoree-prompt-file ";
+const readPromptFiles = async (sandbox: Sandbox, ref: SandboxRef, worktree: string): Promise<Map<string, string>> => {
+  const result = await sandbox.exec(ref, {
+    file: "sh",
+    args: ["-c", 'cd "$1" && for f in src/prompts/*.ts; do [ -f "$f" ] && printf "\n@@factoree-prompt-file %s\n" "$f" && cat "$f"; done; true', "sh", worktree],
+    cwd: "/",
+  });
+  const files = new Map<string, string>();
+  for (const part of result.stdout.split(FILE_MARK).slice(1)) {
+    const newline = part.indexOf("\n");
+    if (newline > 0) files.set(part.slice(0, newline).trim(), part.slice(newline + 1));
+  }
+  return files;
+};
+
 export interface ReviewActivityInput {
   runId: string;
   tenantId: string;
@@ -91,6 +107,8 @@ export interface ReviewActivityInput {
   deadline?: number;
   /** The review pass this attempt belongs to. The first pass is 1. SDD section 42. */
   attempt: number;
+  /** docs/specs/self-retro.md. True for a `self-improvement` work item: the prompt adds the veto rules. */
+  selfImprovement?: boolean;
   /**
    * docs/specs/agent-session-usage-and-hangs.md. True for the one fresh session that follows a
    * hung one in the same pass. It writes its own report file and its own rows.
@@ -493,6 +511,9 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       const afterHang = input.afterHang === true || unreachableRetry > 0;
       await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
       const reportPath = `${reviewDirectory}/${reviewerReportName(input.attempt, afterHang, unreachableRetry)}`;
+      // docs/specs/self-retro.md, DI-21.443. The prompt files of the reviewed tree, so Factoree can
+      // tell a prompt from a helper and find the prompts that import a changed helper.
+      const promptFiles = input.selfImprovement === true ? await readPromptFiles(dependencies.sandbox, ref, input.primaryPath) : undefined;
       const reviewerInput = buildReviewerInput({
         goal: input.goal,
         validationContract: storedContract.document,
@@ -507,6 +528,8 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         actionPolicy,
         projectTestSecrets,
         imageFiles: input.imageFiles ?? [],
+        selfImprovement: input.selfImprovement === true,
+        ...(promptFiles === undefined ? {} : { promptFiles }),
       });
 
       // Steps 9 to 11. A fresh session, its AgentExecution row and its AgentSession row.

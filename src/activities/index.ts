@@ -71,6 +71,7 @@ import { createDiscoveryActivities } from "./discovery.activities.js";
 import { createBuildAheadActivities } from "./build-ahead.activities.js";
 import { createSetupActivities } from "./setup.activities.js";
 import { createRetroActivities, type RetroActivities, type RetroActivityDependencies } from "./retro.activities.js";
+import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActivityDependencies } from "./self-retro.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
 import { createWebhookRedeliveryActivities, type WebhookRedeliveryActivityDependencies } from "./webhook-redelivery.activities.js";
 import { createAppChangeActivities } from "./app-change.activities.js";
@@ -83,7 +84,7 @@ import { createDraftActivities } from "./draft.activities.js";
 import type { RunDraftStore } from "~/domain/runs/run-draft.js";
 import { createIssueStatusActivities } from "./issue-status.activities.js";
 import type { IssueStatusPort } from "~/domain/runs/issue-status.js";
-import { createPullRequestActivities } from "./pull-request.activities.js";
+import { createPullRequestActivities, type PullRequestActivityDependencies } from "./pull-request.activities.js";
 import type { DeployPort } from "~/domain/pull-requests/deploys.js";
 import type { ChangeSetStore, CommitStatusPort } from "~/domain/pull-requests/change-set-status.js";
 import type { StateCheckPort } from "~/domain/pull-requests/state-check.js";
@@ -106,11 +107,22 @@ const NO_RETRO_ACTIVITIES: RetroActivities = {
   finishRetro: noRetro,
 };
 
+/** A worker with no self retro wiring, as in a test, fails a self retro activity with a clear message. */
+const noSelfRetro = (): Promise<never> => Promise.reject(new Error("this worker holds no self retro dependencies"));
+const NO_SELF_RETRO_ACTIVITIES: SelfRetroActivities = {
+  prepareSelfRetro: noSelfRetro,
+  runSelfRetroSession: noSelfRetro,
+  checkSelfRetroPredictions: noSelfRetro,
+  finishSelfRetro: noSelfRetro,
+};
+
 export interface ActivityDependencies {
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
   retro?: RetroActivityDependencies | undefined;
+  /** docs/specs/self-retro.md. The stores and ports of the self retro. Absent in a test that runs none. */
+  selfRetro?: SelfRetroActivityDependencies | undefined;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
   onSandboxFault?: SandboxFaultSink;
   /** docs/specs/drain-mode.md. True while drain mode is on. Absent means never. */
@@ -247,6 +259,8 @@ export interface ActivityDependencies {
   pullRequestReviews?: PullRequestReviewPort | undefined;
   /** docs/specs/pr-feedback-loop.md. The slug of Factoree's own GitHub App, from the install settings. */
   factoreeAppSlug?: (() => Promise<string | null>) | undefined;
+  /** docs/specs/self-retro.md, DI-21.434. Keeps the dropped review app findings. Absent in a test. */
+  triageDrops?: PullRequestActivityDependencies["triageDrops"];
   /** docs/specs/pr-review-merge-and-deploy.md, slice 5. The deploy reads. A worker without them reports no deploy. */
   deploys?: DeployPort | undefined;
   /** docs/specs/change-sets.md, slices 8 and 9. The pull requests of a change set. A worker without them knows no set. */
@@ -410,6 +424,7 @@ export const HEARTBEAT_ACTIVITIES = [
   "runSetupSession",
   "proveAndPublishSetup",
   "runRetroSession",
+  "runSelfRetroSession",
 ] as const;
 
 const createActivityTable = (dependencies: ActivityDependencies) => ({
@@ -732,6 +747,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     changeSets: dependencies.changeSets ?? NO_CHANGE_SETS,
     commitStatuses: dependencies.commitStatuses ?? NO_COMMIT_STATUSES,
     ...(dependencies.factoreeAppSlug === undefined ? {} : { factoreeAppSlug: dependencies.factoreeAppSlug }),
+    ...(dependencies.triageDrops === undefined ? {} : { triageDrops: dependencies.triageDrops }),
     redactText: (text: string) => dependencies.redactor.redactText(text),
     stateChecks: dependencies.stateChecks,
     runPageUrl: dependencies.runPageUrl,
@@ -739,6 +755,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     events: dependencies.events,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
+  ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
   ...(dependencies.webhookRedelivery === undefined
     ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }
     : createWebhookRedeliveryActivities(dependencies.webhookRedelivery)),

@@ -30,6 +30,8 @@ import { Route as SetupGithubInstalledRouteImport } from './routes/setup/github/
 import { Route as AppProductsProductIdSetupsRouteImport } from './routes/_app/products/$productId_.setups'
 import { Route as AppRetroSignalResultsResultIdRouteImport } from './routes/_app/retro/signal-results/$resultId'
 import { Route as AppRetroWebResultsResultIdRouteImport } from './routes/_app/retro/web-results/$resultId'
+import { Route as AppSettingsSelfRetroIndexRouteImport } from './routes/_app/settings/self-retro/index'
+import { Route as AppSettingsSelfRetroSelfRetroIdRouteImport } from './routes/_app/settings/self-retro/$selfRetroId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -138,6 +140,18 @@ const AppRetroWebResultsResultIdRoute =
     path: '/retro/web-results/$resultId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsSelfRetroIndexRoute =
+  AppSettingsSelfRetroIndexRouteImport.update({
+    id: '/settings/self-retro/',
+    path: '/settings/self-retro/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppSettingsSelfRetroSelfRetroIdRoute =
+  AppSettingsSelfRetroSelfRetroIdRouteImport.update({
+    id: '/settings/self-retro/$selfRetroId',
+    path: '/settings/self-retro/$selfRetroId',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -160,6 +174,8 @@ export interface FileRoutesByFullPath {
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
   '/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
+  '/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
+  '/settings/self-retro/': typeof AppSettingsSelfRetroIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -182,6 +198,8 @@ export interface FileRoutesByTo {
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
   '/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
+  '/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
+  '/settings/self-retro': typeof AppSettingsSelfRetroIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -206,6 +224,8 @@ export interface FileRoutesById {
   '/_app/products/$productId_/setups': typeof AppProductsProductIdSetupsRoute
   '/_app/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/_app/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
+  '/_app/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
+  '/_app/settings/self-retro/': typeof AppSettingsSelfRetroIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -230,6 +250,8 @@ export interface FileRouteTypes {
     | '/products/$productId/setups'
     | '/retro/signal-results/$resultId'
     | '/retro/web-results/$resultId'
+    | '/settings/self-retro/$selfRetroId'
+    | '/settings/self-retro/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -252,6 +274,8 @@ export interface FileRouteTypes {
     | '/products/$productId/setups'
     | '/retro/signal-results/$resultId'
     | '/retro/web-results/$resultId'
+    | '/settings/self-retro/$selfRetroId'
+    | '/settings/self-retro'
   id:
     | '__root__'
     | '/'
@@ -275,6 +299,8 @@ export interface FileRouteTypes {
     | '/_app/products/$productId_/setups'
     | '/_app/retro/signal-results/$resultId'
     | '/_app/retro/web-results/$resultId'
+    | '/_app/settings/self-retro/$selfRetroId'
+    | '/_app/settings/self-retro/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -435,6 +461,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRetroWebResultsResultIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/self-retro/': {
+      id: '/_app/settings/self-retro/'
+      path: '/settings/self-retro'
+      fullPath: '/settings/self-retro/'
+      preLoaderRoute: typeof AppSettingsSelfRetroIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/self-retro/$selfRetroId': {
+      id: '/_app/settings/self-retro/$selfRetroId'
+      path: '/settings/self-retro/$selfRetroId'
+      fullPath: '/settings/self-retro/$selfRetroId'
+      preLoaderRoute: typeof AppSettingsSelfRetroSelfRetroIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -454,6 +494,8 @@ interface AppRouteChildren {
   AppProductsProductIdSetupsRoute: typeof AppProductsProductIdSetupsRoute
   AppRetroSignalResultsResultIdRoute: typeof AppRetroSignalResultsResultIdRoute
   AppRetroWebResultsResultIdRoute: typeof AppRetroWebResultsResultIdRoute
+  AppSettingsSelfRetroSelfRetroIdRoute: typeof AppSettingsSelfRetroSelfRetroIdRoute
+  AppSettingsSelfRetroIndexRoute: typeof AppSettingsSelfRetroIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -472,6 +514,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppProductsProductIdSetupsRoute: AppProductsProductIdSetupsRoute,
   AppRetroSignalResultsResultIdRoute: AppRetroSignalResultsResultIdRoute,
   AppRetroWebResultsResultIdRoute: AppRetroWebResultsResultIdRoute,
+  AppSettingsSelfRetroSelfRetroIdRoute: AppSettingsSelfRetroSelfRetroIdRoute,
+  AppSettingsSelfRetroIndexRoute: AppSettingsSelfRetroIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

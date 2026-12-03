@@ -59,6 +59,7 @@ import {
 } from "~/adapters/linear/linear-app-flows.js";
 import { ModelCatalogService } from "~/domain/products/model-catalog-service.js";
 import { createRetroScheduler } from "~/temporal/retro-schedule.js";
+import { createSelfRetroScheduler } from "~/temporal/self-retro-schedule.js";
 import { createLinearIssues } from "~/adapters/linear/linear-issues.js";
 import { McpJsonRpcClient } from "~/adapters/mcp/mcp-json-rpc-client.js";
 import { PrismaModelCatalogStore } from "~/persistence/prisma/model-catalog.prisma.js";
@@ -319,6 +320,8 @@ const app = buildServer({
     mcpTools: (endpoint, token) => new McpJsonRpcClient({ endpoint, token, fetch }),
     redactor,
   },
+  // docs/specs/self-retro.md. The self retro schedule follows each save of its settings.
+  selfRetro: { scheduler: createSelfRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
   // dist/bin/api.js sits two levels below the repository root, beside ui/dist.
   uiRoot: fileURLToPath(new URL("../../ui/dist", import.meta.url)),
 });

@@ -1060,6 +1060,24 @@ model InstallSettings {
   evidenceStorage             String    @default("linear") @map("evidence_storage")
   // The SHA-256 of the effective object store settings at the last passing test. S3 needs it to match.
   objectStoreTestedSha256     String?   @map("object_store_tested_sha256")
+  // docs/specs/self-retro.md, DI-21.430 and DI-21.431. The self retro of the install: its schedule,
+  // its runner, model and effort, its cost cap, and its one runner credential and model host.
+  // FACTOREE_SELF_RETRO_CREDENTIAL wins over the stored credential.
+  selfRetroSchedule           String    @default("off") @map("self_retro_schedule")
+  selfRetroWeekday            Int       @default(1) @map("self_retro_weekday")
+  selfRetroHour               Int       @default(9) @map("self_retro_hour")
+  selfRetroTimeZone           String    @default("UTC") @map("self_retro_time_zone")
+  selfRetroRunner             String?   @map("self_retro_runner")
+  selfRetroModel              String?   @map("self_retro_model")
+  selfRetroEffort             String?   @map("self_retro_effort")
+  selfRetroCostCapUsd         Float     @default(5) @map("self_retro_cost_cap_usd")
+  selfRetroCredentialName     String?   @map("self_retro_credential_name")
+  selfRetroCredentialCipher   String?   @map("self_retro_credential_cipher")
+  selfRetroModelHost          String?   @map("self_retro_model_host")
+  // Null until an install admin saves the self retro settings once.
+  selfRetroSavedAt            DateTime? @map("self_retro_saved_at")
+  // docs/specs/self-retro.md. "Allow reports to the Factoree upstream". On by default.
+  upstreamReports             Boolean   @default(true) @map("upstream_reports")
   updatedAt                   DateTime  @updatedAt
 }
 
@@ -1345,6 +1363,7 @@ model PullRequest {
   updatedAt                   DateTime            @updatedAt @map("updated_at")
   events                      PullRequestEvent[]
   deploys                     PullRequestDeploy[]
+  triageDrops                 PullRequestTriageDrop[]
 
   @@unique([tenantId, repositoryId, number])
   @@index([tenantId, headSha])
@@ -1496,6 +1515,8 @@ model RetroSettings {
   model      String?
   effort     String?
   costCapUsd Float    @default(5) @map("cost_cap_usd")
+  // docs/specs/self-retro.md. "Share runs with the self retro", set by a tenant admin. Off by default.
+  shareWithSelfRetro Boolean @default(false) @map("share_with_self_retro")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
   @@map("retro_settings")
@@ -1792,4 +1813,122 @@ model WebhookRedelivery {
   @@index([failedAt])
   @@index([lastAttemptAt])
   @@map("webhook_redelivery")
+}
+
+// docs/specs/self-retro.md, DI-21.434. One review app finding that the finding triage dropped, with
+// its reason, so the self retro reads the corrections of Factoree. The body is redacted and cut to
+// 2,000 characters.
+model PullRequestTriageDrop {
+  id            String      @id @default(uuid())
+  tenantId      String      @map("tenant_id")
+  pullRequestId String      @map("pull_request_id")
+  pullRequest   PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  runId         String      @map("run_id")
+  findingKey    String      @map("finding_key")
+  author        String
+  place         String
+  body          String
+  reason        String
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  @@unique([pullRequestId, findingKey, reason])
+  @@index([runId])
+  @@map("pull_request_triage_drop")
+}
+
+// docs/specs/self-retro.md. One self retro: one agent session over the shared runs of the install
+// and the source archive of the running build.
+model SelfRetro {
+  id              String        @id @default(uuid())
+  workflowId      String        @unique @map("workflow_id")
+  // schedule or manual.
+  trigger         String
+  // running, succeeded or failed.
+  status          String
+  windowStart     DateTime?     @map("window_start")
+  windowEnd       DateTime      @map("window_end")
+  promptVersion   String        @map("prompt_version")
+  factoreeVersion String        @map("factoree_version")
+  factoreeCommit  String        @map("factoree_commit")
+  modifiedBuild   Boolean       @map("modified_build")
+  // The tenants that shared their runs when the self retro started.
+  tenantIds       String[]      @default([]) @map("tenant_ids")
+  runCount        Int           @default(0) @map("run_count")
+  runner          String?
+  model           String?
+  effort          String?
+  outcome         String?
+  costUsd         Float?        @map("cost_usd")
+  durationMs      Int?          @map("duration_ms")
+  findingCount    Int           @default(0) @map("finding_count")
+  failureMessage  String?       @map("failure_message")
+  // Each fault and each dropped finding: kind, message, at.
+  events          Json          @default("[]")
+  // The numbers of the runs it read: overall, per release and per prompt version.
+  metrics         Json?
+  startedAt       DateTime      @default(now()) @map("started_at")
+  endedAt         DateTime?     @map("ended_at")
+  findings        SelfFinding[]
+
+  @@index([status])
+  @@map("self_retro")
+}
+
+// docs/specs/self-retro.md. One self finding. Factoree checked its runs, lines and prediction.
+model SelfFinding {
+  id                    String    @id @default(uuid())
+  selfRetroId           String    @map("self_retro_id")
+  selfRetro             SelfRetro @relation(fields: [selfRetroId], references: [id], onDelete: Cascade)
+  // defect, behaviour or diet.
+  kind                  String
+  failureClass          String    @map("failure_class")
+  title                 String
+  cause                 String
+  change                String
+  // The outward-scrubbed title, cause and change: the only prose that leaves the tenants.
+  outwardTitle          String    @map("outward_title")
+  outwardCause          String    @map("outward_cause")
+  outwardChange         String    @map("outward_change")
+  runIds                String[]  @map("run_ids")
+  // [{ path, line, text }] at the running commit.
+  citedLines            Json      @map("cited_lines")
+  // { metric, direction, amount, regressions }.
+  prediction            Json
+  // { runs, workItems, repairs, humanTouches }.
+  counts                Json
+  fingerprint           String
+  // True when a cited path is protected: its issue is created and not delegated.
+  protectedCore         Boolean   @default(false) @map("protected_core")
+  // proposed, already_proposed, created, reported or dismissed.
+  status                String
+  duplicateOfId         String?   @map("duplicate_of_id")
+  // The finding whose prediction did not hold, for a finding that proposes its revert.
+  revertOfId            String?   @map("revert_of_id")
+  factoreeVersion       String    @map("factoree_version")
+  factoreeCommit        String    @map("factoree_commit")
+  modifiedBuild         Boolean   @map("modified_build")
+  linearIssueId         String?   @map("linear_issue_id")
+  linearIssueIdentifier String?   @map("linear_issue_identifier")
+  linearIssueUrl        String?   @map("linear_issue_url")
+  delegated             Boolean   @default(false)
+  reportedAt            DateTime? @map("reported_at")
+  reportedBy            String?   @map("reported_by")
+  dismissReason         String?   @map("dismiss_reason")
+  decidedBy             String?   @map("decided_by")
+  decidedAt             DateTime? @map("decided_at")
+  // After a release: the first release this install ran that holds the merged self pull request.
+  predictionRelease     String?   @map("prediction_release")
+  predictionReleaseAt   DateTime? @map("prediction_release_at")
+  // held, not_held or too_few_runs, with the numbers.
+  predictionState       String?   @map("prediction_state")
+  predictionDetail      Json?     @map("prediction_detail")
+  predictionCheckedAt   DateTime? @map("prediction_checked_at")
+  // The release of the first self retro after an upgrade whose window no longer shows the fingerprint.
+  notSeenSince          String?   @map("not_seen_since")
+  createdAt             DateTime  @default(now()) @map("created_at")
+
+  @@index([selfRetroId])
+  @@index([fingerprint, status])
+  @@index([status])
+  @@map("self_finding")
 }

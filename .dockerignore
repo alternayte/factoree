@@ -7,7 +7,14 @@ node_modules
 dist
 ui/node_modules
 tests
-docs
+# docs/specs/self-retro.md, DI-21.433. The source archive of the image holds the specs, the decisions
+# and the SDD. Every other doc stays out of the build context.
+docs/*
+!docs/specs
+!docs/factoree-sdd.md
+!docs/build
+docs/build/*
+!docs/build/decisions.md
 deploy/helm
 deploy/compose
 examples

@@ -3,6 +3,7 @@ import type { SessionPulse, SessionPulseRecorder } from "~/domain/runs/session-p
 import { parseRetroSessionRunId } from "~/domain/retro/retro-settings.js";
 
 const SETUP_OWNER = "setup:";
+const SELF_RETRO_OWNER = "self-retro:";
 
 /**
  * docs/specs/factory-floor.md. The `session_pulse` table. A setup session runs under the run id
@@ -12,6 +13,8 @@ export class PrismaSessionPulseStore implements SessionPulseRecorder {
   constructor(private readonly prisma: PrismaClient) {}
 
   async record(pulse: SessionPulse): Promise<void> {
+    // docs/specs/self-retro.md. A self retro session has no figure on the factory floor.
+    if (pulse.owner.startsWith(SELF_RETRO_OWNER)) return;
     const setup = pulse.owner.startsWith(SETUP_OWNER);
     // docs/specs/retro-agent.md. A retro session runs under `retro:<retroId>:<productId>`.
     const retro = parseRetroSessionRunId(pulse.owner);

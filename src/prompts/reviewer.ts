@@ -1,7 +1,7 @@
 import { imageFilesBody } from "./context-files.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REVIEWER_PROMPT_VERSION = "reviewer@7";
+export const REVIEWER_PROMPT_VERSION = "reviewer@8";
 
 export interface ReviewerPromptFields {
   goal: string;
@@ -21,12 +21,34 @@ export interface ReviewerPromptFields {
    * reviewer must see the mockup to judge a match.
    */
   imageFiles?: string[];
+  /**
+   * docs/specs/self-retro.md. Set on a `self-improvement` work item: the change is to Factoree
+   * itself, and the veto rules apply. `unbumpedPrompts` lists each changed prompt file whose
+   * version constant the diff does not change, as Factoree reads the diff.
+   */
+  selfImprovement?: { unbumpedPrompts: string[] } | null;
 }
 
 const section = (title: string, body: string): string => `## ${title}\n\n${body}\n`;
 
 const list = (items: string[], empty: string): string =>
   items.length === 0 ? empty : items.map((item) => `- ${item}`).join("\n");
+
+/**
+ * docs/specs/self-retro.md. The veto of a self pull request. No predicted gain overrides it.
+ */
+const selfImprovementSection = (unbumped: string[]): string =>
+  section(
+    "Self improvement veto",
+    [
+      "This change is to Factoree itself. It came from a self retro finding, and it predicts a gain. No predicted gain overrides these rules.",
+      "You must report a blocker for any change that weakens a check, the validation contract freeze, the action policy, egress, TLS or signature verification, redaction, or a gate.",
+      "You must report a blocker for a change to a file under `src/prompts/` that does not change the version constant of that prompt. SDD section 56 needs the bump, so before and after can be measured.",
+      unbumped.length === 0
+        ? "Factoree read the diff and found no changed prompt file without a version change."
+        : `Factoree read the diff, and these changed prompt files show no version change: ${unbumped.join(", ")}.`,
+    ].join("\n"),
+  );
 
 /**
  * SDD section 40 fixes the Reviewer input list, and docs/specs/run-speed.md amends it. This
@@ -66,6 +88,7 @@ export const renderReviewerPrompt = (fields: ReviewerPromptFields): string =>
       `${list(fields.actionPolicy, "None supplied.")}\n\n` +
         "Each rule names the mechanism that holds it outside this prompt. A rule you cannot see still applies.",
     ),
+    ...(fields.selfImprovement === null || fields.selfImprovement === undefined ? [] : [selfImprovementSection(fields.selfImprovement.unbumpedPrompts)]),
     section(
       "Rules",
       [

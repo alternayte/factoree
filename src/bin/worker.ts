@@ -122,6 +122,10 @@ import { completeBucket, effectiveBucket } from "~/domain/retro/transcript.js";
 import { S3ObjectStore, type ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import type { TranscriptSink } from "~/adapters/runners/cli-agent-runner.js";
 import { createRetroScheduler } from "~/temporal/retro-schedule.js";
+import { createSelfRetroScheduler } from "~/temporal/self-retro-schedule.js";
+import { PrismaSelfRetroSettingsStore, PrismaSelfRetroStore, PrismaTriageDropStore } from "~/persistence/prisma/self-retro.prisma.js";
+import { parseSelfRetroSessionRunId, SELF_RETRO_DEFAULT_RUNNER } from "~/domain/self-retro/self-retro-settings.js";
+import { readFile } from "node:fs/promises";
 import { createRereadWakeSender, ensureGitHubRedeliverySchedule } from "~/temporal/github-redelivery-schedule.js";
 import { PrismaRereadWakeStore } from "~/persistence/prisma/reread-wake.prisma.js";
 import { PrismaWebhookHealthStore } from "~/persistence/prisma/webhook-health.prisma.js";
@@ -262,6 +266,9 @@ const modelCatalog = new ModelCatalogService({ store: new PrismaModelCatalogStor
 // transcript bucket is read for each write, so a change in Settings applies to the next one.
 const retroSettingsStore = new PrismaRetroSettingsStore(prisma);
 const retroStore = new PrismaRetroStore(prisma);
+// docs/specs/self-retro.md. The install-level self retro: its settings, its retros and findings.
+const selfRetroSettingsStore = new PrismaSelfRetroSettingsStore(prisma, masterKeys, (value) => redactor.addSecret(value));
+const selfRetroStore = new PrismaSelfRetroStore(prisma);
 const objectStore = async (): Promise<ObjectStore | null> => {
   const bucket = completeBucket(effectiveBucket((await settings.read()).objectStore, env));
   return bucket === null ? null : new S3ObjectStore(bucket);
@@ -281,10 +288,31 @@ const transcriptSink: TranscriptSink = {
   },
 };
 
+/** docs/specs/self-retro.md. The silence limit of the self retro session, the product default. */
+const SELF_RETRO_SILENCE_MS = 10 * 60_000;
+
 const sessionSettings = async (input: SessionSettingsSubject, runner: string): Promise<AgentSessionSettings> => {
   // docs/specs/repository-setup-and-services.md. A setup session belongs to a setup row, not a run.
   // docs/specs/retro-agent.md. A retro session belongs to a retro and a product, and the tenant's
   // retro settings pick its runner, model and effort.
+  // docs/specs/self-retro.md. The self retro session belongs to no product: the install settings
+  // pick its runner, model and effort.
+  if (parseSelfRetroSessionRunId(input.runId) !== null) {
+    const self = await selfRetroSettingsStore.read();
+    const matches = (self.runner ?? SELF_RETRO_DEFAULT_RUNNER) === runner;
+    const customImage = (await sandbox.forRef(input.ref)).capabilities.supportsCustomImage;
+    const model = matches ? self.model : null;
+    const effort = matches ? self.effort : null;
+    const catalog = runner === "opencode" && model !== null ? await modelCatalog.current() : null;
+    return {
+      model,
+      effort,
+      silenceLimitMs: SELF_RETRO_SILENCE_MS,
+      executable: customImage && isAgentRunnerName(runner) ? `${KILN_RUNNER_BIN}/${runner}` : null,
+      modelsFile: catalog === null || model === null ? null : opencodeModelsFileOf(catalog.raw, model, effort),
+      providerConfig: catalog === null || model === null ? null : opencodeProviderConfigOf(catalog.raw, model),
+    };
+  }
   const retroSession = parseRetroSessionRunId(input.runId);
   const product =
     retroSession !== null
@@ -642,6 +670,19 @@ const worker = await Worker.create({
     sandboxProviderIds: usableProviderIds,
     buildAheadFailures,
     sandboxProviderName: async (providerId) => (await sandboxProviders.find(providerId))?.name ?? null,
+    // docs/specs/self-retro.md. The install-level self retro.
+    selfRetro: {
+      settings: selfRetroSettingsStore,
+      selfRetros: selfRetroStore,
+      transcripts: transcriptStore,
+      sandbox,
+      providerSelector,
+      runners,
+      redactor,
+      logger,
+      credentialEnv: { value: env.FACTOREE_SELF_RETRO_CREDENTIAL, name: env.FACTOREE_SELF_RETRO_CREDENTIAL_NAME },
+      readFile: (path) => readFile(path),
+    },
     // docs/specs/retro-agent.md.
     retro: {
       retroSettings: retroSettingsStore,
@@ -691,6 +732,8 @@ const worker = await Worker.create({
     // docs/specs/pr-review-merge-and-deploy.md, slice 3. The review reads and replies of the PR follow-up runs.
     pullRequestReviews: new GitHubPullRequestReviews({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     factoreeAppSlug: async () => (await settings.read()).github.appSlug,
+    // docs/specs/self-retro.md, DI-21.434. The self retro reads the findings the triage dropped.
+    triageDrops: new PrismaTriageDropStore(prisma),
     // Slice 5. The deploy report reads compares and deployments, and writes nothing on GitHub.
     deploys: new GitHubDeployments({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     // docs/specs/change-sets.md, slices 8 and 9. The pull requests of a set, and the factoree/change-set status.
@@ -945,6 +988,13 @@ try {
   }
 } catch (error) {
   logger.warn("the worker did not reconcile the retro schedules", { step: "boot", error: String(error) });
+}
+
+// docs/specs/self-retro.md. The self retro schedule follows its stored settings, as the tenant retro's does.
+try {
+  await createSelfRetroScheduler(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE).reconcile(await selfRetroSettingsStore.read());
+} catch (error) {
+  logger.warn("the worker did not reconcile the self retro schedule", { step: "boot", error: String(error) });
 }
 
 // docs/specs/webhook-recovery.md. The GitHub redelivery schedule follows this release.

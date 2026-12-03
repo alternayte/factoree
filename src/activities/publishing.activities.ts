@@ -23,6 +23,7 @@ import {
   type PullRequestPort,
 } from "~/domain/publishing/pull-request.js";
 import { withOwnedBlock, type PullRequestBodyFacts } from "~/domain/publishing/pull-request-body.js";
+import { promptDiffsOf, selfPullRequestSection, withSelfSection } from "~/domain/self-retro/self-improvement.js";
 import { publishBranchName } from "~/domain/publishing/pull-request.js";
 import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
 import {
@@ -146,6 +147,11 @@ export interface PublishActivityInput {
    */
   changeDescription?: string;
   whereToLook?: ReviewGuideEntry[];
+  /**
+   * docs/specs/self-retro.md. Set for a `self-improvement` work item: the prediction of its issue.
+   * The body then shows it and the full diff of each changed prompt, below the owned block.
+   */
+  selfImprovement?: { prediction: string | null };
 }
 
 export interface PublishActivityOutput {
@@ -763,7 +769,13 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
                 input.changeSetRepositories === undefined ? { repositoryUrl: plainUrl.replace(/\.git$/, ""), commitSha: publication.commitSha } : null,
             }),
             ...(input.changeSetRepositories === undefined ? {} : { changeSet: changeSetPendingSection(input.changeSetRepositories) }),
-          }),
+          }) +
+            // docs/specs/self-retro.md. Below the owned block, so a later rewrite of the block keeps it.
+            (input.selfImprovement === undefined
+              ? ""
+              : `\n\n${dependencies.redactor.redactText(
+                  selfPullRequestSection(input.selfImprovement.prediction, promptDiffsOf(Buffer.from(patch.patchBase64, "base64").toString("utf8"))),
+                )}`),
         },
         input.githubInstallationId,
       );
@@ -887,6 +899,27 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         commitSha: publication.commitSha,
         pullRequestUrl: input.pullRequestUrl,
       });
+      // docs/specs/self-retro.md, DI-21.443. Each verified push to a self pull request writes its
+      // section again from the cumulative diff, base to the new head. A failed write is logged.
+      if (input.selfImprovement !== undefined) {
+        const section = dependencies.redactor.redactText(
+          selfPullRequestSection(input.selfImprovement.prediction, promptDiffsOf(Buffer.from(patch.patchBase64, "base64").toString("utf8"))),
+        );
+        try {
+          const bodyToken = await dependencies.tokens.tokenForInstallation(input.githubInstallationId, { pull_requests: "write" }, [input.repositorySlug]);
+          dependencies.redactor.addSecret(bodyToken);
+          const port = dependencies.pullRequests(bodyToken);
+          const current = await port.body(input.repositorySlug, input.pullRequestNumber, input.githubInstallationId);
+          await port.updateBody(input.repositorySlug, input.pullRequestNumber, withSelfSection(current, section), input.githubInstallationId);
+        } catch (error) {
+          dependencies.logger.warn("the self improvement section of the pull request body was not written", {
+            tenant_id: input.tenantId,
+            run_id: input.runId,
+            step: "publish",
+            error: dependencies.redactor.redactText(String(error)),
+          });
+        }
+      }
       dependencies.logger.info("the PR follow-up commit was pushed", {
         tenant_id: input.tenantId,
         product_id: input.productId,

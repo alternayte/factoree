@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { getInstallSettingsOptions, getInstallSettingsQueryKey } from "@/api/@tanstack/react-query.gen";
 import { testObjectStore, updateInstallSettings } from "@/api/sdk.gen";
 import type { GetInstallSettingsResponse, UpdateInstallSettingsData } from "@/api/types.gen";
@@ -52,6 +53,7 @@ export function InstallSettingsPage() {
           <ObjectStoreSection settings={settings.data} canEdit={canEdit} />
           <EvidenceStoreSection settings={settings.data} canEdit={canEdit} />
           <WebSearchSection settings={settings.data} canEdit={canEdit} />
+          <SelfRetroLinkSection canEdit={canEdit} />
           <SandboxProvidersSection
             canEdit={canEdit}
             localAllowed={settings.data.sandbox.localAllowed}
@@ -63,6 +65,21 @@ export function InstallSettingsPage() {
         </Stack>
       ) : null}
     </>
+  );
+}
+
+/** docs/specs/self-retro.md. The self retro has its own page under Install settings. */
+function SelfRetroLinkSection({ canEdit }: { canEdit: boolean }) {
+  return (
+    <Section title={<PreviewTitle features={["self-retro"]}>Self retro</PreviewTitle>} description="Factoree reads its own runs and source, and proposes changes to itself. A human decides each one.">
+      {canEdit ? (
+        <Link to="/settings/self-retro" className="link text-sm">
+          Open the self retro
+        </Link>
+      ) : (
+        <p className="t-hint">Only a Linear admin of the setup workspace opens the self retro.</p>
+      )}
+    </Section>
   );
 }
 

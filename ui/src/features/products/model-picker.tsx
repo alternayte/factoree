@@ -275,10 +275,17 @@ export function RetroAgentRow({
   value,
   onChange,
   disabled,
+  title = "Retro agent",
+  inheritText = "Each product's default runner and model",
+  inheritLabel = "Use each product's default runner and model",
 }: {
   value: RetroAgent;
   onChange: (next: RetroAgent) => void;
   disabled: boolean;
+  /** docs/specs/self-retro.md. The self retro reuses the row, and its default is Claude Code. */
+  title?: string;
+  inheritText?: string;
+  inheritLabel?: string;
 }) {
   const opencode = useCatalog("opencode");
   const claude = useCatalog("claude");
@@ -292,10 +299,10 @@ export function RetroAgentRow({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <div className="min-w-0 flex-1">
-        <span className="text-sm font-medium text-ink">Retro agent</span>
+        <span className="text-sm font-medium text-ink">{title}</span>
         <p className="text-sm text-body">
           {value.runner === null ? (
-            "Each product's default runner and model"
+            inheritText
           ) : (
             <>
               {RUNNER_LABEL[value.runner]} · <span className="font-mono text-ink">{name}</span> · effort{" "}
@@ -310,14 +317,14 @@ export function RetroAgentRow({
       {editing ? (
         <PickerDialog
           target={{
-            title: "Retro agent",
+            title,
             initial: {
               runner: value.runner ?? "claude",
               model: value.model ?? "",
               effort: value.effort ?? "",
               inherit: value.runner === null,
             },
-            inherit: { label: "Use each product's default runner and model", effort: false },
+            inherit: { label: inheritLabel, effort: false },
             effort: { hint: "Empty takes the model default.", defaultLabel: "default" },
           }}
           catalogs={catalogs}

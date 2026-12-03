@@ -76,6 +76,10 @@ const schema = z
     FACTOREE_TRANSCRIPT_S3_SECRET_KEY: z.string().min(1).optional(),
     // docs/specs/retro-web-research.md. The Exa key of the retro gateway. It wins over the install setting.
     FACTOREE_WEB_SEARCH_EXA_API_KEY: z.string().min(1).optional(),
+    // docs/specs/self-retro.md, DI-21.431. The runner credential of the self retro and its environment
+    // name (default ANTHROPIC_API_KEY). The value wins over the install setting and locks it.
+    FACTOREE_SELF_RETRO_CREDENTIAL: z.string().min(1).optional(),
+    FACTOREE_SELF_RETRO_CREDENTIAL_NAME: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).optional(),
   })
   .refine(previousDiffers, PREVIOUS_EQUALS);
 
