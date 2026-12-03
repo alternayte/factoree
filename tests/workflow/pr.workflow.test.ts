@@ -45,8 +45,16 @@ beforeAll(async () => {
 });
 
 // Every test shares the environment, so a broken time skipping fails the test that broke it.
+// Issue #192. A test that broke it gets a new test server, so the next test starts with working time
+// skipping.
 afterEach(async () => {
-  await expectTimeSkips(environment);
+  try {
+    await expectTimeSkips(environment);
+  } catch (error) {
+    await environment.teardown();
+    environment = await TestWorkflowEnvironment.createTimeSkipping();
+    throw error;
+  }
 });
 
 afterAll(async () => {
@@ -137,8 +145,7 @@ describe("pullRequestWorkflow", () => {
     expect(taken).toEqual(["github:review-1", "github:sync-1", "github:close-1"]);
     expect(closes).toEqual([expect.objectContaining({ merged: true, mergeCommitSha: "merge-1" })]);
     // DI-21.104. The L4 merge steers at the start and after each event but the close.
-    expect(steers).toEqual(["start", "event", "new_head"]);
-  });
+    expect(steers).toEqual(["start", "event", "new_head"]);  });
 
   // docs/specs/pr-review-merge-and-deploy.md, slice 5, DI-21.121. A merged pull request keeps its
   // workflow open for the deploys of the merge commit.
@@ -592,6 +599,9 @@ describe("pullRequestWorkflow wake-up of a workflow from 0.25.0", () => {
         signalArgs: [edited],
       });
       await waitFor(() => taken.length === 1, "the edit on 0.25.0");
+      // Issue #192. The old worker stops only when the workflow waits. A workflow task it took while
+      // it stopped stayed started until its timeout, with the time skipping locked.
+      await waitForIdle(environment.client.workflow.getHandle(workflowId));
     });
     const handle = environment.client.workflow.getHandle(workflowId);
     const hasTimer = async (): Promise<boolean> => (await handle.fetchHistory()).events?.some((event) => event.timerStartedEventAttributes) === true;
