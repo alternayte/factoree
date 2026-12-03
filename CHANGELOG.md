@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-03
+
 ### Added
 
 - Live matrix (#133). `docs/build/live-matrix.md` lists each "How I know it works" line of each spec that needs a real service, with its state, its mode and its evidence. `checks/live-matrix.sh` fails `npm run lint` when a spec has no section, or when a spec changed after a pass of one of its rows. `just live <scenario>` runs one of seven scenarios against the install at `LIVE_FACTOREE_URL`: `drain-upgrade`, `first-run`, `setup-fresh`, `pr-follow-up`, `bring-current`, `change-set` and `l4-merge-deploy`. `just live` runs all of them in that order. A scenario acts through Linear and GitHub, asserts from the administration API with `LIVE_FACTOREE_API_KEY`, and prints its matrix rows. A row reads `passed` only on a tagged release or release candidate. A missing key or fixture exits 78 with `BLOCKED_EXTERNAL` before any side effect. `docs/live-acceptance.md` lists the fixtures.
