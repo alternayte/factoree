@@ -596,6 +596,9 @@ Spec: [`docs/specs/registry-mapping.md`](../specs/registry-mapping.md).
 | 6 | A failed restore through a mapping fails setup with the output tail and the mapping. | not run | by hand |  |  |  |  |  |
 | 7 | The setup report lists each mapping and its file count. | not run | by hand |  |  |  |  |  |
 | 8 | A change of a mapping starts a new setup that is not skipped. | not run | by hand |  |  |  |  |  |
+| 9 | A Node repository whose `.npmrc` holds `@acme:registry=https://npm.acme.internal` and a mapping of `https://npm.acme.internal/` to a reachable mirror: a run that adds an `@acme` package restores. Its pull request holds `https://npm.acme.internal` in `.npmrc` and the private `resolved` URL in the lockfile. | not run | by hand |  |  |  |  |  |
+| 10 | A `.yarnrc.yml` with `npmRegistryServer: "https://npm.acme.internal"` is rewritten, and the setup proof restores. | not run | by hand |  |  |  |  |  |
+| 11 | A `package-lock.json` with 200 `resolved` URLs on the mapped host: the setup report lists no derived host for it, and the repository picker shows none. | not run | by hand |  |  |  |  |  |
 
 ## release-0-1-0
 

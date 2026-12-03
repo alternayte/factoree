@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setupInputKeyOf, type SetupPromptInputs } from "~/activities/setup.activities.js";
-import { goEnvironmentOf, GoMappingConflictError, validateRegistryMappings, type RegistryMapping } from "~/domain/products/registry-mappings.js";
+import { forwardText, goEnvironmentOf, GoMappingConflictError, urlIsMapped, validateRegistryMappings, type RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { deriveHosts, uncoveredDerivedHosts } from "~/domain/setup/derived-hosts.js";
 
 /** docs/specs/registry-mapping.md. */
@@ -92,44 +92,91 @@ describe("setup input key of the registry mappings", () => {
   });
 });
 
-describe("derived hosts that a registry mapping covers (DI-21.386, DI-21.390)", () => {
-  const coverage = (registryMappings: RegistryMapping[]) => ({ allowedDomains: [], credentialHosts: [], githubRepositories: [], registryMappings });
-  const leftOf = (derived: ReturnType<typeof deriveHosts>, mappings: RegistryMapping[]) =>
-    uncoveredDerivedHosts(derived, coverage(mappings)).map((entry) => `${entry.host} ${entry.repository ?? ""}`.trim());
+describe("a URL source without its closing slash (DI-21.401)", () => {
+  const mappings: RegistryMapping[] = [{ kind: "url", source: "https://npm.acme.internal/", target: "https://mirror.example/npm/" }];
+
+  it("maps the source where the URL ends, and never a longer host", () => {
+    expect(forwardText('npm config set registry "https://npm.acme.internal" && curl https://npm.acme.internal/x', mappings)).toBe(
+      'npm config set registry "https://mirror.example/npm" && curl https://mirror.example/npm/x',
+    );
+    expect(forwardText("https://npm.acme.internal", mappings)).toBe("https://mirror.example/npm");
+    const others = "https://npm.acme.internal-mirror.example/ https://npm.acme.internal.example https://npm.acme.internal:8443/";
+    expect(forwardText(others, mappings)).toBe(others);
+    expect(urlIsMapped("https://npm.acme.internal", mappings)).toBe(true);
+    expect(forwardText("GOPROXY=https://npm.acme.internal,direct", mappings)).toBe("GOPROXY=https://mirror.example/npm,direct");
+    expect(urlIsMapped("https://npm.acme.internal-mirror.example", mappings)).toBe(false);
+    expect(urlIsMapped("https://npm.acme.internal-mirror.example/npm/", mappings)).toBe(false);
+  });
+
+  it("refuses a prefix that holds a quote, an angle bracket, a hash, a comma or a closing brace", () => {
+    const problems = validateRegistryMappings([{ kind: "url", source: "https://npm.acme.internal/#a/", target: "https://mirror.example/npm/" }]);
+    expect(problems.join(" ")).toContain('holds a quote, "<", ">", "#", "," or "}"');
+    expect(validateRegistryMappings([{ kind: "url", source: "https://npm.acme.internal/a,b/", target: "https://mirror.example/npm/" }])).toHaveLength(1);
+  });
+});
+
+describe("derived hosts that a registry mapping covers (DI-21.386, DI-21.390, DI-21.402)", () => {
+  const coverage = { allowedDomains: [], credentialHosts: [], githubRepositories: [] };
+  const leftOf = (derived: ReturnType<typeof deriveHosts>) => uncoveredDerivedHosts(derived, coverage).map((entry) => `${entry.host} ${entry.repository ?? ""}`.trim());
+  const npm: RegistryMapping[] = [{ kind: "url", source: "https://npm.acme.internal/", target: "https://mirror.example/npm/" }];
 
   it("drops an entry only when a source starts the literal text of each URL the repository names for it", () => {
-    const derived = deriveHosts([
-      { path: ".npmrc", text: "registry=https://npm.acme.internal/repository/npm/\n" },
-      { path: "tools/.npmrc", text: "@tools:registry=https://npm.acme.internal/repository/tools/\n" },
-      {
-        path: "package.json",
-        text: JSON.stringify({ dependencies: { a: "git+https://github.com/acme/a.git", b: "git+https://github.com/other/b.git", c: "github:acme/c" } }),
-      },
-    ]);
     const mappings: RegistryMapping[] = [
       { kind: "url", source: "https://npm.acme.internal/repository/npm/", target: "https://acme.jfrog.example/npm/" },
       { kind: "url", source: "https://github.com/acme/", target: "https://git.acme-cloud.example/acme/" },
     ];
+    const derived = deriveHosts(
+      [
+        { path: ".npmrc", text: "registry=https://npm.acme.internal/repository/npm/\n" },
+        { path: "tools/.npmrc", text: "@tools:registry=https://npm.acme.internal/repository/tools/\n" },
+        {
+          path: "package.json",
+          text: JSON.stringify({ dependencies: { a: "git+https://github.com/acme/a.git", b: "git+https://github.com/other/b.git", c: "github:acme/c" } }),
+        },
+      ],
+      mappings,
+    );
     // The tools feed on the same host is not mapped, other/b is another repository, and the shorthand
     // github:acme/c is text the rewrite never touches.
-    expect(leftOf(derived, mappings)).toEqual(["github.com acme/c", "github.com other/b", "npm.acme.internal"]);
+    expect(leftOf(derived)).toEqual(["github.com acme/c", "github.com other/b", "npm.acme.internal"]);
   });
 
-  it("never drops an entry whose URL list was cut", () => {
-    const lock = Array.from({ length: 25 }, (_, index) => `"resolved": "https://npm.acme.internal/repository/npm/p${index}.tgz"`).join(",\n");
-    const derived = deriveHosts([{ path: "package-lock.json", text: `{${lock}}` }]);
-    expect(derived[0]?.partial).toBe(true);
-    expect(leftOf(derived, [{ kind: "url", source: "https://npm.acme.internal/repository/npm/", target: "https://acme.jfrog.example/npm/" }])).toEqual([
-      "npm.acme.internal",
-    ]);
+  it("covers a lockfile entry with 200 URLs on the mapped host, and keeps one with an unmapped URL past the cut", () => {
+    const urls = Array.from({ length: 200 }, (_, index) => `"resolved": "https://npm.acme.internal/p${index}/-/p${index}-1.0.0.tgz"`);
+    const covered = deriveHosts([{ path: "package-lock.json", text: `{${urls.join(",\n")}}` }], npm);
+    expect(covered[0]).toMatchObject({ partial: true, mapped: true });
+    expect(covered[0]?.urls).toHaveLength(20);
+    expect(leftOf(covered)).toEqual([]);
+
+    const other = [...urls, '"resolved": "https://npm.acme.internal:8443/q/-/q-1.0.0.tgz"'];
+    const uncovered = deriveHosts([{ path: "package-lock.json", text: `{${other.join(",\n")}}` }], npm);
+    expect(uncovered[0]?.mapped).toBeUndefined();
+    expect(leftOf(uncovered)).toEqual(["npm.acme.internal"]);
+  });
+
+  it("covers a source written without its closing slash, and keeps an entry with no stored coverage or another entry of the host", () => {
+    expect(deriveHosts([{ path: ".npmrc", text: "registry=https://npm.acme.internal\n" }], npm)[0]?.mapped).toBe(true);
+    expect(leftOf([{ host: "npm.acme.internal", source: ".npmrc", kind: "registry", urls: ["https://npm.acme.internal/"] }])).toEqual(["npm.acme.internal"]);
+    const unnamed = deriveHosts(
+      [
+        { path: ".npmrc", text: "registry=https://npm.acme.internal/\n" },
+        { path: "pnpm-lock.yaml", text: "resolution: {tarball: https://npm.acme.internal/a.tgz}\n" },
+        { path: ".github/workflows/ci.yml", text: "env:\n  GOPRIVATE: npm.acme.internal\n" },
+      ],
+      npm,
+    );
+    expect(leftOf(unnamed)).toEqual(["npm.acme.internal"]);
   });
 
   it("keeps a git dependency apart from a Go module pattern of the same host", () => {
-    const derived = deriveHosts([
-      { path: ".github/workflows/ci.yml", text: "env:\n  GOPRIVATE: git.acme.example/team\n" },
-      { path: "requirements.txt", text: "git+ssh://git@git.acme.example/tools/lib.git\n" },
-    ]);
-    const left = uncoveredDerivedHosts(derived, coverage([{ kind: "go", source: "git.acme.example/team", target: "https://goproxy.acme-cloud.example" }]));
+    const derived = deriveHosts(
+      [
+        { path: ".github/workflows/ci.yml", text: "env:\n  GOPRIVATE: git.acme.example/team\n" },
+        { path: "requirements.txt", text: "git+ssh://git@git.acme.example/tools/lib.git\n" },
+      ],
+      [{ kind: "go", source: "git.acme.example/team", target: "https://goproxy.acme-cloud.example" }],
+    );
+    const left = uncoveredDerivedHosts(derived, coverage);
     expect(left.map((entry) => `${entry.kind} ${entry.host} ${(entry.modules ?? []).join(",")}`.trim())).toEqual(["git git.acme.example"]);
   });
 });
