@@ -4,6 +4,7 @@ import type { Blocker, CreateWaitingRunInput, WaitingRun, WaitingRunStore, Waiti
 import type { StopRequest } from "~/domain/runs/run-stop.js";
 import { failureCategoryOf } from "~/domain/runs/failure-category.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
+import { buildInfo } from "~/config/build-info.js";
 
 const WAITING = "WAITING_FOR_BLOCKERS";
 const HELD = "WAITING_FOR_UPDATE";
@@ -81,6 +82,10 @@ export class PrismaWaitingRunStore implements WaitingRunStore {
           status: input.status ?? WAITING,
           blockers: input.blockers === null ? Prisma.DbNull : (input.blockers as unknown as Prisma.InputJsonValue),
           waitingStartInput: input.startInput as unknown as Prisma.InputJsonValue,
+          // docs/specs/retro-agent.md, DI-21.410. A waiting run that a stop cancels never reaches a
+          // worker, so it keeps the build that wrote it. The adopting worker overwrites both.
+          factoreeVersion: buildInfo.version,
+          factoreeCommit: buildInfo.commit,
         },
         select: { id: true },
       });

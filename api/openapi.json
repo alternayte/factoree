@@ -27179,12 +27179,16 @@
                                   },
                                   "unknownRuns": {
                                     "type": "number"
+                                  },
+                                  "unknownBuilds": {
+                                    "type": "number"
                                   }
                                 },
                                 "required": [
                                   "oldest",
                                   "newest",
-                                  "unknownRuns"
+                                  "unknownRuns",
+                                  "unknownBuilds"
                                 ]
                               },
                               {
@@ -27216,6 +27220,9 @@
                           "runVersionRange"
                         ]
                       }
+                    },
+                    "firstVersionedRelease": {
+                      "type": "string"
                     },
                     "signalResults": {
                       "type": "array",
@@ -27330,6 +27337,7 @@
                     "events",
                     "sessions",
                     "findings",
+                    "firstVersionedRelease",
                     "signalResults",
                     "webResults"
                   ]

@@ -7,7 +7,7 @@ import { defaultRetroSettings, RETRO_SCHEDULES, type RetroSchedule, type RetroSe
 import { signalQuerySchema, type SignalSourceInput, type SignalSourceKind, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
 import type { CheckedFinding, RetroFindingKind, RetroFindingStatus } from "~/domain/retro/retro-finding.js";
 import { titleKeyOf } from "~/domain/retro/retro-finding.js";
-import { FIRST_RETRO_WINDOW_MS, runVersionRangeOf, type RetroMetrics, type RetroRunExport, type RunVersionRange } from "~/domain/retro/retro-export.js";
+import { runVersionRangeOf, type RetroMetrics, type RetroRunExport, type RunVersionRange } from "~/domain/retro/retro-export.js";
 import type { FetchedSignal } from "~/domain/retro/signal-fetch.js";
 import { transcriptObjectKey, type KeptTranscript, type TranscriptStore } from "~/domain/retro/transcript.js";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
@@ -462,16 +462,16 @@ export class PrismaRetroStore {
 
   /**
    * The ended runs of a product in the window, newest first, at most `limit`, as the retro agent
-   * reads them. Every text here is a redacted record Factoree wrote itself. A first retro has no
-   * window start and reads FIRST_RETRO_WINDOW_MS back from its end, as its signals do (DI-21.411).
+   * reads them. Every text here is a redacted record Factoree wrote itself. `since` is the read
+   * start of retroReadStartOf, which bounds a first retro too (DI-21.411).
    */
-  async exportRuns(tenantId: string, productId: string, windowStart: Date | null, windowEnd: Date, limit: number): Promise<Omit<RetroRunExport, "transcripts">[]> {
+  async exportRuns(tenantId: string, productId: string, since: Date, windowEnd: Date, limit: number): Promise<Omit<RetroRunExport, "transcripts">[]> {
     const rows = await this.prisma.run.findMany({
       where: {
         tenantId,
         productId,
         status: { in: [...TERMINAL_RUN_STATUSES] },
-        completedAt: { lte: windowEnd, gt: windowStart ?? new Date(windowEnd.getTime() - FIRST_RETRO_WINDOW_MS) },
+        completedAt: { lte: windowEnd, gt: since },
       },
       orderBy: { completedAt: "desc" },
       take: limit,

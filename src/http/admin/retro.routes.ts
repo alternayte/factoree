@@ -7,7 +7,7 @@ import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import { findingIssueText, RETRO_FINDING_KINDS, RETRO_FINDING_STATUSES } from "~/domain/retro/retro-finding.js";
-import { FIRST_RETRO_WINDOW_MS } from "~/domain/retro/retro-export.js";
+import { FIRST_RETRO_WINDOW_MS, FIRST_VERSIONED_RELEASE } from "~/domain/retro/retro-export.js";
 import { RETRO_SCHEDULES, retroSettingsInputSchema, retroSettingsProblems, type RetroSettings } from "~/domain/retro/retro-settings.js";
 import { fetchSignals } from "~/domain/retro/signal-fetch.js";
 import { SIGNAL_SOURCE_KINDS, signalSourceInputSchema, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
@@ -114,9 +114,13 @@ export const retroDetailSchema = retroSummarySchema.extend({
   /** DI-21.412. The Factoree release range of the runs a finding cites, null with no cited run. */
   findings: z.array(
     findingSchema.extend({
-      runVersionRange: z.object({ oldest: z.string().nullable(), newest: z.string().nullable(), unknownRuns: z.number() }).nullable(),
+      runVersionRange: z
+        .object({ oldest: z.string().nullable(), newest: z.string().nullable(), unknownRuns: z.number(), unknownBuilds: z.number() })
+        .nullable(),
     }),
   ),
+  /** DI-21.410. The first release that records its version on each run, so the page and the prompt agree. */
+  firstVersionedRelease: z.string(),
   signalResults: z.array(
     z.object({
       id: z.string(),
@@ -435,6 +439,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
         findings: retro.findings.map((finding) => ({ ...finding, decidedAt: iso(finding.decidedAt), createdAt: finding.createdAt.toISOString() })),
         signalResults: retro.signalResults,
         webResults: retro.webResults,
+        firstVersionedRelease: FIRST_VERSIONED_RELEASE,
       });
     },
   );

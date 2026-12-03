@@ -6794,8 +6794,10 @@ export type GetRetroResponses = {
         oldest: string | null;
         newest: string | null;
         unknownRuns: number;
+        unknownBuilds: number;
       } | null;
     }>;
+    firstVersionedRelease: string;
     signalResults: Array<{
       id: string;
       productId: string;

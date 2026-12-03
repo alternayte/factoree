@@ -309,7 +309,7 @@ function FindingItem({
         {finding.runVersionRange ? (
           <>
             <dt className="t-label text-mute">Factoree version</dt>
-            <dd className="min-w-0 font-mono break-words">{formatVersionRange(finding.runVersionRange)}</dd>
+            <dd className="min-w-0 font-mono break-words">{formatVersionRange(finding.runVersionRange, retro.firstVersionedRelease)}</dd>
           </>
         ) : null}
         {finding.signalResultIds.length > 0 ? (

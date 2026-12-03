@@ -79,29 +79,51 @@ export const MAX_RETRO_RUNS = 200;
 /** The window of the first retro of a tenant, which has no earlier successful retro. */
 export const FIRST_RETRO_WINDOW_MS = 7 * 24 * 60 * 60_000;
 
+/**
+ * DI-21.411. The start of the runs and the signals a retro reads: the end of the last successful
+ * retro, or FIRST_RETRO_WINDOW_MS before the end for a first retro.
+ */
+export const retroReadStartOf = (windowStart: Date | null, windowEnd: Date): Date => windowStart ?? new Date(windowEnd.getTime() - FIRST_RETRO_WINDOW_MS);
+
 /** DI-21.410. The first release that records its version on each run. An older run holds null. */
-export const FIRST_VERSIONED_RELEASE = "0.34.2";
+export const FIRST_VERSIONED_RELEASE = "0.35.0";
 
 /**
- * DI-21.410. The oldest and newest Factoree release of some runs, and the count of runs with no
- * recorded release. A release that is not `X.Y.Z`, such as `dev`, sorts as 0.0.0.
+ * DI-21.410. A release version is `X.Y.Z` with an optional pre-release suffix. Any other value,
+ * such as `dev` from a build with no FACTOREE_VERSION, is an unknown build with no place in the order.
+ */
+export const isReleaseVersion = (version: string): boolean => /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version);
+
+/**
+ * DI-21.410, DI-21.412. The oldest and newest Factoree release of some runs, the count of runs
+ * with no recorded version (before FIRST_VERSIONED_RELEASE), and the count of runs of an unknown build.
  */
 export interface RunVersionRange {
   oldest: string | null;
   newest: string | null;
   unknownRuns: number;
+  unknownBuilds: number;
 }
 
 export const runVersionRangeOf = (versions: readonly (string | null)[]): RunVersionRange => {
-  const known = versions.filter((version): version is string => version !== null).sort(compareReleases);
-  return { oldest: known[0] ?? null, newest: known.at(-1) ?? null, unknownRuns: versions.length - known.length };
+  const releases = versions.filter((version): version is string => version !== null && isReleaseVersion(version)).sort(compareReleases);
+  const unknownRuns = versions.filter((version) => version === null).length;
+  return { oldest: releases[0] ?? null, newest: releases.at(-1) ?? null, unknownRuns, unknownBuilds: versions.length - releases.length - unknownRuns };
 };
 
-/** DI-21.410. The runs per release, oldest first, with the unknown release last, for the retro prompt. */
+/**
+ * DI-21.410. The runs per version for the retro prompt: releases oldest first, then unknown builds
+ * by name, then the runs with no recorded version.
+ */
 export const runsPerVersionOf = (versions: readonly (string | null)[]): Array<{ version: string | null; runs: number }> => {
   const counts = new Map<string | null, number>();
   for (const version of versions) counts.set(version, (counts.get(version) ?? 0) + 1);
+  const rank = (version: string | null): number => (version === null ? 2 : isReleaseVersion(version) ? 0 : 1);
   return [...counts.entries()]
     .map(([version, runs]) => ({ version, runs }))
-    .sort((a, b) => (a.version === null ? 1 : b.version === null ? -1 : compareReleases(a.version, b.version) || a.version.localeCompare(b.version)));
+    .sort((a, b) => {
+      const byRank = rank(a.version) - rank(b.version);
+      if (byRank !== 0 || a.version === null || b.version === null) return byRank;
+      return (rank(a.version) === 0 ? compareReleases(a.version, b.version) : 0) || a.version.localeCompare(b.version);
+    });
 };
