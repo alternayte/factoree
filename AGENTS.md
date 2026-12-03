@@ -136,3 +136,5 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - probe: a named read-only command in .factoree/config.yaml that a plan entry polls to look at service state, proven by the setup run. Avoid: state query, observer, inspector.
 - not proven: the label of a criterion whose base result differs from the result the contract froze. Avoid: unproven, weak check, false pass.
 - registry mapping: a product setting that points a private package source the sandbox cannot reach to a reachable target, applied in every sandbox and mapped back at patch capture, never committed. Avoid: registry swap, feed swap, registry rewrite.
+- state check: the one Factoree check run on each head of a Factoree pull request, which shows what Factoree does now, why and what comes next, and never fails. Avoid: status check, progress check, Factoree status.
+- cause trailer: the Factoree-Cause git trailer on a commit that Factoree pushes, which names the finding, check, human or base that the commit answers. Avoid: commit tag, commit reason.

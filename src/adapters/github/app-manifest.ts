@@ -19,8 +19,9 @@ export const GITHUB_APP_PERMISSIONS = {
   deployments: "read",
   metadata: "read",
   // docs/specs/pr-review-merge-and-deploy.md. The PR reviewer verdict is a check run or a commit
-  // status on the pull request head.
-  checks: "read",
+  // status on the pull request head. docs/specs/pr-live-state.md changes it to write: Factoree keeps
+  // its `Factoree` state check on each head.
+  checks: "write",
   // docs/specs/change-sets.md, DI-21.155. Factoree sets the factoree/change-set status on each
   // consumer head of a change set.
   statuses: "write",

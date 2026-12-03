@@ -86,6 +86,7 @@ import type { IssueStatusPort } from "~/domain/runs/issue-status.js";
 import { createPullRequestActivities } from "./pull-request.activities.js";
 import type { DeployPort } from "~/domain/pull-requests/deploys.js";
 import type { ChangeSetStore, CommitStatusPort } from "~/domain/pull-requests/change-set-status.js";
+import type { StateCheckPort } from "~/domain/pull-requests/state-check.js";
 import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { PullRequestReviewPort } from "~/domain/pull-requests/pr-follow-up.js";
 import type { AutoMergePort } from "~/domain/pull-requests/auto-merge.js";
@@ -252,6 +253,8 @@ export interface ActivityDependencies {
   changeSets?: ChangeSetStore | undefined;
   /** docs/specs/change-sets.md, slice 8. The `factoree/change-set` commit status. A worker without it sets none. */
   commitStatuses?: CommitStatusPort | undefined;
+  /** docs/specs/pr-live-state.md. The `Factoree` state check of each pull request head. A worker without it writes none. */
+  stateChecks?: StateCheckPort | undefined;
   /** The product page of the Factoree UI, which a missing-host post names. */
   productPageUrl?: ((productId: string) => string) | undefined;
   /** docs/specs/run-diagnostics.md. The Run page of a run, linked from its failure post. */
@@ -574,6 +577,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     tokens: dependencies.tokens,
     stages: dependencies.stages,
     events: dependencies.events,
+    runPageUrl: dependencies.runPageUrl,
   }),
   ...createProofPackActivities({
     runs: dependencies.runs,
@@ -675,6 +679,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     credentialHosts: dependencies.hostCredentials?.hosts,
     derivedHostCoverage: dependencies.hostCredentials?.coverage,
     repositories: dependencies.repositories,
+    productPageUrl: dependencies.productPageUrl,
   }),
   ...createAppChangeActivities({
     setups: dependencies.setups ?? NO_SETUP_STORE,
@@ -728,6 +733,10 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     commitStatuses: dependencies.commitStatuses ?? NO_COMMIT_STATUSES,
     ...(dependencies.factoreeAppSlug === undefined ? {} : { factoreeAppSlug: dependencies.factoreeAppSlug }),
     redactText: (text: string) => dependencies.redactor.redactText(text),
+    stateChecks: dependencies.stateChecks,
+    runPageUrl: dependencies.runPageUrl,
+    runIdOfWorkflow: (tenantId: string, workflowId: string) => dependencies.runs.findIdByWorkflowId(tenantId, workflowId),
+    events: dependencies.events,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
   ...(dependencies.webhookRedelivery === undefined

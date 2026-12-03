@@ -653,6 +653,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     },
     // DI-21.104. The PR workflow steers auto-merge at its start. No GitHub answers here.
     steerAutoMerge: async () => ({ state: "off" }),
+    // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
+    writeStateCheck: async () => ({ written: false }),
     // docs/specs/pr-review-merge-and-deploy.md, slice 3. No review event reaches the PR workflow here.
     planPullRequestFollowUp: async () => ({ kind: "none", reason: "no review event" }),
     // docs/specs/drain-mode.md. Drain mode is off.

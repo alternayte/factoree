@@ -5,6 +5,7 @@ import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
+import { commitCauses } from "../../../domain/publishing/commit-trailers.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
@@ -43,7 +44,25 @@ export interface ExistingPullRequest {
    * the commit is published. Absent in a history from before the replies.
    */
   handled?: HandledThreads;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.403. The base cause of a run that finishes a bring-current
+   * update: `base-conflict` for a conflict, `bring-current` for a failed check of the clean merge.
+   */
+  baseCause?: "base-conflict" | "bring-current";
 }
+
+/**
+ * DI-21.403. The `Factoree-Cause` values of a commit on the pull request: each kept review app
+ * finding by its app, each repaired CI check, each human decision that asked for a change, and the
+ * base update when the commit merges the base.
+ */
+export const commitCausesOf = (pullRequest: ExistingPullRequest, mergesBase: boolean): string[] =>
+  commitCauses({
+    findings: (pullRequest.handled?.kept ?? []).map(({ finding }) => finding),
+    decisions: pullRequest.handled?.decisions ?? [],
+    ciChecks: pullRequest.proofPack.ciFailures ?? [],
+    base: mergesBase && pullRequest.baseCause !== undefined ? { kind: pullRequest.baseCause, branch: pullRequest.baseBranch } : null,
+  });
 
 /** DI-21.216. The kept review app findings and the human decisions a PR follow-up run carries out. */
 export interface HandledThreads {
@@ -98,6 +117,7 @@ const publishOne = async (
       pullRequestUrl: pullRequest.url,
       pullRequestNumber: pullRequest.number,
       contractRevision: pullRequest.contractRevision,
+      causes: commitCausesOf(pullRequest, pullRequest.mergesBase),
     });
     return { ...pushed, pullRequestUrl: pullRequest.url, pullRequestNumber: pullRequest.number, branch: pullRequest.headBranch, created: false };
   } catch (error) {
@@ -349,7 +369,12 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   let published: PublishedTarget[];
   if (changeSet) set = await publishChangeSet(run, checked, bases, setFacts);
   else if (setMembers !== null && pullRequest !== null) {
-    set = await publishSetFollowUp(run, checked, bases, setFacts, { pullRequestId: pullRequest.pullRequestId, mergesBase: pullRequest.mergesBase, members: setMembers });
+    set = await publishSetFollowUp(run, checked, bases, setFacts, {
+      pullRequestId: pullRequest.pullRequestId,
+      mergesBase: pullRequest.mergesBase,
+      members: setMembers,
+      causes: (merges) => commitCausesOf(pullRequest, merges),
+    });
   }
   if (set !== null) {
     published = set.published;
