@@ -27,6 +27,8 @@ export interface BuildReviewerInput {
   imageFiles?: string[];
   /** docs/specs/self-retro.md. True for a `self-improvement` work item. */
   selfImprovement?: boolean;
+  /** DI-21.443. Every file under src/prompts/ of the reviewed tree, read only for such a work item. */
+  promptFiles?: ReadonlyMap<string, string>;
 }
 
 export interface ReviewerInput {
@@ -53,7 +55,7 @@ export const buildReviewerInput = (input: BuildReviewerInput): ReviewerInput => 
       actionPolicy: input.actionPolicy.describe(),
       reportSchema: REVIEW_REPORT_SCHEMA_TEXT,
       imageFiles: input.imageFiles ?? [],
-      selfImprovement: input.selfImprovement === true ? { unbumpedPrompts: unbumpedPromptFiles(input.sourceDiff) } : null,
+      selfImprovement: input.selfImprovement === true ? { unbumpedPrompts: unbumpedPromptFiles(input.sourceDiff, input.promptFiles ?? new Map()) } : null,
     }),
     promptVersion: REVIEWER_PROMPT_VERSION,
     environment: { ...input.projectTestSecrets },

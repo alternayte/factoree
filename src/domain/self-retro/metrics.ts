@@ -17,6 +17,9 @@ export interface MetricRun {
   costUsd: number | null;
   humanTouches: number;
   factoreeVersion: string | null;
+  /** DI-21.445. The build commit of the run, and when it ended. */
+  factoreeCommit: string | null;
+  endedAt: string | null;
   /** The prompt version of each agent execution of the run, such as `refiner@16`. */
   promptVersions: readonly string[];
   evidence: FailureClassEvidence;
@@ -133,4 +136,43 @@ export const checkPrediction = (input: {
   if (input.before.length < PREDICTION_MIN_RUNS || input.after.length < PREDICTION_MIN_RUNS || before === null || after === null) return { ...base, state: "too_few_runs" };
   const moved = input.prediction.direction === "up" ? after - before : before - after;
   return { ...base, state: moved >= input.prediction.amount ? "held" : "not_held" };
+};
+
+/**
+ * docs/specs/self-retro.md, DI-21.445. The first release that held a merged self pull request: the
+ * oldest release among the runs whose build commit holds the merge commit, and when the first such
+ * run ended. `commits` is the first-parent commit list of the running build, newest first: a commit
+ * of the list holds the merge commit when it stands at or before it. Null while no run holds it.
+ */
+export const firstReleaseHolding = (commits: readonly string[], mergeCommit: string, runs: readonly MetricRun[]): { release: string; at: Date } | null => {
+  const index = new Map(commits.map((commit, at) => [commit, at]));
+  const merge = index.get(mergeCommit);
+  if (merge === undefined) return null;
+  const holding = runs.filter((run) => {
+    const at = run.factoreeCommit === null ? undefined : index.get(run.factoreeCommit);
+    return run.factoreeVersion !== null && at !== undefined && at <= merge;
+  });
+  const release = holding.map((run) => run.factoreeVersion!).sort(compareReleases)[0];
+  if (release === undefined) return null;
+  const ended = holding.filter((run) => run.factoreeVersion === release && run.endedAt !== null).map((run) => run.endedAt!).sort()[0];
+  return { release, at: ended === undefined ? new Date() : new Date(ended) };
+};
+
+/** The least runs on newer releases a window needs before Factoree says a class is not seen. */
+export const NOT_SEEN_MIN_RUNS = 3;
+
+/**
+ * docs/specs/self-retro.md, DI-21.446. What the runs of a window say about a finding's failure class:
+ * `seen` when a run on a release newer than the finding's matches it, the oldest of those newer
+ * releases when at least NOT_SEEN_MIN_RUNS of them ran and none matches ("Not seen since"), and
+ * `unknown` when the window holds too few such runs or the class matches no run by definition (a
+ * diet class).
+ */
+export const notSeenSinceOf = (failureClass: string, foundOn: string, runs: readonly MetricRun[]): "seen" | "unknown" | { since: string } => {
+  const entry = failureClassOf(failureClass);
+  if (entry === null || entry.kinds.every((kind) => kind === "diet")) return "unknown";
+  const newer = runs.filter((run) => run.factoreeVersion !== null && compareReleases(run.factoreeVersion, foundOn) > 0);
+  if (newer.some((run) => entry.match(run.evidence))) return "seen";
+  if (newer.length < NOT_SEEN_MIN_RUNS) return "unknown";
+  return { since: newer.map((run) => run.factoreeVersion!).sort(compareReleases)[0]! };
 };

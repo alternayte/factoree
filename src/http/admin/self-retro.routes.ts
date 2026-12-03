@@ -458,21 +458,25 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
         selfRetroUrl: `${base}/settings/self-retro/${finding.selfRetroId}`,
       });
       const delegate = !finding.protectedCore;
+      // DI-21.448. The claim comes first, so a second request never creates a second issue.
+      const previous = await dependencies.selfRetros.claimForIssue(finding.id);
+      if (previous === null) return reply.code(409).send({ error: "another request decided the finding first" });
       let issue;
       try {
         issue = await (await dependencies.linearIssues(product.tenantId)).createIssue({ teamId: product.linearTeamId, ...text, delegate, labels: [SELF_IMPROVEMENT_LABEL] });
       } catch (error) {
+        await dependencies.selfRetros.releaseClaim(finding.id, previous);
         dependencies.logger.warn("the self finding issue was not created", { finding_id: finding.id, error: String(error) });
         return reply.code(502).send({ error: dependencies.redactor.redactText(error instanceof Error ? error.message : String(error)) });
       }
-      if (!(await dependencies.selfRetros.markCreated(finding.id, issue, delegate, await byName(request)))) return reply.code(409).send({ error: "another request decided the finding first" });
+      if (!(await dependencies.selfRetros.markCreated(finding.id, issue, delegate, await byName(request)))) return reply.code(409).send({ error: "the finding lost its claim before the issue was recorded" });
       return reply.code(201).send(toFinding((await dependencies.selfRetros.finding(finding.id))!));
     },
   );
 
   /** The report of a finding: the typed fields as they are, the prose scrubbed again for the names the install knows now. */
   const renderedReport = async (finding: SelfFindingRecord) => {
-    const known = await dependencies.selfRetros.knownNames();
+    const known = await dependencies.selfRetros.knownNames(upstream);
     const scrub = (text: string) =>
       outwardScrub(text, { identifiers: [...known.identifiers, ...finding.runIds], names: known.names, sources: [], redact: (value) => dependencies.redactor.redactText(value) });
     const runs = await citedRunFacts(dependencies.prisma, finding.runIds);

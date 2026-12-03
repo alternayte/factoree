@@ -9,7 +9,8 @@ import { isProtectedPath } from "./protected-paths.js";
  * leave the install as they are. The free text (title, cause, change) passes the outward scrub.
  */
 
-export const SELF_FINDING_STATUSES = ["proposed", "already_proposed", "created", "reported", "dismissed"] as const;
+/** `creating` holds a finding while "Create issue" calls Linear (DI-21.448). */
+export const SELF_FINDING_STATUSES = ["proposed", "already_proposed", "creating", "created", "reported", "dismissed"] as const;
 export type SelfFindingStatus = (typeof SELF_FINDING_STATUSES)[number];
 
 /** The numbers a prediction may move. A rate is in percentage points, a cost in US dollars. */

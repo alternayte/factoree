@@ -8,7 +8,7 @@ import type { AgentRunnerRegistry, AgentRunResult } from "~/domain/runs/agent-ru
 import type { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { failureClassOf } from "~/domain/self-retro/failure-classes.js";
-import { checkPrediction, groupedMetricsOf, ranOnOrAfter, type MetricRun } from "~/domain/self-retro/metrics.js";
+import { checkPrediction, firstReleaseHolding, groupedMetricsOf, notSeenSinceOf, ranOnOrAfter, type MetricRun } from "~/domain/self-retro/metrics.js";
 import { outwardScrub, sharedWordIndex } from "~/domain/self-retro/outward-scrub.js";
 import { checkSelfFinding, MAX_SELF_FINDINGS, selfFindingsFileSchema, type SelfRetroInput } from "~/domain/self-retro/self-finding.js";
 import { metricRunOf, scrubSourcesOf, type SelfRunExport } from "~/domain/self-retro/self-export.js";
@@ -72,12 +72,13 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
     return archive;
   };
 
-  const buildCommits = async (): Promise<Set<string>> => {
-    if (build.buildCommitsPath === null) return new Set();
+  /** The first-parent commits of the running build, newest first (DI-21.445). */
+  const buildCommits = async (): Promise<string[]> => {
+    if (build.buildCommitsPath === null) return [];
     try {
-      return new Set(parseBuildCommits((await dependencies.readFile(build.buildCommitsPath)).toString("utf8")));
+      return parseBuildCommits((await dependencies.readFile(build.buildCommitsPath)).toString("utf8"));
     } catch {
-      return new Set();
+      return [];
     }
   };
 
@@ -155,6 +156,12 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
     }
     const metricRuns = exported.map(metricRunOf);
     const metrics = groupedMetricsOf(metricRuns);
+    // DI-21.446. "Not seen since" comes from the runs of the window, not from what the model repeats.
+    for (const finding of await dependencies.selfRetros.notSeenCandidates()) {
+      const seen = notSeenSinceOf(finding.failureClass, finding.factoreeVersion, metricRuns);
+      if (seen === "seen" && finding.notSeenSince !== null) await dependencies.selfRetros.setNotSeenSince(finding.id, null);
+      if (typeof seen === "object" && finding.notSeenSince === null) await dependencies.selfRetros.setNotSeenSince(finding.id, seen.since);
+    }
     if (exported.length === 0) {
       await dependencies.selfRetros.recordSession(selfRetroId, { runCount: 0, runner: runnerName, model: settings.model, effort: settings.effort, outcome: null, costUsd: null, durationMs: Date.now() - started, metrics });
       await dependencies.selfRetros.addEvents(selfRetroId, [event("session_skipped", "No shared run ended in the window, so no session ran.")]);
@@ -216,8 +223,11 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
         findingsPath,
       });
       const runner = dependencies.runners.get(runnerName);
-      const startSession = (timeoutMs: number) =>
+      // DI-21.449. The cost cap is the session budget: Claude Code stops at it, and a hang retry
+      // gets only what the first session left.
+      const startSession = (timeoutMs: number, budgetUsd: number) =>
         runner.run({
+          maxBudgetUsd: budgetUsd,
           runId: sessionRunId,
           tenantId: retro.tenantIds[0]!,
           role: "retro",
@@ -230,9 +240,16 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
           actionPolicy: buildActionPolicy({ role: "retro" }),
           deadline: Date.now() + timeoutMs,
         });
-      const results: AgentRunResult[] = [await startSession(SESSION_TIMEOUT_MS)];
+      const results: AgentRunResult[] = [await startSession(SESSION_TIMEOUT_MS, settings.costCapUsd)];
       const left = SESSION_TIMEOUT_MS - (Date.now() - started);
-      if (results[0]?.outcome === "hung" && left >= HANG_RETRY_MIN_MS) results.push(await startSession(left));
+      const budgetLeft = settings.costCapUsd - (results[0]?.usage?.costUsd ?? 0);
+      if (results[0]?.outcome === "hung") {
+        if (budgetLeft <= 0) {
+          await dependencies.selfRetros.addEvents(selfRetroId, [event("session_skipped", `The session hung after it spent the cost cap of ${settings.costCapUsd.toFixed(2)} USD, so Factoree started it no second time.`)]);
+        } else if (left >= HANG_RETRY_MIN_MS) {
+          results.push(await startSession(left, budgetLeft));
+        }
+      }
       const result = results.at(-1)!;
       const costs = results.map((entry) => entry.usage?.costUsd).filter((cost): cost is number => cost !== null && cost !== undefined);
       const costUsd = costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0);
@@ -254,7 +271,7 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
         runs: new Map(exported.map((run) => [run.id, { workItem: run.workItem, repairs: run.repairCount, humanTouches: run.humanTouches.length }])),
         lineAt: (path, line) => source.source.lineAt(path, line),
       };
-      const known = await dependencies.selfRetros.knownNames();
+      const known = await dependencies.selfRetros.knownNames(build.upstreamRepository);
       const tickets = await dependencies.selfRetros.ticketTexts(exported.map((run) => run.id));
       const open = await dependencies.selfRetros.openByFingerprint();
       const kept: StoredSelfFinding[] = [];
@@ -298,8 +315,6 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
       await dependencies.selfRetros.storeFindings({ selfRetroId, factoreeVersion: build.version, factoreeCommit: build.commit, modifiedBuild: build.modifiedBuild, findings: kept });
       await dependencies.selfRetros.addEvents(selfRetroId, dropped);
       await dependencies.selfRetros.recordSession(selfRetroId, sessionFields);
-      // docs/specs/self-retro.md. After an upgrade, a finding whose fingerprint no longer fires shows "Not seen since".
-      await dependencies.selfRetros.markNotSeen(seen, build.version);
       return { costUsd: costUsd ?? 0, failure: null };
     } finally {
       await dependencies.sandbox.destroy(ref).catch(() => undefined);
@@ -324,15 +339,17 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
     for (const finding of candidates) {
       let release = finding.predictionRelease;
       let releaseAt = finding.predictionReleaseAt;
+      runs ??= await dependencies.selfRetros.metricRuns(retro.tenantIds, new Date(at.getTime() - PREDICTION_LOOKBACK_MS), PREDICTION_RUNS);
       if (release === null) {
         const merged = await dependencies.selfRetros.mergedSelfPullRequest(finding.linearIssueId!);
-        // The running build holds the merge commit: this is the first release here that holds it.
-        if (merged === null || !commits.has(merged.mergeCommitSha)) continue;
-        release = build.version;
-        releaseAt = at;
-        await dependencies.selfRetros.setPredictionRelease(finding.id, release, at);
+        if (merged === null) continue;
+        // DI-21.445. The oldest release whose runs' build commit holds the merge commit.
+        const first = firstReleaseHolding(commits, merged.mergeCommitSha, runs);
+        if (first === null) continue;
+        release = first.release;
+        releaseAt = first.at;
+        await dependencies.selfRetros.setPredictionRelease(finding.id, release, releaseAt);
       }
-      runs ??= await dependencies.selfRetros.metricRuns(retro.tenantIds, new Date(at.getTime() - PREDICTION_LOOKBACK_MS), PREDICTION_RUNS);
       const on = release;
       const after = runs.filter((run) => ranOnOrAfter(run.factoreeVersion, on));
       const before = runs.filter((run) => run.factoreeVersion !== null && !ranOnOrAfter(run.factoreeVersion, on));

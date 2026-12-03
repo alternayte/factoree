@@ -27,6 +27,23 @@ export const PROTECTED_PATHS: readonly string[] = [
   "src/domain/evidence/",
   // The outward scrub, the self retro's own finding check and metrics, and this list.
   "src/domain/self-retro/",
+  // DI-21.444. The code that enforces the veto, the cap, the refusal and the scrub: the refusal at
+  // publication and its patch gate, the flag the refiner sets and the reviewer and publication
+  // read, the reviewer veto prompt, the locked cap of the products route, and the self retro
+  // activities, store and routes that apply the finding check and the scrub.
+  "src/workflows/agent-run/stages/publication.ts",
+  "src/workflows/agent-run/stages/refinement.ts",
+  "src/workflows/agent-run/patches.ts",
+  "src/workflows/agent-run/sessions.ts",
+  "src/domain/refinement/refinement-engine.ts",
+  "src/domain/review/reviewer-input.ts",
+  "src/prompts/reviewer.ts",
+  "src/activities/review.activities.ts",
+  "src/activities/publishing.activities.ts",
+  "src/activities/self-retro.activities.ts",
+  "src/http/admin/products.routes.ts",
+  "src/http/admin/self-retro.routes.ts",
+  "src/persistence/prisma/self-retro.prisma.ts",
   // The checks of the repository and CI.
   "checks/",
   "justfile",

@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { decideAutonomy } from "~/domain/refinement/risk.js";
-import { checkPrediction, type MetricRun } from "~/domain/self-retro/metrics.js";
+import { checkPrediction, firstReleaseHolding, notSeenSinceOf, type MetricRun } from "~/domain/self-retro/metrics.js";
 import { outwardScrub } from "~/domain/self-retro/outward-scrub.js";
 import { protectedPathsOf } from "~/domain/self-retro/protected-paths.js";
 import { checkSelfFinding, fingerprintOf, type SelfRetroInput } from "~/domain/self-retro/self-finding.js";
@@ -165,6 +165,8 @@ const run = (id: string, version: string, failed: boolean): MetricRun => ({
   costUsd: 1,
   humanTouches: 0,
   factoreeVersion: version,
+  factoreeCommit: `commit-${version}`,
+  endedAt: "2026-12-01T00:00:00.000Z",
   promptVersions: [],
   evidence: { failureReason: null, events: failed ? [{ stage: "VALIDATING", role: "validator", kind: "command_failed", detail: { deniedHosts: ["x"] } }] : [], repairCauses: [], hungRoles: [] },
 });
@@ -187,6 +189,25 @@ describe("prediction check", () => {
 
   it("is too few runs after 14 days with fewer than 20 runs", () => {
     expect(check(runs(20, "0.35.0", 0.5), runs(5, "0.36.0", 0), new Date("2026-12-20T00:00:00Z"))?.state).toBe("too_few_runs");
+  });
+});
+
+describe("after a release", () => {
+  const runs = (count: number, version: string, failedShare: number) =>
+    Array.from({ length: count }, (_, at) => run(`${version}-${at}`, version, at < count * failedShare));
+
+  it("takes the oldest release whose build commit holds the merge commit", () => {
+    const commits = ["commit-0.37.0", "commit-0.36.0", "merge", "commit-0.35.0"];
+    expect(firstReleaseHolding(commits, "merge", [...runs(2, "0.35.0", 0), ...runs(2, "0.37.0", 0), ...runs(2, "0.36.0", 0)])?.release).toBe("0.36.0");
+    expect(firstReleaseHolding(commits, "merge", runs(2, "0.35.0", 0))).toBeNull();
+    expect(firstReleaseHolding(commits, "unknown-merge", runs(2, "0.37.0", 0))).toBeNull();
+  });
+
+  it("says not seen since a release only from the runs of newer releases", () => {
+    expect(notSeenSinceOf("refiner.egress-blocked-check", "0.35.0", [...runs(5, "0.35.0", 1), ...runs(3, "0.36.0", 0)])).toEqual({ since: "0.36.0" });
+    expect(notSeenSinceOf("refiner.egress-blocked-check", "0.35.0", runs(3, "0.36.0", 0.4))).toBe("seen");
+    expect(notSeenSinceOf("refiner.egress-blocked-check", "0.35.0", runs(2, "0.36.0", 0))).toBe("unknown");
+    expect(notSeenSinceOf("refiner.unused-rule", "0.35.0", runs(5, "0.36.0", 0))).toBe("unknown");
   });
 });
 
@@ -218,8 +239,25 @@ describe("protected core and the L2 lock", () => {
       "@@ -4 +4 @@",
       '-export const REVIEWER_PROMPT_VERSION = "reviewer@8";',
       '+export const REVIEWER_PROMPT_VERSION = "reviewer@9";',
+      "diff --git a/src/prompts/egress.ts b/src/prompts/egress.ts",
+      "--- a/src/prompts/egress.ts",
+      "+++ b/src/prompts/egress.ts",
+      "@@ -2 +2 @@",
+      '-  "Old egress line."',
+      '+  "New egress line."',
     ].join("\n");
-    expect(unbumpedPromptFiles(diff)).toEqual(["src/prompts/refiner.ts"]);
+    const files = new Map([
+      ["src/prompts/refiner.ts", 'import { egressBody } from "./egress.js";\nexport const REFINER_PROMPT_VERSION = "refiner@16";'],
+      ["src/prompts/reviewer.ts", 'export const REVIEWER_PROMPT_VERSION = "reviewer@9";'],
+      ["src/prompts/implementer.ts", 'import { egressBody } from "./egress.js";\nexport const IMPLEMENTER_PROMPT_VERSION = "implementer/15";'],
+      // A helper declares no version: its own diff needs none, and each prompt that imports it does.
+      ["src/prompts/egress.ts", "export const egressBody = () => '';"],
+      ["src/prompts/context-files.ts", "export const contextFilesBody = () => '';"],
+    ]);
+    expect(unbumpedPromptFiles(diff, files)).toEqual([
+      "src/prompts/refiner.ts",
+      "src/prompts/implementer.ts (it imports the changed src/prompts/egress.ts)",
+    ]);
   });
 });
 

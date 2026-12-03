@@ -25,6 +25,7 @@ const FEATURES = ["self-retro"];
 const STATUS_LABEL: Record<Finding["status"], string> = {
   proposed: "proposed",
   already_proposed: "already proposed",
+  creating: "creating issue",
   created: "issue created",
   reported: "report opened",
   dismissed: "dismissed",

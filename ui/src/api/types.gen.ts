@@ -7864,7 +7864,7 @@ export type GetSelfRetroResponses = {
       };
       fingerprint: string;
       protectedCore: boolean;
-      status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+      status: "proposed" | "already_proposed" | "creating" | "created" | "reported" | "dismissed";
       duplicateOfId: string | null;
       revertOfId: string | null;
       factoreeVersion: string;
@@ -7972,7 +7972,7 @@ export type CreateSelfFindingIssueResponses = {
     };
     fingerprint: string;
     protectedCore: boolean;
-    status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+    status: "proposed" | "already_proposed" | "creating" | "created" | "reported" | "dismissed";
     duplicateOfId: string | null;
     revertOfId: string | null;
     factoreeVersion: string;
@@ -8126,7 +8126,7 @@ export type OpenSelfFindingReportResponses = {
       };
       fingerprint: string;
       protectedCore: boolean;
-      status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+      status: "proposed" | "already_proposed" | "creating" | "created" | "reported" | "dismissed";
       duplicateOfId: string | null;
       revertOfId: string | null;
       factoreeVersion: string;
@@ -8224,7 +8224,7 @@ export type DismissSelfFindingResponses = {
     };
     fingerprint: string;
     protectedCore: boolean;
-    status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+    status: "proposed" | "already_proposed" | "creating" | "created" | "reported" | "dismissed";
     duplicateOfId: string | null;
     revertOfId: string | null;
     factoreeVersion: string;

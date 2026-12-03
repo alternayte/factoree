@@ -101,8 +101,24 @@ export const MAX_SELF_SECTION_CHARS = 40_000;
  * prediction word for word and the full diff of each changed prompt. A diff that does not fit says
  * so and names its file.
  */
+export const SELF_SECTION_START = "<!-- factoree:self-improvement -->";
+export const SELF_SECTION_END = "<!-- /factoree:self-improvement -->";
+
+/**
+ * DI-21.443. The body with the self improvement section replaced, or added below the rest. Each
+ * verified push to a self pull request writes it again from the cumulative diff.
+ */
+export const withSelfSection = (existing: string | null, section: string): string => {
+  const current = existing ?? "";
+  const start = current.indexOf(SELF_SECTION_START);
+  const end = start < 0 ? -1 : current.indexOf(SELF_SECTION_END, start);
+  if (start < 0 || end < 0) return current.trim() === "" ? section : `${current.trimEnd()}\n\n${section}`;
+  return `${current.slice(0, start)}${section}${current.slice(end + SELF_SECTION_END.length)}`;
+};
+
 export const selfPullRequestSection = (prediction: string | null, diffs: ReadonlyArray<{ path: string; diff: string }>): string => {
   const lines = [
+    SELF_SECTION_START,
     "## Self improvement",
     "",
     "This pull request changes Factoree itself. It is a draft, and a human merges it.",
@@ -124,14 +140,54 @@ export const selfPullRequestSection = (prediction: string | null, diffs: Readonl
       used += block.length;
     }
   }
+  lines.push(SELF_SECTION_END);
   return lines.join("\n");
 };
 
+/** A prompt file declares its version as `*_PROMPT_VERSION`. Any other file under src/prompts/ is a helper. */
+const PROMPT_VERSION_DECLARATION = /\b[A-Z][A-Z0-9_]*_PROMPT_VERSION\s*=/;
+
+const changesVersion = (diff: string): boolean =>
+  diff.split("\n").some((line) => /^[+-](?![+-])/.test(line) && PROMPT_VERSION_DECLARATION.test(line));
+
+/** The prompt files under src/prompts/ that import a file, by its relative `./<name>.js` path. */
+const importersOf = (path: string, files: ReadonlyMap<string, string>): string[] => {
+  const name = path.slice(PROMPT_DIRECTORY.length).replace(/\.ts$/, "");
+  const pattern = new RegExp(`from\\s+["']\\./${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.js["']`);
+  return [...files.entries()].filter(([other, text]) => other !== path && pattern.test(text)).map(([other]) => other);
+};
+
 /**
- * docs/specs/self-retro.md, SDD section 56. Each changed prompt file of a diff whose added or removed
- * lines change no `*_VERSION =` constant. The reviewer reads this as a fact beside its own reading.
+ * docs/specs/self-retro.md, SDD section 56, DI-21.443. The prompts a self pull request changes with no
+ * version bump. `files` holds every file under src/prompts/ at the reviewed tree. A changed prompt
+ * file must change its own `*_PROMPT_VERSION` line. A changed helper, a file with no such
+ * declaration, needs a bump in each prompt that imports it, through other helpers too. The reviewer
+ * reads the result as a fact beside its own reading.
  */
-export const unbumpedPromptFiles = (diff: string): string[] =>
-  promptDiffsOf(diff)
-    .filter((entry) => !entry.diff.split("\n").some((line) => /^[+-](?![+-])/.test(line) && /_VERSION\s*=/.test(line)))
-    .map((entry) => entry.path);
+export const unbumpedPromptFiles = (diff: string, files: ReadonlyMap<string, string>): string[] => {
+  const changed = new Map(promptDiffsOf(diff).map((entry) => [entry.path, entry.diff]));
+  const isPrompt = (path: string): boolean => PROMPT_VERSION_DECLARATION.test(files.get(path) ?? changed.get(path) ?? "");
+  const bumped = (path: string): boolean => changesVersion(changed.get(path) ?? "");
+  // One line per prompt: a prompt that changed itself is named once, before any helper it imports.
+  const problems = new Map<string, string>();
+  for (const path of changed.keys()) {
+    if (isPrompt(path) && !bumped(path)) problems.set(path, path);
+  }
+  for (const path of changed.keys()) {
+    if (isPrompt(path)) continue;
+    // A helper: walk its importers until each path reaches a prompt.
+    const seen = new Set<string>([path]);
+    const queue = importersOf(path, files);
+    while (queue.length > 0) {
+      const next = queue.shift()!;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      if (isPrompt(next)) {
+        if (!bumped(next) && !problems.has(next)) problems.set(next, `${next} (it imports the changed ${path})`);
+      } else {
+        queue.push(...importersOf(next, files));
+      }
+    }
+  }
+  return [...problems.values()];
+};

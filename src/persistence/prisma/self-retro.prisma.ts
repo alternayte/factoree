@@ -9,7 +9,7 @@ import type { CheckedSelfFinding, CitedLine, Prediction, SelfFindingCounts, Self
 import type { SelfFindingKind } from "~/domain/self-retro/failure-classes.js";
 import type { DismissalExport, SelfRunExport } from "~/domain/self-retro/self-export.js";
 import type { GroupedSelfMetrics, MetricRun } from "~/domain/self-retro/metrics.js";
-import { compareReleases } from "~/domain/runs/upgrade-check.js";
+import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import { PrismaResultsStore } from "./results.prisma.js";
 
 const ROW_ID = "install";
@@ -237,6 +237,8 @@ const toFinding = (row: Prisma.SelfFindingGetPayload<object>): SelfFindingRecord
 
 /** A self finding that waits for a human: proposed, or reported and not yet acted on. */
 const OPEN: SelfFindingStatus[] = ["proposed", "reported"];
+/** A finding that waits for a human or for its Linear issue: the dedupe compares fingerprints with these. */
+const UNDECIDED: SelfFindingStatus[] = [...OPEN, "creating"];
 
 /** The Linear identifier of a work item URL, such as `FAC-12`. */
 const issueKeyOf = (url: string | null): string | null => (url === null ? null : (/\/issue\/([A-Za-z0-9]+-\d+)/.exec(url)?.[1] ?? null));
@@ -362,7 +364,7 @@ export class PrismaSelfRetroStore {
 
   /** The open self findings by fingerprint, so a repeated fingerprint reads as already proposed. */
   async openByFingerprint(): Promise<Map<string, string>> {
-    const rows = await this.prisma.selfFinding.findMany({ where: { status: { in: OPEN } }, select: { id: true, fingerprint: true }, orderBy: { createdAt: "asc" } });
+    const rows = await this.prisma.selfFinding.findMany({ where: { status: { in: UNDECIDED } }, select: { id: true, fingerprint: true }, orderBy: { createdAt: "asc" } });
     const map = new Map<string, string>();
     for (const row of rows) if (!map.has(row.fingerprint)) map.set(row.fingerprint, row.id);
     return map;
@@ -409,10 +411,27 @@ export class PrismaSelfRetroStore {
     };
   }
 
-  /** Marks a proposed or reported finding as created. False when another request decided it first. */
+  /**
+   * DI-21.448. Claims an open finding for "Create issue" before the Linear call, so two requests never
+   * create two issues. The answer is the status to restore when the call fails, or null when
+   * another request holds or decided the finding.
+   */
+  async claimForIssue(id: string): Promise<SelfFindingStatus | null> {
+    for (const status of OPEN) {
+      if ((await this.prisma.selfFinding.updateMany({ where: { id, status }, data: { status: "creating" } })).count > 0) return status;
+    }
+    return null;
+  }
+
+  /** Gives a claimed finding back its status after a failed Linear call. */
+  async releaseClaim(id: string, status: SelfFindingStatus): Promise<void> {
+    await this.prisma.selfFinding.updateMany({ where: { id, status: "creating" }, data: { status } });
+  }
+
+  /** Marks a claimed finding as created. False when it holds no claim. */
   async markCreated(id: string, issue: { id: string; identifier: string; url: string }, delegated: boolean, by: string): Promise<boolean> {
     const updated = await this.prisma.selfFinding.updateMany({
-      where: { id, status: { in: OPEN } },
+      where: { id, status: "creating" },
       data: { status: "created", linearIssueId: issue.id, linearIssueIdentifier: issue.identifier, linearIssueUrl: issue.url, delegated, decidedBy: by, decidedAt: new Date() },
     });
     return updated.count > 0;
@@ -487,6 +506,8 @@ export class PrismaSelfRetroStore {
           const payload = event.payload;
           const kind = event.kind === "review" ? `review ${stringField(payload, "state") ?? ""}`.trim() : event.kind;
           const human = event.kind === "linear_reply" || stringField(payload, "reviewerType") === "User" || stringField(payload, "authorType") === "User";
+          // A comment is a human decision only when it mentions Factoree, as the Results page counts it.
+          if ((event.kind === "comment" || event.kind === "review_comment") && (payload as { mentions?: unknown } | null)?.mentions !== true) return [];
           const text = stringField(payload, "body");
           if (!human || text === null || text.trim() === "") return [];
           if (event.kind === "review" && stringField(payload, "state") !== "changes_requested") return [];
@@ -552,7 +573,7 @@ export class PrismaSelfRetroStore {
    * docs/specs/self-retro.md. Every repository, product, tenant, account and host name that the
    * install knows, and every work item key of the runs, for the outward scrub.
    */
-  async knownNames(): Promise<{ names: string[]; identifiers: string[] }> {
+  async knownNames(upstreamRepository: string): Promise<{ names: string[]; identifiers: string[] }> {
     const [repositories, products, tenants, installations, runs, providers] = await Promise.all([
       this.prisma.repository.findMany({ select: { fullName: true } }),
       this.prisma.product.findMany({ select: { name: true, slug: true, linearTeamKey: true, allowedDomains: true } }),
@@ -576,7 +597,13 @@ export class PrismaSelfRetroStore {
       // A team key alone, as in "FAC", is part of every key.
       ...products.map((product) => product.linearTeamKey),
     ];
-    return { names: [...new Set(names)], identifiers: [...new Set(identifiers)] };
+    // DI-21.447. Only tenant data is removed: the upstream repository, its owner and name, Factoree
+    // itself and the ecosystem hosts are Factoree's own words.
+    const own = new Set(
+      [upstreamRepository, ...upstreamRepository.split("/"), "factoree", "github.com", ...ECOSYSTEM_HOSTS].map((name) => name.trim().toLowerCase()),
+    );
+    const tenantData = (name: string) => name.trim() !== "" && !own.has(name.trim().toLowerCase());
+    return { names: [...new Set(names)].filter(tenantData), identifiers: [...new Set(identifiers)].filter(tenantData) };
   }
 
   /**
@@ -632,6 +659,8 @@ export class PrismaSelfRetroStore {
         repairCount: true,
         failureReason: true,
         factoreeVersion: true,
+        factoreeCommit: true,
+        completedAt: true,
         createdAt: true,
         events: { select: { stage: true, role: true, kind: true, detail: true } },
         agentSessions: { select: { role: true, outcome: true, costUsd: true } },
@@ -653,6 +682,8 @@ export class PrismaSelfRetroStore {
         costUsd: costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0),
         humanTouches: touches.get(run.id) ?? 0,
         factoreeVersion: run.factoreeVersion,
+        factoreeCommit: run.factoreeCommit,
+        endedAt: run.completedAt?.toISOString() ?? null,
         promptVersions: [...new Set(run.executions.flatMap((execution) => (execution.promptVersion === null ? [] : [execution.promptVersion])))],
         evidence: {
           failureReason: run.failureReason,
@@ -664,20 +695,18 @@ export class PrismaSelfRetroStore {
     });
   }
 
-  /**
-   * docs/specs/self-retro.md. After an upgrade, an open finding whose fingerprint this self retro
-   * did not see gets "Not seen since <version>". A finding seen again loses it.
-   */
-  async markNotSeen(seen: ReadonlySet<string>, version: string): Promise<void> {
-    const rows = await this.prisma.selfFinding.findMany({ where: { status: { in: [...OPEN, "created"] } }, select: { id: true, fingerprint: true, factoreeVersion: true, notSeenSince: true } });
-    for (const row of rows) {
-      if (seen.has(row.fingerprint)) {
-        if (row.notSeenSince !== null) await this.prisma.selfFinding.update({ where: { id: row.id }, data: { notSeenSince: null } });
-        continue;
-      }
-      if (row.notSeenSince === null && compareReleases(version, row.factoreeVersion) > 0) await this.prisma.selfFinding.update({ where: { id: row.id }, data: { notSeenSince: version } });
-    }
+  /** The open and created findings, for "Not seen since". */
+  async notSeenCandidates(): Promise<Array<{ id: string; failureClass: string; factoreeVersion: string; notSeenSince: string | null }>> {
+    return this.prisma.selfFinding.findMany({
+      where: { status: { in: [...OPEN, "created"] } },
+      select: { id: true, failureClass: true, factoreeVersion: true, notSeenSince: true },
+    });
   }
+
+  async setNotSeenSince(id: string, release: string | null): Promise<void> {
+    await this.prisma.selfFinding.update({ where: { id }, data: { notSeenSince: release } });
+  }
+
 }
 
 /** docs/specs/self-retro.md, DI-21.434. The review app findings that the finding triage dropped. */

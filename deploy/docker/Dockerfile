@@ -20,9 +20,13 @@ RUN if [ -f ui/package.json ]; then \
 # docs/specs/self-retro.md, DI-21.433. The source archive of this build, which the self retro reads
 # read-only, and the commit list of the build, which the release workflow writes. Both come from
 # the build context, so they match the image commit. A build without the list ships an empty one.
+# Only the paths that exist go in: a checkout may hold no ui/ (DI-15.02).
 RUN mkdir -p /out \
-    && tar --sort=name --mtime='1970-01-01' --owner=0 --group=0 --numeric-owner -czf /out/factoree-source.tar.gz \
-         src prisma checks justfile package.json tsconfig.json ui/src docs/specs docs/build/decisions.md docs/factoree-sdd.md \
+    && paths="" \
+    && for path in src prisma checks justfile package.json tsconfig.json ui/src docs/specs docs/build/decisions.md docs/factoree-sdd.md; do \
+         if [ -e "$path" ]; then paths="$paths $path"; fi; \
+       done \
+    && tar --sort=name --mtime='1970-01-01' --owner=0 --group=0 --numeric-owner -czf /out/factoree-source.tar.gz $paths \
     && if [ -f build-meta/commits.txt ]; then cp build-meta/commits.txt /out/factoree-commits.txt; else : > /out/factoree-commits.txt; fi
 
 # factoree: Node 24, the production packages, the Prisma CLI for `migrate`, git for the trusted

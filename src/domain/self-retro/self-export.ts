@@ -52,6 +52,8 @@ export const metricRunOf = (run: SelfRunExport): MetricRun => {
     costUsd: costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0),
     humanTouches: run.humanTouches.length,
     factoreeVersion: run.factoreeVersion,
+    factoreeCommit: run.factoreeCommit,
+    endedAt: run.completedAt,
     promptVersions: run.promptVersions,
     evidence: failureEvidenceOf(run),
   };
