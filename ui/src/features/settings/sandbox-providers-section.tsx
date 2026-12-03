@@ -22,6 +22,7 @@ import {
   type SandboxProvider,
   type SandboxSize,
 } from "./sandbox-fields";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Provider = ListSandboxProvidersResponse[number];
 
@@ -125,7 +126,7 @@ export function SandboxProvidersSection({
 
   return (
     <Section
-      title="Sandbox providers"
+      title={<PreviewTitle features={["sandbox-provider-spillover", "kiln-sandbox-provider", "e2b-sandbox-provider", "kiln-sandbox-size", "sandbox-memory-and-size"]}>Sandbox providers</PreviewTitle>}
       description="A run takes the enabled provider with the best priority (lowest number) that has room for its 3 sandboxes. Providers with the same priority share the runs. A worse priority takes only the runs the better ones have no room for."
       actions={
         canEdit && !adding ? (

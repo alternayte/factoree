@@ -13,6 +13,7 @@ import { Confirm } from "@/components/confirm";
 import { Field, Input, Select, Switch, Textarea } from "@/components/form";
 import { Alert, Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { ApiError } from "@/lib/api";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Source = ListSignalSourcesResponse["sources"][number];
 type Kind = Source["kind"];
@@ -122,7 +123,7 @@ export function SignalSourcesSection({
   const list = sources.data?.sources ?? [];
   return (
     <Section
-      title="Signal sources"
+      title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Signal sources</PreviewTitle>}
       description="MCP servers for production errors or product analytics. Before each retro, Factoree runs the queries and gives the results to the retro agent as files. The agent may also call the ticked tools live."
       actions={
         canEdit && editing === null ? (

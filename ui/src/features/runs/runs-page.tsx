@@ -21,6 +21,7 @@ import {
   STATUS_FILTERS,
   statusTone,
 } from "./run-format";
+import { PreviewTitle } from "@/components/preview-badge";
 
 const METRICS = ["delegated", "counted", "failed", "pr_follow_up", "unmerged_work", "touched"] as const;
 type Metric = (typeof METRICS)[number];
@@ -102,7 +103,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
   if (!workspace) {
     return (
       <>
-        <PageHeader title="Runs" />
+        <PageHeader title={<PreviewTitle features={["run-visibility", "blocked-by-wait"]}>Runs</PreviewTitle>} />
         <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert>
       </>
     );
@@ -116,7 +117,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
   return (
     <>
       <PageHeader
-        title="Runs"
+        title={<PreviewTitle features={["run-visibility", "blocked-by-wait"]}>Runs</PreviewTitle>}
         description="Every run of the workspace, newest first: what it worked on, how it ended, how long it took and what it cost."
       />
       <BudgetWarnings linearWorkspaceId={linearWorkspaceId} />

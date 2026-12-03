@@ -8,14 +8,14 @@
     "node": ">=24 <25"
   },
   "scripts": {
-    "lint": "eslint . && bash checks/run-kind.sh && bash checks/linear-names.sh && bash checks/readme-version.sh",
+    "lint": "eslint . && bash checks/run-kind.sh && bash checks/linear-names.sh && bash checks/readme-version.sh && bash checks/live-matrix.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --config vitest.config.ts",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:workflow": "vitest run --config vitest.workflow.config.ts",
-    "acceptance:live": "node --experimental-strip-types --import ./tests/live/register-loader.mjs tests/live/acceptance-live.ts",
-    "acceptance:live:local": "FACTOREE_LIVE_PROFILE=local npm run acceptance:live",
-    "acceptance:live:sprite": "FACTOREE_LIVE_PROFILE=sprite npm run acceptance:live",
+    "acceptance:live": "node --experimental-transform-types --no-warnings --import ./tests/live/register-loader.mjs tests/live/live.ts",
+    "acceptance:live:local": "FACTOREE_LIVE_PROFILE=local npm run acceptance:live -- first-run",
+    "acceptance:live:sprite": "FACTOREE_LIVE_PROFILE=sprite npm run acceptance:live -- first-run",
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "verify": "npm run lint && npm run typecheck && npm test && npm run build && npm run ui:lint && npm run ui:build && npm run gen:check && npm run test:integration && npm run test:workflow",
     "db:generate": "prisma generate",
@@ -24,6 +24,7 @@
     "openapi": "node dist/bin/openapi.js",
     "ui:lint": "npm --prefix ui run lint",
     "ui:build": "npm --prefix ui run build",
+    "gen": "npm run build && node dist/bin/openapi.js > api/openapi.json && npm --prefix ui run gen:api && node --experimental-strip-types --no-warnings tools/live-matrix.ts gen",
     "gen:check": "bash checks/gen-check.sh"
   },
   "dependencies": {

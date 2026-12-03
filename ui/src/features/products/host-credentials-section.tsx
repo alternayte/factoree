@@ -8,6 +8,7 @@ import { Confirm } from "@/components/confirm";
 import { Field, Input, Select, Textarea } from "@/components/form";
 import { Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import type { CredentialPrefill } from "./derived-hosts";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Credential = ListHostCredentialsResponse["credentials"][number];
 type Kind = Credential["kind"];
@@ -100,7 +101,7 @@ export function HostCredentialsSection({
   return (
     <div ref={sectionRef}>
     <Section
-      title="Host credentials"
+      title={<PreviewTitle features={["host-credentials", "private-stack-onboarding"]}>Host credentials</PreviewTitle>}
       description="Private registries, package feeds and git repositories. The sandbox provider adds each credential outside the sandbox, so no agent, script or file holds it."
       actions={
         canEdit && editing === null && credentials.length < 8 ? (

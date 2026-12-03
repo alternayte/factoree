@@ -39,6 +39,7 @@ import {
   WEEKDAYS,
   type RetroSummary,
 } from "./retro-format";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type View = GetRetroSettingsResponse;
 type Settings = View["settings"];
@@ -102,7 +103,7 @@ export function RetroPage({ ws }: { ws?: string }) {
   if (!workspace) {
     return (
       <>
-        <PageHeader title="Retro" />
+        <PageHeader title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Retro</PreviewTitle>} />
         <Alert tone="info">You are a member of no workspace where Factoree is installed.</Alert>
       </>
     );
@@ -111,7 +112,7 @@ export function RetroPage({ ws }: { ws?: string }) {
   return (
     <>
       <PageHeader
-        title="Retro"
+        title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Retro</PreviewTitle>}
         description="A retro agent reads the runs that ended since the last retro and proposes findings, each with the runs and signal results that show it. A human decides what becomes a Linear issue."
       />
       <div className="mb-5">

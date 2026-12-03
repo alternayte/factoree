@@ -16,6 +16,7 @@ import {
 } from "@/features/settings/sandbox-fields";
 import { Actions, StepFrame } from "./step-frame";
 import { useSetup } from "./setup-context";
+import { PreviewTitle } from "@/components/preview-badge";
 
 export function SandboxStep() {
   const { status, setStatus, handleAuthError } = useSetup();
@@ -70,7 +71,7 @@ export function SandboxStep() {
           values.
         </Alert>
       ) : null}
-      <Section title="Provider">
+      <Section title={<PreviewTitle features={["release-0-1-0", "kiln-sandbox-size"]}>Provider</PreviewTitle>}>
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {

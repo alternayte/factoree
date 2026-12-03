@@ -1,14 +1,16 @@
 /**
- * SDD section 66. Every entry below names one value the live acceptance path genuinely reads.
+ * SDD section 66, docs/specs/live-matrix.md (DI-21.397). Every entry below names one value a live
+ * scenario reads.
  *
- * The driver credentials are the four values `tests/live/scenario.ts` reads. The scenario acts
- * as the human operator: it creates a Linear issue and delegates it. The application itself
- * keeps its own Linear and GitHub credentials in the database, not in the environment.
+ * The driver credentials let a scenario act as the human: it writes in Linear and GitHub, and it
+ * reads Factoree's records through the administration API of the install at LIVE_FACTOREE_URL.
+ * The install keeps its own Linear and GitHub credentials. The scenario never opens the install
+ * database or its Temporal service, so FACTOREE_DATABASE_URL and FACTOREE_TEMPORAL_* are not here.
  *
- * The infrastructure requirements name variables `src/config/env.ts` reads, and install settings
- * the worker reads from the database. A profile can demand a value be present, or demand it
- * equal one exact value. The sandbox provider is the second kind, because the wrong provider
- * must be reported as wrong, not as absent.
+ * The sandbox requirements name `install.*` facts that `install-facts.ts` reads from the
+ * administration API. A requirement can demand a value be present, or equal one exact value. The
+ * sandbox provider is the second kind, because the wrong provider must be reported as wrong, not
+ * as absent.
  */
 export type RequirementKind = "present" | "equals";
 
@@ -16,7 +18,7 @@ export interface LiveRequirement {
   /** The environment variable name, or an `install.*` name of `install-facts.ts`. */
   name: string;
   /** The dependency this requirement reaches. */
-  dependency: "linear" | "github" | "database" | "temporal" | "sandbox";
+  dependency: "factoree" | "linear" | "github" | "sandbox";
   /** "present" demands a non-empty value. "equals" demands the value named by `value`. */
   kind: RequirementKind;
   /** The exact value an "equals" requirement demands. Absent for a "present" requirement. */
@@ -25,70 +27,67 @@ export interface LiveRequirement {
   description: string;
 }
 
-/** The exact four values `tests/live/scenario.ts` reads, and nothing more. */
+/** The values every scenario reads. */
 export const DRIVER_CREDENTIALS: LiveRequirement[] = [
+  {
+    name: "LIVE_FACTOREE_URL",
+    dependency: "factoree",
+    kind: "present",
+    description: "The public URL of the install the scenarios drive, such as https://factoree.example.com.",
+  },
+  {
+    name: "LIVE_FACTOREE_API_KEY",
+    dependency: "factoree",
+    kind: "present",
+    description: "A fct_ API key of a Linear admin of the live workspace, from the API keys page of that install.",
+  },
   {
     name: "LIVE_LINEAR_API_KEY",
     dependency: "linear",
     kind: "present",
-    description: "A personal API key of the Linear test workspace.",
+    description: "A personal API key of the Linear workspace of the live team.",
   },
   {
     name: "LIVE_LINEAR_TEAM_ID",
     dependency: "linear",
     kind: "present",
-    description: "The Linear team the live test creates its fixture issue in.",
+    description: "The id of the Linear team of the fixture product. It must not be the team of a real product.",
   },
   {
     name: "LIVE_GITHUB_TOKEN",
     dependency: "github",
     kind: "present",
-    description: "A token with write access to the GitHub fixture repository only.",
-  },
-  {
-    name: "LIVE_GITHUB_REPOSITORY",
-    dependency: "github",
-    kind: "present",
-    description: "The fixture repository, as owner/name. It must not be a production repository.",
+    description: "The driver token: write access to the fixture repositories, and a bypass of their rulesets.",
   },
 ];
 
-/** Every profile needs a real database and a real Temporal service to run the worker against. */
-export const COMMON_INFRASTRUCTURE_REQUIREMENTS: LiveRequirement[] = [
+/** docs/specs/live-matrix.md. A human decision and its refusal need two more GitHub accounts. */
+export const PR_FOLLOW_UP_CREDENTIALS: LiveRequirement[] = [
   {
-    name: "FACTOREE_DATABASE_URL",
-    dependency: "database",
+    name: "LIVE_GITHUB_WRITE_TOKEN",
+    dependency: "github",
     kind: "present",
-    description: "The PostgreSQL connection string src/config/env.ts requires.",
+    description: "A token of a second GitHub account with write access to alternayte/factoree-live-fixture.",
   },
   {
-    name: "FACTOREE_TEMPORAL_ADDRESS",
-    dependency: "temporal",
+    name: "LIVE_GITHUB_READ_TOKEN",
+    dependency: "github",
     kind: "present",
-    description: "The host and port of the Temporal service src/config/env.ts reads.",
-  },
-  {
-    name: "FACTOREE_TEMPORAL_NAMESPACE",
-    dependency: "temporal",
-    kind: "present",
-    description: "The Temporal namespace src/config/env.ts reads.",
+    description: "A token of a third GitHub account with read access only to alternayte/factoree-live-fixture.",
   },
 ];
 
 /**
- * docs/specs/release-0-1-0.md. The sandbox provider and its key are install settings in the
- * database, not environment values. `install-facts.ts` reads them under these names, so a
- * requirement checks what the worker actually reads.
+ * docs/specs/release-0-1-0.md. The sandbox provider is an install setting. `install-facts.ts`
+ * reads the first provider of the list and the sandbox image from the administration API under
+ * these names, so a requirement checks what the worker uses.
  */
 export const INSTALL_SANDBOX_PROVIDER = "install.sandbox.provider";
 export const INSTALL_SANDBOX_API_KEY = "install.sandbox.apiKey";
 export const INSTALL_SANDBOX_URL = "install.sandbox.url";
 export const INSTALL_SANDBOX_IMAGE = "install.sandbox.image";
 
-/**
- * The `local` profile must prove the worker selects the local sandbox adapter, and that the
- * worker accepts it: the settings refuse the local provider without the unsafe opt in.
- */
+/** The `local` profile proves the scenario code against an install on the local sandbox provider. */
 export const LOCAL_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   {
     name: INSTALL_SANDBOX_PROVIDER,
@@ -97,16 +96,9 @@ export const LOCAL_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
     value: "local",
     description: "The install settings must name the local sandbox provider for this profile.",
   },
-  {
-    name: "FACTOREE_UNSAFE_LOCAL_SANDBOX",
-    dependency: "sandbox",
-    kind: "equals",
-    value: "1",
-    description: "The worker accepts the local sandbox only with this opt in, on a development machine.",
-  },
 ];
 
-/** The `sprite` and `full` profiles must prove the worker uses a real Fly Sprite. */
+/** The `sprite` profile, and the `full` profile on Fly, prove a real Fly Sprite. */
 export const SPRITE_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   {
     name: INSTALL_SANDBOX_PROVIDER,
@@ -123,10 +115,7 @@ export const SPRITE_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   },
 ];
 
-/**
- * docs/specs/kiln-sandbox-provider.md. With the Kiln provider, the `full` profile proves the
- * worker uses a real Kiln sandbox from the Factoree sandbox image.
- */
+/** docs/specs/kiln-sandbox-provider.md. The `full` profile on Kiln proves a real Kiln sandbox. */
 export const KILN_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   {
     name: INSTALL_SANDBOX_PROVIDER,
@@ -155,10 +144,7 @@ export const KILN_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   },
 ];
 
-/**
- * docs/specs/e2b-sandbox-provider.md. With the E2B provider, the `full` profile proves the worker
- * uses a real E2B sandbox from the Factoree sandbox image.
- */
+/** docs/specs/e2b-sandbox-provider.md. The `full` profile on E2B proves a real E2B sandbox. */
 export const E2B_SANDBOX_REQUIREMENTS: LiveRequirement[] = [
   {
     name: INSTALL_SANDBOX_PROVIDER,
@@ -208,4 +194,10 @@ export const unmetRequirementsFor = (
     }
   }
   return unmet;
+};
+
+/** One line of the BLOCKED_EXTERNAL report for an unmet requirement. */
+export const describeUnmet = ({ requirement, actual }: UnmetRequirement): string => {
+  const state = actual === undefined ? "is absent" : `is "${actual}", but it must equal "${requirement.value}"`;
+  return `${requirement.name} (${requirement.dependency}) ${state}: ${requirement.description}`;
 };

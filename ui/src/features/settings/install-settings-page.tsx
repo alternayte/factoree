@@ -13,6 +13,7 @@ import { emptySandboxForm, SandboxFields, type SandboxForm } from "./sandbox-fie
 import { SandboxProvidersSection } from "./sandbox-providers-section";
 import { DrainSection } from "./drain-section";
 import { WebhookHealthSection } from "./webhook-health-section";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Settings = GetInstallSettingsResponse;
 type Patch = UpdateInstallSettingsData["body"];
@@ -504,7 +505,7 @@ function ObjectStoreSection({ settings, canEdit }: { settings: Settings; canEdit
 
   return (
     <Section
-      title="Object store"
+      title={<PreviewTitle features={["s3-object-store"]}>Object store</PreviewTitle>}
       description="An S3-compatible bucket. It holds kept transcripts and, when it is the evidence store, evidence. Without a complete bucket, transcripts go to Postgres."
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -621,7 +622,7 @@ function EvidenceStoreSection({ settings, canEdit }: { settings: Settings; canEd
       : undefined;
   return (
     <Section
-      title="Evidence store"
+      title={<PreviewTitle features={["s3-object-store"]}>Evidence store</PreviewTitle>}
       description="A new artifact goes to the chosen store. Old artifacts stay where they are. With the object store, screenshots and videos open through open links that need no sign-in. Logs, traces and documents need a Factoree sign-in."
     >
       <form
@@ -683,7 +684,7 @@ function WebSearchSection({ settings, canEdit }: { settings: Settings; canEdit: 
   const changed = key.trim() !== "";
   return (
     <Section
-      title="Web search"
+      title={<PreviewTitle features={["retro-web-research"]}>Web search</PreviewTitle>}
       description="The Exa API key. With it, a product that turns on Web research lets the retro agent search the web and read the pages it found. The query text goes to Exa."
     >
       <form

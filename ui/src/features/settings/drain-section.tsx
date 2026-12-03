@@ -5,6 +5,7 @@ import { setDrainMode } from "@/api/sdk.gen";
 import { Switch } from "@/components/form";
 import { Alert, Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { statusTone } from "@/features/runs/run-format";
+import { PreviewTitle } from "@/components/preview-badge";
 
 /** The drain mode summary, read every minute, so the banner and the open runs stay current. */
 export function useDrainMode() {
@@ -26,7 +27,7 @@ export function DrainSection({ canEdit }: { canEdit: boolean }) {
   const open = view?.openRuns ?? [];
   return (
     <Section
-      title="Drain mode"
+      title={<PreviewTitle features={["drain-mode"]}>Drain mode</PreviewTitle>}
       description="Turn it on before a release that open runs cannot replay. New runs wait, and every open run finishes. Deploy when no run is open. A worker of the newer release turns drain mode off and starts the waiting runs."
       className="lg:col-span-2"
       actions={

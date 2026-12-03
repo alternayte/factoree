@@ -3,7 +3,7 @@
 This document runs Factoree from a checkout against a real Linear workspace, a
 real GitHub repository, a real sandbox provider, a local Temporal dev server,
 and a PostgreSQL container. With Fly Sprites, `docs/live-acceptance.md` calls
-this Path A-Sprite. It is not SDD section 66 proof.
+this the `sprite` profile. It is not SDD section 66 proof.
 
 Factoree needs a Linear workspace and a GitHub organisation or user account.
 You delegate work and answer Factoree's questions in Linear. GitHub holds the
@@ -37,10 +37,11 @@ holds a working local default.
 | --- | --- |
 | `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. To change the key, follow "Rotate the master key" in `docs/operations.md`. |
 | `FACTOREE_PUBLIC_URL` | The URL that `just tunnel` prints. Section 3 starts the tunnel. |
+| `LIVE_FACTOREE_URL` | The URL of this install, `http://localhost:3000`. The test driver calls its API. |
+| `LIVE_FACTOREE_API_KEY` | An API key of this install. Section 7 creates it. |
 | `LIVE_LINEAR_API_KEY` | A personal API key of the test workspace. The test driver uses it. |
-| `LIVE_LINEAR_TEAM_ID` | The team the test driver creates its fixture issue in. |
-| `LIVE_GITHUB_TOKEN` | A token with write access to the fixture repository. The test driver uses it. |
-| `LIVE_GITHUB_REPOSITORY` | The fixture repository, as `owner/name`. |
+| `LIVE_LINEAR_TEAM_ID` | The team of the fixture product. The test driver creates its fixture issue in it. |
+| `LIVE_GITHUB_TOKEN` | A token with write access to `alternayte/factoree-live-fixture`. The test driver uses it. |
 
 Leave an optional value empty. The `justfile` skips an empty value, so an
 empty `FACTOREE_TEMPORAL_API_KEY` does not break the start.
@@ -403,8 +404,8 @@ it on `github.com`, and binds a new one every 10 minutes while a run lives.
 
 ## 7. Register the context sources
 
-`tests/live/scenario.ts` refuses to start unless the Product carries one
-enabled `backstage` row and one enabled `mcp` row. The UI has no context source
+The `first-run` scenario of `tests/live` refuses to start unless the Product
+carries one enabled `backstage` row and one enabled `mcp` row. The UI has no context source
 screen, so use the admin API.
 
 1. On the API keys screen, create a key. Copy it. Factoree shows it only once.
@@ -448,8 +449,9 @@ With Fly Sprites:
 
     just live-sprite
 
-With the local sandbox, run `just live-local`. With Kiln or E2B, run `just live`.
-`docs/live-acceptance.md` explains each profile.
+With the local sandbox, run `just live-local`. With Kiln or E2B, run
+`just live first-run`. `docs/live-acceptance.md` explains each profile and the
+fixtures.
 
 The command creates a fixture issue in Linear, delegates it to Factoree, and
 waits for the Proof Pack comment. It prints one line per fact it proves, and

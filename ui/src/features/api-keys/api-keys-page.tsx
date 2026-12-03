@@ -11,6 +11,7 @@ import { Alert, Empty, ErrorAlert, PageHeader, Section, SkeletonTable, Stack, Ta
 import { ApiError } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type ApiKey = ListApiKeysResponse[number];
 
@@ -32,7 +33,7 @@ export function ApiKeysPage() {
   return (
     <>
       <PageHeader
-        title="API keys"
+        title={<PreviewTitle features={["release-0-1-0"]}>API keys</PreviewTitle>}
         description="Keys for scripts. A key acts as you on the admin API. Revoke a key when its script no longer needs it."
       />
       <Stack>

@@ -2,7 +2,7 @@
 // file URL under `src/`, so a plain `node` process can run a TypeScript entry point of
 // `tests/live` without a bundler. The repository has no `tsx` and no `ts-node` in
 // `devDependencies`, so this file, and not a new dependency, is the runner for
-// `npm run acceptance:live`. Only `tests/live/acceptance-live.ts` uses this hook.
+// `npm run acceptance:live`. Only `tests/live/live.ts` uses this hook.
 
 const SOURCE_ROOT = new URL("../../src/", import.meta.url);
 const ALIAS_PREFIX = "~/";

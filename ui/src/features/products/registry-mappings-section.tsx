@@ -7,6 +7,7 @@ import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
 import { Field, Input, Select } from "@/components/form";
 import { Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Mapping = ListRegistryMappingsResponse["mappings"][number];
 type Kind = Mapping["kind"];
@@ -66,7 +67,7 @@ export function RegistryMappingsSection({
 
   return (
     <Section
-      title="Registry mappings"
+      title={<PreviewTitle features={["registry-mapping"]}>Registry mappings</PreviewTitle>}
       description="Private package sources that the sandbox cannot reach, each pointed to a target it can reach. Factoree applies them in every sandbox and maps them back in the patch, so the repository and the pull request keep the private sources."
       actions={
         canEdit && editing === null && mappings.length < MAX_MAPPINGS ? (

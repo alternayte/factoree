@@ -6,6 +6,7 @@ import { copyProduct } from "@/api/sdk.gen";
 import { Button } from "@/components/button";
 import { Field, FieldGrid, Input, Select } from "@/components/form";
 import { ErrorAlert, Section } from "@/components/layout";
+import { PreviewTitle } from "@/components/preview-badge";
 import { ApiError } from "@/lib/api";
 import type { Product } from "./product-form";
 
@@ -61,7 +62,7 @@ export function CopyProduct({
 
   return (
     <Section
-      title={`Copy ${source.name}`}
+      title={<PreviewTitle features={["product-copy"]}>{`Copy ${source.name}`}</PreviewTitle>}
       description="The copy takes every setting, secret, host credential and context source of this product, but no repository. It starts pending. Later changes to one product do not change the other."
       className="enter mb-4 max-w-[640px]"
     >

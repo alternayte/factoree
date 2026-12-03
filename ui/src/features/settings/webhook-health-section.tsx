@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getWebhookHealthOptions } from "@/api/@tanstack/react-query.gen";
 import type { GetWebhookHealthResponse } from "@/api/types.gen";
 import { Alert, Badge, Empty, ErrorAlert, KeyValue, Section, SkeletonRows } from "@/components/layout";
+import { PreviewTitle } from "@/components/preview-badge";
 
 type Health = GetWebhookHealthResponse;
 
@@ -21,7 +22,7 @@ export function WebhookHealthSection() {
   const health = useQuery({ ...getWebhookHealthOptions(), refetchInterval: 60_000 });
   return (
     <Section
-      title="Webhook health"
+      title={<PreviewTitle features={["webhook-recovery"]}>Webhook health</PreviewTitle>}
       description="Factoree asks GitHub every 15 minutes which webhook deliveries failed, and has GitHub send each one again. Linear deliveries are only watched."
       className="lg:col-span-2"
     >

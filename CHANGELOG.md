@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Live matrix (#133). `docs/build/live-matrix.md` lists each "How I know it works" line of each spec that needs a real service, with its state, its mode and its evidence. `checks/live-matrix.sh` fails `npm run lint` when a spec has no section, or when a spec changed after a pass of one of its rows. `just live <scenario>` runs one of seven scenarios against the install at `LIVE_FACTOREE_URL`: `drain-upgrade`, `first-run`, `setup-fresh`, `pr-follow-up`, `bring-current`, `change-set` and `l4-merge-deploy`. `just live` runs all of them in that order. A scenario acts through Linear and GitHub, asserts from the administration API with `LIVE_FACTOREE_API_KEY`, and prints its matrix rows. A row reads `passed` only on a tagged release or release candidate. A missing key or fixture exits 78 with `BLOCKED_EXTERNAL` before any side effect. `docs/live-acceptance.md` lists the fixtures.
+- Preview features. `npm run gen` writes each feature with a live row that has not passed to `ui/src/generated/preview-features.json` and to the "Preview features" list of the README. The UI shows "Preview" on the page or the setting of each such feature.
+
+### Changed
+
+- The live check no longer reads `FACTOREE_DATABASE_URL`, `FACTOREE_TEMPORAL_*` or `LIVE_GITHUB_REPOSITORY`. It reads the sandbox provider from the administration API. `just live-local` and `just live-sprite` run the `first-run` scenario, and their pass fills no row.
+
 ## [0.33.0] - 2026-12-03
 
 ### Added
