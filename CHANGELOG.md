@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The live check no longer reads `FACTOREE_DATABASE_URL`, `FACTOREE_TEMPORAL_*` or `LIVE_GITHUB_REPOSITORY`. It reads the sandbox provider from the administration API. `just live-local` and `just live-sprite` run the `first-run` scenario, and their pass fills no row.
 
+### Fixed
+
+- The retro detail page shows again (#179). `GET /admin/retros/:id` now returns `webResults`, which the page reads for every retro.
+- Registry mappings match a URL written without the closing `/` (#178). `registry=https://npm.acme.internal` now maps with the mapping of `https://npm.acme.internal/`, and the capture maps it back. A mapping still never matches a longer host such as `https://npm.acme.internal-mirror.example`. A URL prefix with a quote, `<`, `>` or `#` is refused (DI-21.401).
+- A derived host entry with more than 20 URLs is covered when a mapping covers each URL (#178). The setup report and the repository picker no longer list it, and the setup reachability check no longer probes it (DI-21.402).
+
 ## [0.33.0] - 2026-12-03
 
 ### Added

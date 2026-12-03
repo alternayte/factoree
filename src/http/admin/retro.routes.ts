@@ -93,7 +93,7 @@ const findingSchema = z.object({
   createdAt: z.string(),
 });
 
-const retroDetailSchema = retroSummarySchema.extend({
+export const retroDetailSchema = retroSummarySchema.extend({
   events: z.array(z.object({ kind: z.string(), productId: z.string().nullable(), message: z.string(), at: z.string().nullable() })),
   sessions: z.array(
     z.object({
@@ -429,6 +429,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
         sessions: retro.sessions,
         findings: retro.findings.map((finding) => ({ ...finding, decidedAt: iso(finding.decidedAt), createdAt: finding.createdAt.toISOString() })),
         signalResults: retro.signalResults,
+        webResults: retro.webResults,
       });
     },
   );

@@ -262,11 +262,11 @@ const app = buildServer({
     listInstallationRepositories: (installationId) => discoveryClient.listInstallationRepositories(installationId),
     startSetup: startRepositorySetup,
     // docs/specs/private-stack-onboarding.md. The derived hosts at the head of the default branch.
-    derivedHosts: async (fullName, installationId) => {
+    derivedHosts: async (fullName, installationId, mappings) => {
       const repository = (await discoveryClient.listInstallationRepositories(installationId)).find((entry) => entry.fullName === fullName);
       if (repository === undefined) return [];
       const headSha = await discoveryClient.headSha(fullName, repository.defaultBranch, installationId);
-      return readDerivedHosts(discoveryClient, fullName, headSha, installationId);
+      return readDerivedHosts(discoveryClient, fullName, headSha, installationId, mappings);
     },
   },
   env,

@@ -54,6 +54,28 @@ export interface RegistryMappingStore extends RegistryMappingReader {
   replace(tenantId: string, productId: string, mappings: readonly RegistryMapping[]): Promise<void>;
 }
 
+/**
+ * docs/specs/registry-mapping.md, DI-21.401. The characters that end a URL after a URL prefix
+ * written without its closing `/`: a line end, whitespace, a quote, `<`, `>` or `#`. The end of the
+ * text ends it too. A regular expression character class that JavaScript and perl read the same way,
+ * so the TypeScript checks and the perl rewrite agree. A URL prefix holds none of them.
+ */
+export const URL_END_CLASS = String.raw`[\t\n\x0b\f\r '"<>#]`;
+const URL_END = new RegExp(`^${URL_END_CLASS}`);
+// The characters of URL_END_CLASS that SPACE_OR_CONTROL does not already refuse.
+const URL_END_MARK = /['"<>#]/;
+
+/** A URL prefix without its closing `/`. */
+export const withoutClosingSlash = (prefix: string): string => prefix.replace(/\/$/, "");
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * DI-21.401. Each occurrence of a URL prefix: the prefix itself, or the prefix without its closing
+ * `/` where the next character ends a URL or the text ends.
+ */
+const prefixPattern = (prefix: string): RegExp => new RegExp(`${escaped(withoutClosingSlash(prefix))}(?=/|${URL_END_CLASS}|$)`, "g");
+
 /** The Go default that a `GOPROXY` mapping goes before when the environment sets none. */
 export const GO_DEFAULT_PROXY = "https://proxy.golang.org,direct";
 
@@ -111,6 +133,11 @@ export const validateRegistryMappings = (inputs: readonly RegistryMapping[]): st
       // https://npm.acme.internal-mirror.example.
       if (!mapping.source.endsWith("/")) errors.push(`${label}: the source "${mapping.source}" must end with "/", so it matches no other host or path.`);
       if (!mapping.target.endsWith("/")) errors.push(`${label}: the target "${mapping.target}" must end with "/", so it matches no other host or path.`);
+      // DI-21.401. A prefix without its closing `/` matches only before one of these characters, so a
+      // prefix that holds one could match inside another prefix.
+      for (const [name, value] of [["source", mapping.source], ["target", mapping.target]] as const) {
+        if (URL_END_MARK.test(value)) errors.push(`${label}: the ${name} "${value}" holds a quote, "<", ">" or "#".`);
+      }
     } else if (!MODULE_PATH.test(mapping.source)) {
       errors.push(`${label}: "${mapping.source}" is not a Go module path prefix, such as git.acme.example/team. A wildcard is not allowed.`);
     }
@@ -242,17 +269,25 @@ export const goEnvironmentOf = (mappings: readonly RegistryMapping[], existing: 
 };
 
 /**
- * docs/specs/registry-mapping.md, DI-21.385. A configuration command string, such as the bootstrap,
- * the warm, a verify or a preview command, with each URL source replaced by its target, as the
- * forward rewrite replaces it in a file. The bootstrap key reads the command before this.
+ * docs/specs/registry-mapping.md, DI-21.385, DI-21.401. A configuration command string, such as the
+ * bootstrap, the warm, a verify or a preview command, with each URL source replaced by its target, as
+ * the forward rewrite replaces it in a file. A source without its closing `/` before the end of a URL
+ * becomes the target without its closing `/`. The bootstrap key reads the command before this.
  */
 export const forwardText = (text: string, mappings: readonly RegistryMapping[]): string =>
-  urlMappingsOf(mappings).reduce((current, mapping) => current.split(mapping.source).join(mapping.target), text);
+  urlMappingsOf(mappings).reduce((current, mapping) => current.replace(prefixPattern(mapping.source), () => withoutClosingSlash(mapping.target)), text);
 
-/** True when a URL that a repository names starts with a URL source, so the forward rewrite replaces it. */
+/**
+ * DI-21.401. True when a URL that a repository names starts with a URL source, or is the source
+ * without its closing `/` up to the end of the URL, so the forward rewrite replaces it.
+ */
 export const urlIsMapped = (url: string, mappings: readonly RegistryMapping[]): boolean => {
   const text = url.trim().replace(/^(?:sparse|git)\+/, "");
-  return urlMappingsOf(mappings).some((mapping) => text.startsWith(mapping.source));
+  return urlMappingsOf(mappings).some((mapping) => {
+    if (text.startsWith(mapping.source)) return true;
+    const bare = withoutClosingSlash(mapping.source);
+    return text.startsWith(bare) && (text.length === bare.length || URL_END.test(text.slice(bare.length)));
+  });
 };
 
 /** True when a Go module pattern lies under a module path prefix of a `go` mapping. */

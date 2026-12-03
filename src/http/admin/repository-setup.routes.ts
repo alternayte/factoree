@@ -4,6 +4,7 @@ import type { DiscoveredRepository } from "~/adapters/github/repository-discover
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { RepositoryRecord, RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
+import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
 import { setupWorkflowId, type RepositorySetupRecord, type RepositorySetupStore } from "~/domain/setup/repository-setup.js";
@@ -45,7 +46,7 @@ export interface RepositorySetupRouteDependencies {
    * docs/specs/private-stack-onboarding.md. The derived hosts of a repository at the head of its
    * default branch, read through the GitHub App. Absent means the server reads none.
    */
-  derivedHosts?: ((fullName: string, githubInstallationId: string) => Promise<DerivedHost[]>) | undefined;
+  derivedHosts?: ((fullName: string, githubInstallationId: string, mappings: readonly RegistryMapping[]) => Promise<DerivedHost[]>) | undefined;
   /** docs/specs/private-stack-onboarding.md. What already covers a derived host of the product. */
   derivedHostCoverage?: ((tenantId: string, productId: string) => Promise<DerivedHostCoverage>) | undefined;
 }
@@ -404,12 +405,13 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       const candidate = (await candidatesOf(tenant.id, product.id)).find((entry) => entry.fullName === query.data.repository);
       if (candidate === undefined) return reply.code(422).send({ error: `The product cannot set up ${query.data.repository}.` });
       if (dependencies.derivedHosts === undefined) return { hosts: [] };
-      const derived = await dependencies.derivedHosts(candidate.fullName, candidate.githubInstallationId);
       const coverage = (await dependencies.derivedHostCoverage?.(tenant.id, product.id)) ?? {
         allowedDomains: product.allowedDomains,
         credentialHosts: [],
         githubRepositories: [],
       };
+      // DI-21.402. The read stores the mapping coverage on each entry.
+      const derived = await dependencies.derivedHosts(candidate.fullName, candidate.githubInstallationId, coverage.registryMappings ?? []);
       return { hosts: uncoveredDerivedHosts(derived, coverage) };
     },
   );
