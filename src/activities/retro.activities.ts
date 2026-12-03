@@ -7,7 +7,8 @@ import { attachRunnerEnvironment, loadRunnerEnvironment } from "~/domain/product
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import { checkFinding, findingsFileSchema, MAX_FINDINGS, titleKeyOf, type CheckedFinding, type RetroSessionInput } from "~/domain/retro/retro-finding.js";
-import { FIRST_RETRO_WINDOW_MS, MAX_RETRO_RUNS, retroMetricsOf, type RetroRunExport } from "~/domain/retro/retro-export.js";
+import { MAX_RETRO_RUNS, retroReadStartOf, retroMetricsOf, runsPerVersionOf, type RetroRunExport } from "~/domain/retro/retro-export.js";
+import { buildInfo } from "~/config/build-info.js";
 import { resolveRetroRole, retroSessionRunId } from "~/domain/retro/retro-settings.js";
 import { fetchSignals } from "~/domain/retro/signal-fetch.js";
 import { signalResultPath } from "~/domain/retro/signal-source.js";
@@ -138,8 +139,10 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
         return fail(`The retro runs on Claude Code, and the product holds no Anthropic credential. Add ${CLAUDE_CREDENTIAL_NAMES.join(" or ")} as a runner credential on the product page.`);
       }
 
-      // The runs and their transcripts.
-      const runs = await dependencies.retros.exportRuns(input.tenantId, input.productId, retro.windowStart, retro.windowEnd, MAX_RETRO_RUNS);
+      // The runs and their transcripts. A first retro reads the runs and the signals of the same
+      // FIRST_RETRO_WINDOW_MS (DI-21.411).
+      const since = retroReadStartOf(retro.windowStart, retro.windowEnd);
+      const runs = await dependencies.retros.exportRuns(input.tenantId, input.productId, since, retro.windowEnd, MAX_RETRO_RUNS);
       const transcriptFiles = new Map<string, string>();
       const exported: RetroRunExport[] = [];
       for (const run of runs) {
@@ -157,7 +160,6 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
       const metrics = retroMetricsOf(exported);
 
       // The signal results. A query fault is a retro event, never a failed retro.
-      const since = retro.windowStart ?? new Date(retro.windowEnd.getTime() - FIRST_RETRO_WINDOW_MS);
       const sources = await dependencies.signalSources.list(input.tenantId, input.productId);
       const fetched = await fetchSignals(sources, since, {
         tools: dependencies.mcpTools,
@@ -247,10 +249,13 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
           productSlug: product.slug,
           productName: product.name,
           productGoal: product.productGoal,
-          windowStart: retro.windowStart?.toISOString() ?? null,
+          windowStart: since.toISOString(),
           windowEnd: retro.windowEnd.toISOString(),
           runsDirectory: `${root}/runs`,
           runCount: exported.length,
+          runsPerVersion: runsPerVersionOf(exported.map((run) => run.factoreeVersion)),
+          factoreeVersion: buildInfo.version,
+          factoreeCommit: buildInfo.commit,
           metrics,
           repositories,
           signals: promptSignals,

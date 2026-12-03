@@ -1,8 +1,8 @@
-import type { RetroMetrics } from "~/domain/retro/retro-export.js";
+import { FIRST_VERSIONED_RELEASE, isReleaseVersion, type RetroMetrics } from "~/domain/retro/retro-export.js";
 import { MAX_FINDINGS } from "~/domain/retro/retro-finding.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const RETRO_PROMPT_VERSION = "retro@2";
+export const RETRO_PROMPT_VERSION = "retro@3";
 
 export interface RetroPromptSignal {
   id: string;
@@ -22,6 +22,11 @@ export interface RetroPromptFields {
   windowEnd: string;
   runsDirectory: string;
   runCount: number;
+  /** DI-21.410. The runs per Factoree release, oldest first, with a null release last. */
+  runsPerVersion: Array<{ version: string | null; runs: number }>;
+  /** DI-21.410. The Factoree release and commit that this retro runs on. */
+  factoreeVersion: string;
+  factoreeCommit: string;
   metrics: RetroMetrics;
   repositories: string[];
   signals: RetroPromptSignal[];
@@ -38,6 +43,14 @@ export interface RetroPromptFields {
 const section = (title: string, body: string): string => `## ${title}\n\n${body}\n`;
 const list = (items: string[], empty: string): string => (items.length === 0 ? empty : items.map((item) => `- ${item}`).join("\n"));
 const number = (value: number | null, digits = 2): string => (value === null ? "none" : value.toFixed(digits));
+
+const UNKNOWN_VERSION = `unknown version, before ${FIRST_VERSIONED_RELEASE}`;
+
+const versionLabel = (version: string | null): string =>
+  version === null ? UNKNOWN_VERSION : isReleaseVersion(version) ? version : `${version} (unknown build, not a release)`;
+
+const versionLine = (entry: { version: string | null; runs: number }): string =>
+  `${versionLabel(entry.version)}: ${entry.runs} ${entry.runs === 1 ? "run" : "runs"}`;
 
 const gatewaySection = (gateway: { webResearch: boolean; signalTools: string[] }): string =>
   section(
@@ -97,6 +110,17 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
           "Each file holds the status, the stages, the run events with their logs, the review findings, the repairs, the agent sessions with their outcome and cost, and the human reply of a follow-up run. " +
           "A run with kept transcripts names their files under `transcripts`.",
         "",
+        // DI-21.410. A fault of an older release may be fixed in the release the retro runs on.
+        `This retro runs on Factoree ${versionLabel(fields.factoreeVersion)} (commit ${fields.factoreeCommit}). ` +
+          "Each run file holds `factoreeVersion` and `factoreeCommit`, the release and commit that the run ran on. " +
+          `A null \`factoreeVersion\` means an ${UNKNOWN_VERSION}. A version that is not a release number, such as \`dev\`, is an unknown build: it is neither older nor newer than a release.`,
+        "",
+        "Runs per Factoree version:",
+        list(fields.runsPerVersion.map(versionLine), "- none"),
+        "",
+        "A fault that only runs of an older version show may already be fixed in a later version. Weigh it lower than a fault that the newest runs still show, and say so in the finding. " +
+          `Each finding that cites runs names the version range of its cited runs in its description, for example "Runs on ${FIRST_VERSIONED_RELEASE} to 0.36.1" or "Runs on ${UNKNOWN_VERSION}".`,
+        "",
         `Measured by Factoree over these runs: first-pass rate ${number(fields.metrics.firstPassRate)}, repairs per run ${number(fields.metrics.repairsPerRun)}, hung sessions ${fields.metrics.hungSessions}, cost per run ${number(fields.metrics.costPerRun)} USD.`,
       ].join("\n"),
     ),
@@ -114,6 +138,11 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
       "Finding kinds",
       [
         "- factory: how Factoree works on this product. For example a check that fails in many runs, a repair loop on the same cause, a hung session, a missing fake, a slow stage or a high cost. It must cite at least one run id.",
+        // DI-21.413, GitHub issue 181. "Create issue" delegates a factory finding to a run on the product's repositories.
+        "  A factory finding proposes only a change that the product can make, and names where: in a repository of the product (`.factoree/config.yaml`, AGENTS.md, tests or code), or in the product settings on the Factoree product page. " +
+          "\"Create issue\" turns the finding into a Linear issue that a run on the product's repositories builds, so that run must be able to make the whole change. " +
+          "Never propose a change to Factoree's own code, prompts or workflow. When the cause is in Factoree, write it in the evidence as \"Factoree side: ...\", and never as the proposed change. " +
+          "When a finding has a product part and a Factoree part, keep only the product part as the proposed change. When no product change helps, write no finding.",
         "- error: a production error of the product. It must cite at least one signal result id of an errors source. State the error and its effect. Never state that a run or a pull request caused it: Factoree cannot prove that.",
         "- idea: a product change that the analytics or the web support. It must cite at least one signal result id of an analytics source, or at least one web result id. A human decides whether to build it.",
         "",
@@ -133,7 +162,7 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
                 product: fields.productSlug,
                 kind: "factory | error | idea",
                 title: "one line, at most 200 characters",
-                description: "what you saw, the evidence, and the change you propose, in markdown",
+                description: "what you saw, the evidence with the version range of the cited runs, and the change you propose, in markdown",
                 runIds: ["run ids you cite"],
                 signalResultIds: ["signal result ids you cite"],
                 webResultIds: ["web result ids you cite"],

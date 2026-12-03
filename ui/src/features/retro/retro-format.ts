@@ -33,6 +33,20 @@ export const FINDING_STATUS_LABEL: Record<Finding["status"], string> = {
   already_proposed: "already proposed",
 };
 
+const runs = (count: number): string => `${count} ${count === 1 ? "run" : "runs"}`;
+
+/**
+ * DI-21.412. The Factoree release range of a finding's cited runs. A run with no recorded version
+ * ran before `firstVersionedRelease`, which the API sends, so the page and the prompt agree.
+ */
+export const formatVersionRange = (range: NonNullable<Finding["runVersionRange"]>, firstVersionedRelease: string): string => {
+  const known =
+    range.oldest === null || range.newest === null ? null : range.oldest === range.newest ? range.oldest : `${range.oldest} to ${range.newest}`;
+  const unknown = range.unknownRuns === 0 ? null : `${runs(range.unknownRuns)} before ${firstVersionedRelease}`;
+  const builds = range.unknownBuilds === 0 ? null : `${runs(range.unknownBuilds)} of an unknown build`;
+  return [known, unknown, builds].filter((part) => part !== null).join(", ");
+};
+
 export const percent = (rate: number | null): string => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 
 export const decimal = (value: number | null): string => (value === null ? "—" : value.toFixed(value < 10 ? 2 : 1));

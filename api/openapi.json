@@ -27746,6 +27746,42 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "runVersionRange": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "oldest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "newest": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "unknownRuns": {
+                                    "type": "number"
+                                  },
+                                  "unknownBuilds": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "oldest",
+                                  "newest",
+                                  "unknownRuns",
+                                  "unknownBuilds"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -27767,9 +27803,13 @@
                           "linearIssueUrl",
                           "decidedBy",
                           "decidedAt",
-                          "createdAt"
+                          "createdAt",
+                          "runVersionRange"
                         ]
                       }
+                    },
+                    "firstVersionedRelease": {
+                      "type": "string"
                     },
                     "signalResults": {
                       "type": "array",
@@ -27884,6 +27924,7 @@
                     "events",
                     "sessions",
                     "findings",
+                    "firstVersionedRelease",
                     "signalResults",
                     "webResults"
                   ]

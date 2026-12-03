@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PrismaRetroGatewayStore, PrismaRetroStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { withDatabase, seedTenantProjectAndRun } from "./support/database.js";
+import { retroReadStartOf } from "~/domain/retro/retro-export.js";
 
 /** docs/specs/retro-agent.md. The retro store: the run window, title dedupe and retention. */
 describe("retro store", () => {
@@ -19,6 +20,63 @@ describe("retro store", () => {
       // A run still open is no retro input.
       await prisma.run.update({ where: { id: runId }, data: { status: "IMPLEMENTING", completedAt: new Date("2026-11-20T09:00:00Z") } });
       expect(await store.exportRuns(tenantId, productId, windowStart, windowEnd, 200)).toEqual([]);
+    });
+  });
+
+  it("bounds a first retro to 7 days and exports the release of each run (GitHub issue 182, DI-21.410, DI-21.411)", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const windowEnd = new Date("2026-11-25T09:00:00Z");
+      await prisma.run.update({
+        where: { id: runId },
+        data: { status: "FAILED", completedAt: new Date("2026-11-20T09:00:00Z"), factoreeVersion: "0.35.0", factoreeCommit: "abc1234" },
+      });
+      const old = await prisma.run.create({
+        data: { tenantId, productId, linearAgentSessionId: `old-${runId}`, temporalWorkflowId: `old-${runId}`, status: "FAILED", autonomyLevel: "L2", completedAt: new Date("2026-11-17T09:00:00Z") },
+      });
+      const store = new PrismaRetroStore(prisma);
+      const first = await store.exportRuns(tenantId, productId, retroReadStartOf(null, windowEnd), windowEnd, 200);
+      expect(first.map((run) => [run.id, run.factoreeVersion, run.factoreeCommit])).toEqual([[runId, "0.35.0", "abc1234"]]);
+      // A later retro with a window start still reads every run after it, with no release on an old run.
+      const later = await store.exportRuns(tenantId, productId, new Date("2026-11-10T09:00:00Z"), windowEnd, 200);
+      expect(later.map((run) => [run.id, run.factoreeVersion])).toEqual([
+        [runId, "0.35.0"],
+        [old.id, null],
+      ]);
+    });
+  });
+
+  it("shows the release range of the cited runs on a finding (GitHub issue 182, DI-21.412)", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      await prisma.run.update({ where: { id: runId }, data: { factoreeVersion: "0.36.0" } });
+      const older = await prisma.run.create({
+        data: { tenantId, productId, linearAgentSessionId: `a-${runId}`, temporalWorkflowId: `a-${runId}`, status: "FAILED", autonomyLevel: "L2", factoreeVersion: "0.35.10" },
+      });
+      // A build with no FACTOREE_VERSION records `dev`, which is no release and no older than one.
+      const dev = await prisma.run.create({
+        data: { tenantId, productId, linearAgentSessionId: `c-${runId}`, temporalWorkflowId: `c-${runId}`, status: "FAILED", autonomyLevel: "L2", factoreeVersion: "dev" },
+      });
+      const unknown = await prisma.run.create({
+        data: { tenantId, productId, linearAgentSessionId: `b-${runId}`, temporalWorkflowId: `b-${runId}`, status: "FAILED", autonomyLevel: "L2" },
+      });
+      const store = new PrismaRetroStore(prisma);
+      const retro = await store.start({ tenantId, workflowId: `retro-v-${runId}`, trigger: "manual", windowStart: null, windowEnd: new Date(), promptVersion: "retro@3", productIds: [productId] });
+      const finding = { description: "d", signalResultIds: [], webResultIds: [], repositories: [], duplicateOfId: null };
+      await store.storeFindings({
+        tenantId,
+        retroId: retro.id,
+        productId,
+        findings: [
+          { ...finding, kind: "factory" as const, title: "cites four runs", runIds: [runId, older.id, unknown.id, dev.id] },
+          { ...finding, kind: "idea" as const, title: "cites no run", runIds: [] },
+        ],
+      });
+      const detail = await store.detail(tenantId, retro.id);
+      const ranges = new Map(detail?.findings.map((entry) => [entry.title, entry.runVersionRange]));
+      // 0.35.10 is older than 0.36.0: releases sort by number, not by text.
+      expect(ranges.get("cites four runs")).toEqual({ oldest: "0.35.10", newest: "0.36.0", unknownRuns: 1, unknownBuilds: 1 });
+      expect(ranges.get("cites no run")).toBeNull();
     });
   });
 

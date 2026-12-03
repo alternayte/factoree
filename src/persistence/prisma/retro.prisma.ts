@@ -7,7 +7,7 @@ import { defaultRetroSettings, RETRO_SCHEDULES, type RetroSchedule, type RetroSe
 import { signalQuerySchema, type SignalSourceInput, type SignalSourceKind, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
 import type { CheckedFinding, RetroFindingKind, RetroFindingStatus } from "~/domain/retro/retro-finding.js";
 import { titleKeyOf } from "~/domain/retro/retro-finding.js";
-import type { RetroMetrics, RetroRunExport } from "~/domain/retro/retro-export.js";
+import { runVersionRangeOf, type RetroMetrics, type RetroRunExport, type RunVersionRange } from "~/domain/retro/retro-export.js";
 import type { FetchedSignal } from "~/domain/retro/signal-fetch.js";
 import { transcriptObjectKey, type KeptTranscript, type TranscriptStore } from "~/domain/retro/transcript.js";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
@@ -170,7 +170,11 @@ export interface RetroRecord {
 
 export interface RetroDetail extends RetroRecord {
   sessions: RetroSessionRecord[];
-  findings: RetroFindingRecord[];
+  /**
+   * DI-21.412. Each finding with the Factoree release range of the runs it cites, computed from the
+   * runs at read time. Null for a finding that cites no run.
+   */
+  findings: Array<RetroFindingRecord & { runVersionRange: RunVersionRange | null }>;
   signalResults: Array<{ id: string; productId: string; sourceName: string; sourceKind: SignalSourceKind; queryName: string; bytes: number; live: boolean }>;
   /** docs/specs/retro-web-research.md. The searches and pages of the retro, without their text. */
   webResults: Array<{ id: string; productId: string; kind: "search" | "page"; query: string | null; url: string; title: string | null; publishedDate: string | null; bytes: number }>;
@@ -401,6 +405,12 @@ export class PrismaRetroStore {
         ? []
         : await this.prisma.retroFinding.findMany({ where: { tenantId, id: { in: duplicateOfIds } }, select: { id: true, retroId: true } });
     const retroOf = new Map(originals.map((original) => [original.id, original.retroId]));
+    const citedRunIds = [...new Set(row.findings.flatMap((finding) => finding.runIds))];
+    const citedRuns =
+      citedRunIds.length === 0
+        ? []
+        : await this.prisma.run.findMany({ where: { tenantId, id: { in: citedRunIds } }, select: { id: true, factoreeVersion: true } });
+    const versionOf = new Map(citedRuns.map((run) => [run.id, run.factoreeVersion]));
     return {
       ...toRetro(row),
       sessions: row.sessions.map((session) => ({
@@ -420,6 +430,8 @@ export class PrismaRetroStore {
       findings: row.findings.map((finding) => ({
         ...toFinding(finding),
         duplicateOfRetroId: finding.duplicateOfId === null ? null : (retroOf.get(finding.duplicateOfId) ?? null),
+        // A cited run that no longer exists counts as unknown.
+        runVersionRange: finding.runIds.length === 0 ? null : runVersionRangeOf(finding.runIds.map((runId) => versionOf.get(runId) ?? null)),
       })),
       signalResults: row.signalResults.map((result) => ({ ...result, sourceKind: result.sourceKind === "analytics" ? "analytics" : "errors" })),
       webResults: row.webResults.map((result) => ({ ...result, kind: result.kind === "page" ? "page" : "search" })),
@@ -450,15 +462,16 @@ export class PrismaRetroStore {
 
   /**
    * The ended runs of a product in the window, newest first, at most `limit`, as the retro agent
-   * reads them. Every text here is a redacted record Factoree wrote itself.
+   * reads them. Every text here is a redacted record Factoree wrote itself. `since` is the read
+   * start of retroReadStartOf, which bounds a first retro too (DI-21.411).
    */
-  async exportRuns(tenantId: string, productId: string, windowStart: Date | null, windowEnd: Date, limit: number): Promise<Omit<RetroRunExport, "transcripts">[]> {
+  async exportRuns(tenantId: string, productId: string, since: Date, windowEnd: Date, limit: number): Promise<Omit<RetroRunExport, "transcripts">[]> {
     const rows = await this.prisma.run.findMany({
       where: {
         tenantId,
         productId,
         status: { in: [...TERMINAL_RUN_STATUSES] },
-        completedAt: { lte: windowEnd, ...(windowStart === null ? {} : { gt: windowStart }) },
+        completedAt: { lte: windowEnd, gt: since },
       },
       orderBy: { completedAt: "desc" },
       take: limit,
@@ -479,6 +492,8 @@ export class PrismaRetroStore {
       failureReason: run.failureReason,
       failureMessage: run.failureMessage,
       repairCount: run.repairCount,
+      factoreeVersion: run.factoreeVersion,
+      factoreeCommit: run.factoreeCommit,
       createdAt: run.createdAt.toISOString(),
       completedAt: run.completedAt?.toISOString() ?? null,
       followUpOfRunId: run.followUpOfRunId,

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildInfo } from "~/config/build-info.js";
 import { startDatabase, seedTenantProjectAndRun } from "./support/database.js";
 import { createPrismaClient, type FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
@@ -442,6 +443,9 @@ describe("PrismaWaitingRunStore", () => {
       stopSource: "factoree_ui",
       stopRequestedBy: "Nate",
       completedAt: new Date("2026-11-12T10:00:00.000Z"),
+      // DI-21.410. A cancelled waiting run never reaches a worker, so it keeps the build that wrote it.
+      factoreeVersion: buildInfo.version,
+      factoreeCommit: buildInfo.commit,
     });
     expect(await activities().createRun(input("session-wait-2"))).toEqual({ runId, created: false, ended: true, status: "CANCELLED" });
     expect((await prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe("CANCELLED");

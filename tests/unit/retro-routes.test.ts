@@ -43,6 +43,7 @@ const DETAIL: RetroDetail = {
       decidedBy: null,
       decidedAt: null,
       createdAt: new Date("2026-11-30T00:09:00Z"),
+      runVersionRange: null,
     },
   ],
   signalResults: [],
@@ -63,5 +64,6 @@ describe("retro routes (docs/specs/retro-agent.md)", () => {
     const parsed = retroDetailSchema.strict().safeParse(response.json());
     expect(parsed.error?.issues ?? []).toEqual([]);
     expect(parsed.data?.webResults.map((result) => result.id)).toEqual(["w1"]);
+    expect(parsed.data?.firstVersionedRelease).toBe("0.35.0");
   });
 });

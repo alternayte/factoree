@@ -79,6 +79,14 @@ export interface CreateRunInput {
   followUpOfRunId?: string | null;
   /** docs/specs/retro-agent.md. The human reply that started the follow-up run, redacted by the activity. */
   followUpReply?: string | null;
+  /** docs/specs/retro-agent.md, DI-21.410. The build of the worker that creates the run. The activity sets it. */
+  factoreeBuild?: FactoreeBuild;
+}
+
+/** docs/specs/retro-agent.md, DI-21.410. The Factoree release and commit, as `/version` reports them. */
+export interface FactoreeBuild {
+  version: string;
+  commit: string;
 }
 
 export interface RunStatusPatch {
@@ -213,7 +221,7 @@ export interface RunRepository {
    * of docs/specs/drain-mode.md, becomes RECEIVED.
    * It answers null when no row of the workflow id waits, also when a stop cancelled it first.
    */
-  adoptWaiting(temporalWorkflowId: string): Promise<RunRecord | null>;
+  adoptWaiting(temporalWorkflowId: string, build?: FactoreeBuild): Promise<RunRecord | null>;
   findById(tenantId: string, id: string): Promise<RunRecord | null>;
   /** The newest run of the agent session. A follow-up run is newer than the run it follows. */
   findByAgentSession(tenantId: string, agentSessionId: string): Promise<RunRecord | null>;

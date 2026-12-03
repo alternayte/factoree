@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - PR live state (#175). Each Factoree pull request has one `Factoree` check run on its head. It shows what Factoree does now and what comes next: `queued` while the reviews settle, with the pending review apps and the latest end; `in_progress` during a PR follow-up run or a bring-current run, with the start post and links to the run page and the agent session; `completed` with "Pushed <sha>", "No commit: …", a handover to a human, or the next event Factoree acts on. Its conclusion is `success` or `neutral`, never `failure`, and a new head supersedes the check run of the old one. Each commit that Factoree pushes ends with git trailers: `Factoree-Cause` per review app finding, CI check, human decision or base update that it answers, and `Factoree-Run` with the run page. The GitHub App asks for Checks write: an installation that has not accepted it gets no check run, the run records a `state_check_refused` event, and the install settings page and the setup page name the permission to accept (docs/specs/pr-live-state.md, DI-21.403 to DI-21.408).
 
+### Fixed
+
+- The first retro of a tenant reads only the runs of the last 7 days, as its signals do (#182). It read up to 200 runs back to the start of the install before (DI-21.411).
+- Each new run records the Factoree release and commit that it runs on (#182). The retro reads them, and the retro prompt `retro@3` tells the agent that a fault seen only on an older release may be fixed. Each factory finding names the release range of its cited runs, and the Retro page shows that range on the finding. A run from before this release shows as "before 0.35.0", and a run of a build with no release number as "unknown build" (DI-21.410, DI-21.412). Migration `20261231170500_run_factoree_version` adds two nullable columns.
+- A factory finding proposes only a change in the product's repositories or product settings, and names which (#181). It no longer proposes a change to Factoree's own code, which "Create issue" would delegate to a run that cannot make it. A Factoree-side cause appears in the evidence as "Factoree side: ..." (DI-21.413).
+
 ## [0.34.1] - 2026-12-03
 
 ### Fixed
