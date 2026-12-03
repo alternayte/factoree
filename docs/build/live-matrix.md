@@ -828,6 +828,21 @@ Spec: [`docs/specs/secret-in-patch.md`](../specs/secret-in-patch.md).
 | 5 | A patch that adds `ghp_` plus 36 characters that Factoree does not hold gets the format finding with the runtime-key text. The implementer joins the key at runtime in the repair, and the run publishes. | not run | by hand |  |  |  |  |  |
 | 6 | A patch that moves an existing `sk-` fixture string, which is in the repository at the base SHA, to a new file passes. | not run | by hand |  |  |  |  |  |
 
+## self-retro
+
+Spec: [`docs/specs/self-retro.md`](../specs/self-retro.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Three shared runs on two work items whose refiner froze a check that egress blocks give one `behaviour` finding with the failure class `refiner.egress-blocked-check`, the three runs, the cited prompt line and a prediction. | not run | by hand |  |  |  |  |  |
+| 2 | A finding that cites a missing line or three runs of one work item does not appear. A tenant with sharing off has no run in the export. | not run | by hand |  |  |  |  |  |
+| 3 | "Create issue" creates a FAC issue labelled `self-improvement`, and its run opens a draft pull request on the Factoree repository. `PUT /admin/products/:id` with that label above L2 answers 422. A self pull request that changes `src/domain/validation` is refused. | not run | by hand |  |  |  |  |  |
+| 4 | On an install with no Factoree product, a finding shows "Report to Factoree" and no "Create issue". A seeded ticket sentence, repository name, tenant name and run id appear nowhere in the rendered body. | not run | by hand |  |  |  |  |  |
+| 5 | "Open on GitHub" opens the upstream form with the title, the fields and the marker line, and no request from the worker or the API reaches github.com. | not run | by hand |  |  |  |  |  |
+| 6 | Two installs with the same seeded fault render the same fingerprint. A body over the cut opens with the title only. | not run | by hand |  |  |  |  |  |
+| 7 | With "Allow reports to the Factoree upstream" off, the button is gone and the self retro still runs. | not run | by hand |  |  |  |  |  |
+| 8 | A setup run on `alternayte/factoree` as a repository of the Factoree product is merged, and its `.factoree/config.yaml` runs `just verify` in a check sprite. | not run | by hand |  |  |  |  |  |
+
 ## setup-app-change-issues
 
 Spec: [`docs/specs/setup-app-change-issues.md`](../specs/setup-app-change-issues.md).

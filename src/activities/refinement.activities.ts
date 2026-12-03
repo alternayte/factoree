@@ -103,6 +103,11 @@ export interface RefineActivityOutput {
   autonomyLevel: string;
   /** docs/specs/autonomy-levels.md. One sentence for each rule that lowered the level. */
   autonomyReasons: string[];
+  /**
+   * docs/specs/self-retro.md. Set on a `self-improvement` work item, with the prediction of its issue.
+   * Absent in a history from before the self retro.
+   */
+  selfImprovement?: { prediction: string | null } | null;
 }
 
 export interface RefinementActivityDependencies {
@@ -340,6 +345,7 @@ export const createRefinementActivities = (dependencies: RefinementActivityDepen
       unresolvedQuestions: output.unresolvedQuestions,
       autonomyLevel: output.autonomyLevel,
       autonomyReasons: output.autonomyReasons,
+      selfImprovement: output.selfImprovement,
     });
   },
 

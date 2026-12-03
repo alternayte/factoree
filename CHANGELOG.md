@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Self retro (#128). An install-level retro whose subject is Factoree. On a schedule or with "Run now", one agent session reads the ended runs of each workspace that shares its runs, and the source archive that the image now ships for its build commit. It proposes self findings: a `defect`, a `behaviour` or a `diet`, each with a failure class from a fixed list, cited runs, cited `path:line` at the running commit, a prediction and a fingerprint. Factoree drops a finding whose run or line does not exist, or that predicts no number. The page is under Install settings and needs an install admin. It shows the runs read, the cost, the findings, "Predictions held: N of M", and the human touches per run, first-pass rate, repairs, hung sessions and cost per run, per release and per prompt version (DI-21.430 to DI-21.441).
+- Each workspace has "Share runs with the self retro" on its Retro page, off by default. A workspace with the switch off has no run in the self retro.
+- Install settings hold the self retro schedule, runner, model, effort, cost cap and its own runner credential. `FACTOREE_SELF_RETRO_CREDENTIAL` and `FACTOREE_SELF_RETRO_CREDENTIAL_NAME` win over the stored credential.
+- "Report to Factoree" on every install, and "Allow reports to the Factoree upstream" in the self retro settings, on by default. The dialog shows the report with each `[removed]` highlighted and lets the admin edit it. "Open on GitHub" opens the issue form `.github/ISSUE_TEMPLATE/self-retro-report.yml` of the upstream repository in the admin's browser. Factoree calls no GitHub API.
+- "Create issue" on an install with a Factoree product: a Linear issue labelled `self-improvement` in that product's team, delegated unless a cited path is in the protected core (`src/domain/self-retro/protected-paths.ts`). The label caps a run at L2 in every product, and `PUT /admin/products/:id` answers 422 to a higher cap for it. A self pull request that changes a protected path ends `PUBLICATION_FAILED`. Its body shows the prediction and the diff of each changed prompt. The reviewer prompt `reviewer@8` vetoes a weakened check or gate and a prompt change with no version bump on such a work item.
+- `GET /version` returns `upstreamRepository` and `modifiedBuild`. Migration `20261231170600_self_retro` adds the self retro tables and columns, expand only.
+
 ### Fixed
 
 - The first retro of a tenant reads only the runs of the last 7 days, as its signals do (#182). It read up to 200 runs back to the start of the install before (DI-21.411).

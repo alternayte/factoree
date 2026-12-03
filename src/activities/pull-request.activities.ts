@@ -120,6 +120,13 @@ export interface PullRequestActivityDependencies {
   factoreeAppSlug?: () => Promise<string | null>;
   /** DI-21.208. Redacts a CI job log before it leaves the control plane. */
   redactText?: (text: string) => string;
+  /**
+   * docs/specs/self-retro.md, DI-21.434. Keeps each dropped review app finding with its reason, so
+   * the self retro reads it. Absent in a test that keeps none.
+   */
+  triageDrops?: {
+    record(input: { tenantId: string; pullRequestId: string; runId: string; drops: ReadonlyArray<{ findingKey: string; author: string; place: string; body: string; reason: string }> }): Promise<void>;
+  };
 }
 
 /**
@@ -1319,6 +1326,21 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
     const label = `${record.repositoryFullName}#${String(record.number)}`;
     const byKey = new Map(input.findings.map((finding) => [finding.key, finding]));
+    // docs/specs/self-retro.md, DI-21.434. A failed write never stops the replies.
+    if (dependencies.triageDrops !== undefined) {
+      const redact = dependencies.redactText ?? ((text: string) => text);
+      const drops = input.dropped.flatMap((dropped) => {
+        const finding = byKey.get(dropped.key);
+        return finding === undefined
+          ? []
+          : [{ findingKey: dropped.key, author: finding.author, place: findingPlace(finding), body: redact(finding.body).slice(0, 2_000), reason: redact(dropped.reason).slice(0, 2_000) }];
+      });
+      if (drops.length > 0) {
+        await dependencies.triageDrops
+          .record({ tenantId: input.tenantId, pullRequestId: record.id, runId: record.originRunId, drops })
+          .catch((error: unknown) => dependencies.logger.warn("the dropped findings were not kept for the self retro", { pull_request: label, error: String(error), step: "triage" }));
+      }
+    }
     let answered = 0;
     const unthreaded: Array<{ finding: PrReviewFinding & { fingerprint?: string }; dropped: TriagedFinding }> = [];
     for (const dropped of input.dropped) {

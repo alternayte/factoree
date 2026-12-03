@@ -1,3 +1,4 @@
+import { isSelfImprovement, predictionOfDescription } from "~/domain/self-retro/self-improvement.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
 import type { AcceptanceCriterion, WorkItem, WorkItemSource } from "./work-item.js";
 import { parseWorkItem } from "./work-item.js";
@@ -61,6 +62,11 @@ export interface RefinementOutput {
   /** docs/specs/autonomy-levels.md. One sentence for each rule that lowered the level. */
   autonomyReasons: string[];
   decisions: RecordedDecision[];
+  /**
+   * docs/specs/self-retro.md. Set on a work item labelled `self-improvement`: the prediction of its
+   * issue, which the self pull request body shows. Null on every other work item.
+   */
+  selfImprovement: { prediction: string | null } | null;
 }
 
 const WHY_OPEN_QUESTION =
@@ -172,6 +178,7 @@ export class RefinementEngine {
       autonomyLevel: autonomy.level,
       autonomyReasons: autonomy.reasons,
       decisions: [...input.decisions],
+      selfImprovement: isSelfImprovement(workItem.labels) ? { prediction: predictionOfDescription(input.source.description ?? "") } : null,
     };
   }
 }

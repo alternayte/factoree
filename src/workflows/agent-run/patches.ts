@@ -108,4 +108,9 @@ export const PATCH = {
   notProvenRound: "proof-not-proven-round",
   /** docs/specs/proof-without-a-page.md. A `patched` gate: the coverage command runs once after review. */
   coverage: "proof-coverage",
+  /**
+   * docs/specs/self-retro.md, DI-21.437. A `patched` gate: a run of a `self-improvement` work item
+   * whose verified patch changes a protected path ends PUBLICATION_FAILED before it publishes.
+   */
+  protectedCore: "self-retro-protected-core",
 } as const;

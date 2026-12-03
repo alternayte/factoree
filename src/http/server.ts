@@ -47,6 +47,10 @@ import { registerInstallationRoutes } from "./admin/installations.routes.js";
 import { registerContextSourceRoutes } from "./admin/context-sources.routes.js";
 import { registerSettingsRoutes } from "./admin/settings.routes.js";
 import { registerRetroRoutes, type RetroRouteDependencies } from "./admin/retro.routes.js";
+import { registerSelfRetroRoutes } from "./admin/self-retro.routes.js";
+import { PrismaSelfRetroSettingsStore, PrismaSelfRetroStore } from "~/persistence/prisma/self-retro.prisma.js";
+import type { SelfRetroScheduler } from "~/temporal/self-retro-schedule.js";
+import { buildInfo } from "~/config/build-info.js";
 import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore } from "~/persistence/prisma/retro.prisma.js";
 import { RetroGateway } from "~/domain/retro/retro-gateway.js";
 import { registerRetroGatewayRoutes } from "./retro-gateway.routes.js";
@@ -89,6 +93,8 @@ export interface ServerDependencies {
     Partial<
       Pick<
         Env,
+        | "FACTOREE_SELF_RETRO_CREDENTIAL"
+        | "FACTOREE_SELF_RETRO_CREDENTIAL_NAME"
         | "FACTOREE_S3_ENDPOINT"
         | "FACTOREE_S3_BUCKET"
         | "FACTOREE_S3_REGION"
@@ -166,6 +172,8 @@ export interface ServerDependencies {
    * of a signal source test. Absent in a server that starts no workflow, such as the OpenAPI build.
    */
   retro?: Pick<RetroRouteDependencies, "scheduler" | "linearIssues" | "mcpTools" | "redactor">;
+  /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
+  selfRetro?: { scheduler: SelfRetroScheduler };
 }
 
 /** A server with no workflow client documents the drain routes and turns nothing on. */
@@ -482,6 +490,24 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         mcpTools:
           dependencies.retro?.mcpTools ??
           (() => ({ callTool: () => Promise.reject(new Error("this server calls no MCP server")) })),
+        redactor: dependencies.retro?.redactor ?? { redactText: (text) => text },
+        publicUrl,
+        userName: async (userId) => {
+          const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+          return user === null ? null : user.name.trim() || user.email;
+        },
+        logger: dependencies.logger,
+      });
+      // docs/specs/self-retro.md.
+      registerSelfRetroRoutes(admin, {
+        prisma: dependencies.prisma,
+        tenants: dependencies.tenants,
+        settings: new PrismaSelfRetroSettingsStore(dependencies.prisma, masterKeys),
+        selfRetros: new PrismaSelfRetroStore(dependencies.prisma),
+        scheduler: dependencies.selfRetro?.scheduler ?? null,
+        linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
+        credentialEnv: { value: dependencies.env.FACTOREE_SELF_RETRO_CREDENTIAL, name: dependencies.env.FACTOREE_SELF_RETRO_CREDENTIAL_NAME },
+        build: buildInfo,
         redactor: dependencies.retro?.redactor ?? { redactText: (text) => text },
         publicUrl,
         userName: async (userId) => {

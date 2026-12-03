@@ -22,6 +22,7 @@ import {
   type PullRequestPort,
 } from "~/domain/publishing/pull-request.js";
 import { withOwnedBlock, type PullRequestBodyFacts } from "~/domain/publishing/pull-request-body.js";
+import { promptDiffsOf, selfPullRequestSection } from "~/domain/self-retro/self-improvement.js";
 import { publishBranchName } from "~/domain/publishing/pull-request.js";
 import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
 import {
@@ -145,6 +146,11 @@ export interface PublishActivityInput {
    */
   changeDescription?: string;
   whereToLook?: ReviewGuideEntry[];
+  /**
+   * docs/specs/self-retro.md. Set for a `self-improvement` work item: the prediction of its issue.
+   * The body then shows it and the full diff of each changed prompt, below the owned block.
+   */
+  selfImprovement?: { prediction: string | null };
 }
 
 export interface PublishActivityOutput {
@@ -748,7 +754,13 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
                 input.changeSetRepositories === undefined ? { repositoryUrl: plainUrl.replace(/\.git$/, ""), commitSha: publication.commitSha } : null,
             }),
             ...(input.changeSetRepositories === undefined ? {} : { changeSet: changeSetPendingSection(input.changeSetRepositories) }),
-          }),
+          }) +
+            // docs/specs/self-retro.md. Below the owned block, so a later rewrite of the block keeps it.
+            (input.selfImprovement === undefined
+              ? ""
+              : `\n\n${dependencies.redactor.redactText(
+                  selfPullRequestSection(input.selfImprovement.prediction, promptDiffsOf(Buffer.from(patch.patchBase64, "base64").toString("utf8"))),
+                )}`),
         },
         input.githubInstallationId,
       );

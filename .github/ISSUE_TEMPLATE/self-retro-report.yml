@@ -1,0 +1,80 @@
+# docs/specs/self-retro.md, DI-21.438. The form that "Report to Factoree" opens. The URL prefills each
+# text field by its id, and the labels key labels every report, whatever rights the reporter holds.
+# Keep the ids equal to REPORT_FIELDS in src/domain/self-retro/upstream-report.ts.
+name: Self retro report
+description: A self finding that a Factoree install reports. Factoree fills the fields, and an admin of that install reviews them.
+title: "[self retro] "
+labels: [self-retro-report]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A Factoree install prepared this report from its self retro. It removed every name, id, URL and copied sentence of its workspaces. Do not add client data.
+  - type: textarea
+    id: marker
+    attributes:
+      label: Marker
+      description: Factoree fills this line. Keep it as it is. The upstream triage reads the fingerprint in it.
+    validations:
+      required: true
+  - type: input
+    id: kind
+    attributes:
+      label: Kind
+      description: defect, behaviour or diet.
+    validations:
+      required: true
+  - type: input
+    id: failure-class
+    attributes:
+      label: Failure class
+      description: The slug from src/domain/self-retro/failure-classes.ts.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Factoree version
+      description: The release and the commit of the install.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: upstream release or modified build.
+    validations:
+      required: true
+  - type: textarea
+    id: roles
+    attributes:
+      label: Runner and model family per role
+  - type: textarea
+    id: cited-lines
+    attributes:
+      label: Cited lines
+      description: Permalinks to the lines of the running build.
+    validations:
+      required: true
+  - type: input
+    id: counts
+    attributes:
+      label: Counts
+  - type: textarea
+    id: prediction
+    attributes:
+      label: Prediction
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: Cause
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: Change
+    validations:
+      required: true

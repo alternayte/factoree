@@ -4,9 +4,10 @@ import { useId, useState } from "react";
 import {
   getRetroSettingsOptions,
   getRetroSettingsQueryKey,
+  getSelfRetroShareOptions,
   listProductsOptions,
 } from "@/api/@tanstack/react-query.gen";
-import { listRetros, putRetroSettings, retryRetroSchedule, runRetroNow } from "@/api/sdk.gen";
+import { listRetros, putRetroSettings, putSelfRetroShare, retryRetroSchedule, runRetroNow } from "@/api/sdk.gen";
 import type { GetRetroSettingsResponse } from "@/api/types.gen";
 import { Button } from "@/components/button";
 import { Field, Input, SavedNote, Select, Switch } from "@/components/form";
@@ -134,6 +135,7 @@ export function RetroPage({ ws }: { ws?: string }) {
             canEdit={workspace.admin}
           />
           <StatusSection view={settings.data} linearWorkspaceId={linearWorkspaceId} canEdit={workspace.admin} />
+          <ShareSection linearWorkspaceId={linearWorkspaceId} canEdit={workspace.admin} />
         </Stack>
       ) : null}
       <Section title="Retros" className="mt-4" description="Newest first.">
@@ -493,6 +495,37 @@ function StatusSection({ view, linearWorkspaceId, canEdit }: { view: View; linea
           </div>
         ) : null}
         <ErrorAlert error={run.error} title="The retro did not start" />
+      </div>
+    </Section>
+  );
+}
+
+/** docs/specs/self-retro.md. "Share runs with the self retro": crossing tenant data needs this tenant's consent. */
+function ShareSection({ linearWorkspaceId, canEdit }: { linearWorkspaceId: string; canEdit: boolean }) {
+  const qc = useQueryClient();
+  const options = getSelfRetroShareOptions({ query: { linearWorkspaceId } });
+  const share = useQuery(options);
+  const save = useMutation({
+    mutationFn: async (value: boolean) => (await putSelfRetroShare({ body: { linearWorkspaceId, share: value }, throwOnError: true })).data,
+    onSuccess: (next) => qc.setQueryData(options.queryKey, next),
+  });
+  return (
+    <Section title={<PreviewTitle features={["self-retro"]}>Self retro</PreviewTitle>}>
+      <div className="flex flex-col gap-2">
+        <ErrorAlert error={share.error} title="The share switch did not load" />
+        {share.data ? (
+          <Switch
+            checked={share.data.share}
+            disabled={!canEdit || save.isPending}
+            label="Share runs with the self retro"
+            onCheckedChange={(value) => save.mutate(value)}
+          />
+        ) : null}
+        <p className="t-hint">
+          On, the install's self retro reads the ended runs of this workspace to propose changes to Factoree itself. Text that leaves the install has every name, id and copied sentence of this workspace removed. Off by default.
+        </p>
+        {!canEdit ? <p className="t-hint">A Linear workspace admin changes this switch.</p> : null}
+        <ErrorAlert error={save.error} />
       </div>
     </Section>
   );

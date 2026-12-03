@@ -1,10 +1,11 @@
-import { ApplicationFailure, deprecatePatch, isCancellation, ParentClosePolicy, startChild } from "@temporalio/workflow";
+import { ApplicationFailure, deprecatePatch, isCancellation, ParentClosePolicy, patched, startChild } from "@temporalio/workflow";
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
 import type { PublishActivityOutput } from "~/activities/publishing.activities.js";
 import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-requests/pr-follow-up.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
+import { protectedPathsOf } from "../../../domain/self-retro/protected-paths.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
@@ -286,6 +287,20 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   if (unmetBefore.length > 0) {
     await run.fail("COMPLETION_INVARIANT_UNMET", `Factoree cannot prove this change, so it published nothing. ${unmetBefore.join(" ")}`);
   }
+  // docs/specs/self-retro.md, DI-21.437. The verifier never edits the verifier: a self pull request
+  // that changes a protected path is refused, and pushes nothing. A human makes that change.
+  // A history from before the field holds none.
+  const selfImprovement = refined.selfImprovement ?? null;
+  if (selfImprovement !== null && patched(PATCH.protectedCore)) {
+    const touched = protectedPathsOf(verified.changedFiles);
+    if (touched.length > 0) {
+      await run.fail(
+        "PUBLICATION_FAILED",
+        `This self-improvement change touches the protected core of Factoree (${touched.join(", ")}), so Factoree published nothing. ` +
+          "src/domain/self-retro/protected-paths.ts lists the protected core. A human makes this change.",
+      );
+    }
+  }
   if (refined.autonomyLevel === "L1") await reportL1(run, refined, verified);
   const bases = workspace.bases;
   const changeSet = bases.length > 1 && pullRequest === null;
@@ -331,6 +346,8 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     // docs/specs/pr-body-for-humans.md, DI-21.219. The reviewer's summary and guide start the body.
     changeDescription: verified.changeDescription,
     whereToLook: verified.whereToLook,
+    // docs/specs/self-retro.md. A self pull request body shows the prediction and each prompt diff.
+    ...(selfImprovement === null ? {} : { selfImprovement }),
   };
   // docs/specs/own-proposals-and-parallel-runs.md. A moved base branch no longer stops the Run.
   if (run.stopped) await run.cancel();

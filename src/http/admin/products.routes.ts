@@ -21,6 +21,7 @@ import {
 import { MAX_SKILLS } from "~/domain/runs/skill-discovery.js";
 import { agentSettingsProblems, PRODUCT_ROLES, resolveRole, type RoleValues } from "~/domain/products/agent-settings.js";
 import { catalogEffortProblem } from "~/domain/products/model-catalog.js";
+import { raisedLockedCaps } from "~/domain/refinement/risk.js";
 import type { ModelCatalogService } from "~/domain/products/model-catalog-service.js";
 import { errorSchema, schemaOf, SESSION_SECURITY, useSchemasAsDocumentation } from "../openapi.js";
 import type { GitHubAppInstallation } from "~/adapters/github/app-manifest.js";
@@ -346,6 +347,13 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
     if (!body.success) return reply.code(422).send({ error: body.error.flatten() });
     const tenant = await resolveTenant(query.data.linearWorkspaceId);
     if (!tenant) return reply.code(404).send({ error: "tenant not found" });
+    // docs/specs/self-retro.md, DI-21.436. A locked cap, such as self-improvement at L2, never rises.
+    const raised = body.data.riskCaps === undefined ? [] : raisedLockedCaps(body.data.riskCaps);
+    if (raised.length > 0) {
+      return reply.code(422).send({
+        error: { formErrors: [], fieldErrors: { riskCaps: [`Factoree locks these caps, and refuses to raise them: ${raised.join(", ")}. The label self-improvement allows L2 at most.`] } },
+      });
+    }
     const providerIds = body.data.sandboxProviderIds;
     if (providerIds !== undefined && dependencies.sandboxProviders !== undefined) {
       const known = new Set((await dependencies.sandboxProviders.list()).map((provider) => provider.id));

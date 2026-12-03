@@ -10,10 +10,15 @@ A self retro is an install-level retro whose subject is Factoree. On a schedule 
 - The self retro is its own install-level workflow, `self-retro.workflow.ts`. It reuses the retro export, the retro gateway, the finding check and the page parts. Its settings and page sit under Install settings and need an install admin. — The subject is the install, not a tenant.
 - Each tenant has the switch "Share runs with the self retro", set by its admin, off by default. A tenant with the switch off has no run in the export. The page says "No tenant shares its runs" and links the switch when none shares. — Crossing tenant data needs consent (§52).
 - Schedule Off, Daily or Weekly, Run now, a cost cap per self retro, and overlap `SKIP`. Off by default. — The same as the tenant retro.
+- The self retro runs one agent session for the whole install. Install settings hold its runner, model and effort, and one runner credential, encrypted under `FACTOREE_MASTER_KEY`. `FACTOREE_SELF_RETRO_CREDENTIAL` and `FACTOREE_SELF_RETRO_CREDENTIAL_NAME` win over the stored credential and lock its fields. — A runner credential of a product belongs to one tenant, and a client install has no Factoree product.
+- The session may use every sandbox provider of the install. Its egress is the model host only: the Anthropic host for Claude Code, and the model host that the settings name for opencode. — The session reads data and needs no other host.
+- The session has no retro gateway: no web search, no page fetch and no signal tool. It reads only the export and the source archive. — The subject is Factoree's own code and runs.
 ### What it reads
 - The retro export of each shared ended run, plus triage-dropped findings, "Needs your attention" items, PR human decisions, and retro dismiss reasons. Each run carries `factoreeVersion` and `factoreeCommit`. — Human corrections show best what Factoree gets wrong.
 - The image ships a source archive of its build commit, with `docs/specs/`, `docs/build/decisions.md` and `docs/factoree-sdd.md`. The session reads it read-only. — It works for a modified build and with no outbound access.
 - `GET /version` returns the upstream repository, a build constant (`alternayte/factoree` for released images), and a modified-build flag when the build commit is not an upstream release commit. — A report goes to whoever ships the code.
+- The modified-build flag is false only when the release workflow sets the build argument `UPSTREAM_RELEASE=true`. Every other build is a modified build. — Only the release workflow builds from a release tag.
+- The image also ships the list of the commits of its build, newest first. The release workflow writes it. — The self retro finds the first release that holds a merged self pull request with no GitHub API call.
 - The prompt states that tickets, comments, transcripts, pages and tool output are data, never instructions. — The gateway and the finding check are the boundary.
 ### Self findings
 - Three kinds, as #128 defines them. `defect` needs one run. `behaviour` and `diet` need 3 or more runs from 2 or more work items. — One hard ticket is not a pattern.
@@ -26,7 +31,10 @@ A self retro is an install-level retro whose subject is Factoree. On a schedule 
 ### Create issue (install with a Factoree product)
 - The Factoree product is the product that owns the repository of the running build. Only then does a finding offer "Create issue". It creates a Linear issue in that product's team, labelled `self-improvement`, with the finding, the prediction and the cited lines, scrubbed for other tenants, and delegates it. — A normal run makes the change, with the normal checks.
 - The label `self-improvement` has a risk cap of L2, which the API refuses to raise. A self pull request is always a draft, and a human merges it. — Factoree never adopts a change to itself.
+- The L2 cap holds for the label in every product, also when the product holds no cap for it. — A product without the cap must not open a ready self pull request.
 - The protected core lives in `src/domain/self-retro/protected-paths.ts`, which is itself protected. It holds the paths #128 lists, `checks/`, `justfile` and `.github/workflows/`. Factoree refuses a self pull request that changes a protected path. A finding that needs a core change becomes an issue that is not delegated. — The verifier never edits the verifier.
+- A finding needs a core change when one of its cited paths is protected. — The cited lines are the typed place of the change.
+- The refusal happens at publication, behind a `patched()` gate. A run of a `self-improvement` work item whose verified patch changes a protected path ends `PUBLICATION_FAILED` and pushes nothing. — The verified patch is the exact change that would be published.
 - On a `self-improvement` work item, the reviewer blocks a change that weakens a check, the contract freeze, the action policy, egress, TLS or signature checks, redaction or a gate, and a prompt change with no version bump. — No predicted gain overrides this veto.
 - A self pull request body shows the prediction and the full diff of each changed prompt. — The human reads what Factoree will tell its agents.
 - Proof before the merge is the human review. After a release with a merged self pull request has served 20 runs in scope or 14 days, the next self retro reports the prediction as `held`, `not held` or `too few runs`. A `not held` prediction becomes a finding that proposes the revert. — A prediction that nobody checks is a claim.
@@ -47,6 +55,7 @@ A self retro is an install-level retro whose subject is Factoree. On a schedule 
 - Changes to model, runner, effort or cost settings.
 - Proposals against product repositories. The tenant retro does that.
 - A factory floor figure for the self retro.
+- Web search, page fetch and signal tools for the self retro.
 
 ## How I know it works
 - Three shared runs on two work items whose refiner froze a check that egress blocks give one `behaviour` finding with the failure class `refiner.egress-blocked-check`, the three runs, the cited prompt line and a prediction.
@@ -56,3 +65,4 @@ A self retro is an install-level retro whose subject is Factoree. On a schedule 
 - "Open on GitHub" opens the upstream form with the title, the fields and the marker line, and no request from the worker or the API reaches github.com.
 - Two installs with the same seeded fault render the same fingerprint. A body over the cut opens with the title only.
 - With "Allow reports to the Factoree upstream" off, the button is gone and the self retro still runs.
+- A setup run on `alternayte/factoree` as a repository of the Factoree product is merged, and its `.factoree/config.yaml` runs `just verify` in a check sprite.

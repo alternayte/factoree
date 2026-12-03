@@ -36,6 +36,9 @@ import type {
   CreateSandboxProviderData,
   CreateSandboxProviderErrors,
   CreateSandboxProviderResponses,
+  CreateSelfFindingIssueData,
+  CreateSelfFindingIssueErrors,
+  CreateSelfFindingIssueResponses,
   CreateSetupProductData,
   CreateSetupProductErrors,
   CreateSetupProductResponses,
@@ -63,6 +66,9 @@ import type {
   DismissRetroFindingData,
   DismissRetroFindingErrors,
   DismissRetroFindingResponses,
+  DismissSelfFindingData,
+  DismissSelfFindingErrors,
+  DismissSelfFindingResponses,
   GetDrainModeData,
   GetDrainModeResponses,
   GetFloorData,
@@ -102,6 +108,18 @@ import type {
   GetRunData,
   GetRunErrors,
   GetRunResponses,
+  GetSelfFindingReportData,
+  GetSelfFindingReportErrors,
+  GetSelfFindingReportResponses,
+  GetSelfRetroData,
+  GetSelfRetroErrors,
+  GetSelfRetroResponses,
+  GetSelfRetroSettingsData,
+  GetSelfRetroSettingsErrors,
+  GetSelfRetroSettingsResponses,
+  GetSelfRetroShareData,
+  GetSelfRetroShareErrors,
+  GetSelfRetroShareResponses,
   GetSetupStateData,
   GetSetupStateResponses,
   GetSetupStatusData,
@@ -167,6 +185,9 @@ import type {
   ListRunsResponses,
   ListSandboxProvidersData,
   ListSandboxProvidersResponses,
+  ListSelfRetrosData,
+  ListSelfRetrosErrors,
+  ListSelfRetrosResponses,
   ListSetupDerivedHostsData,
   ListSetupDerivedHostsErrors,
   ListSetupDerivedHostsResponses,
@@ -178,6 +199,9 @@ import type {
   ListSignalSourcesResponses,
   ListWorkspacesData,
   ListWorkspacesResponses,
+  OpenSelfFindingReportData,
+  OpenSelfFindingReportErrors,
+  OpenSelfFindingReportResponses,
   PublishRunDraftData,
   PublishRunDraftErrors,
   PublishRunDraftResponses,
@@ -202,15 +226,27 @@ import type {
   PutSandboxData,
   PutSandboxErrors,
   PutSandboxResponses,
+  PutSelfRetroSettingsData,
+  PutSelfRetroSettingsErrors,
+  PutSelfRetroSettingsResponses,
+  PutSelfRetroShareData,
+  PutSelfRetroShareErrors,
+  PutSelfRetroShareResponses,
   RetryRetroScheduleData,
   RetryRetroScheduleErrors,
   RetryRetroScheduleResponses,
+  RetrySelfRetroScheduleData,
+  RetrySelfRetroScheduleErrors,
+  RetrySelfRetroScheduleResponses,
   RevokeApiKeyData,
   RevokeApiKeyErrors,
   RevokeApiKeyResponses,
   RunRetroNowData,
   RunRetroNowErrors,
   RunRetroNowResponses,
+  RunSelfRetroNowData,
+  RunSelfRetroNowErrors,
+  RunSelfRetroNowResponses,
   SetDrainModeData,
   SetDrainModeErrors,
   SetDrainModeResponses,
@@ -1978,6 +2014,274 @@ export const testSignalSource = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/products/{id}/signal-sources/test",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const getSelfRetroSettings = <ThrowOnError extends boolean = false>(
+  options?: Options<GetSelfRetroSettingsData, ThrowOnError>,
+): RequestResult<GetSelfRetroSettingsResponses, GetSelfRetroSettingsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetSelfRetroSettingsResponses, GetSelfRetroSettingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/settings",
+    ...options,
+  });
+
+export const putSelfRetroSettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutSelfRetroSettingsData, ThrowOnError>,
+): RequestResult<PutSelfRetroSettingsResponses, PutSelfRetroSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutSelfRetroSettingsResponses, PutSelfRetroSettingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Saves the Temporal Schedule from the stored self retro settings again
+ */
+export const retrySelfRetroSchedule = <ThrowOnError extends boolean = false>(
+  options?: Options<RetrySelfRetroScheduleData, ThrowOnError>,
+): RequestResult<RetrySelfRetroScheduleResponses, RetrySelfRetroScheduleErrors, ThrowOnError> =>
+  (options?.client ?? client).post<RetrySelfRetroScheduleResponses, RetrySelfRetroScheduleErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/settings/schedule",
+    ...options,
+  });
+
+export const runSelfRetroNow = <ThrowOnError extends boolean = false>(
+  options?: Options<RunSelfRetroNowData, ThrowOnError>,
+): RequestResult<RunSelfRetroNowResponses, RunSelfRetroNowErrors, ThrowOnError> =>
+  (options?.client ?? client).post<RunSelfRetroNowResponses, RunSelfRetroNowErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/run",
+    ...options,
+  });
+
+export const listSelfRetros = <ThrowOnError extends boolean = false>(
+  options?: Options<ListSelfRetrosData, ThrowOnError>,
+): RequestResult<ListSelfRetrosResponses, ListSelfRetrosErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListSelfRetrosResponses, ListSelfRetrosErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retros",
+    ...options,
+  });
+
+export const getSelfRetro = <ThrowOnError extends boolean = false>(
+  options: Options<GetSelfRetroData, ThrowOnError>,
+): RequestResult<GetSelfRetroResponses, GetSelfRetroErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetSelfRetroResponses, GetSelfRetroErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retros/{id}",
+    ...options,
+  });
+
+/**
+ * Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.
+ */
+export const createSelfFindingIssue = <ThrowOnError extends boolean = false>(
+  options: Options<CreateSelfFindingIssueData, ThrowOnError>,
+): RequestResult<CreateSelfFindingIssueResponses, CreateSelfFindingIssueErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateSelfFindingIssueResponses, CreateSelfFindingIssueErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/findings/{id}/issue",
+    ...options,
+  });
+
+/**
+ * The rendered upstream report of a self finding, scrubbed, for the review dialog
+ */
+export const getSelfFindingReport = <ThrowOnError extends boolean = false>(
+  options: Options<GetSelfFindingReportData, ThrowOnError>,
+): RequestResult<GetSelfFindingReportResponses, GetSelfFindingReportErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetSelfFindingReportResponses, GetSelfFindingReportErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/findings/{id}/report",
+    ...options,
+  });
+
+/**
+ * Records "Report opened" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.
+ */
+export const openSelfFindingReport = <ThrowOnError extends boolean = false>(
+  options: Options<OpenSelfFindingReportData, ThrowOnError>,
+): RequestResult<OpenSelfFindingReportResponses, OpenSelfFindingReportErrors, ThrowOnError> =>
+  (options.client ?? client).post<OpenSelfFindingReportResponses, OpenSelfFindingReportErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/findings/{id}/report",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const dismissSelfFinding = <ThrowOnError extends boolean = false>(
+  options: Options<DismissSelfFindingData, ThrowOnError>,
+): RequestResult<DismissSelfFindingResponses, DismissSelfFindingErrors, ThrowOnError> =>
+  (options.client ?? client).post<DismissSelfFindingResponses, DismissSelfFindingErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/self-retro/findings/{id}/dismiss",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const getSelfRetroShare = <ThrowOnError extends boolean = false>(
+  options: Options<GetSelfRetroShareData, ThrowOnError>,
+): RequestResult<GetSelfRetroShareResponses, GetSelfRetroShareErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetSelfRetroShareResponses, GetSelfRetroShareErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/retro/share",
+    ...options,
+  });
+
+export const putSelfRetroShare = <ThrowOnError extends boolean = false>(
+  options: Options<PutSelfRetroShareData, ThrowOnError>,
+): RequestResult<PutSelfRetroShareResponses, PutSelfRetroShareErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutSelfRetroShareResponses, PutSelfRetroShareErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/retro/share",
     ...options,
     headers: {
       "Content-Type": "application/json",

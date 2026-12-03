@@ -31,6 +31,19 @@ export const DEFAULT_RISK_CAPS: Readonly<Record<string, AutonomyLevel>> = Object
   HIGH_RISK_LABELS.map((label) => [label, "L2"]),
 );
 
+/**
+ * docs/specs/self-retro.md, DI-21.436. A risk cap that holds in every product, whatever the product
+ * caps say, and that the API refuses to raise. A self pull request is always a draft.
+ */
+export const LOCKED_RISK_CAPS: Readonly<Record<string, AutonomyLevel>> = { "self-improvement": "L2" };
+
+/** The locked labels that a set of caps raises above their lock, as `label: level` pairs. */
+export const raisedLockedCaps = (caps: Readonly<Record<string, string>>): string[] =>
+  Object.entries(caps).flatMap(([label, level]) => {
+    const lock = LOCKED_RISK_CAPS[label.trim().toLowerCase()];
+    return lock !== undefined && rankOf(level) > rankOf(lock) ? [`${label}: ${level}`] : [];
+  });
+
 /** A Linear label that lowers the level of one Work Item. No label raises it. */
 const LOWERING_LABELS: Readonly<Record<string, AutonomyLevel>> = {
   "factoree:l0": "L0",
@@ -85,6 +98,10 @@ export const decideAutonomy = (input: AutonomyInput): AutonomyDecision => {
   for (const label of labels) {
     const cap = caps[label];
     if (cap !== undefined) lower(cap, `The label "${label}" caps this Run at ${cap}.`);
+  }
+  for (const label of labels) {
+    const locked = LOCKED_RISK_CAPS[label];
+    if (locked !== undefined) lower(locked, `The label "${label}" caps this Run at ${locked}. No product setting raises it.`);
   }
   for (const label of labels) {
     const lowered = LOWERING_LABELS[label];

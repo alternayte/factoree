@@ -21,6 +21,7 @@ import {
   createProduct,
   createRetroFindingIssue,
   createSandboxProvider,
+  createSelfFindingIssue,
   createSetupProduct,
   createSignalSource,
   decideRepositoryMembership,
@@ -30,6 +31,7 @@ import {
   deleteSandboxProvider,
   deleteSignalSource,
   dismissRetroFinding,
+  dismissSelfFinding,
   getDrainMode,
   getFloor,
   getFloorReplay,
@@ -44,6 +46,10 @@ import {
   getRetro,
   getRetroSettings,
   getRun,
+  getSelfFindingReport,
+  getSelfRetro,
+  getSelfRetroSettings,
+  getSelfRetroShare,
   getSetupState,
   getSetupStatus,
   getSignalResult,
@@ -67,10 +73,12 @@ import {
   listRunEvents,
   listRuns,
   listSandboxProviders,
+  listSelfRetros,
   listSetupDerivedHosts,
   listSetupLinearTeams,
   listSignalSources,
   listWorkspaces,
+  openSelfFindingReport,
   type Options,
   publishRunDraft,
   putContextSource,
@@ -80,9 +88,13 @@ import {
   putRegistryMappings,
   putRetroSettings,
   putSandbox,
+  putSelfRetroSettings,
+  putSelfRetroShare,
   retryRetroSchedule,
+  retrySelfRetroSchedule,
   revokeApiKey,
   runRetroNow,
+  runSelfRetroNow,
   setDrainMode,
   startLinearInstall,
   startRepositorySetups,
@@ -130,6 +142,9 @@ import type {
   CreateSandboxProviderData,
   CreateSandboxProviderError,
   CreateSandboxProviderResponse,
+  CreateSelfFindingIssueData,
+  CreateSelfFindingIssueError,
+  CreateSelfFindingIssueResponse,
   CreateSetupProductData,
   CreateSetupProductError,
   CreateSetupProductResponse,
@@ -157,6 +172,9 @@ import type {
   DismissRetroFindingData,
   DismissRetroFindingError,
   DismissRetroFindingResponse,
+  DismissSelfFindingData,
+  DismissSelfFindingError,
+  DismissSelfFindingResponse,
   GetDrainModeData,
   GetDrainModeResponse,
   GetFloorData,
@@ -196,6 +214,18 @@ import type {
   GetRunData,
   GetRunError,
   GetRunResponse,
+  GetSelfFindingReportData,
+  GetSelfFindingReportError,
+  GetSelfFindingReportResponse,
+  GetSelfRetroData,
+  GetSelfRetroError,
+  GetSelfRetroResponse,
+  GetSelfRetroSettingsData,
+  GetSelfRetroSettingsError,
+  GetSelfRetroSettingsResponse,
+  GetSelfRetroShareData,
+  GetSelfRetroShareError,
+  GetSelfRetroShareResponse,
   GetSetupStateData,
   GetSetupStateResponse,
   GetSetupStatusData,
@@ -261,6 +291,9 @@ import type {
   ListRunsResponse,
   ListSandboxProvidersData,
   ListSandboxProvidersResponse,
+  ListSelfRetrosData,
+  ListSelfRetrosError,
+  ListSelfRetrosResponse,
   ListSetupDerivedHostsData,
   ListSetupDerivedHostsError,
   ListSetupDerivedHostsResponse,
@@ -272,6 +305,9 @@ import type {
   ListSignalSourcesResponse,
   ListWorkspacesData,
   ListWorkspacesResponse,
+  OpenSelfFindingReportData,
+  OpenSelfFindingReportError,
+  OpenSelfFindingReportResponse,
   PublishRunDraftData,
   PublishRunDraftError,
   PublishRunDraftResponse,
@@ -296,15 +332,27 @@ import type {
   PutSandboxData,
   PutSandboxError,
   PutSandboxResponse,
+  PutSelfRetroSettingsData,
+  PutSelfRetroSettingsError,
+  PutSelfRetroSettingsResponse,
+  PutSelfRetroShareData,
+  PutSelfRetroShareError,
+  PutSelfRetroShareResponse,
   RetryRetroScheduleData,
   RetryRetroScheduleError,
   RetryRetroScheduleResponse,
+  RetrySelfRetroScheduleData,
+  RetrySelfRetroScheduleError,
+  RetrySelfRetroScheduleResponse,
   RevokeApiKeyData,
   RevokeApiKeyError,
   RevokeApiKeyResponse,
   RunRetroNowData,
   RunRetroNowError,
   RunRetroNowResponse,
+  RunSelfRetroNowData,
+  RunSelfRetroNowError,
+  RunSelfRetroNowResponse,
   SetDrainModeData,
   SetDrainModeError,
   SetDrainModeResponse,
@@ -2265,6 +2313,313 @@ export const testSignalSourceMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await testSignalSource({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const getSelfRetroSettingsQueryKey = (options?: Options<GetSelfRetroSettingsData>) =>
+  createQueryKey("getSelfRetroSettings", options);
+
+export const getSelfRetroSettingsOptions = (options?: Options<GetSelfRetroSettingsData>) =>
+  queryOptions<
+    GetSelfRetroSettingsResponse,
+    GetSelfRetroSettingsError,
+    GetSelfRetroSettingsResponse,
+    ReturnType<typeof getSelfRetroSettingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getSelfRetroSettings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getSelfRetroSettingsQueryKey(options),
+  });
+
+export const putSelfRetroSettingsMutation = (
+  options?: Partial<Options<PutSelfRetroSettingsData>>,
+): UseMutationOptions<PutSelfRetroSettingsResponse, PutSelfRetroSettingsError, Options<PutSelfRetroSettingsData>> => {
+  const mutationOptions: UseMutationOptions<
+    PutSelfRetroSettingsResponse,
+    PutSelfRetroSettingsError,
+    Options<PutSelfRetroSettingsData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await putSelfRetroSettings({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Saves the Temporal Schedule from the stored self retro settings again
+ */
+export const retrySelfRetroScheduleMutation = (
+  options?: Partial<Options<RetrySelfRetroScheduleData>>,
+): UseMutationOptions<
+  RetrySelfRetroScheduleResponse,
+  RetrySelfRetroScheduleError,
+  Options<RetrySelfRetroScheduleData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    RetrySelfRetroScheduleResponse,
+    RetrySelfRetroScheduleError,
+    Options<RetrySelfRetroScheduleData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await retrySelfRetroSchedule({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const runSelfRetroNowMutation = (
+  options?: Partial<Options<RunSelfRetroNowData>>,
+): UseMutationOptions<RunSelfRetroNowResponse, RunSelfRetroNowError, Options<RunSelfRetroNowData>> => {
+  const mutationOptions: UseMutationOptions<
+    RunSelfRetroNowResponse,
+    RunSelfRetroNowError,
+    Options<RunSelfRetroNowData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await runSelfRetroNow({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listSelfRetrosQueryKey = (options?: Options<ListSelfRetrosData>) =>
+  createQueryKey("listSelfRetros", options);
+
+export const listSelfRetrosOptions = (options?: Options<ListSelfRetrosData>) =>
+  queryOptions<
+    ListSelfRetrosResponse,
+    ListSelfRetrosError,
+    ListSelfRetrosResponse,
+    ReturnType<typeof listSelfRetrosQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listSelfRetros({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listSelfRetrosQueryKey(options),
+  });
+
+export const listSelfRetrosInfiniteQueryKey = (
+  options?: Options<ListSelfRetrosData>,
+): QueryKey<Options<ListSelfRetrosData>> => createQueryKey("listSelfRetros", options, true);
+
+export const listSelfRetrosInfiniteOptions = (options?: Options<ListSelfRetrosData>) => {
+  const opts = infiniteQueryOptions<
+    ListSelfRetrosResponse,
+    ListSelfRetrosError,
+    InfiniteData<ListSelfRetrosResponse>,
+    QueryKey<Options<ListSelfRetrosData>>,
+    string | Pick<QueryKey<Options<ListSelfRetrosData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListSelfRetrosData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  cursor: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listSelfRetros({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listSelfRetrosInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+export const getSelfRetroQueryKey = (options: Options<GetSelfRetroData>) => createQueryKey("getSelfRetro", options);
+
+export const getSelfRetroOptions = (options: Options<GetSelfRetroData>) =>
+  queryOptions<GetSelfRetroResponse, GetSelfRetroError, GetSelfRetroResponse, ReturnType<typeof getSelfRetroQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getSelfRetro({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getSelfRetroQueryKey(options),
+  });
+
+/**
+ * Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.
+ */
+export const createSelfFindingIssueMutation = (
+  options?: Partial<Options<CreateSelfFindingIssueData>>,
+): UseMutationOptions<
+  CreateSelfFindingIssueResponse,
+  CreateSelfFindingIssueError,
+  Options<CreateSelfFindingIssueData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateSelfFindingIssueResponse,
+    CreateSelfFindingIssueError,
+    Options<CreateSelfFindingIssueData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createSelfFindingIssue({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const getSelfFindingReportQueryKey = (options: Options<GetSelfFindingReportData>) =>
+  createQueryKey("getSelfFindingReport", options);
+
+/**
+ * The rendered upstream report of a self finding, scrubbed, for the review dialog
+ */
+export const getSelfFindingReportOptions = (options: Options<GetSelfFindingReportData>) =>
+  queryOptions<
+    GetSelfFindingReportResponse,
+    GetSelfFindingReportError,
+    GetSelfFindingReportResponse,
+    ReturnType<typeof getSelfFindingReportQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getSelfFindingReport({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getSelfFindingReportQueryKey(options),
+  });
+
+/**
+ * Records "Report opened" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.
+ */
+export const openSelfFindingReportMutation = (
+  options?: Partial<Options<OpenSelfFindingReportData>>,
+): UseMutationOptions<
+  OpenSelfFindingReportResponse,
+  OpenSelfFindingReportError,
+  Options<OpenSelfFindingReportData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    OpenSelfFindingReportResponse,
+    OpenSelfFindingReportError,
+    Options<OpenSelfFindingReportData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await openSelfFindingReport({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const dismissSelfFindingMutation = (
+  options?: Partial<Options<DismissSelfFindingData>>,
+): UseMutationOptions<DismissSelfFindingResponse, DismissSelfFindingError, Options<DismissSelfFindingData>> => {
+  const mutationOptions: UseMutationOptions<
+    DismissSelfFindingResponse,
+    DismissSelfFindingError,
+    Options<DismissSelfFindingData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await dismissSelfFinding({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const getSelfRetroShareQueryKey = (options: Options<GetSelfRetroShareData>) =>
+  createQueryKey("getSelfRetroShare", options);
+
+export const getSelfRetroShareOptions = (options: Options<GetSelfRetroShareData>) =>
+  queryOptions<
+    GetSelfRetroShareResponse,
+    GetSelfRetroShareError,
+    GetSelfRetroShareResponse,
+    ReturnType<typeof getSelfRetroShareQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getSelfRetroShare({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getSelfRetroShareQueryKey(options),
+  });
+
+export const putSelfRetroShareMutation = (
+  options?: Partial<Options<PutSelfRetroShareData>>,
+): UseMutationOptions<PutSelfRetroShareResponse, PutSelfRetroShareError, Options<PutSelfRetroShareData>> => {
+  const mutationOptions: UseMutationOptions<
+    PutSelfRetroShareResponse,
+    PutSelfRetroShareError,
+    Options<PutSelfRetroShareData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await putSelfRetroShare({
         ...options,
         ...fnOptions,
         throwOnError: true,

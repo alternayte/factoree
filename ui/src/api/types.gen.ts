@@ -7344,6 +7344,980 @@ export type TestSignalSourceResponses = {
 
 export type TestSignalSourceResponse = TestSignalSourceResponses[keyof TestSignalSourceResponses];
 
+export type GetSelfRetroSettingsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/self-retro/settings";
+};
+
+export type GetSelfRetroSettingsErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+};
+
+export type GetSelfRetroSettingsError = GetSelfRetroSettingsErrors[keyof GetSelfRetroSettingsErrors];
+
+export type GetSelfRetroSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    settings: {
+      schedule: "off" | "daily" | "weekly";
+      weekday: number;
+      hour: number;
+      timeZone: string;
+      runner: "opencode" | "claude" | null;
+      model: string | null;
+      effort: string | null;
+      costCapUsd: number;
+      credentialName: string | null;
+      credentialSet: boolean;
+      credentialLocked: boolean;
+      modelHost: string | null;
+      upstreamReports: boolean;
+    };
+    saved: boolean;
+    nextRunAt: string | null;
+    scheduleError: string | null;
+    running: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    last: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    sharingTenants: Array<{
+      id: string;
+      name: string;
+    }>;
+    predictions: {
+      held: number;
+      checked: number;
+    };
+    factoreeProduct: {
+      id: string;
+      name: string;
+    } | null;
+    build: {
+      version: string;
+      commit: string;
+      upstreamRepository: string;
+      modifiedBuild: boolean;
+    };
+  };
+};
+
+export type GetSelfRetroSettingsResponse = GetSelfRetroSettingsResponses[keyof GetSelfRetroSettingsResponses];
+
+export type PutSelfRetroSettingsData = {
+  body: {
+    schedule: "off" | "daily" | "weekly";
+    weekday: number;
+    hour: number;
+    timeZone: string;
+    runner: "opencode" | "claude" | null;
+    model: string | null;
+    effort: string | null;
+    costCapUsd: number;
+    credentialName: string | null;
+    credential?: string | null;
+    modelHost: string | null;
+    upstreamReports: boolean;
+  };
+  path?: never;
+  query?: never;
+  url: "/admin/self-retro/settings";
+};
+
+export type PutSelfRetroSettingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+};
+
+export type PutSelfRetroSettingsError = PutSelfRetroSettingsErrors[keyof PutSelfRetroSettingsErrors];
+
+export type PutSelfRetroSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    settings: {
+      schedule: "off" | "daily" | "weekly";
+      weekday: number;
+      hour: number;
+      timeZone: string;
+      runner: "opencode" | "claude" | null;
+      model: string | null;
+      effort: string | null;
+      costCapUsd: number;
+      credentialName: string | null;
+      credentialSet: boolean;
+      credentialLocked: boolean;
+      modelHost: string | null;
+      upstreamReports: boolean;
+    };
+    saved: boolean;
+    nextRunAt: string | null;
+    scheduleError: string | null;
+    running: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    last: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    sharingTenants: Array<{
+      id: string;
+      name: string;
+    }>;
+    predictions: {
+      held: number;
+      checked: number;
+    };
+    factoreeProduct: {
+      id: string;
+      name: string;
+    } | null;
+    build: {
+      version: string;
+      commit: string;
+      upstreamRepository: string;
+      modifiedBuild: boolean;
+    };
+  };
+};
+
+export type PutSelfRetroSettingsResponse = PutSelfRetroSettingsResponses[keyof PutSelfRetroSettingsResponses];
+
+export type RetrySelfRetroScheduleData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/self-retro/settings/schedule";
+};
+
+export type RetrySelfRetroScheduleErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+};
+
+export type RetrySelfRetroScheduleError = RetrySelfRetroScheduleErrors[keyof RetrySelfRetroScheduleErrors];
+
+export type RetrySelfRetroScheduleResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    settings: {
+      schedule: "off" | "daily" | "weekly";
+      weekday: number;
+      hour: number;
+      timeZone: string;
+      runner: "opencode" | "claude" | null;
+      model: string | null;
+      effort: string | null;
+      costCapUsd: number;
+      credentialName: string | null;
+      credentialSet: boolean;
+      credentialLocked: boolean;
+      modelHost: string | null;
+      upstreamReports: boolean;
+    };
+    saved: boolean;
+    nextRunAt: string | null;
+    scheduleError: string | null;
+    running: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    last: {
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    } | null;
+    sharingTenants: Array<{
+      id: string;
+      name: string;
+    }>;
+    predictions: {
+      held: number;
+      checked: number;
+    };
+    factoreeProduct: {
+      id: string;
+      name: string;
+    } | null;
+    build: {
+      version: string;
+      commit: string;
+      upstreamRepository: string;
+      modifiedBuild: boolean;
+    };
+  };
+};
+
+export type RetrySelfRetroScheduleResponse = RetrySelfRetroScheduleResponses[keyof RetrySelfRetroScheduleResponses];
+
+export type RunSelfRetroNowData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/self-retro/run";
+};
+
+export type RunSelfRetroNowErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: unknown;
+  };
+};
+
+export type RunSelfRetroNowError = RunSelfRetroNowErrors[keyof RunSelfRetroNowErrors];
+
+export type RunSelfRetroNowResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    workflowId: string;
+  };
+};
+
+export type RunSelfRetroNowResponse = RunSelfRetroNowResponses[keyof RunSelfRetroNowResponses];
+
+export type ListSelfRetrosData = {
+  body?: never;
+  path?: never;
+  query?: {
+    cursor?: string;
+  };
+  url: "/admin/self-retros";
+};
+
+export type ListSelfRetrosErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+};
+
+export type ListSelfRetrosError = ListSelfRetrosErrors[keyof ListSelfRetrosErrors];
+
+export type ListSelfRetrosResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    selfRetros: Array<{
+      id: string;
+      trigger: string;
+      status: "running" | "succeeded" | "failed";
+      windowStart: string | null;
+      windowEnd: string;
+      promptVersion: string;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      tenantCount: number;
+      runCount: number;
+      costUsd: number | null;
+      findingCount: number;
+      failureMessage: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    nextCursor: string | null;
+  };
+};
+
+export type ListSelfRetrosResponse = ListSelfRetrosResponses[keyof ListSelfRetrosResponses];
+
+export type GetSelfRetroData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/self-retros/{id}";
+};
+
+export type GetSelfRetroErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetSelfRetroError = GetSelfRetroErrors[keyof GetSelfRetroErrors];
+
+export type GetSelfRetroResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    trigger: string;
+    status: "running" | "succeeded" | "failed";
+    windowStart: string | null;
+    windowEnd: string;
+    promptVersion: string;
+    factoreeVersion: string;
+    modifiedBuild: boolean;
+    tenantCount: number;
+    runCount: number;
+    costUsd: number | null;
+    findingCount: number;
+    failureMessage: string | null;
+    startedAt: string;
+    endedAt: string | null;
+    factoreeCommit: string;
+    runner: string | null;
+    model: string | null;
+    outcome: string | null;
+    durationMs: number | null;
+    events: Array<{
+      kind: string;
+      message: string;
+      at: string | null;
+    }>;
+    metrics: {
+      overall: {
+        runs: number;
+        firstPassRate: number | null;
+        repairsPerRun: number | null;
+        hungSessionsPerRun: number | null;
+        costPerRun: number | null;
+        humanTouchesPerRun: number | null;
+      };
+      byRelease: Array<{
+        runs: number;
+        firstPassRate: number | null;
+        repairsPerRun: number | null;
+        hungSessionsPerRun: number | null;
+        costPerRun: number | null;
+        humanTouchesPerRun: number | null;
+        release: string | null;
+      }>;
+      byPromptVersion: Array<{
+        runs: number;
+        firstPassRate: number | null;
+        repairsPerRun: number | null;
+        hungSessionsPerRun: number | null;
+        costPerRun: number | null;
+        humanTouchesPerRun: number | null;
+        promptVersion: string;
+      }>;
+    } | null;
+    findings: Array<{
+      id: string;
+      selfRetroId: string;
+      kind: "defect" | "behaviour" | "diet";
+      failureClass: string;
+      title: string;
+      cause: string;
+      change: string;
+      runIds: Array<string>;
+      citedLines: Array<{
+        path: string;
+        line: number;
+        text: string;
+      }>;
+      prediction: {
+        metric:
+          | "first_pass_rate"
+          | "repairs_per_run"
+          | "failure_class_rate"
+          | "hung_sessions_per_run"
+          | "cost_per_run"
+          | "human_touches_per_run";
+        direction: "up" | "down";
+        amount: number;
+        regressions: string;
+      };
+      counts: {
+        runs: number;
+        workItems: number;
+        repairs: number;
+        humanTouches: number;
+      };
+      fingerprint: string;
+      protectedCore: boolean;
+      status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+      duplicateOfId: string | null;
+      revertOfId: string | null;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      delegated: boolean;
+      reportedAt: string | null;
+      reportedBy: string | null;
+      dismissReason: string | null;
+      decidedBy: string | null;
+      decidedAt: string | null;
+      predictionRelease: string | null;
+      predictionState: "held" | "not_held" | "too_few_runs" | null;
+      predictionDetail: {
+        [key: string]: unknown;
+      } | null;
+      notSeenSince: string | null;
+      createdAt: string;
+    }>;
+  };
+};
+
+export type GetSelfRetroResponse = GetSelfRetroResponses[keyof GetSelfRetroResponses];
+
+export type CreateSelfFindingIssueData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/self-retro/findings/{id}/issue";
+};
+
+export type CreateSelfFindingIssueErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  422: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type CreateSelfFindingIssueError = CreateSelfFindingIssueErrors[keyof CreateSelfFindingIssueErrors];
+
+export type CreateSelfFindingIssueResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    id: string;
+    selfRetroId: string;
+    kind: "defect" | "behaviour" | "diet";
+    failureClass: string;
+    title: string;
+    cause: string;
+    change: string;
+    runIds: Array<string>;
+    citedLines: Array<{
+      path: string;
+      line: number;
+      text: string;
+    }>;
+    prediction: {
+      metric:
+        | "first_pass_rate"
+        | "repairs_per_run"
+        | "failure_class_rate"
+        | "hung_sessions_per_run"
+        | "cost_per_run"
+        | "human_touches_per_run";
+      direction: "up" | "down";
+      amount: number;
+      regressions: string;
+    };
+    counts: {
+      runs: number;
+      workItems: number;
+      repairs: number;
+      humanTouches: number;
+    };
+    fingerprint: string;
+    protectedCore: boolean;
+    status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+    duplicateOfId: string | null;
+    revertOfId: string | null;
+    factoreeVersion: string;
+    modifiedBuild: boolean;
+    linearIssueIdentifier: string | null;
+    linearIssueUrl: string | null;
+    delegated: boolean;
+    reportedAt: string | null;
+    reportedBy: string | null;
+    dismissReason: string | null;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    predictionRelease: string | null;
+    predictionState: "held" | "not_held" | "too_few_runs" | null;
+    predictionDetail: {
+      [key: string]: unknown;
+    } | null;
+    notSeenSince: string | null;
+    createdAt: string;
+  };
+};
+
+export type CreateSelfFindingIssueResponse = CreateSelfFindingIssueResponses[keyof CreateSelfFindingIssueResponses];
+
+export type GetSelfFindingReportData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/self-retro/findings/{id}/report";
+};
+
+export type GetSelfFindingReportErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type GetSelfFindingReportError = GetSelfFindingReportErrors[keyof GetSelfFindingReportErrors];
+
+export type GetSelfFindingReportResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    title: string;
+    body: string;
+    removed: number;
+    searchUrl: string;
+    upstreamRepository: string;
+  };
+};
+
+export type GetSelfFindingReportResponse = GetSelfFindingReportResponses[keyof GetSelfFindingReportResponses];
+
+export type OpenSelfFindingReportData = {
+  body: {
+    title: string;
+    body: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/self-retro/findings/{id}/report";
+};
+
+export type OpenSelfFindingReportErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type OpenSelfFindingReportError = OpenSelfFindingReportErrors[keyof OpenSelfFindingReportErrors];
+
+export type OpenSelfFindingReportResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    url: string;
+    cut: boolean;
+    finding: {
+      id: string;
+      selfRetroId: string;
+      kind: "defect" | "behaviour" | "diet";
+      failureClass: string;
+      title: string;
+      cause: string;
+      change: string;
+      runIds: Array<string>;
+      citedLines: Array<{
+        path: string;
+        line: number;
+        text: string;
+      }>;
+      prediction: {
+        metric:
+          | "first_pass_rate"
+          | "repairs_per_run"
+          | "failure_class_rate"
+          | "hung_sessions_per_run"
+          | "cost_per_run"
+          | "human_touches_per_run";
+        direction: "up" | "down";
+        amount: number;
+        regressions: string;
+      };
+      counts: {
+        runs: number;
+        workItems: number;
+        repairs: number;
+        humanTouches: number;
+      };
+      fingerprint: string;
+      protectedCore: boolean;
+      status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+      duplicateOfId: string | null;
+      revertOfId: string | null;
+      factoreeVersion: string;
+      modifiedBuild: boolean;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      delegated: boolean;
+      reportedAt: string | null;
+      reportedBy: string | null;
+      dismissReason: string | null;
+      decidedBy: string | null;
+      decidedAt: string | null;
+      predictionRelease: string | null;
+      predictionState: "held" | "not_held" | "too_few_runs" | null;
+      predictionDetail: {
+        [key: string]: unknown;
+      } | null;
+      notSeenSince: string | null;
+      createdAt: string;
+    };
+  };
+};
+
+export type OpenSelfFindingReportResponse = OpenSelfFindingReportResponses[keyof OpenSelfFindingReportResponses];
+
+export type DismissSelfFindingData = {
+  body: {
+    reason: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/self-retro/findings/{id}/dismiss";
+};
+
+export type DismissSelfFindingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type DismissSelfFindingError = DismissSelfFindingErrors[keyof DismissSelfFindingErrors];
+
+export type DismissSelfFindingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    selfRetroId: string;
+    kind: "defect" | "behaviour" | "diet";
+    failureClass: string;
+    title: string;
+    cause: string;
+    change: string;
+    runIds: Array<string>;
+    citedLines: Array<{
+      path: string;
+      line: number;
+      text: string;
+    }>;
+    prediction: {
+      metric:
+        | "first_pass_rate"
+        | "repairs_per_run"
+        | "failure_class_rate"
+        | "hung_sessions_per_run"
+        | "cost_per_run"
+        | "human_touches_per_run";
+      direction: "up" | "down";
+      amount: number;
+      regressions: string;
+    };
+    counts: {
+      runs: number;
+      workItems: number;
+      repairs: number;
+      humanTouches: number;
+    };
+    fingerprint: string;
+    protectedCore: boolean;
+    status: "proposed" | "already_proposed" | "created" | "reported" | "dismissed";
+    duplicateOfId: string | null;
+    revertOfId: string | null;
+    factoreeVersion: string;
+    modifiedBuild: boolean;
+    linearIssueIdentifier: string | null;
+    linearIssueUrl: string | null;
+    delegated: boolean;
+    reportedAt: string | null;
+    reportedBy: string | null;
+    dismissReason: string | null;
+    decidedBy: string | null;
+    decidedAt: string | null;
+    predictionRelease: string | null;
+    predictionState: "held" | "not_held" | "too_few_runs" | null;
+    predictionDetail: {
+      [key: string]: unknown;
+    } | null;
+    notSeenSince: string | null;
+    createdAt: string;
+  };
+};
+
+export type DismissSelfFindingResponse = DismissSelfFindingResponses[keyof DismissSelfFindingResponses];
+
+export type GetSelfRetroShareData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/retro/share";
+};
+
+export type GetSelfRetroShareErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetSelfRetroShareError = GetSelfRetroShareErrors[keyof GetSelfRetroShareErrors];
+
+export type GetSelfRetroShareResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    share: boolean;
+  };
+};
+
+export type GetSelfRetroShareResponse = GetSelfRetroShareResponses[keyof GetSelfRetroShareResponses];
+
+export type PutSelfRetroShareData = {
+  body: {
+    linearWorkspaceId: string;
+    share: boolean;
+  };
+  path?: never;
+  query?: never;
+  url: "/admin/retro/share";
+};
+
+export type PutSelfRetroShareErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type PutSelfRetroShareError = PutSelfRetroShareErrors[keyof PutSelfRetroShareErrors];
+
+export type PutSelfRetroShareResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    share: boolean;
+  };
+};
+
+export type PutSelfRetroShareResponse = PutSelfRetroShareResponses[keyof PutSelfRetroShareResponses];
+
 export type GetDrainModeData = {
   body?: never;
   path?: never;

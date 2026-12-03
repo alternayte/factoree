@@ -510,6 +510,32 @@ describe("Products administration API", () => {
     expect(products.rows.get(product.id)?.riskCaps).toEqual({ payments: "L2", docs: "L4" });
   });
 
+  // docs/specs/self-retro.md, DI-21.436. A self pull request is always a draft: no product raises the lock.
+  it("answers 422 to a self-improvement cap above L2, and changes nothing", async () => {
+    const { app, products } = build({});
+    const created = await app.inject({
+      method: "POST",
+      url: "/admin/products",
+      payload: { linearWorkspaceId: "ws-1", slug: "self", name: "Self", linearTeamKey: "SLF" },
+    });
+    const product = created.json<{ id: string }>();
+
+    const refused = await app.inject({
+      method: "PUT",
+      url: `/admin/products/${product.id}?linearWorkspaceId=ws-1`,
+      payload: { riskCaps: { "Self-Improvement": "L3" } },
+    });
+    const kept = await app.inject({
+      method: "PUT",
+      url: `/admin/products/${product.id}?linearWorkspaceId=ws-1`,
+      payload: { riskCaps: { "self-improvement": "L1" } },
+    });
+
+    expect(refused.statusCode).toBe(422);
+    expect(kept.statusCode).toBe(200);
+    expect(products.rows.get(product.id)?.riskCaps).toEqual({ "self-improvement": "L1" });
+  });
+
   // docs/specs/pr-feedback-loop.md, DI-21.203. The deny list holds GitHub App slugs, and the limit its bounds.
   it("stores the review app deny list in lower case once each, and refuses a slug or a limit GitHub cannot hold", async () => {
     const { app } = build({});

@@ -91,6 +91,8 @@ export interface ReviewActivityInput {
   deadline?: number;
   /** The review pass this attempt belongs to. The first pass is 1. SDD section 42. */
   attempt: number;
+  /** docs/specs/self-retro.md. True for a `self-improvement` work item: the prompt adds the veto rules. */
+  selfImprovement?: boolean;
   /**
    * docs/specs/agent-session-usage-and-hangs.md. True for the one fresh session that follows a
    * hung one in the same pass. It writes its own report file and its own rows.
@@ -507,6 +509,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         actionPolicy,
         projectTestSecrets,
         imageFiles: input.imageFiles ?? [],
+        selfImprovement: input.selfImprovement === true,
       });
 
       // Steps 9 to 11. A fresh session, its AgentExecution row and its AgentSession row.

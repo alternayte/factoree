@@ -17,6 +17,13 @@ RUN if [ -f ui/package.json ]; then \
       && npm run build --prefix ui; \
     fi \
     && mkdir -p ui/dist
+# docs/specs/self-retro.md, DI-21.433. The source archive of this build, which the self retro reads
+# read-only, and the commit list of the build, which the release workflow writes. Both come from
+# the build context, so they match the image commit. A build without the list ships an empty one.
+RUN mkdir -p /out \
+    && tar --sort=name --mtime='1970-01-01' --owner=0 --group=0 --numeric-owner -czf /out/factoree-source.tar.gz \
+         src prisma checks justfile package.json tsconfig.json ui/src docs/specs docs/build/decisions.md docs/factoree-sdd.md \
+    && if [ -f build-meta/commits.txt ]; then cp build-meta/commits.txt /out/factoree-commits.txt; else : > /out/factoree-commits.txt; fi
 
 # factoree: Node 24, the production packages, the Prisma CLI for `migrate`, git for the trusted
 # checkout (git 2.38 or later, DI-14.38) and Playwright Chromium for the worker. Non-root.
@@ -45,6 +52,7 @@ RUN FACTOREE_DATABASE_URL=postgresql://build:build@localhost:5432/build \
     && rm -rf /root/.cache /root/.npm
 COPY --from=build /src/dist ./dist
 COPY --from=build /src/ui/dist ./ui/dist
+COPY --from=build /out/factoree-source.tar.gz /out/factoree-commits.txt ./
 COPY deploy/docker/entrypoint.sh /usr/local/bin/factoree
 RUN chmod 755 /usr/local/bin/factoree
 
@@ -53,10 +61,18 @@ ARG VERSION=dev
 ARG COMMIT=unknown
 ARG BUILD_DATE=unknown
 ARG SANDBOX_IMAGE=""
+# docs/specs/self-retro.md, DI-21.432. The repository that ships this code, and whether the release
+# workflow built it from a release tag. Any other build is a modified build.
+ARG UPSTREAM_REPOSITORY=alternayte/factoree
+ARG UPSTREAM_RELEASE=false
 ENV FACTOREE_VERSION=${VERSION} \
     FACTOREE_COMMIT=${COMMIT} \
     FACTOREE_BUILD_DATE=${BUILD_DATE} \
-    FACTOREE_SANDBOX_IMAGE_DEFAULT=${SANDBOX_IMAGE}
+    FACTOREE_SANDBOX_IMAGE_DEFAULT=${SANDBOX_IMAGE} \
+    FACTOREE_UPSTREAM_REPOSITORY=${UPSTREAM_REPOSITORY} \
+    FACTOREE_UPSTREAM_RELEASE=${UPSTREAM_RELEASE} \
+    FACTOREE_SOURCE_ARCHIVE=/app/factoree-source.tar.gz \
+    FACTOREE_BUILD_COMMITS=/app/factoree-commits.txt
 LABEL org.opencontainers.image.title="factoree" \
       org.opencontainers.image.source="https://github.com/alternayte/factoree" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
