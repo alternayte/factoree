@@ -14,7 +14,7 @@ import {
   workflowInfo,
 } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
-import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
+import type { AutoMergeTrigger, PullRequestFollowUpPlan, StateCheckIntent, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -30,6 +30,10 @@ import {
 import { DEPLOY_WINDOW_MS } from "../domain/pull-requests/deploys.js";
 import { releaseMemo } from "./release.js";
 import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
+import {
+  PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH,
+  CHANGE_SET_STATUS_PATCH, SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, STATE_CHECK_PATCH, PR_REREAD_PATCH,
+} from "./pr-workflow-patches.js";
 import { HELD_LINE } from "../domain/runs/drain-mode.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
@@ -115,53 +119,16 @@ const followUpActivities = proxyActivities<Activities>({
   retry: { maximumAttempts: 5, initialInterval: "5 seconds", backoffCoefficient: 2, maximumInterval: "2 minutes" },
 });
 
-/** docs/specs/pr-review-merge-and-deploy.md, slice 3. A history from before the PR follow-up runs starts none. */
-const PR_FOLLOW_UP_PATCH = "pr-follow-up";
-
-/** docs/specs/pr-review-merge-and-deploy.md, slice 4. A history from before the bring-current update reads no conflict. */
-const BRING_CURRENT_PATCH = "bring-current";
-
-/**
- * docs/specs/pr-review-merge-and-deploy.md, slice 5. A history from before the deploy report ends at
- * the merge, and amends no proof pack.
- */
-const DEPLOYS_PATCH = "deploys";
-
-/**
- * docs/specs/pr-feedback-loop.md, DI-21.209. A history from before the review apps starts a PR
- * follow-up run on each failed PR reviewer check, one event at a time. After it, the workflow waits
- * for the reviews of the head to settle and plans once from every review app, CI check and human.
- */
-const REVIEW_APPS_SETTLE_PATCH = "review-apps-settle";
-
-/** docs/specs/drain-mode.md. While drain mode is on, a PR workflow waits before it starts a run. */
-const DRAIN_MODE_PATCH = "drain-mode";
+/** docs/specs/drain-mode.md. A held PR workflow reads drain mode again this often. */
 const DRAIN_MODE_POLL = "60 seconds";
 
-/**
- * docs/specs/change-sets.md, slice 8. A history from before the change-set status sets none. The
- * activity runs only for a pull request of a change set, so one pull request alone adds no command.
- */
-const CHANGE_SET_STATUS_PATCH = "change-set-status";
+/** DI-21.404. A state check write goes again a few times. A failure after that costs only the state. */
+const stateCheckActivities = proxyActivities<Activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { maximumAttempts: 6, initialInterval: "2 seconds", backoffCoefficient: 2, maximumInterval: "30 seconds" },
+});
 
-/**
- * docs/specs/change-sets.md, slice 9. A history from before the set rules starts the run of one pull
- * request and waits for no other PR workflow. The activities run only for a pull request of a set.
- */
-const SET_RUN_PATCH = "change-set-runs";
-
-/**
- * docs/specs/pr-feedback-loop.md, DI-21.213. The proof pack lists no PR comment and no suggestion of a
- * passed check. A history from before this patch plans the amendment of such an event, which now
- * amends nothing.
- */
-const NO_COMMENT_AMENDMENTS_PATCH = "no-comment-amendments";
-
-/** docs/specs/pr-body-for-humans.md, DI-21.220. A history from before it writes no body after a deployment of the head. */
-const PREVIEW_LINK_PATCH = "pr-preview-link";
-
-/** docs/specs/webhook-recovery.md, DI-21.258. A history from before it re-reads nothing, and closes an ended record again. */
-const PR_REREAD_PATCH = "pr-reread";
+/** DI-21.258. An open pull request with no event is read from GitHub after this long. */
 const REREAD_WAIT = "6 hours";
 /** DI-21.158. A waiting PR workflow reads the set again this often, in case a release signal was lost. */
 const SET_WAIT = "5 minutes";
@@ -345,6 +312,20 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
   };
 
+  /**
+   * docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull
+   * request. The state is information: a failure costs only the state, and the workflow goes on.
+   */
+  const showState = async (intent: StateCheckIntent): Promise<void> => {
+    if (!patched(STATE_CHECK_PATCH)) return;
+    try {
+      await stateCheckActivities.writeStateCheck({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, intent });
+    } catch (error) {
+      if (isCancellation(error)) throw error;
+      log.warn("the state check was not written", { intent: intent.kind, error: String(error) });
+    }
+  };
+
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
   const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
     try {
@@ -405,6 +386,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
 
   const runChildHeld = async (plan: Extract<PullRequestFollowUpPlan, { kind: "start" }>): Promise<AgentRunWorkflowResult | null> => {
     if (patched(DRAIN_MODE_PATCH) && !(await waitWhileDrained(plan))) return null;
+    const startHead = plan.input.prFollowUp?.headSha ?? plan.input.bringCurrent?.headSha ?? null;
     let finished = false;
     let outcome: AgentRunWorkflowResult | null = null;
     let result: Promise<AgentRunWorkflowResult>;
@@ -421,9 +403,13 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     } catch (error) {
       if (isCancellation(error)) throw error;
       log.warn("the run did not start", { workflow_id: plan.workflowId, error: String(error) });
+      if (startHead !== null) await showState({ kind: "run_ended", workflowId: plan.workflowId, headSha: startHead, result: null });
       return null;
     }
     view.followUp = plan.workflowId;
+    // DI-21.404. The check run of the head shows the run while it runs, and its outcome after it.
+    const { prFollowUp, bringCurrent: update } = plan.input;
+    await showState({ kind: "run_started", workflowId: plan.workflowId, ...(prFollowUp && { prFollowUp }), ...(update && { bringCurrent: update }) });
     const settled = result.then(
       (value) => {
         finished = true;
@@ -446,6 +432,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
     await settled;
     view.followUp = null;
+    if (startHead !== null) await showState({ kind: "run_ended", workflowId: plan.workflowId, headSha: startHead, result: outcome });
     return outcome;
   };
 
@@ -557,7 +544,10 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (!accepted && event.kind !== "review") return;
     }
     const now = Date.now();
+    const fresh = attention === null;
     attention = attention === null ? { since: now, lastAt: now, key: event.deliveryId, inSet } : { ...attention, lastAt: now, key: event.deliveryId, inSet };
+    // docs/specs/pr-live-state.md, DI-21.404. The check run of the head shows the wait and its latest end.
+    if (fresh) await showState({ kind: "settling", until: attention.since + SETTLE_MAX_MS });
   };
 
   /**
@@ -577,6 +567,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
     if (pending && Date.now() < current.since + SETTLE_MAX_MS) {
       attention = { ...current, lastAt: Date.now() };
+      // DI-21.404. The apps that are still pending.
+      await showState({ kind: "settling", until: current.since + SETTLE_MAX_MS });
       return;
     }
     attention = null;
@@ -589,8 +581,11 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     } catch (error) {
       if (isCancellation(error)) throw error;
       log.warn("the settled PR follow-up plan failed", { settle: current.key, error: String(error) });
+      await showState({ kind: "waiting" });
       return;
     }
+    // DI-21.404. A settle that starts no run ends the wait: Factoree waits for the next event, or a human decides.
+    if (plan.kind === "none") await showState(plan.handover === undefined ? { kind: "waiting" } : { kind: "handover", reason: plan.handover });
     await runChild(plan);
   };
 
@@ -678,6 +673,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
 
   // A continue-as-new carries its events. Only a new workflow steers at its start.
   if (input.pending === undefined && mergedAt === null) {
+    // docs/specs/pr-live-state.md, DI-21.404. The published head gets its check run.
+    await showState({ kind: "waiting" });
     const wanted = await steer("start", null);
     if (wanted !== null && patched(BRING_CURRENT_PATCH)) await bringCurrent(wanted, "start");
   }
@@ -760,6 +757,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (event.kind === "deployment_status" && event.state === "success" && patched(PREVIEW_LINK_PATCH)) await preview(event);
       // DI-21.155. A new head of a provider or a consumer moves the status of the set.
       if (taken.changeSet === true && movesSetStatus(event) && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
+      // docs/specs/pr-live-state.md, DI-21.404. A new head gets its check run, and the old head's one is superseded.
+      if (event.kind === "synchronized") await showState({ kind: "new_head", beforeSha: event.beforeSha });
       const trigger = autoMergeTriggerOf(event);
       const wanted = trigger === null ? null : await steer(trigger, event.kind === "auto_merge_disabled" ? event.headSha : null);
       // DI-21.209. A new head starts a new settle. The decisions held for the old head stay, and
@@ -767,6 +766,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (event.kind === "synchronized" && attention !== null) {
         const now = Date.now();
         attention = decisions.length === 0 ? null : { since: now, lastAt: now, key: event.deliveryId, inSet: taken.changeSet === true };
+        if (attention !== null) await showState({ kind: "settling", until: attention.since + SETTLE_MAX_MS });
       }
       if (needsAttention(event) && patched(REVIEW_APPS_SETTLE_PATCH)) {
         await attend(event, taken.changeSet === true);

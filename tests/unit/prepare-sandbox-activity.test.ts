@@ -134,6 +134,7 @@ const build = (
     setIssueState: vi.fn().mockResolvedValue(undefined),
     closePullRequest: vi.fn().mockResolvedValue(null),
     setSandboxProvider: vi.fn().mockResolvedValue(undefined),
+    findIdByWorkflowId: vi.fn().mockResolvedValue(null),
   };
   const redactor = new Redactor();
   const activities = createSandboxActivities({

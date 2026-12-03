@@ -40,6 +40,19 @@ export function GitHubInstallStep() {
           {status.githubInstall.accounts.length > 0 ? (
             <Alert tone="success">Installed on {status.githubInstall.accounts.join(", ")}.</Alert>
           ) : null}
+          {status.githubInstall.lacking.map((installation) => (
+            <Alert key={installation.accountLogin} tone="warning" title={`The installation on ${installation.accountLogin} must accept new permissions`}>
+              <p>
+                Not accepted: <span className="font-mono">{installation.missingPermissions.join(", ")}</span>. Factoree writes its Factoree check
+                run on a pull request only with checks: write.
+              </p>
+              {installation.settingsUrl ? (
+                <a className="link inline-flex items-center gap-1" href={installation.settingsUrl} target="_blank" rel="noreferrer">
+                  Accept them on the installation page <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              ) : null}
+            </Alert>
+          ))}
           {installUrl && ready ? (
             <Actions>
               <Button asChild variant={status.githubInstall.done ? "secondary" : "primary"}>

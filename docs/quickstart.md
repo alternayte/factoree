@@ -110,8 +110,16 @@ and the run then lists the link under "Links not read".
 | Issues | Read |
 | Deployments | Read |
 | Metadata | Read |
-| Checks | Read |
+| Checks | Read and write |
 | Commit statuses | Read and write |
+
+Factoree writes one `Factoree` check run on each head of its pull requests. The
+check run states what Factoree does now and what comes next. An older App has
+Checks read only: add Checks write in the App settings, and accept it on each
+installation. Until an installation accepts it, Factoree
+writes no check run there and records a `state_check_refused` run event. The
+install settings page and the setup page name each installation that must
+accept it.
 
 The App subscribes to the `Push`, `Deployment status`, `Pull request`,
 `Pull request review`, `Check run` and `Status` events. A `deployment_status`

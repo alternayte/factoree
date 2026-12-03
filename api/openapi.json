@@ -196,11 +196,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -594,11 +623,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -903,11 +961,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -1252,11 +1339,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -1551,11 +1667,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -1955,11 +2100,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -2875,11 +3049,40 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "lacking": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "accountLogin": {
+                                "type": "string"
+                              },
+                              "settingsUrl": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "missingPermissions": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "required": [
+                              "accountLogin",
+                              "settingsUrl",
+                              "missingPermissions"
+                            ]
+                          }
                         }
                       },
                       "required": [
                         "done",
-                        "accounts"
+                        "accounts",
+                        "lacking"
                       ]
                     },
                     "sandbox": {
@@ -14871,6 +15074,71 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "state_check_refused"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "pullRequest": {
+                                              "type": "string"
+                                            },
+                                            "headSha": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "type": "number"
+                                            },
+                                            "reason": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "pullRequest",
+                                            "headSha",
+                                            "status",
+                                            "reason"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "run_ended"
                                           ]
                                         },
@@ -17010,6 +17278,71 @@
                                 },
                                 "required": [
                                   "findings",
+                                  "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "state_check_refused"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "pullRequest": {
+                                    "type": "string"
+                                  },
+                                  "headSha": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "pullRequest",
+                                  "headSha",
+                                  "status",
                                   "reason"
                                 ]
                               },
@@ -19952,6 +20285,71 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "state_check_refused"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "pullRequest": {
+                                    "type": "string"
+                                  },
+                                  "headSha": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "number"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "pullRequest",
+                                  "headSha",
+                                  "status",
+                                  "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "run_ended"
                                 ]
                               },
@@ -21617,6 +22015,71 @@
                                             },
                                             "required": [
                                               "findings",
+                                              "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "state_check_refused"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "pullRequest": {
+                                                "type": "string"
+                                              },
+                                              "headSha": {
+                                                "type": "string"
+                                              },
+                                              "status": {
+                                                "type": "number"
+                                              },
+                                              "reason": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "pullRequest",
+                                              "headSha",
+                                              "status",
                                               "reason"
                                             ]
                                           },
@@ -24157,6 +24620,130 @@
                     "memberships",
                     "operatorAdmin",
                     "temporalNamespace"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/github-access": {
+      "get": {
+        "operationId": "getInstallGitHubAccess",
+        "tags": [
+          "install"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "installations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "installationId": {
+                            "type": "string"
+                          },
+                          "accountLogin": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "settingsUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "repositories": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "missingPermissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "required": {
+                                  "type": "string"
+                                },
+                                "granted": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "required",
+                                "granted"
+                              ]
+                            }
+                          },
+                          "missingEvents": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "error": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "installationId",
+                          "accountLogin",
+                          "settingsUrl",
+                          "repositories",
+                          "missingPermissions",
+                          "missingEvents",
+                          "error"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "installations"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
                   ]
                 }
               }

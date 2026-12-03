@@ -159,7 +159,7 @@ describe("missingGitHubAccess (docs/specs/pr-review-merge-and-deploy.md, D4)", (
     });
     expect(missing.permissions).toEqual([
       { name: "pull_requests", required: "write", granted: "read" },
-      { name: "checks", required: "read", granted: null },
+      { name: "checks", required: "write", granted: null },
       { name: "statuses", required: "write", granted: null },
       { name: "actions", required: "read", granted: null },
     ]);

@@ -57,6 +57,7 @@ export class OrganizationSkillsRegistry implements SkillRegistry {
         proposal.rationale,
       ].join("\n"),
       files: proposal.files.map((file) => ({ path: `${directory}/${file.path}`, content: file.content })),
+      runUrl: proposal.runLink,
     });
     return { state: "submitted", reference: String(pull.number), url: pull.url };
   }

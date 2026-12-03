@@ -13,6 +13,11 @@ export interface AgentSessionPort {
    * pull request or the pull request preview. Linear shows it as an Open button.
    */
   addLink(sessionId: string, label: string, url: string): Promise<void>;
+  /**
+   * docs/specs/pr-live-state.md, DI-21.405. The web URL of the session, which the state check of a
+   * pull request links. Null when the tracker names none. Absent from an adapter that reads none.
+   */
+  url?(sessionId: string): Promise<string | null>;
 }
 
 /**

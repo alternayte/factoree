@@ -11,6 +11,7 @@ import { assertRunnerCredential, RunnerCredentialError } from "~/domain/products
 import {
   buildGitHubAppManifest,
   gitHubAppCreationUrl,
+  missingGitHubAccess,
   type ConvertedGitHubApp,
 } from "~/adapters/github/app-manifest.js";
 import type { GitHubAppCredentials } from "~/adapters/github/app-token-provider.js";
@@ -52,10 +53,14 @@ export interface SetupRouteDependencies {
   logger: Logger;
   github: {
     convertManifest: (input: { apiBaseUrl: string; code: string }) => Promise<ConvertedGitHubApp>;
+    /**
+     * The permissions, the events and the settings page are absent from a reader that does not read
+     * them. docs/specs/pr-live-state.md: setup names each permission an installation has not accepted.
+     */
     readInstallation: (input: {
       credentials: GitHubAppCredentials;
       installationId: string;
-    }) => Promise<{ id: string; accountLogin: string } | null>;
+    }) => Promise<{ id: string; accountLogin: string; permissions?: Record<string, string>; events?: string[]; settingsUrl?: string | null } | null>;
   };
   linear: {
     exchangeCode: (input: { clientId: string; clientSecret: string; redirectUri: string; code: string }) => Promise<LinearAppGrant>;
@@ -89,7 +94,14 @@ const setupStatusSchema = z.object({
     linearWorkspaceId: z.string().nullable(),
     existing: z.array(z.object({ tenantId: z.string(), workspaceName: z.string() })),
   }),
-  githubInstall: stepSchema.extend({ accounts: z.array(z.string()) }),
+  githubInstall: stepSchema.extend({
+    accounts: z.array(z.string()),
+    /**
+     * docs/specs/pr-live-state.md, DI-21.406. Each installation that has not accepted a permission the
+     * App asks for, such as `checks: write`, with its settings page, where an owner accepts it.
+     */
+    lacking: z.array(z.object({ accountLogin: z.string(), settingsUrl: z.string().nullable(), missingPermissions: z.array(z.string()) })),
+  }),
   sandbox: stepSchema.extend({
     provider: z.string().nullable(),
     localAllowed: z.boolean(),
@@ -194,6 +206,32 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
       ? null
       : await dependencies.prisma.tenant.findUnique({ where: { id: settings.operatorTenantId } });
 
+  /**
+   * docs/specs/pr-live-state.md, DI-21.406. The installations that have not accepted a permission
+   * the manifest asks for. A failed read names nothing: setup must not stop on it.
+   */
+  const lackingAccess = async (settings: InstallSettings, accounts: ReadonlyArray<{ githubInstallationId: string; accountLogin: string }>) => {
+    const { appId, privateKey, apiBaseUrl } = settings.github;
+    if (appId === null || privateKey === null) return [];
+    const lacking: Array<{ accountLogin: string; settingsUrl: string | null; missingPermissions: string[] }> = [];
+    for (const account of accounts) {
+      try {
+        const installation = await dependencies.github.readInstallation({ credentials: { appId, privateKey, apiBaseUrl }, installationId: account.githubInstallationId });
+        if (installation?.permissions === undefined) continue;
+        const missing = missingGitHubAccess({ permissions: installation.permissions, events: installation.events ?? [] }).permissions;
+        if (missing.length === 0) continue;
+        lacking.push({
+          accountLogin: installation.accountLogin,
+          settingsUrl: installation.settingsUrl ?? null,
+          missingPermissions: missing.map((permission) => `${permission.name}: ${permission.required}${permission.granted === null ? "" : ` (has ${permission.granted})`}`),
+        });
+      } catch (error) {
+        dependencies.logger.warn("setup could not read the permissions of a GitHub installation", { github_installation_id: account.githubInstallationId, error: String(error), step: "setup" });
+      }
+    }
+    return lacking;
+  };
+
   const status = async (): Promise<SetupStatus> => {
     const settings = await dependencies.settings.read();
     // docs/specs/sandbox-provider-spillover.md. The step shows the first provider of the list.
@@ -241,7 +279,11 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         linearWorkspaceId: tenant?.linearWorkspaceId ?? null,
         existing: existing.map((candidate) => ({ tenantId: candidate.id, workspaceName: candidate.name })),
       },
-      githubInstall: { done: githubAccounts.length > 0, accounts: githubAccounts.map((github) => github.accountLogin) },
+      githubInstall: {
+        done: githubAccounts.length > 0,
+        accounts: githubAccounts.map((github) => github.accountLogin),
+        lacking: await lackingAccess(settings, githubAccounts),
+      },
       sandbox: {
         done:
           first !== undefined &&
