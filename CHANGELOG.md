@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-05
+
 ### Added
 
 - PR comments (#119). Each human decision on a Factoree pull request gets one answer on GitHub at the end of the run that took it: "Done in <sha12>", the answer, "No change: <reason>" or "Run failed: <diagnosis>". A line comment gets it in its thread, and the other decisions share one comment. Factoree removes its 👀 and adds 🚀 for done and answered, or 😕 for no change and failed. Each reply passes the redactor, drops the `@` of each mention it quotes, and carries a hidden marker, so a retry or a redelivery posts nothing twice (docs/specs/pr-comments.md, DI-21.452 to DI-21.463).
