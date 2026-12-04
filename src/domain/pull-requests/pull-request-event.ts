@@ -96,6 +96,11 @@ export interface PullRequestReviewEvent {
   body: string | null;
   /** docs/specs/pr-feedback-loop.md. True when the review body mentions the Factoree app. Absent before review apps. */
   mentions?: boolean;
+  /**
+   * docs/specs/pr-comments.md, DI-21.453. True for an `edited` review whose edit added the mention.
+   * Absent on every other review, and on each event from before the spec.
+   */
+  mentionAdded?: boolean;
 }
 
 /** `check_run`. The app slug pins a check to the app that reported it. */
@@ -152,6 +157,7 @@ export interface PullRequestBasePushedEvent {
 /**
  * docs/specs/pr-feedback-loop.md. `issue_comment` with the action `created`, on a pull request: a
  * comment on its conversation. `mentions` is true when the body mentions the Factoree app.
+ * docs/specs/pr-comments.md, DI-21.453: also an `edited` action whose edit added the mention.
  */
 export interface PullRequestCommentEvent {
   kind: "comment";
@@ -167,7 +173,8 @@ export interface PullRequestCommentEvent {
 
 /**
  * docs/specs/pr-feedback-loop.md. `pull_request_review_comment` with the action `created`: a
- * comment on a line of the diff, which opens a thread or replies in one.
+ * comment on a line of the diff, which opens a thread or replies in one. docs/specs/pr-comments.md,
+ * DI-21.453: also an `edited` action whose edit added the mention.
  */
 export interface PullRequestReviewCommentEvent {
   kind: "review_comment";
@@ -235,6 +242,15 @@ export const mentionsApp = (body: string, appSlug: string | null): boolean => {
     if (mention.test(line.replace(/`[^`]*`/g, ""))) return true;
   }
   return false;
+};
+
+/**
+ * docs/specs/pr-comments.md, DI-21.460. True for a GitHub event that mentions Factoree: a comment, a
+ * line comment or a review body. A mention on a merged or closed pull request gets a one-line reply.
+ */
+export const mentionsFactoree = (event: PullRequestEvent): boolean => {
+  if (event.kind === "review") return event.mentions === true && (event.action === "submitted" || event.mentionAdded === true);
+  return (event.kind === "comment" || event.kind === "review_comment") && event.mentions;
 };
 
 /** The commit an event names, or null when it names none. */

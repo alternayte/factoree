@@ -86,7 +86,7 @@ import { PrismaContextContractStore } from "~/persistence/prisma/context-contrac
 import { PrismaValidationContractStore } from "~/persistence/prisma/validation-contract.prisma.js";
 import { PrismaContextSourceConfigurationStore } from "~/persistence/prisma/context-source-configuration.prisma.js";
 import { createActivities } from "~/activities/index.js";
-import { createBuildAheadRequester, createRepositorySetupStarter, createTemporalClient, createWorkerConnection } from "~/temporal/connection.js";
+import { createBuildAheadRequester, createHeldDecisionsReader, createRepositorySetupStarter, createTemporalClient, createWorkerConnection } from "~/temporal/connection.js";
 import { createSetupAfterFault } from "~/domain/setup/setup-after-fault.js";
 import { BuildAheadTrigger, setBuildAheadRequest } from "~/domain/runs/build-ahead.js";
 import { parseWorkflowId } from "~/temporal/workflow-id.js";
@@ -731,6 +731,8 @@ const worker = await Worker.create({
     autoMerge: new GitHubAutoMerge({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     // docs/specs/pr-review-merge-and-deploy.md, slice 3. The review reads and replies of the PR follow-up runs.
     pullRequestReviews: new GitHubPullRequestReviews({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
+    // docs/specs/pr-comments.md, DI-21.463. A set plan reads the decisions each member's PR workflow holds.
+    heldDecisionsOf: createHeldDecisionsReader(blockerClient),
     factoreeAppSlug: async () => (await settings.read()).github.appSlug,
     // docs/specs/self-retro.md, DI-21.434. The self retro reads the findings the triage dropped.
     triageDrops: new PrismaTriageDropStore(prisma),

@@ -26,6 +26,8 @@ export interface ValidationCriterion {
    * Absent for a stated criterion and in a history recorded before it existed.
    */
   onBase?: OnBase;
+  /** docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions the criterion comes from. */
+  decisions?: string[];
 }
 
 export interface BuildValidationContractInput {
@@ -146,6 +148,7 @@ const assertionsOf = (criteria: ValidationCriterion[]): ValidationAssertion[] =>
       // docs/specs/proof-without-a-page.md. A `test` check holds its path as data for the base sprite.
       ...(method === "test" && criterion.target !== undefined && criterion.target.trim() !== "" ? { testPath: criterion.target.trim() } : {}),
       ...(criterion.onBase === undefined ? {} : { onBase: criterion.onBase }),
+      ...(criterion.decisions === undefined || criterion.decisions.length === 0 ? {} : { decisions: [...criterion.decisions] }),
     });
   }
 

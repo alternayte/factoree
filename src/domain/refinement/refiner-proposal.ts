@@ -55,6 +55,9 @@ const proposalSchemaOf = (criteriaLimit: number) =>
               // docs/specs/proof-without-a-page.md. Whether the check must fail or pass at the base
               // SHA, before any code exists. A proposal without it freezes no prediction (DI-21.330).
               onBase: z.enum(["fails", "passes"]).optional(),
+              // docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions the criterion comes
+              // from. An older proposal, and a run with no human decision, names none.
+              decisions: z.array(z.string().min(1)).max(REFINER_DECISION_ANSWERS_LIMIT).default([]),
             })
             .strict(),
         )
@@ -195,7 +198,7 @@ export const overLimitMessage = (over: ProposalOverLimit): string =>
 /** The schema text the refiner prompt shows, so the prompt and the parser cannot drift. */
 export const REFINER_PROPOSAL_SCHEMA = [
   "{",
-  '  "criteria": [{ "statement": string, "origin": "stated" | "implied" | "new", "quote": string | null, "method": "command" | "test" | "http" | "browser" | "code_review" | "manual", "target": string | null, "visible": boolean, "onBase": "fails" | "passes" }],',
+  '  "criteria": [{ "statement": string, "origin": "stated" | "implied" | "new", "quote": string | null, "method": "command" | "test" | "http" | "browser" | "code_review" | "manual", "target": string | null, "visible": boolean, "onBase": "fails" | "passes", "decisions": [string] }],',
   '  "questions": [{ "question": string, "proposal": string, "reason": string }],',
   '  "patterns": [string],',
   '  "missingHosts": [{ "host": string, "reason": string }],',
@@ -254,6 +257,20 @@ export interface GatedRefinement {
   visualEvidenceGap: string | null;
   /** DI-21.47. The hosts the refiner named. The activity drops the ones the allow list holds. */
   missingHosts: MissingHost[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. Each criterion that names a human decision, with what the
+   * gate did with it. Empty when no criterion names one.
+   */
+  decisionCriteria: DecisionCriterion[];
+}
+
+/** DI-21.454. One criterion that cites human decisions, and its fate at the gate. */
+export interface DecisionCriterion {
+  statement: string;
+  /** The keys of the decisions the criterion cites. */
+  decisions: string[];
+  /** frozen: it is in the contract. not_built: a new criterion. unverifiable: no check proves it. for_your_eye: a human judges it. */
+  fate: "frozen" | "not_built" | "unverifiable" | "for_your_eye";
 }
 
 /** What the gate knows about the repository. */
@@ -282,12 +299,19 @@ export const gateRefinerProposal = (
   const unproven: string[] = [];
   const unverifiable: string[] = [];
   const forYourEye: ForYourEyeCriterion[] = [];
+  const decisionCriteria: DecisionCriterion[] = [];
   proposal.criteria.forEach((criterion, index) => {
     const statement = criterion.statement.trim();
     const quote = criterion.quote === null ? "" : criterion.quote.trim();
     const cited = quote !== "" && ticket.includes(normalize(quote));
+    // DI-21.454. Each decision key once, in the order the refiner named them.
+    const decisions = [...new Set((criterion.decisions ?? []).map((key) => key.trim()).filter((key) => key !== ""))];
+    const fate = (value: DecisionCriterion["fate"]) => {
+      if (decisions.length > 0) decisionCriteria.push({ statement, decisions, fate: value });
+    };
     if (criterion.origin === "new" || !cited) {
       notBuilt.push(statement);
+      fate("not_built");
       return;
     }
     // docs/specs/by-eye-criteria-and-selector-recheck.md. No automated check can judge a look,
@@ -295,11 +319,13 @@ export const gateRefinerProposal = (
     const route = criterion.target === null ? "" : criterion.target.trim();
     if (criterion.method === "manual" && criterion.visible && isPreviewRelativePath(route)) {
       forYourEye.push({ id: `AC-R${String(index + 1)}`, statement, route });
+      fate("for_your_eye");
       return;
     }
     if (!runnable(criterion.method, criterion.target)) {
       unverifiable.push(statement);
       if (criterion.visible) unproven.push(statement);
+      fate("unverifiable");
       return;
     }
     const method: ValidationMethod = criterion.method;
@@ -311,8 +337,10 @@ export const gateRefinerProposal = (
       method,
       ...(target === null ? {} : { target }),
       ...(criterion.onBase === undefined ? {} : { onBase: criterion.onBase }),
+      ...(decisions.length === 0 ? {} : { decisions }),
     };
     accepted.push(gated);
+    fate("frozen");
     if (criterion.origin === "implied") implied.push(gated);
     if (criterion.visible && method !== "browser") unproven.push(gated.statement);
   });
@@ -325,6 +353,7 @@ export const gateRefinerProposal = (
     forYourEye,
     visualEvidenceGap: visualEvidenceGapOf(unproven, repository),
     missingHosts: proposal.missingHosts,
+    decisionCriteria,
   };
 };
 

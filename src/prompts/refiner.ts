@@ -4,7 +4,7 @@ import { egressBody } from "./egress.js";
 import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@16";
+export const REFINER_PROMPT_VERSION = "refiner@17";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -68,6 +68,8 @@ const decisionsSection = (decisions: RefinerDecisionLine[]): string[] =>
             "Set `changeRequested` to false only when the decision asks a question that changes nothing, such as \"why does this skip the cache?\". " +
               "Then write the `answer`: two to six plain sentences that answer the question from the code, and name each file and line you cite as `path:line`. Do not promise a change.",
             "When you are not sure that a decision changes nothing, set `changeRequested` to true.",
+            "For each criterion that comes from one of these decisions, list its key under `decisions` of that criterion, and quote the decision text as its `quote`. " +
+              "A decision that asks for a change needs at least one such criterion, or Factoree reports it as not done.",
           ].join("\n"),
         ),
       ];
@@ -186,7 +188,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "You must not propose a check that needs a host this sandbox does not reach. Name the host under `missingHosts` instead.",
         ...targetRules(fields.siblingRepositories ?? [], fields.targetRepositories?.length ?? 1),
         "Leave `targets` and `edges` empty when no rule above asks for them.",
-        "Leave `decisionAnswers` empty when no section \"Human decisions on the pull request\" is above.",
+        "Leave `decisionAnswers` empty, and `decisions` of each criterion empty, when no section \"Human decisions on the pull request\" is above.",
         "When two items under \"Selected context\" state rules that disagree for this change, add one entry under `conflicts`: the `subject`, and for each side the `item` as the Context Contract names it (`owner/repo path`) and a `quote` of 20 to 400 characters copied exactly from that file. " +
           "Factoree checks each quote in the file and asks a human which item governs. Report only a disagreement you can quote from both files. Two files that only mention the same word do not disagree. Leave `conflicts` empty when no items disagree.",
       ].join("\n"),

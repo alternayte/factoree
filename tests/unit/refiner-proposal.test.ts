@@ -310,3 +310,31 @@ describe("the decision answers of a refiner proposal", () => {
     ]);
   });
 });
+
+// docs/specs/pr-comments.md, DI-21.454. A criterion names the human decisions it comes from, as data.
+describe("the decision keys of a criterion", () => {
+  it("freezes the keys with a cited criterion, and reports the fate of each criterion that names a decision", () => {
+    const gated = gateRefinerProposal(
+      parseRefinerProposal(
+        proposal([
+          {
+            statement: "A failed delivery is retried until it succeeds.",
+            origin: "stated",
+            quote: "A failed notification delivery is never retried.",
+            method: "test",
+            target: "tests/notify/retry.test.ts",
+            decisions: ["issue-comment-1"],
+          },
+          { statement: "The retry shows a toast.", origin: "new", quote: null, method: "browser", target: "/", decisions: ["issue-comment-2"] },
+        ]),
+      ),
+      TICKET,
+      NO_PREVIEW,
+    );
+    expect(gated.accepted[0]?.decisions).toEqual(["issue-comment-1"]);
+    expect(gated.decisionCriteria).toEqual([
+      { statement: "A failed delivery is retried until it succeeds.", decisions: ["issue-comment-1"], fate: "frozen" },
+      { statement: "The retry shows a toast.", decisions: ["issue-comment-2"], fate: "not_built" },
+    ]);
+  });
+});

@@ -1,5 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
-import type { PullRequestEvent } from "./pull-request-event.js";
+import { mentionsFactoree, type PullRequestEvent } from "./pull-request-event.js";
 import type { PublishedPullRequest, PullRequestStore } from "./pull-request-store.js";
 import { DEPLOY_WINDOW_MS, deployResultOf } from "./deploys.js";
 
@@ -18,6 +18,11 @@ export interface PullRequestEventRouterDependencies {
   signal: (input: PullRequestSignal) => Promise<void>;
   logger: Logger;
   now?: () => Date;
+  /**
+   * docs/specs/pr-comments.md, DI-21.460. Answers a mention of Factoree on a merged or closed pull
+   * request, whose PR workflow ended. Absent answers nothing.
+   */
+  answerEndedMention?: (input: PullRequestSignal) => Promise<void>;
 }
 
 /** routed: the PR workflow took it. recorded: the pull request ended, so only the record took it. */
@@ -135,6 +140,10 @@ export class PullRequestEventRouter {
       event: event.kind,
       step: "pull_request_event",
     });
+    // docs/specs/pr-comments.md, DI-21.460. A mention on an ended pull request gets one line and 😕.
+    if (mentionsFactoree(event) && this.dependencies.answerEndedMention !== undefined) {
+      await this.dependencies.answerEndedMention({ workflowId: pullRequest.workflowId, tenantId: pullRequest.tenantId, pullRequestId: pullRequest.id, event });
+    }
     return "recorded";
   }
 }

@@ -261,6 +261,8 @@ export interface ActivityDependencies {
   factoreeAppSlug?: (() => Promise<string | null>) | undefined;
   /** docs/specs/self-retro.md, DI-21.434. Keeps the dropped review app findings. Absent in a test. */
   triageDrops?: PullRequestActivityDependencies["triageDrops"];
+  /** docs/specs/pr-comments.md, DI-21.463. The decisions the PR workflow of another member of a change set holds. */
+  heldDecisionsOf?: PullRequestActivityDependencies["heldDecisionsOf"];
   /** docs/specs/pr-review-merge-and-deploy.md, slice 5. The deploy reads. A worker without them reports no deploy. */
   deploys?: DeployPort | undefined;
   /** docs/specs/change-sets.md, slices 8 and 9. The pull requests of a change set. A worker without them knows no set. */
@@ -348,6 +350,11 @@ const NO_REVIEWS: PullRequestReviewPort = {
   reviewThreads: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   jobLog: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   react: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  unreact: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  conversationComment: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  lineComment: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  lineComments: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  commentBodies: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
 };
 
 const NO_AUTO_MERGE_REASON = "this worker holds no GitHub auto-merge port";
@@ -748,10 +755,17 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     commitStatuses: dependencies.commitStatuses ?? NO_COMMIT_STATUSES,
     ...(dependencies.factoreeAppSlug === undefined ? {} : { factoreeAppSlug: dependencies.factoreeAppSlug }),
     ...(dependencies.triageDrops === undefined ? {} : { triageDrops: dependencies.triageDrops }),
+    ...(dependencies.heldDecisionsOf === undefined ? {} : { heldDecisionsOf: dependencies.heldDecisionsOf }),
     redactText: (text: string) => dependencies.redactor.redactText(text),
     stateChecks: dependencies.stateChecks,
     runPageUrl: dependencies.runPageUrl,
     runIdOfWorkflow: (tenantId: string, workflowId: string) => dependencies.runs.findIdByWorkflowId(tenantId, workflowId),
+    // docs/specs/pr-comments.md, DI-21.454. The run of a PR follow-up workflow, for its diagnosis.
+    runOfWorkflow: async (tenantId: string, workflowId: string) => {
+      const id = await dependencies.runs.findIdByWorkflowId(tenantId, workflowId);
+      const run = id === null ? null : await dependencies.runs.findById(tenantId, id);
+      return run === null ? null : { id: run.id, status: run.status, failureReason: run.failureReason, failureMessage: run.failureMessage ?? null };
+    },
     events: dependencies.events,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),

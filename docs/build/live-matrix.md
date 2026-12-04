@@ -459,6 +459,31 @@ Spec: [`docs/specs/pr-body-for-humans.md`](../specs/pr-body-for-humans.md).
 | 5 | A human adds a line under the owned block. A PR follow-up run pushes a commit. The human's line stays, and Since the last commit names the review it answered. | not run | by hand |  |  |  |  |  |
 | 6 | A draft of a failed run shows "Factoree did not prove this change." above the summary. | not run | by hand |  |  |  |  |  |
 
+## pr-comments
+
+Spec: [`docs/specs/pr-comments.md`](../specs/pr-comments.md).
+
+Three GitHub facts are open until a live run records them. Rows 7 and 11 hold them:
+
+- When GitHub sends `pull_request_review_comment` for a line comment of a pending review: at the comment, or at the submit of the review. The take-time re-read holds a comment of a pending review until the submit either way (DI-21.459).
+- Which events the single "Comment" button on a line of the diff sends: a `pull_request_review_comment` alone, or also a `pull_request_review` `submitted` with the state `commented`.
+- That a redelivered `issue_comment` of a handled mention posts no second reply: the PR workflow takes the delivery id once, and the plan skips a decision whose marker is on the pull request (DI-21.456).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run that a mention started and that pushes nothing shows "No change: <reason>" in the thread, and the comment shows 😕 and no 👀. | not run | by hand |  |  |  |  |  |
+| 2 | A run that fails shows "Run failed: <diagnosis>" under the mention. | not run | by hand |  |  |  |  |  |
+| 3 | A mention that is fixed shows "Done in <sha12>" and 🚀. | not run | by hand |  |  |  |  |  |
+| 4 | A reply that quotes "@alice please check" shows "alice please check" with no link to the user. | not run | by hand |  |  |  |  |  |
+| 5 | A mention edited to new text before settle ends acts on the new text. A mention deleted before settle ends starts nothing. | not run | by hand |  |  |  |  |  |
+| 6 | An edit that adds `@factoree` to an old comment starts a run. | not run | by hand |  |  |  |  |  |
+| 7 | A "Comment" review with no mention starts nothing. The same review with `@factoree` in one line comment takes all its line comments. Record when the `pull_request_review_comment` of a pending review fires, and which events the single "Comment" button sends. | not run | by hand |  |  |  |  |  |
+| 8 | A human pushes to the branch during a PR follow-up run. The run stops as "the branch moved", and one new run starts on the new head. | not run | by hand |  |  |  |  |  |
+| 9 | A mention on a merged pull request gets a one-line reply and 😕. | not run | by hand |  |  |  |  |  |
+| 10 | "@factoree fix S-1" on a Sayso thread that holds a later Sayso reply gives the implementer both comments, and the comment shows 🚀 after the push. Sayso's automatic findings get the same replies and no reactions, as before. | not run | by hand |  |  |  |  |  |
+| 11 | Redelivering a handled `issue_comment` posts no second reply. | not run | by hand |  |  |  |  |  |
+| 12 | No thread on a Factoree pull request shows "resolved by" the Factoree app. | not run | by hand |  |  |  |  |  |
+
 ## pr-feedback-loop
 
 Spec: [`docs/specs/pr-feedback-loop.md`](../specs/pr-feedback-loop.md).

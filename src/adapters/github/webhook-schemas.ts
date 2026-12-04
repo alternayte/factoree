@@ -109,6 +109,9 @@ export const pullRequestEventSchema = z.object({
 });
 
 /** docs/specs/pr-review-merge-and-deploy.md. A pull_request_review event. */
+/** docs/specs/pr-comments.md, DI-21.453. The `changes` of an `edited` comment or review: the body before the edit. */
+const editedBodySchema = z.object({ body: z.object({ from: z.string().nullish() }).nullish() }).nullish();
+
 export const pullRequestReviewEventSchema = z.object({
   action: z.string(),
   review: z.object({
@@ -122,6 +125,8 @@ export const pullRequestReviewEventSchema = z.object({
   pull_request: z.object({ number: z.number().int() }),
   repository: z.object({ full_name: z.string() }),
   installation: z.object({ id: z.number() }),
+  /** docs/specs/pr-comments.md, DI-21.453. The old body of an `edited` action. */
+  changes: editedBodySchema,
 });
 
 /**
@@ -155,6 +160,8 @@ export const issueCommentEventSchema = z.object({
   comment: z.object({ id: z.number().int(), body: z.string().nullish(), html_url: z.string().nullish(), user: commentUserSchema }),
   repository: z.object({ full_name: z.string() }),
   installation: z.object({ id: z.number() }),
+  /** docs/specs/pr-comments.md, DI-21.453. The old body of an `edited` action. */
+  changes: editedBodySchema,
 });
 
 /** docs/specs/pr-feedback-loop.md. A pull_request_review_comment event: one comment on a line of the diff. */
@@ -175,6 +182,8 @@ export const pullRequestReviewCommentEventSchema = z.object({
   pull_request: z.object({ number: z.number().int() }),
   repository: z.object({ full_name: z.string() }),
   installation: z.object({ id: z.number() }),
+  /** docs/specs/pr-comments.md, DI-21.453. The old body of an `edited` action. */
+  changes: editedBodySchema,
 });
 
 /** docs/specs/pr-feedback-loop.md. A pull_request_review_thread event: a thread resolved or unresolved. */

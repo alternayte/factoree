@@ -112,6 +112,7 @@ and the run then lists the link under "Links not read".
 | Metadata | Read |
 | Checks | Read and write |
 | Commit statuses | Read and write |
+| Actions | Read |
 
 Factoree writes one `Factoree` check run on each head of its pull requests. The
 check run states what Factoree does now and what comes next. An older App has
@@ -121,8 +122,17 @@ writes no check run there and records a `state_check_refused` run event. The
 install settings page and the setup page name each installation that must
 accept it.
 
+Factoree reads the job log of a failed GitHub Actions check with Actions read.
+An App created before it lacks Actions read: add it in the App settings, and
+accept it on each installation.
+
 The App subscribes to the `Push`, `Deployment status`, `Pull request`,
-`Pull request review`, `Check run` and `Status` events. A `deployment_status`
+`Pull request review`, `Check run`, `Status`, `Issue comment`,
+`Pull request review comment` and `Pull request review thread` events. A
+human with write access asks Factoree for a change on its pull request with a
+mention in an `issue_comment` or a `pull_request_review_comment`. An App that a
+manual setup created must subscribe to these three events, or Factoree sees no
+mention. A `deployment_status`
 event carries the pull request preview URL that CI publishes, and Factoree adds
 it to the Linear session. A `pull_request` event tells Factoree that a pull
 request of a run merged or closed. Factoree then moves the Linear issue to its

@@ -12,6 +12,9 @@ import type {
 } from "~/domain/pull-requests/review-apps.js";
 import {
   MAX_FINDING_BODY_CHARACTERS,
+  type ConversationCommentOnGitHub,
+  type DecisionReaction,
+  type LineCommentOnGitHub,
   type PrReviewFinding,
   type PullRequestReviewPort,
   type ReviewOfPullRequest,
@@ -71,6 +74,32 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const clip = (text: string): string =>
   text.length <= MAX_FINDING_BODY_CHARACTERS ? text : `${text.slice(0, MAX_FINDING_BODY_CHARACTERS)}…`;
 
+const loginOf = (user: unknown): string => (isRecord(user) && typeof user.login === "string" ? user.login : "ghost");
+
+const numberOr = (value: unknown): number | null => (typeof value === "number" ? value : null);
+
+/** docs/specs/pr-comments.md, DI-21.459. One line comment of the REST API, or null for an entry with no id. */
+const lineCommentOf = (comment: Record<string, unknown>): LineCommentOnGitHub | null =>
+  typeof comment.id !== "number"
+    ? null
+    : {
+        commentId: comment.id,
+        reviewId: numberOr(comment.pull_request_review_id),
+        inReplyToId: numberOr(comment.in_reply_to_id),
+        authorLogin: loginOf(comment.user),
+        body: clip(text(comment.body) ?? ""),
+        path: text(comment.path) ?? "",
+        line: numberOr(comment.line),
+        originalLine: numberOr(comment.original_line),
+        originalCommitSha: text(comment.original_commit_id) ?? text(comment.commit_id),
+        diffHunk: text(comment.diff_hunk),
+        url: text(comment.html_url),
+      };
+
+/** DI-21.457. The reactions path of a conversation comment or a line comment. */
+const reactionsPath = (target: { kind: "comment" | "review_comment"; commentId: number }): string =>
+  target.kind === "comment" ? `/issues/comments/${String(target.commentId)}/reactions` : `/pulls/comments/${String(target.commentId)}/reactions`;
+
 /**
  * docs/specs/pr-review-merge-and-deploy.md. The review reads and the replies of the PR follow-up
  * runs, through the GitHub REST API.
@@ -87,7 +116,14 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
     if (!isRecord(review) || !isRecord(review.user) || typeof review.user.login !== "string") {
       throw new Error(`GitHub answered no review ${String(reviewId)} of ${slug}#${String(number)}`);
     }
-    return { reviewerLogin: review.user.login, findings: await this.findingsOf(slug, number, review, installationId) };
+    const comments = await this.list(slug, `/pulls/${String(number)}/reviews/${String(reviewId)}/comments`, installationId);
+    return {
+      reviewerLogin: review.user.login,
+      findings: this.findingsOf(review, comments),
+      state: typeof review.state === "string" ? review.state.toUpperCase() : "COMMENTED",
+      body: text(review.body) ?? "",
+      comments: comments.flatMap((comment) => lineCommentOf(comment) ?? []),
+    };
   }
 
   async canWrite(slug: string, login: string, installationId: string): Promise<boolean> {
@@ -262,9 +298,53 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
     return log.length <= MAX_LOG_CHARACTERS ? log : log.slice(-MAX_LOG_CHARACTERS);
   }
 
-  async react(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, installationId: string): Promise<void> {
-    const path = target.kind === "comment" ? `/issues/comments/${String(target.commentId)}/reactions` : `/pulls/comments/${String(target.commentId)}/reactions`;
-    await this.http.repository(slug, path, { method: "POST", body: JSON.stringify({ content: "eyes" }) }, installationId, WRITE_SCOPE);
+  async react(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, installationId: string, content: DecisionReaction = "eyes"): Promise<void> {
+    await this.http.repository(slug, reactionsPath(target), { method: "POST", body: JSON.stringify({ content }) }, installationId, WRITE_SCOPE);
+  }
+
+  /**
+   * docs/specs/pr-comments.md, DI-21.457. GitHub answers a POST of a reaction that the app set already
+   * with 200 and that reaction, so its id names Factoree's own reaction with no list and no login. A
+   * POST that adds it answers 201, and the DELETE then takes it away again.
+   */
+  async unreact(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, content: DecisionReaction, installationId: string): Promise<void> {
+    const path = reactionsPath(target);
+    const reaction = await this.http.repository(slug, path, { method: "POST", body: JSON.stringify({ content }) }, installationId, WRITE_SCOPE);
+    if (!isRecord(reaction) || typeof reaction.id !== "number") return;
+    await this.http.repository(slug, `${path}/${String(reaction.id)}`, { method: "DELETE" }, installationId, WRITE_SCOPE);
+  }
+
+  async conversationComment(slug: string, commentId: number, installationId: string): Promise<ConversationCommentOnGitHub | null> {
+    const comment = await this.orGone(() => this.http.repository(slug, `/issues/comments/${String(commentId)}`, { method: "GET" }, installationId, READ_SCOPE));
+    if (!isRecord(comment) || typeof comment.id !== "number") return null;
+    return { commentId: comment.id, authorLogin: loginOf(comment.user), body: clip(text(comment.body) ?? ""), url: text(comment.html_url) };
+  }
+
+  async lineComment(slug: string, commentId: number, installationId: string): Promise<LineCommentOnGitHub | null> {
+    const comment = await this.orGone(() => this.http.repository(slug, `/pulls/comments/${String(commentId)}`, { method: "GET" }, installationId, READ_SCOPE));
+    return isRecord(comment) ? lineCommentOf(comment) : null;
+  }
+
+  async lineComments(slug: string, number: number, installationId: string): Promise<LineCommentOnGitHub[]> {
+    return (await this.list(slug, `/pulls/${String(number)}/comments`, installationId)).flatMap((comment) => lineCommentOf(comment) ?? []);
+  }
+
+  async commentBodies(slug: string, number: number, installationId: string): Promise<Array<{ authorLogin: string; body: string }>> {
+    const entries = [
+      ...(await this.list(slug, `/issues/${String(number)}/comments`, installationId)),
+      ...(await this.list(slug, `/pulls/${String(number)}/comments`, installationId)),
+    ];
+    return entries.map((entry) => ({ authorLogin: loginOf(entry.user), body: text(entry.body) ?? "" }));
+  }
+
+  /** DI-21.459. A deleted comment answers 404: it is gone, not a fault. */
+  private async orGone(read: () => Promise<unknown>): Promise<unknown> {
+    try {
+      return await read();
+    } catch (error) {
+      if (error instanceof GitHubApiError && error.status === 404) return null;
+      throw error;
+    }
   }
 
   private async graphql(slug: string, query: string, variables: Record<string, unknown>, installationId: string): Promise<unknown> {
@@ -280,14 +360,14 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
   }
 
   /** The body of one review, when it holds text, and then each of its comments. */
-  private async findingsOf(slug: string, number: number, review: Record<string, unknown>, installationId: string): Promise<PrReviewFinding[]> {
+  private findingsOf(review: Record<string, unknown>, comments: ReadonlyArray<Record<string, unknown>>): PrReviewFinding[] {
     const reviewId = review.id as number;
     const author = isRecord(review.user) && typeof review.user.login === "string" ? review.user.login : "unknown";
     const findings: PrReviewFinding[] = [];
     if (typeof review.body === "string" && review.body.trim() !== "") {
       findings.push({ key: `review-${String(reviewId)}`, reviewId, commentId: null, author, path: null, line: null, body: clip(review.body.trim()) });
     }
-    for (const comment of await this.list(slug, `/pulls/${String(number)}/reviews/${String(reviewId)}/comments`, installationId)) {
+    for (const comment of comments) {
       if (typeof comment.id !== "number" || typeof comment.body !== "string" || comment.body.trim() === "") continue;
       findings.push({
         key: `comment-${String(comment.id)}`,

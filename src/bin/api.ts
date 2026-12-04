@@ -23,6 +23,7 @@ import { DelegationService } from "~/domain/runs/delegation-service.js";
 import {
   createBuildAheadRequester,
   createPullRequestEventSender,
+  createEndedMentionStarter,
   createRepositorySetupStarter,
   createSetupAfterPushRequester,
   createSyncInstallationStarter,
@@ -246,6 +247,8 @@ const pullRequestEvents = new PullRequestEventRouter({
   pullRequests: pullRequestRecords,
   signal: createPullRequestEventSender(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
   logger,
+  // docs/specs/pr-comments.md, DI-21.460. A mention on a merged or closed pull request.
+  answerEndedMention: createEndedMentionStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
 });
 const readAppCredentials = githubAppCredentials(settings);
 

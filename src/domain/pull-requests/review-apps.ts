@@ -276,13 +276,19 @@ export interface NamedFinding {
   commentId: number;
   path: string | null;
   line: number | null;
-  /** The first comment of the thread. The activity clips it to MAX_FINDING_BODY_CHARACTERS (DI-21.320). */
+  /**
+   * The comments of the thread, oldest first, at most 10 (docs/specs/pr-comments.md, DI-21.461). The
+   * activity clips it to MAX_FINDING_BODY_CHARACTERS (DI-21.320).
+   */
   body: string;
   /** The link to the first comment of the thread, or null. */
   url: string | null;
   /** open: no answer from Factoree; answered: Factoree's reply is the last comment; resolved: the thread is resolved. */
   state: "open" | "answered" | "resolved";
 }
+
+/** docs/specs/pr-comments.md, DI-21.461. The most comments of a finding thread a decision carries. */
+const NAMED_FINDING_THREAD_COMMENTS = 10;
 
 /**
  * Issue #157, DI-21.312 and DI-21.313. The findings a human decision names. Each whole-word token of
@@ -308,7 +314,14 @@ export const resolveFindingReferences = (input: {
     if (label === null) continue;
     const last = thread.comments[thread.comments.length - 1] as ReviewThreadComment;
     const state = thread.isResolved ? "resolved" : self !== null && last.authorLogin.toLowerCase() === self ? "answered" : "open";
-    labelled.push({ label, appSlug, commentId: first.commentId, path: thread.path, line: thread.line, body: first.body.trim(), url: first.url, state });
+    // docs/specs/pr-comments.md, DI-21.461. The whole thread, at most 10 comments: a later reply of the
+    // app often holds the real defect. A comment of another author names its author.
+    const bot = botOf(appSlug);
+    const body = thread.comments
+      .slice(0, NAMED_FINDING_THREAD_COMMENTS)
+      .map((comment, index) => (index === 0 ? comment.body.trim() : comment.authorLogin.toLowerCase() === bot ? comment.body.trim() : `${comment.authorLogin}: ${comment.body.trim()}`))
+      .join("\n\n");
+    labelled.push({ label, appSlug, commentId: first.commentId, path: thread.path, line: thread.line, body, url: first.url, state });
   }
   const prefixes = new Set(labelled.map((finding) => labelPrefixOf(finding.label)));
   const references = [...new Set(input.body.match(FINDING_REFERENCE) ?? [])];

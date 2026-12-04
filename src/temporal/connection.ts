@@ -14,7 +14,9 @@ import { buildAheadSignal, buildAheadWorkflow } from "~/workflows/build-ahead.wo
 import { releaseMemo } from "~/workflows/release.js";
 import { repositorySetupWorkflow } from "~/workflows/repository-setup.workflow.js";
 import { draftRunWorkflow } from "~/workflows/draft-run.workflow.js";
-import { pullRequestEventSignal, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
+import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
+import type { DecisionEvent } from "~/domain/pull-requests/pr-follow-up.js";
+import { endedPullRequestMentionWorkflow } from "~/workflows/pr-ended-mention.workflow.js";
 import type { PullRequestSignal } from "~/domain/pull-requests/pull-request-router.js";
 import { setupAfterPushWorkflow, setupAfterPushWorkflowId, setupPushedSignal } from "~/workflows/setup-after-push.workflow.js";
 
@@ -188,4 +190,39 @@ export const createPullRequestEventSender =
       signal: pullRequestEventSignal,
       signalArgs: [input.event],
     });
+  };
+
+/**
+ * docs/specs/pr-comments.md, DI-21.460. Starts the short workflow that answers a mention on a merged or
+ * closed pull request. One workflow id per delivery: a redelivery while it runs joins it, and the
+ * reply marker keeps a later one from a second reply.
+ */
+export const createEndedMentionStarter =
+  (client: Client, taskQueue: string) =>
+  async (input: PullRequestSignal): Promise<void> => {
+    if (input.event.kind !== "comment" && input.event.kind !== "review_comment" && input.event.kind !== "review") return;
+    try {
+      await client.workflow.start(endedPullRequestMentionWorkflow, {
+        taskQueue,
+        workflowId: `pr-ended-mention:${input.tenantId}:${input.event.deliveryId}`,
+        args: [{ tenantId: input.tenantId, pullRequestId: input.pullRequestId, event: input.event }],
+      });
+    } catch (error) {
+      if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    }
+  };
+
+/**
+ * docs/specs/pr-comments.md, DI-21.463. The human decisions that the PR workflow of one pull request
+ * holds for its next plan, from its state query. A workflow that does not run holds none.
+ */
+export const createHeldDecisionsReader =
+  (client: Client) =>
+  async (workflowId: string): Promise<DecisionEvent[]> => {
+    try {
+      return (await client.workflow.getHandle(workflowId).query(pullRequestStateQuery)).decisions ?? [];
+    } catch (error) {
+      if (error instanceof WorkflowNotFoundError) return [];
+      throw error;
+    }
   };

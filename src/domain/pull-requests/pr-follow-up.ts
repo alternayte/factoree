@@ -6,6 +6,7 @@
  * The agent-run workflow imports this module, so it imports nothing at run time.
  */
 import type { PullRequestEvent } from "./pull-request-event.js";
+import type { DecisionCriterion } from "../refinement/refiner-proposal.js";
 import type {
   CheckAnnotation,
   CheckOnCommit,
@@ -139,6 +140,23 @@ export interface HumanDecision {
   namedFindings?: NamedFinding[];
   /** Issue #157, DI-21.313. The references in the body with a review app label prefix that name no finding. */
   unresolvedReferences?: string[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.457. The GitHub comment the decision is: its reaction target. Absent
+   * for a review body, a Linear reply and a decision from before the spec.
+   */
+  origin?: { kind: "comment" | "review_comment"; commentId: number };
+  /** DI-21.458. The earlier comments of the thread a line comment replies in, oldest first, at most 10. */
+  thread?: Array<{ author: string; body: string }>;
+  /** DI-21.458. An outdated line comment: the commit it was made against, and its diff hunk. */
+  outdated?: { madeAgainst: string; diffHunk: string };
+  /** DI-21.458. The replacement lines of each `suggestion` block of the comment. */
+  suggestions?: string[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.463. The pull request of a decision that another member of the
+   * change set holds, and its `owner/name#number`. Absent for a decision on the pull request of the run.
+   */
+  pullRequestId?: string;
+  pullRequestLabel?: string;
 }
 
 /** The pull request a PR follow-up run works on, and what started it. */
@@ -216,6 +234,8 @@ export type DecisionEvent = Extract<PullRequestEvent, { kind: "review" | "commen
  * workflow takes it.
  */
 export const isDecisionEvent = (event: PullRequestEvent): boolean => {
+  // docs/specs/pr-comments.md, DI-21.453. An edit that added the mention to a review body is a decision too.
+  if (event.kind === "review" && event.action === "edited" && event.mentionAdded === true) return true;
   if (event.kind === "review") return event.action === "submitted" && (event.state === "changes_requested" || event.mentions === true);
   if (event.kind === "comment" || event.kind === "review_comment") return event.mentions;
   return event.kind === "linear_reply";
@@ -235,7 +255,7 @@ export const needsAttention = (event: PullRequestEvent): boolean => {
   return false;
 };
 
-const oneLine = (text: string, limit: number): string => {
+export const oneLine = (text: string, limit: number): string => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= limit ? flat : `${flat.slice(0, limit)}…`;
 };
@@ -289,13 +309,13 @@ export const isAutomaticTrigger = (trigger: PrFollowUpTrigger): boolean => trigg
 
 /** Where a human decision sits: a file and line, the conversation, or the Linear agent session. */
 export const decisionPlace = (decision: HumanDecision): string =>
-  decision.source === "linear"
+  (decision.source === "linear"
     ? "the Linear agent session"
     : decision.path === null
       ? "the pull request conversation"
       : decision.line === null
         ? decision.path
-        : `${decision.path}:${String(decision.line)}`;
+        : `${decision.path}:${String(decision.line)}`) + (decision.pullRequestLabel === undefined ? "" : ` of ${decision.pullRequestLabel}`);
 
 /** Issue #157, DI-21.313. The sentence for a reference that names no finding on the pull request. */
 export const noFindingSentence = (reference: string): string => `Factoree found no finding ${reference} on this pull request.`;
@@ -322,6 +342,39 @@ export const namedFindingLines = (decision: HumanDecision, indent = "  ", verdic
   ...unresolvedSentences(decision).map((sentence) => `${indent}- ${sentence}`),
 ];
 
+/** DI-21.458. The most earlier comments of a thread that a decision carries. */
+export const MAX_THREAD_COMMENTS = 10;
+
+/**
+ * docs/specs/pr-comments.md, DI-21.458. The context lines under a human decision: the earlier comments
+ * of its thread, the diff hunk of an outdated line comment, and each suggestion block to apply. A
+ * hunk and a suggestion keep their line breaks as a JSON string, so no code line reads as a question
+ * of the issue (DI-21.215) and no flattening loses a line. A decision from before the spec has none.
+ */
+export const decisionContextLines = (decision: HumanDecision, indent = "  "): string[] => [
+  ...((decision.thread ?? []).length === 0
+    ? []
+    : [
+        `${indent}- The earlier comments of its thread, oldest first, as context:`,
+        ...(decision.thread ?? []).map((comment) => `${indent}  - ${comment.author}: ${quoted(oneLine(comment.body, 1_000))}`),
+      ]),
+  ...(decision.outdated === undefined
+    ? []
+    : [
+        `${indent}- This line comment was made against ${decision.outdated.madeAgainst.slice(0, 12)} and is now outdated. Locate the code by its diff hunk, ` +
+          `as a JSON string: ${JSON.stringify(decision.outdated.diffHunk.slice(0, MAX_FINDING_BODY_CHARACTERS))}`,
+      ]),
+  ...(decision.suggestions ?? []).map(
+    (suggestion) =>
+      `${indent}- The comment holds a suggestion block. Apply it as written to the lines the comment sits on. Its replacement lines, as a JSON string: ` +
+      JSON.stringify(suggestion.slice(0, MAX_FINDING_BODY_CHARACTERS)),
+  ),
+];
+
+/** DI-21.458. The suggestion blocks of a comment body: the replacement lines of each one. */
+export const suggestionsOf = (body: string): string[] =>
+  [...body.matchAll(/^[ \t]*```suggestion[^\n]*\n([\s\S]*?)^[ \t]*```/gm)].map((match) => (match[1] ?? "").replace(/\n$/, ""));
+
 /**
  * DI-21.370. The triage verdict on an open finding a decision references, as one sentence after the
  * finding. The decision stays the authority, so every verdict says to follow it.
@@ -341,7 +394,7 @@ const referencedVerdictSentence = (finding: NamedFinding, verdicts: ReadonlyMap<
  * each reference that names nothing. A decision with neither keeps its body unchanged.
  */
 export const decisionBodyWithFindings = (decision: HumanDecision): string => {
-  const lines = namedFindingLines(decision, "");
+  const lines = [...decisionContextLines(decision, ""), ...namedFindingLines(decision, "")];
   return lines.length === 0 ? decision.body : [decision.body, "", ...lines].join("\n");
 };
 
@@ -404,6 +457,7 @@ export const renderPrFollowUpDescription = (input: {
           "",
           ...parts.decisions.flatMap((decision) => [
             `- ${decision.author} (${decisionPlace(decision)}): ${quoted(oneLine(decision.body, MAX_FINDING_BODY_CHARACTERS))}`,
+            ...decisionContextLines(decision),
             ...namedFindingLines(decision, "  ", verdictOf),
           ]),
           ...(followUp.omittedFindings > 0 ? [`- ${String(followUp.omittedFindings)} more comments on the pull request.`] : []),
@@ -606,6 +660,122 @@ export const doneDecisionReply = (commitSha: string, unresolved: readonly string
 export const referencedFindingReply = (commitSha: string, decision: HumanDecision): string =>
   `Handled in ${commitSha.slice(0, 12)} as ${decision.author} decided in ${decisionPlace(decision)}.`;
 
+/**
+ * docs/specs/pr-comments.md, DI-21.455. Takes the `@` from each mention in a reply, so a reply that
+ * quotes a human pages nobody and never starts Factoree again. An `@` after a letter or a digit, as
+ * in an email address, is no mention and stays.
+ */
+export const neutralizeMentions = (text: string): string => text.replace(/(^|[^A-Za-z0-9_])@(?=[A-Za-z0-9])/g, "$1");
+
+/** DI-21.456. The hidden marker of the reply to one human decision. */
+export const decisionMarker = (key: string): string => `<!-- factoree:decision:${key} -->`;
+
+/** DI-21.456. The decision keys whose marker one of the bodies holds. */
+export const decisionMarkersIn = (bodies: readonly string[]): Set<string> => {
+  const keys = new Set<string>();
+  for (const body of bodies) for (const match of body.matchAll(/<!-- factoree:decision:(\S+?) -->/g)) if (match[1] !== undefined) keys.add(match[1]);
+  return keys;
+};
+
+/**
+ * DI-21.455, DI-21.456. A reply to human decisions as GitHub gets it: the redacted text with no
+ * mention, then the marker of each decision it answers.
+ */
+export const decisionReplyBody = (text: string, keys: readonly string[], redact: (text: string) => string = (value) => value): string =>
+  [neutralizeMentions(redact(text)), "", ...keys.map(decisionMarker)].join("\n");
+
+/**
+ * docs/specs/pr-comments.md, DI-21.454. What a run did with one human decision, from Factoree's own
+ * checks: a verified commit, an answer of the refiner, no change with the reason, or the failure.
+ */
+export type DecisionOutcome =
+  | { kind: "done"; commitSha: string }
+  | { kind: "answered" }
+  | { kind: "no_change"; reason: string }
+  | { kind: "failed"; diagnosis: string };
+
+/** DI-21.454. The run statuses that end a run as failed for a human decision. */
+const FAILED_FOR_DECISION = new Set(["FAILED", "FAILED_CONFIGURATION", "FAILED_REVIEW", "STALE_BASE", "DRAFT_PUBLISHED"]);
+
+/** DI-21.454. Why no frozen criterion proves a decision, from the fates of the criteria that cite it. */
+const uncitedReason = (citing: readonly DecisionCriterion[]): string => {
+  const dropped = citing[0];
+  if (dropped === undefined) return "no frozen criterion of the run cites this decision";
+  const text = quoted(oneLine(dropped.statement, 300));
+  switch (dropped.fate) {
+    case "not_built":
+      return `Factoree dropped the criterion as a new criterion: ${text}`;
+    case "unverifiable":
+      return `Factoree dropped the criterion ${text}, because no automated check can prove it`;
+    case "for_your_eye":
+      return `the criterion ${text} is for a human to judge by eye, so no check proves it`;
+    case "frozen":
+      return "no frozen criterion of the run cites this decision";
+  }
+};
+
+/**
+ * DI-21.454. The outcome of one human decision at the end of its run. `pushedSha` is the verified
+ * commit the run pushed to the pull request of the decision, or null. A verified commit means every
+ * frozen criterion passed. `criteria` are the criteria of the refiner that cite any decision: the
+ * decision is done only when at least one frozen criterion cites it. A decision whose criteria all
+ * dropped, or that no criterion cites, is no change with the reason. A history from before the
+ * patch `pr-decision-criteria` has no `criteria`, and a verified commit alone makes it done. A run
+ * that did not finish fails.
+ */
+export const decisionOutcomeOf = (input: {
+  key: string;
+  result: { status: string; answeredDecisions?: readonly string[] } | null;
+  pushedSha: string | null;
+  noChangeReason: string;
+  diagnosis: string | null;
+  criteria?: readonly DecisionCriterion[] | undefined;
+}): DecisionOutcome => {
+  const { result } = input;
+  if (result === null) return { kind: "failed", diagnosis: input.diagnosis ?? "the run did not start or did not finish" };
+  if (result.status === "ANSWERED" || (result.answeredDecisions ?? []).includes(input.key)) return { kind: "answered" };
+  const citing = (input.criteria ?? []).filter((criterion) => criterion.decisions.includes(input.key));
+  const frozen = input.criteria === undefined || citing.some((criterion) => criterion.fate === "frozen");
+  if (input.pushedSha !== null) return frozen ? { kind: "done", commitSha: input.pushedSha } : { kind: "no_change", reason: uncitedReason(citing) };
+  if (FAILED_FOR_DECISION.has(result.status)) return { kind: "failed", diagnosis: input.diagnosis ?? `the run ended ${result.status}` };
+  if (result.status === "CANCELLED") return { kind: "no_change", reason: "the run was stopped before it pushed a commit" };
+  if (!frozen && citing.length > 0) return { kind: "no_change", reason: uncitedReason(citing) };
+  return { kind: "no_change", reason: input.noChangeReason };
+};
+
+/** DI-21.457. The reaction that replaces 👀 on the comment of a decision with this outcome. */
+export const outcomeReaction = (outcome: DecisionOutcome): "rocket" | "confused" =>
+  outcome.kind === "done" || outcome.kind === "answered" ? "rocket" : "confused";
+
+/** DI-21.454. The reply to one human decision with this outcome. */
+export const decisionOutcomeReply = (outcome: DecisionOutcome, unresolved: readonly string[] = []): string => {
+  switch (outcome.kind) {
+    case "done":
+      return doneDecisionReply(outcome.commitSha, unresolved);
+    case "answered":
+      return "Factoree answered this question in the agent session of the run, and changed nothing.";
+    case "no_change":
+      return `No change: ${oneLine(outcome.reason, 1_000)}`;
+    case "failed":
+      return `Run failed: ${oneLine(outcome.diagnosis, 1_000)}`;
+  }
+};
+
+/** DI-21.454. The one comment that answers the decisions with no thread of one run, each with its outcome. */
+export const decisionOutcomesComment = (items: ReadonlyArray<{ decision: HumanDecision; outcome: DecisionOutcome }>): string =>
+  [
+    `Factoree finished the run on ${items.length === 1 ? "this request" : `these ${String(items.length)} requests`}:`,
+    "",
+    ...items.map(
+      ({ decision, outcome }) =>
+        `- ${decision.author} in ${decisionPlace(decision)}: ${quoted(oneLine(decision.body, 200))}. ${decisionOutcomeReply(outcome, decision.unresolvedReferences)}`,
+    ),
+  ].join("\n");
+
+/** DI-21.460. The one-line reply to a mention on a pull request that merged or closed. */
+export const endedPullRequestReply = (merged: boolean): string =>
+  `This pull request is ${merged ? "merged" : "closed"}, so Factoree starts no run for this comment. Delegate a new issue to Factoree to ask for a change.`;
+
 /** DI-21.216. One item with no thread that a published commit handled: a kept finding or a human decision. */
 export interface HandledUnthreaded {
   kind: "fixed" | "done";
@@ -646,7 +816,42 @@ export const automaticLimitNotice = (url: string, limit: number, failing: readon
 export interface ReviewOfPullRequest {
   reviewerLogin: string;
   findings: PrReviewFinding[];
+  /** docs/specs/pr-comments.md, DI-21.459. GitHub's review state in upper case, such as PENDING or COMMENTED. Absent in a fake from before the spec. */
+  state?: string;
+  /** DI-21.459. The review body, or an empty text. */
+  body?: string;
+  /** DI-21.459. The line comments of the review, as GitHub answers them now. */
+  comments?: LineCommentOnGitHub[];
 }
+
+/** docs/specs/pr-comments.md, DI-21.459. A conversation comment as GitHub answers it now. */
+export interface ConversationCommentOnGitHub {
+  commentId: number;
+  authorLogin: string;
+  body: string;
+  url: string | null;
+}
+
+/** DI-21.459. A line comment as GitHub answers it now. */
+export interface LineCommentOnGitHub {
+  commentId: number;
+  reviewId: number | null;
+  /** The first comment of the thread this comment replies to, or null when it opens the thread. */
+  inReplyToId: number | null;
+  authorLogin: string;
+  body: string;
+  path: string;
+  /** The line on the current head, or null when the comment is outdated. */
+  line: number | null;
+  originalLine: number | null;
+  /** The commit the comment was made against. */
+  originalCommitSha: string | null;
+  diffHunk: string | null;
+  url: string | null;
+}
+
+/** DI-21.457. A reaction Factoree sets on the comment of a human decision. */
+export type DecisionReaction = "eyes" | "rocket" | "confused";
 
 /**
  * The GitHub calls of the PR follow-up runs. Every call mints its own installation token for the
@@ -671,6 +876,19 @@ export interface PullRequestReviewPort {
   reviewThreads(slug: string, number: number, installationId: string): Promise<ReviewThreadOnGitHub[]>;
   /** DI-21.208. The full log of one GitHub Actions job, or null when GitHub keeps none. It needs Actions read. */
   jobLog(slug: string, jobId: number, installationId: string): Promise<string | null>;
-  /** DI-21.211. Adds the 👀 reaction to a conversation comment or a review comment. */
-  react(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, installationId: string): Promise<void>;
+  /**
+   * DI-21.211. Adds a reaction to a conversation comment or a review comment: 👀 by default.
+   * docs/specs/pr-comments.md, DI-21.457: 🚀 or 😕 at the end of the run.
+   */
+  react(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, installationId: string, content?: DecisionReaction): Promise<void>;
+  /** DI-21.457. Removes Factoree's own reaction of this content from the comment, if it is there. */
+  unreact(slug: string, target: { kind: "comment" | "review_comment"; commentId: number }, content: DecisionReaction, installationId: string): Promise<void>;
+  /** DI-21.459. One conversation comment as GitHub answers it now, or null when it is gone. */
+  conversationComment(slug: string, commentId: number, installationId: string): Promise<ConversationCommentOnGitHub | null>;
+  /** DI-21.459. One line comment as GitHub answers it now, or null when it is gone. */
+  lineComment(slug: string, commentId: number, installationId: string): Promise<LineCommentOnGitHub | null>;
+  /** DI-21.458. Every line comment of the pull request, oldest first. */
+  lineComments(slug: string, number: number, installationId: string): Promise<LineCommentOnGitHub[]>;
+  /** DI-21.456. The author and body of every conversation comment and line comment of the pull request. */
+  commentBodies(slug: string, number: number, installationId: string): Promise<Array<{ authorLogin: string; body: string }>>;
 }

@@ -69,6 +69,12 @@ export const commitCausesOf = (pullRequest: ExistingPullRequest, mergesBase: boo
 export interface HandledThreads {
   kept: Array<{ finding: PrReviewFinding & { fingerprint?: string }; defect: string }>;
   decisions: HumanDecision[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. The keys of the GitHub decisions that a frozen criterion
+   * cites. Only these get "Done in" at publication; the PR workflow answers the others. Absent in a
+   * history from before the patch `pr-decision-criteria`.
+   */
+  cited?: string[];
 }
 
 export interface PublicationPlan {
@@ -451,7 +457,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
           pullRequestId: pullRequest.pullRequestId,
           commitSha: own.publication.commitSha,
           kept: handled.kept,
-          decisions: handled.decisions,
+          decisions: handled.cited === undefined ? handled.decisions : handled.decisions.filter((decision) => decision.source !== "github" || (handled.cited ?? []).includes(decision.key)),
         }),
       );
     }
