@@ -33,7 +33,7 @@ import { releaseMemo } from "./release.js";
 import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
 import {
   PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH, CHANGE_SET_STATUS_PATCH,
-  SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH,
+  SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH, SET_DECISIONS_PATCH,
 } from "./pr-workflow-patches.js";
 import { answerDecisionOutcomes, answerEndedMention, holdAgain, runChildWait } from "./pr-decisions.js";
 import { mentionsFactoree } from "../domain/pull-requests/pull-request-event.js";
@@ -60,6 +60,7 @@ export interface PullRequestWorkflowState {
    * run or the bring-current run that runs, or null.
    */
   followUp: string | null;
+  decisions?: DecisionEvent[]; // docs/specs/pr-comments.md, DI-21.463. The decisions held for the next plan.
 }
 
 export const pullRequestStateQuery = defineQuery<PullRequestWorkflowState>("pullRequestState");
@@ -168,6 +169,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   // DI-21.209. The settle of the current head, and the human decisions held until its plan.
   let attention: ReviewSettle | null = input.attention ?? null;
   const decisions: DecisionEvent[] = [...(input.decisions ?? [])];
+  view.decisions = decisions; // docs/specs/pr-comments.md, DI-21.463. A set plan of another member reads them.
 
   /**
    * docs/specs/change-sets.md, slice 9, DI-21.158. Waits while another PR workflow of the set runs a
@@ -334,9 +336,11 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
    * close in the queue stops the run, because its push would land on a pull request that ended. It
    * answers the result of the run, or null when the run did not start or failed.
    */
-  const runChild = async (plan: PullRequestFollowUpPlan): Promise<AgentRunWorkflowResult | null> => {
+  const runChild = async (plan: PullRequestFollowUpPlan, after?: (result: AgentRunWorkflowResult | null) => Promise<void>): Promise<AgentRunWorkflowResult | null> => {
     try {
-      return plan.kind === "none" ? null : await runChildHeld(plan);
+      const result = plan.kind === "none" ? null : await runChildHeld(plan);
+      if (after !== undefined) await after(result); // DI-21.463. The outcomes go before the set passes on.
+      return result;
     } finally {
       await releaseSet();
     }
@@ -556,8 +560,9 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
     attention = null;
     const held = decisions.splice(0, decisions.length);
+    const setDecisions = current.inSet && patched(SET_DECISIONS_PATCH); // DI-21.463. With the decisions of each member.
     const planOnce = () =>
-      followUpActivities.planSettledFollowUp({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, decisions: held, settleKey: current.key });
+      followUpActivities.planSettledFollowUp({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, decisions: held, settleKey: current.key, ...(setDecisions ? { setDecisions } : {}) });
     let plan: PullRequestFollowUpPlan;
     try {
       plan = await planInSet(current.inSet, planOnce);
@@ -571,16 +576,13 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     if (plan.kind === "none") await showState(plan.handover === undefined ? { kind: "waiting" } : { kind: "handover", reason: plan.handover });
     // docs/specs/pr-comments.md, DI-21.459. A line comment of a pending review waits for the submit of the review.
     if ((plan.waiting ?? []).length > 0 && patched(PENDING_REVIEW_PATCH)) holdAgain(decisions, plan.waiting ?? []);
-    const result = await runChild(plan);
-    if (plan.kind !== "start") return;
-    // DI-21.462. The decisions of a run the moved branch stopped are open again, and the new head settles them.
-    if (branchMoved) {
+    await runChild(plan, async (result) => {
+      if (plan.kind !== "start") return;
+      // DI-21.462. The decisions of a run the moved branch stopped are open again, and the new head settles them.
+      if (!branchMoved) return await answerDecisionOutcomes(input.tenantId, input.pullRequestId, plan, result);
       holdAgain(decisions, held);
       attention = { ...current, since: Date.now(), lastAt: Date.now() };
-      return;
-    }
-    // DI-21.454. Each human decision of the run gets its outcome on GitHub.
-    await answerDecisionOutcomes(input.tenantId, input.pullRequestId, plan, result);
+    });
   };
 
   /**

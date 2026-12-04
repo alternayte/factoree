@@ -73,5 +73,11 @@ export const DECISION_OUTCOMES_PATCH = "pr-decision-outcomes";
 /** DI-21.459. A history from before it drops the line comments of a pending review that the plan hands back. */
 export const PENDING_REVIEW_PATCH = "pr-pending-review";
 
+/**
+ * DI-21.463. A history from before it plans a set run with the decisions of its own pull request only.
+ * After it, the plan takes the decisions every other open member of the change set holds.
+ */
+export const SET_DECISIONS_PATCH = "pr-set-decisions";
+
 /** DI-21.460. A history from before it answers no mention that waits in the queue of a merged or closed pull request. */
 export const ENDED_MENTION_PATCH = "pr-ended-mention";

@@ -1,6 +1,7 @@
 import type { RunStatus } from "~/domain/runs/run-status.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
+import type { DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
 import type { BringCurrentInput, BringCurrentOutcome } from "~/domain/pull-requests/bring-current.js";
 // The workflow bundler resolves a relative path only, so this type import does not use the
 // `~/` alias either. F8. The type lives in the domain layer; the workflow re-exports it, so the
@@ -111,6 +112,13 @@ export interface AgentRunWorkflowResult {
    * `answered`. Absent when the run answered none.
    */
   answeredDecisions?: string[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. Each criterion of the refiner that cites a human decision,
+   * with its fate at the gate. The PR workflow gives a decision `done` only when a frozen criterion
+   * cites it. Absent in a history from before the patch `decision-criteria`, which keeps the mapping
+   * by the verified commit alone.
+   */
+  decisionCriteria?: DecisionCriterion[];
 }
 
 export interface RunSnapshot {

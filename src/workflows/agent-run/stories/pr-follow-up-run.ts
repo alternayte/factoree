@@ -1,7 +1,7 @@
 import { patched } from "@temporalio/workflow";
 import type { HumanDecision, PrFollowUpInput, PrReviewFinding, ReviewAppFinding, TriagedFinding } from "~/domain/pull-requests/pr-follow-up.js";
 import type { NamedFinding } from "~/domain/pull-requests/review-apps.js";
-import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
+import type { DecisionAnswer, DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import {
   answeredResponse,
@@ -279,12 +279,19 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
   };
   /** docs/specs/pr-comments.md, DI-21.454. The decisions the refiner read as questions, for the result of the run. */
   let answeredKeys: string[] = [];
+  /** DI-21.454. The criteria that cite the decisions, or null before the refiner, or in an older history. */
+  let decisionCriteria: DecisionCriterion[] | null = null;
   const answering = decisions.length > 0 && patched(PATCH.decisionAnswers);
   const decisionPlan: ChangePlan["decisions"] = !answering
     ? undefined
     : {
         lines: decisions.map((decision) => ({ key: decision.key, author: decision.author, place: decisionPlace(decision), body: decisionBodyWithFindings(decision) })),
-        afterRefiner: async (answers) => {
+        afterRefiner: async (answers, criteria) => {
+          if (criteria !== undefined && patched(PATCH.decisionCriteria)) {
+            decisionCriteria = criteria;
+            // DI-21.454. Only a decision that a frozen criterion cites gets "Done in" at publication.
+            handled.cited = [...new Set(criteria.filter((criterion) => criterion.fate === "frozen").flatMap((criterion) => criterion.decisions))];
+          }
           const questions = questionsOf(decisions, answers);
           const asked = new Set(questions.map(({ decision }) => decision.key));
           answeredKeys = [...asked];
@@ -367,7 +374,11 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
   });
   } catch (error) {
     // docs/specs/pr-comments.md, DI-21.454. The result names the decisions the refiner answered.
-    if (error instanceof RunEnded && answeredKeys.length > 0) error.result = { ...error.result, answeredDecisions: answeredKeys };
+    if (error instanceof RunEnded) {
+      if (answeredKeys.length > 0) error.result = { ...error.result, answeredDecisions: answeredKeys };
+      // DI-21.454. The criteria that cite each decision, so the PR workflow gives `done` only to a cited one.
+      if (decisionCriteria !== null) error.result = { ...error.result, decisionCriteria };
+    }
     throw error;
   }
 };

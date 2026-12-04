@@ -113,4 +113,10 @@ export const PATCH = {
    * whose verified patch changes a protected path ends PUBLICATION_FAILED before it publishes.
    */
   protectedCore: "self-retro-protected-core",
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. A `patched` gate: the result of a PR follow-up run names the
+   * criteria that cite each human decision. A history from before it names none, and the PR workflow
+   * maps a decision by the verified commit alone.
+   */
+  decisionCriteria: "pr-decision-criteria",
 } as const;

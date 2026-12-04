@@ -4,7 +4,7 @@ import { pinTargetBases, resolveFirstContext } from "../stages/context.js";
 import { prepareWorkspace, type StartPoint } from "../stages/preparation.js";
 import { publish, type ExistingPullRequest } from "../stages/publication.js";
 import { runRefiner } from "../stages/refiner.js";
-import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
+import type { DecisionAnswer, DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
 import type { MergeConflictFacts } from "~/domain/pull-requests/pr-follow-up.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 import { refine } from "../stages/refinement.js";
@@ -40,7 +40,7 @@ export interface ChangePlan {
    */
   decisions?: {
     lines: RefinerDecisionLine[];
-    afterRefiner: (answers: DecisionAnswer[]) => Promise<void>;
+    afterRefiner: (answers: DecisionAnswer[], criteria: DecisionCriterion[] | undefined) => Promise<void>;
   };
   /**
    * Issue #157, DI-21.370. A step after the L0 report and before the work sprite, which gives the
@@ -83,7 +83,8 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
     firstContext,
     workspace,
   );
-  if (plan.decisions !== undefined) await plan.decisions.afterRefiner(refiner.decisionAnswers);
+  // docs/specs/pr-comments.md, DI-21.454. The criteria that cite each decision, absent in an older history.
+  if (plan.decisions !== undefined) await plan.decisions.afterRefiner(refiner.decisionAnswers, refiner.proposal.decisionCriteria);
   const validation = await freezeValidationContract(run, refined, refiner.contractCriteria);
   const edges = refiner.edges ?? plan.edges;
   const verified = await runAttempts(run, {

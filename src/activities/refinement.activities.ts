@@ -45,6 +45,7 @@ import {
   type GatedTargets,
   gateDecisionAnswers,
   type DecisionAnswer,
+  type DecisionCriterion,
 } from "~/domain/refinement/refiner-proposal.js";
 import {
   REFINER_LIMIT_CORRECTION_VERSION,
@@ -258,6 +259,11 @@ export interface ProposeRefinementActivityOutput {
    * carried none.
    */
   decisionAnswers?: DecisionAnswer[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. Each criterion that names a human decision of the input,
+   * with what the gate did with it. Absent when the input carried no decision.
+   */
+  decisionCriteria?: DecisionCriterion[];
 }
 
 /**
@@ -758,6 +764,12 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
               parsed.decisionAnswers.map((answer) => ({ ...answer, answer: agent.redactor.redactText(answer.answer) })),
               (input.humanDecisions ?? []).map((decision) => decision.key),
             ),
+            // DI-21.454. Only the keys of the input count: a criterion that names another key names none.
+            decisionCriteria: gated.decisionCriteria.flatMap((criterion) => {
+              const known = new Set((input.humanDecisions ?? []).map((decision) => decision.key));
+              const decisions = criterion.decisions.filter((key) => known.has(key));
+              return decisions.length === 0 ? [] : [{ ...criterion, statement: agent.redactor.redactText(criterion.statement), decisions }];
+            }),
           }),
     };
   };

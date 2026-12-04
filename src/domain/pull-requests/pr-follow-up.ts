@@ -6,6 +6,7 @@
  * The agent-run workflow imports this module, so it imports nothing at run time.
  */
 import type { PullRequestEvent } from "./pull-request-event.js";
+import type { DecisionCriterion } from "../refinement/refiner-proposal.js";
 import type {
   CheckAnnotation,
   CheckOnCommit,
@@ -150,6 +151,12 @@ export interface HumanDecision {
   outdated?: { madeAgainst: string; diffHunk: string };
   /** DI-21.458. The replacement lines of each `suggestion` block of the comment. */
   suggestions?: string[];
+  /**
+   * docs/specs/pr-comments.md, DI-21.463. The pull request of a decision that another member of the
+   * change set holds, and its `owner/name#number`. Absent for a decision on the pull request of the run.
+   */
+  pullRequestId?: string;
+  pullRequestLabel?: string;
 }
 
 /** The pull request a PR follow-up run works on, and what started it. */
@@ -302,13 +309,13 @@ export const isAutomaticTrigger = (trigger: PrFollowUpTrigger): boolean => trigg
 
 /** Where a human decision sits: a file and line, the conversation, or the Linear agent session. */
 export const decisionPlace = (decision: HumanDecision): string =>
-  decision.source === "linear"
+  (decision.source === "linear"
     ? "the Linear agent session"
     : decision.path === null
       ? "the pull request conversation"
       : decision.line === null
         ? decision.path
-        : `${decision.path}:${String(decision.line)}`;
+        : `${decision.path}:${String(decision.line)}`) + (decision.pullRequestLabel === undefined ? "" : ` of ${decision.pullRequestLabel}`);
 
 /** Issue #157, DI-21.313. The sentence for a reference that names no finding on the pull request. */
 export const noFindingSentence = (reference: string): string => `Factoree found no finding ${reference} on this pull request.`;
@@ -690,10 +697,31 @@ export type DecisionOutcome =
 /** DI-21.454. The run statuses that end a run as failed for a human decision. */
 const FAILED_FOR_DECISION = new Set(["FAILED", "FAILED_CONFIGURATION", "FAILED_REVIEW", "STALE_BASE", "DRAFT_PUBLISHED"]);
 
+/** DI-21.454. Why no frozen criterion proves a decision, from the fates of the criteria that cite it. */
+const uncitedReason = (citing: readonly DecisionCriterion[]): string => {
+  const dropped = citing[0];
+  if (dropped === undefined) return "no frozen criterion of the run cites this decision";
+  const text = quoted(oneLine(dropped.statement, 300));
+  switch (dropped.fate) {
+    case "not_built":
+      return `Factoree dropped the criterion as a new criterion: ${text}`;
+    case "unverifiable":
+      return `Factoree dropped the criterion ${text}, because no automated check can prove it`;
+    case "for_your_eye":
+      return `the criterion ${text} is for a human to judge by eye, so no check proves it`;
+    case "frozen":
+      return "no frozen criterion of the run cites this decision";
+  }
+};
+
 /**
  * DI-21.454. The outcome of one human decision at the end of its run. `pushedSha` is the verified
- * commit the run pushed to the pull request, or null. A verified commit means every frozen criterion
- * passed, so a decision the refiner read as a change request is done. A run that did not finish fails.
+ * commit the run pushed to the pull request of the decision, or null. A verified commit means every
+ * frozen criterion passed. `criteria` are the criteria of the refiner that cite any decision: the
+ * decision is done only when at least one frozen criterion cites it. A decision whose criteria all
+ * dropped, or that no criterion cites, is no change with the reason. A history from before the
+ * patch `pr-decision-criteria` has no `criteria`, and a verified commit alone makes it done. A run
+ * that did not finish fails.
  */
 export const decisionOutcomeOf = (input: {
   key: string;
@@ -701,13 +729,17 @@ export const decisionOutcomeOf = (input: {
   pushedSha: string | null;
   noChangeReason: string;
   diagnosis: string | null;
+  criteria?: readonly DecisionCriterion[] | undefined;
 }): DecisionOutcome => {
   const { result } = input;
   if (result === null) return { kind: "failed", diagnosis: input.diagnosis ?? "the run did not start or did not finish" };
   if (result.status === "ANSWERED" || (result.answeredDecisions ?? []).includes(input.key)) return { kind: "answered" };
-  if (input.pushedSha !== null) return { kind: "done", commitSha: input.pushedSha };
+  const citing = (input.criteria ?? []).filter((criterion) => criterion.decisions.includes(input.key));
+  const frozen = input.criteria === undefined || citing.some((criterion) => criterion.fate === "frozen");
+  if (input.pushedSha !== null) return frozen ? { kind: "done", commitSha: input.pushedSha } : { kind: "no_change", reason: uncitedReason(citing) };
   if (FAILED_FOR_DECISION.has(result.status)) return { kind: "failed", diagnosis: input.diagnosis ?? `the run ended ${result.status}` };
   if (result.status === "CANCELLED") return { kind: "no_change", reason: "the run was stopped before it pushed a commit" };
+  if (!frozen && citing.length > 0) return { kind: "no_change", reason: uncitedReason(citing) };
   return { kind: "no_change", reason: input.noChangeReason };
 };
 

@@ -105,7 +105,9 @@ export const answerDecisionOutcomes = async (
   if (followUp === undefined || !(followUp.decisions ?? []).some((decision) => decision.source === "github")) return;
   if (!patched(DECISION_OUTCOMES_PATCH)) return;
   try {
-    await activities.answerDecisionOutcomes({ tenantId, pullRequestId, workflowId: plan.workflowId, headSha: followUp.headSha, decisions: followUp.decisions ?? [], result });
+    // docs/specs/pr-comments.md, DI-21.463. Each member of a change set answers from the head it started at.
+    const memberHeads = Object.fromEntries((followUp.changeSet?.members ?? []).map((member) => [member.pullRequestId, member.headSha]));
+    await activities.answerDecisionOutcomes({ tenantId, pullRequestId, workflowId: plan.workflowId, headSha: followUp.headSha, memberHeads, decisions: followUp.decisions ?? [], result });
   } catch (error) {
     if (isCancellation(error)) throw error;
     log.warn("the outcomes of the human decisions did not reach GitHub", { workflow_id: plan.workflowId, error: String(error) });

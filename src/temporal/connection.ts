@@ -14,7 +14,8 @@ import { buildAheadSignal, buildAheadWorkflow } from "~/workflows/build-ahead.wo
 import { releaseMemo } from "~/workflows/release.js";
 import { repositorySetupWorkflow } from "~/workflows/repository-setup.workflow.js";
 import { draftRunWorkflow } from "~/workflows/draft-run.workflow.js";
-import { pullRequestEventSignal, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
+import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
+import type { DecisionEvent } from "~/domain/pull-requests/pr-follow-up.js";
 import { endedPullRequestMentionWorkflow } from "~/workflows/pr-ended-mention.workflow.js";
 import type { PullRequestSignal } from "~/domain/pull-requests/pull-request-router.js";
 import { setupAfterPushWorkflow, setupAfterPushWorkflowId, setupPushedSignal } from "~/workflows/setup-after-push.workflow.js";
@@ -208,5 +209,20 @@ export const createEndedMentionStarter =
       });
     } catch (error) {
       if (!(error instanceof WorkflowExecutionAlreadyStartedError)) throw error;
+    }
+  };
+
+/**
+ * docs/specs/pr-comments.md, DI-21.463. The human decisions that the PR workflow of one pull request
+ * holds for its next plan, from its state query. A workflow that does not run holds none.
+ */
+export const createHeldDecisionsReader =
+  (client: Client) =>
+  async (workflowId: string): Promise<DecisionEvent[]> => {
+    try {
+      return (await client.workflow.getHandle(workflowId).query(pullRequestStateQuery)).decisions ?? [];
+    } catch (error) {
+      if (error instanceof WorkflowNotFoundError) return [];
+      throw error;
     }
   };

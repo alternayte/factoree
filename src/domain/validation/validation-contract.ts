@@ -58,6 +58,11 @@ export interface ValidationAssertion {
    * sprite takes the patch's version of it. Absent for every other method and in an older contract.
    */
   testPath?: string;
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions of a PR follow-up run that
+   * the assertion proves, as data. Absent when it proves none, and in an older contract.
+   */
+  decisions?: string[];
 }
 
 /** docs/specs/proof-without-a-page.md. The predicted result of a check at the base SHA. */

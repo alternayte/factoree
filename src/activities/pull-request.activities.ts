@@ -159,6 +159,11 @@ export interface PullRequestActivityDependencies {
    * failed run, or null before the workflow created it.
    */
   runOfWorkflow?: ((tenantId: string, workflowId: string) => Promise<{ id: string; status: string; failureReason: string | null; failureMessage: string | null } | null>) | undefined;
+  /**
+   * docs/specs/pr-comments.md, DI-21.463. The human decisions that the PR workflow of another member of
+   * a change set holds, from its state query. Absent takes none.
+   */
+  heldDecisionsOf?: ((workflowId: string) => Promise<DecisionEvent[]>) | undefined;
 }
 
 /**
@@ -1465,28 +1470,10 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     pullRequestId: string;
     answers: Array<{ decision: HumanDecision; answer: string }>;
   }): Promise<{ answered: number }> {
-    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
-    if (record === null) return { answered: 0 };
-    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    const label = `${record.repositoryFullName}#${String(record.number)}`;
-    // docs/specs/pr-comments.md, DI-21.455, DI-21.456. No mention, and a marker that a retry finds.
-    const done = input.answers.some(({ decision }) => decision.source === "github")
-      ? await answeredDecisionKeys(dependencies, record, origin.githubInstallationId, { pull_request: label, step: "answer" })
-      : new Set<string>();
     let answered = 0;
-    for (const { decision, answer } of input.answers) {
-      if (decision.source !== "github" || done.has(decision.key)) continue;
-      const body = decisionReplyBody(decisionAnswerReply(decision, answer), [decision.key], dependencies.redactText);
-      try {
-        if (decision.commentId === null) {
-          await dependencies.reviews.comment(record.repositoryFullName, record.number, body, origin.githubInstallationId);
-        } else {
-          await dependencies.reviews.reply(record.repositoryFullName, record.number, threadOfDecision(decision), body, origin.githubInstallationId);
-        }
-        answered += 1;
-      } catch (error) {
-        dependencies.logger.warn("the answer to a human decision did not reach the pull request", { pull_request: label, decision: decision.key, error: String(error), step: "answer" });
-      }
+    // docs/specs/pr-comments.md, DI-21.463. A decision of another member of the change set gets its answer on its own pull request.
+    for (const [pullRequestId, answers] of byPullRequest(input.answers, (entry) => entry.decision, input.pullRequestId)) {
+      answered += await answerQuestionsOn(dependencies, { tenantId: input.tenantId, pullRequestId, answers });
     }
     return { answered };
   },
@@ -1496,7 +1483,8 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
    * reply in each thread it handled ("Fixed in" for a kept review app finding, "Done in" for a human
    * decision), and one comment for the handled items with no thread, whose fingerprints the record
    * keeps so no later plan triages them again. Factoree never resolves a thread. A failed reply
-   * costs only that reply.
+   * costs only that reply. docs/specs/pr-comments.md, DI-21.463: a decision of another member of the
+   * change set gets its outcome at the end of the run, with the commit of its own pull request.
    */
   async answerHandledThreads(input: {
     tenantId: string;
@@ -1505,93 +1493,20 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     kept: Array<{ finding: PrReviewFinding & { fingerprint?: string }; defect: string }>;
     decisions: HumanDecision[];
   }): Promise<{ answered: number }> {
-    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
-    if (record === null) return { answered: 0 };
-    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    const label = `${record.repositoryFullName}#${String(record.number)}`;
-    const installationId = origin.githubInstallationId;
-    let answered = 0;
-    const unthreaded: HandledUnthreaded[] = [];
-    const unthreadedKeys: string[] = [];
-    const fingerprints: string[] = [];
-    // docs/specs/pr-comments.md, DI-21.456. A decision that a reply answers already gets no second one.
-    const done = input.decisions.some((decision) => decision.source === "github")
-      ? await answeredDecisionKeys(dependencies, record, installationId, { pull_request: label, step: "handled_threads" })
-      : new Set<string>();
-    const reply = async (finding: PrReviewFinding, body: string, key: string): Promise<void> => {
-      try {
-        await dependencies.reviews.reply(record.repositoryFullName, record.number, finding, body, installationId);
-        answered += 1;
-      } catch (error) {
-        dependencies.logger.warn("the reply to a handled thread did not reach the pull request", { pull_request: label, item: key, error: String(error), step: "handled_threads" });
-      }
+    return {
+      answered: await answerHandledOn(dependencies, {
+        ...input,
+        decisions: input.decisions.filter((decision) => decision.pullRequestId === undefined || decision.pullRequestId === input.pullRequestId),
+      }),
     };
-    // Issue #157, DI-21.315, DI-21.318. A review app finding that a handled change-request decision
-    // references gets one neutral reply in its thread, from a Linear decision too. A thread that a kept
-    // finding or a GitHub decision written in it answers already gets no second reply.
-    const repliedThreads = new Set([
-      ...input.kept.flatMap(({ finding }) => (finding.commentId === null ? [] : [finding.commentId])),
-      ...input.decisions.flatMap((decision) => (decision.source === "github" && decision.commentId !== null ? [decision.commentId] : [])),
-    ]);
-    for (const decision of input.decisions) {
-      for (const named of decision.namedFindings ?? []) {
-        if (repliedThreads.has(named.commentId)) continue;
-        repliedThreads.add(named.commentId);
-        const thread: PrReviewFinding = { key: `comment-${String(named.commentId)}`, reviewId: 0, commentId: named.commentId, author: `${named.appSlug}[bot]`, path: named.path, line: named.line, body: named.body };
-        await reply(thread, referencedFindingReply(input.commitSha, decision), thread.key);
-      }
-    }
-    for (const { finding, defect } of input.kept) {
-      if (finding.commentId === null) {
-        unthreaded.push({ kind: "fixed", author: finding.author, place: `at ${findingPlace(finding)}`, text: defect });
-        if (finding.fingerprint !== undefined) fingerprints.push(finding.fingerprint);
-        continue;
-      }
-      await reply(finding, fixedFindingReply(input.commitSha, defect), finding.key);
-    }
-    for (const decision of input.decisions) {
-      // A Linear decision has its link on the pull request already, and its answer in the session.
-      if (decision.source !== "github" || done.has(decision.key)) continue;
-      if (decision.commentId === null) {
-        const note = unresolvedSentences(decision).join(" ");
-        unthreaded.push({ kind: "done", author: decision.author, place: `in ${decisionPlace(decision)}`, text: decision.body, ...(note === "" ? {} : { note }) });
-        unthreadedKeys.push(decision.key);
-        continue;
-      }
-      await reply(
-        threadOfDecision(decision),
-        decisionReplyBody(doneDecisionReply(input.commitSha, decision.unresolvedReferences), [decision.key], dependencies.redactText),
-        decision.key,
-      );
-    }
-    if (unthreaded.length > 0) {
-      try {
-        await dependencies.reviews.comment(
-          record.repositoryFullName,
-          record.number,
-          decisionReplyBody(handledUnthreadedComment(input.commitSha, unthreaded), unthreadedKeys, dependencies.redactText),
-          installationId,
-        );
-        answered += unthreaded.length;
-        if (fingerprints.length > 0) await dependencies.pullRequests.addAnsweredFingerprints(input.tenantId, record.id, fingerprints);
-      } catch (error) {
-        dependencies.logger.warn("the comment on the handled items with no thread did not reach the pull request", {
-          pull_request: label,
-          items: unthreaded.length,
-          error: String(error),
-          step: "handled_threads",
-        });
-      }
-    }
-    return { answered };
   },
 
   /**
-   * docs/specs/pr-comments.md, DI-21.454 to DI-21.457. At the end of a PR follow-up run, each human
-   * decision on GitHub gets one reply with its outcome: in its thread, or in one shared comment for the
-   * decisions with no thread. A reply that the run posted already, found by its marker, is not posted
-   * again. Each comment of a decision then loses Factoree's 👀 and gets 🚀 or 😕. A failed write costs
-   * only that write.
+   * docs/specs/pr-comments.md, DI-21.454 to DI-21.457, DI-21.463. At the end of a PR follow-up run, each
+   * human decision on GitHub gets one reply with its outcome on its own pull request: in its thread, or
+   * in one shared comment per pull request for the decisions with no thread. A reply that the run posted
+   * already, found by its marker, is not posted again. Each comment of a decision then loses Factoree's
+   * 👀 and gets 🚀 or 😕. A failed write costs only that write.
    */
   async answerDecisionOutcomes(input: {
     tenantId: string;
@@ -1600,20 +1515,13 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     workflowId: string;
     /** The head the run started from. */
     headSha: string;
+    /** DI-21.463. The head each other member of a change set started from, by pull request id. */
+    memberHeads?: Record<string, string>;
     decisions: HumanDecision[];
     result: AgentRunWorkflowResult | null;
   }): Promise<{ answered: number }> {
     const decisions = input.decisions.filter((decision) => decision.source === "github");
     if (decisions.length === 0) return { answered: 0 };
-    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
-    if (record === null) return { answered: 0 };
-    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    const slug = record.repositoryFullName;
-    const installationId = origin.githubInstallationId;
-    const log = { pull_request: `${slug}#${String(record.number)}`, step: "decision_outcomes", workflow_id: input.workflowId };
-    const result = input.result;
-    const pushedSha =
-      result !== null && record.verifiedRunId === result.runId && record.verifiedHeadSha !== null && record.verifiedHeadSha !== input.headSha ? record.verifiedHeadSha : null;
     // DI-21.454. The diagnosis of the run (docs/specs/run-diagnostics.md), and its message for any other end.
     let diagnosis: string | null = null;
     let runMessage: string | null = null;
@@ -1623,57 +1531,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       const found = dependencies.events === undefined ? null : await runDiagnosisOf(dependencies.events.store, input.tenantId, run);
       diagnosis = found?.message ?? run.failureMessage;
     }
-    const inSet = result?.status === "READY_FOR_HUMAN" && (await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id)) !== null;
-    const noChangeReason =
-      (result === null ? null : noCommitReason(result, record.baseBranch, inSet)) ?? runMessage ?? `the run ended ${result?.status ?? "with no result"} and pushed no commit`;
-    const outcomes = decisions.map((decision) => ({
-      decision,
-      outcome: decisionOutcomeOf({ key: decision.key, result, pushedSha, noChangeReason, diagnosis }),
-    }));
-    const done = await answeredDecisionKeys(dependencies, record, installationId, log);
     let answered = 0;
-    const unthreaded: Array<{ decision: HumanDecision; outcome: DecisionOutcome }> = [];
-    for (const item of outcomes) {
-      if (done.has(item.decision.key)) continue;
-      if (item.decision.commentId === null) {
-        unthreaded.push(item);
-        continue;
-      }
-      const body = decisionReplyBody(decisionOutcomeReply(item.outcome, item.decision.unresolvedReferences), [item.decision.key], dependencies.redactText);
-      try {
-        await dependencies.reviews.reply(slug, record.number, threadOfDecision(item.decision), body, installationId);
-        answered += 1;
-      } catch (error) {
-        dependencies.logger.warn("the outcome of a human decision did not reach its thread", { ...log, decision: item.decision.key, error: String(error) });
-      }
+    for (const [pullRequestId, group] of byPullRequest(decisions, (decision) => decision, input.pullRequestId)) {
+      const headSha = pullRequestId === input.pullRequestId ? input.headSha : (input.memberHeads?.[pullRequestId] ?? null);
+      answered += await answerOutcomesOn(dependencies, { tenantId: input.tenantId, pullRequestId, workflowId: input.workflowId, headSha, decisions: group, result: input.result, diagnosis, runMessage });
     }
-    if (unthreaded.length > 0) {
-      const body = decisionReplyBody(
-        decisionOutcomesComment(unthreaded),
-        unthreaded.map((item) => item.decision.key),
-        dependencies.redactText,
-      );
-      try {
-        await dependencies.reviews.comment(slug, record.number, body, installationId);
-        answered += unthreaded.length;
-      } catch (error) {
-        dependencies.logger.warn("the outcomes of the human decisions with no thread did not reach the pull request", { ...log, error: String(error) });
-      }
-    }
-    for (const { decision, outcome } of outcomes) {
-      const target = originOf(decision);
-      if (target === null) continue;
-      try {
-        await dependencies.reviews.unreact(slug, target, "eyes", installationId);
-        await dependencies.reviews.react(slug, target, installationId, outcomeReaction(outcome));
-      } catch (error) {
-        dependencies.logger.warn("the reaction of a human decision did not reach its comment", { ...log, decision: decision.key, error: String(error) });
-      }
-    }
-    dependencies.logger.info("the human decisions of the run got their outcomes", {
-      ...log,
-      outcomes: outcomes.map(({ decision, outcome }) => `${decision.key}=${outcome.kind}`).join(","),
-    });
     return { answered };
   },
 
@@ -2057,6 +1919,11 @@ export interface SettledPlanInput {
   decisions: DecisionEvent[];
   /** The delivery of the last event of the settle. It keys the run, so a retry names the same run. */
   settleKey: string;
+  /**
+   * docs/specs/pr-comments.md, DI-21.463. True when the plan of a set run takes the decisions that the
+   * PR workflow of each other open member holds. Absent in a history from before the patch.
+   */
+  setDecisions?: boolean;
 }
 
 /**
@@ -2102,134 +1969,22 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       }
     };
 
-    // The human decisions, each once, oldest first. docs/specs/pr-comments.md, DI-21.456: a decision
-    // that a reply of Factoree answers already, such as a redelivered comment, is taken no more.
-    const answeredKeys = input.decisions.some((event) => event.kind !== "linear_reply")
-      ? await answeredDecisionKeys(dependencies, record, installationId, log)
-      : new Set<string>();
-    const decisions: HumanDecision[] = [];
-    const add = (decision: HumanDecision) => {
-      if (answeredKeys.has(decision.key)) {
-        dependencies.logger.info("Factoree answered this decision already, so it takes it no more", { ...log, decision: decision.key });
-        return;
-      }
-      if (!decisions.some((known) => known.key === decision.key)) decisions.push(decision);
-    };
-    // DI-21.459. A line comment of a review that is still pending waits for the submit of the review.
-    // DI-21.458. The line comments of the pull request, read once, for the threads of the replies.
-    let allLineComments: LineCommentOnGitHub[] | null = null;
-    const earlierInThread = async (comment: LineCommentOnGitHub): Promise<LineCommentOnGitHub[]> => {
-      const root = comment.inReplyToId;
-      if (root === null) return [];
-      allLineComments ??= await dependencies.reviews.lineComments(slug, record.number, installationId);
-      return allLineComments.filter((entry) => (entry.commentId === root || entry.inReplyToId === root) && entry.commentId < comment.commentId);
-    };
-    const lineDecision = async (comment: LineCommentOnGitHub): Promise<HumanDecision> => lineDecisionOf(comment, await earlierInThread(comment));
-    /** DI-21.459. The mention is gone after an edit: the comment starts nothing, and its 👀 goes. */
-    const unmentioned = async (kind: "comment" | "review_comment", commentId: number) => {
-      dependencies.logger.info("the comment mentions Factoree no more, so it starts nothing", { ...log, comment_id: String(commentId) });
-      try {
-        await dependencies.reviews.unreact(slug, { kind, commentId }, "eyes", installationId);
-      } catch (error) {
-        dependencies.logger.warn("the 👀 reaction was not removed", { ...log, error: String(error) });
-      }
-    };
-    /**
-     * DI-21.452, DI-21.459. A submitted review is one unit: a "request changes" review, or one whose body
-     * or any line comment mentions Factoree, takes its body and every line comment as GitHub holds them now.
-     */
-    const takeReview = async (review: ReviewOfPullRequest, reviewId: number): Promise<void> => {
-      if (review.comments === undefined) {
-        // A port from before the spec answers the findings only.
-        for (const finding of review.findings) {
-          add({ key: finding.key, source: "github", author: review.reviewerLogin, body: finding.body, path: finding.path, line: finding.line, commentId: finding.commentId, url: null });
+    const decisions = await takeDecisions(dependencies, { record, installationId, own: true }, input.decisions, { self, say, log, waiting });
+    // docs/specs/pr-comments.md, DI-21.463. In a change set, the decisions that each other open member
+    // holds join the plan, so one set run takes the open decisions of every member.
+    const changeSet = await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id);
+    if (changeSet !== null && input.setDecisions === true && dependencies.heldDecisionsOf !== undefined) {
+      for (const member of changeSet.members) {
+        if (member.record === null || member.record.id === record.id || member.record.state !== "open") continue;
+        let held: DecisionEvent[] = [];
+        try {
+          held = await dependencies.heldDecisionsOf(member.workflowId);
+        } catch (error) {
+          dependencies.logger.warn("the decisions of a member of the change set were not read", { ...log, member: member.workflowId, error: String(error) });
         }
-        if (review.findings.length === 0) {
-          await say(`${review.reviewerLogin} requested changes on ${record.url} without a comment, so Factoree has nothing to act on from that review.`);
-        }
-        return;
-      }
-      const body = (review.body ?? "").trim();
-      const takes = review.state === "CHANGES_REQUESTED" || mentionsApp(body, self) || review.comments.some((comment) => mentionsApp(comment.body, self));
-      if (!takes) {
-        dependencies.logger.info("the review mentions Factoree no more and requests no change, so it starts nothing", { ...log, review_id: String(reviewId) });
-        return;
-      }
-      const comments = review.comments.filter((comment) => comment.body.trim() !== "");
-      if (body === "" && comments.length === 0) {
-        await say(`${review.reviewerLogin} requested changes on ${record.url} without a comment, so Factoree has nothing to act on from that review.`);
-        return;
-      }
-      if (body !== "") {
-        add({ key: `review-${String(reviewId)}`, source: "github", author: review.reviewerLogin, body, path: null, line: null, commentId: null, url: null, ...suggestionsField(body) });
-      }
-      for (const comment of comments) add(await lineDecision(comment));
-    };
-    /** DI-21.459. Reads a review again. A deleted review starts nothing. */
-    const reviewNow = async (reviewId: number): Promise<ReviewOfPullRequest | null> => {
-      try {
-        return await dependencies.reviews.review(slug, record.number, reviewId, installationId);
-      } catch (error) {
-        if (isGone(error)) return null;
-        throw error;
-      }
-    };
-    for (const event of input.decisions) {
-      if (event.kind === "linear_reply") {
-        add({ key: `linear-${event.replyId}`, source: "linear", author: event.authorName ?? "A human", body: event.body, path: null, line: null, commentId: null, url: event.url });
-      } else if (event.kind === "comment") {
-        // DI-21.459. The comment as GitHub holds it now: a deleted one starts nothing, an edited one counts with its new text.
-        const live = await dependencies.reviews.conversationComment(slug, event.commentId, installationId);
-        if (live === null) {
-          dependencies.logger.info("the comment is gone, so it starts nothing", { ...log, comment_id: String(event.commentId) });
-          continue;
-        }
-        if (!mentionsApp(live.body, self)) {
-          await unmentioned("comment", event.commentId);
-          continue;
-        }
-        add({
-          key: `issue-comment-${String(event.commentId)}`,
-          source: "github",
-          author: event.authorLogin,
-          body: live.body,
-          path: null,
-          line: null,
-          commentId: null,
-          url: live.url ?? event.url,
-          origin: { kind: "comment", commentId: event.commentId },
-          ...suggestionsField(live.body),
-        });
-      } else if (event.kind === "review_comment") {
-        const live = await dependencies.reviews.lineComment(slug, event.commentId, installationId);
-        if (live === null) {
-          dependencies.logger.info("the line comment is gone, so it starts nothing", { ...log, comment_id: String(event.commentId) });
-          continue;
-        }
-        if (live.reviewId === null) {
-          if (mentionsApp(live.body, self)) add(await lineDecision(live));
-          else await unmentioned("review_comment", event.commentId);
-          continue;
-        }
-        const review = await reviewNow(live.reviewId);
-        if (review === null) continue;
-        if (review.state === "PENDING") {
-          dependencies.logger.info("the review of the line comment is pending, so the comment waits for its submit", { ...log, comment_id: String(event.commentId) });
-          waiting.push(event);
-          continue;
-        }
-        if (review.comments === undefined) {
-          add(await lineDecision(live));
-          continue;
-        }
-        await takeReview(review, live.reviewId);
-      } else {
-        const review = await reviewNow(event.reviewId);
-        if (review === null) {
-          dependencies.logger.info("the review is gone, so it starts nothing", { ...log, review_id: String(event.reviewId) });
-          continue;
-        }
-        await takeReview(review, event.reviewId);
+        if (held.length === 0) continue;
+        const taken = await takeDecisions(dependencies, { record: member.record, installationId: member.githubInstallationId, own: false }, held, { self, say, log, waiting });
+        for (const decision of taken) if (!decisions.some((known) => known.key === decision.key)) decisions.push(decision);
       }
     }
 
@@ -2297,6 +2052,8 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
     const carriedDecisions = decisions.slice(0, MAX_FINDINGS);
     const namedKeys = new Set<string>();
     for (const decision of carriedDecisions) {
+      // DI-21.463. A decision of another member names the findings of that pull request, which this plan does not read.
+      if (decision.pullRequestId !== undefined) continue;
       const resolved = resolveFindingReferences({ body: decision.body, threads, apps, factoreeSlug: self });
       const named = resolved.named.map((finding) => ({ ...finding, body: finding.body.slice(0, MAX_FINDING_BODY_CHARACTERS) }));
       const unresolved = resolved.unresolved;
@@ -2317,7 +2074,6 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
     }
 
     const automatic = reviewAppFindings.length + ciFindings.length;
-    const changeSet = await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id);
     if (decisions.length === 0) {
       if (automatic === 0) {
         await holdNotice(apps, checks, threads);
@@ -2391,4 +2147,376 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       decisions: decisions.length,
     });
     return { kind: "start", ...start, ...(changeSet === null ? {} : { changeSet: true }) };
+};
+
+/**
+ * docs/specs/pr-comments.md, DI-21.459, DI-21.463. The human decisions of the held events of one pull
+ * request, read again from GitHub: each once, oldest first. `own` is false for another open member of
+ * the change set, whose decisions name their pull request; its Linear replies and pending comments
+ * stay with its own PR workflow.
+ */
+const takeDecisions = async (
+  dependencies: PullRequestActivityDependencies,
+  target: { record: PublishedPullRequest; installationId: string; own: boolean },
+  events: readonly DecisionEvent[],
+  context: { self: string | null; say: (body: string) => Promise<void>; log: Record<string, string>; waiting: DecisionEvent[] },
+): Promise<HumanDecision[]> => {
+  const { record, installationId } = target;
+  const { self, say, waiting } = context;
+  const slug = record.repositoryFullName;
+  const label = `${slug}#${String(record.number)}`;
+  const log = { ...context.log, pull_request: label };
+  // The human decisions, each once, oldest first. docs/specs/pr-comments.md, DI-21.456: a decision
+  // that a reply of Factoree answers already, such as a redelivered comment, is taken no more.
+  const answeredKeys = events.some((event) => event.kind !== "linear_reply")
+    ? await answeredDecisionKeys(dependencies, record, installationId, log)
+    : new Set<string>();
+  const decisions: HumanDecision[] = [];
+  const add = (decision: HumanDecision) => {
+    if (answeredKeys.has(decision.key)) {
+      dependencies.logger.info("Factoree answered this decision already, so it takes it no more", { ...log, decision: decision.key });
+      return;
+    }
+    // docs/specs/pr-comments.md, DI-21.463. A decision of another member of the change set names its pull request.
+    const member = target.own ? {} : { pullRequestId: record.id, pullRequestLabel: label };
+    if (!decisions.some((known) => known.key === decision.key)) decisions.push({ ...decision, ...member });
+  };
+  // DI-21.459. A line comment of a review that is still pending waits for the submit of the review.
+  // DI-21.458. The line comments of the pull request, read once, for the threads of the replies.
+  let allLineComments: LineCommentOnGitHub[] | null = null;
+  const earlierInThread = async (comment: LineCommentOnGitHub): Promise<LineCommentOnGitHub[]> => {
+    const root = comment.inReplyToId;
+    if (root === null) return [];
+    allLineComments ??= await dependencies.reviews.lineComments(slug, record.number, installationId);
+    return allLineComments.filter((entry) => (entry.commentId === root || entry.inReplyToId === root) && entry.commentId < comment.commentId);
+  };
+  const lineDecision = async (comment: LineCommentOnGitHub): Promise<HumanDecision> => lineDecisionOf(comment, await earlierInThread(comment));
+  /** DI-21.459. The mention is gone after an edit: the comment starts nothing, and its 👀 goes. */
+  const unmentioned = async (kind: "comment" | "review_comment", commentId: number) => {
+    dependencies.logger.info("the comment mentions Factoree no more, so it starts nothing", { ...log, comment_id: String(commentId) });
+    try {
+      await dependencies.reviews.unreact(slug, { kind, commentId }, "eyes", installationId);
+    } catch (error) {
+      dependencies.logger.warn("the 👀 reaction was not removed", { ...log, error: String(error) });
+    }
+  };
+  /**
+   * DI-21.452, DI-21.459. A submitted review is one unit: a "request changes" review, or one whose body
+   * or any line comment mentions Factoree, takes its body and every line comment as GitHub holds them now.
+   */
+  const takeReview = async (review: ReviewOfPullRequest, reviewId: number): Promise<void> => {
+    if (review.comments === undefined) {
+      // A port from before the spec answers the findings only.
+      for (const finding of review.findings) {
+        add({ key: finding.key, source: "github", author: review.reviewerLogin, body: finding.body, path: finding.path, line: finding.line, commentId: finding.commentId, url: null });
+      }
+      if (review.findings.length === 0) {
+        await say(`${review.reviewerLogin} requested changes on ${record.url} without a comment, so Factoree has nothing to act on from that review.`);
+      }
+      return;
+    }
+    const body = (review.body ?? "").trim();
+    const takes = review.state === "CHANGES_REQUESTED" || mentionsApp(body, self) || review.comments.some((comment) => mentionsApp(comment.body, self));
+    if (!takes) {
+      dependencies.logger.info("the review mentions Factoree no more and requests no change, so it starts nothing", { ...log, review_id: String(reviewId) });
+      return;
+    }
+    const comments = review.comments.filter((comment) => comment.body.trim() !== "");
+    if (body === "" && comments.length === 0) {
+      await say(`${review.reviewerLogin} requested changes on ${record.url} without a comment, so Factoree has nothing to act on from that review.`);
+      return;
+    }
+    if (body !== "") {
+      add({ key: `review-${String(reviewId)}`, source: "github", author: review.reviewerLogin, body, path: null, line: null, commentId: null, url: null, ...suggestionsField(body) });
+    }
+    for (const comment of comments) add(await lineDecision(comment));
+  };
+  /** DI-21.459. Reads a review again. A deleted review starts nothing. */
+  const reviewNow = async (reviewId: number): Promise<ReviewOfPullRequest | null> => {
+    try {
+      return await dependencies.reviews.review(slug, record.number, reviewId, installationId);
+    } catch (error) {
+      if (isGone(error)) return null;
+      throw error;
+    }
+  };
+  for (const event of events) {
+    if (event.kind === "linear_reply") {
+      // DI-21.463. A Linear reply holds no marker, so only the PR workflow that holds it takes it.
+      if (!target.own) continue;
+      add({ key: `linear-${event.replyId}`, source: "linear", author: event.authorName ?? "A human", body: event.body, path: null, line: null, commentId: null, url: event.url });
+    } else if (event.kind === "comment") {
+      // DI-21.459. The comment as GitHub holds it now: a deleted one starts nothing, an edited one counts with its new text.
+      const live = await dependencies.reviews.conversationComment(slug, event.commentId, installationId);
+      if (live === null) {
+        dependencies.logger.info("the comment is gone, so it starts nothing", { ...log, comment_id: String(event.commentId) });
+        continue;
+      }
+      if (!mentionsApp(live.body, self)) {
+        await unmentioned("comment", event.commentId);
+        continue;
+      }
+      add({
+        key: `issue-comment-${String(event.commentId)}`,
+        source: "github",
+        author: event.authorLogin,
+        body: live.body,
+        path: null,
+        line: null,
+        commentId: null,
+        url: live.url ?? event.url,
+        origin: { kind: "comment", commentId: event.commentId },
+        ...suggestionsField(live.body),
+      });
+    } else if (event.kind === "review_comment") {
+      const live = await dependencies.reviews.lineComment(slug, event.commentId, installationId);
+      if (live === null) {
+        dependencies.logger.info("the line comment is gone, so it starts nothing", { ...log, comment_id: String(event.commentId) });
+        continue;
+      }
+      if (live.reviewId === null) {
+        if (mentionsApp(live.body, self)) add(await lineDecision(live));
+        else await unmentioned("review_comment", event.commentId);
+        continue;
+      }
+      const review = await reviewNow(live.reviewId);
+      if (review === null) continue;
+      if (review.state === "PENDING") {
+        dependencies.logger.info("the review of the line comment is pending, so the comment waits for its submit", { ...log, comment_id: String(event.commentId) });
+        // DI-21.463. A pending comment of another member stays with its own PR workflow.
+        if (target.own) waiting.push(event);
+        continue;
+      }
+      if (review.comments === undefined) {
+        add(await lineDecision(live));
+        continue;
+      }
+      await takeReview(review, live.reviewId);
+    } else {
+      const review = await reviewNow(event.reviewId);
+      if (review === null) {
+        dependencies.logger.info("the review is gone, so it starts nothing", { ...log, review_id: String(event.reviewId) });
+        continue;
+      }
+      await takeReview(review, event.reviewId);
+    }
+  }
+
+  return decisions;
+};
+
+/** docs/specs/pr-comments.md, DI-21.463. The items by the pull request of their decision, the run's own first. */
+const byPullRequest = <T>(items: readonly T[], decisionOf: (item: T) => HumanDecision, own: string): Map<string, T[]> => {
+  const groups = new Map<string, T[]>([[own, []]]);
+  for (const item of items) {
+    const id = decisionOf(item).pullRequestId ?? own;
+    groups.set(id, [...(groups.get(id) ?? []), item]);
+  }
+  for (const [id, group] of groups) if (group.length === 0) groups.delete(id);
+  return groups;
+};
+
+/** DI-21.215, DI-21.455, DI-21.456. The answers to the questions on one pull request, each once, with no mention. */
+const answerQuestionsOn = async (
+  dependencies: PullRequestActivityDependencies,
+  input: { tenantId: string; pullRequestId: string; answers: Array<{ decision: HumanDecision; answer: string }> },
+): Promise<number> => {
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    if (record === null) return 0;
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
+    const label = `${record.repositoryFullName}#${String(record.number)}`;
+    // docs/specs/pr-comments.md, DI-21.455, DI-21.456. No mention, and a marker that a retry finds.
+    const done = input.answers.some(({ decision }) => decision.source === "github")
+      ? await answeredDecisionKeys(dependencies, record, origin.githubInstallationId, { pull_request: label, step: "answer" })
+      : new Set<string>();
+    let answered = 0;
+    for (const { decision, answer } of input.answers) {
+      if (decision.source !== "github" || done.has(decision.key)) continue;
+      const body = decisionReplyBody(decisionAnswerReply(decision, answer), [decision.key], dependencies.redactText);
+      try {
+        if (decision.commentId === null) {
+          await dependencies.reviews.comment(record.repositoryFullName, record.number, body, origin.githubInstallationId);
+        } else {
+          await dependencies.reviews.reply(record.repositoryFullName, record.number, threadOfDecision(decision), body, origin.githubInstallationId);
+        }
+        answered += 1;
+      } catch (error) {
+        dependencies.logger.warn("the answer to a human decision did not reach the pull request", { pull_request: label, decision: decision.key, error: String(error), step: "answer" });
+      }
+    }
+  return answered;
+};
+
+/** DI-21.216. The replies of one publication on its own pull request. */
+const answerHandledOn = async (
+  dependencies: PullRequestActivityDependencies,
+  input: {
+    tenantId: string;
+    pullRequestId: string;
+    commitSha: string;
+    kept: Array<{ finding: PrReviewFinding & { fingerprint?: string }; defect: string }>;
+    decisions: HumanDecision[];
+  },
+): Promise<number> => {
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    if (record === null) return 0;
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
+    const label = `${record.repositoryFullName}#${String(record.number)}`;
+    const installationId = origin.githubInstallationId;
+    let answered = 0;
+    const unthreaded: HandledUnthreaded[] = [];
+    const unthreadedKeys: string[] = [];
+    const fingerprints: string[] = [];
+    // docs/specs/pr-comments.md, DI-21.456. A decision that a reply answers already gets no second one.
+    const done = input.decisions.some((decision) => decision.source === "github")
+      ? await answeredDecisionKeys(dependencies, record, installationId, { pull_request: label, step: "handled_threads" })
+      : new Set<string>();
+    const reply = async (finding: PrReviewFinding, body: string, key: string): Promise<void> => {
+      try {
+        await dependencies.reviews.reply(record.repositoryFullName, record.number, finding, body, installationId);
+        answered += 1;
+      } catch (error) {
+        dependencies.logger.warn("the reply to a handled thread did not reach the pull request", { pull_request: label, item: key, error: String(error), step: "handled_threads" });
+      }
+    };
+    // Issue #157, DI-21.315, DI-21.318. A review app finding that a handled change-request decision
+    // references gets one neutral reply in its thread, from a Linear decision too. A thread that a kept
+    // finding or a GitHub decision written in it answers already gets no second reply.
+    const repliedThreads = new Set([
+      ...input.kept.flatMap(({ finding }) => (finding.commentId === null ? [] : [finding.commentId])),
+      ...input.decisions.flatMap((decision) => (decision.source === "github" && decision.commentId !== null ? [decision.commentId] : [])),
+    ]);
+    for (const decision of input.decisions) {
+      for (const named of decision.namedFindings ?? []) {
+        if (repliedThreads.has(named.commentId)) continue;
+        repliedThreads.add(named.commentId);
+        const thread: PrReviewFinding = { key: `comment-${String(named.commentId)}`, reviewId: 0, commentId: named.commentId, author: `${named.appSlug}[bot]`, path: named.path, line: named.line, body: named.body };
+        await reply(thread, referencedFindingReply(input.commitSha, decision), thread.key);
+      }
+    }
+    for (const { finding, defect } of input.kept) {
+      if (finding.commentId === null) {
+        unthreaded.push({ kind: "fixed", author: finding.author, place: `at ${findingPlace(finding)}`, text: defect });
+        if (finding.fingerprint !== undefined) fingerprints.push(finding.fingerprint);
+        continue;
+      }
+      await reply(finding, fixedFindingReply(input.commitSha, defect), finding.key);
+    }
+    for (const decision of input.decisions) {
+      // A Linear decision has its link on the pull request already, and its answer in the session.
+      if (decision.source !== "github" || done.has(decision.key)) continue;
+      if (decision.commentId === null) {
+        const note = unresolvedSentences(decision).join(" ");
+        unthreaded.push({ kind: "done", author: decision.author, place: `in ${decisionPlace(decision)}`, text: decision.body, ...(note === "" ? {} : { note }) });
+        unthreadedKeys.push(decision.key);
+        continue;
+      }
+      await reply(
+        threadOfDecision(decision),
+        decisionReplyBody(doneDecisionReply(input.commitSha, decision.unresolvedReferences), [decision.key], dependencies.redactText),
+        decision.key,
+      );
+    }
+    if (unthreaded.length > 0) {
+      try {
+        await dependencies.reviews.comment(
+          record.repositoryFullName,
+          record.number,
+          decisionReplyBody(handledUnthreadedComment(input.commitSha, unthreaded), unthreadedKeys, dependencies.redactText),
+          installationId,
+        );
+        answered += unthreaded.length;
+        if (fingerprints.length > 0) await dependencies.pullRequests.addAnsweredFingerprints(input.tenantId, record.id, fingerprints);
+      } catch (error) {
+        dependencies.logger.warn("the comment on the handled items with no thread did not reach the pull request", {
+          pull_request: label,
+          items: unthreaded.length,
+          error: String(error),
+          step: "handled_threads",
+        });
+      }
+    }
+  return answered;
+};
+
+/**
+ * DI-21.454 to DI-21.457, DI-21.463. The outcomes of the decisions on one pull request. `headSha` is the
+ * head of that pull request when the run started, or null when the plan named none.
+ */
+const answerOutcomesOn = async (
+  dependencies: PullRequestActivityDependencies,
+  input: {
+    tenantId: string;
+    pullRequestId: string;
+    workflowId: string;
+    headSha: string | null;
+    decisions: HumanDecision[];
+    result: AgentRunWorkflowResult | null;
+    diagnosis: string | null;
+    runMessage: string | null;
+  },
+): Promise<number> => {
+    const { decisions, diagnosis, runMessage } = input;
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    if (record === null) return 0;
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
+    const slug = record.repositoryFullName;
+    const installationId = origin.githubInstallationId;
+    const log = { pull_request: `${slug}#${String(record.number)}`, step: "decision_outcomes", workflow_id: input.workflowId };
+    const result = input.result;
+    const pushedSha =
+      result !== null && record.verifiedRunId === result.runId && record.verifiedHeadSha !== null && record.verifiedHeadSha !== input.headSha ? record.verifiedHeadSha : null;
+    const inSet = result?.status === "READY_FOR_HUMAN" && (await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id)) !== null;
+    const noChangeReason =
+      (result === null ? null : noCommitReason(result, record.baseBranch, inSet)) ?? runMessage ?? `the run ended ${result?.status ?? "with no result"} and pushed no commit`;
+    const outcomes = decisions.map((decision) => ({
+      decision,
+      // DI-21.454. Done only when a frozen criterion cites the decision; a history from before the patch has no criteria.
+      outcome: decisionOutcomeOf({ key: decision.key, result, pushedSha, noChangeReason, diagnosis, criteria: result?.decisionCriteria }),
+    }));
+    const done = await answeredDecisionKeys(dependencies, record, installationId, log);
+    let answered = 0;
+    const unthreaded: Array<{ decision: HumanDecision; outcome: DecisionOutcome }> = [];
+    for (const item of outcomes) {
+      if (done.has(item.decision.key)) continue;
+      if (item.decision.commentId === null) {
+        unthreaded.push(item);
+        continue;
+      }
+      const body = decisionReplyBody(decisionOutcomeReply(item.outcome, item.decision.unresolvedReferences), [item.decision.key], dependencies.redactText);
+      try {
+        await dependencies.reviews.reply(slug, record.number, threadOfDecision(item.decision), body, installationId);
+        answered += 1;
+      } catch (error) {
+        dependencies.logger.warn("the outcome of a human decision did not reach its thread", { ...log, decision: item.decision.key, error: String(error) });
+      }
+    }
+    if (unthreaded.length > 0) {
+      const body = decisionReplyBody(
+        decisionOutcomesComment(unthreaded),
+        unthreaded.map((item) => item.decision.key),
+        dependencies.redactText,
+      );
+      try {
+        await dependencies.reviews.comment(slug, record.number, body, installationId);
+        answered += unthreaded.length;
+      } catch (error) {
+        dependencies.logger.warn("the outcomes of the human decisions with no thread did not reach the pull request", { ...log, error: String(error) });
+      }
+    }
+    for (const { decision, outcome } of outcomes) {
+      const target = originOf(decision);
+      if (target === null) continue;
+      try {
+        await dependencies.reviews.unreact(slug, target, "eyes", installationId);
+        await dependencies.reviews.react(slug, target, installationId, outcomeReaction(outcome));
+      } catch (error) {
+        dependencies.logger.warn("the reaction of a human decision did not reach its comment", { ...log, decision: decision.key, error: String(error) });
+      }
+    }
+    dependencies.logger.info("the human decisions of the run got their outcomes", {
+      ...log,
+      outcomes: outcomes.map(({ decision, outcome }) => `${decision.key}=${outcome.kind}`).join(","),
+    });
+    return answered;
 };

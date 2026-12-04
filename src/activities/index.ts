@@ -261,6 +261,8 @@ export interface ActivityDependencies {
   factoreeAppSlug?: (() => Promise<string | null>) | undefined;
   /** docs/specs/self-retro.md, DI-21.434. Keeps the dropped review app findings. Absent in a test. */
   triageDrops?: PullRequestActivityDependencies["triageDrops"];
+  /** docs/specs/pr-comments.md, DI-21.463. The decisions the PR workflow of another member of a change set holds. */
+  heldDecisionsOf?: PullRequestActivityDependencies["heldDecisionsOf"];
   /** docs/specs/pr-review-merge-and-deploy.md, slice 5. The deploy reads. A worker without them reports no deploy. */
   deploys?: DeployPort | undefined;
   /** docs/specs/change-sets.md, slices 8 and 9. The pull requests of a change set. A worker without them knows no set. */
@@ -753,6 +755,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     commitStatuses: dependencies.commitStatuses ?? NO_COMMIT_STATUSES,
     ...(dependencies.factoreeAppSlug === undefined ? {} : { factoreeAppSlug: dependencies.factoreeAppSlug }),
     ...(dependencies.triageDrops === undefined ? {} : { triageDrops: dependencies.triageDrops }),
+    ...(dependencies.heldDecisionsOf === undefined ? {} : { heldDecisionsOf: dependencies.heldDecisionsOf }),
     redactText: (text: string) => dependencies.redactor.redactText(text),
     stateChecks: dependencies.stateChecks,
     runPageUrl: dependencies.runPageUrl,

@@ -43,6 +43,8 @@ const build = (
     /** docs/specs/pr-comments.md, DI-21.454. The run of the PR follow-up workflow. */
     run?: { id: string; status: string; failureReason: string | null; failureMessage: string | null };
     verifiedHead?: { runId: string; sha: string };
+    /** docs/specs/pr-comments.md, DI-21.463. A change set with an open sibling pull request whose PR workflow holds these events. */
+    siblingHolds?: DecisionEvent[];
   } = {},
 ) => {
   const record: PublishedPullRequest = {
@@ -77,6 +79,8 @@ const build = (
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
+  const sibling: PublishedPullRequest = { ...record, id: "pr-2", repositoryId: "repo-2", repositoryFullName: "acme/web", number: 13, url: "https://github.com/acme/web/pull/13", headSha: "web-head-1", workflowId: "pr:tenant-1:acme/web#13" };
+  const commentedOn: number[] = [];
   const said: string[] = [];
   const commented: string[] = [];
   // DI-21.304. The conflict follow-up of a base, how its run ended, and the base whose notice went out.
@@ -84,7 +88,7 @@ const build = (
   const keyOf = (merge: { baseSha: string; headSha: string }) => `${merge.baseSha} ${merge.headSha}`;
   const replied: Array<{ commentId: number | null; body: string }> = [];
   const store = {
-    find: () => Promise.resolve({ ...record }),
+    find: (_tenantId: string, id: string) => Promise.resolve(id === "pr-2" ? { ...sibling } : { ...record }),
     originFacts: () =>
       Promise.resolve({
         productId: "product-1",
@@ -157,8 +161,9 @@ const build = (
       replied.push({ commentId: finding.commentId, body });
       return Promise.resolve();
     },
-    comment: (_slug, _number, body) => {
+    comment: (_slug, number, body) => {
       commented.push(body);
+      commentedOn.push(number);
       return Promise.resolve();
     },
     reviews: () =>
@@ -222,7 +227,26 @@ const build = (
     workItems: { facts: reject },
     repositoryBaseUrl: () => Promise.resolve("https://github.com"),
     changeSets: {
-      changeSetOfPullRequest: () => Promise.resolve(null),
+      changeSetOfPullRequest: () =>
+        Promise.resolve(
+          options.siblingHolds === undefined
+            ? null
+            : {
+                originRunId: "run-1",
+                targets: ["acme/api", "acme/web"],
+                members: [record, sibling].map((member) => ({
+                  repositoryId: member.repositoryId,
+                  repositoryFullName: member.repositoryFullName,
+                  githubInstallationId: "42",
+                  number: member.number,
+                  url: member.url,
+                  workflowId: member.workflowId,
+                  record: { ...member },
+                  statusKey: null,
+                })),
+                edges: [],
+              },
+        ),
       changeSetOfRun: () => Promise.resolve(null),
       markChangeSetStatus: reject,
       changeSetLock: reject,
@@ -233,9 +257,10 @@ const build = (
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
     runOfWorkflow: () => Promise.resolve(options.run ?? null),
+    heldDecisionsOf: (workflowId: string) => Promise.resolve(workflowId === sibling.workflowId ? (options.siblingHolds ?? []) : []),
   });
   const plan = (decisions: DecisionEvent[] = []) => {
-    for (const event of decisions) {
+    for (const event of [...decisions, ...(options.siblingHolds ?? [])]) {
       if (event.kind === "comment" && !liveComments.has(event.commentId)) {
         liveComments.set(event.commentId, { commentId: event.commentId, authorLogin: event.authorLogin, body: event.body, url: event.url });
       }
@@ -255,9 +280,9 @@ const build = (
         });
       }
     }
-    return activities.planSettledFollowUp({ tenantId: "tenant-1", pullRequestId: "pr-1", decisions, settleKey: "github:check-1" });
+    return activities.planSettledFollowUp({ tenantId: "tenant-1", pullRequestId: "pr-1", decisions, settleKey: "github:check-1", ...(options.siblingHolds === undefined ? {} : { setDecisions: true }) });
   };
-  return { plan, said, commented, replied, record, activities, baseFollowUp, liveComments, liveLineComments, liveReviews, reactions };
+  return { plan, said, commented, commentedOn, replied, record, activities, baseFollowUp, liveComments, liveLineComments, liveReviews, reactions };
 };
 
 const mention: DecisionEvent = {
@@ -691,5 +716,77 @@ describe("decisionOutcomeOf", () => {
   it("takes the @ from each mention a reply quotes, and leaves an email address alone", () => {
     expect(neutralizeMentions("@alice please check")).toBe("alice please check");
     expect(neutralizeMentions("> dana: @factoreetemp[bot] ask @org/team, mail a@b.io")).toBe("> dana: factoreetemp[bot] ask org/team, mail a@b.io");
+  });
+});
+
+// docs/specs/pr-comments.md, DI-21.454. A decision is done only when a frozen criterion cites it.
+describe("decisionOutcomeOf with the criteria of the refiner", () => {
+  const outcome = (criteria: Parameters<typeof decisionOutcomeOf>[0]["criteria"], pushedSha: string | null = "a".repeat(40)) =>
+    decisionOutcomeOf({ key: "issue-comment-1", result: { status: "READY_FOR_HUMAN" }, pushedSha, noChangeReason: "the run pushed no commit to this pull request", diagnosis: null, criteria });
+
+  it("is done when the run pushed and a frozen criterion cites the decision", () => {
+    expect(outcome([{ statement: "The prop is named label.", decisions: ["issue-comment-1"], fate: "frozen" }])).toEqual({ kind: "done", commitSha: "a".repeat(40) });
+  });
+
+  it("is no change with the criterion text when every criterion of the decision dropped as a new criterion", () => {
+    expect(outcome([{ statement: "The page shows a spinner.", decisions: ["issue-comment-1"], fate: "not_built" }])).toEqual({
+      kind: "no_change",
+      reason: 'Factoree dropped the criterion as a new criterion: "The page shows a spinner."',
+    });
+  });
+
+  it("is no change when no criterion cites the decision, though the run pushed", () => {
+    expect(outcome([{ statement: "The prop is named label.", decisions: ["issue-comment-2"], fate: "frozen" }])).toEqual({
+      kind: "no_change",
+      reason: "no frozen criterion of the run cites this decision",
+    });
+  });
+
+  it("keeps the verified-commit mapping for a history from before the patch, which names no criteria", () => {
+    expect(outcome(undefined)).toEqual({ kind: "done", commitSha: "a".repeat(40) });
+  });
+});
+
+// docs/specs/pr-comments.md, DI-21.463. One set run takes the open decisions of every open member.
+describe("the human decisions of a change set", () => {
+  const siblingMention: DecisionEvent = {
+    kind: "comment",
+    deliveryId: "github:comment-web-1",
+    commentId: 77,
+    authorLogin: "erin",
+    authorType: "User",
+    body: "@factoreetemp use the shared button",
+    mentions: true,
+    url: null,
+  };
+
+  it("takes the decisions that the PR workflow of another open member holds, each naming its pull request", async () => {
+    const built = build({ siblingHolds: [siblingMention] });
+    const planned = await built.plan([mention]);
+    if (planned.kind !== "start") throw new Error("no run started");
+    const decisions = planned.input.prFollowUp?.decisions ?? [];
+    expect(decisions.map((decision) => [decision.key, decision.pullRequestId ?? null])).toEqual([
+      ["issue-comment-50", null],
+      ["issue-comment-77", "pr-2"],
+    ]);
+    expect(planned.input.prFollowUp?.changeSet?.members.map((member) => member.repositoryFullName)).toEqual(["acme/api", "acme/web"]);
+  });
+
+  it("answers each decision on its own pull request", async () => {
+    const built = build({ siblingHolds: [siblingMention] });
+    const planned = await built.plan([mention]);
+    if (planned.kind !== "start") throw new Error("no run started");
+    await built.activities.answerDecisionOutcomes({
+      tenantId: "tenant-1",
+      pullRequestId: "pr-1",
+      workflowId: "pr-follow-up-1",
+      headSha: "head-1",
+      memberHeads: { "pr-2": "web-head-1" },
+      decisions: planned.input.prFollowUp?.decisions ?? [],
+      result: { runId: "run-2", status: "READY_FOR_HUMAN" },
+    });
+    expect(built.commentedOn).toEqual([12, 13]);
+    expect(built.commented[1]).toContain("<!-- factoree:decision:issue-comment-77 -->");
+    expect(built.commented[1]).toContain("erin in the pull request conversation of acme/web#13");
   });
 });
