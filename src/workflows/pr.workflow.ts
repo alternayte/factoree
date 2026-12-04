@@ -32,9 +32,11 @@ import { DEPLOY_WINDOW_MS } from "../domain/pull-requests/deploys.js";
 import { releaseMemo } from "./release.js";
 import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
 import {
-  PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH,
-  CHANGE_SET_STATUS_PATCH, SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH,
+  PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH, CHANGE_SET_STATUS_PATCH,
+  SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH,
 } from "./pr-workflow-patches.js";
+import { answerDecisionOutcomes, answerEndedMention, holdAgain, runChildWait } from "./pr-decisions.js";
+import { mentionsFactoree } from "../domain/pull-requests/pull-request-event.js";
 import { HELD_LINE } from "../domain/runs/drain-mode.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
@@ -309,6 +311,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
 
   // docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull request.
   const showState = stateCheckWriter(input.tenantId, input.pullRequestId);
+  // docs/specs/pr-comments.md, DI-21.462. True when the PR workflow stopped the last run because the branch moved.
+  let branchMoved = false;
 
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
   const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
@@ -406,17 +410,10 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         log.warn("the run failed", { workflow_id: plan.workflowId, error: String(error) });
       },
     );
-    await condition(() => finished || queue.some((queued) => queued.kind === "closed"));
-    if (!finished) {
-      const stop: StopRequest = { source: "pull_request" };
-      try {
-        await getExternalWorkflowHandle(plan.workflowId).signal("stop", stop);
-      } catch (error) {
-        if (isCancellation(error)) throw error;
-        // The run ended between the check and the signal.
-      }
-    }
+    // docs/specs/pr-comments.md, DI-21.462. A push by anyone other than Factoree, before the run pushed, stops it.
+    const moved = await runChildWait({ ...input, workflowId: plan.workflowId, startHead, prFollowUp: prFollowUp !== undefined, queue, finished: () => finished });
     await settled;
+    branchMoved = moved && ((outcome as AgentRunWorkflowResult | null) === null || (outcome as AgentRunWorkflowResult | null)?.status === "CANCELLED");
     view.followUp = null;
     if (startHead !== null) await showState({ kind: "run_ended", workflowId: plan.workflowId, headSha: startHead, result: outcome });
     return outcome;
@@ -572,7 +569,18 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
     // DI-21.404. A settle that starts no run ends the wait: Factoree waits for the next event, or a human decides.
     if (plan.kind === "none") await showState(plan.handover === undefined ? { kind: "waiting" } : { kind: "handover", reason: plan.handover });
-    await runChild(plan);
+    // docs/specs/pr-comments.md, DI-21.459. A line comment of a pending review waits for the submit of the review.
+    if ((plan.waiting ?? []).length > 0 && patched(PENDING_REVIEW_PATCH)) holdAgain(decisions, plan.waiting ?? []);
+    const result = await runChild(plan);
+    if (plan.kind !== "start") return;
+    // DI-21.462. The decisions of a run the moved branch stopped are open again, and the new head settles them.
+    if (branchMoved) {
+      holdAgain(decisions, held);
+      attention = { ...current, since: Date.now(), lastAt: Date.now() };
+      return;
+    }
+    // DI-21.454. Each human decision of the run gets its outcome on GitHub.
+    await answerDecisionOutcomes(input.tenantId, input.pullRequestId, plan, result);
   };
 
   /**
@@ -713,6 +721,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       // after its end takes the merge time from the record.
       mergedAt ??= taken.mergedAt === undefined || taken.mergedAt === null ? Date.now() : Date.parse(taken.mergedAt);
       if (event.kind === "deployment_status") await deploy(event);
+      else if (mentionsFactoree(event) && patched(ENDED_MENTION_PATCH)) await answerEndedMention(input.tenantId, input.pullRequestId, event);
     } else if (event.kind === "closed") {
       view.state = await activities.closePullRequestOfRecord({
         tenantId: input.tenantId,
@@ -734,7 +743,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         // The events that arrived with the close are recorded too, so none is lost.
         while (queue.length > 0) {
           const rest = queue.shift() as PullRequestEvent;
-          await activities.takePullRequestEvent({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, event: rest });
+          const { isNew } = await activities.takePullRequestEvent({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, event: rest });
+          if (isNew && mentionsFactoree(rest) && patched(ENDED_MENTION_PATCH)) await answerEndedMention(input.tenantId, input.pullRequestId, rest);
         }
         view.pending = 0;
         return view.state;

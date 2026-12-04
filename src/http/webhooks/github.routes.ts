@@ -90,6 +90,9 @@ const REVIEW_ACTIONS = ["submitted", "edited", "dismissed"] as const;
 const byFactoree = (login: string, appSlug: string | null): boolean => appSlug !== null && login.toLowerCase() === `${appSlug.toLowerCase()}[bot]`;
 const REVIEW_STATES = ["approved", "changes_requested", "commented", "dismissed"] as const;
 
+/** docs/specs/pr-comments.md, DI-21.453. True when an edit turned a comment with no mention of Factoree into one with it. */
+const addsMention = (body: string, before: string, appSlug: string | null): boolean => mentionsApp(body, appSlug) && !mentionsApp(before, appSlug);
+
 /**
  * Resolves the tenant that owns a GitHub App installation. The numeric installation id is
  * stable across an account rename, so this route never resolves by the account login.
@@ -389,6 +392,8 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       // docs/specs/pr-feedback-loop.md. A review body that mentions Factoree is a human decision.
       const reviewAppSlug = (await dependencies.factoreeAppSlug?.()) ?? null;
+      // docs/specs/pr-comments.md, DI-21.453. An edit that adds the mention to a review body is a decision.
+      const mentionAdded = action === "edited" && mentionsApp(review.body ?? "", reviewAppSlug) && !mentionsApp(parsed.data.changes?.body?.from ?? "", reviewAppSlug);
       const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, pullRequest.number, {
         kind: "review",
         deliveryId: deliveryIdOr(`pull_request_review:${repository.full_name}#${String(pullRequest.number)}:${String(review.id)}:${action}`),
@@ -401,6 +406,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
         authorAssociation: review.author_association,
         body: review.body ?? null,
         mentions: mentionsApp(review.body ?? "", reviewAppSlug),
+        ...(mentionAdded ? { mentionAdded: true } : {}),
       });
       return reply.code(200).send(routedReply(routed));
     }
@@ -457,17 +463,21 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const parsed = issueCommentEventSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(200).send({ status: "ignored", reason: "unsupported payload" });
       const { action, issue, comment, repository } = parsed.data;
-      if (action !== "created" || issue.pull_request == null || dependencies.pullRequestEvents === undefined) {
+      if ((action !== "created" && action !== "edited") || issue.pull_request == null || dependencies.pullRequestEvents === undefined) {
         return reply.code(200).send({ status: "ignored", reason: "unsupported action" });
       }
       const appSlug = (await dependencies.factoreeAppSlug?.()) ?? null;
       if (byFactoree(comment.user.login, appSlug)) return reply.code(200).send({ status: "ignored", reason: "a comment of Factoree" });
+      // docs/specs/pr-comments.md, DI-21.453. Only an edit that adds the mention is routed. The plan reads every comment again.
+      if (action === "edited" && !addsMention(comment.body ?? "", parsed.data.changes?.body?.from ?? "", appSlug)) {
+        return reply.code(200).send({ status: "ignored", reason: "the edit adds no mention" });
+      }
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const body = comment.body ?? "";
       const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, issue.number, {
         kind: "comment",
-        deliveryId: deliveryIdOr(`issue_comment:${repository.full_name}#${String(issue.number)}:${String(comment.id)}`),
+        deliveryId: deliveryIdOr(`issue_comment:${repository.full_name}#${String(issue.number)}:${String(comment.id)}${action === "edited" ? ":edited" : ""}`),
         commentId: comment.id,
         authorLogin: comment.user.login,
         authorType: comment.user.type,
@@ -483,17 +493,21 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const parsed = pullRequestReviewCommentEventSchema.safeParse(request.body);
       if (!parsed.success) return reply.code(200).send({ status: "ignored", reason: "unsupported payload" });
       const { action, comment, pull_request: pullRequest, repository } = parsed.data;
-      if (action !== "created" || dependencies.pullRequestEvents === undefined) {
+      if ((action !== "created" && action !== "edited") || dependencies.pullRequestEvents === undefined) {
         return reply.code(200).send({ status: "ignored", reason: "unsupported action" });
       }
       const appSlug = (await dependencies.factoreeAppSlug?.()) ?? null;
       if (byFactoree(comment.user.login, appSlug)) return reply.code(200).send({ status: "ignored", reason: "a comment of Factoree" });
+      // docs/specs/pr-comments.md, DI-21.453. Only an edit that adds the mention is routed.
+      if (action === "edited" && !addsMention(comment.body ?? "", parsed.data.changes?.body?.from ?? "", appSlug)) {
+        return reply.code(200).send({ status: "ignored", reason: "the edit adds no mention" });
+      }
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const body = comment.body ?? "";
       const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, pullRequest.number, {
         kind: "review_comment",
-        deliveryId: deliveryIdOr(`pull_request_review_comment:${repository.full_name}#${String(pullRequest.number)}:${String(comment.id)}`),
+        deliveryId: deliveryIdOr(`pull_request_review_comment:${repository.full_name}#${String(pullRequest.number)}:${String(comment.id)}${action === "edited" ? ":edited" : ""}`),
         commentId: comment.id,
         reviewId: comment.pull_request_review_id ?? null,
         inReplyToId: comment.in_reply_to_id ?? null,

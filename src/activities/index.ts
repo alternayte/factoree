@@ -348,6 +348,11 @@ const NO_REVIEWS: PullRequestReviewPort = {
   reviewThreads: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   jobLog: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   react: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  unreact: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  conversationComment: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  lineComment: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  lineComments: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  commentBodies: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
 };
 
 const NO_AUTO_MERGE_REASON = "this worker holds no GitHub auto-merge port";
@@ -752,6 +757,12 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     stateChecks: dependencies.stateChecks,
     runPageUrl: dependencies.runPageUrl,
     runIdOfWorkflow: (tenantId: string, workflowId: string) => dependencies.runs.findIdByWorkflowId(tenantId, workflowId),
+    // docs/specs/pr-comments.md, DI-21.454. The run of a PR follow-up workflow, for its diagnosis.
+    runOfWorkflow: async (tenantId: string, workflowId: string) => {
+      const id = await dependencies.runs.findIdByWorkflowId(tenantId, workflowId);
+      const run = id === null ? null : await dependencies.runs.findById(tenantId, id);
+      return run === null ? null : { id: run.id, status: run.status, failureReason: run.failureReason, failureMessage: run.failureMessage ?? null };
+    },
     events: dependencies.events,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),

@@ -105,6 +105,12 @@ export interface AgentRunWorkflowResult {
    * so ended with no commit. The PR workflow shows it on the state check. Absent for every other run.
    */
   noCommit?: "triage_kept_none";
+  /**
+   * docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions that the refiner of a PR
+   * follow-up run read as questions and answered. The PR workflow gives each one the outcome
+   * `answered`. Absent when the run answered none.
+   */
+  answeredDecisions?: string[];
 }
 
 export interface RunSnapshot {

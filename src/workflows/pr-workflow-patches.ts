@@ -56,3 +56,22 @@ export const STATE_CHECK_PATCH = "pr-state-check";
 
 /** docs/specs/webhook-recovery.md, DI-21.258. A history from before it re-reads nothing, and closes an ended record again. */
 export const PR_REREAD_PATCH = "pr-reread";
+
+/**
+ * docs/specs/pr-comments.md, DI-21.462. A history from before it never stops a PR follow-up run for a
+ * push to the branch. After it, a push by anyone other than Factoree before the run pushed stops the
+ * run as "the branch moved", and the new head starts one run with the open decisions.
+ */
+export const BRANCH_MOVED_PATCH = "pr-branch-moved";
+
+/**
+ * DI-21.454. A history from before it answers no human decision at the end of a run. After it, each
+ * decision gets one reply with its outcome, and 🚀 or 😕 in place of 👀.
+ */
+export const DECISION_OUTCOMES_PATCH = "pr-decision-outcomes";
+
+/** DI-21.459. A history from before it drops the line comments of a pending review that the plan hands back. */
+export const PENDING_REVIEW_PATCH = "pr-pending-review";
+
+/** DI-21.460. A history from before it answers no mention that waits in the queue of a merged or closed pull request. */
+export const ENDED_MENTION_PATCH = "pr-ended-mention";

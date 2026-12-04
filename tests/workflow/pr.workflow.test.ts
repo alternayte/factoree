@@ -720,3 +720,86 @@ describe("pullRequestWorkflow state check", () => {
     expect(intents).toEqual(["waiting", "settling", "waiting"]);
   });
 });
+
+/**
+ * docs/specs/pr-comments.md, DI-21.462. A human push to the branch during a PR follow-up run, before the
+ * run pushed, stops the run as "the branch moved". One new run takes the new head and the decisions of
+ * the stopped run after settle, and only that run answers the decisions.
+ */
+describe("pullRequestWorkflow human push", () => {
+  it("stops the run as the branch moved, and starts one run on the new head with the open decisions", async () => {
+    const taskQueue = `pr-${randomUUID()}`;
+    let headSha = "head-1";
+    const planned: Array<{ headSha: string; decisions: string[] }> = [];
+    const pushChecks: string[] = [];
+    const answered: string[] = [];
+    const runIds: string[] = [];
+    const mention: PullRequestEvent = {
+      kind: "comment",
+      deliveryId: "github:comment-9",
+      commentId: 90,
+      authorLogin: "dana",
+      authorType: "User",
+      body: "@factoreetemp rename the prop",
+      mentions: true,
+      url: null,
+    };
+    const worker = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("./support/pr-with-stoppable-run.workflows.ts", import.meta.url).pathname,
+      activities: {
+        takePullRequestEvent: async (input: { event: PullRequestEvent }) => {
+          if (input.event.kind === "synchronized") headSha = input.event.headSha;
+          return { isNew: true, state: "open", headSha, mergedAt: null };
+        },
+        writeStateCheck: async () => ({ written: false }),
+        steerAutoMerge: async () => ({ state: "off" }),
+        readPullRequestMergeability: async () => ({ mergeability: "clean" }),
+        planProofPackAmendment: async () => ({ amend: null }),
+        acknowledgeHumanDecision: async () => ({ accepted: true }),
+        readReviewSettle: async () => ({ pending: false }),
+        isDrainModeOn: async () => false,
+        isFactoreePush: async (input: { headSha: string }) => {
+          pushChecks.push(input.headSha);
+          return { factoree: false };
+        },
+        planSettledFollowUp: async (input: { decisions: PullRequestEvent[] }) => {
+          planned.push({ headSha, decisions: input.decisions.map((event) => event.deliveryId) });
+          const workflowId = `pr-follow-up-${randomUUID()}`;
+          runIds.push(workflowId);
+          const decisions = [{ key: "issue-comment-90", source: "github", author: "dana", body: "@factoreetemp rename the prop", path: null, line: null, commentId: null, url: null }];
+          return { kind: "start", workflowId, input: { prFollowUp: { headSha, decisions } } };
+        },
+        answerDecisionOutcomes: async (input: { workflowId: string }) => {
+          answered.push(input.workflowId);
+          return { answered: 1 };
+        },
+      },
+    });
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-push" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [mention],
+      });
+      await environment.sleep("3 minutes");
+      await waitFor(async () => (await handle.query(pullRequestStateQuery)).followUp !== null, "the first run");
+      await handle.signal(pullRequestEventSignal, synchronize);
+      await environment.sleep("3 minutes");
+      await waitFor(() => runIds.length === 2, "the run on the new head", 60_000, () => ({ planned, pushChecks }));
+      await waitFor(() => answered.length === 1, "the outcomes of the second run");
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
+    expect(pushChecks).toEqual(["head-2"]);
+    expect(await completedResult(runIds[0] ?? "")).toMatchObject({ status: "CANCELLED", stoppedFor: "the branch moved" });
+    expect(planned).toEqual([
+      { headSha: "head-1", decisions: ["github:comment-9"] },
+      { headSha: "head-2", decisions: ["github:comment-9"] },
+    ]);
+    expect(answered).toEqual([runIds[1]]);
+  });
+});

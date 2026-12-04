@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- PR comments (#119). Each human decision on a Factoree pull request gets one answer on GitHub at the end of the run that took it: "Done in <sha12>", the answer, "No change: <reason>" or "Run failed: <diagnosis>". A line comment gets it in its thread, and the other decisions share one comment. Factoree removes its 👀 and adds 🚀 for done and answered, or 😕 for no change and failed. Each reply passes the redactor, drops the `@` of each mention it quotes, and carries a hidden marker, so a retry or a redelivery posts nothing twice (docs/specs/pr-comments.md, DI-21.452 to DI-21.462).
+- Factoree reads each comment and its review again when it takes them. A deleted comment starts nothing, an edited one counts with its new text, and an edit that adds the mention starts a run. A submitted review whose body or any line comment mentions Factoree takes every line comment of that review. A line comment of a pending review waits for the submit.
+- The prompt of a line comment holds the earlier comments of its thread, the diff hunk of an outdated comment, and each `suggestion` block to apply. A review app finding that a decision names by label carries its whole thread, at most 10 comments.
+- A push to the branch by anyone other than Factoree during a PR follow-up run, before the run pushed, stops the run as "the branch moved". One new run takes the new head and every open decision after settle.
+- A mention on a merged or closed pull request from a user with write access gets a one-line reply and 😕. `docs/quickstart.md` lists the `Issue comment`, `Pull request review comment` and `Pull request review thread` events and Actions read.
+
 ## [0.35.0] - 2026-12-03
 
 ### Added

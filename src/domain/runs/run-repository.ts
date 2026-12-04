@@ -14,6 +14,8 @@ export interface RunRecord {
   status: RunStatus;
   failureReason: RunFailureReason | null;
   failureCategory: RunFailureCategory | null;
+  /** docs/specs/pr-comments.md, DI-21.454. The failure message of an ended run. Absent in a record built before the spec. */
+  failureMessage?: string | null;
   autonomyLevel: string;
   implementerRunner: string | null;
   validatorRunner: string | null;

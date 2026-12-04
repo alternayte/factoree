@@ -9,6 +9,7 @@ import {
   baseUpdateFindingLines,
   ciFindingLines,
   decisionBodyWithFindings,
+  decisionContextLines,
   decisionPlace,
   findingPlace,
   followUpParts,
@@ -19,7 +20,7 @@ import {
 import { activities, pullRequestReplyActivities } from "../activities.js";
 import { notify } from "../failures.js";
 import { PATCH } from "../patches.js";
-import type { Run, RunEnding } from "../run.js";
+import { RunEnded, type Run, type RunEnding } from "../run.js";
 import type { PrepareInput } from "../stages/preparation.js";
 import { triageReferencedFindings, triageReviewerFindings } from "../stages/triage.js";
 import type { HandledThreads } from "../stages/publication.js";
@@ -58,6 +59,8 @@ export const humanReviewInput = (followUp: PrFollowUpInput, questions: ReadonlyS
     `Humans decided on the pull request ${followUp.url}:`,
     ...followUp.decisions.flatMap((decision) => [
       `- ${decision.author} (${decisionPlace(decision)}): ${decision.body}`,
+      // docs/specs/pr-comments.md, DI-21.458. The thread, the outdated hunk and the suggestions of the decision.
+      ...decisionContextLines(decision),
       ...(questions.has(decision.key) ? [] : namedFindingLines(decision)),
     ]),
   ].join("\n");
@@ -274,6 +277,8 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     proofPack.dropped += dropped.length;
     proofPack.droppedFindings.push(...dropped.map((finding) => ({ place: droppedPlaceOf(byKey.get(finding.key)), reason: finding.reason })));
   };
+  /** docs/specs/pr-comments.md, DI-21.454. The decisions the refiner read as questions, for the result of the run. */
+  let answeredKeys: string[] = [];
   const answering = decisions.length > 0 && patched(PATCH.decisionAnswers);
   const decisionPlan: ChangePlan["decisions"] = !answering
     ? undefined
@@ -282,6 +287,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
         afterRefiner: async (answers) => {
           const questions = questionsOf(decisions, answers);
           const asked = new Set(questions.map(({ decision }) => decision.key));
+          answeredKeys = [...asked];
           handled.decisions = decisions.filter((decision) => !asked.has(decision.key));
           // Issue #157, DI-21.316. Only a decision with referenced findings, so an older history
           // takes none of this.
@@ -322,7 +328,8 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
             referencedVerdicts: verdicts === null ? null : new Map(verdicts.map((finding) => [finding.key, finding])),
           });
         };
-  return await runChange(run, {
+  try {
+    return await runChange(run, {
     ...(decisionPlan === undefined ? {} : { decisions: decisionPlan }),
     ...(beforeRefiner === undefined ? {} : { beforeRefiner }),
     description,
@@ -358,6 +365,11 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       proofPack,
     },
   });
+  } catch (error) {
+    // docs/specs/pr-comments.md, DI-21.454. The result names the decisions the refiner answered.
+    if (error instanceof RunEnded && answeredKeys.length > 0) error.result = { ...error.result, answeredDecisions: answeredKeys };
+    throw error;
+  }
 };
 
 /**

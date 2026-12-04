@@ -37,6 +37,7 @@ const toRecord = (row: NonNullable<RunRow>): RunRecord => ({
   status: row.status as RunStatus,
   failureReason: (row.failureReason as RunFailureReason | null) ?? null,
   failureCategory: (row.failureCategory as RunFailureCategory | null) ?? null,
+  failureMessage: row.failureMessage ?? null,
   autonomyLevel: row.autonomyLevel,
   implementerRunner: row.implementerRunner,
   validatorRunner: row.validatorRunner,

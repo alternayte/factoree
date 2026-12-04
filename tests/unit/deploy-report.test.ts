@@ -172,7 +172,7 @@ const build = (options: { previousSuccess?: string | null; failIssueMoveWrites?:
     deploys: port,
     products: { findById: reject },
     agentSession: { respond: reject },
-    reviews: { review: reject, canWrite: reject, reply: reject, comment: reject, reviews: reject, checksOnCommit: reject, annotations: reject, reviewThreads: reject, jobLog: reject, react: reject },
+    reviews: { review: reject, canWrite: reject, reply: reject, comment: reject, reviews: reject, checksOnCommit: reject, annotations: reject, reviewThreads: reject, jobLog: reject, react: reject, unreact: reject, conversationComment: reject, lineComment: reject, lineComments: reject, commentBodies: reject },
     repositories: { listByProduct: reject },
     workItems: { facts: reject },
     repositoryBaseUrl: () => Promise.resolve("https://github.com"),

@@ -17,6 +17,11 @@ export interface StopRequest {
   source: StopSource;
   /** The name, or else the email, of the admin who stopped the Run from the Factoree UI. */
   by?: string | null;
+  /**
+   * docs/specs/pr-comments.md, DI-21.462. Why the PR workflow stopped a PR follow-up run, such as "the
+   * branch moved". Absent for a merge or a close of the pull request.
+   */
+  reason?: string;
 }
 
 /** The payload as the workflow received it, or null for a signal with no usable payload. */
@@ -25,7 +30,12 @@ export const readStopRequest = (value: unknown): StopRequest | null => {
   const source = (value as { source?: unknown }).source;
   if (typeof source !== "string" || !(STOP_SOURCES as readonly string[]).includes(source)) return null;
   const by = (value as { by?: unknown }).by;
-  return { source: source as StopSource, by: typeof by === "string" && by.trim() !== "" ? by.trim() : null };
+  const reason = (value as { reason?: unknown }).reason;
+  return {
+    source: source as StopSource,
+    by: typeof by === "string" && by.trim() !== "" ? by.trim() : null,
+    ...(typeof reason === "string" && reason.trim() !== "" ? { reason: reason.trim() } : {}),
+  };
 };
 
 /**
@@ -38,7 +48,9 @@ export const stopResponse = (request: StopRequest | null, pullRequestUrls: reado
     request?.source === "factoree_ui"
       ? `Stopped from the Factoree UI${request.by ? ` by ${request.by}` : ""}.`
       : request?.source === "pull_request"
-        ? "The pull request merged or closed, so Factoree stopped this PR follow-up run."
+        ? request.reason === undefined
+          ? "The pull request merged or closed, so Factoree stopped this PR follow-up run."
+          : `Factoree stopped this PR follow-up run, because ${request.reason}. A new run takes the new head and every open decision.`
         : "Factoree stopped this Run at your request.";
   // docs/specs/change-sets.md. The message names every pull request of the run.
   return pullRequestUrls.length === 0
