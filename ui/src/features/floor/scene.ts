@@ -1,13 +1,15 @@
 import * as THREE from "three";
-import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { loadSprites, makeBillboard, makeCharacter, type Character, type SpriteAssets } from "./billboards";
 import { nextChangeAfter, type FloorClock } from "./clock";
 import { builtAt, floorAt, indexFloor, nextBuilding, ROLE_STATION, SILENT_MS, STATION_CREW, STATIONS, stationIndex, type CrateState, type FloorIndex, type FloorJson, type FloorMoment, type Place, type StationKey, type Tone } from "./model";
-import { MODEL_BASE, MODELS, type ModelName } from "./models";
 import { barrels, crewFigure, emptyAnimated, lampPost, pallet, propMaterials, racks, rail, seeded, silo, tankFarm, truckBay, walkway, warehouse, type Animated } from "./props";
+import { AGENT_ROLE, ICON_SIZE, type CharacterRole, type IconName } from "./sprites";
+
+export { loadSprites };
 
 /**
  * docs/specs/factory-floor.md. The Night shift scene: matte machines in the DESIGN.md tokens on the
@@ -30,26 +32,6 @@ const TOKENS = {
   crate: 0x8f7556,
 } as const;
 
-/** The grey each kind of model is drawn in, before its texture shading. */
-const MODEL_TINT = { machine: 0xb2bec1, belt: 0x5c6c72, bin: 0x7a6d70 } as const;
-
-/**
- * docs/specs/floor-growth.md. The Lit factory colour of each station, muted so it never reads as a
- * state colour. It replaces the warm accent parts of each model.
- */
-const STATION_COLOR: Record<StationKey, number> = {
-  intake: 0x5d676b,
-  refinery: 0x6f6491,
-  prep: 0x587580,
-  workshop: 0x9a7740,
-  test: 0x4d7a6c,
-  lab: 0x52698f,
-  inspect: 0x8a5d68,
-  dock: 0x667050,
-  yard: 0x4a5257,
-  gate: 0x4c7a84,
-};
-
 const TONE_COLOR: Record<Tone, number> = {
   accent: TOKENS.accent,
   warning: TOKENS.warning,
@@ -60,6 +42,8 @@ const TONE_COLOR: Record<Tone, number> = {
 
 /** The distance between two stations, and between two lines. */
 const STEP = 6;
+/** The world size of one floor or belt tile image, so its repeat count tiles it seamlessly. */
+const TILE_WORLD_SIZE = 2;
 /** docs/specs/floor-growth.md. Room behind a line for its silos and buildings, and in front for its yard. */
 const LINE_GAP = 27;
 /** The camera position relative to its target: the angle of the Night shift concept. */
@@ -146,19 +130,8 @@ const BIN_OFFSET = 3.5;
 const MOVE_SPEED = 3.2;
 /** How far along the belt a machine behind it appears, seen from CAMERA_OFFSET. */
 const BELT_STOP_SHIFT = (-MACHINE_OFFSET * CAMERA_OFFSET.x) / CAMERA_OFFSET.z;
-/** The footprint each machine model is scaled to, by station. */
-const FOOTPRINT: Record<StationKey, { w: number; d: number; h: number }> = {
-  intake: { w: 3.4, d: 3.2, h: 2.6 },
-  refinery: { w: 3.8, d: 3.2, h: 3.4 },
-  prep: { w: 3.2, d: 3, h: 2.6 },
-  workshop: { w: 4.4, d: 3.4, h: 3.8 },
-  test: { w: 3.8, d: 3, h: 2.4 },
-  lab: { w: 3.8, d: 3.2, h: 3 },
-  inspect: { w: 3.6, d: 3.2, h: 3 },
-  dock: { w: 4, d: 3.4, h: 1.4 },
-  yard: { w: 6.4, d: 7.4, h: 0.3 },
-  gate: { w: 3.4, d: 3.6, h: 3.8 },
-};
+/** The footprint of the PR yard pad; every other station is a billboard icon sized by ICON_SIZE. */
+const YARD_FOOTPRINT = { w: 6.4, d: 7.4, h: 0.3 };
 
 export type Pick =
   | { kind: "run"; id: string }
@@ -181,8 +154,8 @@ interface Machine {
   z: number;
   top: number;
   label: HTMLDivElement;
-  /** docs/specs/floor-active.md. The machine model, its own materials, and its moving parts. */
-  model: THREE.Group;
+  /** docs/specs/floor-active.md. The machine's icon (a billboard, or the yard's pad), and its moving parts. */
+  model: THREE.Object3D;
   materials: THREE.MeshStandardMaterial[];
   parts: ActiveParts | null;
 }
@@ -337,26 +310,23 @@ interface CrateView {
   place: Place;
 }
 
-/** docs/specs/floor-growth.md. The crew member of one station. */
-interface Crew {
-  group: THREE.Group;
-  head: THREE.MeshBasicMaterial;
-  arm: THREE.Object3D;
-  kind: "agent" | "bot";
-  home: THREE.Vector3;
-  phase: number;
-}
+/**
+ * docs/specs/floor-growth.md. The crew member of one station: a bot is the procedural wheeled
+ * figure of props.ts; an agent is a billboarded character sprite (docs/specs/factory-floor.md).
+ */
+type StationCrewMember =
+  | { kind: "bot"; group: THREE.Group; head: THREE.MeshBasicMaterial; arm: THREE.Object3D; home: THREE.Vector3; phase: number }
+  | { kind: "agent"; character: Character; home: THREE.Vector3; phase: number };
 
-interface Figure {
-  group: THREE.Group;
-  head: THREE.Mesh;
+/** One operator session beyond a station's own crew member, or the pill of the crew member's own session. */
+interface OperatorFigure {
+  character: Character;
   pill: HTMLDivElement;
 }
 
 /** docs/specs/retro-agent.md. The consultant of one running retro, who walks the lines it reads. */
-interface Consultant {
-  group: THREE.Group;
-  head: THREE.MeshBasicMaterial;
+interface RetroConsultant {
+  character: Character;
   pill: HTMLDivElement;
 }
 
@@ -384,70 +354,6 @@ const disposeTree = (object: THREE.Object3D): void => {
   });
 };
 
-/** Loads every model of the scene once, so a line is built without waiting. */
-export const loadModels = async (): Promise<Record<ModelName, THREE.Group>> => {
-  const loader = new GLTFLoader();
-  const entries = await Promise.all(
-    (Object.keys(MODELS) as ModelName[]).map(async (name) => {
-      const gltf: GLTF = await loader.loadAsync(`${MODEL_BASE}${MODELS[name]}`);
-      return [name, gltf.scene] as const;
-    }),
-  );
-  return Object.fromEntries(entries) as Record<ModelName, THREE.Group>;
-};
-
-/**
- * The Night shift look of a Kenney model: its own colour map turned to the grey of the theme,
- * so the shapes, windows and panels keep their detail, and the warm accent parts of the map
- * (the orange bands) turned to a dim cyan. A machine stays matte; only state lights it.
- */
-const themedMaterials = new Map<string, THREE.MeshStandardMaterial>();
-const themedMaterial = (original: THREE.Material, tint: number, accent: number, own = false): THREE.MeshStandardMaterial => {
-  const map = (original as THREE.MeshStandardMaterial).map ?? null;
-  const key = `${map?.uuid ?? "none"}:${tint}:${accent}`;
-  const known = own ? undefined : themedMaterials.get(key);
-  if (known !== undefined) return known;
-  const material = new THREE.MeshStandardMaterial({ map, color: tint, roughness: 0.82, metalness: 0.08 });
-  const accentColor = new THREE.Color(accent);
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.accentColor = { value: accentColor };
-    shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "uniform vec3 accentColor;\nvoid main() {")
-      .replace(
-        "#include <map_fragment>",
-        `#ifdef USE_MAP
-  vec4 texel = texture2D( map, vMapUv );
-  float light = dot( texel.rgb, vec3( 0.299, 0.587, 0.114 ) );
-  float warm = smoothstep( 0.12, 0.3, texel.r - texel.b );
-  diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.35 + 0.9 * light ), accentColor, warm );
-#endif`,
-      );
-  };
-  if (!own) themedMaterials.set(key, material);
-  return material;
-};
-
-/** One copy of a model, scaled to a footprint and standing on the floor at the origin, in the theme. */
-const placeModel = (source: THREE.Group, size: { w: number; d: number; h: number }, tint: number, accent: number, own = false): THREE.Group => {
-  const model = source.clone(true);
-  const box = new THREE.Box3().setFromObject(model);
-  const dimensions = box.getSize(new THREE.Vector3());
-  const scale = Math.min(size.w / Math.max(dimensions.x, 0.001), size.d / Math.max(dimensions.z, 0.001), size.h / Math.max(dimensions.y, 0.001));
-  model.scale.setScalar(scale);
-  const scaled = new THREE.Box3().setFromObject(model);
-  const center = scaled.getCenter(new THREE.Vector3());
-  model.position.set(-center.x, -scaled.min.y, -center.z);
-  model.traverse((node) => {
-    const mesh = node as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const original = Array.isArray(mesh.material) ? mesh.material[0]! : mesh.material;
-    mesh.material = themedMaterial(original, tint, accent, own);
-  });
-  const group = new THREE.Group();
-  group.add(model);
-  return group;
-};
-
 export class FloorScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -468,11 +374,11 @@ export class FloorScene {
   private machines = new Map<string, Machine>();
   private signs = new Map<string, HTMLDivElement>();
   private crates = new Map<string, CrateView>();
-  private figures = new Map<string, Figure>();
+  private figures = new Map<string, OperatorFigure>();
   private crews = new Map<string, { group: THREE.Group; pill: HTMLDivElement }>();
-  private consultants = new Map<string, Consultant>();
+  private consultants = new Map<string, RetroConsultant>();
   private badges: HTMLDivElement[] = [];
-  private stationCrew = new Map<string, Crew>();
+  private stationCrew = new Map<string, StationCrewMember>();
   private silos = new Map<string, { cap: THREE.MeshBasicMaterial; label: HTMLDivElement; point: THREE.Vector3 }>();
   /** The silos of a field, for the hover that names one. */
   private siloHits: Array<{ object: THREE.Object3D; key: string }> = [];
@@ -485,9 +391,12 @@ export class FloorScene {
   private puffs: Array<{ mesh: THREE.Mesh; bornAt: number }> = [];
   private lastPuff = new Map<string, number>();
   /** docs/specs/floor-active.md. The repair belt and transfer plates of each line, lit while a crate rides them. */
-  private repairBelts = new Map<string, THREE.MeshStandardMaterial[]>();
+  private repairBelts = new Map<string, Array<{ material: THREE.MeshBasicMaterial; idleColor: number }>>();
   private readonly puffGeometry = new THREE.SphereGeometry(0.28, 10, 8);
-  private belts: THREE.Texture[] = [];
+  /** Cloned, repeating copies of the floor and path tiles: the ground, and every belt surface. */
+  private tileTextures: THREE.Texture[] = [];
+  /** The belt tiles among them, which scroll slowly to read as flow. The floor itself never does. */
+  private scrollingTextures: THREE.Texture[] = [];
   /** docs/specs/floor-replay.md, DI-21.373. The floor answer, parsed once, and the moment the frames draw. */
   private floor: FloorIndex | null = null;
   private floorChanged = false;
@@ -516,7 +425,7 @@ export class FloorScene {
 
   constructor(
     private readonly container: HTMLElement,
-    private readonly models: Record<ModelName, THREE.Group>,
+    private readonly sprites: SpriteAssets,
     private readonly options: {
       reducedMotion: boolean;
       /** The one floor clock. The scene advances it once per frame, and every part reads it. */
@@ -584,7 +493,12 @@ export class FloorScene {
     canvas.removeEventListener("wheel", this.onWheel);
     disposeTree(this.scene);
     Object.values(this.props).forEach((material) => material.dispose());
-    this.belts.forEach((texture) => texture.dispose());
+    this.tileTextures.forEach((texture) => texture.dispose());
+    this.figures.forEach((figure) => figure.character.dispose());
+    this.stationCrew.forEach((crew) => {
+      if (crew.kind === "agent") crew.character.dispose();
+    });
+    this.consultants.forEach((consultant) => consultant.character.dispose());
     this.composer.dispose();
     this.renderer.dispose();
     canvas.remove();
@@ -600,6 +514,9 @@ export class FloorScene {
     if (same) this.updateGrowthSigns();
     if (same) return;
     this.lines = lines;
+    this.stationCrew.forEach((crew) => {
+      if (crew.kind === "agent") crew.character.dispose();
+    });
     this.stationCrew.clear();
     this.silos.forEach((entry) => entry.label.remove());
     this.silos.clear();
@@ -609,8 +526,9 @@ export class FloorScene {
     this.animated = emptyAnimated();
     disposeTree(this.world);
     this.world.clear();
-    this.belts.forEach((texture) => texture.dispose());
-    this.belts = [];
+    this.tileTextures.forEach((texture) => texture.dispose());
+    this.tileTextures = [];
+    this.scrollingTextures = [];
     this.machines.forEach((machine) => machine.label.remove());
     this.machines.clear();
     this.repairBelts.clear();
@@ -618,19 +536,29 @@ export class FloorScene {
     this.signs.clear();
     this.crates.forEach((crate) => disposeTree(crate.group));
     this.crates.clear();
-    this.figures.forEach((figure) => figure.pill.remove());
+    this.figures.forEach((figure) => {
+      figure.character.dispose();
+      figure.pill.remove();
+    });
     this.figures.clear();
     this.crews.forEach((crew) => crew.pill.remove());
     this.crews.clear();
-    this.consultants.forEach((consultant) => consultant.pill.remove());
+    this.consultants.forEach((consultant) => {
+      consultant.character.dispose();
+      consultant.pill.remove();
+    });
     this.consultants.clear();
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x171c1e, roughness: 1 }));
+    // docs/specs/factory-floor.md. The office floor: one pixel-art tile, repeated. Its own seams
+    // read as the grid, so the floor needs none drawn over it.
+    const floorTexture = this.sprites.floor.main.clone();
+    floorTexture.needsUpdate = true;
+    const floorSize = 400;
+    floorTexture.repeat.set(floorSize / TILE_WORLD_SIZE, floorSize / TILE_WORLD_SIZE);
+    this.tileTextures.push(floorTexture);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(floorSize, floorSize), new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 1 }));
     floor.rotation.x = -Math.PI / 2;
     this.world.add(floor);
-    const grid = new THREE.GridHelper(400, 200, 0x1c2427, 0x1c2427);
-    grid.position.y = 0.01;
-    this.world.add(grid);
 
     this.lineOffsets = [];
     lines.forEach((line, index) => {
@@ -728,46 +656,26 @@ export class FloorScene {
     return 4;
   }
 
-  private stripeTexture(): THREE.CanvasTexture {
-    const canvas = document.createElement("canvas");
-    canvas.width = 64;
-    canvas.height = 16;
-    const context = canvas.getContext("2d")!;
-    context.fillStyle = "#141b1e";
-    context.fillRect(0, 0, 64, 16);
-    context.fillStyle = "#1d2a2e";
-    for (let x = 0; x < 64; x += 16) context.fillRect(x, 0, 6, 16);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    this.belts.push(texture);
-    return texture;
-  }
-
-  private belt(x0: number, x1: number, z: number, width: number, tint: number = MODEL_TINT.belt): THREE.MeshStandardMaterial {
-    // The conveyor model, repeated along the belt, carries a moving stripe so the belt runs.
+  /**
+   * docs/specs/floor-active.md. A walking path, not a conveyor: a tiled office floor texture
+   * (the main line's walkway tile, or the repair belt's own tile), with its own tiles scrolling
+   * slowly to read as flow. `idleColor` is the colour the tick loop restores once a repair is no
+   * longer riding it; the main belt never changes colour, so it has no entry in `repairBelts`.
+   */
+  private belt(x0: number, x1: number, z: number, width: number, variant: "main" | "repair" = "main"): { material: THREE.MeshBasicMaterial; idleColor: number } {
     const length = x1 - x0;
-    const source = this.models.conveyor;
-    const size = new THREE.Box3().setFromObject(source).getSize(new THREE.Vector3());
-    const pieces = Math.max(1, Math.round(length / Math.max(width, 0.5)));
-    const piece = length / pieces;
-    for (let index = 0; index < pieces; index += 1) {
-      // A conveyor model runs along its longer side. One that runs along z is fitted turned, then
-      // turned to run along x.
-      const alongZ = size.z > size.x;
-      const model = placeModel(source, alongZ ? { w: width, d: piece, h: 0.5 } : { w: piece, d: width, h: 0.5 }, tint, TOKENS.idleGlow);
-      if (alongZ) model.rotation.y = Math.PI / 2;
-      model.position.set(x0 + piece * (index + 0.5), 0, z);
-      this.world.add(model);
-    }
-    const texture = this.stripeTexture();
-    texture.repeat.set(length / 1.4, 1);
-    const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 });
-    const surface = new THREE.Mesh(new THREE.PlaneGeometry(length, width * 0.8), material);
+    const base = variant === "repair" ? this.sprites.floor.repairPath : this.sprites.floor.path;
+    const texture = base.clone();
+    texture.needsUpdate = true;
+    texture.repeat.set(length / TILE_WORLD_SIZE, width / TILE_WORLD_SIZE);
+    this.tileTextures.push(texture);
+    this.scrollingTextures.push(texture);
+    const material = new THREE.MeshBasicMaterial({ map: texture });
+    const surface = new THREE.Mesh(new THREE.PlaneGeometry(length, width), material);
     surface.rotation.x = -Math.PI / 2;
-    surface.position.set((x0 + x1) / 2, 0.52, z);
+    surface.position.set((x0 + x1) / 2, 0.03, z);
     this.world.add(surface);
-    return material;
+    return { material, idleColor: 0xffffff };
   }
 
   private label(text: string, className: string): HTMLDivElement {
@@ -786,42 +694,51 @@ export class FloorScene {
     const padEdge = new THREE.LineSegments(new THREE.EdgesGeometry(pad.geometry), this.materials.padEdge);
     padEdge.position.copy(pad.position);
     this.world.add(padEdge);
-    this.belt(this.x(0) - 1.5, this.x(9) + 7, z + BELT_OFFSET, 1.2);
-    // The repair belt carries a crate back to the workshop. It stays dark until one rides it.
-    // docs/specs/floor-active.md. A transfer plate joins it to the main belt at each check station,
-    // where a failed check sends the crate off, and at the workshop, where it rejoins.
+    this.belt(this.x(0) - 1.5, this.x(9) + 7, z + BELT_OFFSET, 1.2, "main");
+    // The repair belt carries a crate back to the workshop. It stays its idle colour until one
+    // rides it. docs/specs/floor-active.md. A transfer plate joins it to the main belt at each
+    // check station, where a failed check sends the crate off, and at the workshop, where it
+    // rejoins.
     const repairFrom = this.x(stationIndex("workshop")) + BELT_STOP_SHIFT;
     const repairTo = this.x(stationIndex("inspect")) + BELT_STOP_SHIFT;
-    const repairSurfaces = [this.belt(repairFrom - 0.7, repairTo + 0.7, z + REPAIR_OFFSET, 0.8, 0x313c40)];
+    const repairSurfaces = [this.belt(repairFrom - 0.7, repairTo + 0.7, z + REPAIR_OFFSET, 0.8, "repair")];
     for (const key of ["workshop", "test", "lab", "inspect"] as const) {
-      const material = new THREE.MeshStandardMaterial({ color: 0x313c40, roughness: 0.8 });
+      const material = new THREE.MeshBasicMaterial({ color: 0x313c40 });
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.46, REPAIR_OFFSET - 0.5), material);
       plate.position.set(this.x(stationIndex(key)) + BELT_STOP_SHIFT, 0.25, z + (REPAIR_OFFSET + 0.5) / 2);
       this.world.add(plate);
-      repairSurfaces.push(material);
+      repairSurfaces.push({ material, idleColor: 0x313c40 });
     }
     this.repairBelts.set(line.productId, repairSurfaces);
 
-    const bin = placeModel(this.models.bin, { w: 2.4, d: 1.9, h: 1 }, MODEL_TINT.bin, 0x5a1c26);
+    const bin = makeBillboard(this.sprites.icons.bin, ICON_SIZE.bin);
     bin.position.set(this.x(stationIndex("inspect")), 0, z + BIN_OFFSET);
     this.world.add(bin);
 
     STATIONS.forEach((station, stationAt) => {
-      const size = FOOTPRINT[station.key];
-      const model = station.key === "yard" ? yardPad(size) : placeModel(this.models[station.key], size, MODEL_TINT.machine, STATION_COLOR[station.key], true);
       const mx = this.x(stationAt);
       const mz = station.key === "yard" ? z + YARD_Z : station.key === "gate" ? z : z + MACHINE_OFFSET;
+      const pick = { kind: "station", productId: line.productId, station: station.key } satisfies Pick;
+      const yard = station.key === "yard";
+      const model: THREE.Object3D = yard ? yardPad(YARD_FOOTPRINT) : makeBillboard(this.sprites.icons[station.key as IconName], ICON_SIZE[station.key as IconName]);
       model.position.set(mx, 0, mz);
-      model.userData.pick = { kind: "station", productId: line.productId, station: station.key } satisfies Pick;
-      model.traverse((node) => (node.userData.pick = model.userData.pick));
+      model.userData.pick = pick;
+      model.traverse((node) => (node.userData.pick = pick));
       this.world.add(model);
       model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
+      // A billboard is flat, so its own world-space bounds foreshorten under the camera's angle;
+      // its known footprint (yard's own size, or an icon's rendered width and height) gives the
+      // true box the strip and the active parts below stand against.
+      const box = yard
+        ? new THREE.Box3().setFromObject(model)
+        : new THREE.Box3(
+            new THREE.Vector3(mx - (model as THREE.Sprite).scale.x / 2, 0, mz - 0.3),
+            new THREE.Vector3(mx + (model as THREE.Sprite).scale.x / 2, (model as THREE.Sprite).scale.y, mz + 0.3),
+          );
       const height = box.max.y;
       // docs/specs/floor-active.md. The strip sits flush on the front face of the model as drawn,
       // not of its footprint, at the height of the face's middle.
       const glow = new THREE.MeshBasicMaterial({ color: TOKENS.idleGlow });
-      const yard = station.key === "yard";
       const strip = new THREE.Mesh(new THREE.BoxGeometry((box.max.x - box.min.x) * (yard ? 0.8 : 0.84), yard ? 0.1 : 0.16, 0.06), glow);
       strip.position.set((box.min.x + box.max.x) / 2, yard ? 0.28 : Math.max(0.35, height * 0.5), box.max.z + 0.035);
       strip.userData.pick = model.userData.pick;
@@ -901,17 +818,29 @@ export class FloorScene {
       return object;
     };
 
-    // Crew: one per station, beside its machine on the belt side.
+    // Crew: one per station, beside its machine on the belt side. A bot is the procedural wheeled
+    // figure of props.ts; an agent is a billboarded character sprite of its role.
     STATIONS.forEach((station, stationAt) => {
       const crew = STATION_CREW[station.key];
       if (crew === undefined) return;
-      const figure = crewFigure(m, crew.kind);
-      figure.group.scale.setScalar(1.45);
-      const home = new THREE.Vector3(this.x(stationAt) + FOOTPRINT[station.key].w / 2 + 0.75, 0, z - 2.1);
-      figure.group.position.copy(home);
-      figure.group.rotation.y = -Math.PI / 2;
-      this.world.add(figure.group);
-      this.stationCrew.set(`${line.productId}:${station.key}`, { ...figure, kind: crew.kind, home, phase: random() * Math.PI * 2 });
+      const home = new THREE.Vector3(this.x(stationAt) + 1.9, 0, z - 2.1);
+      const phase = random() * Math.PI * 2;
+      const key = `${line.productId}:${station.key}`;
+      if (crew.kind === "bot") {
+        const figure = crewFigure(m, "bot");
+        figure.group.scale.setScalar(1.45);
+        figure.group.position.copy(home);
+        figure.group.rotation.y = -Math.PI / 2;
+        this.world.add(figure.group);
+        this.stationCrew.set(key, { kind: "bot", ...figure, home, phase });
+        return;
+      }
+      const role = AGENT_ROLE[station.key];
+      if (role === undefined) return;
+      const character = makeCharacter(this.sprites.characters[role]);
+      character.sprite.position.copy(home);
+      this.world.add(character.sprite);
+      this.stationCrew.set(key, { kind: "agent", character, home, phase });
     });
 
     // The yard in front: a walkway, a safety rail, lamps, pallets and barrels.
@@ -996,17 +925,12 @@ export class FloorScene {
     return [from, new THREE.Vector3(from.x, 0, z + BELT_OFFSET), new THREE.Vector3(to.x, 0, z + BELT_OFFSET), to];
   }
 
-  private figure(key: string, head: number): Figure {
+  private figure(key: string, role: CharacterRole): OperatorFigure {
     const existing = this.figures.get(key);
     if (existing !== undefined) return existing;
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.9, 10), this.materials.figure);
-    body.position.y = 0.45;
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), new THREE.MeshBasicMaterial({ color: head }));
-    headMesh.position.y = 1.15;
-    group.add(body, headMesh);
-    this.world.add(group);
-    const figure = { group, head: headMesh, pill: this.label("", "floor-pill") };
+    const character = makeCharacter(this.sprites.characters[role]);
+    this.world.add(character.sprite);
+    const figure = { character, pill: this.label("", "floor-pill") };
     this.figures.set(key, figure);
     return figure;
   }
@@ -1078,7 +1002,7 @@ export class FloorScene {
     }
     this.options.onFrame(clock.at);
     const motion = !this.options.reducedMotion;
-    if (motion) this.belts.forEach((texture) => (texture.offset.x -= dt * 0.6));
+    if (motion) this.scrollingTextures.forEach((texture) => (texture.offset.x -= dt * 0.6));
     const moment = this.moment;
     const active = new Map<string, Tone>();
     /** The lines whose repair belt carries a crate now. */
@@ -1160,9 +1084,9 @@ export class FloorScene {
       }
       for (const [productId, surfaces] of this.repairBelts) {
         const lit = repairing.has(productId);
-        for (const surface of surfaces) {
-          surface.emissive.setHex(lit ? TOKENS.danger : 0x000000);
-          if (lit) surface.emissive.multiplyScalar(0.35 + (motion ? 0.15 * Math.sin(now / 200) : 0));
+        for (const { material, idleColor } of surfaces) {
+          material.color.setHex(lit ? TOKENS.danger : idleColor);
+          if (lit) material.color.multiplyScalar(0.85 + (motion ? 0.15 * Math.sin(now / 200) : 0));
         }
       }
       // A place with more crates than it shows names the rest as a count.
@@ -1194,41 +1118,41 @@ export class FloorScene {
         if (station === undefined || station === "setup") continue;
         const machine = this.machines.get(`${operator.productId}:${station}`);
         if (machine === undefined) continue;
+        const role = operator.role as CharacterRole;
         const key = `${operator.owner}:${operator.role}`;
         figuresSeen.add(key);
         const count = perMachine.get(`${operator.productId}:${station}`) ?? 0;
         perMachine.set(`${operator.productId}:${station}`, count + 1);
         const silent = clock.at - operator.lastOutputAt;
+        const silentNow = silent > SILENT_MS;
         const crewMember = this.stationCrew.get(`${operator.productId}:${station}`);
-        if (count === 0 && crewMember !== undefined) {
-          // The crew member works this session: its pill rides above it.
-          const figure = this.figure(key, TOKENS.accent);
-          figure.group.visible = false;
-          crewSessions.set(`${operator.productId}:${station}`, silent > SILENT_MS ? "silent" : operator.toolKind);
-          crewMember.head.color.setHex(silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
-          figure.pill.textContent = `${operator.role} · ${silent > SILENT_MS ? formatSilence(silent) : operator.toolKind}`;
-          figure.pill.dataset.tone = silent > SILENT_MS ? "warn" : "accent";
+        const figure = this.figure(key, role);
+        if (count === 0 && crewMember !== undefined && crewMember.kind === "agent") {
+          // The station's own crew character works this session; the figure only carries its pill.
+          figure.character.sprite.visible = false;
+          crewSessions.set(`${operator.productId}:${station}`, silentNow ? "silent" : operator.toolKind);
+          crewMember.character.setTint(silentNow ? TOKENS.warning : 0xffffff);
+          figure.pill.textContent = `${operator.role} · ${silentNow ? formatSilence(silent) : operator.toolKind}`;
+          figure.pill.dataset.tone = silentNow ? "warn" : "accent";
           figure.pill.hidden = false;
           this.place(figure.pill, crewMember.home.clone().setY(3.2));
           if ((active.get(`${operator.productId}:${station}`) ?? "idle") === "idle") active.set(`${operator.productId}:${station}`, "accent");
           continue;
         }
-        const figure = this.figure(key, silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
-        (figure.head.material as THREE.MeshBasicMaterial).color.setHex(silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
-        figure.group.position.set(machine.x + 1.6 + count * 0.9, 0.1, this.lineZ(operator.productId) - 0.9);
-        const speed = operator.toolKind === "edit" ? 9 : operator.toolKind === "shell" ? 5 : operator.toolKind === "browser" ? 3 : 1.6;
-        figure.head.position.y = 1.15 + (motion ? Math.abs(Math.sin((now / 1000) * speed)) * 0.06 : 0);
-        figure.group.rotation.y = motion && operator.toolKind === "browser" ? Math.sin(now / 800) * 0.6 : operator.toolKind === "read" ? -0.5 : 0;
-        figure.pill.textContent = `${operator.role} · ${silent > SILENT_MS ? formatSilence(silent) : operator.toolKind}`;
-        figure.pill.dataset.tone = silent > SILENT_MS ? "warn" : "accent";
+        figure.character.sprite.visible = true;
+        figure.character.sprite.position.set(machine.x + 1.6 + count * 0.9, 0, this.lineZ(operator.productId) - 0.9);
+        figure.character.update(now, !silentNow);
+        figure.character.setTint(silentNow ? TOKENS.warning : 0xffffff);
+        figure.pill.textContent = `${operator.role} · ${silentNow ? formatSilence(silent) : operator.toolKind}`;
+        figure.pill.dataset.tone = silentNow ? "warn" : "accent";
         figure.pill.hidden = false;
-        this.place(figure.pill, figure.group.position.clone().setY(2.2));
+        this.place(figure.pill, figure.character.sprite.position.clone().setY(2.2));
         if ((active.get(`${operator.productId}:${station}`) ?? "idle") === "idle") active.set(`${operator.productId}:${station}`, "accent");
       }
       for (const [key, figure] of this.figures) {
         if (figuresSeen.has(key)) continue;
-        this.world.remove(figure.group);
-        disposeTree(figure.group);
+        this.world.remove(figure.character.sprite);
+        figure.character.dispose();
         figure.pill.remove();
         this.figures.delete(key);
       }
@@ -1306,31 +1230,19 @@ export class FloorScene {
         const target = new THREE.Vector3(this.x(0) - 1 + along * (this.x(9) + 2), 0, this.lineZ(productId) + CONSULTANT_Z);
         let consultant = this.consultants.get(retro.retro.id);
         if (consultant === undefined) {
-          const figure = crewFigure(this.props, "agent");
-          // A consultant wears no helmet and carries a clipboard.
-          figure.group.traverse((node) => {
-            if ((node as THREE.Mesh).isMesh && (node as THREE.Mesh).material === this.props.hazard) node.visible = false;
-          });
-          const board = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.05), this.props.light);
-          board.position.set(-0.3, 0.95, 0.28);
-          board.rotation.x = -0.5;
-          const clip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.07), this.props.steel);
-          clip.position.set(-0.3, 1.18, 0.4);
-          clip.rotation.x = -0.5;
-          figure.group.add(board, clip);
-          figure.group.scale.setScalar(1.45);
-          figure.group.position.copy(target);
+          const character = makeCharacter(this.sprites.characters.consultant);
+          character.sprite.position.copy(target);
           const pick: Pick = { kind: "retro", id: retro.retro.id };
-          figure.group.traverse((node) => (node.userData.pick = pick));
-          this.world.add(figure.group);
+          character.sprite.userData.pick = pick;
+          this.world.add(character.sprite);
           const pill = this.label("", "floor-pill");
           pill.style.pointerEvents = "auto";
           pill.style.cursor = "pointer";
           pill.addEventListener("click", () => this.options.onPick(pick));
-          consultant = { group: figure.group, head: figure.head, pill };
+          consultant = { character, pill };
           this.consultants.set(retro.retro.id, consultant);
         }
-        const position = consultant.group.position;
+        const position = consultant.character.sprite.position;
         const step = target.clone().sub(position).setY(0);
         const distance = step.length();
         // The consultant walks at its speed in floor time. A seek puts it where the moment does.
@@ -1338,11 +1250,11 @@ export class FloorScene {
           position.copy(target);
         } else if (distance > 0.01) {
           position.add(step.multiplyScalar(Math.min(1, (CONSULTANT_SPEED * Math.max(0, clock.delta / 1000)) / distance)));
-          consultant.group.rotation.y = Math.atan2(target.x - position.x, target.z - position.z);
         }
-        position.y = motion && distance > 0.05 ? Math.abs(Math.sin(now / 160)) * 0.06 : 0;
+        position.y = motion && distance > 0.05 ? Math.abs(Math.sin(now / 160)) * 0.08 : 0;
         const silent = retro.lastOutputAt !== null && clock.at - retro.lastOutputAt > SILENT_MS;
-        consultant.head.color.setHex(silent ? TOKENS.warning : TOKENS.accent);
+        consultant.character.update(now, distance > 0.05 && !silent);
+        consultant.character.setTint(silent ? TOKENS.warning : 0xffffff);
         const name = this.lines.find((line) => line.productId === productId)?.name ?? "";
         const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(clock.at - retro.lastOutputAt!) : retro.toolKind;
         consultant.pill.textContent = `Retro · ${name} · ${doing}`;
@@ -1351,8 +1263,8 @@ export class FloorScene {
       }
       for (const [id, consultant] of this.consultants) {
         if (consultantsSeen.has(id)) continue;
-        this.world.remove(consultant.group);
-        disposeTree(consultant.group);
+        this.world.remove(consultant.character.sprite);
+        consultant.character.dispose();
         consultant.pill.remove();
         this.consultants.delete(id);
       }
@@ -1396,9 +1308,16 @@ export class FloorScene {
     }
     // docs/specs/floor-growth.md. The crew works only while its station is lit by real state.
     for (const [key, crew] of this.stationCrew) {
+      const session = crewSessions.get(key);
+      if (crew.kind === "agent") {
+        // The operator loop above already tinted it while a session claims it; here it only
+        // keeps the character's own idle or busy loop running.
+        crew.character.update(now, session !== undefined && session !== "silent");
+        if (session === undefined) crew.character.setTint(0xffffff);
+        continue;
+      }
       const tone = active.get(key);
       const working = tone !== undefined && tone !== "idle";
-      const session = crewSessions.get(key);
       if (session === undefined) {
         crew.head.color.setHex(working ? (tone === "danger" ? TOKENS.danger : tone === "warning" ? TOKENS.warning : tone === "success" ? TOKENS.success : TOKENS.accent) : 0x3d4f55);
       }
@@ -1487,7 +1406,7 @@ export class FloorScene {
     }
     if (pick.kind === "retro") {
       const consultant = this.consultants.get(pick.id);
-      return consultant === undefined ? null : this.toScreen(consultant.group.position.clone().setY(3.2));
+      return consultant === undefined ? null : this.toScreen(consultant.character.sprite.position.clone().setY(3.2));
     }
     return this.toScreen(new THREE.Vector3(this.x(0) - 5, 0, this.lineZ(pick.productId) + 11.5));
   }

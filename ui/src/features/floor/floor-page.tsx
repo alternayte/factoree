@@ -30,7 +30,7 @@ import {
   type StationKey,
 } from "./model";
 import { FloorClock } from "./clock";
-import { FloorScene, loadModels, type Pick } from "./scene";
+import { FloorScene, loadSprites, type Pick } from "./scene";
 import { REPLAY_SPEEDS, type FloorSearch } from "./search";
 
 const MAX_REPLAY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -251,10 +251,10 @@ function Floor({
     const container = stage.current;
     if (container === null) return;
     let disposed = false;
-    loadModels()
-      .then((models) => {
+    loadSprites()
+      .then((sprites) => {
         if (disposed) return;
-        scene.current = new FloorScene(container, models, {
+        scene.current = new FloorScene(container, sprites, {
           reducedMotion,
           clock,
           onFrame: showClock,
