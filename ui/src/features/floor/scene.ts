@@ -1135,7 +1135,7 @@ export class FloorScene {
           figure.pill.textContent = `${operator.role} · ${silentNow ? formatSilence(silent) : operator.toolKind}`;
           figure.pill.dataset.tone = silentNow ? "warn" : "accent";
           figure.pill.hidden = false;
-          this.place(figure.pill, crewMember.home.clone().setY(3.2));
+          this.place(figure.pill, crewMember.home.clone().setY(4.8));
           if ((active.get(`${operator.productId}:${station}`) ?? "idle") === "idle") active.set(`${operator.productId}:${station}`, "accent");
           continue;
         }
@@ -1146,7 +1146,7 @@ export class FloorScene {
         figure.pill.textContent = `${operator.role} · ${silentNow ? formatSilence(silent) : operator.toolKind}`;
         figure.pill.dataset.tone = silentNow ? "warn" : "accent";
         figure.pill.hidden = false;
-        this.place(figure.pill, figure.character.sprite.position.clone().setY(2.2));
+        this.place(figure.pill, figure.character.sprite.position.clone().setY(3.8));
         if ((active.get(`${operator.productId}:${station}`) ?? "idle") === "idle") active.set(`${operator.productId}:${station}`, "accent");
       }
       for (const [key, figure] of this.figures) {
@@ -1259,7 +1259,7 @@ export class FloorScene {
         const doing = retro.toolKind === null ? "walking the line" : silent ? formatSilence(clock.at - retro.lastOutputAt!) : retro.toolKind;
         consultant.pill.textContent = `Retro · ${name} · ${doing}`;
         consultant.pill.dataset.tone = silent ? "warn" : "accent";
-        this.place(consultant.pill, position.clone().setY(2.9));
+        this.place(consultant.pill, position.clone().setY(4.5));
       }
       for (const [id, consultant] of this.consultants) {
         if (consultantsSeen.has(id)) continue;
@@ -1406,7 +1406,7 @@ export class FloorScene {
     }
     if (pick.kind === "retro") {
       const consultant = this.consultants.get(pick.id);
-      return consultant === undefined ? null : this.toScreen(consultant.character.sprite.position.clone().setY(3.2));
+      return consultant === undefined ? null : this.toScreen(consultant.character.sprite.position.clone().setY(4.8));
     }
     return this.toScreen(new THREE.Vector3(this.x(0) - 5, 0, this.lineZ(pick.productId) + 11.5));
   }

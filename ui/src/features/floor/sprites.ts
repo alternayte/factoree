@@ -56,8 +56,9 @@ export const CHARACTER_SPRITES: Record<CharacterRole, { idle: string; run: strin
 };
 /** Each idle and run strip is a 12-frame loop of square frames, down-facing. */
 export const CHARACTER_FRAMES = 12;
-/** The world height a character sprite stands at. */
-export const CHARACTER_HEIGHT = 1.6;
+/** The world height a character sprite stands at. Twice a station icon's own body height, so the
+ * crew reads clearly next to the machines and the crates. */
+export const CHARACTER_HEIGHT = 3.2;
 
 /** The agent role at each station that has one (docs/specs/floor-growth.md STATION_CREW). */
 export const AGENT_ROLE: Partial<Record<StationKey, CharacterRole>> = {
