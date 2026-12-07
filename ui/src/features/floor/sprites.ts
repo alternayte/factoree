@@ -3,9 +3,8 @@ import type { StationKey } from "./model";
 /**
  * docs/specs/factory-floor.md. The retro office pixel-art assets the floor draws, bundled under
  * ui/public so the CSP default-src 'self' holds. Two packs: "Modern Office Revamped" (commercial
- * use allowed; floor tiles and station icons) and "Modern tiles_Free 2" (non-commercial only;
- * the four crew character sprites). Both licences sit beside the assets at
- * ui/public/floor-sprites/LICENSES.md.
+ * use allowed; floor tiles and station icons) and "Modern tiles_Free 2" (non-commercial only; the
+ * four crew character sprites), used here for this prototype branch by explicit product decision.
  */
 export const SPRITE_BASE = "/floor-sprites/";
 
