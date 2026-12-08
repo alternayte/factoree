@@ -21,6 +21,7 @@ type Kind = Source["kind"];
 type Settings = NonNullable<PutContextSourceData["body"]["settings"]>;
 type McpSettings = Extract<Settings, { discoverTool: string }>;
 type LlmsTxtSettings = Extract<Settings, { kind?: "llms_txt" }>;
+type GitHubRepositorySettings = Extract<Settings, { kind?: "github_repository" }>;
 type Authority = NonNullable<McpSettings["authority"]>;
 
 /** SDD §22. The authority classes, highest first inside each domain. */
@@ -44,7 +45,12 @@ const AUTHORITIES: { value: Authority; domain: string }[] = [
   { value: "repository_configuration", domain: "system topology" },
 ];
 
-const KIND_LABEL: Record<Kind, string> = { mcp: "MCP server", backstage: "Backstage", llms_txt: "llms.txt" };
+const KIND_LABEL: Record<Kind, string> = {
+  mcp: "MCP server",
+  backstage: "Backstage",
+  llms_txt: "llms.txt",
+  github_repository: "GitHub repository",
+};
 
 /** docs/specs/external-context-delivery.md. The page caps a configuration cannot raise past. */
 const LLMS_MAX_PAGES = 20;
@@ -54,12 +60,28 @@ const SOURCE_ID_PATTERN = "[a-z0-9][a-z0-9._:\\-]*";
 
 const isMcp = (settings: Settings): settings is McpSettings => "discoverTool" in settings;
 const isLlmsTxt = (settings: Settings): settings is LlmsTxtSettings => settings.kind === "llms_txt";
+const isGitHubRepository = (settings: Settings): settings is GitHubRepositorySettings =>
+  settings.kind === "github_repository";
 
-/** The authority of a source. A Backstage catalog is always declarative topology. */
+/** The globs of a comma or line separated list. */
+const globsOf = (text: string): string[] =>
+  text
+    .split(/[\n,]/)
+    .map((glob) => glob.trim())
+    .filter((glob) => glob.length > 0);
+
+/**
+ * The authority of a source. A Backstage catalog is always declarative topology. A GitHub
+ * repository classifies each file by its path.
+ */
 const authorityOf = (source: Source): string =>
-  isMcp(source.settings) || isLlmsTxt(source.settings)
-    ? (source.settings.authority ?? "prose_documentation")
-    : "declarative_catalog";
+  isGitHubRepository(source.settings)
+    ? (source.settings.authority ?? []).length > 0
+      ? `by path; architecture documentation: ${(source.settings.authority ?? []).join(", ")}`
+      : "by path"
+    : isMcp(source.settings) || isLlmsTxt(source.settings)
+      ? (source.settings.authority ?? "prose_documentation")
+      : "declarative_catalog";
 
 const secretNameFor = (sourceId: string) =>
   `${
@@ -69,7 +91,7 @@ const secretNameFor = (sourceId: string) =>
       .replace(/^_+|_+$/g, "") || "CONTEXT_SOURCE"
   }_TOKEN`;
 
-/** Issue 8. The Backstage catalogs, MCP servers and llms.txt files a run of this product reads context from. */
+/** Issue 8. The Backstage catalogs, MCP servers, llms.txt files and GitHub repositories a run of this product reads context from. */
 export function ContextSourcesSection({
   productId,
   linearWorkspaceId,
@@ -97,8 +119,12 @@ export function ContextSourcesSection({
 
   return (
     <Section
-      title={<PreviewTitle features={["external-context-delivery"]}>Context sources</PreviewTitle>}
-      description="Backstage catalogs, MCP servers and llms.txt files that a run reads context from. Linear and the repositories need no entry."
+      title={
+        <PreviewTitle features={["external-context-delivery", "github-repository-context-source"]}>
+          Context sources
+        </PreviewTitle>
+      }
+      description="Backstage catalogs, MCP servers, llms.txt files and other GitHub repositories that a run reads context from. Linear and the product repositories need no entry."
       actions={
         canEdit && adding === null ? (
           <>
@@ -107,6 +133,9 @@ export function ContextSourcesSection({
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setAdding("llms_txt")}>
               Add llms.txt
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAdding("github_repository")}>
+              Add GitHub repository
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setAdding("backstage")}>
               Add Backstage
@@ -161,7 +190,23 @@ export function ContextSourcesSection({
                     </dd>
                   </>
                 ) : null}
-                {isLlmsTxt(source.settings) ? (
+                {isGitHubRepository(source.settings) ? (
+                  <>
+                    <dt className="t-label text-mute">Ref</dt>
+                    <dd className="t-value min-w-0 break-all text-body">
+                      {source.settings.ref ?? <span className="font-sans text-mute">default branch</span>}
+                    </dd>
+                    <dt className="t-label text-mute">Paths</dt>
+                    <dd className="t-value min-w-0 break-all text-body">
+                      {(source.settings.paths ?? []).length > 0 ? (
+                        (source.settings.paths ?? []).join(", ")
+                      ) : (
+                        <span className="font-sans text-mute">every file</span>
+                      )}
+                    </dd>
+                  </>
+                ) : null}
+                {isLlmsTxt(source.settings) || isGitHubRepository(source.settings) ? (
                   <>
                     <dt className="t-label text-mute">Pages</dt>
                     <dd className="t-value min-w-0 break-all text-body">
@@ -172,7 +217,11 @@ export function ContextSourcesSection({
                 ) : null}
                 <dt className="t-label text-mute">Credential</dt>
                 <dd className="t-value min-w-0 break-all text-body">
-                  {source.secretName ?? <span className="font-sans text-mute">none</span>}
+                  {isGitHubRepository(source.settings) ? (
+                    <span className="font-sans text-mute">the GitHub App</span>
+                  ) : (
+                    (source.secretName ?? <span className="font-sans text-mute">none</span>)
+                  )}
                 </dd>
                 <dt className="t-label text-mute">Last read</dt>
                 <dd className="min-w-0 text-body">
@@ -231,6 +280,10 @@ function SourceForm({
   const [primaryComponent, setPrimaryComponent] = useState("");
   const [maxPages, setMaxPages] = useState("5");
   const [maxPageKib, setMaxPageKib] = useState("256");
+  const [ref, setRef] = useState("");
+  const [paths, setPaths] = useState("");
+  const [authorityGlobs, setAuthorityGlobs] = useState("");
+  const github = kind === "github_repository";
   const [credential, setCredential] = useState("");
   const [secretName, setSecretName] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -243,7 +296,16 @@ function SourceForm({
       ? { kind: "mcp", discoverTool: discoverTool.trim(), fetchTool: fetchTool.trim(), authority }
       : kind === "llms_txt"
         ? { kind: "llms_txt", authority, maxPages: Number(maxPages), maxPageBytes: Number(maxPageKib) * 1024 }
-        : { kind: "backstage", primaryComponent: primaryComponent.trim() || null };
+        : github
+          ? {
+              kind: "github_repository",
+              ref: ref.trim() || null,
+              paths: globsOf(paths),
+              authority: globsOf(authorityGlobs),
+              maxPages: Number(maxPages),
+              maxPageBytes: Number(maxPageKib) * 1024,
+            }
+          : { kind: "backstage", primaryComponent: primaryComponent.trim() || null };
 
   const test = useMutation({
     mutationFn: async () => {
@@ -253,8 +315,9 @@ function SourceForm({
         endpoint: endpoint.trim(),
         settings: settings(),
       };
-      if (credential) body.credential = credential;
-      else if (storedSecret) body.secretName = name;
+      // docs/specs/github-repository-context-source.md. The GitHub App reads a repository, with no secret.
+      if (!github && credential) body.credential = credential;
+      else if (!github && storedSecret) body.secretName = name;
       return (await testContextSource({ path: { id: productId }, query, body, throwOnError: true })).data;
     },
   });
@@ -269,7 +332,7 @@ function SourceForm({
 
   const save = useMutation({
     mutationFn: async () => {
-      if (credential) {
+      if (credential && !github) {
         // Kind test with no injection mark: the value stays on the worker and never reaches an agent.
         await putProductSecret({
           path: { id: productId, name },
@@ -285,7 +348,7 @@ function SourceForm({
           sourceId: sourceId.trim(),
           kind,
           endpoint: endpoint.trim(),
-          secretName: credential || storedSecret ? name : null,
+          secretName: !github && (credential || storedSecret) ? name : null,
           settings: settings(),
         },
         throwOnError: true,
@@ -334,7 +397,7 @@ function SourceForm({
           setLocalError(`A source named ${sourceId.trim()} exists. Choose another id, or delete that source first.`);
           return;
         }
-        if (credential && !name) {
+        if (!github && credential && !name) {
           setLocalError("Name the secret that stores the credential.");
           return;
         }
@@ -343,7 +406,13 @@ function SourceForm({
       }}
     >
       <p className="t-section">
-        {kind === "mcp" ? "New MCP server" : kind === "llms_txt" ? "New llms.txt" : "New Backstage catalog"}
+        {kind === "mcp"
+          ? "New MCP server"
+          : kind === "llms_txt"
+            ? "New llms.txt"
+            : github
+              ? "New GitHub repository"
+              : "New Backstage catalog"}
       </p>
       <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2">
         <Field
@@ -371,7 +440,9 @@ function SourceForm({
               ? "The MCP endpoint, for example https://mcp.example.com/mcp."
               : kind === "llms_txt"
                 ? "The URL of the llms.txt file, for example https://docs.example.com/llms.txt."
-                : "The base URL of the Backstage backend."
+                : github
+                  ? "The web address of the repository, for example https://github.com/acme/framework. The GitHub App must be installed on it."
+                  : "The base URL of the Backstage backend."
           }
           errors={fieldErrors.endpoint}
         >
@@ -426,11 +497,62 @@ function SourceForm({
             </Field>
             {authorityField}
           </>
-        ) : kind === "llms_txt" ? (
+        ) : kind === "llms_txt" || github ? (
           <>
+            {github ? (
+              <>
+                <Field label="Ref (optional)" hint="A branch, a tag or a commit SHA. Empty reads the default branch.">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      mono
+                      autoComplete="off"
+                      placeholder="main"
+                      value={ref}
+                      onChange={(e) => change(setRef)(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  label="Paths (optional)"
+                  hint="Globs of the files a run may read, comma separated. Empty reads every file."
+                >
+                  {(props) => (
+                    <Input
+                      {...props}
+                      mono
+                      autoComplete="off"
+                      placeholder="docs/**, decisions/**"
+                      value={paths}
+                      onChange={(e) => change(setPaths)(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  label="Architecture documentation (optional)"
+                  hint="Globs of the Markdown files that carry architecture authority, as context.authority in a repository config. The repository's own config adds to them."
+                  className="sm:col-span-2"
+                >
+                  {(props) => (
+                    <Input
+                      {...props}
+                      mono
+                      autoComplete="off"
+                      placeholder="policies/**, standards/**"
+                      value={authorityGlobs}
+                      onChange={(e) => change(setAuthorityGlobs)(e.target.value)}
+                    />
+                  )}
+                </Field>
+              </>
+            ) : null}
             <Field
-              label="Pages per run"
-              hint={`A run reads at most this many linked pages that match its topics. At most ${LLMS_MAX_PAGES}.`}
+              label={github ? "Files per run" : "Pages per run"}
+              hint={
+                github
+                  ? `A run reads at most this many files whose path or title matches its topics. At most ${LLMS_MAX_PAGES}.`
+                  : `A run reads at most this many linked pages that match its topics. At most ${LLMS_MAX_PAGES}.`
+              }
             >
               {(props) => (
                 <Input
@@ -446,8 +568,8 @@ function SourceForm({
               )}
             </Field>
             <Field
-              label="Page cap (KiB)"
-              hint={`A run skips a page larger than this. At most ${LLMS_MAX_PAGE_KIB} KiB.`}
+              label={github ? "File cap (KiB)" : "Page cap (KiB)"}
+              hint={`A run skips a ${github ? "file" : "page"} larger than this. At most ${LLMS_MAX_PAGE_KIB} KiB.`}
             >
               {(props) => (
                 <Input
@@ -462,7 +584,7 @@ function SourceForm({
                 />
               )}
             </Field>
-            {authorityField}
+            {github ? null : authorityField}
           </>
         ) : (
           <Field
@@ -482,37 +604,49 @@ function SourceForm({
             )}
           </Field>
         )}
-        <Field label="Credential (optional)" hint={credentialHint}>
-          {(props) => (
-            <Input
-              {...props}
-              mono
-              type="password"
-              autoComplete="off"
-              value={credential}
-              onChange={(e) => change(setCredential)(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Secret name" hint="Factoree sends the value as a bearer token.">
-          {(props) => (
-            <>
-              <Input
-                {...props}
-                mono
-                autoComplete="off"
-                list={secretListId}
-                value={name}
-                onChange={(e) => change(setSecretName)(e.target.value.toUpperCase())}
-              />
-              <datalist id={secretListId}>
-                {secretNames.map((n) => (
-                  <option key={n} value={n} />
-                ))}
-              </datalist>
-            </>
-          )}
-        </Field>
+        {github ? (
+          <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+            <span className="t-label">Credential</span>
+            <p className="t-hint">
+              Factoree reads the repository with a read-only token of the GitHub App. The App installation must belong
+              to this workspace. No secret is needed.
+            </p>
+          </div>
+        ) : (
+          <>
+            <Field label="Credential (optional)" hint={credentialHint}>
+              {(props) => (
+                <Input
+                  {...props}
+                  mono
+                  type="password"
+                  autoComplete="off"
+                  value={credential}
+                  onChange={(e) => change(setCredential)(e.target.value)}
+                />
+              )}
+            </Field>
+            <Field label="Secret name" hint="Factoree sends the value as a bearer token.">
+              {(props) => (
+                <>
+                  <Input
+                    {...props}
+                    mono
+                    autoComplete="off"
+                    list={secretListId}
+                    value={name}
+                    onChange={(e) => change(setSecretName)(e.target.value.toUpperCase())}
+                  />
+                  <datalist id={secretListId}>
+                    {secretNames.map((n) => (
+                      <option key={n} value={n} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+          </>
+        )}
       </div>
 
       {test.data ? (

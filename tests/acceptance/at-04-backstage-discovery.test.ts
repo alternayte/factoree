@@ -193,6 +193,9 @@ describe("AT-04 — Backstage discovery", () => {
         llms_txt: () => {
           throw new Error("unused");
         },
+        github_repository: () => {
+          throw new Error("unused");
+        },
       },
     });
 

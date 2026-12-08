@@ -333,6 +333,19 @@ Spec: [`docs/specs/github-app-discovery-wiring.md`](../specs/github-app-discover
 
 No live line.
 
+## github-repository-context-source
+
+Spec: [`docs/specs/github-repository-context-source.md`](../specs/github-repository-context-source.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Test on a private repository of the tenant's installation returns `ok: true`, the SHA and the class counts. | not run | by hand |  |  |  |  |  |
+| 2 | Test on a repository that the App cannot read returns `ok: false` and names the repository and the installation fault. | not run | by hand |  |  |  |  |  |
+| 3 | Test on a repository of another tenant's installation returns `ok: false`. | not run | by hand |  |  |  |  |  |
+| 4 | A run on factoree-test with the source set to a private docs repository freezes an `accepted_adr` item from it with the SHA and the path, and the work sprite has its context file. | not run | by hand |  |  |  |  |  |
+| 5 | A Superseded ADR in that repository is not in the context contract. | not run | by hand |  |  |  |  |  |
+| 6 | A product secret list shows no new secret after the source is added. | not run | by hand |  |  |  |  |  |
+
 ## host-credentials
 
 Spec: [`docs/specs/host-credentials.md`](../specs/host-credentials.md).

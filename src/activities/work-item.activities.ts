@@ -79,15 +79,19 @@ export const linkHostsFor = async (
   repositories: LinkRepository[],
 ): Promise<LinkHosts> => {
   const records = await dependencies.configurations.list(tenantId, productId);
-  const sources: LinkSourceHost[] = records
-    .filter((record) => record.enabled)
-    .map((record) => ({
+  const sources: LinkSourceHost[] = [];
+  for (const record of records) {
+    // docs/specs/github-repository-context-source.md. A GitHub repository source sits on the GitHub
+    // host, whose links the GitHub readers follow, so it is no link host of its own.
+    if (!record.enabled || record.settings.kind === "github_repository") continue;
+    sources.push({
       sourceId: record.sourceId,
       kind: record.kind,
       endpoint: record.endpoint,
       // SDD section 22. A Backstage item is a declarative catalog entry, as the source names it.
       authority: record.settings.kind === "backstage" ? "declarative_catalog" : record.settings.authority,
-    }));
+    });
+  }
   return { githubWebUrl: await dependencies.githubWebUrl(), repositories, sources };
 };
 

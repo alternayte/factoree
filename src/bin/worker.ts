@@ -74,10 +74,13 @@ import { McpContextSource } from "~/domain/context/mcp-source.js";
 import { McpJsonRpcClient } from "~/adapters/mcp/mcp-json-rpc-client.js";
 import { LlmsTxtClient } from "~/adapters/llms-txt/llms-txt-client.js";
 import { LlmsTxtContextSource } from "~/domain/context/llms-txt-source.js";
+import { GitHubRepositoryContextSource } from "~/domain/context/github-repository-source.js";
+import { GitHubRepositoryInstallations } from "~/adapters/github/repository-installation.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import type {
   BackstageSourceSettings,
   LlmsTxtSourceSettings,
+  GitHubRepositorySourceSettings,
   McpSourceSettings,
 } from "~/domain/context/context-source-configuration.js";
 import { ConfiguredContextSourceProvider } from "~/domain/context/context-source-provider.js";
@@ -450,6 +453,18 @@ const contextSecrets: ContextSourceSecretReader = {
   read: (tenantId, productId, name) => secrets.get(tenantId, productId, name),
 };
 
+// docs/specs/github-repository-context-source.md. The installation of a second repository must
+// belong to the tenant of the run.
+const githubRepositoryAccess = new GitHubRepositoryInstallations({
+  credentials: githubAppCredentials(settings),
+  tokens: githubTokens,
+  webBaseUrl: githubBaseUrl(settings),
+  tenantInstallations: async (tenantId) =>
+    (await prisma.gitHubInstallation.findMany({ where: { tenantId }, select: { githubInstallationId: true } })).map(
+      (row) => row.githubInstallationId,
+    ),
+});
+
 // DI-5.1. The Backstage and MCP sources are built per Run from the Product configuration.
 const contextConfigurations = new PrismaContextSourceConfigurationStore(prisma);
 const contextSources = new ConfiguredContextSourceProvider({
@@ -480,6 +495,17 @@ const contextSources = new ConfiguredContextSourceProvider({
         endpoint: record.endpoint,
         settings: record.settings as LlmsTxtSourceSettings,
         pages: new LlmsTxtClient({ endpoint: record.endpoint, token: credential }),
+      }),
+    // docs/specs/github-repository-context-source.md. A second repository, read through the GitHub
+    // App of the tenant. It names no secret.
+    github_repository: (record) =>
+      new GitHubRepositoryContextSource({
+        sourceId: record.sourceId,
+        tenantId: record.tenantId,
+        endpoint: record.endpoint,
+        settings: record.settings as GitHubRepositorySourceSettings,
+        reader: repositoryReader,
+        access: githubRepositoryAccess,
       }),
   },
 });

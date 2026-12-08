@@ -54,6 +54,7 @@ const providerOf = (
       backstage: (row) => stub(row.sourceId),
       mcp: (row) => stub(row.sourceId),
       llms_txt: (row) => stub(row.sourceId),
+      github_repository: (row) => stub(row.sourceId),
     },
   });
 

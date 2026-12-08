@@ -117,6 +117,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `floor-full-screen`: [Floor full screen, look and collapsible sidebar](docs/specs/floor-full-screen.md)
 - `floor-growth`: [Floor crew and growth](docs/specs/floor-growth.md)
 - `floor-replay`: [Floor replay controls](docs/specs/floor-replay.md)
+- `github-repository-context-source`: [GitHub repository context source](docs/specs/github-repository-context-source.md)
 - `host-credentials`: [Host credentials](docs/specs/host-credentials.md)
 - `implementer-self-check`: [Implementer self-check](docs/specs/implementer-self-check.md)
 - `kiln-sandbox-size`: [Kiln sandbox size](docs/specs/kiln-sandbox-size.md)

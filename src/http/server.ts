@@ -44,7 +44,7 @@ import { PrismaProductSpend } from "~/persistence/prisma/product-spend.prisma.js
 import { PrismaCostOverview } from "~/persistence/prisma/cost-overview.prisma.js";
 import { PrismaAgentSessionStore } from "~/persistence/prisma/agent-session.prisma.js";
 import { registerInstallationRoutes } from "./admin/installations.routes.js";
-import { registerContextSourceRoutes } from "./admin/context-sources.routes.js";
+import { registerContextSourceRoutes, type GitHubRepositoryContextDependencies } from "./admin/context-sources.routes.js";
 import { registerSettingsRoutes } from "./admin/settings.routes.js";
 import { registerRetroRoutes, type RetroRouteDependencies } from "./admin/retro.routes.js";
 import { registerSelfRetroRoutes } from "./admin/self-retro.routes.js";
@@ -159,6 +159,8 @@ export interface ServerDependencies {
   recordDraftPullRequest?: GitHubWebhookDependencies["recordDraftPullRequest"];
   /** docs/specs/pr-review-merge-and-deploy.md. Reads what one GitHub App installation granted. */
   readGitHubAccess?: ProductRouteDependencies["readGitHubAccess"];
+  /** docs/specs/github-repository-context-source.md. Reads a second repository through the GitHub App. */
+  githubRepositoryContext?: GitHubRepositoryContextDependencies;
   /** docs/specs/pr-review-merge-and-deploy.md, D5. The L4 pull requests whose gate failed. */
   pullRequestRecords?: ProductRouteDependencies["pullRequests"];
   /** The GitHub and Linear calls of setup. */
@@ -443,6 +445,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         contextSources: new PrismaContextSourceConfigurationStore(dependencies.prisma),
         repositories: dependencies.repositories,
         secrets: dependencies.secrets,
+        ...(dependencies.githubRepositoryContext === undefined ? {} : { githubRepository: dependencies.githubRepositoryContext }),
       });
       registerSandboxProviderRoutes(admin, {
         providers: sandboxProviders,

@@ -5448,7 +5448,7 @@ export type ListContextSourcesResponses = {
     tenantId: string;
     productId: string;
     sourceId: string;
-    kind: "backstage" | "mcp" | "llms_txt";
+    kind: "backstage" | "mcp" | "llms_txt" | "github_repository";
     enabled: boolean;
     endpoint: string;
     secretName: string | null;
@@ -5506,6 +5506,14 @@ export type ListContextSourcesResponses = {
             | "repository_configuration";
           maxPages?: number;
           maxPageBytes?: number;
+        }
+      | {
+          kind?: "github_repository";
+          ref?: string | null;
+          paths?: Array<string>;
+          authority?: Array<string>;
+          maxPages?: number;
+          maxPageBytes?: number;
         };
     createdAt: string;
     updatedAt: string;
@@ -5518,7 +5526,7 @@ export type ListContextSourcesResponse = ListContextSourcesResponses[keyof ListC
 export type PutContextSourceData = {
   body: {
     sourceId: string;
-    kind: "backstage" | "mcp" | "llms_txt";
+    kind: "backstage" | "mcp" | "llms_txt" | "github_repository";
     endpoint: string;
     enabled?: boolean;
     secretName?: string | null;
@@ -5576,6 +5584,14 @@ export type PutContextSourceData = {
             | "repository_configuration";
           maxPages?: number;
           maxPageBytes?: number;
+        }
+      | {
+          kind?: "github_repository";
+          ref?: string | null;
+          paths?: Array<string>;
+          authority?: Array<string>;
+          maxPages?: number;
+          maxPageBytes?: number;
         };
   };
   path: {
@@ -5613,7 +5629,7 @@ export type PutContextSourceResponses = {
     tenantId: string;
     productId: string;
     sourceId: string;
-    kind: "backstage" | "mcp" | "llms_txt";
+    kind: "backstage" | "mcp" | "llms_txt" | "github_repository";
     enabled: boolean;
     endpoint: string;
     secretName: string | null;
@@ -5671,6 +5687,14 @@ export type PutContextSourceResponses = {
             | "repository_configuration";
           maxPages?: number;
           maxPageBytes?: number;
+        }
+      | {
+          kind?: "github_repository";
+          ref?: string | null;
+          paths?: Array<string>;
+          authority?: Array<string>;
+          maxPages?: number;
+          maxPageBytes?: number;
         };
     createdAt: string;
     updatedAt: string;
@@ -5682,7 +5706,7 @@ export type PutContextSourceResponse = PutContextSourceResponses[keyof PutContex
 export type TestContextSourceData = {
   body: {
     sourceId: string;
-    kind: "backstage" | "mcp" | "llms_txt";
+    kind: "backstage" | "mcp" | "llms_txt" | "github_repository";
     endpoint: string;
     secretName?: string | null;
     settings?:
@@ -5737,6 +5761,14 @@ export type TestContextSourceData = {
             | "runtime_behavior"
             | "declarative_catalog"
             | "repository_configuration";
+          maxPages?: number;
+          maxPageBytes?: number;
+        }
+      | {
+          kind?: "github_repository";
+          ref?: string | null;
+          paths?: Array<string>;
+          authority?: Array<string>;
           maxPages?: number;
           maxPageBytes?: number;
         };
