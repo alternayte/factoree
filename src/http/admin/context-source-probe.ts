@@ -11,6 +11,7 @@ import type {
   McpSourceSettings,
 } from "~/domain/context/context-source-configuration.js";
 import { DEFAULT_REPOSITORY_CONTEXT_CONFIGURATION } from "~/domain/context/repository-context-configuration.js";
+import type { GitHubRepositoryContextSource } from "~/domain/context/github-repository-source.js";
 import { Redactor } from "~/telemetry/redaction.js";
 
 /** The goal the probe sends to a discover tool. A server can tell a test from a Run by it. */
@@ -28,6 +29,8 @@ export interface ContextSourceProbeInput {
   credential: string | null;
   /** The `owner/repo` slug of a repository of the Product, or null when it has none yet. */
   repositorySlug: string | null;
+  /** docs/specs/github-repository-context-source.md. The built source of a `github_repository` test, or null. */
+  githubRepository?: GitHubRepositoryContextSource | null;
 }
 
 export interface ContextSourceProbeItem {
@@ -242,6 +245,35 @@ const probeLlmsTxt = async (
 };
 
 /**
+ * docs/specs/github-repository-context-source.md. Pins the ref and lists the files a run can read:
+ * the SHA, the count per class and the first five paths.
+ */
+const probeGitHubRepository = async (source: GitHubRepositoryContextSource | null | undefined): Promise<ContextSourceProbeResult> => {
+  if (source === null || source === undefined) {
+    return { ok: false, message: "This API has no GitHub App access, so it cannot test a GitHub repository source.", itemCount: 0, items: [] };
+  }
+  let listing;
+  try {
+    listing = await source.inspect();
+  } catch (error) {
+    return { ok: false, message: errorText(error), itemCount: 0, items: [] };
+  }
+  const counts = new Map<string, number>();
+  for (const file of listing.files) counts.set(file.authority, (counts.get(file.authority) ?? 0) + 1);
+  const classes = [...counts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([authority, total]) => `${total} ${authority}`);
+  const truncated = listing.truncated ? " The file listing was truncated, so a run reads only part of the repository." : "";
+  return {
+    ok: listing.files.length > 0,
+    message:
+      listing.files.length === 0
+        ? `Factoree pinned ${listing.sha} and found no document or contract a run can read.${truncated}`
+        : `Factoree pinned ${listing.sha} and found ${listing.files.length} ${listing.files.length === 1 ? "file" : "files"} a run can read: ${classes.join(", ")}.${truncated}`,
+    itemCount: listing.files.length,
+    items: listing.files.slice(0, MAX_LISTED_ITEMS).map((file) => ({ ref: file.path, title: file.authority })),
+  };
+};
+
+/**
  * Issue 8. Tests one context source configuration before it is saved. SDD section 60: a server
  * can echo the credential back, so every text of the result passes a redactor that knows it.
  */
@@ -254,7 +286,9 @@ export const probeContextSource = async (
       ? await probeMcp(input, input.settings, fetchImpl)
       : input.settings.kind === "llms_txt"
         ? await probeLlmsTxt(input, fetchImpl)
-        : await probeBackstage(input, input.settings, fetchImpl);
+        : input.settings.kind === "github_repository"
+          ? await probeGitHubRepository(input.githubRepository)
+          : await probeBackstage(input, input.settings, fetchImpl);
   const redactor = new Redactor(input.credential === null ? [] : [input.credential]);
   return {
     ok: result.ok,

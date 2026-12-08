@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- GitHub repository context source (#199). A product can add a second GitHub repository, such as a private docs or framework repository, as a context source. Factoree reads it through the GitHub App with a read-only token, and accepts it only when the App installation belongs to the same workspace. No product secret is needed. Each file gets its class as in a reference repository: accepted ADRs, contracts, and Markdown files that the source's or the repository's own authority globs name as architecture documentation. Superseded and rejected ADRs drop out, and source code is never offered. A run keeps at most `maxPages` files whose path or front-matter title names its topics, and the work sprite gets them as context files. A save and **Test** refuse a repository the App cannot read (docs/specs/github-repository-context-source.md, DI-21.464 to DI-21.467).
+
 ## [0.36.1] - 2026-12-08
 
 ### Changed

@@ -1,4 +1,6 @@
 import { readDerivedHosts } from "~/domain/setup/derived-hosts.js";
+import { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
+import { GitHubRepositoryInstallations } from "~/adapters/github/repository-installation.js";
 import { credentialKeyOf } from "~/domain/products/host-credentials.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { PrismaRepositorySetupStore } from "~/persistence/prisma/repository-setup.prisma.js";
@@ -304,6 +306,20 @@ const app = buildServer({
     (await pullRequestRecords.recordDraftPullRequest(tenantId, repositoryFullName, number)) !== null,
   pullRequestRecords,
   readGitHubAccess: async (installationId) => readGitHubAppInstallation({ credentials: await readAppCredentials(), installationId }),
+  // docs/specs/github-repository-context-source.md. A save and a test read the second repository
+  // through the GitHub App, with an installation of the same tenant only.
+  githubRepositoryContext: {
+    reader: new GitRepositoryReader(),
+    access: new GitHubRepositoryInstallations({
+      credentials: readAppCredentials,
+      tokens: githubTokens,
+      webBaseUrl: githubBaseUrl(settings),
+      tenantInstallations: async (tenantId) =>
+        (await prisma.gitHubInstallation.findMany({ where: { tenantId }, select: { githubInstallationId: true } })).map(
+          (row) => row.githubInstallationId,
+        ),
+    }),
+  },
   setup: {
     github: {
       convertManifest: (input) => convertGitHubAppManifest(input),

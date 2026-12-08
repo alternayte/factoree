@@ -22555,7 +22555,8 @@
                     "enum": [
                       "backstage",
                       "mcp",
-                      "llms_txt"
+                      "llms_txt",
+                      "github_repository"
                     ]
                   },
                   "endpoint": {
@@ -22722,6 +22723,64 @@
                           }
                         },
                         "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "default": "github_repository",
+                            "type": "string",
+                            "enum": [
+                              "github_repository"
+                            ]
+                          },
+                          "ref": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "paths": {
+                            "default": [],
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "authority": {
+                            "default": [],
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "maxPages": {
+                            "default": 5,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          "maxPageBytes": {
+                            "default": 262144,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1048576
+                          }
+                        },
+                        "additionalProperties": false
                       }
                     ]
                   }
@@ -22788,7 +22847,8 @@
                       "enum": [
                         "backstage",
                         "mcp",
-                        "llms_txt"
+                        "llms_txt",
+                        "github_repository"
                       ]
                     },
                     "enabled": {
@@ -22949,6 +23009,64 @@
                             }
                           },
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "default": "github_repository",
+                              "type": "string",
+                              "enum": [
+                                "github_repository"
+                              ]
+                            },
+                            "ref": {
+                              "default": null,
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 255
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "paths": {
+                              "default": [],
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "authority": {
+                              "default": [],
+                              "maxItems": 100,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "maxPages": {
+                              "default": 5,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 20
+                            },
+                            "maxPageBytes": {
+                              "default": 262144,
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 1048576
+                            }
+                          },
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -23069,7 +23187,8 @@
                         "enum": [
                           "backstage",
                           "mcp",
-                          "llms_txt"
+                          "llms_txt",
+                          "github_repository"
                         ]
                       },
                       "enabled": {
@@ -23230,6 +23349,64 @@
                               }
                             },
                             "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "default": "github_repository",
+                                "type": "string",
+                                "enum": [
+                                  "github_repository"
+                                ]
+                              },
+                              "ref": {
+                                "default": null,
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 255
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "paths": {
+                                "default": [],
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                }
+                              },
+                              "authority": {
+                                "default": [],
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 300
+                                }
+                              },
+                              "maxPages": {
+                                "default": 5,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 20
+                              },
+                              "maxPageBytes": {
+                                "default": 262144,
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1048576
+                              }
+                            },
+                            "additionalProperties": false
                           }
                         ]
                       },
@@ -23322,7 +23499,8 @@
                     "enum": [
                       "backstage",
                       "mcp",
-                      "llms_txt"
+                      "llms_txt",
+                      "github_repository"
                     ]
                   },
                   "endpoint": {
@@ -23471,6 +23649,64 @@
                               "declarative_catalog",
                               "repository_configuration"
                             ]
+                          },
+                          "maxPages": {
+                            "default": 5,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          "maxPageBytes": {
+                            "default": 262144,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1048576
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "default": "github_repository",
+                            "type": "string",
+                            "enum": [
+                              "github_repository"
+                            ]
+                          },
+                          "ref": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 255
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "paths": {
+                            "default": [],
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "authority": {
+                            "default": [],
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
                           },
                           "maxPages": {
                             "default": 5,

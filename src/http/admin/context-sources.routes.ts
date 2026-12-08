@@ -11,6 +11,8 @@ import {
   backstageSettingsSchema,
   CONTEXT_SOURCE_KINDS,
   ContextSourceConfigurationError,
+  githubRepositorySettingsSchema,
+  type GitHubRepositorySourceSettings,
   llmsTxtSettingsSchema,
   mcpSettingsSchema,
   parseContextSourceSettings,
@@ -18,6 +20,17 @@ import {
 import { errorSchema, schemaOf, SESSION_SECURITY, useSchemasAsDocumentation } from "../openapi.js";
 import { probeContextSource } from "./context-source-probe.js";
 import { isMember } from "~/domain/products/membership.js";
+import type { RepositoryReader } from "~/adapters/github/git-repository-reader.js";
+import {
+  GitHubRepositoryContextSource,
+  type GitHubRepositoryAccess,
+} from "~/domain/context/github-repository-source.js";
+
+/** docs/specs/github-repository-context-source.md. What the API needs to read a second repository. */
+export interface GitHubRepositoryContextDependencies {
+  access: GitHubRepositoryAccess;
+  reader: RepositoryReader;
+}
 
 const TAGS = ["context sources"];
 
@@ -34,7 +47,12 @@ const createSchema = z
 
 // Documentation only: the route validates `settings` with `parseContextSourceSettings`, which
 // names the bad key. The document gives the UI client the three shapes. DI-14.52.
-const settingsDocumentation = z.union([backstageSettingsSchema, mcpSettingsSchema, llmsTxtSettingsSchema]);
+const settingsDocumentation = z.union([
+  backstageSettingsSchema,
+  mcpSettingsSchema,
+  llmsTxtSettingsSchema,
+  githubRepositorySettingsSchema,
+]);
 const createDocumentation = createSchema.extend({ settings: settingsDocumentation.optional() });
 
 /**
@@ -86,11 +104,30 @@ export const registerContextSourceRoutes = (
     contextSources: ContextSourceConfigurationStore;
     repositories: RepositoryRegistry;
     secrets: SecretStore;
+    githubRepository?: GitHubRepositoryContextDependencies;
   },
 ): void => {
   useSchemasAsDocumentation(app);
   const resolveTenant = async (linearWorkspaceId: string) =>
     dependencies.tenants.findByWorkspace(linearWorkspaceId);
+
+  /** docs/specs/github-repository-context-source.md. The source a save checks and a test lists. */
+  const githubSourceOf = (
+    tenantId: string,
+    sourceId: string,
+    endpoint: string,
+    settings: GitHubRepositorySourceSettings,
+  ): GitHubRepositoryContextSource | null =>
+    dependencies.githubRepository === undefined
+      ? null
+      : new GitHubRepositoryContextSource({
+          sourceId,
+          tenantId,
+          endpoint,
+          settings,
+          reader: dependencies.githubRepository.reader,
+          access: dependencies.githubRepository.access,
+        });
 
   app.post<{ Params: { id: string } }>(
     "/admin/products/:id/context-sources",
@@ -117,6 +154,22 @@ export const registerContextSourceRoutes = (
       if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
 
       try {
+        // docs/specs/github-repository-context-source.md. A missing installation, a repository the
+        // App cannot read and a ref that does not exist are refused here, not inside a run.
+        if (parsed.data.kind === "github_repository") {
+          assertContextSourceId(parsed.data.sourceId);
+          const settings = parseContextSourceSettings("github_repository", parsed.data.settings) as GitHubRepositorySourceSettings;
+          assertContextSourceEndpoint(parsed.data.sourceId, parsed.data.endpoint, "github_repository", parsed.data.secretName ?? null);
+          const source = githubSourceOf(tenant.id, parsed.data.sourceId, parsed.data.endpoint, settings);
+          if (source === null) {
+            return reply.code(400).send({ error: "This API has no GitHub App access, so it cannot save a GitHub repository source." });
+          }
+          try {
+            await source.pin();
+          } catch (error) {
+            return reply.code(400).send({ error: error instanceof Error ? error.message : String(error) });
+          }
+        }
         const record = await dependencies.contextSources.put({
           tenantId: tenant.id,
           productId: product.id,
@@ -167,7 +220,7 @@ export const registerContextSourceRoutes = (
         // The same checks a save runs, so a passing test never hides a configuration a save refuses.
         assertContextSourceId(body.sourceId);
         settings = parseContextSourceSettings(body.kind, body.settings);
-        assertContextSourceEndpoint(body.sourceId, body.endpoint);
+        assertContextSourceEndpoint(body.sourceId, body.endpoint, body.kind, body.secretName ?? null);
       } catch (error) {
         if (error instanceof ContextSourceConfigurationError) return reply.code(400).send({ error: error.message });
         throw error;
@@ -190,6 +243,8 @@ export const registerContextSourceRoutes = (
         settings,
         credential,
         repositorySlug: repository?.fullName ?? null,
+        githubRepository:
+          settings.kind === "github_repository" ? githubSourceOf(tenant.id, body.sourceId, body.endpoint, settings) : null,
       });
     },
   );

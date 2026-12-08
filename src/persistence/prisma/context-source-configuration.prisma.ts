@@ -61,7 +61,7 @@ export class PrismaContextSourceConfigurationStore implements ContextSourceConfi
   ): Promise<ContextSourceConfigurationRecord> {
     assertContextSourceId(input.sourceId);
     const settings = parseContextSourceSettings(input.kind, input.settings);
-    assertContextSourceEndpoint(input.sourceId, input.endpoint);
+    assertContextSourceEndpoint(input.sourceId, input.endpoint, input.kind, input.secretName ?? null);
     const data = {
       tenantId: input.tenantId,
       productId: input.productId,

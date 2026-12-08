@@ -7,7 +7,7 @@ import { AUTHORITY_CLASSES, type AuthorityClass } from "./authority.js";
  * row configures a Backstage catalog, a generic MCP server, or an llms.txt file
  * (docs/specs/external-context-delivery.md).
  */
-export const CONTEXT_SOURCE_KINDS = ["backstage", "mcp", "llms_txt"] as const;
+export const CONTEXT_SOURCE_KINDS = ["backstage", "mcp", "llms_txt", "github_repository"] as const;
 
 export type ContextSourceKind = (typeof CONTEXT_SOURCE_KINDS)[number];
 
@@ -91,6 +91,35 @@ export const llmsTxtSettingsSchema = z
   })
   .strict();
 
+/** docs/specs/github-repository-context-source.md. A path or a glob relative to the repository root. */
+const REPOSITORY_GLOB = z
+  .string()
+  .min(1)
+  .max(300)
+  .refine(
+    (value) => !value.startsWith("/") && !value.startsWith("./") && !value.split("/").includes(".."),
+    "must be relative to the repository root, with no leading ./",
+  );
+
+/**
+ * docs/specs/github-repository-context-source.md. A second GitHub repository read through the
+ * GitHub App of the tenant. `ref` null reads the default branch. `paths` limits the files, and
+ * `authority` holds the globs of the Markdown files that carry architecture authority, as the
+ * `context.authority` of a repository config does. The page caps are those of llms.txt.
+ */
+export const githubRepositorySettingsSchema = z
+  .object({
+    kind: z.literal("github_repository").default("github_repository"),
+    ref: z.string().min(1).max(255).nullable().default(null),
+    paths: z.array(REPOSITORY_GLOB).max(100).default([]),
+    authority: z.array(REPOSITORY_GLOB).max(100).default([]),
+    maxPages: z.number().int().min(1).max(LLMS_TXT_MAX_PAGES).default(5),
+    maxPageBytes: z.number().int().min(1).max(LLMS_TXT_MAX_PAGE_BYTES).default(256 * 1024),
+  })
+  .strict();
+
+export type GitHubRepositorySourceSettings = z.infer<typeof githubRepositorySettingsSchema>;
+
 export type BackstageSourceSettings = z.infer<typeof backstageSettingsSchema>;
 
 export interface LlmsTxtSourceSettings {
@@ -109,7 +138,11 @@ export interface McpSourceSettings {
   maxCandidates: number;
 }
 
-export type ContextSourceSettings = BackstageSourceSettings | McpSourceSettings | LlmsTxtSourceSettings;
+export type ContextSourceSettings =
+  | BackstageSourceSettings
+  | McpSourceSettings
+  | LlmsTxtSourceSettings
+  | GitHubRepositorySourceSettings;
 
 const describeIssue = (issue: z.core.$ZodIssue): string => {
   const path = issue.path.length === 0 ? "settings" : issue.path.join(".");
@@ -126,7 +159,13 @@ export const parseContextSourceSettings = (
   settings: unknown,
 ): ContextSourceSettings => {
   const schema =
-    kind === "backstage" ? backstageSettingsSchema : kind === "mcp" ? mcpSettingsSchema : llmsTxtSettingsSchema;
+    kind === "backstage"
+      ? backstageSettingsSchema
+      : kind === "mcp"
+        ? mcpSettingsSchema
+        : kind === "llms_txt"
+          ? llmsTxtSettingsSchema
+          : githubRepositorySettingsSchema;
   const parsed = schema.safeParse(settings ?? {});
   if (!parsed.success) {
     const detail = parsed.error.issues.map(describeIssue).join("; ");
@@ -134,7 +173,7 @@ export const parseContextSourceSettings = (
       `The ${kind} context source settings are invalid: ${detail}`,
     );
   }
-  if (parsed.data.kind === "backstage") return parsed.data;
+  if (parsed.data.kind === "backstage" || parsed.data.kind === "github_repository") return parsed.data;
   if (parsed.data.kind === "llms_txt") {
     return {
       kind: "llms_txt",
@@ -159,7 +198,12 @@ export const parseContextSourceSettings = (
  * a credential in the userinfo, the query or the fragment would reach a log line, an error message
  * and the Context Contract, so each is refused, and no message echoes the value.
  */
-export const assertContextSourceEndpoint = (sourceId: string, endpoint: string): void => {
+export const assertContextSourceEndpoint = (
+  sourceId: string,
+  endpoint: string,
+  kind?: ContextSourceKind,
+  secretName?: string | null,
+): void => {
   let url: URL;
   try {
     url = new URL(endpoint);
@@ -183,6 +227,53 @@ export const assertContextSourceEndpoint = (sourceId: string, endpoint: string):
         "fragment. An endpoint is a base address, and a credential belongs in a Product secret.",
     );
   }
+  if (kind === "github_repository") {
+    githubRepositoryOfEndpoint(sourceId, endpoint);
+    // docs/specs/github-repository-context-source.md. The GitHub App reads the repository, so a
+    // secret would be a second credential that nothing reads.
+    if (secretName !== undefined && secretName !== null) {
+      throw new ContextSourceConfigurationError(
+        `The GitHub repository context source "${sourceId}" reads through the GitHub App and names no Product secret.`,
+      );
+    }
+  }
+};
+
+/** docs/specs/github-repository-context-source.md. The repository an endpoint names. */
+export interface GitHubRepositoryEndpoint {
+  /** The web origin, such as `https://github.com`. */
+  origin: string;
+  /** The `owner/name` of the repository. */
+  fullName: string;
+  /** The clone URL. */
+  cloneUrl: string;
+}
+
+const GITHUB_NAME = /^[A-Za-z0-9_.-]+$/;
+
+/**
+ * docs/specs/github-repository-context-source.md. The endpoint is `https://<host>/<owner>/<name>`:
+ * the web address of one repository, with no `.git` and no further path.
+ */
+export const githubRepositoryOfEndpoint = (sourceId: string, endpoint: string): GitHubRepositoryEndpoint => {
+  const refuse = (): never => {
+    throw new ContextSourceConfigurationError(
+      `The endpoint of the GitHub repository context source "${sourceId}" must be ` +
+        "https://<host>/<owner>/<name>, the web address of one repository.",
+    );
+  };
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return refuse();
+  }
+  if (url.protocol !== "https:" || url.search !== "" || url.hash !== "" || url.username !== "" || url.password !== "") return refuse();
+  const parts = url.pathname.replace(/\/+$/, "").split("/").slice(1);
+  const [owner, name] = parts;
+  if (parts.length !== 2 || owner === undefined || name === undefined) return refuse();
+  if (!GITHUB_NAME.test(owner) || !GITHUB_NAME.test(name) || name.endsWith(".git")) return refuse();
+  return { origin: url.origin, fullName: `${owner}/${name}`, cloneUrl: `${url.origin}/${owner}/${name}.git` };
 };
 
 export interface ContextSourceConfigurationRecord {
