@@ -47,10 +47,10 @@ Spec: [`docs/specs/agent-session-usage-and-hangs.md`](../specs/agent-session-usa
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | After a c-dash run, `select role, outcome, cost_usd, turns, longest_turn_ms from "AgentSession" where run_id = '<id>'` returns a row for the refiner, the implementer, the validator and the reviewer, with cost above zero. | not run | by hand |  |  |  |  |  |
-| 2 | `GET /admin/runs/<id>` returns the same rows. `proof-pack.json` holds the totals per role. | not run | auto | first-run |  |  |  |  |
-| 3 | The Proof Pack in Linear shows one line with the total cost, the tokens and the model time. | not run | by hand |  |  |  |  |  |
-| 4 | With `AGENT_SILENCE_MINUTES=1` and a validator command that sleeps without output, the worker logs a hang, starts one fresh session, and on the second hang the run ends `FAILED` with `AGENT_HUNG`. | not run | by hand |  |  |  |  |  |
+| 1 | After a c-dash run, `select role, outcome, cost_usd, turns, longest_turn_ms from "AgentSession" where run_id = '<id>'` returns a row for the refiner, the implementer, the validator and the reviewer, with cost above zero. | passed | by hand |  | 2026-12-01 | 0.17.0 to 0.25.2 | GitHub issue 197, 44 passed runs | 37d783fdc06a8f0bdf8c7ece8dd2eb8a52454f0e |
+| 2 | `GET /admin/runs/<id>` returns the same rows. `proof-pack.json` holds the totals per role. | passed | auto | first-run | 2026-12-08 | 0.35.0 | operator attestation (#197) | 37d783fdc06a8f0bdf8c7ece8dd2eb8a52454f0e |
+| 3 | The Proof Pack in Linear shows one line with the total cost, the tokens and the model time. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 37d783fdc06a8f0bdf8c7ece8dd2eb8a52454f0e |
+| 4 | With `AGENT_SILENCE_MINUTES=1` and a validator command that sleeps without output, the worker logs a hang, starts one fresh session, and on the second hang the run ends `FAILED` with `AGENT_HUNG`. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 37d783fdc06a8f0bdf8c7ece8dd2eb8a52454f0e |
 
 ## autonomy-levels
 
@@ -58,12 +58,12 @@ Spec: [`docs/specs/autonomy-levels.md`](../specs/autonomy-levels.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | A ticket labelled payments in that product opens a draft pull request after verification, user validation and review all pass. The proof pack names the cap. | not run | by hand |  |  |  |  |  |
-| 4 | A ticket labelled database-migration in that product opens a pull request that is ready for review. | not run | by hand |  |  |  |  |  |
-| 5 | A ticket labelled factoree:l0 posts a context report, and no sandbox runs an implementer. | not run | by hand |  |  |  |  |  |
-| 6 | A ticket labelled factoree:l1 posts the evidence and opens no pull request. | not run | by hand |  |  |  |  |  |
-| 7 | A ticket on a pending product posts a report and opens no pull request. | not run | by hand |  |  |  |  |  |
-| 8 | A run that started at L3 stays L3 after an operator lowers the product to L2 during the run. | not run | by hand |  |  |  |  |  |
+| 3 | A ticket labelled payments in that product opens a draft pull request after verification, user validation and review all pass. The proof pack names the cap. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
+| 4 | A ticket labelled database-migration in that product opens a pull request that is ready for review. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
+| 5 | A ticket labelled factoree:l0 posts a context report, and no sandbox runs an implementer. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
+| 6 | A ticket labelled factoree:l1 posts the evidence and opens no pull request. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
+| 7 | A ticket on a pending product posts a report and opens no pull request. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
+| 8 | A run that started at L3 stays L3 after an operator lowers the product to L2 during the run. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
 
 ## blocked-by-wait
 
@@ -226,9 +226,9 @@ Spec: [`docs/specs/e2b-sandbox-provider.md`](../specs/e2b-sandbox-provider.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | With E2B in Settings > Install, an E2B API key and a pushed sandbox image, `just live` opens a pull request, and the run log names the image digest. | not run | by hand |  |  |  |  |  |
-| 4 | An implementer `curl` to a domain outside the allow list fails inside the E2B sandbox. | not run | by hand |  |  |  |  |  |
-| 5 | The second run of the same repository restores the warm snapshot. | not run | by hand |  |  |  |  |  |
+| 3 | With E2B in Settings > Install, an E2B API key and a pushed sandbox image, `just live` opens a pull request, and the run log names the image digest. | passed | by hand |  | 2026-11-22 | 0.21.x | FAC-106 8ab01246, alternayte/anthology#35 | 21cd17aa8c6fbd4293bbea50d4a3db8b8e2110b1 |
+| 4 | An implementer `curl` to a domain outside the allow list fails inside the E2B sandbox. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 21cd17aa8c6fbd4293bbea50d4a3db8b8e2110b1 |
+| 5 | The second run of the same repository restores the warm snapshot. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 21cd17aa8c6fbd4293bbea50d4a3db8b8e2110b1 |
 
 ## early-review-sprite
 
@@ -236,11 +236,11 @@ Spec: [`docs/specs/early-review-sprite.md`](../specs/early-review-sprite.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | In a run that passes, the `run_stage` row `prepare_check_sprite` of the reviewer starts before the `verify` row ends, and the `reviewer` row starts within seconds of the `verify` row end. | not run | by hand |  |  |  |  |  |
-| 2 | On anthology, the time from the end of `verify` to `publish` is 3 to 5 minutes shorter than in the four runs of 2026-11-09. | not run | by hand |  |  |  |  |  |
-| 3 | The `verify` row of anthology runs stays in today's range (`test` 487 to 527 seconds) with 2 runs at a time. A longer verify means the overlap costs CPU. | not run | by hand |  |  |  |  |  |
-| 4 | In a run whose verify fails, Kiln shows no reviewer check sprite of the failed attempt once the build ends, and the repair attempt starts before that build ends. | not run | by hand |  |  |  |  |  |
-| 5 | After a run ends, Kiln holds no check sprite of the run whose `metadata.factoree_run_id` matches. | not run | by hand |  |  |  |  |  |
+| 1 | In a run that passes, the `run_stage` row `prepare_check_sprite` of the reviewer starts before the `verify` row ends, and the `reviewer` row starts within seconds of the `verify` row end. | passed | by hand |  | 2026-12-01 | 0.9.2 to 0.25.2 | GitHub issue 197, run 76f5a7bf | 5f849fbdddf9b0d4cb34d2124265e371a02452dd |
+| 2 | On anthology, the time from the end of `verify` to `publish` is 3 to 5 minutes shorter than in the four runs of 2026-11-09. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 5f849fbdddf9b0d4cb34d2124265e371a02452dd |
+| 3 | The `verify` row of anthology runs stays in today's range (`test` 487 to 527 seconds) with 2 runs at a time. A longer verify means the overlap costs CPU. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 5f849fbdddf9b0d4cb34d2124265e371a02452dd |
+| 4 | In a run whose verify fails, Kiln shows no reviewer check sprite of the failed attempt once the build ends, and the repair attempt starts before that build ends. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 5f849fbdddf9b0d4cb34d2124265e371a02452dd |
+| 5 | After a run ends, Kiln holds no check sprite of the run whose `metadata.factoree_run_id` matches. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 5f849fbdddf9b0d4cb34d2124265e371a02452dd |
 
 ## egress-honesty-and-issue-status
 
@@ -364,12 +364,12 @@ Spec: [`docs/specs/kiln-sandbox-provider.md`](../specs/kiln-sandbox-provider.md)
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `SANDBOX_ADAPTER=kiln just live` opens a pull request, and the run log names the Kiln image digest. | not run | by hand |  |  |  |  |  |
-| 2 | The second run of the same repository forks the warm snapshot, and its log shows no opencode install. | not run | by hand |  |  |  |  |  |
-| 3 | An implementer `curl` to a domain outside the allow list fails inside the Kiln sandbox. | not run | by hand |  |  |  |  |  |
-| 4 | An agent write to `/opt/factoree/bin/opencode` fails with a permission error. | not run | by hand |  |  |  |  |  |
-| 5 | `SANDBOX_ADAPTER=fly-sprites just live` still passes with the same Factoree build, and the run records B-2 as open. | not run | by hand |  |  |  |  |  |
-| 6 | A change to `.factoree/config.yaml` makes a new warm snapshot on the next run. | not run | by hand |  |  |  |  |  |
+| 1 | `SANDBOX_ADAPTER=kiln just live` opens a pull request, and the run log names the Kiln image digest. | passed | by hand |  | 2026-11-09 | 0.6.15 | FAC-100 77403053, alternayte/anthology#24 | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
+| 2 | The second run of the same repository forks the warm snapshot, and its log shows no opencode install. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
+| 3 | An implementer `curl` to a domain outside the allow list fails inside the Kiln sandbox. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
+| 4 | An agent write to `/opt/factoree/bin/opencode` fails with a permission error. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
+| 5 | `SANDBOX_ADAPTER=fly-sprites just live` still passes with the same Factoree build, and the run records B-2 as open. | passed | by hand |  | 2026-10-31 | 0.1.0 | FAC-52 dd6f0063, alternayte/c-dash#12 | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
+| 6 | A change to `.factoree/config.yaml` makes a new warm snapshot on the next run. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 207914ce89e4f19a1a12b78d6f91fdd1f1307811 |
 
 ## kiln-sandbox-size
 
@@ -409,7 +409,7 @@ Spec: [`docs/specs/model-picker.md`](../specs/model-picker.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 8 | A run with an opencode role writes the model file, and the session log shows the chosen model. | not run | by hand |  |  |  |  |  |
+| 8 | A run with an opencode role writes the model file, and the session log shows the chosen model. | passed | by hand |  | 2026-11-22 | 0.21.x | FAC-106 8ab01246: opencode sessions on deepseek/deepseek-flash | 089ffcb92cd38403650b78f72d3c5a02a053c2b7 |
 
 ## multi-repo-tenancy
 
@@ -452,12 +452,12 @@ Spec: [`docs/specs/pr-body-for-humans.md`](../specs/pr-body-for-humans.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A new Factoree PR on c-dash starts with a summary in plain sentences, then Where to look with the page component first and its test last. | not run | by hand |  |  |  |  |  |
-| 2 | Each Where to look path is a file of the diff, and the section names the reviewer. | not run | by hand |  |  |  |  |  |
-| 3 | What was asked shows each criterion with its result. The run metadata opens from a collapsed block and shows the patch SHA-256. | not run | by hand |  |  |  |  |  |
-| 4 | The title reads `name what the configs page is loading (FAC-73)`, and the Linear issue shows the pull request. | not run | by hand |  |  |  |  |  |
-| 5 | A human adds a line under the owned block. A PR follow-up run pushes a commit. The human's line stays, and Since the last commit names the review it answered. | not run | by hand |  |  |  |  |  |
-| 6 | A draft of a failed run shows "Factoree did not prove this change." above the summary. | not run | by hand |  |  |  |  |  |
+| 1 | A new Factoree PR on c-dash starts with a summary in plain sentences, then Where to look with the page component first and its test last. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
+| 2 | Each Where to look path is a file of the diff, and the section names the reviewer. | passed | by hand |  | 2026-12-01 | 0.25.0 to 0.25.2 | GitHub issue 197, 11 pull requests | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
+| 3 | What was asked shows each criterion with its result. The run metadata opens from a collapsed block and shows the patch SHA-256. | passed | by hand |  | 2026-12-01 | 0.25.0 to 0.25.2 | GitHub issue 197, 11 pull requests | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
+| 4 | The title reads `name what the configs page is loading (FAC-73)`, and the Linear issue shows the pull request. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
+| 5 | A human adds a line under the owned block. A PR follow-up run pushes a commit. The human's line stays, and Since the last commit names the review it answered. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
+| 6 | A draft of a failed run shows "Factoree did not prove this change." above the summary. | passed | by hand |  | 2026-12-01 | 0.25.0 to 0.25.1 | GitHub issue 197, drafts f47c5b05, 9fb225ee | 4a87574e9d06fe8dd3861c4a25b455b9ef54417e |
 
 ## pr-comments
 
@@ -500,7 +500,7 @@ Spec: [`docs/specs/pr-feedback-loop.md`](../specs/pr-feedback-loop.md).
 | 8 | A Linear reply "use the shared button" while the PR is open pushes a commit, and the PR shows a comment that links the reply. | not run | by hand |  |  |  |  |  |
 | 9 | A fourth automatic follow-up on one PR with the setting at 3 starts no run and posts "Needs your attention". | not run | by hand |  |  |  |  |  |
 | 10 | An L4 PR with a Sayso check `neutral` stays open without auto-merge, and "Needs your attention" names Sayso. | not run | by hand |  |  |  |  |  |
-| 11 | No thread on a Factoree PR shows "resolved by" the Factoree app. | not run | by hand |  |  |  |  |  |
+| 11 | No thread on a Factoree PR shows "resolved by" the Factoree app. | passed | by hand |  | 2026-12-01 | 0.25.0 to 0.25.2 | GitHub issue 197, 37 threads on 12 pull requests | 8872e665f665fab74171071abfa7db3deb30d0dd |
 
 ## pr-live-state
 
@@ -530,7 +530,7 @@ Spec: [`docs/specs/pr-review-merge-and-deploy.md`](../specs/pr-review-merge-and-
 | 7 | An L4 PR on a repository whose ruleset requires one approval shows "auto-merge enabled by factoree". It merges only after a human approves. The Linear issue moves to completed. | not run | by hand |  |  |  |  |  |
 | 8 | The deploy job on `production` succeeds. The proof pack and the Linear session show `production` with the commit SHA. | not run | auto | l4-merge-deploy |  |  |  |  |
 | 9 | A failed `production` deploy moves the issue back from completed and posts the job log link. The reply "revert this" starts a follow-up run. | not run | auto | l4-merge-deploy |  |  |  |  |
-| 10 | `SELECT status FROM run WHERE id = $1` shows READY_FOR_HUMAN while the PR workflow is open in the Temporal UI. | not run | by hand |  |  |  |  |  |
+| 10 | `SELECT status FROM run WHERE id = $1` shows READY_FOR_HUMAN while the PR workflow is open in the Temporal UI. | passed | by hand |  | 2026-12-07 | 0.17.0 to 0.21.7 | GitHub issue 197, runs 583069ec, d4b640cf, 36dae6bd, f3beb86e | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
 
 ## preview-host-and-e2b-egress
 
@@ -575,14 +575,14 @@ Spec: [`docs/specs/proof-pack-and-visual-evidence.md`](../specs/proof-pack-and-v
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A c-dash ticket "Show the app version in the dashboard footer" produces a Proof Pack with an inline footer screenshot from the check sprite. | not run | by hand |  |  |  |  |  |
-| 2 | The same run shows "Pull request" in the Linear session Open menu at publication, and "Preview" after the Kiln workflow ends. | not run | by hand |  |  |  |  |  |
-| 3 | A deployment status for a SHA other than the published commit adds no link. | not run | by hand |  |  |  |  |  |
-| 4 | The FAC-33 Proof Pack lists `tsconfig.tsbuildinfo` under "Needs your attention" above the checks. | not run | by hand |  |  |  |  |  |
-| 5 | Every evidence link in the Proof Pack opens in Linear. | not run | by hand |  |  |  |  |  |
-| 6 | `proof-pack.json` parses, and equals the `GET /admin/runs/:id` response. | not run | auto | first-run |  |  |  |  |
-| 7 | A visible ticket in the fixture repository, which has no `preview` block, posts the no-screenshot question before the implementer starts. | not run | by hand |  |  |  |  |  |
-| 8 | An implementer `agent-browser open http://localhost:<port>` succeeds in the work sprite, and the Proof Pack holds no file from it. | not run | by hand |  |  |  |  |  |
+| 1 | A c-dash ticket "Show the app version in the dashboard footer" produces a Proof Pack with an inline footer screenshot from the check sprite. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 2 | The same run shows "Pull request" in the Linear session Open menu at publication, and "Preview" after the Kiln workflow ends. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 3 | A deployment status for a SHA other than the published commit adds no link. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 4 | The FAC-33 Proof Pack lists `tsconfig.tsbuildinfo` under "Needs your attention" above the checks. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 5 | Every evidence link in the Proof Pack opens in Linear. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 6 | `proof-pack.json` parses, and equals the `GET /admin/runs/:id` response. | passed | auto | first-run | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 7 | A visible ticket in the fixture repository, which has no `preview` block, posts the no-screenshot question before the implementer starts. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
+| 8 | An implementer `agent-browser open http://localhost:<port>` succeeds in the work sprite, and the Proof Pack holds no file from it. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f41c0ab62285c42281c069efe04785f277fb715f |
 
 ## proof-without-a-page
 
@@ -614,11 +614,11 @@ Spec: [`docs/specs/refiner-agent.md`](../specs/refiner-agent.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The AT-02 ticket ("A failed notification delivery is never retried. Users lose messages.") produces the criterion "a failed delivery is retried", with the ticket sentence as its source, and a test or HTTP target in the repository. | not run | by hand |  |  |  |  |  |
-| 2 | A ticket with no checkable outcome posts one Linear question that holds a proposal. A reply "yes" freezes the contract, and the implementer starts. | not run | by hand |  |  |  |  |  |
-| 3 | A ticket whose questions stay unanswered ends with VALIDATION_MANUAL_REQUIRED, and the run has no implementer agent execution row. | not run | by hand |  |  |  |  |  |
-| 4 | A refiner that edits a source file fails the run, and the worktree fingerprint names the change. | not run | by hand |  |  |  |  |  |
-| 5 | `GET /admin/runs/:id/validation` shows each assertion with its source and its runnable target. | not run | by hand |  |  |  |  |  |
+| 1 | The AT-02 ticket ("A failed notification delivery is never retried. Users lose messages.") produces the criterion "a failed delivery is retried", with the ticket sentence as its source, and a test or HTTP target in the repository. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
+| 2 | A ticket with no checkable outcome posts one Linear question that holds a proposal. A reply "yes" freezes the contract, and the implementer starts. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
+| 3 | A ticket whose questions stay unanswered ends with VALIDATION_MANUAL_REQUIRED, and the run has no implementer agent execution row. | passed | by hand |  | 2026-11-06 | 0.6.13 | run 862ec03a: VALIDATION_MANUAL_REQUIRED, stages prepare_sandbox and refiner only | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
+| 4 | A refiner that edits a source file fails the run, and the worktree fingerprint names the change. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
+| 5 | `GET /admin/runs/:id/validation` shows each assertion with its source and its runnable target. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
 
 ## registry-mapping
 
@@ -671,15 +671,15 @@ Spec: [`docs/specs/repository-setup-and-services.md`](../specs/repository-setup-
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A setup run on alternayte/anthology opens a pull request that changes only `.factoree/**`, with a report that names each part as proven or failed and the TMDB fake. | not run | auto | setup-fresh |  |  |  |  |
-| 2 | After the merge, a Linear issue on an anthology page runs on Kiln to READY_FOR_HUMAN, and its proof pack shows a screenshot of seeded data while signed in and names the TMDB fake. | not run | by hand |  |  |  |  |  |
-| 3 | The `prepare_check_sprite` stage of that run starts from the warm snapshot with the stack running, and its time is recorded in the handover. | not run | by hand |  |  |  |  |  |
-| 4 | A change to anthology's `packages.lock.json` starts a build-ahead, and the next run's bootstrap does no restore. | not run | by hand |  |  |  |  |  |
-| 5 | A c-dash run with its existing config reaches READY_FOR_HUMAN on Kiln. | not run | by hand |  |  |  |  |  |
-| 6 | Factoree's own `npm run test:integration` passes in a Kiln check sprite. | not run | by hand |  |  |  |  |  |
-| 7 | A setup patch that touches a path outside `.factoree/` is refused. | not run | by hand |  |  |  |  |  |
-| 8 | A `services` block on Fly Sprites fails at preparation with a message that names the provider. | not run | by hand |  |  |  |  |  |
-| 9 | The anthology setup and run on E2B pass. BLOCKED_EXTERNAL until an E2B account exists. | not run | by hand |  |  |  |  |  |
+| 1 | A setup run on alternayte/anthology opens a pull request that changes only `.factoree/**`, with a report that names each part as proven or failed and the TMDB fake. | passed | auto | setup-fresh | 2026-11-09 | 0.6.15 | setup 15ace595, alternayte/anthology#26 merged | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 2 | After the merge, a Linear issue on an anthology page runs on Kiln to READY_FOR_HUMAN, and its proof pack shows a screenshot of seeded data while signed in and names the TMDB fake. | passed | by hand |  | 2026-11-09 | 0.6.15 | FAC-100 77403053 on Kiln | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 3 | The `prepare_check_sprite` stage of that run starts from the warm snapshot with the stack running, and its time is recorded in the handover. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 4 | A change to anthology's `packages.lock.json` starts a build-ahead, and the next run's bootstrap does no restore. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 5 | A c-dash run with its existing config reaches READY_FOR_HUMAN on Kiln. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 6 | Factoree's own `npm run test:integration` passes in a Kiln check sprite. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 7 | A setup patch that touches a path outside `.factoree/` is refused. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 8 | A `services` block on Fly Sprites fails at preparation with a message that names the provider. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
+| 9 | The anthology setup and run on E2B pass. BLOCKED_EXTERNAL until an E2B account exists. | passed | by hand |  | 2026-11-22 | 0.21.x | FAC-104 to FAC-106 on E2B | f161a333d1e3c79e0298bdbb38119d44766c4802 |
 
 ## results-page
 
@@ -743,12 +743,12 @@ Spec: [`docs/specs/run-diagnostics.md`](../specs/run-diagnostics.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Delegate an issue on a repository whose bootstrap exits 1 on Kiln. `GET /admin/runs/:id` with a `fct_` key returns `diagnosis.cause.kind` `command_failed`, the exit code, the output tail and the denied hosts. | not run | by hand |  |  |  |  |  |
-| 2 | The same issue on E2B with a bootstrap that downloads from a host not on the allow list: `hostHints` names that host, and the event says that the provider records no egress. | not run | by hand |  |  |  |  |  |
-| 3 | A validator plan rejection appears on the Run page as `plan_rejected`, with the rejection reason. | not run | by hand |  |  |  |  |  |
-| 4 | A setup run whose agent fails to start shows `session_failed` with the runner error on the setup history page. | not run | by hand |  |  |  |  |  |
-| 5 | Kill the worker during a session. After the Temporal retry, the run has one event per fault, not two. | not run | by hand |  |  |  |  |  |
-| 6 | The SQL `select kind, count(*) from run_event group by kind` on the live install shows no kind outside the union. | not run | by hand |  |  |  |  |  |
+| 1 | Delegate an issue on a repository whose bootstrap exits 1 on Kiln. `GET /admin/runs/:id` with a `fct_` key returns `diagnosis.cause.kind` `command_failed`, the exit code, the output tail and the denied hosts. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
+| 2 | The same issue on E2B with a bootstrap that downloads from a host not on the allow list: `hostHints` names that host, and the event says that the provider records no egress. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
+| 3 | A validator plan rejection appears on the Run page as `plan_rejected`, with the rejection reason. | passed | by hand |  | 2026-12-01 | 0.25.0 | GitHub issue 197, runs a08e63c3, ee40ef9d | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
+| 4 | A setup run whose agent fails to start shows `session_failed` with the runner error on the setup history page. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
+| 5 | Kill the worker during a session. After the Temporal retry, the run has one event per fault, not two. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
+| 6 | The SQL `select kind, count(*) from run_event group by kind` on the live install shows no kind outside the union. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 3f5c0e2f6b01c9abadc432d4dfc6e50255eb26cb |
 
 ## run-failure-detail
 
@@ -756,8 +756,8 @@ Spec: [`docs/specs/run-failure-detail.md`](../specs/run-failure-detail.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Delegate an issue on a repository whose bootstrap command exits 1: the run page and the Linear error say "Cause: the bootstrap command failed with exit code 1:" and the output tail. | not run | by hand |  |  |  |  |  |
-| 4 | Open Temporal on the live install 3 days after a Run ends: its workflow is still listed. | not run | by hand |  |  |  |  |  |
+| 1 | Delegate an issue on a repository whose bootstrap command exits 1: the run page and the Linear error say "Cause: the bootstrap command failed with exit code 1:" and the output tail. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | a823bc0d3104dc1b21809bce058eb43c158cca4c |
+| 4 | Open Temporal on the live install 3 days after a Run ends: its workflow is still listed. | passed | by hand |  | 2026-12-07 | 0.25.2 | GitHub issue 197, run 76f5a7bf | a823bc0d3104dc1b21809bce058eb43c158cca4c |
 
 ## run-recovery
 
@@ -765,11 +765,11 @@ Spec: [`docs/specs/run-recovery.md`](../specs/run-recovery.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run that fails on a blocking finding posts the finding, its file and example replies in Linear. | not run | by hand |  |  |  |  |  |
-| 2 | A reply to that run in Linear starts a new run in the same agent session. Its row has `followUpOfRunId` set, and it starts with refinement. | not run | by hand |  |  |  |  |  |
-| 3 | A reply that drops a criterion leaves that criterion out of the new frozen Validation Contract. | not run | by hand |  |  |  |  |  |
-| 4 | A reply to a READY_FOR_HUMAN run starts no run and gets one line in Linear. | not run | by hand |  |  |  |  |  |
-| 5 | A browser assertion that fails once and passes on the re-run is UNSTABLE in the proof pack, the run spends no repair, and the pull request is a draft. | not run | by hand |  |  |  |  |  |
+| 1 | A run that fails on a blocking finding posts the finding, its file and example replies in Linear. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | b21ee0e6b482512606287334e49cc7283e00b20d |
+| 2 | A reply to that run in Linear starts a new run in the same agent session. Its row has `followUpOfRunId` set, and it starts with refinement. | passed | by hand |  | 2026-12-01 | 0.9.2 to 0.25.1 | GitHub issue 197, c464d8cf after eb03ec2c; FAC-102 fece771a after ea0c20c0 | b21ee0e6b482512606287334e49cc7283e00b20d |
+| 3 | A reply that drops a criterion leaves that criterion out of the new frozen Validation Contract. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | b21ee0e6b482512606287334e49cc7283e00b20d |
+| 4 | A reply to a READY_FOR_HUMAN run starts no run and gets one line in Linear. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | b21ee0e6b482512606287334e49cc7283e00b20d |
+| 5 | A browser assertion that fails once and passes on the re-run is UNSTABLE in the proof pack, the run spends no repair, and the pull request is a draft. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | b21ee0e6b482512606287334e49cc7283e00b20d |
 
 ## run-speed
 
@@ -777,16 +777,16 @@ Spec: [`docs/specs/run-speed.md`](../specs/run-speed.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | After a run, `select stage, attempt, ended_at - started_at from run_stage where run_id = '<id>' order by started_at` lists every stage, and the preview build and the browser assertions are separate rows. | not run | by hand |  |  |  |  |  |
-| 2 | `AgentSession` rows of an opencode run have `model_ms` and `tool_ms`. Their sum does not exceed `duration_ms`. | not run | by hand |  |  |  |  |  |
-| 3 | In a run that passes, the reviewer `run_stage` row starts before the user validation row ends, and the two rows name different check sprites. | not run | by hand |  |  |  |  |  |
-| 4 | A run whose user validation fails while the reviewer reports a blocker makes one repair, and the implementer prompt of that repair holds both sets of findings. | not run | by hand |  |  |  |  |  |
-| 5 | The reviewer prompt holds a "Deterministic verification" section and no "User validation evidence" section. | not run | by hand |  |  |  |  |  |
-| 6 | A repository with `warm.command: go build ./...` shows the command in the warm snapshot log. The command does not appear in the log of a run that forks that snapshot. | not run | by hand |  |  |  |  |  |
-| 7 | A default-branch push that changes only `verify.commands` starts no build-ahead, and the next run forks the existing snapshot. | not run | by hand |  |  |  |  |  |
-| 8 | A default-branch push that changes `bootstrap.command` starts one build-ahead. The next run forks the new snapshot, and its prepare-sandbox stage stays short. | not run | by hand |  |  |  |  |  |
-| 9 | Two pushes during one build-ahead queue one more build only. | not run | by hand |  |  |  |  |  |
-| 10 | `just live` on Kiln passes all 11 §67 checks. | not run | auto | first-run |  |  |  |  |
+| 1 | After a run, `select stage, attempt, ended_at - started_at from run_stage where run_id = '<id>' order by started_at` lists every stage, and the preview build and the browser assertions are separate rows. | passed | by hand |  | 2026-12-01 | 0.9.2 to 0.25.2 | GitHub issue 197, run 76f5a7bf | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 2 | `AgentSession` rows of an opencode run have `model_ms` and `tool_ms`. Their sum does not exceed `duration_ms`. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 3 | In a run that passes, the reviewer `run_stage` row starts before the user validation row ends, and the two rows name different check sprites. | passed | by hand |  | 2026-12-01 | 0.9.2 to 0.25.2 | GitHub issue 197, 44 passed runs | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 4 | A run whose user validation fails while the reviewer reports a blocker makes one repair, and the implementer prompt of that repair holds both sets of findings. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 5 | The reviewer prompt holds a "Deterministic verification" section and no "User validation evidence" section. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 6 | A repository with `warm.command: go build ./...` shows the command in the warm snapshot log. The command does not appear in the log of a run that forks that snapshot. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 7 | A default-branch push that changes only `verify.commands` starts no build-ahead, and the next run forks the existing snapshot. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 8 | A default-branch push that changes `bootstrap.command` starts one build-ahead. The next run forks the new snapshot, and its prepare-sandbox stage stays short. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 9 | Two pushes during one build-ahead queue one more build only. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
+| 10 | `just live` on Kiln passes all 11 §67 checks. | passed | auto | first-run | 2026-12-08 | 0.35.0 | operator attestation (#197) | 720b87b8304de1ea8658e631c097ab264cb71722 |
 
 ## run-visibility
 

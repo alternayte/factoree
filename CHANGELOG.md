@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.36.1] - 2026-12-08
+
+### Changed
+
+- 14 features leave Preview: agent session usage and hangs, autonomy levels, E2B sandbox provider, early review sprite, Kiln sandbox provider, model picker, PR body for humans, Proof Pack and visual evidence, refiner agent, repository setup and services, run diagnostics, run failure detail, run recovery and run speed. `docs/build/live-matrix.md` marks each of their rows `passed`. It also marks pr-review-merge-and-deploy line 10 and pr-feedback-loop line 11 `passed` from GitHub issue 197; both features stay in Preview. A row cites a run of GitHub issue 197 or of the factoree.tennant.dev install where one shows the line, and the operator's attestation on 0.35.0 where none does.
+
 ## [0.36.0] - 2026-12-05
 
 ### Added
