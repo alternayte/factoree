@@ -490,16 +490,16 @@ Spec: [`docs/specs/pr-feedback-loop.md`](../specs/pr-feedback-loop.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Sayso in comment mode reviews a Factoree PR with one blocking finding outside the diff. Its check is `neutral`. Factoree starts one PR follow-up run, and the run fixes the finding from the annotation. | not run | by hand |  |  |  |  |  |
-| 2 | Sayso and Copilot review both comment on one head. One PR follow-up run starts after both finish, and one commit answers both. | not run | by hand |  |  |  |  |  |
-| 3 | The blocking finding stays open after that commit. Sayso fails the new head, and the next PR follow-up run takes the finding from its unresolved thread. | not run | by hand |  |  |  |  |  |
-| 4 | A Sayso check that passes with two nits starts nothing. | not run | by hand |  |  |  |  |  |
-| 5 | A GitHub Actions test job fails on a Factoree PR and passes on the base. Factoree pushes a commit that makes it pass. The proof pack names the job as not covered by the config. | not run | by hand |  |  |  |  |  |
-| 6 | A user with write access comments `@factoreetemp rename the prop to label`. Factoree adds 👀 and pushes the rename. A user with read access gets no run. | not run | auto | pr-follow-up |  |  |  |  |
-| 7 | `@factoreetemp why does this skip the cache?` gets a reply that cites a file and line. No commit appears. `SELECT status FROM run` shows ANSWERED. | not run | auto | pr-follow-up |  |  |  |  |
-| 8 | A Linear reply "use the shared button" while the PR is open pushes a commit, and the PR shows a comment that links the reply. | not run | by hand |  |  |  |  |  |
-| 9 | A fourth automatic follow-up on one PR with the setting at 3 starts no run and posts "Needs your attention". | not run | by hand |  |  |  |  |  |
-| 10 | An L4 PR with a Sayso check `neutral` stays open without auto-merge, and "Needs your attention" names Sayso. | not run | by hand |  |  |  |  |  |
+| 1 | Sayso in comment mode reviews a Factoree PR with one blocking finding outside the diff. Its check is `neutral`. Factoree starts one PR follow-up run, and the run fixes the finding from the annotation. | passed | by hand |  | 2026-12-01 | 0.25.2 | GitHub issue 197, run 76f5a7bf | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 2 | Sayso and Copilot review both comment on one head. One PR follow-up run starts after both finish, and one commit answers both. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 3 | The blocking finding stays open after that commit. Sayso fails the new head, and the next PR follow-up run takes the finding from its unresolved thread. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 4 | A Sayso check that passes with two nits starts nothing. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 5 | A GitHub Actions test job fails on a Factoree PR and passes on the base. Factoree pushes a commit that makes it pass. The proof pack names the job as not covered by the config. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 6 | A user with write access comments `@factoreetemp rename the prop to label`. Factoree adds 👀 and pushes the rename. A user with read access gets no run. | passed | auto | pr-follow-up | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 7 | `@factoreetemp why does this skip the cache?` gets a reply that cites a file and line. No commit appears. `SELECT status FROM run` shows ANSWERED. | passed | auto | pr-follow-up | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 8 | A Linear reply "use the shared button" while the PR is open pushes a commit, and the PR shows a comment that links the reply. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 9 | A fourth automatic follow-up on one PR with the setting at 3 starts no run and posts "Needs your attention". | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
+| 10 | An L4 PR with a Sayso check `neutral` stays open without auto-merge, and "Needs your attention" names Sayso. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 8872e665f665fab74171071abfa7db3deb30d0dd |
 | 11 | No thread on a Factoree PR shows "resolved by" the Factoree app. | passed | by hand |  | 2026-12-01 | 0.25.0 to 0.25.2 | GitHub issue 197, 37 threads on 12 pull requests | 8872e665f665fab74171071abfa7db3deb30d0dd |
 
 ## pr-live-state

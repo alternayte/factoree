@@ -124,7 +124,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `operations-and-key-rotation`: [Operations and key rotation](docs/specs/operations-and-key-rotation.md)
 - `own-proposals-and-parallel-runs`: [Own proposals and parallel runs](docs/specs/own-proposals-and-parallel-runs.md)
 - `pr-comments`: [PR comments](docs/specs/pr-comments.md)
-- `pr-feedback-loop`: [PR feedback loop](docs/specs/pr-feedback-loop.md)
 - `pr-live-state`: [PR live state](docs/specs/pr-live-state.md)
 - `pr-review-merge-and-deploy`: [PR review, merge and deploy](docs/specs/pr-review-merge-and-deploy.md)
 - `preview-host-and-e2b-egress`: [Preview host and E2B egress](docs/specs/preview-host-and-e2b-egress.md)
