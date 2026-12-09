@@ -113,11 +113,13 @@ export function SandboxProvidersSection({
   localAllowed,
   pinnedImage,
   defaultSize,
+  sandboxUrl,
 }: {
   canEdit: boolean;
   localAllowed: boolean;
   pinnedImage: string | null;
   defaultSize: SandboxSize;
+  sandboxUrl: string;
 }) {
   const providers = useQuery(listSandboxProvidersOptions());
   const [editing, setEditing] = useState<string | null>(null);
@@ -138,6 +140,10 @@ export function SandboxProvidersSection({
       className="lg:col-span-2"
     >
       <div className="flex flex-col gap-3">
+        <p className="text-sm text-mute">
+          Sandboxes reach the API at <span className="font-mono text-xs break-all text-body">{sandboxUrl}</span>, for the context and
+          retro gateways. Set FACTOREE_SANDBOX_URL to change it.
+        </p>
         {providers.isPending ? <SkeletonRows label="Loading the sandbox providers" /> : null}
         <ErrorAlert error={providers.error} title="The sandbox providers did not load" />
         {providers.data && list.length === 0 && !adding ? <Empty>No sandbox provider. Runs cannot start.</Empty> : null}

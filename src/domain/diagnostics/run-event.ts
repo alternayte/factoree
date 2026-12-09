@@ -123,6 +123,11 @@ export const runEventDetailSchemas = {
    */
   context_selection_dropped: z.object({ refs: z.array(z.object({ ref: z.string(), reason: z.string() })) }),
   /**
+   * docs/specs/sandbox-url.md. The work sprite could not reach the context gateway at `url`, so the
+   * refiner ran without it and the context suggestions froze as keyword hits.
+   */
+  context_gateway_unreachable: z.object({ url: z.string(), error: z.string() }),
+  /**
    * docs/specs/pr-live-state.md, DI-21.406. The GitHub App installation refused the `Factoree` state
    * check of a pull request, because it has not accepted `checks: write`. The PR workflow goes on.
    */

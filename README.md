@@ -98,7 +98,7 @@ The image has these commands:
 Each feature below has a live check in [docs/build/live-matrix.md](docs/build/live-matrix.md) that has not passed on a release. The UI shows "Preview" on its page or setting. `npm run gen` writes this list from the matrix.
 
 <!-- preview-features:start -->
-
+- `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 <!-- preview-features:end -->
 
 ## Documentation

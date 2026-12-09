@@ -124,4 +124,6 @@ export const PATCH = {
    * the context gateway freeze in a new resolution, and the work sprite receives their files.
    */
   refinerContextSearch: "refiner-context-search",
+  /** docs/specs/sandbox-url.md. A `patched` gate: a refiner without a reachable gateway freezes the suggestions. */
+  sandboxUrl: "sandbox-url",
 } as const;

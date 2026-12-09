@@ -59,6 +59,7 @@ export function InstallSettingsPage() {
             localAllowed={settings.data.sandbox.localAllowed}
             pinnedImage={settings.data.sandbox.pinnedImage}
             defaultSize={settings.data.sandbox.defaultSize}
+            sandboxUrl={settings.data.sandboxUrl}
           />
           <DrainSection canEdit={canEdit} />
           <WebhookHealthSection />

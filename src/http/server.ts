@@ -94,7 +94,7 @@ declare module "fastify" {
 
 export interface ServerDependencies {
   env: Pick<Env, "FACTOREE_PUBLIC_URL" | "FACTOREE_MASTER_KEY" | "FACTOREE_UNSAFE_LOCAL_SANDBOX"> &
-    Partial<Pick<Env, "FACTOREE_MASTER_KEY_PREVIOUS">> &
+    Partial<Pick<Env, "FACTOREE_MASTER_KEY_PREVIOUS" | "FACTOREE_SANDBOX_URL">> &
     Partial<
       Pick<
         Env,
@@ -488,6 +488,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         tenants: dependencies.tenants,
         auth: dependencies.auth,
         publicUrl,
+        sandboxUrl: dependencies.env.FACTOREE_SANDBOX_URL,
         masterKey,
         localSandboxAllowed,
         temporalNamespace: dependencies.temporalNamespace ?? "default",

@@ -105,7 +105,7 @@ export class PrismaSignalSourceStore {
 export type RetroStatus = "running" | "succeeded" | "failed";
 
 export interface RetroEvent {
-  kind: "signal_skipped" | "session_failed" | "session_skipped" | "finding_dropped" | "gateway_refused";
+  kind: "signal_skipped" | "session_failed" | "session_skipped" | "finding_dropped" | "gateway_refused" | "gateway_unreachable";
   productId: string | null;
   message: string;
   /** When Factoree recorded the event. Null on an event recorded before 0.23.1. */

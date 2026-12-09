@@ -880,6 +880,16 @@ Spec: [`docs/specs/sandbox-provider-spillover.md`](../specs/sandbox-provider-spi
 | 8 | A build-ahead that fails on E2B shows its reason on the repository page, and the next run of that repository does not start on E2B. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
 | 9 | An existing install after the migration runs its next run on entry 1 with a warm start. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
 
+## sandbox-url
+
+Spec: [`docs/specs/sandbox-url.md`](../specs/sandbox-url.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | An install with `FACTOREE_SANDBOX_URL` set to a public host that routes only the two gateway paths, and a private public URL: a refiner session's gateway log shows a search and a read, and the run's Linear post links the run page on the private host. | not run | by hand |  |  |  |  |  |
+| 3 | `FACTOREE_SANDBOX_URL` set to a host the sandbox cannot resolve: the run shows a `context_gateway_unreachable` event, the "Context search" section shows "Gateway unreachable", the context contract holds the keyword suggestions, and the run continues. | not run | by hand |  |  |  |  |  |
+| 4 | The same URL on a retro with web search: the retro page lists the `gateway_unreachable` fault, and the retro ends with findings from the run data. | not run | by hand |  |  |  |  |  |
+
 ## secret-in-patch
 
 Spec: [`docs/specs/secret-in-patch.md`](../specs/secret-in-patch.md).

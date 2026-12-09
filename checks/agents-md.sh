@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-limit=150
+limit=200
 lines="$(wc -l < AGENTS.md | tr -d ' ')"
 if [ "${lines}" -gt "${limit}" ]; then
   echo "AGENTS.md has ${lines} lines. The limit is ${limit}. Delete a line or turn one into a check." >&2

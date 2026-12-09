@@ -64,6 +64,10 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end }}
 - name: FACTOREE_PUBLIC_URL
   value: {{ required "publicURL is required" .Values.publicURL | quote }}
+{{- if .Values.sandboxURL }}
+- name: FACTOREE_SANDBOX_URL
+  value: {{ .Values.sandboxURL | quote }}
+{{- end }}
 - name: FACTOREE_PORT
   value: {{ .Values.service.port | quote }}
 - name: FACTOREE_LOG_LEVEL
