@@ -29,7 +29,8 @@ const guidelineRef: ContextReference = { sourceId: "standards", ref: "standards:
 /** A configured source with one guideline, which its search finds by the word "retry". */
 const standards = (content = GUIDELINE): ContextSource => ({
   id: () => "standards",
-  discover: () => Promise.resolve([]),
+  // The keyword pass offers the same guideline, so the selection must win over the suggestion.
+  discover: (request) => standards(content).search?.({ ...request, topics: ["retry"] }) ?? Promise.resolve([]),
   search: (request): Promise<ContextCandidate[]> =>
     Promise.resolve(
       request.topics.includes("retry")

@@ -8,6 +8,8 @@ import { DEFAULT_REPOSITORY_CONTEXT_CONFIGURATION } from "~/domain/context/repos
 import type { RepositoryContextConfiguration } from "~/domain/context/repository-context-configuration.js";
 import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
+import type { SelectedGatewayContext } from "~/domain/context/context-gateway.js";
+import { createHash } from "node:crypto";
 import type { ContextFixture } from "./context-fixture-repository.js";
 import { PRIMARY_SLUG, REFERENCE_SLUG } from "./context-fixture-repository.js";
 
@@ -27,6 +29,8 @@ export interface ResolveFixtureContextInput {
   contextConfiguration?: RepositoryContextConfiguration;
   /** docs/specs/context-authority-and-cited-conflicts.md. The conflicts the refiner reported. */
   conflictReports?: ConflictReport[];
+  /** docs/specs/refiner-context-search.md. The documents the refiner selected through the context gateway. */
+  selectedContext?: SelectedGatewayContext[];
 }
 
 /**
@@ -55,4 +59,32 @@ export const resolveFixtureContext = (
       ]),
     contextConfiguration: input.contextConfiguration ?? DEFAULT_REPOSITORY_CONTEXT_CONFIGURATION,
     ...(input.conflictReports === undefined ? {} : { conflictReports: input.conflictReports }),
+    ...(input.selectedContext === undefined ? {} : { selectedContext: input.selectedContext }),
   });
+
+/**
+ * docs/specs/refiner-context-search.md. The path of a configured source's item into the contract:
+ * the first resolution offers it as a context suggestion, the refiner reads it through the context
+ * gateway (here, the source's own fetch and the SHA-256 the gateway records), and selects it with
+ * the suggestion's reason. The second resolution freezes it.
+ */
+export const resolveFixtureContextWithSelection = async (
+  input: ResolveFixtureContextInput & { sources: ContextSourceRegistry },
+  refs: readonly string[],
+): Promise<{ first: ResolvedContext; resolved: ResolvedContext }> => {
+  const first = await resolveFixtureContext(input);
+  const selectedContext: SelectedGatewayContext[] = [];
+  for (const hit of first.suggestions.filter((suggestion) => refs.includes(suggestion.reference.ref))) {
+    const document = await input.sources.get(hit.reference.sourceId).fetch(hit.reference);
+    selectedContext.push({
+      reference: hit.reference,
+      title: hit.title,
+      authority: hit.authority,
+      reason: hit.reason,
+      sourceVersion: document.sourceVersion,
+      contentSha256: createHash("sha256").update(document.content, "utf8").digest("hex"),
+      bytes: Buffer.byteLength(document.content, "utf8"),
+    });
+  }
+  return { first, resolved: await resolveFixtureContext({ ...input, runId: `${input.runId}-selected`, selectedContext }) };
+};

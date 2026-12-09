@@ -103,9 +103,10 @@ export class PrismaContextGatewayStore implements ContextGatewayStore {
     // A search with no hit still records its query, so the log shows what the refiner looked for.
     const rows =
       hits.length === 0
-        ? [{ sessionId: session.id, runId: session.runId, kind, query }]
+        ? [{ sessionId: session.id, tenantId: session.tenantId, runId: session.runId, kind, query }]
         : hits.map((hit) => ({
             sessionId: session.id,
+            tenantId: session.tenantId,
             runId: session.runId,
             kind,
             query,
@@ -133,6 +134,7 @@ export class PrismaContextGatewayStore implements ContextGatewayStore {
     await this.prisma.contextGatewayCall.create({
       data: {
         sessionId: session.id,
+        tenantId: session.tenantId,
         runId: session.runId,
         kind: "read",
         sourceId: read.reference.sourceId,
@@ -148,7 +150,7 @@ export class PrismaContextGatewayStore implements ContextGatewayStore {
   }
 
   async recordRefused(session: ContextGatewaySession, message: string): Promise<void> {
-    await this.prisma.contextGatewayCall.create({ data: { sessionId: session.id, runId: session.runId, kind: "refused", message } });
+    await this.prisma.contextGatewayCall.create({ data: { sessionId: session.id, tenantId: session.tenantId, runId: session.runId, kind: "refused", message } });
   }
 
   /** Every read of the run, newest last. The refiner's selection is checked against these. */
@@ -173,7 +175,7 @@ export class PrismaContextGatewayStore implements ContextGatewayStore {
   /** The log of the run page, in call order. */
   async log(tenantId: string, runId: string): Promise<ContextGatewayLogEntry[]> {
     const rows = await this.prisma.contextGatewayCall.findMany({
-      where: { runId, session: { tenantId } },
+      where: { runId, tenantId },
       orderBy: { createdAt: "asc" },
       take: 2_000,
     });

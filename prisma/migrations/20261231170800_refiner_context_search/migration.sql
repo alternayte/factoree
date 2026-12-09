@@ -22,6 +22,7 @@ CREATE TABLE "context_gateway_session" (
 CREATE TABLE "context_gateway_call" (
     "id" TEXT NOT NULL,
     "session_id" TEXT NOT NULL,
+    "tenant_id" TEXT NOT NULL,
     "run_id" TEXT NOT NULL,
     "kind" TEXT NOT NULL,
     "query" TEXT,

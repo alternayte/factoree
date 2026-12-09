@@ -1965,6 +1965,7 @@ model ContextGatewayCall {
   id            String                @id @default(uuid())
   sessionId     String                @map("session_id")
   session       ContextGatewaySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tenantId      String                @map("tenant_id")
   runId         String                @map("run_id")
   // suggestion, hit, read or refused.
   kind          String

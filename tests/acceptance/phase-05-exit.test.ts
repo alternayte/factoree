@@ -14,7 +14,7 @@ import {
   DISCOVERED_SLUG,
   buildContextFixture,
 } from "./support/context-fixture-repository.js";
-import { resolveFixtureContext } from "./support/resolve-fixture-context.js";
+import { resolveFixtureContextWithSelection } from "./support/resolve-fixture-context.js";
 
 let fixture: ContextFixture;
 let resolved: ResolvedContext;
@@ -45,13 +45,11 @@ beforeAll(async () => {
   // real path a Run takes, so the exit condition proves the switch and not a hand-written flag.
   configuration = await readRepositoryContextConfiguration(reader, fixture.primaryUrl, "main");
 
-  resolved = await resolveFixtureContext({
-    fixture,
-    reader,
-    runId: "run-p5-exit",
-    sources,
-    contextConfiguration: configuration,
-  });
+  // docs/specs/refiner-context-search.md. The catalog hit freezes once the refiner selects it.
+  ({ resolved } = await resolveFixtureContextWithSelection(
+    { fixture, reader, runId: "run-p5-exit", sources, contextConfiguration: configuration },
+    ["backstage:api:default/notification-api"],
+  ));
 });
 
 afterAll(() => {

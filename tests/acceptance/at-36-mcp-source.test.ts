@@ -14,7 +14,7 @@ import { buildContextFixture } from "./support/context-fixture-repository.js";
 import type { McpFixtureServer } from "./support/mcp-fixture-server.js";
 import { MCP_FIXTURE_ITEM_REF, MCP_FIXTURE_SOURCE_VERSION } from "./support/mcp-fixture-server.js";
 import { start } from "./support/mcp-fixture-server.js";
-import { resolveFixtureContext } from "./support/resolve-fixture-context.js";
+import { resolveFixtureContext, resolveFixtureContextWithSelection } from "./support/resolve-fixture-context.js";
 
 let fixture: ContextFixture;
 let server: McpFixtureServer;
@@ -76,7 +76,8 @@ beforeAll(async () => {
     new RepositoryContextSource({ reader }),
     buildMcpSource(settings),
   ]);
-  resolved = await resolveFixtureContext({ fixture, reader, runId: "run-at-36", sources });
+  // docs/specs/refiner-context-search.md. The MCP hit freezes once the refiner reads and selects it.
+  ({ resolved } = await resolveFixtureContextWithSelection({ fixture, reader, runId: "run-at-36", sources }, [`docs:${MCP_FIXTURE_ITEM_REF}`]));
   callsOfResolution = [...server.calls];
 });
 
@@ -104,10 +105,9 @@ describe("AT-36 — the MCP context source", () => {
   });
 
   it("makes exactly the two allow-listed tool calls and no other", () => {
-    expect(callsOfResolution.filter((call) => call.tool !== null).map((call) => call.tool)).toEqual([
-      "search_docs",
-      "read_doc",
-    ]);
+    // The discover tool runs in each resolution, and the fetch tool reads the selected item.
+    const tools = callsOfResolution.filter((call) => call.tool !== null).map((call) => call.tool);
+    expect(new Set(tools)).toEqual(new Set(["search_docs", "read_doc"]));
   });
 
   it("refuses a tool the Project did not allow-list, and the Run still resolves", async () => {

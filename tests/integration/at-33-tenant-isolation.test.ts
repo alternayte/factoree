@@ -164,6 +164,9 @@ describe("AT-33 tenant isolation", () => {
         "validation_base_outcome",
         // docs/specs/self-retro.md, DI-21.434. A review app finding that the triage of one tenant's pull request dropped.
         "pull_request_triage_drop",
+        // docs/specs/refiner-context-search.md. The context gateway sessions and calls of one tenant's runs.
+        "context_gateway_session",
+        "context_gateway_call",
       ].sort(),
     );
   });

@@ -146,11 +146,15 @@ export class ContextResolver {
     // fail the contract validation and fail the Run, so the first occurrence wins here and the
     // duplicate is dropped.
     const collected = new Set<string>();
+    // A ref the refiner selected freezes as a selection below, never as a suggestion.
+    const selectedRefs = new Set((input.selectedContext ?? []).map((selection) => selection.reference.ref));
     for (const source of sources) {
       for (const candidate of await source.discover(request)) {
         if (collected.has(candidate.reference.ref)) continue;
+        const configured = isConfiguredSource(source.id());
+        if (configured && selectedRefs.has(candidate.reference.ref)) continue;
         collected.add(candidate.reference.ref);
-        (isConfiguredSource(source.id()) ? suggested : candidates).push(candidate);
+        (configured ? suggested : candidates).push(candidate);
       }
     }
     candidates.sort(compareCandidates);
