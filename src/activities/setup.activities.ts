@@ -22,7 +22,8 @@ import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
 import { publishToBranch } from "~/domain/publishing/trusted-checkout.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import { projectDefaultsOf } from "~/domain/runs/build-ahead.js";
-import { checkoutPrimary, refreshPrimary, withoutUrlCredentials } from "~/domain/runs/checkout.js";
+import { checkoutPrimary, refreshPrimary, syncSubmodules, withoutUrlCredentials } from "~/domain/runs/checkout.js";
+import { productInstallationRepositories } from "./repository-credential.js";
 import { capInstructions, REPOSITORY_INSTRUCTION_FILES } from "~/domain/runs/repository-config-source.js";
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { WarmSnapshotStore } from "~/domain/runs/warm-snapshot.js";
@@ -219,7 +220,7 @@ const existingBootstrapHosts = (config: string | null): string[] => {
 const changedPaths = async (sandbox: Sandbox, ref: SandboxRef, primaryPath: string): Promise<string[]> => {
   const status = await sandbox.exec(ref, {
     file: "git",
-    args: ["-C", primaryPath, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no"],
+    args: ["-C", primaryPath, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no", "--ignore-submodules=untracked"],
     cwd: "/",
   });
   const paths: string[] = [];
@@ -375,7 +376,17 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const { runtime, verifyCommands, preview } = resolved;
       const patchDependencies = { sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings: mappings };
       let mappingRewrites: SetupReport["registryMappings"];
-      const readToken = await dependencies.tokens.tokenForInstallation(setup.githubInstallationId, { contents: "read" }, [setup.repositoryFullName]);
+      const ownRepositories = await productInstallationRepositories(
+        dependencies.repositories,
+        setup.tenantId,
+        setup.productId,
+        setup.githubInstallationId,
+      );
+      const readToken = await dependencies.tokens.tokenForInstallation(
+        setup.githubInstallationId,
+        { contents: "read" },
+        [...new Set([setup.repositoryFullName, ...ownRepositories])],
+      );
       dependencies.redactor.addSecret(readToken);
       // docs/specs/secret-in-patch.md. The setup patch passes the scan of a run before its pull request.
       const known: KnownSecret[] = [
@@ -470,7 +481,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         if (session.patchBase64 === "") return;
         const apply = await dependencies.sandbox.exec(ref, {
           file: "sh",
-          args: ["-c", `printf '%s' "$FACTOREE_SETUP_PATCH" | base64 -d | git apply --whitespace=nowarn`],
+          args: ["-c", `printf '%s' "$FACTOREE_SETUP_PATCH" | base64 -d | git apply --index --whitespace=nowarn`],
           cwd: path,
           env: { FACTOREE_SETUP_PATCH: session.patchBase64 },
         });
@@ -561,6 +572,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
         await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
         await probeHosts(dependencies.sandbox, ref, reachableDerivedHosts, "derived host");
+        await syncSubmodules(dependencies.sandbox, ref, primary, readToken);
         const services = runtime.services ?? null;
         let servicesPassed = true;
         if (runtime.docker === true) {
@@ -613,6 +625,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           await rewriteRegistrySources(dependencies.sandbox, ref, primary.path, mappings, "forward");
           phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
           await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
+          await syncSubmodules(dependencies.sandbox, ref, primary, readToken);
           let warmServicesPassed = true;
           if (runtime.docker === true) {
             try {
@@ -1018,7 +1031,17 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const { setup, product, url } = await load(input.setupId);
       const { defaultBranch, headSha, prompt } = input.prepared;
       await registerProjectSecrets(dependencies.redactor, dependencies.secrets, setup.tenantId, setup.productId, dependencies.logger);
-      const token = await dependencies.tokens.tokenForInstallation(setup.githubInstallationId, { contents: "read" }, [setup.repositoryFullName]);
+      const ownRepositories = await productInstallationRepositories(
+        dependencies.repositories,
+        setup.tenantId,
+        setup.productId,
+        setup.githubInstallationId,
+      );
+      const token = await dependencies.tokens.tokenForInstallation(
+        setup.githubInstallationId,
+        { contents: "read" },
+        [...new Set([setup.repositoryFullName, ...ownRepositories])],
+      );
       dependencies.redactor.addSecret(token);
 
       // docs/specs/claude-code-runner.md. The Product selects the setup runner. A claude setup
@@ -1059,6 +1082,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           if (error instanceof RegistryMappingConflictError) return { kind: "failed", reason: error.message };
           throw error;
         }
+        await syncSubmodules(dependencies.sandbox, ref, primary, token);
         // The agent may start the stack itself to try it. A provider without Docker runs none.
         // The capabilities of the provider that runs this sandbox, which the ref names.
         const owner = dependencies.sandbox.forProvider === undefined ? dependencies.sandbox : await dependencies.sandbox.forProvider(ref.adapter);

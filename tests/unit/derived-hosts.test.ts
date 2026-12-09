@@ -43,12 +43,40 @@ describe("deriveHosts", () => {
     const workflow = "steps:\n  - uses: actions/setup-node@v4\n    with:\n      registry-url: https://npm.pkg.github.com\n  - run: dotnet restore --source https://pkgs.dev.azure.com/acme/feed/nuget/v3/index.json\n    env:\n      GOPRIVATE: git.acme.example\n";
     expect(hosts(".github/workflows/ci.yml", workflow)).toEqual(["git.acme.example", "npm.pkg.github.com", "pkgs.dev.azure.com"]);
   });
+
+  it("reads HTTPS, SSH and relative submodule URLs from .gitmodules", () => {
+    const gitmodules = [
+      '[submodule "shared"]',
+      "  path = libs/shared",
+      "  url = https://github.com/acme/shared.git",
+      '[submodule "ssh_pkg"]',
+      "  path = libs/ssh_pkg",
+      "  url = git@github.com:acme/ssh-pkg.git",
+      '[submodule "relative_pkg"]',
+      "  path = libs/relative_pkg",
+      "  url = ../relative-pkg.git",
+      '[submodule "external"]',
+      "  path = libs/external",
+      "  url = https://git.acme.example/team/proto",
+    ].join("\n");
+    expect(
+      deriveHosts([{ path: ".gitmodules", text: gitmodules }], [], "acme/app").map((entry) =>
+        entry.repository === undefined ? entry.host : `${entry.host} ${entry.repository}`,
+      ),
+    ).toEqual([
+      "git.acme.example",
+      "github.com acme/relative-pkg",
+      "github.com acme/shared",
+      "github.com acme/ssh-pkg",
+    ]);
+  });
 });
 
 describe("derivedHostFilesOf", () => {
   it("reads the workflows first and skips vendored copies", () => {
-    expect(derivedHostFilesOf(["web/node_modules/x/package.json", "web/package.json", ".github/workflows/ci.yml", "src/app.ts", ".npmrc"])).toEqual([
+    expect(derivedHostFilesOf(["web/node_modules/x/package.json", ".gitmodules", "web/package.json", ".github/workflows/ci.yml", "src/app.ts", ".npmrc"])).toEqual([
       ".github/workflows/ci.yml",
+      ".gitmodules",
       ".npmrc",
       "web/package.json",
     ]);

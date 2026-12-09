@@ -68,7 +68,7 @@ const CONFIG_FILE = ".factoree/config.yaml";
  * repository's key files, its compose file, and everything under `.factoree/` but the config file.
  */
 export const keyFilePatternsOf = (runtime: Pick<ProjectRuntimeConfig, "keyFiles" | "services">): string[] => [
-  ...new Set([...(runtime.keyFiles ?? []), ...(runtime.services ? [runtime.services.compose] : []), ".factoree/**"]),
+  ...new Set([...(runtime.keyFiles ?? []), ...(runtime.services ? [runtime.services.compose] : []), ".factoree/**", ".gitmodules"]),
 ];
 
 /** The files of a repository that match the key file globs, sorted by path. */

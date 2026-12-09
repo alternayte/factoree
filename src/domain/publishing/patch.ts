@@ -365,7 +365,8 @@ export const applyPatch = async (
   }
   // git reads an --include value as a glob, so a glob character in a path is escaped.
   const includes = (input.include ?? []).map((path) => `--include=${path.replace(/[[\]*?\\]/g, (character) => `\\${character}`)}`);
-  await git(dependencies, input, ["-C", input.primaryPath, "apply", "--binary", "--whitespace=nowarn", ...includes, patchPath]);
+  const index = input.include === undefined ? ["--index"] : [];
+  await git(dependencies, input, ["-C", input.primaryPath, "apply", "--binary", ...index, "--whitespace=nowarn", ...includes, patchPath]);
 };
 
 /**

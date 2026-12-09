@@ -4,7 +4,7 @@ import { canonicalEvidenceHash } from "~/domain/evidence/evidence.js";
 import { decideSiblingAction, SiblingActionDeniedError } from "~/domain/policy/action-policy.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import type { RepositoryCredential } from "./checkout.js";
-import { cloneRepository, withoutUrlCredentials } from "./checkout.js";
+import { cloneRepository, syncSubmodules, withoutUrlCredentials } from "./checkout.js";
 import type { Sandbox, SandboxRef } from "./sandbox.js";
 
 /** Reported by `buildSiblingCloner` when the Action Policy denies the clone. */
@@ -72,6 +72,7 @@ export const buildSiblingCloner = (options: SiblingClonerOptions): SiblingCloner
         path,
         options.credential,
       );
+      await syncSubmodules(options.sandbox, options.ref, { path, url }, options.credential);
       // The clone is read-only. This is a file mode, not a prompt. `checkoutReferences` uses
       // the same control on a reference repository.
       const chmod = await options.sandbox.exec(options.ref, { file: "chmod", args: ["-R", "a-w", path] });

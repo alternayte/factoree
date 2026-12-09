@@ -327,6 +327,52 @@ describe("the prepareSandbox activity and the minted clone credential", () => {
     expect(error).toBeInstanceOf(GitHubAppAuthError);
     expect(error).not.toBeInstanceOf(RunConfigurationError);
   });
+
+  it("scopes the minted clone credential to the checkout and accepted repositories of the same product and installation only", async () => {
+    const calls: Array<{ id: string; scope: Record<string, string> | undefined; repositories: readonly string[] | undefined }> = [];
+    const tokens = {
+      tokenForInstallation: (id: string, scope?: Record<string, string>, repositories?: readonly string[]): Promise<string> => {
+        calls.push({ id, scope, repositories });
+        return Promise.resolve("ghs_minted_clone_credential");
+      },
+    };
+    const row = (overrides: Record<string, unknown>) => ({
+      id: "repo-1",
+      tenantId: "tenant-1",
+      productId: "product-1",
+      fullName: "acme/shared",
+      defaultBranch: "main",
+      githubInstallationId: "install-1",
+      membership: "accepted" as const,
+      absentSince: null,
+      sandboxMinimum: null,
+      ...overrides,
+    });
+    const repositories = {
+      listByProduct: vi.fn().mockResolvedValue([
+        row({ id: "r1", fullName: "acme/shared" }),
+        row({ id: "r2", fullName: "acme/candidate-only", membership: "candidate" }),
+        row({ id: "r3", fullName: "acme/other-install", githubInstallationId: "install-2" }),
+        row({ id: "r4", fullName: "acme/absent", absentSince: new Date() }),
+        row({ id: "r5", fullName: "acme/other-tenant", tenantId: "tenant-2" }),
+      ]),
+    };
+    const { activities } = build({ spriteId: null, adapter: null }, {}, undefined, undefined, tokens, undefined, undefined, { repositories });
+
+    await activities.prepareSandbox({
+      ...input,
+      primary: { url: "https://github.com/acme/app.git", ref: "main" },
+      githubInstallationId: "install-1",
+    });
+
+    expect(calls).toEqual([
+      {
+        id: "install-1",
+        scope: { contents: "read" },
+        repositories: ["acme/app", "acme/shared"],
+      },
+    ]);
+  });
 });
 
 describe("the prepareSandbox activity and the preview configuration", () => {

@@ -466,6 +466,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     skills: dependencies.skills,
     registries: dependencies.skillRegistries,
     products: dependencies.products,
+    repositories: dependencies.repositories,
     contextContracts: dependencies.contextContracts,
     contextDelivery: dependencies.contextDelivery,
     workItemContent: dependencies.workItemContent,
