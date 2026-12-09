@@ -57,6 +57,11 @@ export interface ResolveContextInput {
    * read. Absent before the refiner ran. Each freezes once its content still hashes to the read.
    */
   selectedContext?: SelectedGatewayContext[];
+  /**
+   * docs/specs/sandbox-url.md. True when the work sprite could not reach the context gateway: the
+   * keyword hits of the configured sources freeze as they did before the gateway, within the budget.
+   */
+  freezeSuggestions?: boolean;
 }
 
 export interface ResolvedContext {
@@ -154,7 +159,7 @@ export class ContextResolver {
         const configured = isConfiguredSource(source.id());
         if (configured && selectedRefs.has(candidate.reference.ref)) continue;
         collected.add(candidate.reference.ref);
-        (configured ? suggested : candidates).push(candidate);
+        (configured && input.freezeSuggestions !== true ? suggested : candidates).push(candidate);
       }
     }
     candidates.sort(compareCandidates);

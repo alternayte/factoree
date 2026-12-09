@@ -34,6 +34,8 @@ export interface SettingsRouteDependencies {
   tenants: TenantRegistry;
   auth: AuthHandle;
   publicUrl: string;
+  /** docs/specs/sandbox-url.md. FACTOREE_SANDBOX_URL. Absent means the public URL. */
+  sandboxUrl?: string | undefined;
   masterKey: string;
   localSandboxAllowed: boolean;
   /** The Temporal namespace of the install. The UI links into the Temporal UI under it. */
@@ -147,7 +149,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       },
     },
     async () =>
-      viewInstallSettings(await dependencies.settings.read(), dependencies.publicUrl, dependencies.localSandboxAllowed, dependencies.objectStoreEnv),
+      viewInstallSettings(await dependencies.settings.read(), dependencies.publicUrl, dependencies.localSandboxAllowed, dependencies.objectStoreEnv, dependencies.sandboxUrl),
   );
 
   app.put(
@@ -192,7 +194,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       }
       const updated = await dependencies.settings.update(body.data);
       if (templateOf(current.sandbox) !== templateOf(updated.sandbox)) await dependencies.buildAhead?.afterTemplateChange();
-      return viewInstallSettings(updated, dependencies.publicUrl, dependencies.localSandboxAllowed, dependencies.objectStoreEnv);
+      return viewInstallSettings(updated, dependencies.publicUrl, dependencies.localSandboxAllowed, dependencies.objectStoreEnv, dependencies.sandboxUrl);
     },
   );
 

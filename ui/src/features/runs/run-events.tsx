@@ -29,6 +29,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   secret_in_patch: "secret in patch",
   triage_skipped: "triage skipped",
   context_selection_dropped: "context selection dropped",
+  context_gateway_unreachable: "context gateway unreachable",
   state_check_refused: "state check refused",
   run_ended: "ended",
 };

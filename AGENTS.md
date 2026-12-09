@@ -112,6 +112,7 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - retro gateway: the Factoree MCP server that a retro session calls for web_search, fetch_page and the ticked tools, with a token for that session. Avoid: research proxy, tool proxy, MCP bridge.
 - context gateway: the Factoree MCP server that a refiner session calls for search_context and read_context over the product's external context sources, with a token for that session, which records each call. Avoid: context proxy, search tool, context MCP.
 - context suggestion: an upfront keyword hit from an external context source that the refiner prompt lists, and that freezes only when the refiner reads and selects it. Avoid: candidate, seed item, hint.
+- sandbox URL: the base URL at which a sandbox reaches the API, for the context gateway and the retro gateway. It defaults to the public URL. Avoid: internal URL, private URL, gateway URL.
 - web result: one stored search result or fetched page of a retro session, with an id, that a finding cites. Avoid: web source, search item, web evidence.
 - ticked tool: a signal source tool that the operator allows the retro agent to call live through the retro gateway. Avoid: allowed tool, live query, enabled tool.
 - object store: the install's one S3-compatible bucket, set in Install settings, that holds kept transcripts and S3 evidence. Avoid: artifact bucket, blob store, transcript bucket.

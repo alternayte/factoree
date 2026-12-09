@@ -303,6 +303,8 @@ export type InstallSettingsUpdate = z.infer<typeof installSettingsUpdateSchema>;
 
 export const installSettingsViewSchema = z.object({
   publicUrl: z.string(),
+  /** docs/specs/sandbox-url.md. The base URL at which a sandbox reaches the gateways: FACTOREE_SANDBOX_URL, else the public URL. */
+  sandboxUrl: z.string(),
   github: z.object({
     appId: z.string().nullable(),
     appSlug: z.string().nullable(),
@@ -372,8 +374,10 @@ export const viewInstallSettings = (
   publicUrl: string,
   localAllowed: boolean,
   bucketEnv: ObjectStoreEnv = {},
+  sandboxUrl: string = publicUrl,
 ): InstallSettingsView => ({
   publicUrl,
+  sandboxUrl,
   github: {
     appId: settings.github.appId,
     appSlug: settings.github.appSlug,

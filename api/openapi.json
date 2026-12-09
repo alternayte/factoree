@@ -15142,6 +15142,63 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "context_gateway_unreachable"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "url": {
+                                              "type": "string"
+                                            },
+                                            "error": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "url",
+                                            "error"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "state_check_refused"
                                           ]
                                         },
@@ -16019,10 +16076,37 @@
                           "at"
                         ]
                       }
+                    },
+                    "unreachable": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string"
+                            },
+                            "error": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "error",
+                            "at"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "unreachable"
                   ]
                 }
               }
@@ -17587,6 +17671,63 @@
                                 },
                                 "required": [
                                   "refs"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "context_gateway_unreachable"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "error": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "error"
                                 ]
                               },
                               "createdAt": {
@@ -20661,6 +20802,63 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "context_gateway_unreachable"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "url": {
+                                    "type": "string"
+                                  },
+                                  "error": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "url",
+                                  "error"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "state_check_refused"
                                 ]
                               },
@@ -22460,6 +22658,63 @@
                                             },
                                             "required": [
                                               "refs"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "context_gateway_unreachable"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "url": {
+                                                "type": "string"
+                                              },
+                                              "error": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "url",
+                                              "error"
                                             ]
                                           },
                                           "createdAt": {
@@ -25457,495 +25712,7 @@
                     "publicUrl": {
                       "type": "string"
                     },
-                    "github": {
-                      "type": "object",
-                      "properties": {
-                        "appId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "appSlug": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "clientId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "privateKeySet": {
-                          "type": "boolean"
-                        },
-                        "webhookSecretSet": {
-                          "type": "boolean"
-                        },
-                        "baseUrl": {
-                          "type": "string"
-                        },
-                        "apiBaseUrl": {
-                          "type": "string"
-                        },
-                        "webhookUrl": {
-                          "type": "string"
-                        },
-                        "installUrl": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "appId",
-                        "appSlug",
-                        "clientId",
-                        "privateKeySet",
-                        "webhookSecretSet",
-                        "baseUrl",
-                        "apiBaseUrl",
-                        "webhookUrl",
-                        "installUrl"
-                      ]
-                    },
-                    "linear": {
-                      "type": "object",
-                      "properties": {
-                        "clientId": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "clientSecretSet": {
-                          "type": "boolean"
-                        },
-                        "webhookSecretSet": {
-                          "type": "boolean"
-                        },
-                        "webhookUrl": {
-                          "type": "string"
-                        },
-                        "installCallbackUrl": {
-                          "type": "string"
-                        },
-                        "signInCallbackUrl": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "clientId",
-                        "clientSecretSet",
-                        "webhookSecretSet",
-                        "webhookUrl",
-                        "installCallbackUrl",
-                        "signInCallbackUrl"
-                      ]
-                    },
-                    "sandbox": {
-                      "type": "object",
-                      "properties": {
-                        "image": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "pinnedImage": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "registryUsername": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "registryTokenSet": {
-                          "type": "boolean"
-                        },
-                        "defaultSize": {
-                          "type": "object",
-                          "properties": {
-                            "vcpus": {
-                              "type": "number"
-                            },
-                            "memoryMb": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "vcpus",
-                            "memoryMb"
-                          ]
-                        },
-                        "localAllowed": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "image",
-                        "pinnedImage",
-                        "registryUsername",
-                        "registryTokenSet",
-                        "defaultSize",
-                        "localAllowed"
-                      ]
-                    },
-                    "gitAuthor": {
-                      "type": "object",
-                      "properties": {
-                        "name": {
-                          "type": "string"
-                        },
-                        "email": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "email"
-                      ]
-                    },
-                    "objectStore": {
-                      "type": "object",
-                      "properties": {
-                        "endpoint": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "bucket": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "region": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "accessKey": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        },
-                        "secretKeySet": {
-                          "type": "boolean"
-                        },
-                        "locked": {
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "endpoint",
-                              "bucket",
-                              "region",
-                              "accessKey",
-                              "secretKey"
-                            ]
-                          }
-                        },
-                        "active": {
-                          "type": "boolean"
-                        },
-                        "tested": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "endpoint",
-                        "bucket",
-                        "region",
-                        "accessKey",
-                        "secretKeySet",
-                        "locked",
-                        "active",
-                        "tested"
-                      ]
-                    },
-                    "evidenceStorage": {
-                      "type": "object",
-                      "properties": {
-                        "value": {
-                          "type": "string",
-                          "enum": [
-                            "linear",
-                            "s3",
-                            "filesystem"
-                          ]
-                        },
-                        "stored": {
-                          "type": "string",
-                          "enum": [
-                            "linear",
-                            "s3",
-                            "filesystem"
-                          ]
-                        },
-                        "locked": {
-                          "type": "boolean"
-                        },
-                        "s3Allowed": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "value",
-                        "stored",
-                        "locked",
-                        "s3Allowed"
-                      ]
-                    },
-                    "webSearch": {
-                      "type": "object",
-                      "properties": {
-                        "exaKeySet": {
-                          "type": "boolean"
-                        },
-                        "locked": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "exaKeySet",
-                        "locked"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "publicUrl",
-                    "github",
-                    "linear",
-                    "sandbox",
-                    "gitAuthor",
-                    "objectStore",
-                    "evidenceStorage",
-                    "webSearch"
-                  ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "updateInstallSettings",
-        "tags": [
-          "install"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "github": {
-                    "type": "object",
-                    "properties": {
-                      "baseUrl": {
-                        "type": "string",
-                        "format": "uri"
-                      },
-                      "apiBaseUrl": {
-                        "type": "string",
-                        "format": "uri"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "linear": {
-                    "type": "object",
-                    "properties": {
-                      "clientId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "clientSecret": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "webhookSecret": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "sandbox": {
-                    "type": "object",
-                    "properties": {
-                      "image": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^[^\\s@]+@sha256:[0-9a-f]{64}$"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "registryUsername": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "registryToken": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "gitAuthor": {
-                    "type": "object",
-                    "properties": {
-                      "name": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "email": {
-                        "type": "string",
-                        "format": "email",
-                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "objectStore": {
-                    "type": "object",
-                    "properties": {
-                      "endpoint": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "format": "uri"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "bucket": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "region": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "accessKey": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "secretKey": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "webSearch": {
-                    "type": "object",
-                    "properties": {
-                      "exaApiKey": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "evidenceStorage": {
-                    "type": "string",
-                    "enum": [
-                      "linear",
-                      "s3",
-                      "filesystem"
-                    ]
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "session": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "publicUrl": {
+                    "sandboxUrl": {
                       "type": "string"
                     },
                     "github": {
@@ -26216,6 +25983,502 @@
                   },
                   "required": [
                     "publicUrl",
+                    "sandboxUrl",
+                    "github",
+                    "linear",
+                    "sandbox",
+                    "gitAuthor",
+                    "objectStore",
+                    "evidenceStorage",
+                    "webSearch"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateInstallSettings",
+        "tags": [
+          "install"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "github": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "apiBaseUrl": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "linear": {
+                    "type": "object",
+                    "properties": {
+                      "clientId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "clientSecret": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "webhookSecret": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "sandbox": {
+                    "type": "object",
+                    "properties": {
+                      "image": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[^\\s@]+@sha256:[0-9a-f]{64}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "registryUsername": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "registryToken": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "gitAuthor": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "objectStore": {
+                    "type": "object",
+                    "properties": {
+                      "endpoint": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "bucket": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "region": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "accessKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "secretKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "webSearch": {
+                    "type": "object",
+                    "properties": {
+                      "exaApiKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "evidenceStorage": {
+                    "type": "string",
+                    "enum": [
+                      "linear",
+                      "s3",
+                      "filesystem"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "publicUrl": {
+                      "type": "string"
+                    },
+                    "sandboxUrl": {
+                      "type": "string"
+                    },
+                    "github": {
+                      "type": "object",
+                      "properties": {
+                        "appId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "appSlug": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clientId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "privateKeySet": {
+                          "type": "boolean"
+                        },
+                        "webhookSecretSet": {
+                          "type": "boolean"
+                        },
+                        "baseUrl": {
+                          "type": "string"
+                        },
+                        "apiBaseUrl": {
+                          "type": "string"
+                        },
+                        "webhookUrl": {
+                          "type": "string"
+                        },
+                        "installUrl": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "appId",
+                        "appSlug",
+                        "clientId",
+                        "privateKeySet",
+                        "webhookSecretSet",
+                        "baseUrl",
+                        "apiBaseUrl",
+                        "webhookUrl",
+                        "installUrl"
+                      ]
+                    },
+                    "linear": {
+                      "type": "object",
+                      "properties": {
+                        "clientId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "clientSecretSet": {
+                          "type": "boolean"
+                        },
+                        "webhookSecretSet": {
+                          "type": "boolean"
+                        },
+                        "webhookUrl": {
+                          "type": "string"
+                        },
+                        "installCallbackUrl": {
+                          "type": "string"
+                        },
+                        "signInCallbackUrl": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "clientId",
+                        "clientSecretSet",
+                        "webhookSecretSet",
+                        "webhookUrl",
+                        "installCallbackUrl",
+                        "signInCallbackUrl"
+                      ]
+                    },
+                    "sandbox": {
+                      "type": "object",
+                      "properties": {
+                        "image": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "pinnedImage": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "registryUsername": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "registryTokenSet": {
+                          "type": "boolean"
+                        },
+                        "defaultSize": {
+                          "type": "object",
+                          "properties": {
+                            "vcpus": {
+                              "type": "number"
+                            },
+                            "memoryMb": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "vcpus",
+                            "memoryMb"
+                          ]
+                        },
+                        "localAllowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "image",
+                        "pinnedImage",
+                        "registryUsername",
+                        "registryTokenSet",
+                        "defaultSize",
+                        "localAllowed"
+                      ]
+                    },
+                    "gitAuthor": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "email"
+                      ]
+                    },
+                    "objectStore": {
+                      "type": "object",
+                      "properties": {
+                        "endpoint": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bucket": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "region": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "accessKey": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "secretKeySet": {
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "endpoint",
+                              "bucket",
+                              "region",
+                              "accessKey",
+                              "secretKey"
+                            ]
+                          }
+                        },
+                        "active": {
+                          "type": "boolean"
+                        },
+                        "tested": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "endpoint",
+                        "bucket",
+                        "region",
+                        "accessKey",
+                        "secretKeySet",
+                        "locked",
+                        "active",
+                        "tested"
+                      ]
+                    },
+                    "evidenceStorage": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string",
+                          "enum": [
+                            "linear",
+                            "s3",
+                            "filesystem"
+                          ]
+                        },
+                        "stored": {
+                          "type": "string",
+                          "enum": [
+                            "linear",
+                            "s3",
+                            "filesystem"
+                          ]
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "s3Allowed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "value",
+                        "stored",
+                        "locked",
+                        "s3Allowed"
+                      ]
+                    },
+                    "webSearch": {
+                      "type": "object",
+                      "properties": {
+                        "exaKeySet": {
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "exaKeySet",
+                        "locked"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "publicUrl",
+                    "sandboxUrl",
                     "github",
                     "linear",
                     "sandbox",

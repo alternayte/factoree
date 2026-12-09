@@ -378,7 +378,17 @@ export const registerRunRoutes = (
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(detailQuerySchema),
-        response: { 200: schemaOf(z.object({ items: z.array(contextSearchEntrySchema) })), 400: errorSchema, 404: errorSchema },
+        response: {
+          200: schemaOf(
+            z.object({
+              items: z.array(contextSearchEntrySchema),
+              // docs/specs/sandbox-url.md. The work sprite could not reach the context gateway. Null when it could.
+              unreachable: z.object({ url: z.string(), error: z.string(), at: z.string() }).nullable(),
+            }),
+          ),
+          400: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request, reply) => {
@@ -388,7 +398,12 @@ export const registerRunRoutes = (
       if (!tenant) return reply.code(404).send({ error: "tenant not found" });
       const run = await dependencies.runViews.detail(tenant.id, request.params.id);
       if (!run) return reply.code(404).send({ error: "run not found" });
-      return { items: await dependencies.contextGateway.log(tenant.id, run.id) };
+      const unreachable = await dependencies.events.newest(tenant.id, { runId: run.id }, ["context_gateway_unreachable"]);
+      const detail = unreachable?.kind === "context_gateway_unreachable" ? unreachable.detail : null;
+      return {
+        items: await dependencies.contextGateway.log(tenant.id, run.id),
+        unreachable: unreachable === null || detail === null ? null : { url: detail.url, error: detail.error, at: unreachable.createdAt.toISOString() },
+      };
     },
   );
 

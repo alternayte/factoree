@@ -27,6 +27,8 @@ interface ContextScope {
   conflictReports?: ConflictReport[];
   /** docs/specs/refiner-context-search.md. The documents the refiner selected through the context gateway. */
   selectedContext?: SelectedGatewayContext[];
+  /** docs/specs/sandbox-url.md. The refiner could not reach the context gateway. */
+  freezeSuggestions?: boolean;
 }
 
 export const defaultBranchOf = (run: Run, slug: string): string =>
@@ -70,6 +72,7 @@ const resolveContext = async (run: Run, source: ContextSource, scope: ContextSco
         ...(scope.supersedes === undefined ? {} : { supersedes: scope.supersedes }),
         ...(scope.conflictReports === undefined ? {} : { conflictReports: scope.conflictReports }),
         ...(scope.selectedContext === undefined ? {} : { selectedContext: scope.selectedContext }),
+        ...(scope.freezeSuggestions === true ? { freezeSuggestions: true } : {}),
         workItemReferences: source.refined.workItemReferences,
         decisions: run.decisions,
         githubInstallationId: source.installationId,
@@ -144,6 +147,7 @@ export const resolveContextAgain = (
   bases: TargetBase[],
   conflictReports?: ConflictReport[],
   selectedContext?: SelectedGatewayContext[],
+  freezeSuggestions?: boolean,
 ): Promise<ResolvedContext> =>
   resolveContext(run, source, {
     primaryRepository: repositoryRef(run, context.primary.slug, context.primary.sha),
@@ -152,6 +156,7 @@ export const resolveContextAgain = (
     supersedes: context.sha256,
     ...(conflictReports === undefined ? {} : { conflictReports }),
     ...(selectedContext === undefined ? {} : { selectedContext }),
+    ...(freezeSuggestions === true ? { freezeSuggestions: true } : {}),
   });
 
 /** Specification section 8. The base commit is the ground truth: it must name the Product routing used. */
