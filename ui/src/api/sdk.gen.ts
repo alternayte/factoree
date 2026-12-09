@@ -180,6 +180,9 @@ import type {
   ListRunArtifactsData,
   ListRunArtifactsErrors,
   ListRunArtifactsResponses,
+  ListRunContextSearchData,
+  ListRunContextSearchErrors,
+  ListRunContextSearchResponses,
   ListRunEventsData,
   ListRunEventsErrors,
   ListRunEventsResponses,
@@ -1031,6 +1034,29 @@ export const listRunArtifacts = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/runs/{id}/artifacts",
+    ...options,
+  });
+
+/**
+ * The context suggestions, searches and reads of the refiner of a run
+ */
+export const listRunContextSearch = <ThrowOnError extends boolean = false>(
+  options: Options<ListRunContextSearchData, ThrowOnError>,
+): RequestResult<ListRunContextSearchResponses, ListRunContextSearchErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListRunContextSearchResponses, ListRunContextSearchErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/runs/{id}/context-search",
     ...options,
   });
 

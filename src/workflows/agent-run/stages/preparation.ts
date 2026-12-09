@@ -187,6 +187,8 @@ export const prepareWorkspace = async (
     skillRegistry: input.product.skillRegistry ?? null,
     // docs/specs/external-context-delivery.md. The work sprite fetches the external context items.
     ...(context.deliveryRefs === undefined ? {} : { contextRefs: context.deliveryRefs }),
+    // docs/specs/refiner-context-search.md. The refiner calls the context gateway from the work sprite.
+    ...(context.searchable === true ? { contextSearch: true } : {}),
     // docs/specs/work-item-images-and-links.md. Every sprite receives the frozen images.
     ...(workItem.content === null
       ? {}

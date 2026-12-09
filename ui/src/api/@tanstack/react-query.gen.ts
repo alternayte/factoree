@@ -71,6 +71,7 @@ import {
   listRepositorySetups,
   listRetros,
   listRunArtifacts,
+  listRunContextSearch,
   listRunEvents,
   listRuns,
   listSandboxProviders,
@@ -287,6 +288,9 @@ import type {
   ListRunArtifactsData,
   ListRunArtifactsError,
   ListRunArtifactsResponse,
+  ListRunContextSearchData,
+  ListRunContextSearchError,
+  ListRunContextSearchResponse,
   ListRunEventsData,
   ListRunEventsError,
   ListRunEventsResponse,
@@ -1265,6 +1269,31 @@ export const listRunArtifactsOptions = (options: Options<ListRunArtifactsData>) 
       return data;
     },
     queryKey: listRunArtifactsQueryKey(options),
+  });
+
+export const listRunContextSearchQueryKey = (options: Options<ListRunContextSearchData>) =>
+  createQueryKey("listRunContextSearch", options);
+
+/**
+ * The context suggestions, searches and reads of the refiner of a run
+ */
+export const listRunContextSearchOptions = (options: Options<ListRunContextSearchData>) =>
+  queryOptions<
+    ListRunContextSearchResponse,
+    ListRunContextSearchError,
+    ListRunContextSearchResponse,
+    ReturnType<typeof listRunContextSearchQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listRunContextSearch({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listRunContextSearchQueryKey(options),
   });
 
 export const listRunEventsQueryKey = (options: Options<ListRunEventsData>) => createQueryKey("listRunEvents", options);

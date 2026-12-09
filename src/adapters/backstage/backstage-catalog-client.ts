@@ -41,6 +41,12 @@ export interface BackstageCatalogPort {
    * wins over an entity with the same slug on another host.
    */
   findByRepositorySlug(slug: string, preferredHost: string | null): Promise<BackstageEntity | null>;
+  /**
+   * docs/specs/refiner-context-search.md. The entities whose name, title or description holds the
+   * term, through the catalog's full-text filter. The catalog API exists on every Backstage, and the
+   * search plugin does not.
+   */
+  search?(term: string, limit: number): Promise<BackstageEntity[]>;
 }
 
 export class BackstageCatalogError extends Error {
@@ -301,9 +307,17 @@ export class BackstageCatalogClient implements BackstageCatalogPort {
     return exact[0] ?? scanned[0] ?? null;
   }
 
-  private async queryEntities(filter: string, limit: number): Promise<BackstageEntity[]> {
+  async search(term: string, limit: number): Promise<BackstageEntity[]> {
+    return this.queryEntities(null, limit, term);
+  }
+
+  private async queryEntities(filter: string | null, limit: number, fullText: string | null = null): Promise<BackstageEntity[]> {
     const parameters = new URLSearchParams();
-    parameters.set("filter", filter);
+    if (filter !== null) parameters.set("filter", filter);
+    if (fullText !== null) {
+      parameters.set("fullTextFilterTerm", fullText);
+      parameters.set("fullTextFilterFields", "metadata.name,metadata.title,metadata.description");
+    }
     parameters.set("limit", String(limit));
     parameters.set("fields", "kind,metadata,spec");
     const document = await this.request(`/api/catalog/entities/by-query?${parameters.toString()}`);

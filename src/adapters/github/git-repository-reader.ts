@@ -20,6 +20,9 @@ export const MAX_TREE_ENTRIES = 5_000;
 /** A blob beyond this size never enters a prompt. See SDD section 18 and AT-09. */
 export const MAX_BLOB_BYTES = 128 * 1024;
 
+/** docs/specs/refiner-context-search.md. The most pathspecs one `git grep` takes, so no argument list grows without limit. */
+const GREP_PATHS_PER_CALL = 200;
+
 /** The largest output one git command can produce. */
 const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 
@@ -65,6 +68,12 @@ export interface RepositoryReader {
    */
   blobSizes(url: string, objectIds: readonly string[]): Promise<Map<string, number>>;
   readBlob(url: string, sha: string, path: string): Promise<string | null>;
+  /**
+   * docs/specs/refiner-context-search.md. The words of `words` that each of `paths` holds at `sha`,
+   * without case. Only the named paths are searched, so the caller fetches their blobs first: a
+   * path whose blob the mirror lacks would fetch it. A path that holds no word is absent.
+   */
+  grepWords(url: string, sha: string, paths: readonly string[], words: readonly string[]): Promise<Map<string, string[]>>;
   /**
    * Runs `work` with a read-only credential source for one origin, so a private repository
    * resolves. Context discovery runs on the worker before the sandbox exists, so the sandbox
@@ -505,6 +514,30 @@ export class GitRepositoryReader implements RepositoryReader {
       url,
     );
     return stdout;
+  }
+
+  async grepWords(url: string, sha: string, paths: readonly string[], words: readonly string[]): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>();
+    if (!SHA.test(sha) || paths.length === 0 || words.length === 0) return found;
+    const mirror = await this.mirror(url);
+    for (const word of words) {
+      for (let start = 0; start < paths.length; start += GREP_PATHS_PER_CALL) {
+        const chunk = paths.slice(start, start + GREP_PATHS_PER_CALL);
+        // `-F` takes the word as text, and `-I` skips a binary blob. Exit code 1 means no match.
+        const result = await this.gitResult(mirror, ["grep", "-l", "-i", "-I", "-F", "-e", word, sha, "--", ...chunk.map((path) => `:(literal)${path}`)], url);
+        if (result.exitCode === 1 && result.stderr.trim() === "") continue;
+        if (result.exitCode !== 0) {
+          throw new RepositoryReadError(withoutUrlCredentials(`the search of ${url} at ${sha} failed: ${result.stderr.trim()}`));
+        }
+        for (const line of result.stdout.split("\n")) {
+          // Each line is `<sha>:<path>`.
+          const path = line.startsWith(`${sha}:`) ? line.slice(sha.length + 1) : "";
+          if (path === "") continue;
+          found.set(path, [...(found.get(path) ?? []), word]);
+        }
+      }
+    }
+    return found;
   }
 
   /** Removes every mirror. The caller owns the lifetime of the reader. */

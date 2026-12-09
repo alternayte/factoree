@@ -54,6 +54,9 @@ export interface GitHubRepositoryListing {
 
 const MARKDOWN = /\.(md|mdx)$/i;
 
+/** docs/specs/refiner-context-search.md. The most files one search returns. */
+export const GITHUB_REPOSITORY_SEARCH_HITS = 10;
+
 /** The front-matter `title` of a Markdown file, or an empty string. */
 export const frontMatterTitle = (content: string): string => {
   const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
@@ -190,6 +193,28 @@ export class GitHubRepositoryContextSource implements ContextSource {
     }
   }
 
+  /**
+   * docs/specs/refiner-context-search.md. Searches the text of the kept files with `git grep` at
+   * the pinned SHA: `list` fetched their blobs, so the search fetches nothing more. A file scores
+   * one point for each query word in its path or its text. It throws on a fault, so the gateway
+   * reports it.
+   */
+  async search(request: ContextDiscoveryRequest): Promise<ContextCandidate[]> {
+    return this.withAccess(async () => {
+      const listing = await this.list();
+      const words = request.topics;
+      const inText = await this.options.reader.grepWords(this.repository.cloneUrl, listing.sha, listing.files.map((file) => file.path), words);
+      const scored = listing.files
+        .map((file) => {
+          const inPath = topicsIn(file.path, words);
+          return { file, topics: [...new Set([...inPath, ...(inText.get(file.path) ?? [])])].sort() };
+        })
+        .filter((entry) => entry.topics.length > 0);
+      scored.sort((a, b) => b.topics.length - a.topics.length || (a.file.path < b.file.path ? -1 : a.file.path > b.file.path ? 1 : 0));
+      return scored.slice(0, GITHUB_REPOSITORY_SEARCH_HITS).map(({ file, topics }) => this.candidateOf(listing.sha, file, topics));
+    });
+  }
+
   private candidateOf(sha: string, file: GitHubRepositoryFile, topics: string[]): ContextCandidate {
     const slug = this.repository.fullName;
     return {
@@ -201,6 +226,7 @@ export class GitHubRepositoryContextSource implements ContextSource {
       topics,
       sizeBytes: file.sizeBytes,
       suggestedClassification: "reference",
+      title: file.path,
     };
   }
 

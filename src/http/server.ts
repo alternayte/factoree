@@ -54,6 +54,11 @@ import { buildInfo } from "~/config/build-info.js";
 import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore } from "~/persistence/prisma/retro.prisma.js";
 import { RetroGateway } from "~/domain/retro/retro-gateway.js";
 import { registerRetroGatewayRoutes } from "./retro-gateway.routes.js";
+import { registerContextGatewayRoutes } from "./context-gateway.routes.js";
+import { ContextGateway } from "~/domain/context/context-gateway.js";
+import { ContextSourceRegistry } from "~/domain/context/context-source-registry.js";
+import type { ContextDeliverySourceProvider } from "~/domain/context/context-source-provider.js";
+import { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
 import { registerArtifactRoutes } from "./artifacts.routes.js";
 import { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 import { S3ObjectStore } from "~/adapters/s3/s3-object-store.js";
@@ -161,6 +166,11 @@ export interface ServerDependencies {
   readGitHubAccess?: ProductRouteDependencies["readGitHubAccess"];
   /** docs/specs/github-repository-context-source.md. Reads a second repository through the GitHub App. */
   githubRepositoryContext?: GitHubRepositoryContextDependencies;
+  /**
+   * docs/specs/refiner-context-search.md. The configured context sources of a product, which the
+   * context gateway searches and reads. Absent, the gateway answers every search with no source.
+   */
+  contextSources?: ContextDeliverySourceProvider;
   /** docs/specs/pr-review-merge-and-deploy.md, D5. The L4 pull requests whose gate failed. */
   pullRequestRecords?: ProductRouteDependencies["pullRequests"];
   /** The GitHub and Linear calls of setup. */
@@ -287,6 +297,24 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         logger: dependencies.logger,
       }),
     );
+    // docs/specs/refiner-context-search.md. The context gateway, reached from a work sprite with a refiner session token.
+    const contextSources = dependencies.contextSources;
+    registerContextGatewayRoutes(
+      root,
+      new ContextGateway({
+        store: new PrismaContextGatewayStore(dependencies.prisma),
+        sourcesFor: (tenantId, productId) =>
+          contextSources === undefined
+            ? Promise.resolve({ sources: new ContextSourceRegistry(), kinds: new Map() })
+            : contextSources.configuredSourcesFor(tenantId, productId),
+        redact: async (tenantId, productId, text) => {
+          const redactor = new Redactor([]);
+          await registerProjectSecrets(redactor, dependencies.secrets, tenantId, productId);
+          return redactor.redactText(text);
+        },
+        logger: dependencies.logger,
+      }),
+    );
     registerSetupRoutes(root, {
       prisma: dependencies.prisma,
       settings: dependencies.settings,
@@ -368,6 +396,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         runViews: new PrismaRunViewReader(dependencies.prisma),
         events: runEvents,
         artifacts: new PrismaStoredArtifactStore(dependencies.prisma),
+        contextGateway: new PrismaContextGatewayStore(dependencies.prisma),
         // Issue #45. A Factoree UI stop takes the stop path of a Linear stop.
         stopRun: (input) => dependencies.delegation.stopRun(input),
         // docs/specs/draft-of-failed-run.md. A Factoree UI draft takes the path of a Linear reply.

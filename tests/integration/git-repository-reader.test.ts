@@ -86,6 +86,18 @@ describe("GitRepositoryReader", () => {
     await expect(reader.readBlob(origin, headSha, "a file with spaces.txt")).resolves.toBe("spaced\n");
   });
 
+  it("names the words each path holds at the SHA, without case, and searches only the named paths", async () => {
+    // docs/specs/refiner-context-search.md. The context gateway's search of a GitHub repository source.
+    const found = await reader.grepWords(origin, headSha, ["README.md", "docs/ADR-031.md", "a file with spaces.txt"], ["notifications", "accepted", "spaced", "absent"]);
+    expect(Object.fromEntries(found)).toEqual({
+      "README.md": ["notifications"],
+      "docs/ADR-031.md": ["accepted"],
+      "a file with spaces.txt": ["spaced"],
+    });
+    const narrow = await reader.grepWords(origin, headSha, ["docs/ADR-031.md"], ["notifications"]);
+    expect(narrow.size).toBe(0);
+  });
+
   it("reads a blob at the pinned SHA", async () => {
     await expect(reader.readBlob(origin, headSha, "docs/ADR-031.md")).resolves.toContain("Status: accepted");
   });

@@ -107,6 +107,8 @@ export interface ContextCandidate {
    * required and does not count against the preload budget of SDD section 21.
    */
   outsideBudget?: boolean;
+  /** docs/specs/refiner-context-search.md. A short title for a search hit or a context suggestion. */
+  title?: string;
 }
 
 export interface ContextDocument {
@@ -120,4 +122,10 @@ export interface ContextSource {
   id(): string;
   discover(request: ContextDiscoveryRequest): Promise<ContextCandidate[]>;
   fetch(ref: ContextReference): Promise<ContextDocument>;
+  /**
+   * docs/specs/refiner-context-search.md. A search of the context gateway: `request.goal` is the
+   * refiner's query and `request.topics` its words. A hit names what `fetch` reads. It throws on a
+   * source fault, so the gateway reports the fault to the refiner. The built-in sources have none.
+   */
+  search?(request: ContextDiscoveryRequest): Promise<ContextCandidate[]>;
 }

@@ -63,6 +63,21 @@ export class McpContextSource implements ContextSource {
     }
   }
 
+  /**
+   * docs/specs/refiner-context-search.md. The discover tool with the refiner's query as the goal,
+   * so a server with semantic search, such as Assay's `factoree_discover`, searches by meaning. A
+   * fault throws, so the gateway reports it.
+   */
+  async search(request: ContextDiscoveryRequest): Promise<ContextCandidate[]> {
+    this.options.policy.assertMcpTool(this.options.settings.discoverTool);
+    const answer = await this.options.tools.callTool(this.options.settings.discoverTool, {
+      goal: request.goal,
+      topics: request.topics,
+      repository: request.primaryRepository.slug,
+    });
+    return this.parse(answer, request);
+  }
+
   private parse(answer: string, request: ContextDiscoveryRequest): ContextCandidate[] {
     let parsed: unknown;
     try {
@@ -105,6 +120,7 @@ export class McpContextSource implements ContextSource {
         topics: topicsIn(`${title} ${reason}`, request.topics),
         sizeBytes,
         suggestedClassification: "reference",
+        ...(title === "" ? {} : { title }),
       });
     }
 

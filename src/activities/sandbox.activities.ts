@@ -90,6 +90,11 @@ export interface ProviderFailover {
 export interface SandboxActivityDependencies {
   sandboxManager: SandboxManager;
   /**
+   * docs/specs/refiner-context-search.md. The host of the Factoree public URL, which serves the
+   * context gateway. Absent, no work sprite reaches it.
+   */
+  contextGatewayHost?: string;
+  /**
    * docs/specs/registry-mapping.md. The registry mappings of each product: the Go variables of every
    * exec, and the reverse rewrite around each patch capture. Absent means no product has any.
    */
@@ -177,6 +182,11 @@ export interface PrepareSandboxActivityInput {
   workItemComments?: string | null;
   /** The followed links of the work item, which the work sprite delivery reads again. */
   workItemLinks?: WorkItemLink[];
+  /**
+   * docs/specs/refiner-context-search.md. True when the refiner gets the context gateway: the work
+   * sprite then reaches the host of the Factoree public URL. Absent in an older history.
+   */
+  contextSearch?: boolean;
   /**
    * docs/specs/pr-review-merge-and-deploy.md, D2. The pull request head of a PR follow-up run. Only
    * its work sprite takes it: the diff from the base to this head lands in the worktree. Absent for
@@ -425,7 +435,11 @@ const build = async (
   }
   const sandboxRoles: (keyof RunRunners)[] = kind === "work" ? ["refiner", "implementer"] : ["validator", "reviewer"];
   const claudeHost = claudeApiHostOf(runnerEnvironment);
-  const agentHosts = sandboxRoles.some((role) => runners[role] === "claude") && claudeHost !== null ? [claudeHost] : [];
+  const agentHosts = [
+    ...(sandboxRoles.some((role) => runners[role] === "claude") && claudeHost !== null ? [claudeHost] : []),
+    // docs/specs/refiner-context-search.md. The refiner in the work sprite calls the context gateway.
+    ...(kind === "work" && input.contextSearch === true && dependencies.contextGatewayHost !== undefined ? [dependencies.contextGatewayHost] : []),
+  ];
 
   // SDD section 30. A private repository needs a read-only credential for the checkout. It never
   // reaches an agent session: `checkout` gives it to the git clone command alone. The provider
@@ -749,7 +763,7 @@ const workItemDeliverySource = (dependencies: SandboxActivityDependencies, input
 const deliverWorkSpriteContext = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareSandboxActivityInput,
-  prepared: PreparedSandbox,
+  prepared: Pick<PreparedSandbox, "ref">,
 ): Promise<{ contextFiles: string[]; imageFiles: string[] }> => {
   const images = input.workItemImages ?? [];
   let items: SelectedContextItem[] = [];
@@ -1160,7 +1174,24 @@ const prepare = async (
   return { ...toOutput(prepared), contextFiles, imageFiles };
 };
 
+/** docs/specs/refiner-context-search.md. The context files of the work sprite, written again after the contract changed. */
+export interface DeliverContextFilesActivityInput {
+  spriteId: string;
+  adapter: string;
+  workspacePath: string;
+  /** The work sprite input, with the refs of the new contract. */
+  prepare: PrepareSandboxActivityInput;
+}
+
 export const createSandboxActivities = (dependencies: SandboxActivityDependencies) => ({
+  /**
+   * docs/specs/refiner-context-search.md. Writes the context files of the new contract into the work
+   * sprite that is already prepared, after the refiner selected documents. A retry writes them again.
+   */
+  async deliverContextFiles(input: DeliverContextFilesActivityInput): Promise<{ contextFiles: string[]; imageFiles: string[] }> {
+    return deliverWorkSpriteContext(dependencies, input.prepare, { ref: { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath } });
+  },
+
   async prepareSandbox(input: PrepareSandboxActivityInput): Promise<PrepareSandboxActivityOutput> {
     // SDD section 60: every Project secret must reach the redactor before any output is
     // captured. Preparation clones repositories and runs the bootstrap command, so it captures

@@ -633,6 +633,20 @@ Spec: [`docs/specs/refiner-agent.md`](../specs/refiner-agent.md).
 | 4 | A refiner that edits a source file fails the run, and the worktree fingerprint names the change. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
 | 5 | `GET /admin/runs/:id/validation` shows each assertion with its source and its runnable target. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 9e0cab513a5524052f3ede058ec85dbd5df64ae7 |
 
+## refiner-context-search
+
+Spec: [`docs/specs/refiner-context-search.md`](../specs/refiner-context-search.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | An issue on factoree-test that asks for retry handling, with a GitHub repository source that holds `guidelines/idempotency.md` and an issue that names no guideline: the refiner's gateway log shows a search and a read of that file, and the context contract holds it with the SHA, the reason and the source's authority. | not run | by hand |  |  |  |  |  |
+| 2 | `ls $HOME/.factoree/context` in the work sprite of that run lists the file, and its `sha256sum` matches `Run.deliveredContext`. | not run | by hand |  |  |  |  |  |
+| 3 | An upfront keyword hit that the refiner did not select is absent from the contract and listed as a suggestion on the run page. | not run | by hand |  |  |  |  |  |
+| 4 | A proposal that selects a ref the refiner never read shows a run event for the drop, and the ref is absent from the contract. | not run | by hand |  |  |  |  |  |
+| 5 | A gateway call with the token of an ended refiner session returns 401. | not run | by hand |  |  |  |  |  |
+| 6 | With an Assay MCP source, the gateway log shows `factoree_discover` results for the refiner's query. | not run | by hand |  |  |  |  |  |
+| 7 | The 21st search in one session is refused, and the run continues. | not run | by hand |  |  |  |  |  |
+
 ## registry-mapping
 
 Spec: [`docs/specs/registry-mapping.md`](../specs/registry-mapping.md).

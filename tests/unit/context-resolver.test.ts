@@ -494,7 +494,8 @@ describe("automatic reference repository discovery", () => {
 
     expect(resolved.contract.referenceRepositories).toEqual([]);
     expect(
-      resolved.contract.items.some((item) => item.reference.ref === "discovering-source:acme/library"),
+      // docs/specs/refiner-context-search.md. A configured source's hit is a suggestion for the refiner.
+      resolved.suggestions.some((hit) => hit.reference.ref === "discovering-source:acme/library"),
     ).toBe(true);
   });
 
@@ -587,7 +588,8 @@ describe("automatic reference repository discovery", () => {
 
     expect(resolved.contract.referenceRepositories).toEqual([]);
     expect(
-      resolved.contract.items.some((item) => item.reference.ref === "discovering-source:acme/library"),
+      // docs/specs/refiner-context-search.md. A configured source's hit is a suggestion for the refiner.
+      resolved.suggestions.some((hit) => hit.reference.ref === "discovering-source:acme/library"),
     ).toBe(true);
   });
 
@@ -706,7 +708,8 @@ describe("automatic reference repository discovery", () => {
 
     expect(resolved.contract.referenceRepositories).toEqual([]);
     expect(
-      resolved.contract.items.some((item) => item.reference.ref === "discovering-source:acme/library"),
+      // docs/specs/refiner-context-search.md. A configured source's hit is a suggestion for the refiner.
+      resolved.suggestions.some((hit) => hit.reference.ref === "discovering-source:acme/library"),
     ).toBe(true);
   });
   it("sorts the second pass into the priority order before the preload budget decides", async () => {
@@ -764,7 +767,9 @@ describe("automatic reference repository discovery", () => {
     );
     const bulkyItem = resolved.contract.items.find((item) => item.reference.ref === bulkyRef);
     expect(adrItem?.classification).toBe("required");
-    expect(bulkyItem?.classification).toBe("reference");
+    // docs/specs/refiner-context-search.md. The configured source's hit never freezes by itself.
+    expect(bulkyItem).toBeUndefined();
+    expect(resolved.suggestions.map((hit) => hit.reference.ref)).toContain(bulkyRef);
   });
 
   it("drops a duplicate reference a source offers, so no source can fail a Run", async () => {
@@ -801,7 +806,7 @@ describe("automatic reference repository discovery", () => {
       contextConfiguration: DEFAULT_REPOSITORY_CONTEXT_CONFIGURATION,
       sources: new ContextSourceRegistry([new RepositoryContextSource({ reader }), twice]),
     });
-    const matches = resolved.contract.items.filter((item) => item.reference.ref === "twice:one");
+    const matches = resolved.suggestions.filter((hit) => hit.reference.ref === "twice:one");
     expect(matches).toHaveLength(1);
     expect(matches[0]?.reason).toBe("first");
   });

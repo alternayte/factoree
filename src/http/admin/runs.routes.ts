@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
 import { z } from "zod";
 import type { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
@@ -212,6 +213,21 @@ const runArtifactSchema = z.object({
  * reads it. Issue #45: only the stop route changes a run, and the admin guard limits it to a
  * Linear admin of the workspace, as for every other change.
  */
+/** docs/specs/refiner-context-search.md. One suggestion, search hit, read or refusal of the context gateway. */
+const contextSearchEntrySchema = z.object({
+  kind: z.enum(["suggestion", "hit", "read", "refused"]),
+  query: z.string().nullable(),
+  sourceId: z.string().nullable(),
+  ref: z.string().nullable(),
+  title: z.string().nullable(),
+  authority: z.string().nullable(),
+  contentSha256: z.string().nullable(),
+  bytes: z.number().nullable(),
+  message: z.string().nullable(),
+  selected: z.boolean().nullable(),
+  at: z.string(),
+});
+
 export const registerRunRoutes = (
   app: FastifyInstance,
   dependencies: {
@@ -227,6 +243,8 @@ export const registerRunRoutes = (
     events: RunEventStore;
     /** docs/specs/s3-object-store.md. The stored evidence of a run. */
     artifacts: Pick<PrismaStoredArtifactStore, "runArtifacts">;
+    /** docs/specs/refiner-context-search.md. The context gateway log of each run. */
+    contextGateway: Pick<PrismaContextGatewayStore, "log">;
     /** docs/specs/results-page.md. The rows behind each Results number, for a list with a metric. */
     results: PrismaResultsStore;
     /** docs/specs/results-page.md. A metric list checks that its product belongs to the tenant. */
@@ -347,6 +365,30 @@ export const registerRunRoutes = (
       if (!run) return reply.code(404).send({ error: "run not found" });
       const items = await dependencies.artifacts.runArtifacts(tenant.id, run.id);
       return { items: items.map((item) => ({ ...item, deletedAt: item.deletedAt?.toISOString() ?? null, createdAt: item.createdAt.toISOString() })) };
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    "/admin/runs/:id/context-search",
+    {
+      schema: {
+        tags: TAGS,
+        operationId: "listRunContextSearch",
+        summary: "The context suggestions, searches and reads of the refiner of a run",
+        security: SESSION_SECURITY,
+        params: schemaOf(z.object({ id: z.string() })),
+        querystring: schemaOf(detailQuerySchema),
+        response: { 200: schemaOf(z.object({ items: z.array(contextSearchEntrySchema) })), 400: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      const query = detailQuerySchema.safeParse(request.query);
+      if (!query.success) return reply.code(400).send({ error: query.error.flatten() });
+      const tenant = await dependencies.tenants.findByWorkspace(query.data.linearWorkspaceId);
+      if (!tenant) return reply.code(404).send({ error: "tenant not found" });
+      const run = await dependencies.runViews.detail(tenant.id, request.params.id);
+      if (!run) return reply.code(404).send({ error: "run not found" });
+      return { items: await dependencies.contextGateway.log(tenant.id, run.id) };
     },
   );
 

@@ -210,6 +210,7 @@ describe("RepositoryContextSource", () => {
       listTree: (url: string, sha: string) => base.listTree(url, sha),
       blobSizes: (url: string, ids: readonly string[]) => base.blobSizes(url, ids),
       readBlob: (url: string, sha: string, path: string) => base.readBlob(url, sha, path),
+      grepWords: () => Promise.resolve(new Map()),
       withCredential: (_credential, work) => work(),
     };
   };

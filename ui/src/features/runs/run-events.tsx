@@ -28,6 +28,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   cost_cap_reached: "cost cap",
   secret_in_patch: "secret in patch",
   triage_skipped: "triage skipped",
+  context_selection_dropped: "context selection dropped",
   state_check_refused: "state check refused",
   run_ended: "ended",
 };

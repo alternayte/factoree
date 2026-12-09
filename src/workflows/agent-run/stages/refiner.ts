@@ -1,11 +1,12 @@
-import { deprecatePatch } from "@temporalio/workflow";
+import { deprecatePatch, patched } from "@temporalio/workflow";
 import type { ProposeRefinementActivityOutput } from "~/activities/refinement.activities.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { mergeOrderDecision } from "../../../domain/runs/merge-order.js";
-import { activities, buildSessionActivities } from "../activities.js";
+import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
+import { activities, buildSandboxActivities, buildSessionActivities } from "../activities.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
 import { egressOf, endIfSessionFailed, runSession, sandboxRefOf, setTargetsInput, spriteOf } from "../sessions.js";
@@ -80,6 +81,19 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...(unreachableRetry > 0 ? { unreachableRetry } : {}),
           ...(input.product.refinerCriteriaLimit === undefined ? {} : { criteriaLimit: input.product.refinerCriteriaLimit }),
           ...((source.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: source.humanDecisions }),
+          // docs/specs/refiner-context-search.md. The refiner searches the product's context sources.
+          ...(context.searchable === true
+            ? {
+                contextSearch: {
+                  primaryRepository: {
+                    slug: context.primary.slug,
+                    url: buildRepositoryUrl(input.product.repositoryBaseUrl, context.primary.slug),
+                    ref: context.primary.sha,
+                  },
+                  suggestions: context.suggestions ?? [],
+                },
+              }
+            : {}),
         }),
         { role: "refiner", attempt: 1, ref: sandboxRefOf(work) },
       ),
@@ -162,6 +176,25 @@ const joinAddedTargets = async (
 };
 
 /**
+ * docs/specs/refiner-context-search.md. Writes the context files of the new contract into the work
+ * sprite, so the implementer reads the documents the refiner selected.
+ */
+const deliverSelectedContext = async (run: Run, workspace: Workspace, context: ResolvedContext): Promise<void> => {
+  workspace.prepareInput = {
+    ...workspace.prepareInput,
+    ...(context.deliveryRefs === undefined ? {} : { contextRefs: context.deliveryRefs }),
+  };
+  const work = workspace.work;
+  const delivered = await buildSandboxActivities(run.remainingMs()).deliverContextFiles({
+    ...spriteOf(work),
+    prepare: workspace.prepareInput,
+  });
+  workspace.prepared = { ...work, contextFiles: delivered.contextFiles, imageFiles: delivered.imageFiles };
+  run.control.workSprite = workspace.prepared;
+  if (run.stopped) await run.cancel();
+};
+
+/**
  * The refiner stage: the proposal, the missing hosts, Factoree's own decisions, the targets the
  * refiner adds, and the context conflicts it cites. docs/specs/context-authority-and-cited-conflicts.md:
  * the context resolves again with the cited conflicts, so a quoted disagreement of one authority
@@ -182,11 +215,16 @@ export const runRefiner = async (
   let edges: RefinerOutcome["edges"] = null;
   if (workspace.targetsOpen) ({ context, edges } = await joinAddedTargets(run, source, proposal, context, workspace));
   const conflictReports = proposal.conflicts ?? [];
-  if (conflictReports.length > 0) {
-    deprecatePatch(PATCH.citedConflicts);
-    context = await resolveContextAgain(run, source, context, workspace.bases, conflictReports);
+  // docs/specs/refiner-context-search.md. The documents the refiner selected freeze in the same new
+  // resolution as the cited conflicts, and the work sprite then receives their files.
+  const selectedContext = proposal.selectedContext ?? [];
+  const selects = selectedContext.length > 0 && patched(PATCH.refinerContextSearch);
+  if (conflictReports.length > 0 || selects) {
+    if (conflictReports.length > 0) deprecatePatch(PATCH.citedConflicts);
+    context = await resolveContextAgain(run, source, context, workspace.bases, conflictReports.length > 0 ? conflictReports : undefined, selects ? selectedContext : undefined);
     if (run.stopped) await run.cancel();
   }
+  if (selects) await deliverSelectedContext(run, workspace, context);
   return {
     proposal,
     contractCriteria: proposal.accepted.length === 0 ? source.refined.criteria : proposal.accepted,

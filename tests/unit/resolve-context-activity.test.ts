@@ -322,6 +322,7 @@ describe("resolveContext, a rejected mint of the discovery-read credential", () 
    */
   const rejectingReader = (authError: GitHubAppAuthError): RepositoryReader => ({
     withCredential: (_credential, work) => work(),
+    grepWords: () => Promise.resolve(new Map()),
     resolveRef: () =>
       Promise.reject(
         new RepositoryReadError(`could not resolve the ref: ${authError.message}`, { cause: authError }),
@@ -394,6 +395,7 @@ describe("resolveContext, a rejected mint of the discovery-read credential", () 
     );
     const reader: RepositoryReader = {
       withCredential: (_credential, work) => work(),
+      grepWords: () => Promise.resolve(new Map()),
       resolveRef: () => Promise.reject(new Error("not used")),
       listTree: () => Promise.reject(new Error("not used")),
     blobSizes: () => Promise.reject(new Error("not used")),

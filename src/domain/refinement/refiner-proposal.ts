@@ -27,6 +27,8 @@ export const REFINER_EDGES_LIMIT = 20;
 export const REFINER_CONFLICTS_LIMIT = 5;
 /** DI-21.215. The most decision answers a proposal holds: the most decisions one PR follow-up run carries. */
 export const REFINER_DECISION_ANSWERS_LIMIT = 50;
+/** docs/specs/refiner-context-search.md. The most documents one proposal selects: the read cap of a session. */
+export const REFINER_CONTEXT_LIMIT = 30;
 
 /**
  * docs/specs/refiner-agent.md. The refiner writes one proposal file. It is data, never code, and
@@ -112,6 +114,13 @@ const proposalSchemaOf = (criteriaLimit: number) =>
         .array(z.object({ key: z.string().min(1), changeRequested: z.boolean(), answer: z.string() }).strict())
         .max(REFINER_DECISION_ANSWERS_LIMIT)
         .default([]),
+      // docs/specs/refiner-context-search.md. The documents the implementer needs, each a ref the
+      // refiner read through the context gateway, with why. Factoree freezes only a ref it recorded.
+      context: z
+        .array(z.object({ ref: z.string().min(1), reason: z.string().min(1) }).strict())
+        .default([])
+        // More entries than the limit never fail a proposal. Factoree takes the first ones only.
+        .transform((entries) => entries.slice(0, REFINER_CONTEXT_LIMIT)),
     })
     .strict();
 
@@ -205,7 +214,8 @@ export const REFINER_PROPOSAL_SCHEMA = [
   '  "targets": [{ "repository": string, "file": string, "line": number, "reason": string }],',
   '  "edges": [{ "provider": string, "consumer": string, "file": string, "line": number }],',
   '  "conflicts": [{ "subject": string, "left": { "item": string, "quote": string }, "right": { "item": string, "quote": string } }],',
-  '  "decisionAnswers": [{ "key": string, "changeRequested": boolean, "answer": string }]',
+  '  "decisionAnswers": [{ "key": string, "changeRequested": boolean, "answer": string }],',
+  '  "context": [{ "ref": string, "reason": string }]',
   "}",
 ].join("\n");
 

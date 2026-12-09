@@ -6,11 +6,12 @@ import {
   getRunOptions,
   getRunQueryKey,
   listRunArtifactsOptions,
+  listRunContextSearchOptions,
   listRunEventsOptions,
 } from "@/api/@tanstack/react-query.gen";
 import { Diagnosis, EventList } from "./run-events";
 import { publishRunDraft, stopRun } from "@/api/sdk.gen";
-import type { GetRunResponse, ListRunArtifactsResponse } from "@/api/types.gen";
+import type { GetRunResponse, ListRunArtifactsResponse, ListRunContextSearchResponse } from "@/api/types.gen";
 import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
 import {
@@ -348,6 +349,13 @@ function RunDetail({
         </Section>
       </div>
       <Section
+        title={<PreviewTitle features={["refiner-context-search"]}>Context search</PreviewTitle>}
+        description="What the refiner looked for in the product's context sources, what it read, and which reads reach the implementer."
+        className="mt-4"
+      >
+        <ContextSearch runId={run.id} workspaceId={workspaceId} />
+      </Section>
+      <Section
         title={<PreviewTitle features={["s3-object-store"]}>Artifacts</PreviewTitle>}
         description="Each stored artifact of the run: its kind, its store, its size and its SHA-256."
         className="mt-4"
@@ -489,6 +497,51 @@ function RunArtifacts({ runId, workspaceId }: { runId: string; workspaceId: stri
               {artifact.link}
             </a>
           )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type ContextSearchEntry = ListRunContextSearchResponse["items"][number];
+
+const contextSearchLabel: Record<ContextSearchEntry["kind"], string> = {
+  suggestion: "Suggested",
+  hit: "Found",
+  read: "Read",
+  refused: "Refused",
+};
+
+/**
+ * docs/specs/refiner-context-search.md. The context gateway log of the run: the suggestions of the
+ * keyword pass, each search with its hits, each read, and whether the read reaches the implementer.
+ */
+function ContextSearch({ runId, workspaceId }: { runId: string; workspaceId: string }) {
+  const log = useQuery(listRunContextSearchOptions({ path: { id: runId }, query: { linearWorkspaceId: workspaceId } }));
+  if (log.isPending) return <Skeleton className="h-16" />;
+  if (log.isError) return <ErrorAlert error={log.error} title="The context search could not be read" />;
+  if (log.data.items.length === 0) return <Empty>The refiner searched no context source.</Empty>;
+  return (
+    <ul className="flex flex-col divide-y divide-hairline">
+      {log.data.items.map((entry, index) => (
+        <li key={`${entry.at}-${index}`} className="flex min-w-0 flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Badge tone={entry.kind === "refused" ? "warning" : entry.selected === true ? "success" : "neutral"}>
+              {entry.selected === true ? "Read, delivered" : contextSearchLabel[entry.kind]}
+            </Badge>
+            {entry.query !== null && entry.kind === "hit" ? <span className="text-mute">for “{entry.query}”</span> : null}
+            {entry.sourceId !== null ? <span className="font-mono text-xs text-mute">{entry.sourceId}</span> : null}
+            {entry.bytes !== null ? <span className="font-mono text-xs tabular-nums text-mute">{formatBytes(entry.bytes)}</span> : null}
+            <span className="text-xs text-mute">{formatDate(entry.at)}</span>
+          </div>
+          {entry.title !== null ? (
+            <p className="min-w-0 truncate" title={entry.ref ?? undefined}>
+              {entry.title}
+            </p>
+          ) : entry.ref === null && entry.kind === "hit" ? (
+            <p className="text-mute">No result.</p>
+          ) : null}
+          {entry.kind === "refused" && entry.message !== null ? <p className="text-mute">{entry.message}</p> : null}
         </li>
       ))}
     </ul>
