@@ -2,6 +2,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { REPAIR_MAX_ATTEMPTS_MAX } from "~/domain/runs/repair-budget.js";
+import { SYSTEM_PACKAGE_NAME, SYSTEM_PACKAGES_MAX } from "~/domain/runs/system-packages.js";
 import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import type { SandboxMinimum } from "~/domain/settings/install-settings.js";
 import { signedInCheckSchema, signInStepSchema } from "~/domain/validation/validation-plan.js";
@@ -118,6 +119,12 @@ const schema = z
         // Factoree keeps only the hosts of its ecosystem host list, and no agent ever reaches them.
         // A setup on a provider with no egress log writes the whole list, so the list sets the cap.
         allowedDomains: z.array(z.string().min(1).regex(HOST_NAME, "must be a host name")).max(ECOSYSTEM_HOSTS.length).default([]),
+        // docs/specs/system-packages.md. Debian packages of the sandbox image's release that mise
+        // does not provide. The helper of the image installs them as root before the command.
+        systemPackages: z
+          .array(z.string().regex(SYSTEM_PACKAGE_NAME, "must be a Debian package name, with no option, path or version"))
+          .max(SYSTEM_PACKAGES_MAX)
+          .default([]),
       })
       .strict()
       .nullable()

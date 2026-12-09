@@ -961,6 +961,14 @@ Spec: [`docs/specs/skill-registry.md`](../specs/skill-registry.md).
 | 9 | With Skael stopped after preparation, the run finishes and publishes. The worker log names the failed report. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
 | 10 | Saving a set that does not exist returns an error, and the Product keeps its old setting. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
 
+## system-packages
+
+Spec: [`docs/specs/system-packages.md`](../specs/system-packages.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | A Kiln run of a repository with `bootstrap.systemPackages` loads the installed library in its verify commands, and its check sprite starts sealed. | not run | by hand |  |  |  |  |  |
+
 ## validator-prompt-facts
 
 Spec: [`docs/specs/validator-prompt-facts.md`](../specs/validator-prompt-facts.md).

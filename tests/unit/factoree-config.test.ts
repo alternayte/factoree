@@ -59,7 +59,7 @@ describe("parseFactoreeConfig", () => {
     expect(config.version).toBe(1);
     expect(config.identity).toEqual({ product: "checkout-platform", linear: { teamKey: "PAY", projects: [] } });
     expect(config.secrets).toEqual({ require: ["STRIPE_TEST_KEY"] });
-    expect(config.bootstrap).toEqual({ command: "npm ci", keyFiles: [], allowedDomains: [] });
+    expect(config.bootstrap).toEqual({ command: "npm ci", keyFiles: [], allowedDomains: [], systemPackages: [] });
     expect(config.verify.commands).toEqual([
       { name: "typecheck", run: "npm run typecheck" },
       { name: "test", run: "npm test" },
@@ -93,6 +93,15 @@ describe("parseFactoreeConfig", () => {
     expect(parseFactoreeConfig(minimum).context.authority).toEqual([]);
     expect(parseFactoreeConfig(`${minimum}context:\n  authority: ["docs/design/**"]\n`).context.authority).toEqual(["docs/design/**"]);
     expect(() => parseFactoreeConfig(`${minimum}context:\n  authority: ["./docs/*.md"]\n`)).toThrow(/\.\//);
+  });
+
+  it("reads bootstrap.systemPackages and refuses anything but a Debian package name (docs/specs/system-packages.md)", () => {
+    const withPackages = (list: string): string => minimum.replace("version: 1", `version: 1\nbootstrap:\n  command: npm ci\n  systemPackages: ${list}`);
+    expect(parseFactoreeConfig(withPackages("[jq, libstdc++6, sqlite3]")).bootstrap?.systemPackages).toEqual(["jq", "libstdc++6", "sqlite3"]);
+    for (const refused of ["[--allow-unauthenticated]", '["jq=1.6"]', "[./tool.deb]", "[Jq]", "[j]", '["jq sqlite3"]']) {
+      expect(() => parseFactoreeConfig(withPackages(refused)), refused).toThrow(/systemPackages/);
+    }
+    expect(() => parseFactoreeConfig(withPackages(`[${Array.from({ length: 51 }, (_, index) => `pkg${String(index)}`).join(", ")}]`))).toThrow(/systemPackages/);
   });
 
   it("rejects an unknown top-level key", () => {

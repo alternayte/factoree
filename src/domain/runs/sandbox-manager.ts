@@ -24,6 +24,7 @@ import { readRepositoryConfig, readRepositoryInstructions } from "./repository-c
 import type { SandboxMinimum } from "~/domain/settings/install-settings.js";
 import type { CheckpointRef, ProcessRef, Sandbox, SandboxRef } from "./sandbox.js";
 import { BROWSER_TOOL_HOSTS, BROWSER_TOOLS_INSTALL_SCRIPT, BROWSER_TOOLS_POLL_MS, BROWSER_TOOLS_WAIT_MS } from "./browser-tools.js";
+import { SEAL_SYSTEM_PACKAGES_SCRIPT } from "./system-packages.js";
 import { NetworkPolicyNotEnforcedError } from "./sandbox.js";
 import { SandboxSlotUnavailableError } from "./sandbox-slot-error.js";
 import {
@@ -443,6 +444,13 @@ export const BOOTSTRAP_TIMEOUT_MS = 30 * 60_000;
 
 export const bootstrapScript = (command: string): string =>
   `if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi\n${command}`;
+
+const sealSystemPackages = async (sandbox: Sandbox, ref: SandboxRef): Promise<void> => {
+  const result = await sandbox.exec(ref, { file: "sh", args: ["-c", SEAL_SYSTEM_PACKAGES_SCRIPT], cwd: "/" });
+  if (result.exitCode !== 0) {
+    throw new Error(`the system packages of the sandbox did not seal: exit code ${String(result.exitCode)}: ${result.stderr.trim().slice(0, 500)}`);
+  }
+};
 
 /** The output of a failed bootstrap. An installer reports its reason on either stream. */
 const bootstrapFailureDetail = (stdout: string, stderr: string): string => {
@@ -976,6 +984,9 @@ export class SandboxManager {
       if (seeds && !oneStackAtATime) {
         for (const target of targets) await this.seed(sandbox, ref, target).catch((error: unknown) => stackFailed(error, `seed:${target.repository}`));
       }
+      // docs/specs/system-packages.md. No agent can install a package once the bootstrap ran. The
+      // warm snapshot keeps the seal, so each fork from it starts sealed too.
+      if (sandbox.capabilities.supportsCustomImage) await sealSystemPackages(sandbox, ref);
 
       // docs/specs/change-sets.md, DI-21.145, DI-21.146. A check sprite of a change set, and the
       // build-ahead of a set, learn each target's fakes and wire each pair a fake names. The pairs a
