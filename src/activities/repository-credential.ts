@@ -1,5 +1,7 @@
 import type { RepositoryCredential } from "~/adapters/github/git-repository-reader.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
+import { isMember } from "~/domain/products/membership.js";
+import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 
 /**
@@ -61,4 +63,29 @@ export const repositoryNamesOf = (urls: readonly string[]): string[] | undefined
     }
   }
   return names.length === 0 ? undefined : names;
+};
+
+/**
+ * The accepted `owner/repo` names of one Product in one GitHub App installation. Including them in
+ * a read-only checkout token lets git clone submodules among the product's own repositories while
+ * keeping every other product's repositories unreachable.
+ */
+export const productInstallationRepositories = async (
+  repositories: Pick<RepositoryRegistry, "listByProduct"> | undefined,
+  tenantId: string,
+  productId: string,
+  githubInstallationId: string,
+): Promise<string[]> => {
+  if (repositories === undefined || githubInstallationId === "") return [];
+  const rows = await repositories.listByProduct(productId);
+  return rows
+    .filter((row) => row.tenantId === tenantId && row.absentSince === null && isMember(row) && row.githubInstallationId === githubInstallationId)
+    .map((row) => row.fullName);
+};
+
+/** Joins repository clone URLs and explicit `owner/repo` names into one deduplicated repository scope. */
+export const mergeRepositoryNames = (urls: readonly string[], extraNames: readonly string[]): string[] | undefined => {
+  const fromUrls = repositoryNamesOf(urls) ?? [];
+  const merged = [...new Set([...fromUrls, ...extraNames])];
+  return merged.length === 0 ? undefined : merged;
 };

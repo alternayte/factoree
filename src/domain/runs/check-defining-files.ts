@@ -21,6 +21,7 @@ const CHECK_DEFINING = [
   /(^|\/)\.dockerignore$/,
   // A toolchain pin decides which compiler the checks use.
   /(^|\/)(mise\.toml|\.mise\.toml|\.tool-versions|global\.json)$/,
+  /(^|\/)\.gitmodules$/,
 ];
 
 export const checkDefiningFilesOf = (changedFiles: readonly string[]): string[] =>

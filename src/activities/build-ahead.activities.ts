@@ -1,7 +1,7 @@
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { RepositorySetupMarks } from "~/domain/setup/repository-setup.js";
-import { repositoryNamesOf } from "~/activities/repository-credential.js";
+import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
 import type { RepositoryDiscoveryClient } from "~/adapters/github/repository-discovery-client.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
@@ -142,13 +142,17 @@ export const createBuildAheadActivities = (dependencies: BuildAheadActivityDepen
         for (const member of members) {
           const installation = member.repository.githubInstallationId;
           if (credentials.has(installation)) continue;
+          const own = await productInstallationRepositories(dependencies.repositories, request.tenantId, product.id, installation);
           const credential =
             installation === ""
               ? null
               : await dependencies.tokens.tokenForInstallation(
                   installation,
                   { contents: "read" },
-                  repositoryNamesOf(members.filter((other) => other.repository.githubInstallationId === installation).map((other) => other.url)),
+                  mergeRepositoryNames(
+                    members.filter((other) => other.repository.githubInstallationId === installation).map((other) => other.url),
+                    own,
+                  ),
                 );
           if (credential !== null) dependencies.redactor.addSecret(credential);
           credentials.set(installation, credential);

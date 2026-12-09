@@ -1,4 +1,4 @@
-import { repositoryNamesOf } from "~/activities/repository-credential.js";
+import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
 import type { SandboxManager } from "~/domain/runs/sandbox-manager.js";
@@ -40,6 +40,7 @@ import { metrics } from "~/telemetry/metrics.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import { assertKnownRunners } from "~/domain/runs/agent-runner.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
+import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import { CLAUDE_CREDENTIAL_NAMES, claudeApiHostOf, hasClaudeCredential, resolveRole } from "~/domain/products/agent-settings.js";
 import type { RunRunners } from "~/domain/runs/project-runtime-config.js";
 import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
@@ -120,6 +121,8 @@ export interface SandboxActivityDependencies {
    * every role runs on opencode, which is what a test of another concern does.
    */
   products?: Pick<ProductRegistry, "findById"> | undefined;
+  /** The accepted repositories of each product, so a checkout token also reads same-product submodules. */
+  repositories?: Pick<RepositoryRegistry, "listByProduct"> | undefined;
   /**
    * docs/specs/external-context-delivery.md. The frozen contract and the configured sources the
    * work sprite delivery reads. Without them the work sprite gets no context files.
@@ -453,9 +456,14 @@ const build = async (
   const mint = async (githubInstallationId: string, urls: string[]): Promise<string | null> => {
     if (githubInstallationId === "") return null;
     try {
-      // The clone credential reads the repositories this sandbox checks out, and no other
-      // repository of the installation.
-      const token = await dependencies.tokens.tokenForInstallation(githubInstallationId, { contents: "read" }, repositoryNamesOf(urls));
+      const own = await productInstallationRepositories(dependencies.repositories, input.tenantId, input.productId, githubInstallationId);
+      // The clone credential reads the repositories this sandbox checks out and the product's own
+      // accepted repositories in this installation, and no other repository of the installation.
+      const token = await dependencies.tokens.tokenForInstallation(
+        githubInstallationId,
+        { contents: "read" },
+        mergeRepositoryNames(urls, own),
+      );
       dependencies.redactor.addSecret(token);
       return token;
     } catch (error) {
