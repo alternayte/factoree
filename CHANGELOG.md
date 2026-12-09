@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-09
+
+### Added
+
+- Refiner context search. The refiner gets the context gateway, a Factoree MCP server served by the API, with `search_context` and `read_context` over the product's MCP, Backstage, llms.txt and GitHub repository sources. The issue no longer has to name a guideline, a standard or an API contract: the refiner searches for the subjects the change touches and reads what applies. MCP searches through the server's discover tool, so Assay's `factoree_discover` searches by meaning. A GitHub repository is searched with `git grep` at the pinned SHA. llms.txt matches the link titles. Backstage uses the catalog full-text filter. Each session has 20 searches, 30 reads and 256 KiB per result, and the gateway opens only a ref that a search or a suggestion returned (docs/specs/refiner-context-search.md, DI-21.468 to DI-21.472).
+- The refiner proposal gets a `context` list of the documents the implementer needs, each with a reason. Factoree freezes a listed document only when the gateway recorded a read of it in the run and its content still hashes to that read. It writes the document to the work sprite as a context file. A ref with no recorded read is dropped, with a `context_selection_dropped` run event. The refiner prompt is `refiner@18`.
+- The run page gets a **Context search** section, which lists each suggestion, search, read and refusal and marks the reads that reach the implementer. `GET /admin/runs/:id/context-search` serves it.
+- Migration `20261231170800_refiner_context_search` adds `context_gateway_session` and `context_gateway_call`, expand only.
+
+### Changed
+
+- The upfront keyword hits of the MCP, Backstage, llms.txt and GitHub repository sources become context suggestions in the refiner prompt. They no longer freeze by themselves. Followed issue links and repository context (ADRs and authority files) still freeze up front. A Backstage suggestion still pins the repository it names when the repository asks for automatic discovery.
+- The work sprite reaches the host of `FACTOREE_PUBLIC_URL` when the product has a searchable context source.
+
 ## [0.37.0] - 2026-12-08
 
 ### Added
