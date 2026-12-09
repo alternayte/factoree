@@ -68,22 +68,11 @@ import { RefinementEngine } from "~/domain/refinement/refinement-engine.js";
 import { ContextResolver } from "~/domain/context/context-resolver.js";
 import { LinearContextSource } from "~/domain/context/linear-source.js";
 import { RepositoryContextSource } from "~/domain/context/repository-source.js";
-import { BackstageContextSource } from "~/domain/context/backstage-source.js";
-import { BackstageCatalogClient } from "~/adapters/backstage/backstage-catalog-client.js";
-import { McpContextSource } from "~/domain/context/mcp-source.js";
 import { McpJsonRpcClient } from "~/adapters/mcp/mcp-json-rpc-client.js";
-import { LlmsTxtClient } from "~/adapters/llms-txt/llms-txt-client.js";
-import { LlmsTxtContextSource } from "~/domain/context/llms-txt-source.js";
-import { GitHubRepositoryContextSource } from "~/domain/context/github-repository-source.js";
 import { GitHubRepositoryInstallations } from "~/adapters/github/repository-installation.js";
-import { buildActionPolicy } from "~/domain/policy/action-policy.js";
-import type {
-  BackstageSourceSettings,
-  LlmsTxtSourceSettings,
-  GitHubRepositorySourceSettings,
-  McpSourceSettings,
-} from "~/domain/context/context-source-configuration.js";
 import { ConfiguredContextSourceProvider } from "~/domain/context/context-source-provider.js";
+import { contextSourceFactories } from "./context-source-factories.js";
+import { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
 import type { ContextSourceSecretReader } from "~/domain/context/context-source-provider.js";
 import { PrismaContextContractStore } from "~/persistence/prisma/context-contract.prisma.js";
 import { PrismaValidationContractStore } from "~/persistence/prisma/validation-contract.prisma.js";
@@ -471,43 +460,7 @@ const contextSources = new ConfiguredContextSourceProvider({
   configurations: contextConfigurations,
   secrets: contextSecrets,
   fixedSources: () => [new LinearContextSource(), new RepositoryContextSource({ reader: repositoryReader })],
-  factories: {
-    backstage: (record, credential) =>
-      new BackstageContextSource({
-        sourceId: record.sourceId,
-        catalog: new BackstageCatalogClient({ endpoint: record.endpoint, token: credential }),
-        settings: record.settings as BackstageSourceSettings,
-      }),
-    mcp: (record, credential) => {
-      const settings = record.settings as McpSourceSettings;
-      return new McpContextSource({
-        sourceId: record.sourceId,
-        settings,
-        // SDD section 58. The allow list of this Project is the whole permission.
-        policy: buildActionPolicy({ mcpAllowedTools: settings.allowedTools }),
-        tools: new McpJsonRpcClient({ endpoint: record.endpoint, token: credential, fetch }),
-      });
-    },
-    // docs/specs/external-context-delivery.md. The endpoint is the URL of the llms.txt file.
-    llms_txt: (record, credential) =>
-      new LlmsTxtContextSource({
-        sourceId: record.sourceId,
-        endpoint: record.endpoint,
-        settings: record.settings as LlmsTxtSourceSettings,
-        pages: new LlmsTxtClient({ endpoint: record.endpoint, token: credential }),
-      }),
-    // docs/specs/github-repository-context-source.md. A second repository, read through the GitHub
-    // App of the tenant. It names no secret.
-    github_repository: (record) =>
-      new GitHubRepositoryContextSource({
-        sourceId: record.sourceId,
-        tenantId: record.tenantId,
-        endpoint: record.endpoint,
-        settings: record.settings as GitHubRepositorySourceSettings,
-        reader: repositoryReader,
-        access: githubRepositoryAccess,
-      }),
-  },
+  factories: contextSourceFactories({ repositoryReader, githubRepositoryAccess }),
 });
 
 // docs/specs/work-item-images-and-links.md. The comments, the images and the linked issues are read
@@ -733,6 +686,8 @@ const worker = await Worker.create({
         webSearchReady: async () => effectiveExaKey((await settings.read()).webSearch, env.FACTOREE_WEB_SEARCH_EXA_API_KEY) !== null,
       },
     },
+    // docs/specs/refiner-context-search.md. The API serves the context gateway at the public URL.
+    contextGateway: { publicUrl: env.FACTOREE_PUBLIC_URL, store: new PrismaContextGatewayStore(prisma) },
     runners,
     executions: new PrismaAgentExecutionRepository(prisma),
     sessions: new PrismaAgentSessionStore(prisma),

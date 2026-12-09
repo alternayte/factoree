@@ -1,4 +1,5 @@
 import type { DerivedHostCoverage } from "~/domain/setup/derived-hosts.js";
+import type { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
 import type { HostCredentialAccess } from "~/domain/products/host-credentials.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { CredentialBindingStore } from "~/domain/runs/credential-egress.js";
@@ -121,6 +122,11 @@ export interface ActivityDependencies {
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
   retro?: RetroActivityDependencies | undefined;
+  /**
+   * docs/specs/refiner-context-search.md. The context gateway store and the Factoree public URL that
+   * serves it. Absent, a refiner session gets no gateway and no work sprite reaches the API.
+   */
+  contextGateway?: { publicUrl: string; store: Pick<PrismaContextGatewayStore, "open" | "end" | "recordHits" | "reads"> } | undefined;
   /** docs/specs/self-retro.md. The stores and ports of the self retro. Absent in a test that runs none. */
   selfRetro?: SelfRetroActivityDependencies | undefined;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
@@ -465,6 +471,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     workItemContent: dependencies.workItemContent,
     evidence: dependencies.evidence,
     events: dependencies.events,
+    ...(dependencies.contextGateway === undefined ? {} : { contextGatewayHost: new URL(dependencies.contextGateway.publicUrl).hostname }),
   }),
   ...createWorkItemActivities({
     content: dependencies.workItemContent ?? NO_WORK_ITEM_CONTENT,
@@ -508,6 +515,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       registryMappings: dependencies.registryMappings,
       redactor: dependencies.redactor,
     },
+    ...(dependencies.contextGateway === undefined ? {} : { contextGateway: dependencies.contextGateway }),
   }),
   ...createContextActivities({
     resolver: dependencies.contextResolver,

@@ -195,6 +195,7 @@ model Run {
   // docs/specs/factory-floor.md. The status history and the session pulses of the run.
   statusChanges             RunStatusChange[]
   sessionPulses             SessionPulse[]
+  contextGatewaySessions    ContextGatewaySession[]
 
   @@index([tenantId])
   @@index([productId, status])
@@ -1934,4 +1935,54 @@ model SelfFinding {
   @@index([fingerprint, status])
   @@index([status])
   @@map("self_finding")
+}
+
+// docs/specs/refiner-context-search.md. One refiner session on the context gateway. Only the
+// SHA-256 of its token is stored. The suggestions, searches and reads are its calls.
+model ContextGatewaySession {
+  id                String               @id @default(uuid())
+  tenantId          String               @map("tenant_id")
+  productId         String               @map("product_id")
+  runId             String               @map("run_id")
+  run               Run                  @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tokenSha256       String               @unique @map("token_sha256")
+  // The primary repository of the run, `{ slug, url, ref }`: an MCP discover tool receives its slug.
+  primaryRepository Json                 @map("primary_repository")
+  searches          Int                  @default(0)
+  reads             Int                  @default(0)
+  expiresAt         DateTime             @map("expires_at")
+  endedAt           DateTime?            @map("ended_at")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  calls             ContextGatewayCall[]
+
+  @@index([runId])
+  @@map("context_gateway_session")
+}
+
+// docs/specs/refiner-context-search.md. One suggestion, search hit or read of a refiner session. A
+// read holds the SHA-256 and the size of the content, never the content.
+model ContextGatewayCall {
+  id            String                @id @default(uuid())
+  sessionId     String                @map("session_id")
+  session       ContextGatewaySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tenantId      String                @map("tenant_id")
+  runId         String                @map("run_id")
+  // suggestion, hit, read or refused.
+  kind          String
+  query         String?
+  sourceId      String?               @map("source_id")
+  ref           String?
+  // The ContextReference that `fetch` reads.
+  reference     Json?
+  title         String?
+  authority     String?
+  sourceVersion String?               @map("source_version")
+  contentSha256 String?               @map("content_sha256")
+  bytes         Int?
+  message       String?
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  @@index([sessionId])
+  @@index([runId, kind])
+  @@map("context_gateway_call")
 }

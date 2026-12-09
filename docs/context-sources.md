@@ -4,7 +4,11 @@ This page tells you what each context source of a product gives the agents, when
 
 ## What a context source does
 
-Before the refiner starts, Factoree asks each source of the product for items that match the run. It ranks the items, freezes them in the context contract, and writes each one as a file in the work sprite. Only the refiner and the implementer read these files. The user validator and the reviewer never get them, because they judge the result fresh.
+Before the refiner starts, the Linear source and the repository source give the items of the run: the issue, its comments, images and followed links, and the ADRs and docs of the repositories. Factoree freezes them in the context contract.
+
+The sources you add work through the refiner. Factoree first runs a keyword pass over them, and the refiner prompt lists the hits as context suggestions. The refiner then searches every added source through the context gateway, a Factoree MCP server, and reads what applies. The issue does not have to name a guideline or a contract. The refiner lists each document the implementer needs, with a reason. Factoree freezes a listed document only when the gateway recorded the read, and writes it as a file in the work sprite. A suggestion the refiner does not list never reaches the implementer.
+
+Only the refiner and the implementer read the context files. The user validator and the reviewer never get them, because they judge the result fresh. The run page lists each suggestion, search and read under **Context search**.
 
 Two sources are always on. You add the other four per product, in the **Context sources** section of the product page.
 
@@ -13,9 +17,9 @@ Two sources are always on. You add the other four per product, in the **Context 
 | Linear | None. Always on. | The issue, its comments and images, and each human answer of the run. | `work_item_decision`, the highest. |
 | Repository | None. Always on. | ADRs, docs, the README, OpenAPI, AsyncAPI, proto and GraphQL contracts, source and tests. | Set by the file kind. |
 | Backstage | Add Backstage, then set `context.backstage.enabled: true` in the repository's `.factoree/config.yaml`. | The catalog entity of the repository and its neighbours one hop away: owner, system, dependencies, provided and consumed APIs. At most 50 entities by default. | `declarative_catalog`. |
-| MCP | Add MCP server. | The items that your server returns for the run. | `prose_documentation`. You can change it. |
-| llms.txt | Add llms.txt. | The pages of one docs site whose title, description or path match the run's topics. At most 5 pages by default. | `prose_documentation`. You can change it. |
-| GitHub repository | Add GitHub repository. Install the GitHub App on the repository. | The ADRs, docs and contracts of one other repository whose path or front-matter title match the run's topics. At most 5 files by default. | Set by the file kind, as for the repository source. |
+| MCP | Add MCP server. | The items that your server's discover tool returns for the refiner's query. A server with semantic search, such as Assay, finds by meaning. | `prose_documentation`. You can change it. |
+| llms.txt | Add llms.txt. | The pages of one docs site whose title, description or path match the refiner's query. | `prose_documentation`. You can change it. |
+| GitHub repository | Add GitHub repository. Install the GitHub App on the repository. | The ADRs, docs and contracts of one other repository whose path or text match the refiner's query. | Set by the file kind, as for the repository source. |
 
 ## When to use each one
 
@@ -122,7 +126,9 @@ Do not set a class higher than the content deserves. If you set a draft wiki to 
 - A GitHub repository source reads one repository on the host of the GitHub App, with a read-only token for that repository only. It never offers source code. A superseded or rejected ADR is left out.
 - llms.txt follows links on the host of the endpoint only. It skips the `## Optional` section and never reads `llms-full.txt`.
 - The work sprite gets at most 50 context files and 4 MiB in total.
-- The agent cannot query a source live in its session. It reads only the frozen files.
+- Each refiner session has 20 searches and 30 reads. A read returns at most 256 KiB. The gateway opens only a ref that a search or a suggestion of the run returned.
+- A Backstage search uses the catalog's full-text filter on the entity name, title and description.
+- The implementer, the user validator and the reviewer cannot search. The implementer reads only the frozen files.
 
 ## Not a context source
 

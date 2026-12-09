@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { ContextGatewayHit, SelectedGatewayContext } from "~/domain/context/context-gateway.js";
 import type { Logger } from "~/telemetry/logger.js";
 import { metrics } from "~/telemetry/metrics.js";
 import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
@@ -53,6 +54,11 @@ export interface ResolveContextActivityInput {
    * for the resolution before the refiner, and in an older history.
    */
   conflictReports?: ConflictReport[];
+  /**
+   * docs/specs/refiner-context-search.md. The documents the refiner selected and the context gateway
+   * read. Absent before the refiner, and in an older history.
+   */
+  selectedContext?: SelectedGatewayContext[];
   /** The GitHub App installation that grants the primary repository. Empty when it holds none. */
   githubInstallationId: string;
   /**
@@ -93,6 +99,12 @@ export interface ResolveContextActivityOutput {
   conflictCount: number;
   /** The line Factoree posts to Linear. It is the Phase 4 exit condition in one sentence. */
   summary: string;
+  /**
+   * docs/specs/refiner-context-search.md. The upfront hits of the configured sources, for the refiner
+   * prompt, and whether a configured source can search. Absent in an older history.
+   */
+  suggestions?: ContextGatewayHit[];
+  searchable?: boolean;
 }
 
 export interface ContextActivityDependencies {
@@ -195,6 +207,7 @@ export const createContextActivities = (dependencies: ContextActivityDependencie
             sources,
             contextConfiguration,
             ...(input.conflictReports === undefined ? {} : { conflictReports: input.conflictReports }),
+            ...(input.selectedContext === undefined ? {} : { selectedContext: input.selectedContext }),
             ...(input.workItemContent === undefined
               ? {}
               : {
@@ -316,6 +329,8 @@ export const createContextActivities = (dependencies: ContextActivityDependencie
       document,
       requiredContext: requiredContextLines(resolved.contract),
       deliveryRefs: deliverableItems(resolved.contract.items).map((item) => item.reference.ref),
+      suggestions: resolved.suggestions.map((hit) => ({ ...hit, title: dependencies.redactor.redactText(hit.title), reason: dependencies.redactor.redactText(hit.reason) })),
+      searchable: resolved.searchable,
       primary: resolved.pinned.primary,
       references: resolved.pinned.references,
       ...(resolved.pinned.targets.length === 0 ? {} : { targets: resolved.pinned.targets }),

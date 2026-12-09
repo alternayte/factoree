@@ -67,6 +67,18 @@ import { gateMissingHosts, type EgressFacts, type MissingHost } from "~/domain/r
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
+import type { RepositoryRef } from "~/domain/context/context-source.js";
+import {
+  CONTEXT_GATEWAY_SERVER_NAME,
+  CONTEXT_GATEWAY_TOKEN_TTL_MS,
+  contextGatewayUrlOf,
+  gateContextSelection,
+  newContextGatewayToken,
+  type ContextGatewayHit,
+  type SelectedGatewayContext,
+} from "~/domain/context/context-gateway.js";
+import type { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
+import type { SessionMcpServer } from "~/domain/runs/agent-runner.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
 
@@ -130,7 +142,27 @@ export interface RefinementActivityDependencies {
     /** docs/specs/registry-mapping.md. The registry mappings of each product. Absent means none. */
     registryMappings?: RegistryMappingSource | undefined;
   };
+  /**
+   * docs/specs/refiner-context-search.md. The context gateway: its store and the Factoree public URL
+   * that serves it. Absent, a refiner session gets no gateway.
+   */
+  contextGateway?: {
+    publicUrl: string;
+    store: Pick<PrismaContextGatewayStore, "open" | "end" | "recordHits" | "reads">;
+    clock?: () => Date;
+  };
 }
+
+/** docs/specs/refiner-context-search.md. The context gateway of one refiner session. */
+export interface RefinerContextSearchInput {
+  /** The primary repository of the run: an MCP discover tool receives its slug. */
+  primaryRepository: RepositoryRef;
+  /** The context suggestions of the upfront pass, which the prompt lists and `read_context` opens. */
+  suggestions: ContextGatewayHit[];
+}
+
+/** docs/specs/refiner-context-search.md. One document the refiner selected and the gateway read. */
+export type SelectedContext = SelectedGatewayContext;
 
 /** docs/specs/refiner-agent.md. One refiner session in the work sprite. */
 export interface ProposeRefinementActivityInput {
@@ -204,6 +236,11 @@ export interface ProposeRefinementActivityInput {
    * place each one sits. Absent for every other run, and in an older history.
    */
   humanDecisions?: RefinerDecisionLine[];
+  /**
+   * docs/specs/refiner-context-search.md. Set when the product has a context source to search: the
+   * session then gets the context gateway. Absent otherwise, and in an older history.
+   */
+  contextSearch?: RefinerContextSearchInput;
 }
 
 export interface ProposeRefinementActivityOutput {
@@ -259,6 +296,11 @@ export interface ProposeRefinementActivityOutput {
    * carried none.
    */
   decisionAnswers?: DecisionAnswer[];
+  /**
+   * docs/specs/refiner-context-search.md. The documents the refiner selected that the context
+   * gateway read in this run, with the refiner's reason. Absent when it selected none.
+   */
+  selectedContext?: SelectedContext[];
   /**
    * docs/specs/pr-comments.md, DI-21.454. Each criterion that names a human decision of the input,
    * with what the gate did with it. Absent when the input carried no decision.
@@ -394,6 +436,39 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     agent: NonNullable<RefinementActivityDependencies["agent"]>,
     steps: AgentSessionSteps,
   ): Promise<ProposeRefinementActivityOutput> => {
+    // docs/specs/refiner-context-search.md. The session gets the context gateway when the product
+    // has a source to search. The token stops working when the session ends.
+    const gateway = dependencies.contextGateway;
+    if (gateway === undefined || input.contextSearch === undefined) return proposeRefinementIn(dependencies)(input, agent, steps, null);
+    const now = gateway.clock ?? (() => new Date());
+    const { token, sha256 } = newContextGatewayToken();
+    const session = await gateway.store.open({
+      tenantId: input.tenantId,
+      productId: input.productId,
+      runId: input.runId,
+      tokenSha256: sha256,
+      primaryRepository: input.contextSearch.primaryRepository,
+      expiresAt: new Date(now().getTime() + CONTEXT_GATEWAY_TOKEN_TTL_MS),
+    });
+    await gateway.store.recordHits(session, "suggestion", null, input.contextSearch.suggestions);
+    const output = await proposeRefinementIn(dependencies)(input, agent, steps, {
+      name: CONTEXT_GATEWAY_SERVER_NAME,
+      url: contextGatewayUrlOf(gateway.publicUrl),
+      bearerToken: token,
+    });
+    // A failed attempt leaves the token to its expiry: a worker shutdown leaves the session running
+    // for the next attempt to reattach (docs/specs/agent-reattach.md), and it still calls the gateway.
+    await gateway.store.end(session.id, now());
+    return output;
+  };
+
+const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
+  async (
+    input: ProposeRefinementActivityInput,
+    agent: NonNullable<RefinementActivityDependencies["agent"]>,
+    steps: AgentSessionSteps,
+    contextGateway: SessionMcpServer | null,
+  ): Promise<ProposeRefinementActivityOutput> => {
     await registerProjectSecrets(agent.redactor, agent.secrets, input.tenantId, input.productId, dependencies.logger);
 
     let runner: AgentRunner;
@@ -451,6 +526,9 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
         egress: input.egress ?? null,
         ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: input.verifyCommands }),
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
+        ...(contextGateway === null || input.contextSearch === undefined
+          ? {}
+          : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),
       });
     const prompt = promptFor(proposalPath);
 
@@ -479,7 +557,7 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     const correctionInvocations: AgentRunResult[] = [];
     const correctionKey = refinerLimitCorrectionSessionKey(input.runId, afterHang, unreachableRetry);
     const result = await steps.step("pass", { key: sessionKey, continues: null }, (control) =>
-      runner.run({ ...invocation, ...control, prompt, promptVersion: REFINER_PROMPT_VERSION }),
+      runner.run({ ...invocation, ...control, prompt, promptVersion: REFINER_PROMPT_VERSION, ...(contextGateway === null ? {} : { mcpServer: contextGateway }) }),
     );
     invocations.push(result);
     // A reminder is pointless once the session hung. The workflow decides what follows.
@@ -734,6 +812,26 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
         cited: (name, file, line) => citations.get(citationKey(name, file, line)) ?? null,
       });
     }
+    // docs/specs/refiner-context-search.md. Only a ref the gateway read in this run freezes.
+    let selectedContext: SelectedContext[] = [];
+    if (parsed.context.length > 0) {
+      const reads = dependencies.contextGateway === undefined ? [] : await dependencies.contextGateway.store.reads(input.runId);
+      const gate = gateContextSelection(parsed.context, reads);
+      selectedContext = gate.selected.map((entry) => ({ ...entry, reason: agent.redactor.redactText(entry.reason).slice(0, 500) }));
+      if (gate.dropped.length > 0) {
+        await recordRunEvent(dependencies.events, {
+          tenantId: input.tenantId,
+          subject: { runId: input.runId },
+          stage: "REFINING",
+          attempt: 1,
+          role: "refiner",
+          kind: "context_selection_dropped",
+          message: `Factoree dropped ${gate.dropped.length} document(s) of the refiner's context list, because the context gateway recorded no read of them.`,
+          detail: { refs: gate.dropped.map((entry) => ({ ref: entry.ref.slice(0, 500), reason: entry.reason })) },
+          idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}${unreachableRetry > 0 ? `unreachable-${unreachableRetry}:` : ""}context-dropped`,
+        });
+      }
+    }
     dependencies.logger.info("refinement proposed", {
       tenant_id: input.tenantId,
       run_id: input.runId,
@@ -757,6 +855,7 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
       missingHosts: hosts.missing,
       ...(targetGate === null ? {} : { addedTargets: targetGate.added, edges: targetGate.edges }),
       ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
+      ...(selectedContext.length === 0 ? {} : { selectedContext }),
       ...((input.humanDecisions ?? []).length === 0
         ? {}
         : {

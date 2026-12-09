@@ -22,6 +22,15 @@ import {
 import { topicsIn, topicsOf } from "./topics.js";
 
 import { linearDecisionRef } from "./decision-ref.js";
+import { hitOfCandidate, type ContextGatewayHit, type SelectedGatewayContext } from "./context-gateway.js";
+import { RESERVED_CONTEXT_SOURCE_IDS } from "./context-source-configuration.js";
+import { DISCOVERY_PRIORITY } from "./context-source.js";
+
+/** docs/specs/refiner-context-search.md. The most context suggestions the refiner prompt lists. */
+export const MAX_CONTEXT_SUGGESTIONS = 20;
+
+/** A source a product configured, as opposed to the Linear and repository sources every run has. */
+const isConfiguredSource = (sourceId: string): boolean => !(RESERVED_CONTEXT_SOURCE_IDS as readonly string[]).includes(sourceId);
 
 export interface ResolveContextInput {
   runId: string;
@@ -43,6 +52,11 @@ export interface ResolveContextInput {
    * before the refiner ran. Each one is a claim the resolver checks against the pinned content.
    */
   conflictReports?: ConflictReport[];
+  /**
+   * docs/specs/refiner-context-search.md. The documents the refiner selected and the context gateway
+   * read. Absent before the refiner ran. Each freezes once its content still hashes to the read.
+   */
+  selectedContext?: SelectedGatewayContext[];
 }
 
 export interface ResolvedContext {
@@ -61,6 +75,13 @@ export interface ResolvedContext {
   unresolvedConflict: ContextConflictRecord | null;
   /** The reports the resolver dropped, each with its reason. The caller logs them. */
   droppedReports: DroppedConflict[];
+  /**
+   * docs/specs/refiner-context-search.md. The upfront hits of the configured sources, which the
+   * refiner prompt lists. They never freeze by themselves.
+   */
+  suggestions: ContextGatewayHit[];
+  /** docs/specs/refiner-context-search.md. True when a configured source of the run can search. */
+  searchable: boolean;
 }
 
 /**
@@ -116,19 +137,57 @@ export class ContextResolver {
 
     const sources = input.sources.all();
     const candidates: ContextCandidate[] = [];
+    // docs/specs/refiner-context-search.md. A keyword hit of a configured source is a guess, so it is
+    // a suggestion for the refiner and never freezes by itself. A followed link of the Work Item
+    // comes from the Linear source and still freezes: it is the author's intent.
+    const suggested: ContextCandidate[] = [];
     // SDD section 21 keeps every `ref` in one contract unique, and DI-5.13 keeps a
     // source fault from failing a Run. A source that offers one reference twice would therefore
     // fail the contract validation and fail the Run, so the first occurrence wins here and the
     // duplicate is dropped.
     const collected = new Set<string>();
+    // A ref the refiner selected freezes as a selection below, never as a suggestion.
+    const selectedRefs = new Set((input.selectedContext ?? []).map((selection) => selection.reference.ref));
     for (const source of sources) {
       for (const candidate of await source.discover(request)) {
         if (collected.has(candidate.reference.ref)) continue;
+        const configured = isConfiguredSource(source.id());
+        if (configured && selectedRefs.has(candidate.reference.ref)) continue;
         collected.add(candidate.reference.ref);
-        candidates.push(candidate);
+        (configured ? suggested : candidates).push(candidate);
       }
     }
     candidates.sort(compareCandidates);
+    suggested.sort(compareCandidates);
+
+    // docs/specs/refiner-context-search.md. Each selected document freezes as a required file of the
+    // contract, with the source's authority and the refiner's reason, once its content still hashes
+    // to what the gateway read. An item Factoree cannot confirm stays out of the files.
+    for (const selection of input.selectedContext ?? []) {
+      if (collected.has(selection.reference.ref)) continue;
+      collected.add(selection.reference.ref);
+      let reason = `the refiner read "${selection.title}" through the context gateway and selected it: ${selection.reason}`;
+      let confirmed = false;
+      try {
+        const document = await input.sources.get(selection.reference.sourceId).fetch(selection.reference);
+        confirmed = createHash("sha256").update(document.content, "utf8").digest("hex") === selection.contentSha256;
+        if (!confirmed) reason = `${reason}. Its content changed after the refiner read it, so it is not delivered`;
+      } catch (error) {
+        reason = `${reason}. The content could not be read again, so it is not delivered: ${String(error)}`;
+      }
+      candidates.push({
+        reference: selection.reference,
+        sourceVersion: selection.sourceVersion,
+        authority: selection.authority,
+        reason,
+        priority: DISCOVERY_PRIORITY.scoped_semantic_search,
+        topics: topicsIn(`${selection.title} ${selection.reason}`, topics),
+        sizeBytes: selection.bytes,
+        suggestedClassification: confirmed ? "required" : "discoverable",
+        contentSha256: selection.contentSha256,
+        outsideBudget: true,
+      });
+    }
 
     // The primary host is the only host the workflow can rebuild a clone URL for, because it
     // composes `repositoryBaseUrl` with a slug. A repository elsewhere stays a recorded item.
@@ -143,7 +202,8 @@ export class ContextResolver {
     ]);
     const nominated: RepositoryRef[] = [];
     if (input.contextConfiguration.automaticReferenceDiscovery) {
-      for (const candidate of candidates) {
+      // A suggestion still names a repository the catalog relates: the repository is pinned, not frozen as text.
+      for (const candidate of [...candidates, ...suggested]) {
         if (nominated.length >= MAX_AUTOMATIC_REFERENCE_REPOSITORIES) break;
         const repository = candidate.discoveredRepository;
         if (repository === undefined) continue;
@@ -195,7 +255,7 @@ export class ContextResolver {
     // path, so the resolver never guesses a SHA a source did not report. Built after the second
     // pass, so a discovered repository has its SHA too.
     const shaBySlug = new Map<string, string>();
-    for (const candidate of candidates) {
+    for (const candidate of [...candidates, ...suggested]) {
       const slug = candidate.reference.repository;
       const sha = candidate.reference.sha;
       if (slug !== null && sha !== null && !shaBySlug.has(slug)) shaBySlug.set(slug, sha);
@@ -387,6 +447,8 @@ export class ContextResolver {
       },
       unresolvedConflict: firstUnresolved(conflicts),
       droppedReports,
+      suggestions: suggested.slice(0, MAX_CONTEXT_SUGGESTIONS).map(hitOfCandidate),
+      searchable: sources.some((source) => isConfiguredSource(source.id()) && source.search !== undefined),
     };
   }
 }

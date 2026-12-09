@@ -131,6 +131,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `private-stack-onboarding`: [Private stack onboarding](docs/specs/private-stack-onboarding.md)
 - `product-copy`: [Product copy](docs/specs/product-copy.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
+- `refiner-context-search`: [Refiner context search](docs/specs/refiner-context-search.md)
 - `registry-mapping`: [Registry mapping](docs/specs/registry-mapping.md)
 - `release-0-1-0`: [Release 0.1.0](docs/specs/release-0-1-0.md)
 - `repository-membership`: [Repository membership](docs/specs/repository-membership.md)

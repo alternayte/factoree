@@ -102,6 +102,9 @@ export const selectLlmsTxtLinks = (
     .slice(0, maxPages)
     .map(({ link, topics: found }) => ({ link, topics: found }));
 
+/** docs/specs/refiner-context-search.md. The most links one search returns. */
+export const LLMS_TXT_SEARCH_HITS = 10;
+
 export interface LlmsTxtContextSourceOptions {
   sourceId: string;
   /** The URL of the llms.txt file. */
@@ -160,9 +163,32 @@ export class LlmsTxtContextSource implements ContextSource {
         topics,
         sizeBytes: Buffer.byteLength(content, "utf8"),
         suggestedClassification: "reference",
+        title: link.title,
       });
     }
     return candidates;
+  }
+
+  /**
+   * docs/specs/refiner-context-search.md. Matches the query words against the link titles,
+   * descriptions and URL paths, and reads no page: the refiner judges from the titles, and
+   * `read_context` reads the page. The version is unknown until that read.
+   */
+  async search(request: ContextDiscoveryRequest): Promise<ContextCandidate[]> {
+    const index = await this.options.pages.read(this.options.endpoint, LLMS_TXT_INDEX_MAX_BYTES);
+    if (index === null) throw new Error(`The llms.txt of "${this.id()}" is larger than ${LLMS_TXT_INDEX_MAX_BYTES} bytes.`);
+    const host = new URL(this.options.endpoint).host;
+    return selectLlmsTxtLinks(parseLlmsTxt(index, this.options.endpoint), request.topics, LLMS_TXT_SEARCH_HITS).map(({ link, topics }) => ({
+      reference: { sourceId: this.id(), ref: this.refOf(link.url), repository: null, sha: null, path: null },
+      sourceVersion: "",
+      authority: this.options.settings.authority,
+      reason: `the llms.txt of ${host} links "${link.title}"${link.description === "" ? "" : `: ${link.description}`}`,
+      priority: DISCOVERY_PRIORITY.scoped_semantic_search,
+      topics,
+      sizeBytes: null,
+      suggestedClassification: "reference",
+      title: link.title,
+    }));
   }
 
   /**

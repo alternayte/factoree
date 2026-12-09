@@ -119,4 +119,9 @@ export const PATCH = {
    * maps a decision by the verified commit alone.
    */
   decisionCriteria: "pr-decision-criteria",
+  /**
+   * docs/specs/refiner-context-search.md. A `patched` gate: the documents the refiner selected through
+   * the context gateway freeze in a new resolution, and the work sprite receives their files.
+   */
+  refinerContextSearch: "refiner-context-search",
 } as const;

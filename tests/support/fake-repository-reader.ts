@@ -69,4 +69,16 @@ export class FakeRepositoryReader implements RepositoryReader {
     this.calls.push(`readBlob ${url} ${sha} ${path}`);
     return Promise.resolve(this.repository(url).files[path] ?? null);
   }
+
+  grepWords(url: string, sha: string, paths: readonly string[], words: readonly string[]): Promise<Map<string, string[]>> {
+    this.calls.push(`grepWords ${url} ${sha} ${String(paths.length)}`);
+    const files = this.repository(url).files;
+    const found = new Map<string, string[]>();
+    for (const path of paths) {
+      const content = (files[path] ?? "").toLowerCase();
+      const hits = words.filter((word) => content.includes(word.toLowerCase()));
+      if (hits.length > 0) found.set(path, hits);
+    }
+    return Promise.resolve(found);
+  }
 }

@@ -57,6 +57,10 @@ const renderEntity = (entity: BackstageEntity): string => {
  * and it forbids organization-wide unbounded retrieval, so discovery is one hop from the entity
  * of the primary repository and stops at a hard cap. See DI-5.5 and DI-5.6.
  */
+/** docs/specs/refiner-context-search.md. The most entities one search returns, and the most query words it sends. */
+export const BACKSTAGE_SEARCH_HITS = 10;
+const BACKSTAGE_SEARCH_WORDS = 6;
+
 export class BackstageContextSource implements ContextSource {
   private readonly documents = new Map<string, { content: string; sourceVersion: string }>();
 
@@ -89,6 +93,7 @@ export class BackstageContextSource implements ContextSource {
       // The catalog explains where to look. The Implementer prompt does not need it preloaded,
       // and the Context Contract names it, so `reference` is the honest classification.
       suggestedClassification: "reference",
+      title: entity.title ?? entity.name,
     };
 
     // SDD section 20 and DI-5.7. A repository location becomes a reference
@@ -189,6 +194,35 @@ export class BackstageContextSource implements ContextSource {
     }
 
     return candidates;
+  }
+
+  /**
+   * docs/specs/refiner-context-search.md. Each query word through the catalog's full-text filter,
+   * so an entity that names any word is found. An entity that names more words ranks first. A
+   * catalog with no search throws, so the gateway reports it.
+   */
+  async search(request: ContextDiscoveryRequest): Promise<ContextCandidate[]> {
+    const search = this.options.catalog.search?.bind(this.options.catalog);
+    if (search === undefined) throw new Error(`The Backstage source "${this.id()}" cannot search its catalog.`);
+    const found = new Map<string, { entity: BackstageEntity; words: string[] }>();
+    for (const word of request.topics.slice(0, BACKSTAGE_SEARCH_WORDS)) {
+      for (const entity of await search(word, BACKSTAGE_SEARCH_HITS)) {
+        const entry = found.get(entity.ref) ?? { entity, words: [] };
+        entry.words.push(word);
+        found.set(entity.ref, entry);
+      }
+    }
+    return [...found.values()]
+      .sort((a, b) => b.words.length - a.words.length || (a.entity.ref < b.entity.ref ? -1 : a.entity.ref > b.entity.ref ? 1 : 0))
+      .slice(0, BACKSTAGE_SEARCH_HITS)
+      .map(({ entity, words }) =>
+        this.candidate(
+          entity,
+          `the Backstage catalog entity "${entity.title ?? entity.name}" (${entity.kind}) names ${words.map((word) => `"${word}"`).join(", ")}`,
+          DISCOVERY_PRIORITY.scoped_semantic_search,
+          request,
+        ),
+      );
   }
 
   /**

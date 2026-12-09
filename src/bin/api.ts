@@ -1,6 +1,9 @@
 import { readDerivedHosts } from "~/domain/setup/derived-hosts.js";
 import { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
 import { GitHubRepositoryInstallations } from "~/adapters/github/repository-installation.js";
+import { ConfiguredContextSourceProvider } from "~/domain/context/context-source-provider.js";
+import { PrismaContextSourceConfigurationStore } from "~/persistence/prisma/context-source-configuration.prisma.js";
+import { contextSourceFactories } from "./context-source-factories.js";
 import { credentialKeyOf } from "~/domain/products/host-credentials.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { PrismaRepositorySetupStore } from "~/persistence/prisma/repository-setup.prisma.js";
@@ -257,6 +260,22 @@ const readAppCredentials = githubAppCredentials(settings);
 const auth = new AuthHandle({ prisma, settings, publicUrl: env.FACTOREE_PUBLIC_URL, masterKey: env.FACTOREE_MASTER_KEY, logger });
 
 const startRepositorySetup = createRepositorySetupStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE);
+// docs/specs/github-repository-context-source.md. A save and a test read the second repository
+// through the GitHub App, with an installation of the same tenant only. The context gateway reads it
+// the same way (docs/specs/refiner-context-search.md).
+const githubRepositoryContext = {
+  reader: new GitRepositoryReader(),
+  access: new GitHubRepositoryInstallations({
+    credentials: readAppCredentials,
+    tokens: githubTokens,
+    webBaseUrl: githubBaseUrl(settings),
+    tenantInstallations: async (tenantId: string) =>
+      (await prisma.gitHubInstallation.findMany({ where: { tenantId }, select: { githubInstallationId: true } })).map(
+        (row) => row.githubInstallationId,
+      ),
+  }),
+};
+
 const app = buildServer({
   // docs/specs/drain-mode.md. The drain page lists the open runs that a breaking release waits for.
   drain: {
@@ -306,20 +325,14 @@ const app = buildServer({
     (await pullRequestRecords.recordDraftPullRequest(tenantId, repositoryFullName, number)) !== null,
   pullRequestRecords,
   readGitHubAccess: async (installationId) => readGitHubAppInstallation({ credentials: await readAppCredentials(), installationId }),
-  // docs/specs/github-repository-context-source.md. A save and a test read the second repository
-  // through the GitHub App, with an installation of the same tenant only.
-  githubRepositoryContext: {
-    reader: new GitRepositoryReader(),
-    access: new GitHubRepositoryInstallations({
-      credentials: readAppCredentials,
-      tokens: githubTokens,
-      webBaseUrl: githubBaseUrl(settings),
-      tenantInstallations: async (tenantId) =>
-        (await prisma.gitHubInstallation.findMany({ where: { tenantId }, select: { githubInstallationId: true } })).map(
-          (row) => row.githubInstallationId,
-        ),
-    }),
-  },
+  githubRepositoryContext,
+  // docs/specs/refiner-context-search.md. The context gateway reads the product's sources as the worker does.
+  contextSources: new ConfiguredContextSourceProvider({
+    configurations: new PrismaContextSourceConfigurationStore(prisma),
+    secrets: { read: (tenantId, productId, name) => secrets.get(tenantId, productId, name) },
+    fixedSources: () => [],
+    factories: contextSourceFactories({ repositoryReader: githubRepositoryContext.reader, githubRepositoryAccess: githubRepositoryContext.access }),
+  }),
   setup: {
     github: {
       convertManifest: (input) => convertGitHubAppManifest(input),

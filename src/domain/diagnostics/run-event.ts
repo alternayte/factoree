@@ -118,6 +118,11 @@ export const runEventDetailSchemas = {
    */
   triage_skipped: z.object({ findings: z.number(), reason: z.string() }),
   /**
+   * docs/specs/refiner-context-search.md. The refs of the refiner's `context` list that Factoree
+   * dropped, each with why: the context gateway recorded no read of it in this run.
+   */
+  context_selection_dropped: z.object({ refs: z.array(z.object({ ref: z.string(), reason: z.string() })) }),
+  /**
    * docs/specs/pr-live-state.md, DI-21.406. The GitHub App installation refused the `Factoree` state
    * check of a pull request, because it has not accepted `checks: write`. The PR workflow goes on.
    */

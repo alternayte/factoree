@@ -3641,6 +3641,21 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "context_selection_dropped";
+            message: string;
+            detail: {
+              refs: Array<{
+                ref: string;
+                reason: string;
+              }>;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "state_check_refused";
             message: string;
             detail: {
@@ -3797,6 +3812,57 @@ export type ListRunArtifactsResponses = {
 };
 
 export type ListRunArtifactsResponse = ListRunArtifactsResponses[keyof ListRunArtifactsResponses];
+
+export type ListRunContextSearchData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/runs/{id}/context-search";
+};
+
+export type ListRunContextSearchErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListRunContextSearchError = ListRunContextSearchErrors[keyof ListRunContextSearchErrors];
+
+export type ListRunContextSearchResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    items: Array<{
+      kind: "suggestion" | "hit" | "read" | "refused";
+      query: string | null;
+      sourceId: string | null;
+      ref: string | null;
+      title: string | null;
+      authority: string | null;
+      contentSha256: string | null;
+      bytes: number | null;
+      message: string | null;
+      selected: boolean | null;
+      at: string;
+    }>;
+  };
+};
+
+export type ListRunContextSearchResponse = ListRunContextSearchResponses[keyof ListRunContextSearchResponses];
 
 export type ListRunEventsData = {
   body?: never;
@@ -4127,6 +4193,21 @@ export type ListRunEventsResponses = {
           detail: {
             findings: number;
             reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "context_selection_dropped";
+          message: string;
+          detail: {
+            refs: Array<{
+              ref: string;
+              reason: string;
+            }>;
           };
           createdAt: string;
         }
@@ -4918,6 +4999,21 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "context_selection_dropped";
+          message: string;
+          detail: {
+            refs: Array<{
+              ref: string;
+              reason: string;
+            }>;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "state_check_refused";
           message: string;
           detail: {
@@ -5297,6 +5393,21 @@ export type ListRepositorySetupHistoryResponses = {
             detail: {
               findings: number;
               reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "context_selection_dropped";
+            message: string;
+            detail: {
+              refs: Array<{
+                ref: string;
+                reason: string;
+              }>;
             };
             createdAt: string;
           }

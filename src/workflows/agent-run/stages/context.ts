@@ -1,4 +1,5 @@
 import type { ResolveContextActivityOutput } from "~/activities/context.activities.js";
+import type { SelectedGatewayContext } from "~/domain/context/context-gateway.js";
 import type { ConflictReport } from "~/domain/context/conflicts.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
@@ -24,6 +25,8 @@ interface ContextScope {
   targetRepositories: Array<RepositoryRef & { githubInstallationId: string }>;
   supersedes?: string;
   conflictReports?: ConflictReport[];
+  /** docs/specs/refiner-context-search.md. The documents the refiner selected through the context gateway. */
+  selectedContext?: SelectedGatewayContext[];
 }
 
 export const defaultBranchOf = (run: Run, slug: string): string =>
@@ -66,6 +69,7 @@ const resolveContext = async (run: Run, source: ContextSource, scope: ContextSco
         ...(scope.targetRepositories.length > 0 ? { targetRepositories: scope.targetRepositories } : {}),
         ...(scope.supersedes === undefined ? {} : { supersedes: scope.supersedes }),
         ...(scope.conflictReports === undefined ? {} : { conflictReports: scope.conflictReports }),
+        ...(scope.selectedContext === undefined ? {} : { selectedContext: scope.selectedContext }),
         workItemReferences: source.refined.workItemReferences,
         decisions: run.decisions,
         githubInstallationId: source.installationId,
@@ -139,6 +143,7 @@ export const resolveContextAgain = (
   context: ResolvedContext,
   bases: TargetBase[],
   conflictReports?: ConflictReport[],
+  selectedContext?: SelectedGatewayContext[],
 ): Promise<ResolvedContext> =>
   resolveContext(run, source, {
     primaryRepository: repositoryRef(run, context.primary.slug, context.primary.sha),
@@ -146,6 +151,7 @@ export const resolveContextAgain = (
     targetRepositories: bases.slice(1).map((target) => ({ ...repositoryRef(run, target.slug, target.sha), githubInstallationId: target.githubInstallationId })),
     supersedes: context.sha256,
     ...(conflictReports === undefined ? {} : { conflictReports }),
+    ...(selectedContext === undefined ? {} : { selectedContext }),
   });
 
 /** Specification section 8. The base commit is the ground truth: it must name the Product routing used. */

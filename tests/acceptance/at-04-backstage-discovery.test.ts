@@ -27,10 +27,12 @@ import {
   FIXTURE_CRITERIA,
   FIXTURE_GOAL,
   resolveFixtureContext,
+  resolveFixtureContextWithSelection,
 } from "./support/resolve-fixture-context.js";
 
 let fixture: ContextFixture;
 let resolved: ResolvedContext;
+let suggested: ResolvedContext;
 let candidates: ContextCandidate[];
 const reader = new GitRepositoryReader();
 
@@ -58,13 +60,12 @@ beforeAll(async () => {
     backstageEnabled: true,
     automaticReferenceDiscovery: true,
   });
-  resolved = await resolveFixtureContext({
-    fixture,
-    reader,
-    runId: "run-at-04",
-    sources: withBackstage(),
-    contextConfiguration: topologyConfiguration,
-  });
+  // docs/specs/refiner-context-search.md. The catalog hit is a context suggestion, and it freezes
+  // once the refiner reads and selects it.
+  ({ first: suggested, resolved } = await resolveFixtureContextWithSelection(
+    { fixture, reader, runId: "run-at-04", sources: withBackstage(), contextConfiguration: topologyConfiguration },
+    ["backstage:api:default/notification-api"],
+  ));
 
   // The candidate the Backstage source itself produced, over the same request the resolver
   // built, so the priority assertion sees the candidate before classification competes it away.
@@ -105,9 +106,12 @@ describe("AT-04 — Backstage discovery", () => {
     expect(item?.reference.sourceId).toBe("backstage");
     expect(item?.sourceVersion).toBe("etag-notification-api");
     expect(item?.authority).toBe("declarative_catalog");
-    expect(item?.reason).toBe(
+    expect(item?.reason).toContain(
       'the Backstage catalog records that "webhook-service" consumes the API "notification-api"',
     );
+    // docs/specs/refiner-context-search.md. Before the refiner selected it, it was only a suggestion.
+    expect(suggested.contract.items.some((entry) => entry.reference.ref === "backstage:api:default/notification-api")).toBe(false);
+    expect(suggested.suggestions.map((hit) => hit.reference.ref)).toContain("backstage:api:default/notification-api");
     // The brief expects "reference" here. The real resolver disagrees: a Backstage candidate
     // suggests "reference" (`src/domain/context/backstage-source.ts`), but the resolver still
     // lets a "reference" suggestion compete for the required budget
