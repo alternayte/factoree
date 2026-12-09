@@ -99,6 +99,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 
 <!-- preview-features:start -->
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
+- `system-packages`: [System packages](docs/specs/system-packages.md)
 <!-- preview-features:end -->
 
 ## Documentation

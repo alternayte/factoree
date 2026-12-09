@@ -1,9 +1,10 @@
 import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
+import { SYSTEM_PACKAGES_HELPER } from "~/domain/runs/system-packages.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@19";
+export const SETUP_PROMPT_VERSION = "setup@20";
 
 export interface SetupPromptFields {
   repository: string;
@@ -103,6 +104,7 @@ identity:
 bootstrap:
   command: mise install && dotnet restore && (cd web && npm ci)
   keyFiles: ["mise.toml", "**/packages.lock.json", "web/package-lock.json"]
+  systemPackages: []      # optional: Debian packages that mise cannot install, by name only
 warm:                     # optional: fills build caches before a warm snapshot
   command: dotnet build
 verify:
@@ -199,6 +201,7 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
         `Set identity.product to "${fields.productSlug}" and identity.linear.teamKey to "${fields.linearTeamKey}".`,
         "Install each toolchain the image lacks with mise: write `.factoree/mise.toml` when the repository has no mise.toml or .tool-versions, and start the bootstrap with `mise install`. Every command already reads `.factoree/mise.toml` through MISE_CONFIG_FILE, so a command needs no mise prefix. A global.json names the .NET SDK version.",
         "List in bootstrap.keyFiles every lockfile and toolchain file the bootstrap reads.",
+        `When a library or a tool that the build or the tests load has no mise package, such as a shared library a native module links, name its Debian package in bootstrap.systemPackages. Factoree installs those as root before the bootstrap command, from the Debian release of the sandbox image, with no recommended packages. Try them in this session with \`sudo -n ${SYSTEM_PACKAGES_HELPER} <name>...\`. A sandbox restored from a warm snapshot answers that it is sealed: write the names anyway, because Factoree proves them in a fresh sandbox. The bootstrap command runs as \`agent\`, so apt-get or dpkg in it fails.`,
         "The bootstrap runs in every sandbox: once in a fresh one, and again in each sandbox that Factoree restores from a warm snapshot, where everything it installed is already there. It must pass both times, from the caches. Factoree proves both. Some tools refuse to run when a network check fails, even with their cache full: Azure Functions Core Tools stops `func bundles download` when it cannot reach its CDN within two seconds. Skip such a download when its result already exists, as in `test -d <cache> || <download>`.",
         "warm.command runs only before Factoree takes a warm snapshot, after the bootstrap. Use it only to fill build caches that speed up later commands, such as a first build. Never put in it what a verify command, the seed or the preview needs: a provider with no snapshots never runs it.",
         "List in context.authority the Markdown files that state the current architecture or design, as paths or globs relative to the root, with no leading `./`. " +

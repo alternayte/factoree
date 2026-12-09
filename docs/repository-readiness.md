@@ -21,6 +21,7 @@ These items are optional in the skeleton. When the app needs one of them and doe
 | Part | What the app must have |
 |---|---|
 | Verify commands | Lint, typecheck, test and build commands that run with no network access outside the allow list. |
+| System packages | The Debian package names of each library or tool that mise cannot install, in `bootstrap.systemPackages`. Factoree installs them from the Debian archive of the sandbox image (`docs/specs/system-packages.md`). |
 | Services | A compose file in the repository for each service the app needs, such as PostgreSQL. |
 | Seed | A command that creates the test data through the app's own code path. |
 | Preview | A command that serves the app on a port. |

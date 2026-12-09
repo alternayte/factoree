@@ -73,12 +73,29 @@ RUN chown root:root /opt/factoree/bin/factoree-preview-proxy /opt/factoree/bin/f
 # docs/specs/sandbox-memory-and-size.md. The peak memory and disk of a sandbox.
 COPY factoree-resource-sampler /opt/factoree/bin/factoree-resource-sampler
 RUN chown root:root /opt/factoree/bin/factoree-resource-sampler && chmod 755 /opt/factoree/bin/factoree-resource-sampler
+# docs/specs/system-packages.md. The Debian packages of bootstrap.systemPackages. sudo runs only
+# the root-owned helper, which reads only the Debian archive of this image's release over HTTPS.
+COPY factoree-system-packages /opt/factoree/bin/factoree-system-packages
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends sudo \
+ && rm -rf /var/lib/apt/lists/* \
+ && . /etc/os-release \
+ && install -m 0755 -d /opt/factoree/etc/apt \
+ && keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+ && printf 'deb [signed-by=%s] https://deb.debian.org/debian %s main\ndeb [signed-by=%s] https://deb.debian.org/debian %s-updates main\ndeb [signed-by=%s] https://deb.debian.org/debian-security %s-security main\n' \
+      "$keyring" "$VERSION_CODENAME" "$keyring" "$VERSION_CODENAME" "$keyring" "$VERSION_CODENAME" > /opt/factoree/etc/apt/debian.list \
+ && chown -R root:root /opt/factoree/etc /opt/factoree/bin/factoree-system-packages \
+ && chmod 644 /opt/factoree/etc/apt/debian.list \
+ && chmod 755 /opt/factoree/bin/factoree-system-packages
 
 # Kiln runs every command as this user. Its home holds the workspace and the agent state. Rootless
 # Docker maps the container users onto its subordinate ids.
 RUN useradd --create-home --uid 1001 --shell /bin/bash agent \
  && (grep -q '^agent:' /etc/subuid || echo 'agent:165536:65536' >> /etc/subuid) \
- && (grep -q '^agent:' /etc/subgid || echo 'agent:165536:65536' >> /etc/subgid)
+ && (grep -q '^agent:' /etc/subgid || echo 'agent:165536:65536' >> /etc/subgid) \
+ && echo 'agent ALL=(root) NOPASSWD: /opt/factoree/bin/factoree-system-packages' > /etc/sudoers.d/factoree-system-packages \
+ && chmod 440 /etc/sudoers.d/factoree-system-packages \
+ && visudo -cf /etc/sudoers.d/factoree-system-packages
 
 ENV PATH=/opt/factoree/bin:/home/agent/.local/share/mise/shims:/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # docs/specs/claude-code-runner.md. The root-owned CLI cannot update itself, and Claude Code sends
