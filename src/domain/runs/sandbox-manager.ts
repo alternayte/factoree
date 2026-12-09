@@ -11,6 +11,7 @@ import {
   refreshTarget,
   removeIgnoredFiles,
   removeReferences,
+  syncSubmodules,
   withoutUrlCredentials,
 } from "./checkout.js";
 import { renderSkillLines, SKILL_DIRECTORIES, type SkillScope, type SkillSet } from "./skill-discovery.js";
@@ -927,6 +928,10 @@ export class SandboxManager {
         : null;
 
       if (warm !== null) await removeReferences(sandbox, ref);
+      for (const target of targets) {
+        const targetSpec = setTargets?.find((entry) => entry.repository === target.repository);
+        await syncSubmodules(sandbox, ref, target.checkout, targetSpec?.credential ?? input.repositoryCredential);
+      }
       const references = await checkoutReferences(sandbox, ref, input.references, input.repositoryCredential);
       const checkout: CheckoutResult = { primary, references };
 
@@ -1019,10 +1024,12 @@ export class SandboxManager {
 
       // DI-21.301. The agent starts on the conflicted merge, with the dependencies the bootstrap
       // installed from the head. The instructions, the skills and the baseline checkpoint read it.
-      for (const { merge } of conflicted) {
+      for (const { target, merge } of conflicted) {
         await applyConflictedMerge(sandbox, ref, merge);
         // The merge tree replaces the worktree, so it takes the forward rewrite again.
         await rewriteRegistrySources(sandbox, ref, merge.checkout.path, mappings, "forward");
+        const targetSpec = setTargets?.find((entry) => entry.repository === target.repository);
+        await syncSubmodules(sandbox, ref, merge.checkout, targetSpec?.credential ?? input.repositoryCredential);
       }
       const mergeConflicts: MergeConflict[] = conflicted.map(({ target, merge }) => ({
         repository: target.repository,

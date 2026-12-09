@@ -130,6 +130,93 @@ export const cloneRepository = async (
   return baseSha;
 };
 
+/** True when a clone URL names a local path or `file:` URL rather than a network remote. */
+export const isLocalRepositoryUrl = (url: string): boolean => {
+  if (/^[a-zA-Z0-9._-]+@[^:/\s]+:/.test(url)) return false;
+  try {
+    return new URL(url).protocol === "file:";
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * Git `-c` options that keep submodule fetches on safe transports and rewrite same-host SSH URLs to
+ * the HTTP(S) origin of the superproject, where sandbox egress and token headers work.
+ */
+export const submoduleTransportOptions = (superprojectUrl: string): string[] => {
+  const options = [
+    "-c", "protocol.allow=never",
+    "-c", "protocol.https.allow=always",
+    "-c", "protocol.http.allow=always",
+    ...(isLocalRepositoryUrl(superprojectUrl) ? ["-c", "protocol.file.allow=always"] : []),
+  ];
+  try {
+    const parsed = new URL(superprojectUrl);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      const host = parsed.hostname.toLowerCase();
+      options.push(
+        "-c", `url.${parsed.origin}/.insteadOf=git@${host}:`,
+        "-c", `url.${parsed.origin}/.insteadOf=ssh://git@${host}/`,
+        "-c", `url.${parsed.origin}/.insteadOf=ssh://${host}/`,
+      );
+    }
+  } catch {
+    // A local path or SCP URL carries no HTTP(S) origin to rewrite onto.
+  }
+  return options;
+};
+
+const hasConfiguredSubmodules = async (sandbox: Sandbox, ref: SandboxRef, path: string): Promise<boolean> => {
+  const result = await sandbox.exec(ref, {
+    file: "git",
+    args: ["-C", path, "config", "--file", ".gitmodules", "--get-regexp", "^submodule\\..*\\.url$"],
+  });
+  return result.exitCode === 0 && result.stdout.trim().length > 0;
+};
+
+/**
+ * Initializes and updates every git submodule recorded in `.gitmodules` to the commit in the
+ * superproject index, cleans untracked leftovers inside each submodule, and disables its push URL.
+ */
+export const syncSubmodules = async (
+  sandbox: Sandbox,
+  ref: SandboxRef,
+  checkout: Pick<CheckedOutRepository, "path" | "url">,
+  credential?: RepositoryCredential,
+): Promise<void> => {
+  if (!(await hasConfiguredSubmodules(sandbox, ref, checkout.path))) return;
+  await run(sandbox, ref, { file: "git", args: ["-C", checkout.path, "submodule", "sync", "--recursive"] }, true);
+  const credentialEnv = credentialEnvironment(checkout.url, credential);
+  await run(sandbox, ref, {
+    file: "git",
+    args: [
+      ...submoduleTransportOptions(checkout.url),
+      "-C",
+      checkout.path,
+      "submodule",
+      "update",
+      "--init",
+      "--force",
+      "--checkout",
+      "--recursive",
+    ],
+    ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
+  });
+  await run(sandbox, ref, {
+    file: "git",
+    args: [
+      "-C",
+      checkout.path,
+      "submodule",
+      "foreach",
+      "--quiet",
+      "--recursive",
+      "git clean -ffd && git remote set-url --push origin DISABLED_BY_FACTOREE",
+    ],
+  });
+};
+
 /** SDD section 32. Checks out the primary repository. The worktree is writable. */
 export const checkoutPrimary = async (
   sandbox: Sandbox,
@@ -277,7 +364,7 @@ const applyTreeDiff = async (
       patchPath,
     ],
   }, fault ?? false);
-  await run(sandbox, ref, { file: "git", args: ["-C", path, "apply", "--binary", "--whitespace=nowarn", patchPath] }, fault ?? true);
+  await run(sandbox, ref, { file: "git", args: ["-C", path, "apply", "--binary", "--index", "--whitespace=nowarn", patchPath] }, fault ?? true);
   await run(sandbox, ref, { file: "rm", args: ["-f", patchPath] }, fault ?? false);
 };
 
@@ -436,6 +523,7 @@ export const checkoutReferences = async (
     const name = namesByUrl.get(spec.url) ?? repositoryName(spec.url);
     const path = `${ref.workspacePath}/reference/${name}`;
     const baseSha = await cloneRepository(sandbox, ref, spec, path, credential);
+    await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential);
     // SDD section 29 denies writing a reference repository. This is a file mode, not a prompt.
     await run(sandbox, ref, { file: "chmod", args: ["-R", "a-w", path] });
     references.push({ url: spec.url, path, baseSha, readOnly: true });
@@ -457,6 +545,7 @@ export const checkoutOrganizationSkills = async (
 ): Promise<CheckedOutRepository> => {
   const path = `${ref.workspacePath}/organization-skills`;
   const baseSha = await cloneRepository(sandbox, ref, spec, path, credential);
+  await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential);
   // SDD section 29 denies writing a repository the agent must only read. This is a file mode.
   await run(sandbox, ref, { file: "chmod", args: ["-R", "a-w", path] });
   return { url: spec.url, path, baseSha, readOnly: true };
@@ -468,10 +557,12 @@ export const checkoutRepositories = async (
   ref: SandboxRef,
   input: CheckoutInput,
   credential?: RepositoryCredential,
-): Promise<CheckoutResult> => ({
-  primary: await checkoutPrimary(sandbox, ref, input.primary, credential),
-  references: await checkoutReferences(sandbox, ref, input.references, credential),
-});
+): Promise<CheckoutResult> => {
+  const primary = await checkoutPrimary(sandbox, ref, input.primary, credential);
+  await syncSubmodules(sandbox, ref, primary, credential);
+  const references = await checkoutReferences(sandbox, ref, input.references, credential);
+  return { primary, references };
+};
 
 /**
  * Derives a directory name from the last path segment of a repository URL. The derived name must

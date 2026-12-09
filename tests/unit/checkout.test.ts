@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkoutOrganizationSkills, checkoutPrimary, checkoutRepositories } from "~/domain/runs/checkout.js";
+import {
+  checkoutOrganizationSkills,
+  checkoutPrimary,
+  checkoutRepositories,
+  isLocalRepositoryUrl,
+  submoduleTransportOptions,
+  syncSubmodules,
+} from "~/domain/runs/checkout.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 
@@ -266,5 +273,67 @@ describe("the read-only repository credential", () => {
 
     const clone = sandbox.commands.find((command) => command.args.includes("clone"));
     expect(clone?.env).toBeUndefined();
+  });
+});
+
+describe("syncSubmodules and submoduleTransportOptions", () => {
+  it("locks remote superprojects to http(s) and rewrites same-host SSH submodule URLs to the origin", () => {
+    expect(isLocalRepositoryUrl("https://github.com/acme/app.git")).toBe(false);
+    expect(isLocalRepositoryUrl("git@github.com:acme/app.git")).toBe(false);
+    expect(isLocalRepositoryUrl("/tmp/repos/app")).toBe(true);
+    expect(isLocalRepositoryUrl("file:///tmp/repos/app")).toBe(true);
+
+    const options = submoduleTransportOptions("https://github.com/acme/app.git");
+    expect(options).toContain("protocol.allow=never");
+    expect(options).toContain("protocol.https.allow=always");
+    expect(options).toContain("protocol.http.allow=always");
+    expect(options).not.toContain("protocol.file.allow=always");
+    expect(options).toContain("url.https://github.com/.insteadOf=git@github.com:");
+    expect(options).toContain("url.https://github.com/.insteadOf=ssh://git@github.com/");
+    expect(options).toContain("url.https://github.com/.insteadOf=ssh://github.com/");
+
+    expect(submoduleTransportOptions("/tmp/repos/app")).toContain("protocol.file.allow=always");
+  });
+
+  it("does nothing when .gitmodules declares no submodule URLs", async () => {
+    const sandbox = new FakeSandbox();
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+
+    await syncSubmodules(sandbox, ref, { path: "/workspace/primary", url: "https://github.com/acme/app.git" }, "read-only-token");
+
+    expect(sandbox.commands).toHaveLength(1);
+    expect(sandbox.commands[0]?.args).toContain(".gitmodules");
+    expect(sandbox.commands[0]?.env).toBeUndefined();
+  });
+
+  it("syncs, updates with the read-only credential, cleans untracked files, and disables submodule push URLs", async () => {
+    const sandbox = new FakeSandbox();
+    sandbox.scriptExec(/config --file \.gitmodules/, {
+      exitCode: 0,
+      stdout: "submodule.shared.url git@github.com:acme/shared.git\n",
+    });
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+
+    await syncSubmodules(sandbox, ref, { path: "/workspace/primary", url: "https://github.com/acme/app.git" }, "read-only-token");
+
+    const update = sandbox.commands.find((command) => command.args.includes("update"));
+    expect(update?.args).toEqual(
+      expect.arrayContaining([
+        "url.https://github.com/.insteadOf=git@github.com:",
+        "submodule",
+        "update",
+        "--init",
+        "--force",
+        "--checkout",
+        "--recursive",
+      ]),
+    );
+    expect(update?.env?.GIT_CONFIG_KEY_0).toBe("http.https://github.com/.extraheader");
+    for (const command of sandbox.commands) {
+      expect([command.file, ...command.args].join(" ")).not.toContain("read-only-token");
+      if (command !== update) expect(command.env?.GIT_CONFIG_VALUE_0).toBeUndefined();
+    }
+    const foreach = sandbox.commands.find((command) => command.args.includes("foreach"));
+    expect(foreach?.args.at(-1)).toContain("DISABLED_BY_FACTOREE");
   });
 });
