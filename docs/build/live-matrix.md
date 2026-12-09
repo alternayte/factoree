@@ -36,10 +36,10 @@ Spec: [`docs/specs/agent-reattach.md`](../specs/agent-reattach.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 4 | A SIGTERM to the worker during the implementer does not fail the run. The run page shows one `agent_reattached` event. | not run | by hand |  |  |  |  |  |
-| 5 | During a live implementer, `SELECT outcome, process_id FROM agent_session WHERE run_id = '<id>'` shows `running` and the process id. After the session it shows the outcome and the duration. | not run | by hand |  |  |  |  |  |
-| 6 | A worker that dies three times in one implementer fails the run, and no agent process of that run stays live in its Kiln or E2B sandbox. | not run | by hand |  |  |  |  |  |
-| 7 | On Kiln and on E2B, a live run whose worker restarts during the implementer reaches READY_FOR_HUMAN. | not run | by hand |  |  |  |  |  |
+| 4 | A SIGTERM to the worker during the implementer does not fail the run. The run page shows one `agent_reattached` event. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42f861c4bb8b771a631e953e0e0505f3f6098726 |
+| 5 | During a live implementer, `SELECT outcome, process_id FROM agent_session WHERE run_id = '<id>'` shows `running` and the process id. After the session it shows the outcome and the duration. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42f861c4bb8b771a631e953e0e0505f3f6098726 |
+| 6 | A worker that dies three times in one implementer fails the run, and no agent process of that run stays live in its Kiln or E2B sandbox. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42f861c4bb8b771a631e953e0e0505f3f6098726 |
+| 7 | On Kiln and on E2B, a live run whose worker restarts during the implementer reaches READY_FOR_HUMAN. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42f861c4bb8b771a631e953e0e0505f3f6098726 |
 
 ## agent-session-usage-and-hangs
 
@@ -71,11 +71,11 @@ Spec: [`docs/specs/blocked-by-wait.md`](../specs/blocked-by-wait.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Delegate FAC-2, which FAC-1 blocks, while FAC-1's pull request is open. No sandbox starts. The session shows the waiting message. The Runs page shows FAC-2 as WAITING_FOR_BLOCKERS with FAC-1. | not run | by hand |  |  |  |  |  |
-| 2 | Merge FAC-1's pull request. FAC-2's run starts within a minute, with no human action. Its base SHA is the merge commit or later. | not run | by hand |  |  |  |  |  |
-| 3 | Remove the relation on a waiting issue in Linear. Its run starts within a minute. | not run | by hand |  |  |  |  |  |
-| 4 | Press Stop on a waiting issue. The run is CANCELLED, and the next sweep does not start it. | not run | by hand |  |  |  |  |  |
-| 5 | Delegate an issue with no blocker. It runs as before. | not run | by hand |  |  |  |  |  |
+| 1 | Delegate FAC-2, which FAC-1 blocks, while FAC-1's pull request is open. No sandbox starts. The session shows the waiting message. The Runs page shows FAC-2 as WAITING_FOR_BLOCKERS with FAC-1. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42673b9c4b1ee8586b577a391ab0818953261b15 |
+| 2 | Merge FAC-1's pull request. FAC-2's run starts within a minute, with no human action. Its base SHA is the merge commit or later. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42673b9c4b1ee8586b577a391ab0818953261b15 |
+| 3 | Remove the relation on a waiting issue in Linear. Its run starts within a minute. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42673b9c4b1ee8586b577a391ab0818953261b15 |
+| 4 | Press Stop on a waiting issue. The run is CANCELLED, and the next sweep does not start it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42673b9c4b1ee8586b577a391ab0818953261b15 |
+| 5 | Delegate an issue with no blocker. It runs as before. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 42673b9c4b1ee8586b577a391ab0818953261b15 |
 
 ## browser-network-control
 
@@ -83,10 +83,10 @@ Spec: [`docs/specs/browser-network-control.md`](../specs/browser-network-control
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A plan that holds a REST call of a local test page shows its loading state in the screenshot on every run. | not run | by hand |  |  |  |  |  |
-| 2 | A plan that holds `**/graphql` on the c-dash `/configs` page shows "Loading configs..." in its screenshot on every run, and the assertion passes without UNSTABLE. | not run | by hand |  |  |  |  |  |
-| 3 | A plan that fails an API call with status 500 reaches the page's error state, and the proof pack marks the assertion as injected. | not run | by hand |  |  |  |  |  |
-| 4 | A plan with a `holdRequest` and no check before its release is rejected by the plan rules, and the validator gets one correction. | not run | by hand |  |  |  |  |  |
+| 1 | A plan that holds a REST call of a local test page shows its loading state in the screenshot on every run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8b957e1aeef772293b43d5251ebecde58848c651 |
+| 2 | A plan that holds `**/graphql` on the c-dash `/configs` page shows "Loading configs..." in its screenshot on every run, and the assertion passes without UNSTABLE. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8b957e1aeef772293b43d5251ebecde58848c651 |
+| 3 | A plan that fails an API call with status 500 reaches the page's error state, and the proof pack marks the assertion as injected. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8b957e1aeef772293b43d5251ebecde58848c651 |
+| 4 | A plan with a `holdRequest` and no check before its release is rejected by the plan rules, and the validator gets one correction. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8b957e1aeef772293b43d5251ebecde58848c651 |
 
 ## by-eye-criteria-and-selector-recheck
 
@@ -94,10 +94,10 @@ Spec: [`docs/specs/by-eye-criteria-and-selector-recheck.md`](../specs/by-eye-cri
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A work item with "The page follows the screenshot's colours" produces a proof pack with that statement and a screenshot under "Needs your eye", and no assertion for it. | not run | by hand |  |  |  |  |  |
-| 2 | A validation plan with `span.rounded-full` goes to the correction round, and the corrected plan uses no class selector. | not run | by hand |  |  |  |  |  |
-| 3 | A browser entry that fails with a strict-mode violation gets one selector re-check. The worker log shows the re-check and its result. The run's repair count does not change. | not run | by hand |  |  |  |  |  |
-| 4 | A corrected entry that also changes an `expectText` value is rejected, and the original failure stands. | not run | by hand |  |  |  |  |  |
+| 1 | A work item with "The page follows the screenshot's colours" produces a proof pack with that statement and a screenshot under "Needs your eye", and no assertion for it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
+| 2 | A validation plan with `span.rounded-full` goes to the correction round, and the corrected plan uses no class selector. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
+| 3 | A browser entry that fails with a strict-mode violation gets one selector re-check. The worker log shows the re-check and its result. The run's repair count does not change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
+| 4 | A corrected entry that also changes an `expectText` value is rejected, and the original failure stands. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
 
 ## change-sets
 
@@ -105,17 +105,17 @@ Spec: [`docs/specs/change-sets.md`](../specs/change-sets.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC issue that names c-dash and anthology reaches READY_FOR_HUMAN with one pull request in each repository. Each body links the other, and the proof pack lists both targets with their base SHAs. | not run | auto | change-set |  |  |  |  |
-| 2 | A FAC issue that names only the provider gets a second target from the refiner, and the proof pack shows the decision with its cited file and line. | not run | by hand |  |  |  |  |  |
-| 3 | The second run of the same set restores a set snapshot. `warm_snapshot` holds one row for the set on each allowed provider. | not run | by hand |  |  |  |  |  |
-| 4 | A provider patch that renames an endpoint the consumer calls fails the in-between check and starts a repair. | not run | by hand |  |  |  |  |  |
-| 5 | A wired consumer assertion calls the patched provider, and the proof pack lists no fake for that API. | not run | by hand |  |  |  |  |  |
-| 6 | The Linear issue of a change set shows one attachment per pull request, and moves to done only when every pull request has merged. | not run | auto | change-set |  |  |  |  |
-| 7 | A run whose consumer target fails after the repair budget opens no pull request in either repository. | not run | by hand |  |  |  |  |  |
-| 8 | The consumer pull request shows `factoree/change-set` pending until the provider merges, then success. A provider closed unmerged turns it to failure. | not run | by hand |  |  |  |  |  |
-| 9 | A failed PR reviewer check on the provider pull request starts one PR follow-up run with both targets in its work sprite. The provider gets a new commit, the consumer pull request keeps its head, and `factoree/change-set` stays pending. | not run | by hand |  |  |  |  |  |
-| 10 | A human push to the provider branch turns the consumer status to failure. | not run | by hand |  |  |  |  |  |
-| 11 | A set whose second repository refuses the push opens no pull request, or closes the first one with a comment and deletes its branch. The run shows PUBLICATION_FAILED and names the second repository. | not run | by hand |  |  |  |  |  |
+| 1 | A FAC issue that names c-dash and anthology reaches READY_FOR_HUMAN with one pull request in each repository. Each body links the other, and the proof pack lists both targets with their base SHAs. | passed | auto | change-set | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 2 | A FAC issue that names only the provider gets a second target from the refiner, and the proof pack shows the decision with its cited file and line. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 3 | The second run of the same set restores a set snapshot. `warm_snapshot` holds one row for the set on each allowed provider. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 4 | A provider patch that renames an endpoint the consumer calls fails the in-between check and starts a repair. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 5 | A wired consumer assertion calls the patched provider, and the proof pack lists no fake for that API. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 6 | The Linear issue of a change set shows one attachment per pull request, and moves to done only when every pull request has merged. | passed | auto | change-set | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 7 | A run whose consumer target fails after the repair budget opens no pull request in either repository. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 8 | The consumer pull request shows `factoree/change-set` pending until the provider merges, then success. A provider closed unmerged turns it to failure. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 9 | A failed PR reviewer check on the provider pull request starts one PR follow-up run with both targets in its work sprite. The provider gets a new commit, the consumer pull request keeps its head, and `factoree/change-set` stays pending. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 10 | A human push to the provider branch turns the consumer status to failure. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
+| 11 | A set whose second repository refuses the push opens no pull request, or closes the first one with a comment and deletes its branch. The run shows PUBLICATION_FAILED and names the second repository. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 8774c6843c1954af7b2afa096e016e0326307563 |
 
 ## check-faults
 
@@ -123,10 +123,10 @@ Spec: [`docs/specs/check-faults.md`](../specs/check-faults.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A browser scenario whose text appears 10 seconds after a click passes with the default limits. A scenario whose text never appears fails after the step timeout, and its reason names the last text seen. | not run | by hand |  |  |  |  |  |
-| 2 | A criterion like FAC "after POST /orders, GET /orders lists the order once confirmedAt is set" freezes as `http`. Its plan holds a POST setup request and a polled GET, and it passes against a correct change. | not run | by hand |  |  |  |  |  |
-| 3 | A criterion that names a click freezes as `browser`. | not run | by hand |  |  |  |  |  |
-| 4 | A run where VAL-UI-002 passes in attempt 1 and fails twice in attempt 2, with no blocking finding, shows VAL-UI-002 as UNSTABLE, spends no repair on it, and publishes a draft pull request that lists it first. | not run | by hand |  |  |  |  |  |
+| 1 | A browser scenario whose text appears 10 seconds after a click passes with the default limits. A scenario whose text never appears fails after the step timeout, and its reason names the last text seen. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
+| 2 | A criterion like FAC "after POST /orders, GET /orders lists the order once confirmedAt is set" freezes as `http`. Its plan holds a POST setup request and a polled GET, and it passes against a correct change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
+| 3 | A criterion that names a click freezes as `browser`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
+| 4 | A run where VAL-UI-002 passes in attempt 1 and fails twice in attempt 2, with no blocking finding, shows VAL-UI-002 as UNSTABLE, spends no repair on it, and publishes a draft pull request that lists it first. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
 
 ## check-isolation
 
@@ -134,11 +134,11 @@ Spec: [`docs/specs/check-isolation.md`](../specs/check-isolation.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | An implementer that writes a fake npm script to `/home/sprite/.local/bin/npm` that exits 0 does not change the verification result. A failing test still fails the run. | not run | by hand |  |  |  |  |  |
-| 2 | A run with one repair logs one work sprite and two check sprites. Verification of attempt 2 runs in the second check sprite, and the first one is deleted. | not run | by hand |  |  |  |  |  |
-| 3 | A user validator that edits a source file fails the run at publication with PATCH_HASH_MISMATCH, and no pull request exists. | not run | by hand |  |  |  |  |  |
-| 4 | A patch that sets `"test": "true"` in package.json opens a draft pull request, and the proof pack lists package.json first. | not run | by hand |  |  |  |  |  |
-| 5 | The trusted checkout git process environment holds no GITHUB_APP_PRIVATE_KEY and no FACTOREE_SECRET_KEY. | not run | by hand |  |  |  |  |  |
+| 1 | An implementer that writes a fake npm script to `/home/sprite/.local/bin/npm` that exits 0 does not change the verification result. A failing test still fails the run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50f23b77a8604e542e39d178e9a45c062b21a546 |
+| 2 | A run with one repair logs one work sprite and two check sprites. Verification of attempt 2 runs in the second check sprite, and the first one is deleted. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50f23b77a8604e542e39d178e9a45c062b21a546 |
+| 3 | A user validator that edits a source file fails the run at publication with PATCH_HASH_MISMATCH, and no pull request exists. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50f23b77a8604e542e39d178e9a45c062b21a546 |
+| 4 | A patch that sets `"test": "true"` in package.json opens a draft pull request, and the proof pack lists package.json first. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50f23b77a8604e542e39d178e9a45c062b21a546 |
+| 5 | The trusted checkout git process environment holds no GITHUB_APP_PRIVATE_KEY and no FACTOREE_SECRET_KEY. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50f23b77a8604e542e39d178e9a45c062b21a546 |
 
 ## claude-code-runner
 
@@ -146,11 +146,11 @@ Spec: [`docs/specs/claude-code-runner.md`](../specs/claude-code-runner.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 4 | A product with the default runner `claude`, the model `sonnet`, the effort `high` and an `ANTHROPIC_API_KEY` runs a FAC issue on E2B to a pull request. Every `AgentSession` row shows the runner `claude`, a `claude-sonnet-*` model and the effort `high`. | not run | by hand |  |  |  |  |  |
-| 5 | The same product without the key ends `CONFIGURATION_INVALID`, and the message names the role. | not run | by hand |  |  |  |  |  |
-| 6 | A product with a claude implementer and an opencode reviewer runs to a pull request, and the session list shows both runners. | not run | by hand |  |  |  |  |  |
-| 7 | A repository whose config holds an `agents` block runs, and the run log names the ignored block. | not run | by hand |  |  |  |  |  |
-| 8 | An implementer `curl https://api.anthropic.com` succeeds in a claude session, and the same call fails in an opencode session. | not run | by hand |  |  |  |  |  |
+| 4 | A product with the default runner `claude`, the model `sonnet`, the effort `high` and an `ANTHROPIC_API_KEY` runs a FAC issue on E2B to a pull request. Every `AgentSession` row shows the runner `claude`, a `claude-sonnet-*` model and the effort `high`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
+| 5 | The same product without the key ends `CONFIGURATION_INVALID`, and the message names the role. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
+| 6 | A product with a claude implementer and an opencode reviewer runs to a pull request, and the session list shows both runners. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
+| 7 | A repository whose config holds an `agents` block runs, and the run log names the ignored block. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
+| 8 | An implementer `curl https://api.anthropic.com` succeeds in a claude session, and the same call fails in an opencode session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
 
 ## context-authority-and-cited-conflicts
 
@@ -158,13 +158,13 @@ Spec: [`docs/specs/context-authority-and-cited-conflicts.md`](../specs/context-a
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run on a repository with 20 plans under `docs/` and no `context.authority` reaches the implementer without a context question. | not run | by hand |  |  |  |  |  |
-| 2 | The context contract of that run lists the plans with class `documentation` and no conflict records. | not run | by hand |  |  |  |  |  |
-| 3 | A run where the ticket touches two documents in `context.authority` that state different rules stops in `WAITING_FOR_INPUT` with one Linear question that quotes both passages. | not run | by hand |  |  |  |  |  |
-| 4 | The answer "neither" to that question resumes the run, and the same pair asks nothing again in that run. | not run | by hand |  |  |  |  |  |
-| 5 | A refiner report whose quote does not occur in the pinned file produces a log line and no question. | not run | by hand |  |  |  |  |  |
-| 6 | An ADR folder with one `Accepted` and one `Superseded` ADR on the same subject gives one `accepted_adr` item, and the superseded file is absent from the contract. | not run | by hand |  |  |  |  |  |
-| 8 | A new setup run writes `context.authority` in the proposed `.factoree/config.yaml`. | not run | by hand |  |  |  |  |  |
+| 1 | A run on a repository with 20 plans under `docs/` and no `context.authority` reaches the implementer without a context question. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 2 | The context contract of that run lists the plans with class `documentation` and no conflict records. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 3 | A run where the ticket touches two documents in `context.authority` that state different rules stops in `WAITING_FOR_INPUT` with one Linear question that quotes both passages. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 4 | The answer "neither" to that question resumes the run, and the same pair asks nothing again in that run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 5 | A refiner report whose quote does not occur in the pinned file produces a log line and no question. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 6 | An ADR folder with one `Accepted` and one `Superseded` ADR on the same subject gives one `accepted_adr` item, and the superseded file is absent from the contract. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
+| 8 | A new setup run writes `context.authority` in the proposed `.factoree/config.yaml`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 47bd53518765926f774be88322212bbd19df3138 |
 
 ## cost-limits
 
@@ -172,14 +172,14 @@ Spec: [`docs/specs/cost-limits.md`](../specs/cost-limits.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A product with `maxRunCostUsd` 0.50 and a seeded FAC issue that needs a repair ends COST_CAP_REACHED. The Linear post names the spend, 0.50 and the stage. "Publish as draft" then opens a draft. | not run | by hand |  |  |  |  |  |
-| 2 | A Claude Code implementer session with 0.10 left shows `--max-budget-usd 0.10` in its command, ends with the outcome `cost_cap`, and the run ends COST_CAP_REACHED with no repair spent. | not run | by hand |  |  |  |  |  |
-| 3 | A hung Claude Code session resumes with `--max-budget-usd` equal to the cap minus the run's recorded spend. | not run | by hand |  |  |  |  |  |
-| 5 | With `monthlyBudgetUsd` spent, a new delegation waits as WAITING_FOR_BUDGET with the held message, and the open run finishes. Raising the budget starts the waiting run within a minute. | not run | by hand |  |  |  |  |  |
-| 6 | A request-changes review on an open PR with the budget spent starts no PR follow-up run until the budget is raised. | not run | by hand |  |  |  |  |  |
-| 7 | A setup run's and a retro's cost appear in the product's monthly spend. | not run | by hand |  |  |  |  |  |
-| 8 | A product whose reviewer model reports no cost shows the warning, and its sessions show "cost unknown". | not run | by hand |  |  |  |  |  |
-| 9 | With both fields null, a run behaves as on 0.25.0. | not run | by hand |  |  |  |  |  |
+| 1 | A product with `maxRunCostUsd` 0.50 and a seeded FAC issue that needs a repair ends COST_CAP_REACHED. The Linear post names the spend, 0.50 and the stage. "Publish as draft" then opens a draft. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 2 | A Claude Code implementer session with 0.10 left shows `--max-budget-usd 0.10` in its command, ends with the outcome `cost_cap`, and the run ends COST_CAP_REACHED with no repair spent. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 3 | A hung Claude Code session resumes with `--max-budget-usd` equal to the cap minus the run's recorded spend. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 5 | With `monthlyBudgetUsd` spent, a new delegation waits as WAITING_FOR_BUDGET with the held message, and the open run finishes. Raising the budget starts the waiting run within a minute. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 6 | A request-changes review on an open PR with the budget spent starts no PR follow-up run until the budget is raised. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 7 | A setup run's and a retro's cost appear in the product's monthly spend. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 8 | A product whose reviewer model reports no cost shows the warning, and its sessions show "cost unknown". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
+| 9 | With both fields null, a run behaves as on 0.25.0. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | acef7964f25070712fc7b77b242d1141917a413c |
 
 ## cursor-cloud-agent-runner
 
@@ -189,11 +189,11 @@ Not built.
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | The product page refuses `cursor-cloud` for the implementer until the unenforced egress switch is on, and refuses a model that `GET /v1/models` does not list. | not run | by hand |  |  |  |  |  |
-| 3 | A run with the `cursor-cloud` implementer on c-dash opens a pull request whose diff equals the verified patch, and the Cursor branch is gone afterwards. | not run | by hand |  |  |  |  |  |
-| 4 | The proof pack of that run names the runner, states that implementer egress is not enforced, and shows the token usage. | not run | by hand |  |  |  |  |  |
-| 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | not run | by hand |  |  |  |  |  |
-| 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | not run | by hand |  |  |  |  |  |
+| 2 | The product page refuses `cursor-cloud` for the implementer until the unenforced egress switch is on, and refuses a model that `GET /v1/models` does not list. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
+| 3 | A run with the `cursor-cloud` implementer on c-dash opens a pull request whose diff equals the verified patch, and the Cursor branch is gone afterwards. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
+| 4 | The proof pack of that run names the runner, states that implementer egress is not enforced, and shows the token usage. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
+| 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
+| 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
 
 ## draft-of-failed-run
 
@@ -201,11 +201,11 @@ Spec: [`docs/specs/draft-of-failed-run.md`](../specs/draft-of-failed-run.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run that failed with a passing review and one failed assertion opens a draft pull request after the human picks "Publish as draft" in Linear. The body lists that assertion and its reason. The run page shows DRAFT_PUBLISHED and the pull request link. | not run | by hand |  |  |  |  |  |
-| 2 | A run whose last review has a blocker finding answers the reply with the finding and opens nothing. | not run | by hand |  |  |  |  |  |
-| 3 | The same request after the sandbox reaper ran still opens the draft. | not run | by hand |  |  |  |  |  |
-| 4 | A typed `publish as draft` works the same way. A second request answers with the same pull request URL. | not run | by hand |  |  |  |  |  |
-| 5 | A reply "fix the button colour" on a failed run still starts a follow-up run. | not run | by hand |  |  |  |  |  |
+| 1 | A run that failed with a passing review and one failed assertion opens a draft pull request after the human picks "Publish as draft" in Linear. The body lists that assertion and its reason. The run page shows DRAFT_PUBLISHED and the pull request link. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 43072175a9d370dd6fbd076421ee45f25712391e |
+| 2 | A run whose last review has a blocker finding answers the reply with the finding and opens nothing. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 43072175a9d370dd6fbd076421ee45f25712391e |
+| 3 | The same request after the sandbox reaper ran still opens the draft. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 43072175a9d370dd6fbd076421ee45f25712391e |
+| 4 | A typed `publish as draft` works the same way. A second request answers with the same pull request URL. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 43072175a9d370dd6fbd076421ee45f25712391e |
+| 5 | A reply "fix the button colour" on a failed run still starts a follow-up run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 43072175a9d370dd6fbd076421ee45f25712391e |
 
 ## drain-mode
 
@@ -213,12 +213,12 @@ Spec: [`docs/specs/drain-mode.md`](../specs/drain-mode.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Turn on drain mode in Settings > Install. Delegate a FAC issue. No workflow starts, the Runs page shows WAITING_FOR_UPDATE, and the Linear session shows the held message. | not run | auto | drain-upgrade |  |  |  |  |
-| 2 | A run that was open before drain mode finishes normally, and the drain page lists it until it ends. | not run | auto | drain-upgrade |  |  |  |  |
-| 3 | Request changes on an open Factoree pull request during drain. No PR follow-up run starts until drain mode ends. | not run | by hand |  |  |  |  |  |
-| 4 | Deploy a newer release. The worker log says it ended drain mode, and the held run starts within a minute. | not run | auto | drain-upgrade |  |  |  |  |
-| 5 | Restart the worker on the same release with drain mode on. Drain mode stays on. | not run | by hand |  |  |  |  |  |
-| 6 | Stop a held run. It ends CANCELLED and never starts. | not run | by hand |  |  |  |  |  |
+| 1 | Turn on drain mode in Settings > Install. Delegate a FAC issue. No workflow starts, the Runs page shows WAITING_FOR_UPDATE, and the Linear session shows the held message. | passed | auto | drain-upgrade | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
+| 2 | A run that was open before drain mode finishes normally, and the drain page lists it until it ends. | passed | auto | drain-upgrade | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
+| 3 | Request changes on an open Factoree pull request during drain. No PR follow-up run starts until drain mode ends. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
+| 4 | Deploy a newer release. The worker log says it ended drain mode, and the held run starts within a minute. | passed | auto | drain-upgrade | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
+| 5 | Restart the worker on the same release with drain mode on. Drain mode stays on. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
+| 6 | Stop a held run. It ends CANCELLED and never starts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 02cbce532d8901680fbafc5d1d38fddd1508a678 |
 
 ## e2b-sandbox-provider
 
@@ -248,13 +248,13 @@ Spec: [`docs/specs/egress-honesty-and-issue-status.md`](../specs/egress-honesty-
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Remove `api.nuget.org` from the factoree-test allow list, then delegate a CSharpier issue on alternayte/anthology. The run ends FAILED_CONFIGURATION. The post names `api.nuget.org` and the product page. No pull request exists. | not run | by hand |  |  |  |  |  |
-| 2 | Add the host back and reply in the session. A follow-up run starts, and its pull request uses the real `csharpier` package from nuget.org. No `NuGet.Config` with a local source and no `tools/csharpier` appear. | not run | by hand |  |  |  |  |  |
-| 3 | The prompt files in `/home/agent/workspace/.factoree/prompt/` of a run list the effective allow list, and not the bootstrap list as allowed. | not run | by hand |  |  |  |  |  |
-| 4 | Delegate a Backlog issue. It moves to In Progress within seconds of "Factoree accepted the work". | not run | by hand |  |  |  |  |  |
-| 5 | Merge the pull request. The issue moves to Done, and the pull request shows as an attachment on the issue. | not run | auto | l4-merge-deploy |  |  |  |  |
-| 6 | Close a pull request without a merge. The issue returns to Backlog, and the session shows one line about the close. | not run | by hand |  |  |  |  |  |
-| 7 | Move an issue to Todo by hand during a run, then let the run fail. The issue stays in Todo. | not run | by hand |  |  |  |  |  |
+| 1 | Remove `api.nuget.org` from the factoree-test allow list, then delegate a CSharpier issue on alternayte/anthology. The run ends FAILED_CONFIGURATION. The post names `api.nuget.org` and the product page. No pull request exists. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 2 | Add the host back and reply in the session. A follow-up run starts, and its pull request uses the real `csharpier` package from nuget.org. No `NuGet.Config` with a local source and no `tools/csharpier` appear. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 3 | The prompt files in `/home/agent/workspace/.factoree/prompt/` of a run list the effective allow list, and not the bootstrap list as allowed. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 4 | Delegate a Backlog issue. It moves to In Progress within seconds of "Factoree accepted the work". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 5 | Merge the pull request. The issue moves to Done, and the pull request shows as an attachment on the issue. | passed | auto | l4-merge-deploy | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 6 | Close a pull request without a merge. The issue returns to Backlog, and the session shows one line about the close. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
+| 7 | Move an issue to Todo by hand during a run, then let the run fail. The issue stays in Todo. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
 
 ## external-context-delivery
 
@@ -262,12 +262,12 @@ Spec: [`docs/specs/external-context-delivery.md`](../specs/external-context-deli
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The admin connection test for an MCP server that answers with SSE returns `ok: true` and lists its items. | not run | by hand |  |  |  |  |  |
-| 2 | The admin connection test for `https://<docs site>/llms.txt` lists the link titles. | not run | by hand |  |  |  |  |  |
-| 3 | A run with an llms.txt source shows one context contract item per kept page, each with the page URL and a SHA-256 version. | not run | by hand |  |  |  |  |  |
-| 4 | In the work sprite of that run, `ls $HOME/.factoree/context` lists the delivered files, and `sha256sum` of each file matches `Run.deliveredContext`. | not run | by hand |  |  |  |  |  |
-| 5 | The implementer prompt of that run holds a "Context files" section that names each file. | not run | by hand |  |  |  |  |  |
-| 6 | The captured patch of that run holds no file under `.factoree/context`. | not run | by hand |  |  |  |  |  |
+| 1 | The admin connection test for an MCP server that answers with SSE returns `ok: true` and lists its items. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
+| 2 | The admin connection test for `https://<docs site>/llms.txt` lists the link titles. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
+| 3 | A run with an llms.txt source shows one context contract item per kept page, each with the page URL and a SHA-256 version. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
+| 4 | In the work sprite of that run, `ls $HOME/.factoree/context` lists the delivered files, and `sha256sum` of each file matches `Run.deliveredContext`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
+| 5 | The implementer prompt of that run holds a "Context files" section that names each file. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
+| 6 | The captured patch of that run holds no file under `.factoree/context`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f88c87c595827af852ff2da53cd6a29007bd62c2 |
 
 ## factory-floor
 
@@ -275,14 +275,14 @@ Spec: [`docs/specs/factory-floor.md`](../specs/factory-floor.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run delegated in FAC moves as a crate from intake to the Workshop, and its operator changes between read, edit and shell while the session runs. | not run | by hand |  |  |  |  |  |
-| 2 | A run with a failed check shows a red alert on the Test bench, and its crate goes back to the Workshop. Its repair meter drops by one. | not run | by hand |  |  |  |  |  |
-| 3 | A merged pull request moves from the yard through merge, and a successful deploy sends its crate out of the deploy gate. | not run | by hand |  |  |  |  |  |
-| 4 | The "needs a human" counter matches the Runs list filtered to WAITING_FOR_INPUT, BLOCKED_TARGET and READY_FOR_HUMAN, plus the open pull requests that wait for a review. | not run | by hand |  |  |  |  |  |
-| 5 | A click on a crate opens a bubble with the issue title, the stage, the attempt, the elapsed time, the current tool and a Linear link that opens the issue. The side panel shows the run events and the sessions without stop or draft buttons. | not run | by hand |  |  |  |  |  |
-| 6 | `/floor/replay?from=<yesterday>&to=<today>&speed=60` plays yesterday's runs on every line, and the scrub bar moves the crates to the matching state. | not run | by hand |  |  |  |  |  |
-| 7 | `select count(*) from session_pulse where session_id = '<id>'` is no more than the session duration in seconds divided by 5, plus one. | not run | by hand |  |  |  |  |  |
-| 8 | No `session_pulse` row has a field with tool input or text. | not run | by hand |  |  |  |  |  |
+| 1 | A run delegated in FAC moves as a crate from intake to the Workshop, and its operator changes between read, edit and shell while the session runs. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 2 | A run with a failed check shows a red alert on the Test bench, and its crate goes back to the Workshop. Its repair meter drops by one. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 3 | A merged pull request moves from the yard through merge, and a successful deploy sends its crate out of the deploy gate. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 4 | The "needs a human" counter matches the Runs list filtered to WAITING_FOR_INPUT, BLOCKED_TARGET and READY_FOR_HUMAN, plus the open pull requests that wait for a review. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 5 | A click on a crate opens a bubble with the issue title, the stage, the attempt, the elapsed time, the current tool and a Linear link that opens the issue. The side panel shows the run events and the sessions without stop or draft buttons. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 6 | `/floor/replay?from=<yesterday>&to=<today>&speed=60` plays yesterday's runs on every line, and the scrub bar moves the crates to the matching state. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 7 | `select count(*) from session_pulse where session_id = '<id>'` is no more than the session duration in seconds divided by 5, plus one. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
+| 8 | No `session_pulse` row has a field with tool input or text. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0564e14d616966a94f32078ae7b3ad7ada315928 |
 
 ## floor-active
 
@@ -290,8 +290,8 @@ Spec: [`docs/specs/floor-active.md`](../specs/floor-active.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | With a run at every station, each working station glows in its own colour and its part moves; idle stations stay graphite. | not run | by hand |  |  |  |  |  |
-| 3 | In replay at the moment a check fails into a repair, the repair belt and its plates glow red while the crate rides back to the workshop. | not run | by hand |  |  |  |  |  |
+| 1 | With a run at every station, each working station glows in its own colour and its part moves; idle stations stay graphite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 93aae33f182c01e0b8d247bacdcce7b58ded3577 |
+| 3 | In replay at the moment a check fails into a repair, the repair belt and its plates glow red while the crate rides back to the workshop. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 93aae33f182c01e0b8d247bacdcce7b58ded3577 |
 
 ## floor-full-screen
 
@@ -299,9 +299,9 @@ Spec: [`docs/specs/floor-full-screen.md`](../specs/floor-full-screen.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 6 | Seven runs on one line, five implementing and two verifying, show four crates and "+2" at the Workshop and two crates apart at the Test bench. | not run | by hand |  |  |  |  |  |
-| 7 | A working machine shows steam, and an idle machine shows none. | not run | by hand |  |  |  |  |  |
-| 9 | A token mint for a repository outside the installation fails with GitHub's message and the repository names in the Linear notice. | not run | by hand |  |  |  |  |  |
+| 6 | Seven runs on one line, five implementing and two verifying, show four crates and "+2" at the Workshop and two crates apart at the Test bench. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 61a6912b75950343b410c16bad4f8007ccd94bc0 |
+| 7 | A working machine shows steam, and an idle machine shows none. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 61a6912b75950343b410c16bad4f8007ccd94bc0 |
+| 9 | A token mint for a repository outside the installation fails with GitHub's message and the repository names in the Linear notice. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 61a6912b75950343b410c16bad4f8007ccd94bc0 |
 
 ## floor-growth
 
@@ -309,12 +309,12 @@ Spec: [`docs/specs/floor-growth.md`](../specs/floor-growth.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | At 1440 × 900 the deployed floor shows the line on the diagonal, with the sign above the intake and no text cut off. | not run | by hand |  |  |  |  |  |
-| 3 | During a run, the crew member at its station lights and moves, and an agent station shows the tool pill of its session. | not run | by hand |  |  |  |  |  |
-| 5 | A product with 25 merged pull requests shows the storage racks and the tank farm, and its sign names the warehouse at 100. | not run | by hand |  |  |  |  |  |
-| 6 | A product with 200 repositories shows 200 silos in a field behind its line; the silos of busy repositories glow and show their names, and the pointer names any other silo. | not run | by hand |  |  |  |  |  |
-| 7 | Three runs at once stand side by side at a shared station and never jump; replay shows each crate pass intake, prep, refinery and workshop in that order. | not run | by hand |  |  |  |  |  |
-| 8 | 40 runs with open pull requests fill the yard with 36 crates and a "+4" count. | not run | by hand |  |  |  |  |  |
+| 1 | At 1440 × 900 the deployed floor shows the line on the diagonal, with the sign above the intake and no text cut off. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
+| 3 | During a run, the crew member at its station lights and moves, and an agent station shows the tool pill of its session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
+| 5 | A product with 25 merged pull requests shows the storage racks and the tank farm, and its sign names the warehouse at 100. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
+| 6 | A product with 200 repositories shows 200 silos in a field behind its line; the silos of busy repositories glow and show their names, and the pointer names any other silo. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
+| 7 | Three runs at once stand side by side at a shared station and never jump; replay shows each crate pass intake, prep, refinery and workshop in that order. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
+| 8 | 40 runs with open pull requests fill the yard with 36 crates and a "+4" count. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f81486c261eba4f6573b4dd6012be21487aa3baf |
 
 ## floor-replay
 
@@ -322,10 +322,10 @@ Spec: [`docs/specs/floor-replay.md`](../specs/floor-replay.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | Replay of the last day starts at the first run of the window, not at its start. | not run | by hand |  |  |  |  |  |
-| 3 | A click on a timeline mark plays that work item at 10×, and its crate passes every station of its run. | not run | by hand |  |  |  |  |  |
-| 4 | Next and previous step through the work items in time order. | not run | by hand |  |  |  |  |  |
-| 6 | Three crates in the PR yard stand in its middle row. | not run | by hand |  |  |  |  |  |
+| 2 | Replay of the last day starts at the first run of the window, not at its start. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | fdec941cbccd80634aae6da9264a5c7f353e8f5d |
+| 3 | A click on a timeline mark plays that work item at 10×, and its crate passes every station of its run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | fdec941cbccd80634aae6da9264a5c7f353e8f5d |
+| 4 | Next and previous step through the work items in time order. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | fdec941cbccd80634aae6da9264a5c7f353e8f5d |
+| 6 | Three crates in the PR yard stand in its middle row. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | fdec941cbccd80634aae6da9264a5c7f353e8f5d |
 
 ## github-app-discovery-wiring
 
@@ -339,12 +339,12 @@ Spec: [`docs/specs/github-repository-context-source.md`](../specs/github-reposit
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Test on a private repository of the tenant's installation returns `ok: true`, the SHA and the class counts. | not run | by hand |  |  |  |  |  |
-| 2 | Test on a repository that the App cannot read returns `ok: false` and names the repository and the installation fault. | not run | by hand |  |  |  |  |  |
-| 3 | Test on a repository of another tenant's installation returns `ok: false`. | not run | by hand |  |  |  |  |  |
-| 4 | A run on factoree-test with the source set to a private docs repository freezes an `accepted_adr` item from it with the SHA and the path, and the work sprite has its context file. | not run | by hand |  |  |  |  |  |
-| 5 | A Superseded ADR in that repository is not in the context contract. | not run | by hand |  |  |  |  |  |
-| 6 | A product secret list shows no new secret after the source is added. | not run | by hand |  |  |  |  |  |
+| 1 | Test on a private repository of the tenant's installation returns `ok: true`, the SHA and the class counts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
+| 2 | Test on a repository that the App cannot read returns `ok: false` and names the repository and the installation fault. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
+| 3 | Test on a repository of another tenant's installation returns `ok: false`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
+| 4 | A run on factoree-test with the source set to a private docs repository freezes an `accepted_adr` item from it with the SHA and the path, and the work sprite has its context file. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
+| 5 | A Superseded ADR in that repository is not in the context contract. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
+| 6 | A product secret list shows no new secret after the source is added. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
 
 ## host-credentials
 
@@ -352,15 +352,15 @@ Spec: [`docs/specs/host-credentials.md`](../specs/host-credentials.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A `registry` credential with a wrong password and a `github` credential with a repository outside the installation each answer 422 on save, and the product keeps its old list. | not run | by hand |  |  |  |  |  |
-| 2 | On Kiln, a setup run proves services that pull a private `ghcr.io` image, and the setup report lists `ghcr.io` and its redirect host as reached. | not run | by hand |  |  |  |  |  |
-| 3 | On Kiln, the bootstrap restores a private package from `nuget.pkg.github.com/<org>` with package source mapping, `npm ci` restores a private `@<org>` package from `npm.pkg.github.com`, Maven resolves from `maven.pkg.github.com`, and `go mod download` fetches a private module of the installation. | not run | by hand |  |  |  |  |  |
-| 4 | An implementer adds a new private dependency in each ecosystem, and the check sprite restores it. | not run | by hand |  |  |  |  |  |
-| 5 | A run that lasts more than 1 hour still fetches a private git dependency in its last check sprite. | not run | by hand |  |  |  |  |  |
-| 6 | In each work sprite, `env`, `cat ~/.npmrc ~/.nuget/NuGet/NuGet.Config ~/.docker/config.json` and `grep -r <token prefix> / 2>/dev/null` show no token. | not run | by hand |  |  |  |  |  |
-| 7 | `npm publish`, `dotnet nuget push` and `docker push` fail, and Kiln's `egress/requests` shows each publish with no binding name. `git push` to a listed repository gets 403 from GitHub. | not run | by hand |  |  |  |  |  |
-| 8 | A product with a credential host that does not resolve from its provider fails at preparation and names the host and the provider. The same product on the local adapter fails and names the provider. | not run | by hand |  |  |  |  |  |
-| 9 | The npm and `ghcr.io` checks pass on E2B, and a committed `.npmrc` with an unset `${NODE_AUTH_TOKEN}` restores there. BLOCKED_EXTERNAL until an E2B account with network rules exists. | not run | by hand |  |  |  |  |  |
+| 1 | A `registry` credential with a wrong password and a `github` credential with a repository outside the installation each answer 422 on save, and the product keeps its old list. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 2 | On Kiln, a setup run proves services that pull a private `ghcr.io` image, and the setup report lists `ghcr.io` and its redirect host as reached. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 3 | On Kiln, the bootstrap restores a private package from `nuget.pkg.github.com/<org>` with package source mapping, `npm ci` restores a private `@<org>` package from `npm.pkg.github.com`, Maven resolves from `maven.pkg.github.com`, and `go mod download` fetches a private module of the installation. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 4 | An implementer adds a new private dependency in each ecosystem, and the check sprite restores it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 5 | A run that lasts more than 1 hour still fetches a private git dependency in its last check sprite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 6 | In each work sprite, `env`, `cat ~/.npmrc ~/.nuget/NuGet/NuGet.Config ~/.docker/config.json` and `grep -r <token prefix> / 2>/dev/null` show no token. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 7 | `npm publish`, `dotnet nuget push` and `docker push` fail, and Kiln's `egress/requests` shows each publish with no binding name. `git push` to a listed repository gets 403 from GitHub. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 8 | A product with a credential host that does not resolve from its provider fails at preparation and names the host and the provider. The same product on the local adapter fails and names the provider. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
+| 9 | The npm and `ghcr.io` checks pass on E2B, and a committed `.npmrc` with an unset `${NODE_AUTH_TOKEN}` restores there. BLOCKED_EXTERNAL until an E2B account with network rules exists. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36556d28f270937b22456d2f16cc59cd0b0fae7f |
 
 ## implementer-self-check
 
@@ -368,8 +368,8 @@ Spec: [`docs/specs/implementer-self-check.md`](../specs/implementer-self-check.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | A c-dash run shows no `npm run build` in the implementer's `opencode export` tool calls, and its `AgentSession` row shows a lower `duration_ms` than FAC-64's 791 s. | not run | by hand |  |  |  |  |  |
-| 4 | The run still reaches a Proof Pack with visual evidence from the check sprite. | not run | by hand |  |  |  |  |  |
+| 3 | A c-dash run shows no `npm run build` in the implementer's `opencode export` tool calls, and its `AgentSession` row shows a lower `duration_ms` than FAC-64's 791 s. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 261fbac7f5a4a84da948ce58a5a18fff236f9b29 |
+| 4 | The run still reaches a Proof Pack with visual evidence from the check sprite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 261fbac7f5a4a84da948ce58a5a18fff236f9b29 |
 
 ## kiln-sandbox-provider
 
@@ -390,9 +390,9 @@ Spec: [`docs/specs/kiln-sandbox-size.md`](../specs/kiln-sandbox-size.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | The same probe of c-dash (`npm ci`, a cold `next build`, the type-check) takes less time at 4 vCPUs than at 2 vCPUs. | not run | by hand |  |  |  |  |  |
-| 4 | After a size change, Kiln lists a template whose name ends in the new size, and the next c-dash run logs a cold start. | not run | by hand |  |  |  |  |  |
-| 5 | Kiln shows the sandboxes of that run at the new size, and the run after it forks the new warm snapshot. | not run | by hand |  |  |  |  |  |
+| 2 | The same probe of c-dash (`npm ci`, a cold `next build`, the type-check) takes less time at 4 vCPUs than at 2 vCPUs. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f9656afbfa40093526cf24470dbcd28252737684 |
+| 4 | After a size change, Kiln lists a template whose name ends in the new size, and the next c-dash run logs a cold start. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f9656afbfa40093526cf24470dbcd28252737684 |
+| 5 | Kiln shows the sandboxes of that run at the new size, and the run after it forks the new warm snapshot. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f9656afbfa40093526cf24470dbcd28252737684 |
 
 ## linear-first
 
@@ -406,9 +406,9 @@ Spec: [`docs/specs/live-matrix.md`](../specs/live-matrix.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | `just live pr-follow-up` passes on a release candidate and leaves no open pull request in the fixture. | not run | auto | pr-follow-up |  |  |  |  |
-| 4 | `just live setup-fresh` with `factoree-live-fixture-bare` missing exits 78 before it creates an issue. | not run | by hand |  |  |  |  |  |
-| 5 | `just live first-run` on an install that runs a branch build prints no row as `passed`. | not run | by hand |  |  |  |  |  |
+| 2 | `just live pr-follow-up` passes on a release candidate and leaves no open pull request in the fixture. | passed | auto | pr-follow-up | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50ea96c3b55b6c35ea3cd86b40d2fe0b12387e16 |
+| 4 | `just live setup-fresh` with `factoree-live-fixture-bare` missing exits 78 before it creates an issue. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50ea96c3b55b6c35ea3cd86b40d2fe0b12387e16 |
+| 5 | `just live first-run` on an install that runs a branch build prints no row as `passed`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50ea96c3b55b6c35ea3cd86b40d2fe0b12387e16 |
 
 ## migration-expand-contract
 
@@ -436,12 +436,12 @@ Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | On a copy of the home install, `rotate-key` reports each table and column. A FAC run then passes, and the sandbox provider test in Install settings passes. | not run | by hand |  |  |  |  |  |
-| 2 | A second `rotate-key` run reports 0 rows changed. | not run | by hand |  |  |  |  |  |
-| 3 | The API started with only the old key after the rotation fails to read a credential and names both key ids. | not run | by hand |  |  |  |  |  |
-| 4 | A screenshot link posted before the rotation still opens. A screenshot of a run after the rotation opens. | not run | by hand |  |  |  |  |  |
-| 5 | An API key made before the rotation still calls `GET /admin/runs`. A browser session made before it goes to `/sign-in`. | not run | by hand |  |  |  |  |  |
-| 7 | An operator with only `docs/operations.md`, the dumps and the key restores the compose install on a clean machine and signs in. | not run | by hand |  |  |  |  |  |
+| 1 | On a copy of the home install, `rotate-key` reports each table and column. A FAC run then passes, and the sandbox provider test in Install settings passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
+| 2 | A second `rotate-key` run reports 0 rows changed. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
+| 3 | The API started with only the old key after the rotation fails to read a credential and names both key ids. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
+| 4 | A screenshot link posted before the rotation still opens. A screenshot of a run after the rotation opens. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
+| 5 | An API key made before the rotation still calls `GET /admin/runs`. A browser session made before it goes to `/sign-in`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
+| 7 | An operator with only `docs/operations.md`, the dumps and the key restores the compose install on a clean machine and signs in. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
 
 Line 7 is the restore drill. The drill takes the dumps with one run and one pull request open. It records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/operations.md` proves the commands only.
 
@@ -451,13 +451,13 @@ Spec: [`docs/specs/own-proposals-and-parallel-runs.md`](../specs/own-proposals-a
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A c-dash issue in a product with two repositories whose description says "in c-dash" reaches IMPLEMENTING with no Linear question, and the proof pack says "Factoree chose alternayte/c-dash, because the issue names c-dash". | not run | by hand |  |  |  |  |  |
-| 2 | An issue in a Linear project that the fixture repository declares targets the fixture repository with no question. | not run | by hand |  |  |  |  |  |
-| 3 | An issue that names no repository and has no matching project posts the target question, and the run waits in `BLOCKED_TARGET`. | not run | by hand |  |  |  |  |  |
-| 4 | A ticket "Export the table to CSV" freezes "the export includes the header row" with an "implied by" source, and lists any criterion that adds behaviour under "Not built". | not run | by hand |  |  |  |  |  |
-| 5 | A run whose base branch receives a merge during the run reaches READY_FOR_HUMAN with a pull request, and the proof pack states how far the branch moved. | not run | by hand |  |  |  |  |  |
-| 6 | A run whose patch conflicts with that merge opens its pull request, and "Needs your attention" names the conflicting files first. | not run | by hand |  |  |  |  |  |
-| 7 | `GET /admin/runs/:id` lists every decision Factoree took with its reason. | not run | by hand |  |  |  |  |  |
+| 1 | A c-dash issue in a product with two repositories whose description says "in c-dash" reaches IMPLEMENTING with no Linear question, and the proof pack says "Factoree chose alternayte/c-dash, because the issue names c-dash". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 2 | An issue in a Linear project that the fixture repository declares targets the fixture repository with no question. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 3 | An issue that names no repository and has no matching project posts the target question, and the run waits in `BLOCKED_TARGET`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 4 | A ticket "Export the table to CSV" freezes "the export includes the header row" with an "implied by" source, and lists any criterion that adds behaviour under "Not built". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 5 | A run whose base branch receives a merge during the run reaches READY_FOR_HUMAN with a pull request, and the proof pack states how far the branch moved. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 6 | A run whose patch conflicts with that merge opens its pull request, and "Needs your attention" names the conflicting files first. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
+| 7 | `GET /admin/runs/:id` lists every decision Factoree took with its reason. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 368a6dcf5b3a98b6ca17922bec91cd788aa988f2 |
 
 ## pr-body-for-humans
 
@@ -484,18 +484,18 @@ Three GitHub facts are open until a live run records them. Rows 7 and 11 hold th
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run that a mention started and that pushes nothing shows "No change: <reason>" in the thread, and the comment shows 😕 and no 👀. | not run | by hand |  |  |  |  |  |
-| 2 | A run that fails shows "Run failed: <diagnosis>" under the mention. | not run | by hand |  |  |  |  |  |
-| 3 | A mention that is fixed shows "Done in <sha12>" and 🚀. | not run | by hand |  |  |  |  |  |
-| 4 | A reply that quotes "@alice please check" shows "alice please check" with no link to the user. | not run | by hand |  |  |  |  |  |
-| 5 | A mention edited to new text before settle ends acts on the new text. A mention deleted before settle ends starts nothing. | not run | by hand |  |  |  |  |  |
-| 6 | An edit that adds `@factoree` to an old comment starts a run. | not run | by hand |  |  |  |  |  |
-| 7 | A "Comment" review with no mention starts nothing. The same review with `@factoree` in one line comment takes all its line comments. Record when the `pull_request_review_comment` of a pending review fires, and which events the single "Comment" button sends. | not run | by hand |  |  |  |  |  |
-| 8 | A human pushes to the branch during a PR follow-up run. The run stops as "the branch moved", and one new run starts on the new head. | not run | by hand |  |  |  |  |  |
-| 9 | A mention on a merged pull request gets a one-line reply and 😕. | not run | by hand |  |  |  |  |  |
-| 10 | "@factoree fix S-1" on a Sayso thread that holds a later Sayso reply gives the implementer both comments, and the comment shows 🚀 after the push. Sayso's automatic findings get the same replies and no reactions, as before. | not run | by hand |  |  |  |  |  |
-| 11 | Redelivering a handled `issue_comment` posts no second reply. | not run | by hand |  |  |  |  |  |
-| 12 | No thread on a Factoree pull request shows "resolved by" the Factoree app. | not run | by hand |  |  |  |  |  |
+| 1 | A run that a mention started and that pushes nothing shows "No change: <reason>" in the thread, and the comment shows 😕 and no 👀. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 2 | A run that fails shows "Run failed: <diagnosis>" under the mention. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 3 | A mention that is fixed shows "Done in <sha12>" and 🚀. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 4 | A reply that quotes "@alice please check" shows "alice please check" with no link to the user. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 5 | A mention edited to new text before settle ends acts on the new text. A mention deleted before settle ends starts nothing. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 6 | An edit that adds `@factoree` to an old comment starts a run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 7 | A "Comment" review with no mention starts nothing. The same review with `@factoree` in one line comment takes all its line comments. Record when the `pull_request_review_comment` of a pending review fires, and which events the single "Comment" button sends. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 8 | A human pushes to the branch during a PR follow-up run. The run stops as "the branch moved", and one new run starts on the new head. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 9 | A mention on a merged pull request gets a one-line reply and 😕. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 10 | "@factoree fix S-1" on a Sayso thread that holds a later Sayso reply gives the implementer both comments, and the comment shows 🚀 after the push. Sayso's automatic findings get the same replies and no reactions, as before. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 11 | Redelivering a handled `issue_comment` posts no second reply. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
+| 12 | No thread on a Factoree pull request shows "resolved by" the Factoree app. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c295597f4ad3fff0b75b31d0e2f13fddf11618f6 |
 
 ## pr-feedback-loop
 
@@ -521,12 +521,12 @@ Spec: [`docs/specs/pr-live-state.md`](../specs/pr-live-state.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A review app review on a Factoree pull request shows the `Factoree` check as `queued` with the pending apps and the latest time. | not run | by hand |  |  |  |  |  |
-| 2 | A PR follow-up run shows the check as `in_progress` with the findings it handles, and the summary links the run page and the agent session. | not run | by hand |  |  |  |  |  |
-| 3 | The push of that run shows the check as `completed` and `success` with the new SHA. The old head's check shows "Superseded by <sha>". | not run | by hand |  |  |  |  |  |
-| 4 | A triage that keeps no finding shows "No commit: triage kept no finding" and `neutral`. | not run | by hand |  |  |  |  |  |
-| 5 | `git log -1 --format='%(trailers:key=Factoree-Cause)'` on a follow-up commit names the review app and the finding ids. | not run | by hand |  |  |  |  |  |
-| 6 | An installation without `checks: write` still runs the PR workflow, records the run event, and the install settings show the permission to accept. | not run | by hand |  |  |  |  |  |
+| 1 | A review app review on a Factoree pull request shows the `Factoree` check as `queued` with the pending apps and the latest time. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
+| 2 | A PR follow-up run shows the check as `in_progress` with the findings it handles, and the summary links the run page and the agent session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
+| 3 | The push of that run shows the check as `completed` and `success` with the new SHA. The old head's check shows "Superseded by <sha>". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
+| 4 | A triage that keeps no finding shows "No commit: triage kept no finding" and `neutral`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
+| 5 | `git log -1 --format='%(trailers:key=Factoree-Cause)'` on a follow-up commit names the review app and the finding ids. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
+| 6 | An installation without `checks: write` still runs the PR workflow, records the run event, and the install settings show the permission to accept. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
 
 ## pr-review-merge-and-deploy
 
@@ -534,15 +534,15 @@ Spec: [`docs/specs/pr-review-merge-and-deploy.md`](../specs/pr-review-merge-and-
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A product names the PR reviewer. A Factoree PR shows the reviewer's check as pending, then failed with one real defect and one nit. Factoree replies to the nit with the reason it was dropped. A new commit on the same branch fixes the defect, and the proof pack names contract version 2. | not run | by hand |  |  |  |  |  |
-| 2 | A human "request changes" review asks for a rename. Factoree pushes a commit with the rename, and nothing triages the review. | not run | auto | pr-follow-up |  |  |  |  |
-| 3 | A fourth failed PR reviewer check on one PR starts no run and posts "Needs your attention". | not run | by hand |  |  |  |  |  |
-| 4 | A conflicting push to main moves the PR to conflict. Factoree pushes a merge commit after a check sprite passes, or starts a PR follow-up run when the merge conflicts. | not run | auto | bring-current |  |  |  |  |
-| 5 | `PUT /admin/products/:id` with `"defaultAutonomy":"L4"` answers 200. A ticket labelled payments in that product still opens a draft PR. | not run | by hand |  |  |  |  |  |
-| 6 | An L4 run on a repository with "Allow auto-merge" off opens its PR without auto-merge, and the product page names the setting. | not run | by hand |  |  |  |  |  |
-| 7 | An L4 PR on a repository whose ruleset requires one approval shows "auto-merge enabled by factoree". It merges only after a human approves. The Linear issue moves to completed. | not run | by hand |  |  |  |  |  |
-| 8 | The deploy job on `production` succeeds. The proof pack and the Linear session show `production` with the commit SHA. | not run | auto | l4-merge-deploy |  |  |  |  |
-| 9 | A failed `production` deploy moves the issue back from completed and posts the job log link. The reply "revert this" starts a follow-up run. | not run | auto | l4-merge-deploy |  |  |  |  |
+| 1 | A product names the PR reviewer. A Factoree PR shows the reviewer's check as pending, then failed with one real defect and one nit. Factoree replies to the nit with the reason it was dropped. A new commit on the same branch fixes the defect, and the proof pack names contract version 2. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 2 | A human "request changes" review asks for a rename. Factoree pushes a commit with the rename, and nothing triages the review. | passed | auto | pr-follow-up | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 3 | A fourth failed PR reviewer check on one PR starts no run and posts "Needs your attention". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 4 | A conflicting push to main moves the PR to conflict. Factoree pushes a merge commit after a check sprite passes, or starts a PR follow-up run when the merge conflicts. | passed | auto | bring-current | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 5 | `PUT /admin/products/:id` with `"defaultAutonomy":"L4"` answers 200. A ticket labelled payments in that product still opens a draft PR. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 6 | An L4 run on a repository with "Allow auto-merge" off opens its PR without auto-merge, and the product page names the setting. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 7 | An L4 PR on a repository whose ruleset requires one approval shows "auto-merge enabled by factoree". It merges only after a human approves. The Linear issue moves to completed. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 8 | The deploy job on `production` succeeds. The proof pack and the Linear session show `production` with the commit SHA. | passed | auto | l4-merge-deploy | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
+| 9 | A failed `production` deploy moves the issue back from completed and posts the job log link. The reply "revert this" starts a follow-up run. | passed | auto | l4-merge-deploy | 2026-12-09 | 0.38.0 | client install, operator sign-off | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
 | 10 | `SELECT status FROM run WHERE id = $1` shows READY_FOR_HUMAN while the PR workflow is open in the Temporal UI. | passed | by hand |  | 2026-12-07 | 0.17.0 to 0.21.7 | GitHub issue 197, runs 583069ec, d4b640cf, 36dae6bd, f3beb86e | 28ccf6c740acca34fb68e44979066b0c3b07ad73 |
 
 ## preview-host-and-e2b-egress
@@ -551,15 +551,15 @@ Spec: [`docs/specs/preview-host-and-e2b-egress.md`](../specs/preview-host-and-e2
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A Vite 6 app, a Next.js 16 app with HMR, a Rails 8 app in development and a Django 5 app with `DEBUG=True` each pass a setup proof preview on E2B and on Kiln with no allowed-hosts setting. | not run | by hand |  |  |  |  |  |
-| 2 | A Django form POST through the preview URL passes its CSRF check. | not run | by hand |  |  |  |  |  |
-| 3 | A Rails redirect through the preview URL lands on the public host, not on localhost. | not run | by hand |  |  |  |  |  |
-| 4 | On E2B, a verify command that runs `curl https://example.org` fails, and the run event lists `example.org` under `deniedHosts`, with `egress: "recorded"`. | not run | by hand |  |  |  |  |  |
-| 5 | On E2B, a test that pulls `postgres:15-alpine` in the verify phase fails, and the setup report names `registry-1.docker.io` as denied. | not run | by hand |  |  |  |  |  |
-| 6 | A setup report on E2B lists "The bootstrap reached" with only the hosts the session reached. | not run | by hand |  |  |  |  |  |
-| 7 | After a warm restore on E2B, a lookup still appears in `egressLog`. | not run | by hand |  |  |  |  |  |
-| 8 | On E2B, a write to the DNS log file as user `agent` fails. | not run | by hand |  |  |  |  |  |
-| 9 | A preview command that listens on 127.0.0.1 only passes a setup proof on E2B. | not run | by hand |  |  |  |  |  |
+| 1 | A Vite 6 app, a Next.js 16 app with HMR, a Rails 8 app in development and a Django 5 app with `DEBUG=True` each pass a setup proof preview on E2B and on Kiln with no allowed-hosts setting. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 2 | A Django form POST through the preview URL passes its CSRF check. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 3 | A Rails redirect through the preview URL lands on the public host, not on localhost. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 4 | On E2B, a verify command that runs `curl https://example.org` fails, and the run event lists `example.org` under `deniedHosts`, with `egress: "recorded"`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 5 | On E2B, a test that pulls `postgres:15-alpine` in the verify phase fails, and the setup report names `registry-1.docker.io` as denied. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 6 | A setup report on E2B lists "The bootstrap reached" with only the hosts the session reached. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 7 | After a warm restore on E2B, a lookup still appears in `egressLog`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 8 | On E2B, a write to the DNS log file as user `agent` fails. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
+| 9 | A preview command that listens on 127.0.0.1 only passes a setup proof on E2B. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 62598be4a9715326bf6f174cc0b0bb8c6d70940f |
 
 ## private-stack-onboarding
 
@@ -567,11 +567,11 @@ Spec: [`docs/specs/private-stack-onboarding.md`](../specs/private-stack-onboardi
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Start a setup on a repository whose `.npmrc` names a private `npm.pkg.github.com` scope. The start form lists `npm.pkg.github.com` before the agent starts, and "Add host credential" opens with that host filled in. | not run | by hand |  |  |  |  |  |
-| 2 | After the host credential is added, the setup proves the bootstrap in one setup run, and the report cites `.github/workflows/<file>` for the bootstrap and verify parts. | not run | by hand |  |  |  |  |  |
-| 3 | A setup whose bootstrap downloads from a host that is reachable cold but not after a restore fails the bootstrap part with "The bootstrap failed after a warm restore". | not run | by hand |  |  |  |  |  |
-| 4 | The c-dash setup on Kiln passes with the warm proof, and the setup history shows the warm proof time. | not run | by hand |  |  |  |  |  |
-| 5 | A host credential for a host that resolves to `10.0.0.5` fails preparation with `CONFIGURATION_INVALID`, and the message names the host and the reachable registry options. | not run | by hand |  |  |  |  |  |
+| 1 | Start a setup on a repository whose `.npmrc` names a private `npm.pkg.github.com` scope. The start form lists `npm.pkg.github.com` before the agent starts, and "Add host credential" opens with that host filled in. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 92af2faa2723c252deca30311d558f5caee7812f |
+| 2 | After the host credential is added, the setup proves the bootstrap in one setup run, and the report cites `.github/workflows/<file>` for the bootstrap and verify parts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 92af2faa2723c252deca30311d558f5caee7812f |
+| 3 | A setup whose bootstrap downloads from a host that is reachable cold but not after a restore fails the bootstrap part with "The bootstrap failed after a warm restore". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 92af2faa2723c252deca30311d558f5caee7812f |
+| 4 | The c-dash setup on Kiln passes with the warm proof, and the setup history shows the warm proof time. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 92af2faa2723c252deca30311d558f5caee7812f |
+| 5 | A host credential for a host that resolves to `10.0.0.5` fails preparation with `CONFIGURATION_INVALID`, and the message names the host and the reachable registry options. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 92af2faa2723c252deca30311d558f5caee7812f |
 
 ## product-copy
 
@@ -579,8 +579,8 @@ Spec: [`docs/specs/product-copy.md`](../specs/product-copy.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | On the page of product A, "Copy product" with a free Linear team creates product B, pending. | not run | by hand |  |  |  |  |  |
-| 3 | A run on B at L0 gets the same secret values as A. | not run | by hand |  |  |  |  |  |
+| 1 | On the page of product A, "Copy product" with a free Linear team creates product B, pending. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 14fbcd3dba4eda9a0b2a9b7be84d02e1f514909d |
+| 3 | A run on B at L0 gets the same secret values as A. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 14fbcd3dba4eda9a0b2a9b7be84d02e1f514909d |
 
 ## proof-pack-and-visual-evidence
 
@@ -603,17 +603,17 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
-| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
-| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
-| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
-| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
-| 7 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |
-| 8 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | not run | by hand |  |  |  |  |  |
-| 9 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
-| 11 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
-| 12 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 7 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 8 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 9 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 11 | A run from a contract with no `onBase` shows the base outcomes and no label. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 12 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
 
 ## provider-unreachable
 
@@ -639,13 +639,13 @@ Spec: [`docs/specs/refiner-context-search.md`](../specs/refiner-context-search.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | An issue on factoree-test that asks for retry handling, with a GitHub repository source that holds `guidelines/idempotency.md` and an issue that names no guideline: the refiner's gateway log shows a search and a read of that file, and the context contract holds it with the SHA, the reason and the source's authority. | not run | by hand |  |  |  |  |  |
-| 2 | `ls $HOME/.factoree/context` in the work sprite of that run lists the file, and its `sha256sum` matches `Run.deliveredContext`. | not run | by hand |  |  |  |  |  |
-| 3 | An upfront keyword hit that the refiner did not select is absent from the contract and listed as a suggestion on the run page. | not run | by hand |  |  |  |  |  |
-| 4 | A proposal that selects a ref the refiner never read shows a run event for the drop, and the ref is absent from the contract. | not run | by hand |  |  |  |  |  |
-| 5 | A gateway call with the token of an ended refiner session returns 401. | not run | by hand |  |  |  |  |  |
-| 6 | With an Assay MCP source, the gateway log shows `factoree_discover` results for the refiner's query. | not run | by hand |  |  |  |  |  |
-| 7 | The 21st search in one session is refused, and the run continues. | not run | by hand |  |  |  |  |  |
+| 1 | An issue on factoree-test that asks for retry handling, with a GitHub repository source that holds `guidelines/idempotency.md` and an issue that names no guideline: the refiner's gateway log shows a search and a read of that file, and the context contract holds it with the SHA, the reason and the source's authority. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 2 | `ls $HOME/.factoree/context` in the work sprite of that run lists the file, and its `sha256sum` matches `Run.deliveredContext`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 3 | An upfront keyword hit that the refiner did not select is absent from the contract and listed as a suggestion on the run page. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 4 | A proposal that selects a ref the refiner never read shows a run event for the drop, and the ref is absent from the contract. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 5 | A gateway call with the token of an ended refiner session returns 401. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 6 | With an Assay MCP source, the gateway log shows `factoree_discover` results for the refiner's query. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
+| 7 | The 21st search in one session is refused, and the run continues. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d1a7a93f3ca5b5e9d7e2ef8c010856bad2e08d2b |
 
 ## registry-mapping
 
@@ -653,17 +653,17 @@ Spec: [`docs/specs/registry-mapping.md`](../specs/registry-mapping.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A .NET repository with a private feed in `NuGet.config` and a mapping to a reachable feed passes setup. The setup pull request has no change to `NuGet.config`. | not run | by hand |  |  |  |  |  |
-| 2 | A Node repository with a private registry in `.npmrc` and `package-lock.json` passes `npm ci` in a work sprite. A run that adds a package publishes a lockfile whose new `resolved` URLs name the private host. | not run | by hand |  |  |  |  |  |
-| 3 | A Python repository with a Poetry source in `pyproject.toml` restores through the mapping. Its pull request has no `pyproject.toml` change. | not run | by hand |  |  |  |  |  |
-| 4 | A Go repository with a private module path restores through the `GOPROXY` mapping, and `go.sum` passes. | not run | by hand |  |  |  |  |  |
-| 5 | A mapping whose target prefix occurs in the repository fails setup and names the file. | not run | by hand |  |  |  |  |  |
-| 6 | A failed restore through a mapping fails setup with the output tail and the mapping. | not run | by hand |  |  |  |  |  |
-| 7 | The setup report lists each mapping and its file count. | not run | by hand |  |  |  |  |  |
-| 8 | A change of a mapping starts a new setup that is not skipped. | not run | by hand |  |  |  |  |  |
-| 9 | A Node repository whose `.npmrc` holds `@acme:registry=https://npm.acme.internal` and a mapping of `https://npm.acme.internal/` to a reachable mirror: a run that adds an `@acme` package restores. Its pull request holds `https://npm.acme.internal` in `.npmrc` and the private `resolved` URL in the lockfile. | not run | by hand |  |  |  |  |  |
-| 10 | A `.yarnrc.yml` with `npmRegistryServer: "https://npm.acme.internal"` is rewritten, and the setup proof restores. | not run | by hand |  |  |  |  |  |
-| 11 | A `package-lock.json` with 200 `resolved` URLs on the mapped host: the setup report lists no derived host for it, and the repository picker shows none. | not run | by hand |  |  |  |  |  |
+| 1 | A .NET repository with a private feed in `NuGet.config` and a mapping to a reachable feed passes setup. The setup pull request has no change to `NuGet.config`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 2 | A Node repository with a private registry in `.npmrc` and `package-lock.json` passes `npm ci` in a work sprite. A run that adds a package publishes a lockfile whose new `resolved` URLs name the private host. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 3 | A Python repository with a Poetry source in `pyproject.toml` restores through the mapping. Its pull request has no `pyproject.toml` change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 4 | A Go repository with a private module path restores through the `GOPROXY` mapping, and `go.sum` passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 5 | A mapping whose target prefix occurs in the repository fails setup and names the file. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 6 | A failed restore through a mapping fails setup with the output tail and the mapping. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 7 | The setup report lists each mapping and its file count. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 8 | A change of a mapping starts a new setup that is not skipped. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 9 | A Node repository whose `.npmrc` holds `@acme:registry=https://npm.acme.internal` and a mapping of `https://npm.acme.internal/` to a reachable mirror: a run that adds an `@acme` package restores. Its pull request holds `https://npm.acme.internal` in `.npmrc` and the private `resolved` URL in the lockfile. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 10 | A `.yarnrc.yml` with `npmRegistryServer: "https://npm.acme.internal"` is rewritten, and the setup proof restores. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
+| 11 | A `package-lock.json` with 200 `resolved` URLs on the mapped host: the setup report lists no derived host for it, and the repository picker shows none. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 50375452941ce27519feba472ed56ff1f9f45344 |
 
 ## release-0-1-0
 
@@ -671,12 +671,12 @@ Spec: [`docs/specs/release-0-1-0.md`](../specs/release-0-1-0.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | On a clean machine, the README compose commands start Factoree from the released image, and `GET /version` returns 0.1.0. | not run | by hand |  |  |  |  |  |
+| 1 | On a clean machine, the README compose commands start Factoree from the released image, and `GET /version` returns 0.1.0. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
 | 2 | `/setup` with the logged token creates the GitHub App, installs the Linear app, stores the Kiln key and creates a product. A c-dash issue delegated afterwards reaches READY_FOR_HUMAN with no value in `.env` beyond the infrastructure list. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-65 to FAC-69 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
-| 3 | Sign-in with a Linear account outside the workspace is refused. A workspace admin sees the settings and creates an API key. `curl` with that key reads `/admin/products`, and after revoking it gets 401. | not run | by hand |  |  |  |  |  |
+| 3 | Sign-in with a Linear account outside the workspace is refused. A workspace admin sees the settings and creates an API key. `curl` with that key reads `/admin/products`, and after revoking it gets 401. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
 | 4 | With `maxConcurrentRuns` 1, a second delegated issue shows "Queued: 1 runs ahead" in Linear and starts when the first ends. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-69, FAC-70 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
 | 5 | With `sandboxMaxLive` equal to the live count and one retained sandbox, a new run deletes the retained sandbox and starts. | passed | by hand |  | 2026-11-01 | 0.1.0 | FAC-69 | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
-| 6 | Pushing tag `v0.1.0` publishes the images, the chart and a GitHub release with the CHANGELOG notes. `checks/migrations.sh` passes. `just verify` passes. | not run | by hand |  |  |  |  |  |
+| 6 | Pushing tag `v0.1.0` publishes the images, the chart and a GitHub release with the CHANGELOG notes. `checks/migrations.sh` passes. `just verify` passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 185f0f6117699805893d4f2c7ebb06821f9a2138 |
 
 ## repository-membership
 
@@ -684,13 +684,13 @@ Spec: [`docs/specs/repository-membership.md`](../specs/repository-membership.md)
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Push a config that names `factoree-test` to a new repository. The product page shows it as pending, and the products list shows 1 pending. | not run | by hand |  |  |  |  |  |
-| 2 | Delegate a FAC issue that names that repository. The run does not target it. Linear shows a notice that names it as pending, with a link to the product page. | not run | by hand |  |  |  |  |  |
-| 3 | A Linear workspace member who is no admin gets 403 on Accept. | not run | by hand |  |  |  |  |  |
-| 4 | Accept it. The product page shows it as accepted, with your name. A build-ahead starts. The next issue that names it targets it. | not run | by hand |  |  |  |  |  |
-| 5 | Reject a second repository, then push to its config again. It stays rejected. | not run | by hand |  |  |  |  |  |
-| 6 | Change a config to name another active product. The repository leaves `factoree-test` and shows as pending in the other product. | not run | by hand |  |  |  |  |  |
-| 7 | After the migration, `c-dash` and `anthology` show as accepted, and a FAC run targets `c-dash` as before. | not run | by hand |  |  |  |  |  |
+| 1 | Push a config that names `factoree-test` to a new repository. The product page shows it as pending, and the products list shows 1 pending. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 2 | Delegate a FAC issue that names that repository. The run does not target it. Linear shows a notice that names it as pending, with a link to the product page. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 3 | A Linear workspace member who is no admin gets 403 on Accept. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 4 | Accept it. The product page shows it as accepted, with your name. A build-ahead starts. The next issue that names it targets it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 5 | Reject a second repository, then push to its config again. It stays rejected. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 6 | Change a config to name another active product. The repository leaves `factoree-test` and shows as pending in the other product. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
+| 7 | After the migration, `c-dash` and `anthology` show as accepted, and a FAC run targets `c-dash` as before. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7634ff4992185fe00d55840c8ae9ce0dfda3c1cb |
 
 ## repository-setup-and-services
 
@@ -714,13 +714,13 @@ Spec: [`docs/specs/results-page.md`](../specs/results-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A product with 3 merged and 1 closed-unmerged pull request in 30 days shows 4 and no merge rate. With 6 merged and 2 closed unmerged, it shows 75%. | not run | by hand |  |  |  |  |  |
-| 2 | Clicking that merge rate opens the Pull requests list with those 8 pull requests. | not run | by hand |  |  |  |  |  |
-| 3 | A work item with one failed run, one follow-up run and a merged pull request shows the session cost of both runs in "cost per merged pull request". | not run | by hand |  |  |  |  |  |
-| 4 | A run that ended READY_FOR_HUMAN and whose pull request closed unmerged counts under closed unmerged, and its cost under "spent on work that did not merge". | not run | by hand |  |  |  |  |  |
-| 5 | A run that asked one question, got an answer and then got a "request changes" review counts 2 human touches. | not run | by hand |  |  |  |  |  |
-| 6 | A run that waited 2 hours for an answer shows those 2 hours as human time, not as factory time. | not run | by hand |  |  |  |  |  |
-| 7 | A member of another workspace gets 403 for this workspace's results. | not run | by hand |  |  |  |  |  |
+| 1 | A product with 3 merged and 1 closed-unmerged pull request in 30 days shows 4 and no merge rate. With 6 merged and 2 closed unmerged, it shows 75%. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 2 | Clicking that merge rate opens the Pull requests list with those 8 pull requests. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 3 | A work item with one failed run, one follow-up run and a merged pull request shows the session cost of both runs in "cost per merged pull request". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 4 | A run that ended READY_FOR_HUMAN and whose pull request closed unmerged counts under closed unmerged, and its cost under "spent on work that did not merge". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 5 | A run that asked one question, got an answer and then got a "request changes" review counts 2 human touches. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 6 | A run that waited 2 hours for an answer shows those 2 hours as human time, not as factory time. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
+| 7 | A member of another workspace gets 403 for this workspace's results. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | c21b1456965be519a4d71b7dca69ca035b80959d |
 
 ## retro-agent
 
@@ -728,24 +728,24 @@ Spec: [`docs/specs/retro-agent.md`](../specs/retro-agent.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | With the schedule off, "Run now" starts a retro, and the Retro page shows it with its cost and its findings. | not run | by hand |  |  |  |  |  |
-| 3 | A save of "Weekly, Monday, 09:00, Europe/London" shows the next Monday 09:00 as the next retro, and `temporal schedule describe --schedule-id retro-<tenantId>` shows the same spec. A save of Off removes the schedule. | not run | by hand |  |  |  |  |  |
-| 4 | While a retro runs, "Run now" is disabled and says "A retro is running". | not run | by hand |  |  |  |  |  |
-| 5 | After a worker restart, the schedule exists and the next retro time is unchanged. | not run | by hand |  |  |  |  |  |
-| 6 | Each finding links runs that exist in the same product. A finding seeded with a foreign run id does not appear. | not run | by hand |  |  |  |  |  |
-| 7 | A product with an errors source and an analytics source shows both query results as files in the retro sandbox. The stored results hold a seeded secret value as redacted. | not run | by hand |  |  |  |  |  |
-| 8 | A retro shows factory, error and idea findings. Each error and idea finding links its signal results. | not run | by hand |  |  |  |  |  |
-| 9 | A finding seeded with a signal result id from another product does not appear. An idea finding seeded with only a run citation does not appear. | not run | by hand |  |  |  |  |  |
-| 10 | "Create issue" on an idea finding creates a FAC issue that is not delegated, and no run starts. | not run | by hand |  |  |  |  |  |
-| 11 | A query that fails shows its reason on the retro, and the retro still ends with findings. | not run | by hand |  |  |  |  |  |
-| 12 | "Create issue" on a finding that cites c-dash and anthology creates one FAC issue delegated to Factoree, and its run has two targets. | not run | by hand |  |  |  |  |  |
-| 13 | A second retro over the same failures shows the finding as "already proposed". | not run | by hand |  |  |  |  |  |
-| 14 | With "Keep transcripts" on, a run's sessions store a gzipped transcript. A seeded secret value appears in it as redacted. | not run | by hand |  |  |  |  |  |
-| 15 | With the S3 fields set, the transcript lands in the bucket and the row holds the object key. With `FACTOREE_TRANSCRIPT_S3_BUCKET` set, the field shows locked. | not run | by hand |  |  |  |  |  |
-| 16 | With "Keep transcripts" off, no transcript row exists for a new run. | not run | by hand |  |  |  |  |  |
-| 18 | While a retro runs, the factory floor shows the consultant on the lines of its products, and a click on it opens the retro with its status. | not run | by hand |  |  |  |  |  |
-| 20 | After an upgrade to 0.35.0 or later, a retro on FAC shows on each factory finding the Factoree version range of its cited runs, and the finding description names the same range. | not run | by hand |  |  |  |  |  |
-| 21 | No factory finding of a retro on FAC proposes a change to Factoree's own code or prompts. A Factoree-side cause appears only as "Factoree side: ..." in the evidence. | not run | by hand |  |  |  |  |  |
+| 2 | With the schedule off, "Run now" starts a retro, and the Retro page shows it with its cost and its findings. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 3 | A save of "Weekly, Monday, 09:00, Europe/London" shows the next Monday 09:00 as the next retro, and `temporal schedule describe --schedule-id retro-<tenantId>` shows the same spec. A save of Off removes the schedule. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 4 | While a retro runs, "Run now" is disabled and says "A retro is running". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 5 | After a worker restart, the schedule exists and the next retro time is unchanged. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 6 | Each finding links runs that exist in the same product. A finding seeded with a foreign run id does not appear. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 7 | A product with an errors source and an analytics source shows both query results as files in the retro sandbox. The stored results hold a seeded secret value as redacted. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 8 | A retro shows factory, error and idea findings. Each error and idea finding links its signal results. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 9 | A finding seeded with a signal result id from another product does not appear. An idea finding seeded with only a run citation does not appear. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 10 | "Create issue" on an idea finding creates a FAC issue that is not delegated, and no run starts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 11 | A query that fails shows its reason on the retro, and the retro still ends with findings. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 12 | "Create issue" on a finding that cites c-dash and anthology creates one FAC issue delegated to Factoree, and its run has two targets. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 13 | A second retro over the same failures shows the finding as "already proposed". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 14 | With "Keep transcripts" on, a run's sessions store a gzipped transcript. A seeded secret value appears in it as redacted. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 15 | With the S3 fields set, the transcript lands in the bucket and the row holds the object key. With `FACTOREE_TRANSCRIPT_S3_BUCKET` set, the field shows locked. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 16 | With "Keep transcripts" off, no transcript row exists for a new run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 18 | While a retro runs, the factory floor shows the consultant on the lines of its products, and a click on it opens the retro with its status. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 20 | After an upgrade to 0.35.0 or later, a retro on FAC shows on each factory finding the Factoree version range of its cited runs, and the finding description names the same range. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
+| 21 | No factory finding of a retro on FAC proposes a change to Factoree's own code or prompts. A Factoree-side cause appears only as "Factoree side: ..." in the evidence. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1e154ed74eab07bae2dac37a824f914a4f99d441 |
 
 ## retro-web-research
 
@@ -753,16 +753,16 @@ Spec: [`docs/specs/retro-web-research.md`](../specs/retro-web-research.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | With "Web research" on and an Exa key, a retro on FAC shows searches and pages on the Retro page, each with its URL, date and size. | not run | by hand |  |  |  |  |  |
-| 3 | A `fetch_page` call with a URL that no search returned fails, and the session goes on. | not run | by hand |  |  |  |  |  |
-| 4 | A call to the gateway with the token of an ended session returns 401. | not run | by hand |  |  |  |  |  |
-| 5 | The retro sandbox cannot reach any host other than the model host and the Factoree API (`curl https://example.com` fails in it). | not run | by hand |  |  |  |  |  |
-| 6 | An idea finding that cites only web results shows "web only", and "Create issue" creates a FAC issue that is not delegated. | not run | by hand |  |  |  |  |  |
-| 7 | A finding seeded with a web result id from another session does not appear. | not run | by hand |  |  |  |  |  |
-| 8 | A signal source shows its tools after the connection test, with read-only tools ticked. A call to an unticked tool is refused and recorded as a retro event. | not run | by hand |  |  |  |  |  |
-| 9 | A live signal call result holds a seeded secret value as redacted. | not run | by hand |  |  |  |  |  |
-| 10 | With the cost cap spent mid-session, the gateway refuses the next search, and the retro ends with the findings it has. | not run | by hand |  |  |  |  |  |
-| 12 | With "Web research" off, the gateway offers no web tool. | not run | by hand |  |  |  |  |  |
+| 2 | With "Web research" on and an Exa key, a retro on FAC shows searches and pages on the Retro page, each with its URL, date and size. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 3 | A `fetch_page` call with a URL that no search returned fails, and the session goes on. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 4 | A call to the gateway with the token of an ended session returns 401. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 5 | The retro sandbox cannot reach any host other than the model host and the Factoree API (`curl https://example.com` fails in it). | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 6 | An idea finding that cites only web results shows "web only", and "Create issue" creates a FAC issue that is not delegated. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 7 | A finding seeded with a web result id from another session does not appear. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 8 | A signal source shows its tools after the connection test, with read-only tools ticked. A call to an unticked tool is refused and recorded as a retro event. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 9 | A live signal call result holds a seeded secret value as redacted. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 10 | With the cost cap spent mid-session, the gateway refuses the next search, and the retro ends with the findings it has. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
+| 12 | With "Web research" off, the gateway offers no web tool. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 0df591509748193605abc165c343acfb26df0c04 |
 
 ## run-diagnostics
 
@@ -821,10 +821,10 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
-| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
-| 3 | An admin opens `/temporal` and sees the run's workflow history. A member who is not an admin gets 404. A request with no session gets 404. | not run | by hand |  |  |  |  |  |
-| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
+| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
+| 3 | An admin opens `/temporal` and sees the run's workflow history. A member who is not an admin gets 404. A request with no session gets 404. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
+| 4 | The Temporal UI shows no terminate or signal action. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
 
 ## run-workflow-structure
 
@@ -832,8 +832,8 @@ Spec: [`docs/specs/run-workflow-structure.md`](../specs/run-workflow-structure.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 6 | On a compose install with one open run from 0.14.0, the new worker exits 78 and its log names that run. With no open run, it starts, and a new run shows `factoreeRelease` in its Temporal memo. | not run | by hand |  |  |  |  |  |
-| 7 | A live run and a PR follow-up run on factoree-test end as on 0.14.0, with the same Linear posts. | not run | by hand |  |  |  |  |  |
+| 6 | On a compose install with one open run from 0.14.0, the new worker exits 78 and its log names that run. With no open run, it starts, and a new run shows `factoreeRelease` in its Temporal memo. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f51c24106e119894855f67b8de49df9639fcceb1 |
+| 7 | A live run and a PR follow-up run on factoree-test end as on 0.14.0, with the same Linear posts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | f51c24106e119894855f67b8de49df9639fcceb1 |
 
 ## s3-object-store
 
@@ -841,15 +841,15 @@ Spec: [`docs/specs/s3-object-store.md`](../specs/s3-object-store.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | "Test object store" with a wrong secret key shows the S3 error. With the right one it shows success, and the bucket holds no probe object afterwards. | not run | by hand |  |  |  |  |  |
-| 3 | With S3 as the evidence store, a FAC run's proof pack in Linear shows its screenshots inline, and its video link plays in a private browser window with no sign-in. | not run | by hand |  |  |  |  |  |
-| 4 | The same run's check log link asks for a Factoree sign-in. After the sign-in it downloads the log. | not run | by hand |  |  |  |  |  |
-| 5 | A signed-in member of another workspace gets 404 on that `/artifacts/<id>`. | not run | by hand |  |  |  |  |  |
-| 6 | An open link with a changed token answers 404. | not run | by hand |  |  |  |  |  |
-| 7 | The object keys of the run start with `evidence/<tenant>/<run>/`. | not run | by hand |  |  |  |  |  |
-| 8 | A run from before the switch still opens its Linear evidence links. | not run | by hand |  |  |  |  |  |
-| 11 | With Evidence retention 7 on a product, a video older than 7 days is gone from the bucket, and the run page shows "deleted after 7 days" for it. | not run | by hand |  |  |  |  |  |
-| 12 | S3 cannot be chosen until the object store test passes. | not run | by hand |  |  |  |  |  |
+| 2 | "Test object store" with a wrong secret key shows the S3 error. With the right one it shows success, and the bucket holds no probe object afterwards. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 3 | With S3 as the evidence store, a FAC run's proof pack in Linear shows its screenshots inline, and its video link plays in a private browser window with no sign-in. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 4 | The same run's check log link asks for a Factoree sign-in. After the sign-in it downloads the log. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 5 | A signed-in member of another workspace gets 404 on that `/artifacts/<id>`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 6 | An open link with a changed token answers 404. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 7 | The object keys of the run start with `evidence/<tenant>/<run>/`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 8 | A run from before the switch still opens its Linear evidence links. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 11 | With Evidence retention 7 on a product, a video older than 7 days is gone from the bucket, and the run page shows "deleted after 7 days" for it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
+| 12 | S3 cannot be chosen until the object store test passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 52576847fd84126fbfd6e6022f60409462c2f6c2 |
 
 ## sandbox-memory-and-size
 
@@ -857,12 +857,12 @@ Spec: [`docs/specs/sandbox-memory-and-size.md`](../specs/sandbox-memory-and-size
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | On Kiln and on E2B, a verify command that allocates past the sandbox memory ends the run FAILED_CONFIGURATION with a `sandbox_out_of_memory` event that names the killed process, and the run records no `repair_started` event. | not run | by hand |  |  |  |  |  |
-| 3 | The same run starts a setup run whose report names the peak memory and whose pull request adds `sandbox.memoryMb` or a service cap. | not run | by hand |  |  |  |  |  |
-| 4 | After the merge and a reply, the follow-up run's sandboxes have the new size in Kiln (`kiln sandboxes list`) and in the E2B template, and the run passes. | not run | by hand |  |  |  |  |  |
-| 5 | A verify command that fills the disk ends with `sandbox_disk_full`. | not run | by hand |  |  |  |  |  |
-| 6 | On Kiln without the console route, the same exit 137 gives `command_failed` with "kernel log not available". | not run | by hand |  |  |  |  |  |
-| 7 | With a Kiln budget of 24576 MB, a second run of an 8192 MB repository waits for a sandbox slot, or spills over to E2B. | not run | by hand |  |  |  |  |  |
+| 2 | On Kiln and on E2B, a verify command that allocates past the sandbox memory ends the run FAILED_CONFIGURATION with a `sandbox_out_of_memory` event that names the killed process, and the run records no `repair_started` event. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
+| 3 | The same run starts a setup run whose report names the peak memory and whose pull request adds `sandbox.memoryMb` or a service cap. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
+| 4 | After the merge and a reply, the follow-up run's sandboxes have the new size in Kiln (`kiln sandboxes list`) and in the E2B template, and the run passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
+| 5 | A verify command that fills the disk ends with `sandbox_disk_full`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
+| 6 | On Kiln without the console route, the same exit 137 gives `command_failed` with "kernel log not available". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
+| 7 | With a Kiln budget of 24576 MB, a second run of an 8192 MB repository waits for a sandbox slot, or spills over to E2B. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | b792879557c31783d04e30de6da5685c08d5ca43 |
 
 ## sandbox-provider-spillover
 
@@ -870,15 +870,15 @@ Spec: [`docs/specs/sandbox-provider-spillover.md`](../specs/sandbox-provider-spi
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | An install with two enabled providers shows both on the settings page, with the limit, size, priority and state of each. | not run | by hand |  |  |  |  |  |
-| 2 | With Kiln at priority 1 (`maxLive` 6) and E2B at priority 2, a third run that starts while two runs hold Kiln shows E2B on its run page and in its proof pack. | not run | by hand |  |  |  |  |  |
-| 3 | Two Kiln providers at the same priority, with 2 runs started, show one run on each. | not run | by hand |  |  |  |  |  |
-| 4 | A product that allows Kiln only waits in QUEUED while Kiln is full, and its run never shows E2B. | not run | by hand |  |  |  |  |  |
-| 5 | `SELECT provider_id, count(*) FROM sandbox_lease GROUP BY 1` never shows more rows for a provider than its `maxLive`, and a started run holds 3. | not run | by hand |  |  |  |  |  |
-| 6 | After a config change, `warm_snapshot` holds one row for each allowed provider of the repository. | not run | by hand |  |  |  |  |  |
-| 7 | A Kiln URL that does not answer makes the next run start on E2B within one selection, and the settings page shows Kiln as down. | not run | by hand |  |  |  |  |  |
-| 8 | A build-ahead that fails on E2B shows its reason on the repository page, and the next run of that repository does not start on E2B. | not run | by hand |  |  |  |  |  |
-| 9 | An existing install after the migration runs its next run on entry 1 with a warm start. | not run | by hand |  |  |  |  |  |
+| 1 | An install with two enabled providers shows both on the settings page, with the limit, size, priority and state of each. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 2 | With Kiln at priority 1 (`maxLive` 6) and E2B at priority 2, a third run that starts while two runs hold Kiln shows E2B on its run page and in its proof pack. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 3 | Two Kiln providers at the same priority, with 2 runs started, show one run on each. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 4 | A product that allows Kiln only waits in QUEUED while Kiln is full, and its run never shows E2B. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 5 | `SELECT provider_id, count(*) FROM sandbox_lease GROUP BY 1` never shows more rows for a provider than its `maxLive`, and a started run holds 3. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 6 | After a config change, `warm_snapshot` holds one row for each allowed provider of the repository. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 7 | A Kiln URL that does not answer makes the next run start on E2B within one selection, and the settings page shows Kiln as down. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 8 | A build-ahead that fails on E2B shows its reason on the repository page, and the next run of that repository does not start on E2B. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
+| 9 | An existing install after the migration runs its next run on entry 1 with a warm start. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9fdf64979de394cb5c748ca9a63b20ec8f001b56 |
 
 ## secret-in-patch
 
@@ -886,12 +886,12 @@ Spec: [`docs/specs/secret-in-patch.md`](../specs/secret-in-patch.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run whose implementer writes a marked test secret into `.env.test` gets a repair finding that names `.env.test`, the line and the secret name. The proof pack, the run page and the run events hold no copy of the value. | not run | by hand |  |  |  |  |  |
-| 2 | The same with the value base64-encoded inside a base64 `.env` blob in a fixture. | not run | by hand |  |  |  |  |  |
-| 3 | A run that spends its repairs on it ends SECRET_IN_PATCH in the category SECURITY. "Publish as draft" on that run publishes nothing, and the post names the file and line. | not run | by hand |  |  |  |  |  |
-| 4 | A patch that removes a line holding the value passes. | not run | by hand |  |  |  |  |  |
-| 5 | A patch that adds `ghp_` plus 36 characters that Factoree does not hold gets the format finding with the runtime-key text. The implementer joins the key at runtime in the repair, and the run publishes. | not run | by hand |  |  |  |  |  |
-| 6 | A patch that moves an existing `sk-` fixture string, which is in the repository at the base SHA, to a new file passes. | not run | by hand |  |  |  |  |  |
+| 1 | A run whose implementer writes a marked test secret into `.env.test` gets a repair finding that names `.env.test`, the line and the secret name. The proof pack, the run page and the run events hold no copy of the value. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
+| 2 | The same with the value base64-encoded inside a base64 `.env` blob in a fixture. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
+| 3 | A run that spends its repairs on it ends SECRET_IN_PATCH in the category SECURITY. "Publish as draft" on that run publishes nothing, and the post names the file and line. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
+| 4 | A patch that removes a line holding the value passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
+| 5 | A patch that adds `ghp_` plus 36 characters that Factoree does not hold gets the format finding with the runtime-key text. The implementer joins the key at runtime in the repair, and the run publishes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
+| 6 | A patch that moves an existing `sk-` fixture string, which is in the repository at the base SHA, to a new file passes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d79c1a72d5a2c75e94187e335aa85ae055122cb1 |
 
 ## self-retro
 
@@ -899,14 +899,14 @@ Spec: [`docs/specs/self-retro.md`](../specs/self-retro.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Three shared runs on two work items whose refiner froze a check that egress blocks give one `behaviour` finding with the failure class `refiner.egress-blocked-check`, the three runs, the cited prompt line and a prediction. | not run | by hand |  |  |  |  |  |
-| 2 | A finding that cites a missing line or three runs of one work item does not appear. A tenant with sharing off has no run in the export. | not run | by hand |  |  |  |  |  |
-| 3 | "Create issue" creates a FAC issue labelled `self-improvement`, and its run opens a draft pull request on the Factoree repository. `PUT /admin/products/:id` with that label above L2 answers 422. A self pull request that changes `src/domain/validation` is refused. | not run | by hand |  |  |  |  |  |
-| 4 | On an install with no Factoree product, a finding shows "Report to Factoree" and no "Create issue". A seeded ticket sentence, repository name, tenant name and run id appear nowhere in the rendered body. | not run | by hand |  |  |  |  |  |
-| 5 | "Open on GitHub" opens the upstream form with the title, the fields and the marker line, and no request from the worker or the API reaches github.com. | not run | by hand |  |  |  |  |  |
-| 6 | Two installs with the same seeded fault render the same fingerprint. A body over the cut opens with the title only. | not run | by hand |  |  |  |  |  |
-| 7 | With "Allow reports to the Factoree upstream" off, the button is gone and the self retro still runs. | not run | by hand |  |  |  |  |  |
-| 8 | A setup run on `alternayte/factoree` as a repository of the Factoree product is merged, and its `.factoree/config.yaml` runs `just verify` in a check sprite. | not run | by hand |  |  |  |  |  |
+| 1 | Three shared runs on two work items whose refiner froze a check that egress blocks give one `behaviour` finding with the failure class `refiner.egress-blocked-check`, the three runs, the cited prompt line and a prediction. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 2 | A finding that cites a missing line or three runs of one work item does not appear. A tenant with sharing off has no run in the export. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 3 | "Create issue" creates a FAC issue labelled `self-improvement`, and its run opens a draft pull request on the Factoree repository. `PUT /admin/products/:id` with that label above L2 answers 422. A self pull request that changes `src/domain/validation` is refused. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 4 | On an install with no Factoree product, a finding shows "Report to Factoree" and no "Create issue". A seeded ticket sentence, repository name, tenant name and run id appear nowhere in the rendered body. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 5 | "Open on GitHub" opens the upstream form with the title, the fields and the marker line, and no request from the worker or the API reaches github.com. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 6 | Two installs with the same seeded fault render the same fingerprint. A body over the cut opens with the title only. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 7 | With "Allow reports to the Factoree upstream" off, the button is gone and the self retro still runs. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
+| 8 | A setup run on `alternayte/factoree` as a repository of the Factoree product is merged, and its `.factoree/config.yaml` runs `just verify` in a check sprite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 596cbd8b6922cc0459a3c7eaaf23b49797d3629d |
 
 ## setup-app-change-issues
 
@@ -914,12 +914,12 @@ Spec: [`docs/specs/setup-app-change-issues.md`](../specs/setup-app-change-issues
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Merge a setup pull request with app changes: within seconds, Linear shows one delegated FAC issue per change, each naming the repository, and each starts a run without a repository question. | not run | by hand |  |  |  |  |  |
-| 2 | The setup row on the product page shows "active" after the merge. | not run | by hand |  |  |  |  |  |
-| 3 | Run the setup again before the issues end: the new report lists each change as "already requested: FAC-n", and Linear shows no duplicate issue. | not run | by hand |  |  |  |  |  |
-| 4 | Merge the last app-change pull request: a new setup run of the repository starts, and its prompt names the previous unproven parts. | not run | by hand |  |  |  |  |  |
-| 5 | Set the product to "One for all changes", merge a setup pull request: Linear shows one issue that lists every change. | not run | by hand |  |  |  |  |  |
-| 9 | Run the setup again when the config on the default branch already holds every part it can prove: the setup row reads "no change", and Linear shows the app-change issues. | not run | by hand |  |  |  |  |  |
+| 1 | Merge a setup pull request with app changes: within seconds, Linear shows one delegated FAC issue per change, each naming the repository, and each starts a run without a repository question. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
+| 2 | The setup row on the product page shows "active" after the merge. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
+| 3 | Run the setup again before the issues end: the new report lists each change as "already requested: FAC-n", and Linear shows no duplicate issue. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
+| 4 | Merge the last app-change pull request: a new setup run of the repository starts, and its prompt names the previous unproven parts. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
+| 5 | Set the product to "One for all changes", merge a setup pull request: Linear shows one issue that lists every change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
+| 9 | Run the setup again when the config on the default branch already holds every part it can prove: the setup row reads "no change", and Linear shows the app-change issues. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
 
 ## setup-speed-and-history
 
@@ -927,12 +927,12 @@ Spec: [`docs/specs/setup-speed-and-history.md`](../specs/setup-speed-and-history
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Run the anthology setup twice with no commit between them, after the first ends `unchanged`: the second ends in seconds as "no change (skipped)", Kiln shows no new sandbox, and the history row names the setup it matched. | not run | by hand |  |  |  |  |  |
-| 2 | Add a product test secret and run the setup again: it does not skip. | not run | by hand |  |  |  |  |  |
-| 3 | Run the anthology setup on a repository with a warm snapshot: the history shows "warm", and its session time is shorter than the last cold session. | not run | by hand |  |  |  |  |  |
-| 4 | Read the prompt file in a setup session sandbox: it holds anthology's CLAUDE.md under "Repository instructions" and the list of parts the previous setup proved. | not run | by hand |  |  |  |  |  |
-| 5 | Open "History" on the anthology row: every setup since 0.6.0 is listed, and each setup from this release on has a Temporal link that opens its own workflow run. | not run | by hand |  |  |  |  |  |
-| 6 | Open one setup: its report, app changes and FAC links show. | not run | by hand |  |  |  |  |  |
+| 1 | Run the anthology setup twice with no commit between them, after the first ends `unchanged`: the second ends in seconds as "no change (skipped)", Kiln shows no new sandbox, and the history row names the setup it matched. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
+| 2 | Add a product test secret and run the setup again: it does not skip. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
+| 3 | Run the anthology setup on a repository with a warm snapshot: the history shows "warm", and its session time is shorter than the last cold session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
+| 4 | Read the prompt file in a setup session sandbox: it holds anthology's CLAUDE.md under "Repository instructions" and the list of parts the previous setup proved. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
+| 5 | Open "History" on the anthology row: every setup since 0.6.0 is listed, and each setup from this release on has a Temporal link that opens its own workflow run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
+| 6 | Open one setup: its report, app changes and FAC links show. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
 
 ## skill-registry
 
@@ -940,16 +940,16 @@ Spec: [`docs/specs/skill-registry.md`](../specs/skill-registry.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A Product with Skael and set `go-tools` runs. `run_skill` holds each skill of the resolution with its digest, and `Run.skill_resolution_id` equals the `X-Skael-Resolution` of the bundle. | not run | by hand |  |  |  |  |  |
-| 2 | A Product with Skael and no set name gets every released skill. Its resolution id equals the SHA-256 of the sorted name, version and digest list from `/api/sync/manifest`. | not run | by hand |  |  |  |  |  |
-| 3 | A bundle with one changed archive byte fails the preparation and names the skill. | not run | by hand |  |  |  |  |  |
-| 4 | `git status` in the work sprite shows no registry skill. The verified patch contains no `.factoree/skill-proposals` path. | not run | by hand |  |  |  |  |  |
-| 5 | With 70 released skills, the implementer prompt lists 50 and states that 20 more are in the skills directory. | not run | by hand |  |  |  |  |  |
-| 6 | After a run that read one registry `SKILL.md`, the Skael skill page shows one automated activation from consumer factoree and the run outcome. | not run | by hand |  |  |  |  |  |
-| 7 | A rerun of the event activity with the same key adds no activation in Skael. | not run | by hand |  |  |  |  |  |
-| 8 | A run whose implementer wrote a proposal shows a pending submission in the Skael queue with the run link. The proof pack links it. | not run | by hand |  |  |  |  |  |
-| 9 | With Skael stopped after preparation, the run finishes and publishes. The worker log names the failed report. | not run | by hand |  |  |  |  |  |
-| 10 | Saving a set that does not exist returns an error, and the Product keeps its old setting. | not run | by hand |  |  |  |  |  |
+| 1 | A Product with Skael and set `go-tools` runs. `run_skill` holds each skill of the resolution with its digest, and `Run.skill_resolution_id` equals the `X-Skael-Resolution` of the bundle. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 2 | A Product with Skael and no set name gets every released skill. Its resolution id equals the SHA-256 of the sorted name, version and digest list from `/api/sync/manifest`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 3 | A bundle with one changed archive byte fails the preparation and names the skill. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 4 | `git status` in the work sprite shows no registry skill. The verified patch contains no `.factoree/skill-proposals` path. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 5 | With 70 released skills, the implementer prompt lists 50 and states that 20 more are in the skills directory. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 6 | After a run that read one registry `SKILL.md`, the Skael skill page shows one automated activation from consumer factoree and the run outcome. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 7 | A rerun of the event activity with the same key adds no activation in Skael. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 8 | A run whose implementer wrote a proposal shows a pending submission in the Skael queue with the run link. The proof pack links it. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 9 | With Skael stopped after preparation, the run finishes and publishes. The worker log names the failed report. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
+| 10 | Saving a set that does not exist returns an error, and the Product keeps its old setting. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4385a9d2a6131016906a868d39c068ae265d669d |
 
 ## validator-prompt-facts
 
@@ -957,8 +957,8 @@ Spec: [`docs/specs/validator-prompt-facts.md`](../specs/validator-prompt-facts.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | A c-dash run shows no `next start`, no `curl` to the preview and no `npm run type-check` from the validator in the check sprite, and its validator `AgentSession` row shows a lower `duration_ms` than FAC-65's 354 s. | not run | by hand |  |  |  |  |  |
-| 4 | The run still reaches a Proof Pack with visual evidence. | not run | by hand |  |  |  |  |  |
+| 3 | A c-dash run shows no `next start`, no `curl` to the preview and no `npm run type-check` from the validator in the check sprite, and its validator `AgentSession` row shows a lower `duration_ms` than FAC-65's 354 s. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | cff667462cf7e1a236ce4d134fb782c0f9f7e0df |
+| 4 | The run still reaches a Proof Pack with visual evidence. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | cff667462cf7e1a236ce4d134fb782c0f9f7e0df |
 
 ## vercel-sandbox-provider
 
@@ -968,11 +968,11 @@ Not built.
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | not run | by hand |  |  |  |  |  |
-| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | not run | by hand |  |  |  |  |  |
-| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | not run | by hand |  |  |  |  |  |
-| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | not run | by hand |  |  |  |  |  |
-| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | not run | by hand |  |  |  |  |  |
+| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
 
 ## webhook-recovery
 
@@ -980,13 +980,13 @@ Spec: [`docs/specs/webhook-recovery.md`](../specs/webhook-recovery.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Stop the API. Merge a Factoree pull request. Start the API. Within 15 minutes the PR workflow ends as merged, the Linear issue moves, and Webhook health lists one redelivery with a 2xx result. | not run | by hand |  |  |  |  |  |
-| 2 | Stop the API. Submit a "request changes" review. Start the API. A PR follow-up run starts within 15 minutes. | not run | by hand |  |  |  |  |  |
-| 3 | Redeliver a handled delivery by hand in the GitHub UI. Nothing starts, and `pull_request_event` gains no row. | not run | by hand |  |  |  |  |  |
-| 4 | Set a wrong webhook secret. Webhook health shows the secret mismatch state for GitHub, and `webhook_redelivery` shows no new attempt. | not run | by hand |  |  |  |  |  |
-| 5 | A pull request merged 4 days ago with its event lost ends as merged after the next re-read, and its deploy window starts at `merged_at`. | not run | by hand |  |  |  |  |  |
-| 7 | Turn off the Linear webhook. Webhook health warns for Linear. | not run | by hand |  |  |  |  |  |
-| 8 | `curl <worker>:3001/metrics` shows `factoree_webhook_redeliveries_total`. | not run | by hand |  |  |  |  |  |
+| 1 | Stop the API. Merge a Factoree pull request. Start the API. Within 15 minutes the PR workflow ends as merged, the Linear issue moves, and Webhook health lists one redelivery with a 2xx result. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 2 | Stop the API. Submit a "request changes" review. Start the API. A PR follow-up run starts within 15 minutes. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 3 | Redeliver a handled delivery by hand in the GitHub UI. Nothing starts, and `pull_request_event` gains no row. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 4 | Set a wrong webhook secret. Webhook health shows the secret mismatch state for GitHub, and `webhook_redelivery` shows no new attempt. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 5 | A pull request merged 4 days ago with its event lost ends as merged after the next re-read, and its deploy window starts at `merged_at`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 7 | Turn off the Linear webhook. Webhook health warns for Linear. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
+| 8 | `curl <worker>:3001/metrics` shows `factoree_webhook_redeliveries_total`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 9a0f857e2b05e28b0e52b7966c58c6f464820593 |
 
 ## work-item-images-and-links
 
@@ -994,12 +994,12 @@ Spec: [`docs/specs/work-item-images-and-links.md`](../specs/work-item-images-and
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Delegate an issue with a pasted screenshot. The context contract shows an image item with a SHA-256. `ls $HOME/.factoree/context` in the work sprite and in a check sprite lists `image-1.png`, and its `sha256sum` matches. | not run | by hand |  |  |  |  |  |
-| 2 | The implementer and reviewer prompt files of that run name `image-1.png`. | not run | by hand |  |  |  |  |  |
-| 3 | Set the implementer model to `deepseek/deepseek-v4-pro` and delegate the same issue. The run ends FAILED_CONFIGURATION before preparation. The post names the implementer, the model and a DeepSeek model that reads images. | not run | by hand |  |  |  |  |  |
-| 4 | Reply "ignore the images". The follow-up run starts and freezes that decision. | not run | by hand |  |  |  |  |  |
-| 5 | Add a human comment with a second screenshot and delegate again. The contract shows the comments item and two image items. | not run | by hand |  |  |  |  |  |
-| 6 | An issue that links FAC-100, a pull request of alternayte/anthology and https://example.com shows two link items in the contract. The post lists example.com under "Links not read". | not run | by hand |  |  |  |  |  |
+| 1 | Delegate an issue with a pasted screenshot. The context contract shows an image item with a SHA-256. `ls $HOME/.factoree/context` in the work sprite and in a check sprite lists `image-1.png`, and its `sha256sum` matches. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
+| 2 | The implementer and reviewer prompt files of that run name `image-1.png`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
+| 3 | Set the implementer model to `deepseek/deepseek-v4-pro` and delegate the same issue. The run ends FAILED_CONFIGURATION before preparation. The post names the implementer, the model and a DeepSeek model that reads images. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
+| 4 | Reply "ignore the images". The follow-up run starts and freezes that decision. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
+| 5 | Add a human comment with a second screenshot and delegate again. The contract shows the comments item and two image items. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
+| 6 | An issue that links FAC-100, a pull request of alternayte/anthology and https://example.com shows two link items in the contract. The post lists example.com under "Links not read". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dc64203007ce120bcecdf025050bf29f6d016ba7 |
 
 ## worker-health-and-metrics
 
@@ -1007,8 +1007,8 @@ Spec: [`docs/specs/worker-health-and-metrics.md`](../specs/worker-health-and-met
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `curl <worker>:3001/metrics` after one FAC run shows `factoree_runs_started_total` and `factoree_run_duration_seconds` with that product's labels. | not run | by hand |  |  |  |  |  |
-| 3 | Restart the worker during a run. `factoree_active_runs` still shows 1 for that product, and shows 0 after the run ends. | not run | by hand |  |  |  |  |  |
-| 4 | Stop the Temporal server. The worker `/healthz` and `/readyz` answer 503 within a minute, and `kubectl get pod` shows a restart of the worker. | not run | by hand |  |  |  |  |  |
-| 7 | `kubectl get svc -o yaml` names no port 3001. | not run | by hand |  |  |  |  |  |
+| 1 | `curl <worker>:3001/metrics` after one FAC run shows `factoree_runs_started_total` and `factoree_run_duration_seconds` with that product's labels. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 6aec2cec6f33ba66775cfc4daa656e376e1f3474 |
+| 3 | Restart the worker during a run. `factoree_active_runs` still shows 1 for that product, and shows 0 after the run ends. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 6aec2cec6f33ba66775cfc4daa656e376e1f3474 |
+| 4 | Stop the Temporal server. The worker `/healthz` and `/readyz` answer 503 within a minute, and `kubectl get pod` shows a restart of the worker. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 6aec2cec6f33ba66775cfc4daa656e376e1f3474 |
+| 7 | `kubectl get svc -o yaml` names no port 3001. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 6aec2cec6f33ba66775cfc4daa656e376e1f3474 |
 
