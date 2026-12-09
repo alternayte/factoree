@@ -11,6 +11,7 @@ import {
   type WarmSnapshot,
   type WarmSnapshotStore,
 } from "~/domain/runs/warm-snapshot.js";
+import { SEAL_SYSTEM_PACKAGES_SCRIPT, SYSTEM_PACKAGES_HELPER } from "~/domain/runs/system-packages.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 
 const IMAGE = `ghcr.io/alternayte/factoree-sandbox@sha256:${"a".repeat(64)}`;
@@ -128,9 +129,36 @@ describe("SandboxManager warm snapshots (docs/specs/kiln-sandbox-provider.md)", 
     await new SandboxManager({ sandbox, warmSnapshots: store }).prepare(input);
 
     const order = sandbox.calls.filter((call) => call === "snapshot" || call === "applyNetworkPolicy" || call === "exec:sh");
-    // Policy one, policy two, the bootstrap, the snapshot, then the agent policy.
-    expect(order).toEqual(["applyNetworkPolicy", "applyNetworkPolicy", "exec:sh", "snapshot", "applyNetworkPolicy"]);
+    // Policy one, policy two, the bootstrap, the system package seal, the snapshot, then the agent policy.
+    expect(order).toEqual(["applyNetworkPolicy", "applyNetworkPolicy", "exec:sh", "exec:sh", "snapshot", "applyNetworkPolicy"]);
     expect([...store.rows.values()]).toEqual([{ ...stored(KEY), snapshotId: "snap-1" }]);
+  });
+
+  it("seals the system packages after the bootstrap, so the snapshot and every fork from it start sealed (docs/specs/system-packages.md)", async () => {
+    const sandbox = new WarmFakeSandbox(CONFIG_YAML.replace("  command: npm ci\n", "  command: npm ci\n  systemPackages: [sqlite3, jq]\n"));
+    await new SandboxManager({ sandbox, warmSnapshots: new MemoryWarmSnapshotStore() }).prepare(input);
+
+    const scripts = sandbox.commands.filter((command) => command.file === "sh").map((command) => command.args[command.args.length - 1] ?? "");
+    const bootstrap = scripts.findIndex((script) => script.includes(`sudo -n ${SYSTEM_PACKAGES_HELPER} jq sqlite3 || exit $?\nnpm ci`));
+    const seal = scripts.indexOf(SEAL_SYSTEM_PACKAGES_SCRIPT);
+    expect(bootstrap).toBeGreaterThanOrEqual(0);
+    expect(seal).toBeGreaterThan(bootstrap);
+    // Only the bootstrap phase reaches the Debian archive. The agent policy does not.
+    const policies = sandbox.policies.map((policy) => policy.allowedDomains);
+    expect(policies[1]).toContain("deb.debian.org");
+    expect(policies[policies.length - 1]).not.toContain("deb.debian.org");
+  });
+
+  it("does not seal a sandbox that does not run the sandbox image", async () => {
+    const sandbox = new FakeSandbox({ enforcesNetworkPolicy: true, supportsCheckpoints: false, supportsExposedServices: true, supportsCustomImage: false, supportsDocker: false, bindsCredentials: true });
+    sandbox.onExec = (command) => {
+      const last = command.args[command.args.length - 1] ?? "";
+      if (command.file === "cat" && last.endsWith(".factoree/config.yaml")) return { exitCode: 0, stdout: CONFIG_YAML, stderr: "" };
+      if (command.file === "git" && command.args.includes("rev-parse")) return { exitCode: 0, stdout: `${HEAD}\n`, stderr: "" };
+      return { exitCode: 0, stdout: "", stderr: "" };
+    };
+    await new SandboxManager({ sandbox }).prepare({ ...input, browserTools: false });
+    expect(sandbox.commands.some((command) => command.args.includes(SEAL_SYSTEM_PACKAGES_SCRIPT))).toBe(false);
   });
 
   it("removes the snapshot a new one replaces", async () => {

@@ -1,0 +1,58 @@
+#!/bin/sh
+# docs/specs/system-packages.md. Installs the Debian packages of bootstrap.systemPackages as root.
+# The sandbox user reaches it only through the sudoers rule of the image, and only with package
+# names: no option, no path and no version reaches apt. It reads only the Debian archive of the
+# image's own release, so a repository cannot add a source. Factoree seals each run sandbox after
+# its bootstrap and before any agent starts: a sealed sandbox installs nothing new, so an agent
+# cannot gain a package. A name that is already installed passes without the network, so the
+# bootstrap of a warm restore stays a no-op.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+seal=/var/lib/factoree/system-packages.sealed
+sources=/opt/factoree/etc/apt/debian.list
+max=50
+
+if [ "$#" -eq 1 ] && [ "$1" = "--seal" ]; then
+  mkdir -p "${seal%/*}"
+  : >"$seal"
+  exit 0
+fi
+if [ "$#" -eq 0 ] || [ "$#" -gt "$max" ]; then
+  echo "factoree-system-packages: name 1 to $max Debian packages, or --seal" >&2
+  exit 64
+fi
+for name in "$@"; do
+  case "$name" in
+    [a-z0-9]?*) ;;
+    *) echo "factoree-system-packages: \"$name\" is not a Debian package name" >&2; exit 64 ;;
+  esac
+  case "$name" in
+    *[!a-z0-9+.-]*) echo "factoree-system-packages: \"$name\" is not a Debian package name" >&2; exit 64 ;;
+  esac
+  if [ "${#name}" -gt 100 ]; then
+    echo "factoree-system-packages: \"$name\" is longer than 100 characters" >&2
+    exit 64
+  fi
+done
+
+missing=""
+for name in "$@"; do
+  status=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+  [ "$status" = "installed" ] || missing="$missing $name"
+done
+[ -z "$missing" ] && exit 0
+
+if [ -e "$seal" ]; then
+  echo "factoree-system-packages: Factoree sealed the system packages of this sandbox before its agents started, so it installs nothing new:$missing. Add them to bootstrap.systemPackages in .factoree/config.yaml." >&2
+  exit 77
+fi
+
+DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND
+set -- -o "Dir::Etc::SourceList=$sources" -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3 -qq
+apt-get "$@" update
+# shellcheck disable=SC2086 # each missing name is one validated word
+apt-get "$@" install -y --no-install-recommends -- $missing >/dev/null
+apt-get clean
+rm -rf /var/lib/apt/lists/*

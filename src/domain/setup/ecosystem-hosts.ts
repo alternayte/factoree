@@ -1,3 +1,5 @@
+import { SYSTEM_PACKAGE_HOSTS } from "~/domain/runs/system-packages.js";
+
 /**
  * docs/specs/repository-setup-and-services.md. The ecosystem host list: the package, toolchain and
  * image hosts a setup sandbox can reach, so a setup agent can install a stack before anyone knows
@@ -106,4 +108,6 @@ export const ECOSYSTEM_HOSTS: readonly string[] = [
   "mise-versions.jdx.dev",
   "mise-java.jdx.dev",
   "tuf-repo-cdn.sigstore.dev",
+  // docs/specs/system-packages.md. The Debian archive that bootstrap.systemPackages installs from.
+  ...SYSTEM_PACKAGE_HOSTS,
 ];

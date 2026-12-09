@@ -143,6 +143,7 @@ import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import type { BrowserLimits } from "~/domain/validation/browser-limits.js";
 import { effectiveRepairBudget, type RepairBudgetSource } from "./repair-budget.js";
 import { wantsCommitType } from "~/domain/publishing/commit-format.js";
+import { normalizeSystemPackages, SYSTEM_PACKAGE_HOSTS, withSystemPackages } from "./system-packages.js";
 
 /** SDD section 35. One configured deterministic verification command. */
 export interface VerificationCommand {
@@ -224,16 +225,20 @@ export const toProjectRuntimeConfig = (
   defaults: ProjectDefaults,
 ): ResolvedProjectConfig => {
   const repair = effectiveRepairBudget(config.repair.maxAttempts, defaults.repairMaxAttempts);
+  const systemPackages = normalizeSystemPackages(config.bootstrap?.systemPackages ?? []);
   return {
     runtime: {
-      bootstrapCommand: config.bootstrap?.command ?? null,
+      // docs/specs/system-packages.md. The packages install first, so the key and every bootstrap path carry them.
+      bootstrapCommand: withSystemPackages(config.bootstrap?.command ?? null, systemPackages),
       warmCommand: config.warm?.command ?? null,
       // The same normalisation the sandbox applies, so the value carried on the Run and the value
       // sent to the adapter can never differ.
       allowedDomains: narrowAllowList(config.sandbox.allowedDomains, defaults.allowedDomains),
       sandboxAllowListDeclared: config.sandbox.allowedDomains.length > 0,
       keyFiles: config.bootstrap?.keyFiles ?? [],
-      bootstrapAllowedDomains: ecosystemHostsOf(config.bootstrap?.allowedDomains ?? []),
+      bootstrapAllowedDomains: [
+        ...new Set([...ecosystemHostsOf(config.bootstrap?.allowedDomains ?? []), ...(systemPackages.length === 0 ? [] : SYSTEM_PACKAGE_HOSTS)]),
+      ],
       services:
         config.services === null
           ? null
