@@ -45,6 +45,16 @@ const schema = z
       .string()
       .url()
       .transform((value) => value.replace(/\/+$/, "")),
+    // docs/specs/sandbox-url.md. The base URL at which a sandbox reaches the context and retro
+    // gateways, for an install whose public URL is private. Empty means the public URL.
+    FACTOREE_SANDBOX_URL: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z
+        .string()
+        .url()
+        .transform((value) => value.replace(/\/+$/, ""))
+        .optional(),
+    ),
     FACTOREE_PORT: z.coerce.number().int().positive().default(3000),
     // docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics here.
     FACTOREE_WORKER_PORT: z.coerce.number().int().positive().default(3001),
@@ -88,6 +98,10 @@ export type Env = z.infer<typeof schema>;
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => schema.parse(source);
 
 /** The master keys of the process: the current key, then the previous key while it is set. */
+/** docs/specs/sandbox-url.md. The base URL of the gateways for a sandbox: the sandbox URL, else the public URL. */
+export const sandboxUrlOf = (env: Pick<Env, "FACTOREE_PUBLIC_URL" | "FACTOREE_SANDBOX_URL">): string =>
+  env.FACTOREE_SANDBOX_URL ?? env.FACTOREE_PUBLIC_URL;
+
 export const masterKeysOf = (env: Pick<Env, "FACTOREE_MASTER_KEY" | "FACTOREE_MASTER_KEY_PREVIOUS">): readonly string[] =>
   env.FACTOREE_MASTER_KEY_PREVIOUS === undefined ? [env.FACTOREE_MASTER_KEY] : [env.FACTOREE_MASTER_KEY, env.FACTOREE_MASTER_KEY_PREVIOUS];
 

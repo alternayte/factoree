@@ -32,7 +32,7 @@ Linear issue ──delegate──▶ API ──start──▶ Workflow engine �
 
 ## What you need to run it
 - PostgreSQL, a Temporal service, the API and the worker.
-- The environment holds infrastructure only: `FACTOREE_DATABASE_URL`, `FACTOREE_MASTER_KEY`, `FACTOREE_MASTER_KEY_PREVIOUS` during a key rotation, the `FACTOREE_TEMPORAL_*` values, `FACTOREE_PUBLIC_URL`, `FACTOREE_PORT`, `FACTOREE_WORKER_PORT` and `FACTOREE_LOG_LEVEL`.
+- The environment holds infrastructure only: `FACTOREE_DATABASE_URL`, `FACTOREE_MASTER_KEY`, `FACTOREE_MASTER_KEY_PREVIOUS` during a key rotation, the `FACTOREE_TEMPORAL_*` values, `FACTOREE_PUBLIC_URL`, `FACTOREE_SANDBOX_URL`, `FACTOREE_PORT`, `FACTOREE_WORKER_PORT` and `FACTOREE_LOG_LEVEL`.
 - A public URL for the API, so browsers, Linear and GitHub reach it.
 - A Linear workspace, a GitHub account or organization, a sandbox provider account (Kiln, E2B or Fly Sprites), and a model provider key.
 - `deploy/compose/compose.yml` runs all four on one machine. The Helm chart in `deploy/helm/factoree` runs the API and the worker against your PostgreSQL and Temporal.

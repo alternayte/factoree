@@ -30,7 +30,8 @@ const guidelineRef: ContextReference = { sourceId: "standards", ref: "standards:
 const standards = (content = GUIDELINE): ContextSource => ({
   id: () => "standards",
   // The keyword pass offers the same guideline, so the selection must win over the suggestion.
-  discover: (request) => standards(content).search?.({ ...request, topics: ["retry"] }) ?? Promise.resolve([]),
+  discover: async (request) =>
+    ((await standards(content).search?.({ ...request, topics: ["retry"] })) ?? []).map((candidate) => ({ ...candidate, sourceVersion: sha256(content) })),
   search: (request): Promise<ContextCandidate[]> =>
     Promise.resolve(
       request.topics.includes("retry")
@@ -174,6 +175,24 @@ describe("ContextResolver with the refiner's selection", () => {
       contentSha256: sha256(GUIDELINE),
     });
     expect(resolved.searchable).toBe(true);
+  });
+
+  it("freezes the suggestions as keyword hits when the refiner could not reach the gateway", async () => {
+    // docs/specs/sandbox-url.md. A wrong sandbox URL must not drop the company standards from the run.
+    const resolved = await new ContextResolver().resolve({
+      runId: "run-1",
+      goal: "Retry failed deliveries.",
+      acceptanceCriteria: [],
+      primaryRepository: { slug: "acme/app", url: "https://git.test/acme/app.git", ref: "main" },
+      referenceRepositories: [],
+      workItemReferences: [],
+      decisions: [],
+      contextConfiguration: DEFAULT_REPOSITORY_CONTEXT_CONFIGURATION,
+      sources: new ContextSourceRegistry([new RepositoryContextSource({ reader }), standards()]),
+      freezeSuggestions: true,
+    });
+    expect(resolved.contract.items.some((item) => item.reference.ref === guidelineRef.ref)).toBe(true);
+    expect(resolved.suggestions).toEqual([]);
   });
 
   it("delivers no file of a document whose content changed after the read", async () => {

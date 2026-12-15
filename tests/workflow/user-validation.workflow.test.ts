@@ -244,18 +244,26 @@ describe("USER_VALIDATING", () => {
     const runId = "run-ses-uv8";
     const key = `${runId}:USER_VALIDATING`;
     const release = hold(heldStatuses, key);
+    // The reviewer starts beside user validation, and the stop cancels its scope. A review that
+    // completes while that cancel is in flight makes the time-skipping test server refuse the
+    // cancel with ACTIVITY_UNKNOWN and hang the run; the real server ignores such a cancel. The
+    // held review is still running when the stop cancels it.
+    const releaseReview = hold(heldReviews, runId);
 
     const result = await runWorker(async () => {
       const handle = await startRun("ses-uv8");
       await waitFor(
-        () => statusesOf(runId).includes("USER_VALIDATING"),
-        "the USER_VALIDATING status of ses-uv8",
+        () => statusesOf(runId).includes("USER_VALIDATING") && reviewsOf(runId).length === 1,
+        "the USER_VALIDATING status and the review of ses-uv8",
       );
       await handle.signal(stopSignal);
       release();
+      await waitFor(() => cancelledLiveReviews.includes(runId), "the live cancellation of the review");
+      releaseReview();
       return handle.result();
     });
     heldStatuses.delete(key);
+    heldReviews.delete(runId);
 
     expect(result.status).toBe("CANCELLED");
     expect(completionsOf(runId).at(-1)).toMatchObject({

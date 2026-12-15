@@ -37,6 +37,7 @@ holds a working local default.
 | --- | --- |
 | `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. To change the key, follow "Rotate the master key" in `docs/operations.md`. |
 | `FACTOREE_PUBLIC_URL` | The URL that `just tunnel` prints. Section 3 starts the tunnel. |
+| `FACTOREE_SANDBOX_URL` | Optional. The base URL at which a sandbox reaches the API, for the context gateway and the retro gateway. Empty means `FACTOREE_PUBLIC_URL`. Set it when the public URL is private: point it at a public host that serves only `/context-gateway/mcp` and `/retro-gateway/mcp`. The per-session bearer token is the only credential on those paths. `docs/specs/sandbox-url.md`. |
 | `LIVE_FACTOREE_URL` | The URL of this install, `http://localhost:3000`. The test driver calls its API. |
 | `LIVE_FACTOREE_API_KEY` | An API key of this install. Section 7 creates it. |
 | `LIVE_LINEAR_API_KEY` | A personal API key of the test workspace. The test driver uses it. |

@@ -520,31 +520,48 @@ function ContextSearch({ runId, workspaceId }: { runId: string; workspaceId: str
   const log = useQuery(listRunContextSearchOptions({ path: { id: runId }, query: { linearWorkspaceId: workspaceId } }));
   if (log.isPending) return <Skeleton className="h-16" />;
   if (log.isError) return <ErrorAlert error={log.error} title="The context search could not be read" />;
-  if (log.data.items.length === 0) return <Empty>The refiner searched no context source.</Empty>;
+  const unreachable = log.data.unreachable;
+  const notice =
+    unreachable === null ? null : (
+      <div className="mb-3 flex flex-col gap-1 text-sm">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <Badge tone="warning">Gateway unreachable</Badge>
+          <span className="font-mono text-xs text-mute">{unreachable.url}</span>
+        </div>
+        <p className="text-mute">
+          The work sprite could not reach the context gateway, so the refiner ran without it and the suggestions froze as keyword
+          hits. Set FACTOREE_SANDBOX_URL to a URL a sandbox reaches. {unreachable.error}
+        </p>
+      </div>
+    );
+  if (log.data.items.length === 0) return notice ?? <Empty>The refiner searched no context source.</Empty>;
   return (
-    <ul className="flex flex-col divide-y divide-hairline">
-      {log.data.items.map((entry, index) => (
-        <li key={`${entry.at}-${index}`} className="flex min-w-0 flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Badge tone={entry.kind === "refused" ? "warning" : entry.selected === true ? "success" : "neutral"}>
-              {entry.selected === true ? "Read, delivered" : contextSearchLabel[entry.kind]}
-            </Badge>
-            {entry.query !== null && entry.kind === "hit" ? <span className="text-mute">for “{entry.query}”</span> : null}
-            {entry.sourceId !== null ? <span className="font-mono text-xs text-mute">{entry.sourceId}</span> : null}
-            {entry.bytes !== null ? <span className="font-mono text-xs tabular-nums text-mute">{formatBytes(entry.bytes)}</span> : null}
-            <span className="text-xs text-mute">{formatDate(entry.at)}</span>
-          </div>
-          {entry.title !== null ? (
-            <p className="min-w-0 truncate" title={entry.ref ?? undefined}>
-              {entry.title}
-            </p>
-          ) : entry.ref === null && entry.kind === "hit" ? (
-            <p className="text-mute">No result.</p>
-          ) : null}
-          {entry.kind === "refused" && entry.message !== null ? <p className="text-mute">{entry.message}</p> : null}
-        </li>
-      ))}
-    </ul>
+    <>
+      {notice}
+      <ul className="flex flex-col divide-y divide-hairline">
+        {log.data.items.map((entry, index) => (
+          <li key={`${entry.at}-${index}`} className="flex min-w-0 flex-col gap-1 py-2 text-sm first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Badge tone={entry.kind === "refused" ? "warning" : entry.selected === true ? "success" : "neutral"}>
+                {entry.selected === true ? "Read, delivered" : contextSearchLabel[entry.kind]}
+              </Badge>
+              {entry.query !== null && entry.kind === "hit" ? <span className="text-mute">for “{entry.query}”</span> : null}
+              {entry.sourceId !== null ? <span className="font-mono text-xs text-mute">{entry.sourceId}</span> : null}
+              {entry.bytes !== null ? <span className="font-mono text-xs tabular-nums text-mute">{formatBytes(entry.bytes)}</span> : null}
+              <span className="text-xs text-mute">{formatDate(entry.at)}</span>
+            </div>
+            {entry.title !== null ? (
+              <p className="min-w-0 truncate" title={entry.ref ?? undefined}>
+                {entry.title}
+              </p>
+            ) : entry.ref === null && entry.kind === "hit" ? (
+              <p className="text-mute">No result.</p>
+            ) : null}
+            {entry.kind === "refused" && entry.message !== null ? <p className="text-mute">{entry.message}</p> : null}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

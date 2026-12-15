@@ -2,6 +2,7 @@ import type { Logger } from "~/telemetry/logger.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
+import { checkGatewayReachable, type GatewayReachability } from "~/domain/runs/gateway-reachability.js";
 import type { AgentRunResult, AgentRunner, AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import {
   agentSessionKey,
@@ -143,11 +144,11 @@ export interface RefinementActivityDependencies {
     registryMappings?: RegistryMappingSource | undefined;
   };
   /**
-   * docs/specs/refiner-context-search.md. The context gateway: its store and the Factoree public URL
-   * that serves it. Absent, a refiner session gets no gateway.
+   * docs/specs/refiner-context-search.md. The context gateway: its store and the base URL at which a
+   * sandbox reaches it (docs/specs/sandbox-url.md). Absent, a refiner session gets no gateway.
    */
   contextGateway?: {
-    publicUrl: string;
+    sandboxUrl: string;
     store: Pick<PrismaContextGatewayStore, "open" | "end" | "recordHits" | "reads">;
     clock?: () => Date;
   };
@@ -302,6 +303,11 @@ export interface ProposeRefinementActivityOutput {
    */
   selectedContext?: SelectedContext[];
   /**
+   * docs/specs/sandbox-url.md. True when the work sprite could not reach the context gateway, so the
+   * refiner ran without it and the context suggestions freeze as keyword hits.
+   */
+  contextGatewayUnreachable?: boolean;
+  /**
    * docs/specs/pr-comments.md, DI-21.454. Each criterion that names a human decision of the input,
    * with what the gate did with it. Absent when the input carried no decision.
    */
@@ -440,6 +446,26 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     // has a source to search. The token stops working when the session ends.
     const gateway = dependencies.contextGateway;
     if (gateway === undefined || input.contextSearch === undefined) return proposeRefinementIn(dependencies)(input, agent, steps, null);
+    // docs/specs/sandbox-url.md. A sandbox that cannot reach the gateway gets no dead MCP server: the
+    // refiner runs without it, the run records why, and the suggestions freeze as keyword hits.
+    const url = contextGatewayUrlOf(gateway.sandboxUrl);
+    const ref = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
+    const reachability = await steps.fact("context-gateway-reachable", async () => JSON.stringify(await checkGatewayReachable(agent.sandbox, ref, url)));
+    const reached = JSON.parse(reachability) as GatewayReachability;
+    if (!reached.reachable) {
+      await recordRunEvent(dependencies.events, {
+        tenantId: input.tenantId,
+        subject: { runId: input.runId },
+        stage: "REFINING",
+        attempt: 1,
+        role: "refiner",
+        kind: "context_gateway_unreachable",
+        message: `The work sprite could not reach the context gateway at ${url}, so the refiner ran without it and the context suggestions freeze as keyword hits. Set FACTOREE_SANDBOX_URL to a URL a sandbox reaches.`,
+        detail: { url, error: reached.error },
+        idempotencyKey: `run:${input.runId}:refine:${input.afterHang === true ? "after-hang:" : ""}${(input.unreachableRetry ?? 0) > 0 ? `unreachable-${input.unreachableRetry}:` : ""}context-gateway-unreachable`,
+      });
+      return { ...(await proposeRefinementIn(dependencies)(input, agent, steps, null)), contextGatewayUnreachable: true };
+    }
     const now = gateway.clock ?? (() => new Date());
     const { token, sha256 } = newContextGatewayToken();
     const session = await gateway.store.open({
@@ -453,7 +479,7 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
     await gateway.store.recordHits(session, "suggestion", null, input.contextSearch.suggestions);
     const output = await proposeRefinementIn(dependencies)(input, agent, steps, {
       name: CONTEXT_GATEWAY_SERVER_NAME,
-      url: contextGatewayUrlOf(gateway.publicUrl),
+      url,
       bearerToken: token,
     });
     // A failed attempt leaves the token to its expiry: a worker shutdown leaves the session running
