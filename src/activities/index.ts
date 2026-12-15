@@ -123,10 +123,10 @@ export interface ActivityDependencies {
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
   retro?: RetroActivityDependencies | undefined;
   /**
-   * docs/specs/refiner-context-search.md. The context gateway store and the Factoree public URL that
-   * serves it. Absent, a refiner session gets no gateway and no work sprite reaches the API.
+   * docs/specs/refiner-context-search.md. The context gateway store and the base URL at which a
+   * sandbox reaches it (docs/specs/sandbox-url.md). Absent, a refiner session gets no gateway and no work sprite reaches the API.
    */
-  contextGateway?: { publicUrl: string; store: Pick<PrismaContextGatewayStore, "open" | "end" | "recordHits" | "reads"> } | undefined;
+  contextGateway?: { sandboxUrl: string; store: Pick<PrismaContextGatewayStore, "open" | "end" | "recordHits" | "reads"> } | undefined;
   /** docs/specs/self-retro.md. The stores and ports of the self retro. Absent in a test that runs none. */
   selfRetro?: SelfRetroActivityDependencies | undefined;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault of a run. */
@@ -471,7 +471,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     workItemContent: dependencies.workItemContent,
     evidence: dependencies.evidence,
     events: dependencies.events,
-    ...(dependencies.contextGateway === undefined ? {} : { contextGatewayHost: new URL(dependencies.contextGateway.publicUrl).hostname }),
+    ...(dependencies.contextGateway === undefined ? {} : { contextGatewayHost: new URL(dependencies.contextGateway.sandboxUrl).hostname }),
   }),
   ...createWorkItemActivities({
     content: dependencies.workItemContent ?? NO_WORK_ITEM_CONTENT,

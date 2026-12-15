@@ -16,7 +16,7 @@ import { SkaelRegistry } from "~/adapters/skael/skael-registry.js";
 import { OrganizationSkillsRegistry } from "~/adapters/github/organization-skills-registry.js";
 import { GitHubSkillProposals } from "~/adapters/github/github-skill-proposals.js";
 import { Worker } from "@temporalio/worker";
-import { loadEnv, masterKeysOf } from "~/config/env.js";
+import { loadEnv, masterKeysOf, sandboxUrlOf } from "~/config/env.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { metrics, registry, setActiveRunsSource } from "~/telemetry/metrics.js";
 import { createWorkerHealth } from "~/telemetry/worker-health.js";
@@ -679,15 +679,15 @@ const worker = await Worker.create({
       logger,
       // docs/specs/cost-limits.md. A scheduled retro skips a product that spent its monthly budget.
       budget: monthlyBudget,
-      // docs/specs/retro-web-research.md. The API serves the gateway at the public URL.
+      // docs/specs/retro-web-research.md, docs/specs/sandbox-url.md. A sandbox reaches the gateway at the sandbox URL.
       gateway: {
         store: new PrismaRetroGatewayStore(prisma),
-        publicUrl: env.FACTOREE_PUBLIC_URL,
+        sandboxUrl: sandboxUrlOf(env),
         webSearchReady: async () => effectiveExaKey((await settings.read()).webSearch, env.FACTOREE_WEB_SEARCH_EXA_API_KEY) !== null,
       },
     },
-    // docs/specs/refiner-context-search.md. The API serves the context gateway at the public URL.
-    contextGateway: { publicUrl: env.FACTOREE_PUBLIC_URL, store: new PrismaContextGatewayStore(prisma) },
+    // docs/specs/refiner-context-search.md, docs/specs/sandbox-url.md. A sandbox reaches the context gateway at the sandbox URL.
+    contextGateway: { sandboxUrl: sandboxUrlOf(env), store: new PrismaContextGatewayStore(prisma) },
     runners,
     executions: new PrismaAgentExecutionRepository(prisma),
     sessions: new PrismaAgentSessionStore(prisma),

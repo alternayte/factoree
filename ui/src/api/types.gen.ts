@@ -3656,6 +3656,19 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "context_gateway_unreachable";
+            message: string;
+            detail: {
+              url: string;
+              error: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "state_check_refused";
             message: string;
             detail: {
@@ -3859,6 +3872,11 @@ export type ListRunContextSearchResponses = {
       selected: boolean | null;
       at: string;
     }>;
+    unreachable: {
+      url: string;
+      error: string;
+      at: string;
+    } | null;
   };
 };
 
@@ -4208,6 +4226,19 @@ export type ListRunEventsResponses = {
               ref: string;
               reason: string;
             }>;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "context_gateway_unreachable";
+          message: string;
+          detail: {
+            url: string;
+            error: string;
           };
           createdAt: string;
         }
@@ -5014,6 +5045,19 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "context_gateway_unreachable";
+          message: string;
+          detail: {
+            url: string;
+            error: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "state_check_refused";
           message: string;
           detail: {
@@ -5408,6 +5452,19 @@ export type ListRepositorySetupHistoryResponses = {
                 ref: string;
                 reason: string;
               }>;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "context_gateway_unreachable";
+            message: string;
+            detail: {
+              url: string;
+              error: string;
             };
             createdAt: string;
           }
@@ -6261,6 +6318,7 @@ export type GetInstallSettingsResponses = {
    */
   200: {
     publicUrl: string;
+    sandboxUrl: string;
     github: {
       appId: string | null;
       appSlug: string | null;
@@ -6380,6 +6438,7 @@ export type UpdateInstallSettingsResponses = {
    */
   200: {
     publicUrl: string;
+    sandboxUrl: string;
     github: {
       appId: string | null;
       appSlug: string | null;

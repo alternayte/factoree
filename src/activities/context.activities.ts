@@ -59,6 +59,8 @@ export interface ResolveContextActivityInput {
    * read. Absent before the refiner, and in an older history.
    */
   selectedContext?: SelectedGatewayContext[];
+  /** docs/specs/sandbox-url.md. True when the refiner could not reach the context gateway. */
+  freezeSuggestions?: boolean;
   /** The GitHub App installation that grants the primary repository. Empty when it holds none. */
   githubInstallationId: string;
   /**
@@ -208,6 +210,7 @@ export const createContextActivities = (dependencies: ContextActivityDependencie
             contextConfiguration,
             ...(input.conflictReports === undefined ? {} : { conflictReports: input.conflictReports }),
             ...(input.selectedContext === undefined ? {} : { selectedContext: input.selectedContext }),
+            ...(input.freezeSuggestions === true ? { freezeSuggestions: true } : {}),
             ...(input.workItemContent === undefined
               ? {}
               : {

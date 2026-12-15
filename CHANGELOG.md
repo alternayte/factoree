@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-09
+
+### Added
+
+- `FACTOREE_SANDBOX_URL`, the base URL at which a sandbox reaches the API. The context gateway and the retro gateway use it, and the sandbox egress allows its host. It defaults to `FACTOREE_PUBLIC_URL`. Every link for a human keeps the public URL. An install whose public URL is private sets it to a public host that serves only `/context-gateway/mcp` and `/retro-gateway/mcp`. The Helm chart gets `sandboxURL`, and Install settings show the URL in the Sandbox providers section (docs/specs/sandbox-url.md, DI-21.473, issue 208).
+- Before a refiner or retro session with a gateway, the worker checks from the sandbox that the gateway answers. When it does not, the session runs without the gateway. A run records a `context_gateway_unreachable` event, the run page Context search section shows "Gateway unreachable", and the keyword suggestions of the context sources freeze as in 0.37.0. A retro records a `gateway_unreachable` fault.
+
+### Changed
+
+- Every feature leaves Preview. The live matrix records an operator sign-off from a client install on 0.38.0 for each open line, so no page shows the Preview badge.
+
 ## [0.38.0] - 2026-12-09
 
 ### Added

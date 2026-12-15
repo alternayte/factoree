@@ -4,7 +4,7 @@
 #   docker compose up -d
 # PostgreSQL holds the Factoree database and the two Temporal databases. Temporal runs on it.
 # The migrate service applies the Factoree migrations once, before the API and the worker start.
-# Pin a release with FACTOREE_IMAGE, for example ghcr.io/alternayte/factoree:0.38.0.
+# Pin a release with FACTOREE_IMAGE, for example ghcr.io/alternayte/factoree:0.39.0.
 name: factoree
 
 x-factoree-env: &factoree-env
@@ -13,6 +13,8 @@ x-factoree-env: &factoree-env
   # docs/operations.md. The old key while a key rotation runs. Empty means unset.
   FACTOREE_MASTER_KEY_PREVIOUS: ${FACTOREE_MASTER_KEY_PREVIOUS:-}
   FACTOREE_PUBLIC_URL: ${FACTOREE_PUBLIC_URL:-http://localhost:3000}
+  # docs/specs/sandbox-url.md. The base URL at which a sandbox reaches the gateways. Empty means the public URL.
+  FACTOREE_SANDBOX_URL: ${FACTOREE_SANDBOX_URL:-}
   FACTOREE_TEMPORAL_ADDRESS: temporal:7233
   FACTOREE_TEMPORAL_NAMESPACE: default
   FACTOREE_TEMPORAL_TASK_QUEUE: factoree

@@ -16,6 +16,7 @@ import type { TranscriptStore } from "~/domain/retro/transcript.js";
 import type { AgentRunnerRegistry, AgentRunResult } from "~/domain/runs/agent-runner.js";
 import type { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import { checkGatewayReachable } from "~/domain/runs/gateway-reachability.js";
 import type { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore, RetroEvent } from "~/persistence/prisma/retro.prisma.js";
 import { gatewayToolNameOf, GATEWAY_SERVER_NAME, GATEWAY_TOKEN_TTL_MS, gatewayUrlOf, newGatewayToken } from "~/domain/retro/web-research.js";
 import { RETRO_PROMPT_VERSION, renderRetroPrompt } from "~/prompts/retro.js";
@@ -43,12 +44,12 @@ export interface RetroActivityDependencies {
   /** docs/specs/cost-limits.md. The monthly budget of a product. Absent means no budget holds a retro. */
   budget?: Pick<MonthlyBudget, "current"> | undefined;
   /**
-   * docs/specs/retro-web-research.md. The retro gateway: its store, the Factoree public URL that
-   * serves it, and whether the install holds an Exa key. Absent, a session gets no gateway.
+   * docs/specs/retro-web-research.md. The retro gateway: its store, the base URL at which a sandbox
+   * reaches it (docs/specs/sandbox-url.md), and whether the install holds an Exa key. Absent, a session gets no gateway.
    */
   gateway?: {
     store: Pick<PrismaRetroGatewayStore, "open" | "end" | "evidence">;
-    publicUrl: string;
+    sandboxUrl: string;
     webSearchReady: () => Promise<boolean>;
   };
 }
@@ -225,11 +226,25 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
       const claudeHost = role.runner === "claude" ? claudeApiHostOf(runnerEnvironment) : null;
       const modelHosts = role.runner === "claude" ? (claudeHost === null ? [] : [claudeHost]) : [...product.allowedDomains];
       // The gateway host joins the egress only when the session has the gateway.
-      const hosts = useGateway ? [...new Set([...modelHosts, new URL(gateway.publicUrl).hostname])] : modelHosts;
+      const hosts = useGateway ? [...new Set([...modelHosts, new URL(gateway.sandboxUrl).hostname])] : modelHosts;
       const ref: SandboxRef = await sandbox.create({ runId: sessionRunId, tenantId: input.tenantId, productId: input.productId });
       try {
         await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId);
         await dependencies.sandbox.applyNetworkPolicy(ref, { allowedDomains: hosts });
+        // docs/specs/sandbox-url.md. A sandbox that cannot reach the gateway gets no dead MCP server:
+        // the session runs without it, and the retro page lists why.
+        const gatewayUrl = useGateway ? gatewayUrlOf(gateway.sandboxUrl) : null;
+        const reached = gatewayUrl === null ? null : await checkGatewayReachable(dependencies.sandbox, ref, gatewayUrl);
+        if (reached !== null && !reached.reachable) {
+          await dependencies.retros.addEvents(input.retroId, [
+            event(
+              "gateway_unreachable",
+              input.productId,
+              `The retro sandbox could not reach the retro gateway at ${gatewayUrl}, so the session ran without web research and live signals. Set FACTOREE_SANDBOX_URL to a URL a sandbox reaches. ${reached.error}`.slice(0, 1_000),
+            ),
+          ]);
+        }
+        const withGateway = useGateway && reached !== null && reached.reachable;
         const root = `${ref.workspacePath}/retro`;
         await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", `${root}/runs`, `${root}/transcripts`, `${root}/signals`], cwd: "/" });
         for (const run of exported) {
@@ -261,13 +276,13 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
           signals: promptSignals,
           skippedSignals: skippedLines,
           findingsPath,
-          gateway: useGateway ? { webResearch, signalTools: tickedTools } : null,
+          gateway: withGateway ? { webResearch, signalTools: tickedTools } : null,
         });
 
         // docs/specs/retro-web-research.md. A token bound to this retro, product and tenant, with
         // the cost cap the earlier sessions left.
         let gatewaySession: { id: string; token: string } | null = null;
-        if (useGateway) {
+        if (withGateway) {
           const { token, sha256 } = newGatewayToken();
           dependencies.redactor.addSecret(token);
           const costLeftUsd = Math.max(0, settings.costCapUsd - (await dependencies.retros.spent(input.retroId)));
@@ -297,9 +312,9 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
             environment: {},
             actionPolicy: buildActionPolicy({ role: "retro" }),
             deadline: Date.now() + timeoutMs,
-            ...(gatewaySession === null || !useGateway
+            ...(gatewaySession === null || !withGateway
               ? {}
-              : { mcpServer: { name: GATEWAY_SERVER_NAME, url: gatewayUrlOf(gateway.publicUrl), bearerToken: gatewaySession.token } }),
+              : { mcpServer: { name: GATEWAY_SERVER_NAME, url: gatewayUrlOf(gateway.sandboxUrl), bearerToken: gatewaySession.token } }),
           });
         const results: AgentRunResult[] = [];
         try {
@@ -311,9 +326,9 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
           }
         } finally {
           // The token stops working when the session ends.
-          if (gatewaySession !== null && useGateway) await gateway.store.end(gatewaySession.id, now());
+          if (gatewaySession !== null && withGateway) await gateway.store.end(gatewaySession.id, now());
         }
-        const evidence = gatewaySession === null || !useGateway ? null : await gateway.store.evidence(gatewaySession.id);
+        const evidence = gatewaySession === null || !withGateway ? null : await gateway.store.evidence(gatewaySession.id);
         const result = results.at(-1)!;
         const costs = results.map((entry) => entry.usage?.costUsd).filter((cost): cost is number => cost !== null && cost !== undefined);
         // The searches and pages the gateway paid count toward the retro cost cap.

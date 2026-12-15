@@ -219,12 +219,23 @@ export const runRefiner = async (
   // resolution as the cited conflicts, and the work sprite then receives their files.
   const selectedContext = proposal.selectedContext ?? [];
   const selects = selectedContext.length > 0 && patched(PATCH.refinerContextSearch);
-  if (conflictReports.length > 0 || selects) {
+  // docs/specs/sandbox-url.md. A refiner that could not reach the gateway selected nothing, so the
+  // context suggestions freeze as keyword hits and the work sprite receives their files.
+  const freezesSuggestions = proposal.contextGatewayUnreachable === true && patched(PATCH.sandboxUrl);
+  if (conflictReports.length > 0 || selects || freezesSuggestions) {
     if (conflictReports.length > 0) deprecatePatch(PATCH.citedConflicts);
-    context = await resolveContextAgain(run, source, context, workspace.bases, conflictReports.length > 0 ? conflictReports : undefined, selects ? selectedContext : undefined);
+    context = await resolveContextAgain(
+      run,
+      source,
+      context,
+      workspace.bases,
+      conflictReports.length > 0 ? conflictReports : undefined,
+      selects ? selectedContext : undefined,
+      freezesSuggestions,
+    );
     if (run.stopped) await run.cancel();
   }
-  if (selects) await deliverSelectedContext(run, workspace, context);
+  if (selects || freezesSuggestions) await deliverSelectedContext(run, workspace, context);
   return {
     proposal,
     contractCriteria: proposal.accepted.length === 0 ? source.refined.criteria : proposal.accepted,

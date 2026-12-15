@@ -45,6 +45,10 @@ temporalUi:
 # FACTOREE_PUBLIC_URL: the external base URL for setup, sign-in and the Linear and GitHub webhooks.
 publicURL: http://localhost:3000
 
+# FACTOREE_SANDBOX_URL: the base URL at which a sandbox reaches the context and retro gateways.
+# Empty means publicURL. Set it when publicURL is private: docs/specs/sandbox-url.md.
+sandboxURL: ""
+
 # FACTOREE_LOG_LEVEL: debug, info, warn or error.
 logLevel: info
 
