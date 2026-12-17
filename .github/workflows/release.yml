@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.value }}
+      date: ${{ steps.date.outputs.value }}
     steps:
       - name: Check out the repository.
         uses: actions/checkout@v4
@@ -33,6 +34,11 @@ jobs:
           grep -qx "appVersion: \"${want}\"" deploy/helm/factoree/Chart.yaml || { echo "::error::deploy/helm/factoree/Chart.yaml appVersion is not ${want}"; bad=1; }
           [ "$bad" -eq 0 ] || exit 1
           echo "value=${want}" >> "$GITHUB_OUTPUT"
+
+      # Both platform builds take one build date.
+      - name: Read the build date.
+        id: date
+        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
       - name: Check that the CHANGELOG has a section for the version.
         run: |
@@ -122,10 +128,22 @@ jobs:
           echo "image=${image}" >> "$GITHUB_OUTPUT"
           echo "Sandbox image: \`${image}\`" >> "$GITHUB_STEP_SUMMARY"
 
-  image:
-    name: image
+  # DI-21.479. Each platform builds on its own native runner and pushes by digest, so no build runs
+  # under QEMU emulation. The image job then joins the two digests into one tagged index.
+  image-build:
+    name: image-build (${{ matrix.platform }})
     needs: [check, sandbox-image]
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            pair: linux-amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            pair: linux-arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -145,8 +163,70 @@ jobs:
           git rev-list --first-parent HEAD > build-meta/commits.txt
           head -1 build-meta/commits.txt | grep -qx "${{ github.sha }}"
 
-      - name: Set up QEMU.
-        uses: docker/setup-qemu-action@v3
+      - name: Set up Docker Buildx.
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry.
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Compute the image labels.
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/factoree
+
+      - name: Build and push the image by digest.
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          platforms: ${{ matrix.platform }}
+          labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/factoree,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VERSION=${{ needs.check.outputs.version }}
+            COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ needs.check.outputs.date }}
+            SANDBOX_IMAGE=${{ needs.sandbox-image.outputs.image }}
+            UPSTREAM_REPOSITORY=${{ github.repository }}
+            UPSTREAM_RELEASE=true
+          cache-from: type=gha,scope=factoree-${{ matrix.pair }}
+          cache-to: type=gha,mode=max,scope=factoree-${{ matrix.pair }}
+
+      - name: Write the digest.
+        run: |
+          mkdir -p digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "digests/${digest#sha256:}"
+
+      - name: Upload the digest.
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.pair }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  image:
+    name: image
+    needs: [check, image-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Download the digests.
+        uses: actions/download-artifact@v4
+        with:
+          path: digests
+          pattern: digests-*
+          merge-multiple: true
 
       - name: Set up Docker Buildx.
         uses: docker/setup-buildx-action@v3
@@ -168,32 +248,21 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
 
-      - name: Read the build date.
-        id: date
-        run: echo "value=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push the image.
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            VERSION=${{ needs.check.outputs.version }}
-            COMMIT=${{ github.sha }}
-            BUILD_DATE=${{ steps.date.outputs.value }}
-            SANDBOX_IMAGE=${{ needs.sandbox-image.outputs.image }}
-            UPSTREAM_REPOSITORY=${{ github.repository }}
-            UPSTREAM_RELEASE=true
-          cache-from: type=gha,scope=factoree
-          cache-to: type=gha,mode=max,scope=factoree
+      - name: Join the platform digests into one tagged image.
+        working-directory: digests
+        run: |
+          digests=(*)
+          [ "${#digests[@]}" -eq 2 ] || { echo "::error::expected 2 platform digests, found ${#digests[@]}"; exit 1; }
+          mapfile -t tags < <(jq -r '.tags[]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          args=()
+          for tag in "${tags[@]}"; do args+=(-t "$tag"); done
+          for digest in "${digests[@]}"; do args+=("ghcr.io/${{ github.repository_owner }}/factoree@sha256:${digest}"); done
+          docker buildx imagetools create "${args[@]}"
 
       - name: Check the version of the pushed image.
         run: |
           image="ghcr.io/${{ github.repository_owner }}/factoree:${{ needs.check.outputs.version }}"
+          docker buildx imagetools inspect "$image"
           docker run --rm --platform linux/amd64 "$image" --version | tee version.txt
           grep -q "factoree ${{ needs.check.outputs.version }} " version.txt
 
