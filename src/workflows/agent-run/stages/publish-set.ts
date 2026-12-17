@@ -33,6 +33,8 @@ export interface SetPublicationFacts {
   /** docs/specs/pr-body-for-humans.md, DI-21.219. The reviewer's summary and guide of the change. */
   changeDescription: string;
   whereToLook: ReviewGuideEntry[];
+  /** docs/specs/commit-format.md. The breaking changes the reviewer cited, as `<repository>/<file>`. */
+  breaking: ReviewGuideEntry[];
 }
 
 type CheckedTarget = NonNullable<PrepareCheckSandboxActivityOutput["checkedTargets"]>[number];
@@ -207,6 +209,7 @@ export const publishChangeSet = async (
         changeSetRepositories: names,
         changeDescription: facts.changeDescription,
         whereToLook: facts.whereToLook,
+        ...(facts.breaking.length === 0 ? {} : { breaking: facts.breaking }),
       });
     } catch (error) {
       return await undo(entry.slug, error);
@@ -306,6 +309,7 @@ export const publishSetFollowUp = async (
         allowUnchanged: true,
         // DI-21.403. Each commit of the set names the causes of the run; only the merging member names the base.
         ...(pullRequest.causes === undefined ? {} : { causes: pullRequest.causes(merges) }),
+        ...(facts.breaking.length === 0 ? {} : { breaking: facts.breaking }),
       });
       if (pushed.unchanged === true) {
         outcome.unchanged.push({ slug: entry.slug, baseSha: entry.fact.baseSha });

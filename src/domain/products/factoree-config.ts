@@ -7,6 +7,7 @@ import type { SandboxMinimum } from "~/domain/settings/install-settings.js";
 import { signedInCheckSchema, signInStepSchema } from "~/domain/validation/validation-plan.js";
 import { isPreviewRelativePath } from "~/domain/validation/preview-url.js";
 import { BROWSER_SCENARIO_TIMEOUT_SECONDS, BROWSER_STEP_TIMEOUT_SECONDS } from "~/domain/validation/browser-limits.js";
+import { commitsSchema } from "~/domain/publishing/commit-format.js";
 
 /**
  * SDD section 15. The `.factoree/config.yaml` of the primary repository.
@@ -260,6 +261,9 @@ const schema = z
       .object({ require: z.array(z.string().min(1)).default([]) })
       .strict()
       .default({ require: [] }),
+    // docs/specs/commit-format.md. The format of Factoree's pull request titles and commit subjects.
+    // Absent keeps the default subject, the work item title and the Linear key.
+    commits: commitsSchema.nullable().default(null),
   })
   .strict();
 

@@ -4,6 +4,7 @@ import { assertRepositorySlug } from "~/domain/products/repository-url.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import type { SkillProposalFile } from "~/domain/runs/skill-registry.js";
 import { withTrailers } from "~/domain/publishing/commit-trailers.js";
+import { choreSubjectOf, commitFormatOfText } from "~/domain/publishing/commit-format.js";
 
 const GITHUB_API_TIMEOUT_MS = 30_000;
 
@@ -62,6 +63,8 @@ export class GitHubSkillProposals {
     const head = await call(`/git/ref/heads/${encodeURIComponent(baseBranch)}`, { method: "GET" });
     const baseSha = stringAt(head, "object", "sha");
     const baseCommit = await call(`/git/commits/${baseSha}`, { method: "GET" });
+    // docs/specs/commit-format.md. A skills repository whose commit subject names a type gets `chore`.
+    const title = choreSubjectOf(await this.commitFormatAt(call, baseSha), input.title);
     const tree = await call("/git/trees", {
       method: "POST",
       body: JSON.stringify({
@@ -71,7 +74,7 @@ export class GitHubSkillProposals {
     });
     const commit = await call("/git/commits", {
       method: "POST",
-      body: JSON.stringify({ message: withTrailers(input.title, { causes: [], runUrl: input.runUrl ?? null }), tree: stringAt(tree, "sha"), parents: [baseSha] }),
+      body: JSON.stringify({ message: withTrailers(title, { causes: [], runUrl: input.runUrl ?? null }), tree: stringAt(tree, "sha"), parents: [baseSha] }),
     });
     const commitSha = stringAt(commit, "sha");
     try {
@@ -83,9 +86,22 @@ export class GitHubSkillProposals {
     }
     const pull = await call("/pulls", {
       method: "POST",
-      body: JSON.stringify({ title: input.title, body: input.body, head: input.headBranch, base: baseBranch }),
+      body: JSON.stringify({ title, body: input.body, head: input.headBranch, base: baseBranch }),
     });
     return this.toPullRequest(pull);
+  }
+
+  /** The `commits` key of the repository config at the base, or null when the repository has none. */
+  private async commitFormatAt(call: (path: string, init: RequestInit) => Promise<unknown>, baseSha: string) {
+    let file: unknown;
+    try {
+      file = await call(`/contents/.factoree/config.yaml?${new URLSearchParams({ ref: baseSha }).toString()}`, { method: "GET" });
+    } catch (error) {
+      if (error instanceof GitHubApiError && error.status === 404) return null;
+      throw error;
+    }
+    const content = isRecord(file) && typeof file["content"] === "string" ? file["content"] : null;
+    return content === null ? null : commitFormatOfText(Buffer.from(content, "base64").toString("utf8"));
   }
 
   private toPullRequest(body: unknown): { number: number; url: string } {

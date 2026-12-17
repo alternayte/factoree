@@ -4,7 +4,7 @@ import { egressBody } from "./egress.js";
 import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@18";
+export const REFINER_PROMPT_VERSION = "refiner@19";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -50,6 +50,8 @@ export interface RefinerPromptFields {
     tools: string;
     suggestions: Array<{ reference: { ref: string; sourceId: string }; title: string; authority: string; reason: string }>;
   };
+  /** docs/specs/commit-format.md. True when the repository's commit subject names a change type. */
+  commitType?: boolean;
 }
 
 /** docs/specs/refiner-context-search.md. The section that tells the refiner to search the product's context sources. */
@@ -217,6 +219,12 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "Leave `targets` and `edges` empty when no rule above asks for them.",
         "Leave `decisionAnswers` empty, and `decisions` of each criterion empty, when no section \"Human decisions on the pull request\" is above.",
         ...(fields.contextSearch === undefined ? ["Leave `context` empty."] : []),
+        ...(fields.commitType === true
+          ? [
+              "Set `commitType` to the conventional commit type of the change the Work Item asks for: `feat` for new behaviour, `fix` for a defect, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style` or `revert` when that is all the change does, and `chore` for anything else. " +
+                "Set `quote` to the exact Work Item sentence that shows the type. The type sets the release version, so pick it from what the Work Item asks for, not from the size of the change.",
+            ]
+          : ["Set `commitType` to null."]),
         "When two items under \"Selected context\" state rules that disagree for this change, add one entry under `conflicts`: the `subject`, and for each side the `item` as the Context Contract names it (`owner/repo path`) and a `quote` of 20 to 400 characters copied exactly from that file. " +
           "Factoree checks each quote in the file and asks a human which item governs. Report only a disagreement you can quote from both files. Two files that only mention the same word do not disagree. Leave `conflicts` empty when no items disagree.",
       ].join("\n"),

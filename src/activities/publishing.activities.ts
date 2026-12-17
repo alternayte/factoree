@@ -5,6 +5,10 @@ import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
 import { withTrailers } from "~/domain/publishing/commit-trailers.js";
+import { breakingOf, breakingParagraph, choreSubjectOf, commitFormatOfText, renderSubject, type CommitFormat } from "~/domain/publishing/commit-format.js";
+import type { CommitType } from "~/domain/publishing/commit-types.js";
+import type { CommitTypeStore } from "~/domain/publishing/commit-type-store.js";
+import type { RepositoryConfigFile } from "~/adapters/github/repository-discovery-client.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { GitHubTokenProvider, GitHubTokenScope } from "~/domain/products/github-token-provider.js";
 import {
@@ -17,11 +21,7 @@ import {
   sha256OfBase64,
   type VerifiedPatch,
 } from "~/domain/publishing/patch.js";
-import {
-  buildPullRequestBody,
-  buildPullRequestTitle,
-  type PullRequestPort,
-} from "~/domain/publishing/pull-request.js";
+import { buildPullRequestBody, type PullRequestPort } from "~/domain/publishing/pull-request.js";
 import { withOwnedBlock, type PullRequestBodyFacts } from "~/domain/publishing/pull-request-body.js";
 import { promptDiffsOf, selfPullRequestSection, withSelfSection } from "~/domain/self-retro/self-improvement.js";
 import { publishBranchName } from "~/domain/publishing/pull-request.js";
@@ -148,6 +148,11 @@ export interface PublishActivityInput {
   changeDescription?: string;
   whereToLook?: ReviewGuideEntry[];
   /**
+   * docs/specs/commit-format.md. The breaking changes the reviewer cited. The subject of this
+   * repository takes the mark when one of them names its changed file. Absent names none.
+   */
+  breaking?: ReviewGuideEntry[];
+  /**
    * docs/specs/self-retro.md. Set for a `self-improvement` work item: the prediction of its issue.
    * The body then shows it and the full diff of each changed prompt, below the owned block.
    */
@@ -199,7 +204,91 @@ export interface PublishingActivityDependencies {
   events?: RunEventRecorder | undefined;
   /** docs/specs/pr-live-state.md, DI-21.403. The run page URL that the `Factoree-Run` trailer names. Absent names none. */
   runPageUrl?: ((runId: string) => string) | undefined;
+  /**
+   * docs/specs/commit-format.md. The repository config at a commit, the frozen change type of a run,
+   * and whether the repository allows squash merges. Absent keeps the default subject.
+   */
+  commitFormat?: CommitFormatSources | undefined;
 }
+
+/** docs/specs/commit-format.md. What the subject of a title or a commit reads. */
+export interface CommitFormatSources {
+  readConfig(fullName: string, ref: string, githubInstallationId: string): Promise<RepositoryConfigFile | null>;
+  types: Pick<CommitTypeStore, "ofRun" | "ofPullRequest">;
+  allowsSquash(fullName: string, githubInstallationId: string): Promise<boolean>;
+}
+
+/**
+ * docs/specs/commit-format.md. The `commits` key of the repository at one commit. A missing file and
+ * a config that does not parse give the default subject. A network fault stays an error, so a retry
+ * reads the same config and builds the same commit (AT-35).
+ */
+const commitFormatAt = async (
+  dependencies: PublishingActivityDependencies,
+  input: { repositorySlug: string; githubInstallationId: string },
+  ref: string,
+): Promise<CommitFormat | null> => {
+  const sources = dependencies.commitFormat;
+  if (sources === undefined) return null;
+  const file = await sources.readConfig(input.repositorySlug, ref, input.githubInstallationId);
+  return file === null ? null : commitFormatOfText(file.content);
+};
+
+/** The subject of one title or commit, and the paragraph that marks a breaking change, or null. */
+interface Subject {
+  subject: string;
+  breaking: string | null;
+}
+
+/**
+ * docs/specs/commit-format.md. The subject of a publication. The type is the one the run froze, or
+ * the one the run that published the pull request froze. A follow-up commit of a repository that
+ * allows no squash merge takes `chore`, so a merge commit repeats no changelog line.
+ */
+const subjectOf = async (
+  dependencies: PublishingActivityDependencies,
+  input: {
+    tenantId: string;
+    runId: string;
+    repositorySlug: string;
+    githubInstallationId: string;
+    baseSha: string;
+    workItemTitle: string;
+    workItemUrl: string | null;
+    changedFiles: readonly string[];
+    breaking?: ReviewGuideEntry[] | undefined;
+  },
+  options: { pullRequestNumber?: number; suffix?: string; type?: CommitType } = {},
+): Promise<Subject> => {
+  const format = await commitFormatAt(dependencies, input, input.baseSha);
+  const breaking = breakingOf(input.breaking, input.repositorySlug, input.changedFiles);
+  const sources = dependencies.commitFormat;
+  let type: CommitType | null = options.type ?? null;
+  if (type === null && sources !== undefined && format !== null && format.subject.includes("{type}")) {
+    type =
+      options.pullRequestNumber === undefined
+        ? await sources.types.ofRun(input.tenantId, input.runId)
+        : await sources.types.ofPullRequest(input.tenantId, input.repositorySlug, options.pullRequestNumber);
+    if (type !== null && options.pullRequestNumber !== undefined && !(await sources.allowsSquash(input.repositorySlug, input.githubInstallationId))) {
+      type = "chore";
+    }
+  }
+  return {
+    subject: renderSubject(format, {
+      type,
+      breaking: breaking.length > 0,
+      workItemTitle: input.workItemTitle,
+      workItemUrl: input.workItemUrl,
+      changedFiles: input.changedFiles,
+      ...(options.suffix === undefined ? {} : { suffix: options.suffix }),
+    }),
+    breaking: format === null ? null : breakingParagraph(breaking.map((entry) => entry.reason)),
+  };
+};
+
+/** The commit message body: the subject, the body lines, and the breaking paragraph when there is one. */
+const messageOf = (subject: Subject, lines: readonly string[]): string =>
+  [subject.subject, "", ...lines, ...(subject.breaking === null ? [] : ["", subject.breaking])].join("\n");
 
 /** DI-21.403. The run page URL of a run, or null when the worker builds none. */
 const runUrlOf = (dependencies: PublishingActivityDependencies, runId: string): string | null => dependencies.runPageUrl?.(runId) ?? null;
@@ -244,10 +333,10 @@ const failedPublication = async (
  * Slice 4. The message of a bring-current merge commit. The compute and the push build the same one.
  * DI-21.403: it ends with the `bring-current <base>` cause and the run page.
  */
-const bringCurrentMessage = (input: BringCurrentMergeActivityInput, runUrl: string | null) => (baseSha: string): string =>
+const bringCurrentMessage = (input: BringCurrentMergeActivityInput, runUrl: string | null, subject: string) => (baseSha: string): string =>
   withTrailers(
     [
-      `Merge ${input.baseBranch} into ${input.branch}`,
+      subject,
       "",
       `Factoree brought pull request #${String(input.pullRequestNumber)} current with ${input.baseBranch}.`,
       "",
@@ -257,6 +346,15 @@ const bringCurrentMessage = (input: BringCurrentMergeActivityInput, runUrl: stri
     ].join("\n"),
     { causes: [`bring-current ${input.baseBranch}`], runUrl },
   );
+
+/**
+ * docs/specs/commit-format.md. The subject of a bring-current merge commit. A repository whose
+ * subject names a type gets `chore`, which starts no release. The config is read at the head the
+ * merge starts from, so the compute and the push build the same subject.
+ */
+const bringCurrentSubject = async (dependencies: PublishingActivityDependencies, input: BringCurrentMergeActivityInput): Promise<string> => {
+  return choreSubjectOf(await commitFormatAt(dependencies, input, input.headSha), `Merge ${input.baseBranch} into ${input.branch}`);
+};
 
 /**
  * Proves the clone URL scheme is exactly `https:`. A `git clone` of an `ext::` URL or a `file:`
@@ -704,10 +802,12 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
       }
 
       // Step 9. SDD section 46 steps 1 to 8. The trusted checkout runs on the control plane.
-      const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
+      // docs/specs/commit-format.md. The title and the commit subject are the same string.
+      const subject = await subjectOf(dependencies, { ...input, changedFiles: input.reviewedChangedFiles });
+      const title = subject.subject;
       // DI-21.403. The first publication names the run page, and no cause.
       const commitMessage = withTrailers(
-        [title, "", `Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patch.patchSha256}`].join("\n"),
+        messageOf(subject, [`Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patch.patchSha256}`]),
         { causes: [], runUrl: runUrlOf(dependencies, input.runId) },
       );
 
@@ -835,17 +935,20 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
       // DI-21.125. The clone only reads. The push mints its credential from the files it changes on the
       // branch, which for a merge holds the base side too.
       const { token, plainUrl, patch } = await captureForPublication(dependencies, input, "clone");
-      const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
+      // docs/specs/commit-format.md. A follow-up commit keeps the type of the pull request.
+      const subject = await subjectOf(
+        dependencies,
+        { ...input, changedFiles: input.reviewedChangedFiles },
+        { pullRequestNumber: input.pullRequestNumber, suffix: ` (contract revision ${String(input.contractRevision)})` },
+      );
       // DI-21.403. A follow-up commit names each cause it answers, and the run page.
       const commitMessage = withTrailers(
-        [
-          `${title} (contract revision ${String(input.contractRevision)})`,
-          "",
+        messageOf(subject, [
           `Run ID: ${input.runId}`,
           `Base SHA: ${input.baseSha}`,
           `Patch SHA-256: ${patch.patchSha256}`,
           `Contract revision: ${String(input.contractRevision)}`,
-        ].join("\n"),
+        ]),
         { causes: input.causes ?? [], runUrl: runUrlOf(dependencies, input.runId) },
       );
       const publish = dependencies.publishToBranch ?? publishToBranchDefault;
@@ -971,7 +1074,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         branch: input.branch,
         headSha: input.headSha,
         baseBranch: input.baseBranch,
-        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId)),
+        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId), await bringCurrentSubject(dependencies, input)),
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
@@ -1023,7 +1126,7 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         headSha: input.headSha,
         baseBranch: input.baseBranch,
         baseSha: input.baseSha,
-        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId)),
+        commitMessage: bringCurrentMessage(input, runUrlOf(dependencies, input.runId), await bringCurrentSubject(dependencies, input)),
         commitTimestamp: commitTimestampOf(input.commitTimestamp),
         authorName: author.name,
         authorEmail: author.email,
@@ -1112,10 +1215,12 @@ export const createPublishingActivities = (dependencies: PublishingActivityDepen
         };
       }
 
-      const title = buildPullRequestTitle({ workItemTitle: input.workItemTitle, workItemUrl: input.workItemUrl });
+      // docs/specs/commit-format.md. A draft takes the type the failed run froze, or the default subject without one.
+      const subject = await subjectOf(dependencies, { ...input, changedFiles });
+      const title = subject.subject;
       // DI-21.403. A draft is a first publication: it names the run page, and no cause.
       const commitMessage = withTrailers(
-        [title, "", "Draft of a failed run. Factoree did not prove this change.", "", `Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patchSha256}`].join("\n"),
+        messageOf(subject, ["Draft of a failed run. Factoree did not prove this change.", "", `Run ID: ${input.runId}`, `Base SHA: ${input.baseSha}`, `Patch SHA-256: ${patchSha256}`]),
         { causes: [], runUrl: runUrlOf(dependencies, input.runId) },
       );
       const publish = dependencies.publishToBranch ?? publishToBranchDefault;

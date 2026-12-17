@@ -6,6 +6,7 @@ import type { MissingHost } from "~/domain/runs/egress.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import { isPreviewRelativePath } from "~/domain/validation/preview-url.js";
+import { COMMIT_TYPES, type CommitType } from "~/domain/publishing/commit-types.js";
 
 /**
  * docs/specs/egress-honesty-and-issue-status.md, DI-21.47. One host the work needs and the sandbox
@@ -121,6 +122,9 @@ const proposalSchemaOf = (criteriaLimit: number) =>
         .default([])
         // More entries than the limit never fail a proposal. Factoree takes the first ones only.
         .transform((entries) => entries.slice(0, REFINER_CONTEXT_LIMIT)),
+      // docs/specs/commit-format.md. The change type of the commit subject, with the ticket sentence
+      // it follows from. Null when the repository asks for none, and in an older proposal.
+      commitType: z.object({ type: z.enum(COMMIT_TYPES), quote: z.string() }).strict().nullable().default(null),
     })
     .strict();
 
@@ -215,7 +219,8 @@ export const REFINER_PROPOSAL_SCHEMA = [
   '  "edges": [{ "provider": string, "consumer": string, "file": string, "line": number }],',
   '  "conflicts": [{ "subject": string, "left": { "item": string, "quote": string }, "right": { "item": string, "quote": string } }],',
   '  "decisionAnswers": [{ "key": string, "changeRequested": boolean, "answer": string }],',
-  '  "context": [{ "ref": string, "reason": string }]',
+  '  "context": [{ "ref": string, "reason": string }],',
+  `  "commitType": { "type": ${COMMIT_TYPES.map((type) => `"${type}"`).join(" | ")}, "quote": string } | null`,
   "}",
 ].join("\n");
 
@@ -563,4 +568,57 @@ export const gateDecisionAnswers = (answers: readonly DecisionAnswer[], keys: re
     const text = answer.answer.trim();
     return { key, changeRequested: answer.changeRequested || text === "", answer: text };
   });
+};
+
+
+/** docs/specs/commit-format.md. The Linear labels that decide the type before any ticket sentence. */
+const LABEL_TYPES: ReadonlyArray<{ label: string; type: CommitType }> = [
+  { label: "bug", type: "fix" },
+  { label: "feature", type: "feat" },
+];
+
+/** The type that freezes for the commit subject, and the decision that records why. */
+export interface GatedCommitType {
+  type: CommitType;
+  decision: FactoreeDecision;
+}
+
+/**
+ * docs/specs/commit-format.md. The change type is a determined proposal. A Linear label rule comes
+ * first: Bug gives `fix`, Feature gives `feat`. Otherwise the refiner's type freezes when the ticket
+ * holds its quote. With neither, the type is `chore`, which starts no release, and the decision says
+ * so, so a human sets the title before the merge.
+ */
+export const gateCommitType = (
+  proposed: RefinerProposal["commitType"],
+  labels: readonly string[],
+  ticketText: string,
+): GatedCommitType => {
+  const named = new Set(labels.map((label) => label.trim().toLowerCase()));
+  const rule = LABEL_TYPES.find((entry) => named.has(entry.label));
+  if (rule !== undefined) {
+    const label = labels.find((entry) => entry.trim().toLowerCase() === rule.label)?.trim() ?? rule.label;
+    return {
+      type: rule.type,
+      decision: { kind: "commit_type", statement: `chose the commit type "${rule.type}"`, reason: `the Linear issue has the label "${label}"` },
+    };
+  }
+  const quote = proposed === null ? "" : proposed.quote.trim();
+  if (proposed !== null && quote !== "" && normalize(ticketText).includes(normalize(quote))) {
+    return {
+      type: proposed.type,
+      decision: { kind: "commit_type", statement: `chose the commit type "${proposed.type}"`, reason: `the ticket says "${bare(quote)}"` },
+    };
+  }
+  return {
+    type: "chore",
+    decision: {
+      kind: "commit_type",
+      statement: 'chose the commit type "chore"',
+      reason:
+        proposed === null
+          ? "the refiner proposed no type and no label decides one, and chore starts no release, so a human sets the type in the title before the merge"
+          : `the ticket does not hold the sentence the refiner cited for "${proposed.type}", and chore starts no release, so a human sets the type in the title before the merge`,
+    },
+  };
 };

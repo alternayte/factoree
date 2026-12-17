@@ -84,6 +84,8 @@ export interface Verified {
   changeDescription: string;
   /** docs/specs/pr-body-for-humans.md, DI-21.219. The reviewer's reading guide of the change. */
   whereToLook: ReviewGuideEntry[];
+  /** docs/specs/commit-format.md. The breaking changes the reviewer cited. Absent in an older history. */
+  breaking?: ReviewGuideEntry[];
   repairCount: number;
   repairLimit: number;
   /** SDD sections 24 and 68. The moment the first Implementer attempt started. */
@@ -587,6 +589,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         setCheckNotes: userValidation.setCheckNotes ?? [],
         changeDescription: passed.changeDescription,
         whereToLook: passed.whereToLook ?? [],
+        breaking: passed.breaking ?? [],
         repairCount: state.repairCount,
         repairLimit: state.limit,
         implementationStartedAt: state.implementationStartedAt,

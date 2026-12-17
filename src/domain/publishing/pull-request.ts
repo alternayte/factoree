@@ -1,4 +1,4 @@
-import { issueKeyOf, renderOwnedBlock, type PullRequestBodyFacts } from "./pull-request-body.js";
+import { renderOwnedBlock, type PullRequestBodyFacts } from "./pull-request-body.js";
 
 /** The head branch of one Run. AT-35 requires a stable name, so a retry finds the same branch. */
 export const publishBranchName = (runId: string): string => `factoree/run-${runId}`;
@@ -51,20 +51,6 @@ export interface PullRequestPort {
   /** DI-21.153. Deletes the branch. A branch that does not exist is no error. */
   deleteBranch(slug: string, branch: string, githubInstallationId: string): Promise<void>;
 }
-
-const MAX_TITLE = 120;
-
-/**
- * docs/specs/pr-body-for-humans.md, DI-21.218. The work item title, then the Linear key in
- * parentheses, at most 120 characters. The author already shows the Factoree app, so no prefix.
- */
-export const buildPullRequestTitle = (input: { workItemTitle: string; workItemUrl: string | null }): string => {
-  const key = issueKeyOf(input.workItemUrl);
-  const suffix = key === null ? "" : ` (${key})`;
-  const room = MAX_TITLE - suffix.length;
-  const title = input.workItemTitle.trim().replace(/\s+/g, " ");
-  return (title.length <= room ? title : `${title.slice(0, room - 1)}…`) + suffix;
-};
 
 /**
  * AT-29, amended by docs/specs/pr-body-for-humans.md. The body names the Work Item, the Run

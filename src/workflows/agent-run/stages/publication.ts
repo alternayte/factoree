@@ -372,6 +372,8 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     // docs/specs/pr-body-for-humans.md, DI-21.219. The reviewer's summary and guide start the body.
     changeDescription: verified.changeDescription,
     whereToLook: verified.whereToLook,
+    // docs/specs/commit-format.md. The reviewer's breaking changes mark the commit subject.
+    ...((verified.breaking ?? []).length === 0 ? {} : { breaking: verified.breaking }),
     // docs/specs/self-retro.md. A self pull request body shows the prediction and each prompt diff.
     ...(selfImprovement === null ? {} : { selfImprovement }),
   };
@@ -387,6 +389,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     edges: plan.edges,
     changeDescription: verified.changeDescription,
     whereToLook: verified.whereToLook,
+    breaking: verified.breaking ?? [],
   };
   let set: SetPublication | null = null;
   let published: PublishedTarget[];

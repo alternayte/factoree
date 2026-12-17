@@ -83,6 +83,13 @@ export class GitHubAutoMerge implements AutoMergePort {
     };
   }
 
+  /** docs/specs/commit-format.md. True when the repository allows squash merges, read with Metadata read. */
+  async allowsSquash(slug: string, installationId: string): Promise<boolean> {
+    const [owner, name] = slug.split("/") as [string, string];
+    const data = await this.graphql(slug, "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){squashMergeAllowed}}", { owner, name }, installationId, READ_SCOPE);
+    return isRecord(data) && isRecord(data.repository) && data.repository.squashMergeAllowed === true;
+  }
+
   /**
    * D5, DI-21.106. The repository settings come from GraphQL, which answers them to a Metadata
    * reader. The base branch requirements are the active ruleset rules of the branch, and a classic

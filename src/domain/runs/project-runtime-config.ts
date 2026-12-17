@@ -62,6 +62,11 @@ export interface ProjectRuntimeConfig {
   probes?: ProbeConfig[];
   /** docs/specs/proof-without-a-page.md. `verify.coverage`, or null. Absent in an older history. */
   coverage?: CoverageConfig | null;
+  /**
+   * docs/specs/commit-format.md. True when the `commits` subject of the repository names `{type}`, so
+   * the refiner proposes a change type. Absent in an older history, which asks for none.
+   */
+  commitTypeWanted?: boolean;
 }
 
 /** docs/specs/proof-without-a-page.md. One named read-only command that reads the state of a service. */
@@ -137,6 +142,7 @@ import { narrowAllowList } from "./sandbox.js";
 import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import type { BrowserLimits } from "~/domain/validation/browser-limits.js";
 import { effectiveRepairBudget, type RepairBudgetSource } from "./repair-budget.js";
+import { wantsCommitType } from "~/domain/publishing/commit-format.js";
 
 /** SDD section 35. One configured deterministic verification command. */
 export interface VerificationCommand {
@@ -262,6 +268,7 @@ export const toProjectRuntimeConfig = (
         .sort()
         .map((name) => ({ name, run: config.probes[name]!.run, description: config.probes[name]!.description })),
       coverage: config.verify.coverage === undefined ? null : { run: config.verify.coverage.run, report: config.verify.coverage.report },
+      commitTypeWanted: wantsCommitType(config.commits),
     },
     verifyCommands: config.verify.commands.map((command) => ({ name: command.name, run: command.run })),
     preview:

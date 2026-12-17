@@ -61,6 +61,7 @@ import { createLinearAgentClient } from "~/adapters/linear/linear-agent-client.j
 import { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
 import { GitHubPullRequests } from "~/adapters/github/github-pull-requests.js";
 import { GitHubAutoMerge } from "~/adapters/github/github-auto-merge.js";
+import { PrismaCommitTypeStore } from "~/persistence/prisma/commit-type.prisma.js";
 import { GitHubDeployments } from "~/adapters/github/github-deployments.js";
 import { GitHubPullRequestReviews } from "~/adapters/github/github-pull-request-reviews.js";
 import { GitHubAppTokenProvider } from "~/adapters/github/app-token-provider.js";
@@ -598,6 +599,11 @@ const validationContracts = new PrismaValidationContractStore(prisma, logger);
 const pullRequestRecords = new PrismaPullRequestStore(prisma);
 // docs/specs/worker-health-and-metrics.md. The health check calls Temporal through this connection.
 const workerConnection = await createWorkerConnection(env);
+// docs/specs/pr-review-merge-and-deploy.md. The L4 merge mints a token per call for one repository.
+// docs/specs/commit-format.md also reads whether a repository allows squash merges through it.
+const autoMerge = new GitHubAutoMerge({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens });
+const commitTypes = new PrismaCommitTypeStore(prisma);
+
 const worker = await Worker.create({
   connection: workerConnection,
   namespace: env.FACTOREE_TEMPORAL_NAMESPACE,
@@ -708,8 +714,14 @@ const worker = await Worker.create({
     issueStatus: issueStatusFor,
     publishedPullRequests: pullRequestRecords,
     pullRequestClose,
-    // docs/specs/pr-review-merge-and-deploy.md. The L4 merge mints a token per call for one repository.
-    autoMerge: new GitHubAutoMerge({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
+    autoMerge,
+    // docs/specs/commit-format.md. The frozen change type of each run, and what a commit subject reads.
+    commitTypes,
+    commitFormat: {
+      readConfig: (fullName: string, ref: string, installationId: string) => discoveryClient.readConfig(fullName, ref, installationId),
+      types: commitTypes,
+      allowsSquash: (fullName: string, installationId: string) => autoMerge.allowsSquash(fullName, installationId),
+    },
     // docs/specs/pr-review-merge-and-deploy.md, slice 3. The review reads and replies of the PR follow-up runs.
     pullRequestReviews: new GitHubPullRequestReviews({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     // docs/specs/pr-comments.md, DI-21.463. A set plan reads the decisions each member's PR workflow holds.

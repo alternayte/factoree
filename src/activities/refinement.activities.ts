@@ -1,4 +1,6 @@
 import type { Logger } from "~/telemetry/logger.js";
+import type { CommitType } from "~/domain/publishing/commit-types.js";
+import type { CommitTypeStore } from "~/domain/publishing/commit-type-store.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
@@ -31,6 +33,7 @@ import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import {
   DEFAULT_REFINER_CRITERIA_LIMIT,
   gateRefinerProposal,
+  gateCommitType,
   overLimitMessage,
   proposalOverLimitOf,
   refinementDecisions,
@@ -125,6 +128,8 @@ export interface RefineActivityOutput {
 }
 
 export interface RefinementActivityDependencies {
+  /** docs/specs/commit-format.md. Where the frozen change type of a run is kept. Absent keeps none. */
+  commitTypes?: Pick<CommitTypeStore, "record"> | undefined;
   /** docs/specs/run-diagnostics.md. The writer of run events, absent in a test that records none. */
   events?: RunEventRecorder | undefined;
   refinement: RefinementEngine;
@@ -242,6 +247,11 @@ export interface ProposeRefinementActivityInput {
    * session then gets the context gateway. Absent otherwise, and in an older history.
    */
   contextSearch?: RefinerContextSearchInput;
+  /**
+   * docs/specs/commit-format.md. Set when the repository's commit subject names `{type}`: the refiner
+   * proposes the change type, and the gate freezes it. Absent otherwise, and in an older history.
+   */
+  commitType?: { labels: string[] };
 }
 
 export interface ProposeRefinementActivityOutput {
@@ -312,6 +322,8 @@ export interface ProposeRefinementActivityOutput {
    * with what the gate did with it. Absent when the input carried no decision.
    */
   decisionCriteria?: DecisionCriterion[];
+  /** docs/specs/commit-format.md. The frozen change type of the commit subject. Absent when the input asked for none. */
+  commitType?: CommitType;
 }
 
 /**
@@ -555,6 +567,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         ...(contextGateway === null || input.contextSearch === undefined
           ? {}
           : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),
+        ...(input.commitType === undefined ? {} : { commitType: true }),
       });
     const prompt = promptFor(proposalPath);
 
@@ -858,6 +871,9 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         });
       }
     }
+    // docs/specs/commit-format.md. The change type freezes with the contract, so every publication of the run reads it.
+    const commitType = input.commitType === undefined ? null : gateCommitType(parsed.commitType, input.commitType.labels, input.workItemText);
+    if (commitType !== null) await dependencies.commitTypes?.record(input.tenantId, input.runId, commitType.type);
     dependencies.logger.info("refinement proposed", {
       tenant_id: input.tenantId,
       run_id: input.runId,
@@ -873,7 +889,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     return {
       status: "proposed",
       accepted: gated.accepted,
-      decisions: [...refinementDecisions(gated), ...(targetGate?.refused ?? [])],
+      decisions: [...refinementDecisions(gated), ...(targetGate?.refused ?? []), ...(commitType === null ? [] : [commitType.decision])],
       visualEvidenceGap: gated.visualEvidenceGap,
       forYourEye: gated.forYourEye,
       reason: "",
@@ -882,6 +898,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       ...(targetGate === null ? {} : { addedTargets: targetGate.added, edges: targetGate.edges }),
       ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
       ...(selectedContext.length === 0 ? {} : { selectedContext }),
+      ...(commitType === null ? {} : { commitType: commitType.type }),
       ...((input.humanDecisions ?? []).length === 0
         ? {}
         : {

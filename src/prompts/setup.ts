@@ -3,7 +3,7 @@ import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@19";
+export const SETUP_PROMPT_VERSION = "setup@20";
 
 export interface SetupPromptFields {
   repository: string;
@@ -148,7 +148,13 @@ sandbox:
   diskMb: 32768           # optional: the least disk the repository needs, in MB
   vcpus: 4                # optional: the least vCPUs the repository needs
 secrets:
-  require: []             # the product test secret names the app reads`;
+  require: []             # the product test secret names the app reads
+commits:                  # optional: the format of Factoree's pull request titles and commit subjects
+  subject: "{type}({scope}): {title} ({key})"
+  types: {}               # optional: renames a type, such as feat: "✨"
+  maxLength: 100          # optional: the longest subject
+  scopes:                 # optional: a path glob to a scope
+    "packages/api/**": api`;
 
 /**
  * docs/specs/repository-setup-and-services.md. The setup agent reads one repository and writes its
@@ -182,7 +188,8 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
           ? []
           : [
               `Write one line per part to ${fields.sourcesPath}, in the form \`<part>: <file> step "<step name>"\`, or \`<part>: none\` for a command of your own. ` +
-                "The parts are `bootstrap`, `services`, `preview`, `verify <name>`, `coverage`, `probe <name>` and `account <name>`. " +
+                "The parts are `bootstrap`, `services`, `preview`, `verify <name>`, `coverage`, `probe <name>`, `account <name>` and `commits`. " +
+                "For `commits`, name each file you read and the number of commits you counted, such as `commits: commitlint.config.js, release-please-config.json, 100 commits`. " +
                 'For example: `verify test: .github/workflows/ci.yml step "Run tests"`. The setup report shows each source.',
             ]),
       ].join("\n"),
@@ -213,6 +220,18 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
         "Set preview.readySelector only when the app renders its markup before it attaches its handlers, as Blazor Server, Phoenix LiveView and Hotwire do: a click before then does nothing. Pick a selector that shows only once the page takes input. Before the first click or fill after each page load, Factoree waits for it, as well as for the load event and network idle.",
         "agent-browser is installed. Use it against your running preview to find each account's sign-in steps and its check, and to confirm that they sign the account in, before you write them. Factoree signs each account in again with its own browser.",
         "When the sign-in goes through an external identity provider, such as Entra ID, Auth0, Okta or Keycloak, add a fake identity provider to `.factoree/compose.yaml`, such as an OIDC mock server, and point the app at it through its environment. When the app cannot read its provider from its configuration, write that as an app change. Never turn the sign-in off and never add a sign-in path that skips the app's own auth: Factoree then checks a path that production never runs.",
+      ].join("\n"),
+    ),
+    section(
+      "Commit format",
+      [
+        "Factoree writes the title of each pull request and the subject of each commit itself. Write `commits` only when the repository shows a format for them. Leave it out otherwise: the default is the work item title and the Linear key.",
+        "Read these files, at the root and in `package.json`: a commitlint config (`.commitlintrc*`, `commitlint.config.*`, the `commitlint` key), `release-please-config.json`, a semantic-release config (`.releaserc*`, `release.config.*`, the `release` key), and a GitHub workflow that checks pull request titles, such as amannn/action-semantic-pull-request.",
+        "Then read the subjects of the last 100 commits on the default branch that are not merges: `git log --no-merges -n 100 --format=%s`.",
+        "Write `commits` when one of those files exists, or when most of the subjects follow one format.",
+        "- `subject` is a template. Its placeholders are `{type}`, `{scope}`, `{title}` and `{key}`, and it needs `{title}`. Conventional commits are `{type}: {title} ({key})`, or `{type}({scope}): {title} ({key})` when the history uses scopes. A key prefix is `[{key}] {title}`.",
+        "- `{type}` is always one of feat, fix, perf, refactor, docs, test, build, ci, chore, style and revert. Use `types` only to rename one, such as gitmoji `feat: \"✨\"`, `fix: \"🐛\"`.",
+        "- Copy a commitlint `header-max-length` to `maxLength`. Copy a commitlint `scope-enum` to the scope names of `scopes`, each with the path glob it covers. Leave `scopes` out when no path decides the scope.",
       ].join("\n"),
     ),
     section(
