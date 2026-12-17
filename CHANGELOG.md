@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-17
+
+### Added
+
+- The `commits` key of `.factoree/config.yaml` sets the format of Factoree's pull request titles and commit subjects: a `subject` template with `{type}`, `{scope}`, `{title}` and `{key}`, a `types` rename map, `maxLength` and a `scopes` path map. A repository without it keeps the work item title and the Linear key. Conventional commits, release-please, semantic-release, gitmoji and key prefixes work (docs/specs/commit-format.md, DI-21.474 to DI-21.478).
+- The refiner freezes the change type as a determined proposal: the label Bug gives `fix`, Feature gives `feat`, otherwise a cited ticket sentence. With neither, the type is `chore`, and the run decision says so. The run page lists the decision.
+- The reviewer cites each breaking change of a public interface. Factoree then adds `!` to the subject and a `BREAKING CHANGE:` paragraph to the commit.
+- The setup agent writes `commits` from commitlint, release-please and semantic-release config files and the recent commit history. The setup report shows the template and its source.
+
+### Changed
+
+- Setup commits, skill proposal commits and bring-current merge commits take `chore` when the template names `{type}`. A follow-up commit keeps the type of its pull request, or takes `chore` when the repository allows no squash merge.
+- Prompts `refiner@19`, `reviewer@9` and `setup@20`. Migration `20261231170900_run_commit_type` adds `Run.commit_type`.
+- Commit format is in Preview until its live lines pass.
+
 ## [0.39.0] - 2026-12-09
 
 ### Added
