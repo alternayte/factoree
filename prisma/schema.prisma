@@ -126,6 +126,9 @@ model Run {
   // created or adopted the run, as /version reports them. Null on a run from before 0.34.2.
   factoreeVersion           String?                     @map("factoree_version")
   factoreeCommit            String?                     @map("factoree_commit")
+  // docs/specs/commit-format.md. The change type the refiner froze for the commit subject, or null
+  // when the repository asks for none.
+  commitType                String?                     @map("commit_type")
   contextContractVersion    String?
   validationContractVersion String?
   proofPackSha256           String?

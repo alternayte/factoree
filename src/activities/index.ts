@@ -67,7 +67,8 @@ const NO_PLANS: ValidationPlanStore = {
 };
 import { createEvidencePersistence, createProofPackActivities } from "./evidence.activities.js";
 import { createReviewActivities } from "./review.activities.js";
-import { createPublishingActivities } from "./publishing.activities.js";
+import { createPublishingActivities, type CommitFormatSources } from "./publishing.activities.js";
+import type { CommitTypeStore } from "~/domain/publishing/commit-type-store.js";
 import { createDiscoveryActivities } from "./discovery.activities.js";
 import { createBuildAheadActivities } from "./build-ahead.activities.js";
 import { createSetupActivities } from "./setup.activities.js";
@@ -281,6 +282,10 @@ export interface ActivityDependencies {
   productPageUrl?: ((productId: string) => string) | undefined;
   /** docs/specs/run-diagnostics.md. The Run page of a run, linked from its failure post. */
   runPageUrl?: ((runId: string) => string) | undefined;
+  /** docs/specs/commit-format.md. Where the refinement keeps the frozen change type of a run. Absent keeps none. */
+  commitTypes?: Pick<CommitTypeStore, "record"> | undefined;
+  /** docs/specs/commit-format.md. What a commit subject reads. Absent keeps the default subject. */
+  commitFormat?: CommitFormatSources | undefined;
   /**
    * docs/specs/pr-body-for-humans.md, DI-21.217. Reads and writes pull request bodies, with a token
    * per call. A worker without it leaves each pull request with its first body.
@@ -516,6 +521,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       redactor: dependencies.redactor,
     },
     ...(dependencies.contextGateway === undefined ? {} : { contextGateway: dependencies.contextGateway }),
+    commitTypes: dependencies.commitTypes,
   }),
   ...createContextActivities({
     resolver: dependencies.contextResolver,
@@ -608,6 +614,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     stages: dependencies.stages,
     events: dependencies.events,
     runPageUrl: dependencies.runPageUrl,
+    commitFormat: dependencies.commitFormat,
   }),
   ...createProofPackActivities({
     runs: dependencies.runs,

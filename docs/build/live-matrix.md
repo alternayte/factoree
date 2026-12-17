@@ -152,6 +152,18 @@ Spec: [`docs/specs/claude-code-runner.md`](../specs/claude-code-runner.md).
 | 7 | A repository whose config holds an `agents` block runs, and the run log names the ignored block. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
 | 8 | An implementer `curl https://api.anthropic.com` succeeds in a claude session, and the same call fails in an opencode session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
 
+## commit-format
+
+Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | not run | by hand |  |  |  |  |  |
+| 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | not run | by hand |  |  |  |  |  |
+| 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
+| 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | not run | by hand |  |  |  |  |  |
+| 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
+
 ## context-authority-and-cited-conflicts
 
 Spec: [`docs/specs/context-authority-and-cited-conflicts.md`](../specs/context-authority-and-cited-conflicts.md).

@@ -143,6 +143,11 @@ export interface ReviewActivityOutput {
    * entry whose path is not a changed file dropped. Absent in a history from before it existed.
    */
   whereToLook?: ReviewGuideEntry[];
+  /**
+   * docs/specs/commit-format.md. The breaking changes the reviewer cited, redacted, each in a changed
+   * file. Absent in a history from before it existed, and when the report was not usable.
+   */
+  breaking?: ReviewGuideEntry[];
   failures: string[];
   sessionId: string;
   /** False when the report is absent or fails to parse. DI-8.7 owns this path. */
@@ -780,6 +785,10 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         summary: decision.summary,
         changeDescription: dependencies.redactor.redactText(report.changeDescription.trim()),
         whereToLook: guideOfChangedFiles(report.whereToLook, diff.changedFiles).map((entry) => ({
+          ...entry,
+          reason: dependencies.redactor.redactText(entry.reason.trim()),
+        })),
+        breaking: guideOfChangedFiles(report.breaking, diff.changedFiles).map((entry) => ({
           ...entry,
           reason: dependencies.redactor.redactText(entry.reason.trim()),
         })),

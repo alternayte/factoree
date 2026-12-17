@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { withTrailers } from "~/domain/publishing/commit-trailers.js";
+import { choreSubjectOf } from "~/domain/publishing/commit-format.js";
 import { parseDocument } from "yaml";
 import type { RepositoryDiscoveryClient, RepositoryFileReader } from "~/adapters/github/repository-discovery-client.js";
 import { parseFactoreeConfig, sandboxMinimumOf } from "~/domain/products/factoree-config.js";
@@ -837,6 +838,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         ...(derivedHosts.length === 0 ? {} : { derivedHosts }),
         ...(mappingRewrites === undefined || mappingRewrites.length === 0 ? {} : { registryMappings: mappingRewrites }),
         ...(warmProof === undefined ? {} : { warmProof }),
+        ...(config.commits === null ? {} : { commitFormat: { subject: config.commits.subject, source: session.sources?.["commits:commits"] ?? null } }),
         ...(measured === null
           ? {}
           : { resources: { peakMemoryMb: measured.memoryMb, peakDiskMb: measured.diskMb, memoryMb: measured.totalMemoryMb, diskMb: measured.totalDiskMb } }),
@@ -866,6 +868,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const token = await dependencies.tokens.tokenForInstallation(setup.githubInstallationId, { contents: "write", pull_requests: "write" }, [setup.repositoryFullName]);
       dependencies.redactor.addSecret(token);
       const branch = setupBranchName(setup.id);
+      // docs/specs/commit-format.md. The setup proposes the commit format, so its own commit already follows it.
+      const setupTitle = choreSubjectOf(config.commits, "Factoree setup");
       const author = await dependencies.gitAuthor();
       await publishToBranch({
         cloneUrl: url,
@@ -877,7 +881,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         verifiedPatchSha256: finalPatch.patchSha256,
         verifiedGitVersion: finalPatch.gitVersion,
         // DI-21.403. A setup pull request is a first publication: its commit names the setup history, and no cause.
-        commitMessage: withTrailers(`Factoree setup\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`, {
+        commitMessage: withTrailers(`${setupTitle}\n\nSetup ID: ${setup.id}\nPatch SHA-256: ${finalPatch.patchSha256}\n`, {
           causes: [],
           runUrl:
             dependencies.productPageUrl === undefined
@@ -898,7 +902,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           headBranch: branch,
           baseBranch: session.defaultBranch,
           draft: false,
-          title: "Factoree setup",
+          title: setupTitle,
           body: renderSetupReport(report),
         }, setup.githubInstallationId));
       const allPassed = finalParts.every((part) => part.passed);

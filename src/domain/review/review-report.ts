@@ -51,6 +51,12 @@ export interface ReviewReport {
    * guide and never evidence, so a report without it is still valid.
    */
   whereToLook: ReviewGuideEntry[];
+  /**
+   * docs/specs/commit-format.md. Each change to a public interface that breaks its callers, with the
+   * changed file and lines. Factoree keeps only an entry whose path the change touched. It marks the
+   * commit subject, and it never decides the review.
+   */
+  breaking: ReviewGuideEntry[];
   findings: ReviewFinding[];
 }
 
@@ -108,6 +114,19 @@ const reportSchema = z
       )
       .max(MAX_GUIDE_ENTRIES)
       .default([]),
+    breaking: z
+      .array(
+        z
+          .object({
+            path: nonBlank,
+            startLine: z.number().int().positive().nullable(),
+            endLine: z.number().int().positive().nullable(),
+            reason: nonBlank,
+          })
+          .strict(),
+      )
+      .max(MAX_GUIDE_ENTRIES)
+      .default([]),
     findings: z.array(findingSchema),
   })
   .strict();
@@ -124,11 +143,14 @@ const fail = (message: string): never => {
 
 /** The prompt text that describes the shape above. SDD section 41 fixes it. */
 export const REVIEW_REPORT_SCHEMA_TEXT = [
-  'The document is one JSON object: { "version": 1, "verdict": "pass" | "fail", "changeDescription": string, "whereToLook": [...], "findings": [...] }.',
+  'The document is one JSON object: { "version": 1, "verdict": "pass" | "fail", "changeDescription": string, "whereToLook": [...], "breaking": [...], "findings": [...] }.',
   `changeDescription says what the change does for a user and why, in two or three plain sentences and at most ${MAX_CHANGE_DESCRIPTION_CHARACTERS} characters. Name no hash and no file list. A human reviewer reads it first.`,
   `whereToLook is the reading guide for a human reviewer, at most ${String(MAX_GUIDE_ENTRIES)} entries, in the order the human should read them: the core change first, then the code that calls it, and glue code, configuration and tests last.`,
   'Each whereToLook entry holds exactly: path (one changed file), startLine and endLine (the lines that matter in the new file, or null for the whole file), and reason (one plain sentence: what to check there and why).',
   "Leave out a file whose change is mechanical, such as a rename or a generated file.",
+  "breaking lists each change that breaks an existing caller of a public interface: a removed or renamed export, endpoint, command, flag or config key, a changed signature, a changed response shape, or a changed default that callers rely on. " +
+    "Each entry holds exactly path (the changed file), startLine and endLine (the lines in the new file, or null), and reason (one plain sentence: what breaks for a caller). " +
+    "Leave breaking empty when no caller outside the change must change. An addition, an internal change and a fix that keeps the interface are not breaking.",
   "Each finding holds exactly these fields: id, severity, category, requirement, evidence, description.",
   `severity is one of: ${REVIEW_SEVERITIES.join(", ")}.`,
   `category is one of: ${REVIEW_CATEGORIES.join(", ")}.`,

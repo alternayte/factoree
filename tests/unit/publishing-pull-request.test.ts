@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildPullRequestBody, buildPullRequestTitle } from "~/domain/publishing/pull-request.js";
+import { buildPullRequestBody } from "~/domain/publishing/pull-request.js";
+import { renderSubject } from "~/domain/publishing/commit-format.js";
 import {
   issueKeyOf,
   keptPartsOf,
@@ -105,10 +106,11 @@ describe("the owned block (DI-21.217)", () => {
 
 describe("the title and the guide (DI-21.218, DI-21.219)", () => {
   it("names the work item and its Linear key, with no prefix, in at most 120 characters", () => {
-    expect(buildPullRequestTitle({ workItemTitle: "name what the configs page is loading", workItemUrl: "https://linear.app/t/issue/FAC-73/name" })).toBe(
-      "name what the configs page is loading (FAC-73)",
-    );
-    const long = buildPullRequestTitle({ workItemTitle: "x".repeat(300), workItemUrl: "https://linear.app/t/issue/FAC-73" });
+    const plain = (workItemTitle: string, workItemUrl: string | null) =>
+      renderSubject(null, { type: null, breaking: false, workItemTitle, workItemUrl, changedFiles: [] });
+    expect(plain("name what the configs page is loading", "https://linear.app/t/issue/FAC-73/name")).toBe("name what the configs page is loading (FAC-73)");
+    expect(plain("no key here", null)).toBe("no key here");
+    const long = plain("x".repeat(300), "https://linear.app/t/issue/FAC-73");
     expect(long.length).toBeLessThanOrEqual(120);
     expect(long.endsWith(" (FAC-73)")).toBe(true);
     expect(issueKeyOf(null)).toBeNull();

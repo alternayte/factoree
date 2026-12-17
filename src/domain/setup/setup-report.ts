@@ -78,6 +78,12 @@ export interface SetupReport {
    * Absent when the product has no mapping, and in a report made before it existed.
    */
   registryMappings?: Array<{ kind: "url" | "go"; source: string; target: string; files: number | null }>;
+  /**
+   * docs/specs/commit-format.md. The commit subject template the config sets, with the files and the
+   * commit count the setup agent read for it, or null when it named none. Absent when the config sets
+   * no format, and in a report made before it existed.
+   */
+  commitFormat?: { subject: string; source: string | null };
 }
 
 /** Why a part that depends on another part did not run. */
@@ -252,7 +258,7 @@ const partLabel = (part: SetupPartResult): string =>
 export const parseSetupSources = (text: string): Map<string, string> => {
   const sources = new Map<string, string>();
   for (const line of text.split("\n")) {
-    const match = /^\s*(bootstrap|services|preview|verify|account|probe|coverage)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
+    const match = /^\s*(bootstrap|services|preview|verify|account|probe|coverage|commits)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
     if (match === null) continue;
     const kind = match[1]!;
     const name = match[2] ?? kind;
@@ -390,6 +396,15 @@ export const renderSetupReport = (report: SetupReport): string => {
           ? `- Go modules under \`${mapping.source}\` through GOPROXY \`${mapping.target}\``
           : `- \`${mapping.source}\` to \`${mapping.target}\`: ${String(mapping.files ?? 0)} ${mapping.files === 1 ? "file" : "files"} rewritten`,
       ),
+      "",
+    );
+  }
+  if (report.commitFormat !== undefined) {
+    lines.push(
+      "### Commit format",
+      "",
+      `Factoree writes each pull request title and commit subject as \`${report.commitFormat.subject}\`, ` +
+        (report.commitFormat.source === null ? "and the setup agent named no source for it." : `from ${report.commitFormat.source}.`),
       "",
     );
   }
