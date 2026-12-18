@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-18
+
 ### Added
 
 - `bootstrap.systemPackages`, the Debian packages a repository needs beside its mise toolchains. Factoree installs them as root through a root-owned helper of the sandbox image, in one step right after the checkout of the base and before the patch or any repository command, and that step seals the sandbox, so no repository command and no agent can install a package. `deb.debian.org` is open only during that step. The setup session and the retro sandboxes seal before their agent. Fly Sprites and the local adapter fail a list with a reason. The setup prompt is `setup@21` (docs/specs/system-packages.md, DI-21.480 to DI-21.483).
