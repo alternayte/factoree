@@ -454,6 +454,19 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 | 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
 | 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | not run | by hand |  |  |  |  |  |
 
+## openspec-design-record
+
+Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | not run | by hand |  |  |  |  |  |
+| 2 | A run with no context item of an authority class, no non-goal, no decision and no risk archives a change with no `design.md`. | not run | by hand |  |  |  |  |  |
+| 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | not run | by hand |  |  |  |  |  |
+| 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | not run | by hand |  |  |  |  |  |
+
 ## operations-and-key-rotation
 
 Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-rotation.md).
