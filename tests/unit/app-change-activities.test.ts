@@ -53,8 +53,8 @@ const build = (input: { setups: RepositorySetupRecord[]; mode?: AppChangeIssueMo
       Promise.resolve([...setups.values()].filter((setup) => setup.report !== null && setup.createdAt < before).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null),
     latestEnded: () => Promise.resolve(null),
     listForRepository: () => Promise.resolve([...setups.values()]),
-    openPullRequests: () =>
-      Promise.resolve([...setups.values()].reverse().filter((setup) => (setup.status === "proposed" || setup.status === "partial") && setup.pullRequestUrl !== null)),
+    unsettledPullRequests: () =>
+      Promise.resolve([...setups.values()].reverse().filter((setup) => ["proposed", "partial", "closed"].includes(setup.status) && setup.pullRequestUrl !== null)),
     update: (id, patch) => {
       setups.set(id, { ...setups.get(id)!, ...patch });
       return Promise.resolve();
@@ -191,6 +191,16 @@ describe("afterSetupPush (docs/specs/setup-app-change-issues.md)", () => {
     await world.activities.afterSetupPush(push);
     expect(world.setups.get("setup-1")!.status).toBe("merged");
     expect(world.setups.get("setup-2")!.status).toBe("closed");
+  });
+
+  it("opens a closed setup again when a human reopens its pull request, and merges it with its issues later", async () => {
+    const world = build({ setups: [setupOf({ status: "closed" })] });
+    await world.activities.afterSetupPush(push);
+    expect(world.setups.get("setup-1")!.status).toBe("proposed");
+    world.states.set("acme/anthology#11", "merged");
+    await world.activities.afterSetupPush(push);
+    expect(world.setups.get("setup-1")!.status).toBe("merged");
+    expect(world.created).toHaveLength(2);
   });
 });
 

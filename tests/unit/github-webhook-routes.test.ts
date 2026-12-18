@@ -499,11 +499,13 @@ describe("GitHub webhook route", () => {
 
   // GitHub issue 198, DI-21.488. A setup pull request has no run record, so its close, merged or
   // not, starts the reconcile of the repository's setups.
-  it("starts the setup reconcile when a setup pull request closes, with or without a merge", async () => {
+  it("starts the setup reconcile when a setup pull request closes, with or without a merge, or reopens", async () => {
     const { app, pushes, closes } = build({});
     expect((await app.inject(pullRequest("closed", 21, false, "factoree/setup-abc"))).json()).toEqual({ status: "handled" });
     expect((await app.inject(pullRequest("closed", 21, true, "factoree/setup-abc"))).json()).toEqual({ status: "handled" });
+    expect((await app.inject(pullRequest("reopened", 21, false, "factoree/setup-abc"))).json()).toEqual({ status: "handled" });
     expect(pushes).toEqual([
+      { tenantId: "tenant-1", repositoryFullName: "Acme/API" },
       { tenantId: "tenant-1", repositoryFullName: "Acme/API" },
       { tenantId: "tenant-1", repositoryFullName: "Acme/API" },
     ]);

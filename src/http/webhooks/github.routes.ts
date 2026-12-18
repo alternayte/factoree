@@ -361,9 +361,13 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
         if (routed !== "unmatched") return reply.code(200).send(routedReply(routed));
       }
       // GitHub issue 198, DI-21.488. A setup pull request has no run record. Its close, with or
-      // without a merge, starts the same reconcile as a push, which reads the state of every open
+      // without a merge, and its reopen start the same reconcile as a push, which reads the state of every open
       // setup pull request of the repository.
-      if (routedEvent.kind === "closed" && pullRequest.head.ref?.startsWith(SETUP_BRANCH_PREFIX) === true && dependencies.setupAfterPush !== undefined) {
+      if (
+        (routedEvent.kind === "closed" || routedEvent.kind === "reopened") &&
+        pullRequest.head.ref?.startsWith(SETUP_BRANCH_PREFIX) === true &&
+        dependencies.setupAfterPush !== undefined
+      ) {
         await dependencies.setupAfterPush({ tenantId, repositoryFullName: repository.full_name });
         return reply.code(200).send({ status: "handled" });
       }

@@ -384,8 +384,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     setup: { id: string; tenantId: string; repositoryFullName: string; githubInstallationId: string },
     newUrl: string,
   ): Promise<void> => {
-    for (const older of await dependencies.setups.openPullRequests(setup.tenantId, setup.repositoryFullName)) {
-      if (older.id === setup.id || older.pullRequestUrl === null || older.pullRequestUrl === newUrl) continue;
+    for (const older of await dependencies.setups.unsettledPullRequests(setup.tenantId, setup.repositoryFullName)) {
+      if (older.status === "closed" || older.id === setup.id || older.pullRequestUrl === null || older.pullRequestUrl === newUrl) continue;
       const pullRequest = pullRequestOf(older.pullRequestUrl);
       if (pullRequest === null) continue;
       try {

@@ -73,10 +73,11 @@ export interface RepositorySetupStore {
   /** DI-21.18. The newest setup of the repository before the given one that holds a report, or null. */
   previousWithReport(productId: string, repositoryFullName: string, before: Date): Promise<RepositorySetupRecord | null>;
   /**
-   * docs/specs/setup-app-change-issues.md, DI-21.488. Every setup of the repository whose pull
-   * request Factoree last saw open, newest first.
+   * docs/specs/setup-app-change-issues.md, DI-21.488. Every setup of the repository with a pull
+   * request that is open, partial or closed, created after its newest merged setup, newest first. A
+   * closed one stays, because a human can reopen and merge it.
    */
-  openPullRequests(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]>;
+  unsettledPullRequests(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]>;
   /** docs/specs/setup-speed-and-history.md. The newest ended setup of the repository before the given one, or null. */
   latestEnded(productId: string, repositoryFullName: string, before: Date): Promise<RepositorySetupRecord | null>;
   /** docs/specs/setup-speed-and-history.md. Every setup of the repository, newest first. */

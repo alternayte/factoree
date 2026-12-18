@@ -67,13 +67,20 @@ export const createAppChangeActivities = (dependencies: AppChangeActivityDepende
 
   return {
     async afterSetupPush(input: { tenantId: string; repositoryFullName: string }): Promise<{ followUps: FollowUpSetup[] }> {
-      // DI-21.488. Every setup whose pull request Factoree last saw open, not only the newest: an
-      // older round can be the one that merged, and a newer one can be closed.
-      for (const open of await dependencies.setups.openPullRequests(input.tenantId, input.repositoryFullName)) {
+      // DI-21.488. Every unsettled setup, not only the newest: an older round can be the one that
+      // merged, a newer one can be closed, and a closed one can be reopened.
+      for (const open of await dependencies.setups.unsettledPullRequests(input.tenantId, input.repositoryFullName)) {
         if (open.pullRequestUrl === null) continue;
         const state = await stateOf(open.pullRequestUrl, open.githubInstallationId);
         if (state === "closed") {
-          await dependencies.setups.update(open.id, { status: "closed" });
+          if (open.status !== "closed") await dependencies.setups.update(open.id, { status: "closed" });
+          continue;
+        }
+        if (state === "open") {
+          if (open.status === "closed") {
+            const passed = (open.report?.parts ?? []).every((part) => part.passed);
+            await dependencies.setups.update(open.id, { status: passed ? "proposed" : "partial" });
+          }
           continue;
         }
         if (state !== "merged") continue;
