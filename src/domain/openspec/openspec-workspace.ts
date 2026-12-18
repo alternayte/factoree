@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
 import { FACTOREE_SCHEMA_DIGEST, FACTOREE_SCHEMA_DIRECTORY, digestOfFiles } from "./factoree-schema.js";
@@ -192,17 +193,23 @@ export const renderInWorkSprite = async (
   repositoryPath: string,
   change: OpenSpecChange,
 ): Promise<PreparedRender | { edited: true }> => {
-  const state = await readOpenSpecState(sandbox, ref, repositoryPath, change.name);
-  if (state.treeDigest !== change.treeDigest) return { edited: true };
-
-  const backup = await shell(sandbox, ref, repositoryPath, 'file="$(mktemp)" && tar -cf "$file" openspec && echo "$file"');
-  if (backup.exitCode !== 0) fail("Saving openspec/", backup);
-  const backupFile = backup.stdout.trim();
+  // A fixed path per repository: a capture that stopped between the render and the restore left its
+  // copy here, and the next capture puts it back first. A copy that is not the original fails the
+  // digest check below, so no planted file passes.
+  const backupFile = `/tmp/factoree-openspec-${createHash("sha256").update(repositoryPath).digest("hex").slice(0, 16)}.tar`;
   const restore = async (): Promise<void> => {
     const result = await shell(sandbox, ref, repositoryPath, 'rm -rf openspec && tar -xf "$1" && rm -f "$1"', [backupFile]);
     if (result.exitCode !== 0) fail("Restoring openspec/", result);
     await trustedGit(sandbox, ref, ["-C", repositoryPath, "reset", "-q", "--", "openspec"]);
   };
+  const leftover = await shell(sandbox, ref, repositoryPath, 'test -f "$1"', [backupFile]);
+  if (leftover.exitCode === 0) await restore();
+
+  const state = await readOpenSpecState(sandbox, ref, repositoryPath, change.name);
+  if (state.treeDigest !== change.treeDigest) return { edited: true };
+
+  const backup = await shell(sandbox, ref, repositoryPath, 'rm -f "$1" && tar -cf "$1" openspec', [backupFile]);
+  if (backup.exitCode !== 0) fail("Saving openspec/", backup);
 
   try {
     const tracked = await trustedGit(sandbox, ref, ["-C", repositoryPath, "ls-tree", "-d", "--name-only", "HEAD", "openspec/changes/archive/", "openspec/specs"]);
