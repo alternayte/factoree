@@ -1,0 +1,90 @@
+#!/bin/sh
+# docs/specs/system-packages.md. Installs the Debian packages of bootstrap.systemPackages as root,
+# then seals the sandbox. The sandbox user reaches it only through the sudoers rule of the image,
+# and only with package names: no option, no path and no version reaches apt. It reads only the
+# Debian archive of the image's own release, so a repository cannot add a source.
+#
+# Factoree calls it once per sandbox, right after the checkout of the base and before the patch or
+# any repository command, with the names of the base configuration (or none). Every call seals:
+# a sealed sandbox installs nothing new, so neither a repository command nor an agent can gain a
+# package. A sealed sandbox accepts the names it sealed with, so a fork of a warm snapshot passes
+# with no network, also for a virtual package name.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# A bracket range like [a-z] matches upper case in some locales, so the name checks need C.
+LC_ALL=C
+export PATH LC_ALL
+cd /
+seal=/var/lib/factoree/system-packages.sealed
+sources=/opt/factoree/etc/apt/debian.list
+max=50
+
+if [ "$#" -gt "$max" ]; then
+  echo "factoree-system-packages: name at most $max Debian packages" >&2
+  exit 64
+fi
+for name in "$@"; do
+  # Debian Policy 5.6.1, and never a last "-": apt reads "name-" as a removal.
+  case "$name" in
+    [a-z0-9]*[a-z0-9+.]) ;;
+    *) echo "factoree-system-packages: \"$name\" is not a Debian package name" >&2; exit 64 ;;
+  esac
+  case "$name" in
+    *[!a-z0-9+.-]*) echo "factoree-system-packages: \"$name\" is not a Debian package name" >&2; exit 64 ;;
+  esac
+  if [ "${#name}" -gt 100 ]; then
+    echo "factoree-system-packages: \"$name\" is longer than 100 characters" >&2
+    exit 64
+  fi
+done
+
+# Each name is one validated word with no space, so a plain list keeps them.
+names="$*"
+
+seal_with() {
+  mkdir -p "${seal%/*}"
+  printf '%s\n' "$@" >"$seal.new"
+  mv -f "$seal.new" "$seal"
+}
+
+if [ -e "$seal" ]; then
+  missing=""
+  for name in "$@"; do
+    grep -qxF -- "$name" "$seal" && continue
+    status=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+    [ "$status" = "installed" ] || missing="$missing $name"
+  done
+  [ -z "$missing" ] && exit 0
+  echo "factoree-system-packages: Factoree sealed the system packages of this sandbox before any repository command ran, so it installs nothing new:$missing. Add them to bootstrap.systemPackages in .factoree/config.yaml." >&2
+  exit 77
+fi
+
+# A failed install still seals, with no name, so nothing after it can install.
+trap 'seal_with' EXIT
+missing=""
+for name in "$@"; do
+  status=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+  [ "$status" = "installed" ] || missing="$missing $name"
+done
+if [ -n "$missing" ]; then
+  DEBIAN_FRONTEND=noninteractive
+  export DEBIAN_FRONTEND
+  set -- -o "Dir::Etc::SourceList=$sources" -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3 -qq
+  apt-get "$@" update
+  # apt-get reads a name it does not know, and that holds a ".", as a regular expression, so each
+  # name must be a real or a virtual package of the archive, exactly.
+  for name in $missing; do
+    if ! apt-cache "$@" --all-names pkgnames "$name" | grep -qxF -- "$name"; then
+      echo "factoree-system-packages: \"$name\" is no package of the Debian archive of this image" >&2
+      exit 64
+    fi
+  done
+  # shellcheck disable=SC2086 # each missing name is one validated word
+  apt-get "$@" install -y --no-install-recommends -- $missing >/dev/null
+  apt-get clean
+  rm -rf /var/lib/apt/lists/*
+fi
+trap - EXIT
+# The seal holds every name of the call, installed before or now.
+# shellcheck disable=SC2086 # each name is one validated word
+seal_with $names

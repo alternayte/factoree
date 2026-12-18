@@ -73,6 +73,11 @@ RUN chown root:root /opt/factoree/bin/factoree-preview-proxy /opt/factoree/bin/f
 # docs/specs/sandbox-memory-and-size.md. The peak memory and disk of a sandbox.
 COPY factoree-resource-sampler /opt/factoree/bin/factoree-resource-sampler
 RUN chown root:root /opt/factoree/bin/factoree-resource-sampler && chmod 755 /opt/factoree/bin/factoree-resource-sampler
+# docs/specs/system-packages.md. The Debian packages of bootstrap.systemPackages. sudo runs only
+# the root-owned helper, which reads only the Debian archive of this image's release over HTTPS.
+COPY factoree-system-packages /opt/factoree/bin/factoree-system-packages
+COPY setup-system-packages.sh /tmp/setup-system-packages.sh
+RUN sh /tmp/setup-system-packages.sh && rm /tmp/setup-system-packages.sh
 
 # Kiln runs every command as this user. Its home holds the workspace and the agent state. Rootless
 # Docker maps the container users onto its subordinate ids.

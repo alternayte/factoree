@@ -11,6 +11,8 @@ import {
   type WarmSnapshot,
   type WarmSnapshotStore,
 } from "~/domain/runs/warm-snapshot.js";
+import { systemPackagesScript } from "~/domain/runs/system-packages.js";
+import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 
 const IMAGE = `ghcr.io/alternayte/factoree-sandbox@sha256:${"a".repeat(64)}`;
@@ -128,9 +130,49 @@ describe("SandboxManager warm snapshots (docs/specs/kiln-sandbox-provider.md)", 
     await new SandboxManager({ sandbox, warmSnapshots: store }).prepare(input);
 
     const order = sandbox.calls.filter((call) => call === "snapshot" || call === "applyNetworkPolicy" || call === "exec:sh");
-    // Policy one, policy two, the bootstrap, the snapshot, then the agent policy.
-    expect(order).toEqual(["applyNetworkPolicy", "applyNetworkPolicy", "exec:sh", "snapshot", "applyNetworkPolicy"]);
+    // Policy one, the system package seal, policy two, the bootstrap, the snapshot, then the agent policy.
+    expect(order).toEqual(["applyNetworkPolicy", "exec:sh", "applyNetworkPolicy", "exec:sh", "snapshot", "applyNetworkPolicy"]);
     expect([...store.rows.values()]).toEqual([{ ...stored(KEY), snapshotId: "snap-1" }]);
+  });
+
+  // docs/specs/system-packages.md, DI-21.482. A patch must never run before the seal: its code could
+  // call the helper and install a package of its own choice as root.
+  it("installs the base's system packages and seals before the patch and the bootstrap, with the archive open only for the install", async () => {
+    const sandbox = new WarmFakeSandbox(CONFIG_YAML.replace("  command: npm ci\n", "  command: npm ci\n  systemPackages: [sqlite3, jq]\n"));
+    await new SandboxManager({ sandbox }).prepare(input, () => {
+      sandbox.calls.push("patch");
+      return Promise.resolve();
+    });
+
+    const install = systemPackagesScript(["jq", "sqlite3"]);
+    const steps = sandbox.calls.filter((call) => call === "patch" || call === "exec:sh");
+    const scripts = sandbox.commands.filter((command) => command.file === "sh").map((command) => command.args[command.args.length - 1] ?? "");
+    expect(scripts[0]).toBe(install);
+    expect(scripts.some((script) => script.endsWith("\nnpm ci"))).toBe(true);
+    expect(steps.slice(0, 2)).toEqual(["exec:sh", "patch"]);
+    // Only the install step reaches the Debian archive: not the bootstrap, not the agent.
+    const policies = sandbox.policies.map((policy) => policy.allowedDomains);
+    expect(policies.filter((domains) => domains.includes("deb.debian.org"))).toHaveLength(1);
+    expect(policies[1]).toContain("deb.debian.org");
+  });
+
+  it("fails a list of system packages on a provider without the sandbox image, and seals nothing there", async () => {
+    const plain = (configYaml: string): FakeSandbox => {
+      const sandbox = new FakeSandbox({ enforcesNetworkPolicy: true, supportsCheckpoints: false, supportsExposedServices: true, supportsCustomImage: false, supportsDocker: false, bindsCredentials: true });
+      sandbox.onExec = (command) => {
+        const last = command.args[command.args.length - 1] ?? "";
+        if (command.file === "cat" && last.endsWith(".factoree/config.yaml")) return { exitCode: 0, stdout: configYaml, stderr: "" };
+        if (command.file === "git" && command.args.includes("rev-parse")) return { exitCode: 0, stdout: `${HEAD}\n`, stderr: "" };
+        return { exitCode: 0, stdout: "", stderr: "" };
+      };
+      return sandbox;
+    };
+    const none = plain(CONFIG_YAML);
+    await new SandboxManager({ sandbox: none }).prepare({ ...input, browserTools: false });
+    expect(none.commands.some((command) => (command.args[command.args.length - 1] ?? "").includes("factoree-system-packages"))).toBe(false);
+
+    const named = plain(CONFIG_YAML.replace("  command: npm ci\n", "  command: npm ci\n  systemPackages: [jq]\n"));
+    await expect(new SandboxManager({ sandbox: named }).prepare({ ...input, browserTools: false })).rejects.toThrow(RunConfigurationError);
   });
 
   it("removes the snapshot a new one replaces", async () => {
@@ -440,5 +482,26 @@ describe("SandboxManager set snapshots (docs/specs/change-sets.md, DI-21.135, DI
     expect(sandbox.destroyed).toEqual(["warm-run-1"]);
     expect(prepared.ref.id).not.toBe("warm-run-1");
     expect(gitLines(sandbox).filter((line) => line.startsWith("clone"))).toHaveLength(2);
+  });
+
+  // docs/specs/system-packages.md, DI-21.482. The first target's snapshot is sealed with its own
+  // names, and the sealed helper refuses any other, so the set must not use it.
+  it("starts the set cold when another target names system packages the first target's snapshot did not install", async () => {
+    const store = new MemoryWarmSnapshotStore();
+    await store.save({ ...stored(KEY), repositoryUrl: API });
+    const sandbox = new WarmFakeSandbox();
+    const base = sandbox.onExec;
+    sandbox.onExec = (command) => {
+      const last = command.args[command.args.length - 1] ?? "";
+      if (command.file === "cat" && last.includes("/acme/web/") && last.endsWith(".factoree/config.yaml")) {
+        return { exitCode: 0, stdout: CONFIG_YAML.replace("  command: npm ci\n", "  command: npm ci\n  systemPackages: [libpq-dev]\n"), stderr: "" };
+      }
+      return base!(command);
+    };
+    const prepared = await new SandboxManager({ sandbox, warmSnapshots: store }).prepare(setInput);
+
+    expect(sandbox.restored).toEqual(["snap-old"]);
+    expect(sandbox.destroyed).toEqual(["warm-run-1"]);
+    expect(prepared.ref.id).not.toBe("warm-run-1");
   });
 });

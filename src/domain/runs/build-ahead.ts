@@ -84,6 +84,7 @@ export const bootstrapKeyOfConfig = (
     docker: runtime.docker === true,
     files: selectKeyFiles(files, keyFilePatternsOf(runtime)),
     credentials,
+    systemPackages: runtime.systemPackages ?? [],
   });
 };
 

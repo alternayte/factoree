@@ -36,6 +36,14 @@ jobs:
       - run: npm run ui:lint
       - run: npm run ui:build
       - run: npm run gen:check
+  # docs/specs/system-packages.md. The root helper of the sandbox image installs once, seals, and
+  # refuses everything else, as `agent`, in a container of the image's base.
+  system-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f tests/sandbox/system-packages.Dockerfile -t factoree-system-packages-test sandbox
+      - run: docker run --rm -v "$PWD/tests/sandbox/system-packages.sh:/test.sh:ro" factoree-system-packages-test
   integration:
     runs-on: ubuntu-latest
     # The integration tests inject the real per-container URL, so a placeholder is correct.

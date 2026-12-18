@@ -24,6 +24,7 @@ import { readRepositoryConfig, readRepositoryInstructions } from "./repository-c
 import type { SandboxMinimum } from "~/domain/settings/install-settings.js";
 import type { CheckpointRef, ProcessRef, Sandbox, SandboxRef } from "./sandbox.js";
 import { BROWSER_TOOL_HOSTS, BROWSER_TOOLS_INSTALL_SCRIPT, BROWSER_TOOLS_POLL_MS, BROWSER_TOOLS_WAIT_MS } from "./browser-tools.js";
+import { installSystemPackages, normalizeSystemPackages, SYSTEM_PACKAGE_HOSTS } from "./system-packages.js";
 import { NetworkPolicyNotEnforcedError } from "./sandbox.js";
 import { SandboxSlotUnavailableError } from "./sandbox-slot-error.js";
 import {
@@ -844,6 +845,34 @@ export class SandboxManager {
         });
       }
 
+      // docs/specs/system-packages.md, DI-21.482. The packages of the base configuration install,
+      // and the sandbox seals, before a pull request head, a patch or any repository command. A
+      // warm fork is sealed already and passes with no network.
+      const systemPackages = normalizeSystemPackages(targets.flatMap((target) => target.runtime.systemPackages ?? []));
+      // DI-21.482. A set restored from its first target's snapshot holds that target's seal only, and
+      // a sealed helper installs no other name, so a set that needs more starts without the snapshot.
+      if (warm !== null && setTargets !== null && scope === "first") {
+        const sealed = targets[0]?.runtime.systemPackages ?? [];
+        if (systemPackages.some((name) => !sealed.includes(name))) {
+          this.options.logger?.info("the set needs system packages the first target's snapshot did not install, so the sandbox starts without it", {
+            run_id: input.runId,
+            snapshot_id: warm.snapshotId,
+          });
+          await sandbox.destroy(ref).catch(() => undefined);
+          return null;
+        }
+      }
+      if (systemPackages.length > 0) await applyEgress(sandbox, ref, [...repositoryHosts, ...SYSTEM_PACKAGE_HOSTS], egress);
+      const packages = await installSystemPackages(sandbox, ref, systemPackages);
+      if (!packages.installed) {
+        const detail = packages.log === "" ? "" : `: ${withoutUrlCredentials(packages.log).slice(-2_000)}`;
+        // A list the repository names is configuration, so a retry fails the same way. A seal with
+        // no list that fails is a fault of the sandbox.
+        if (systemPackages.length > 0) throw new RunConfigurationError(`${packages.reason}${detail}`);
+        throw new Error(`${packages.reason}${detail}`);
+      }
+      if (systemPackages.length > 0) await applyEgress(sandbox, ref, repositoryHosts, egress);
+
       // DI-21.301. A merge that conflicts lands the head first, so the bootstrap and the seed never
       // read a conflict marker. The conflicted merge replaces it after the warm snapshot.
       const conflicted: Array<{ target: PreparedTarget; merge: ConflictedMerge }> = [];
@@ -976,7 +1005,6 @@ export class SandboxManager {
       if (seeds && !oneStackAtATime) {
         for (const target of targets) await this.seed(sandbox, ref, target).catch((error: unknown) => stackFailed(error, `seed:${target.repository}`));
       }
-
       // docs/specs/change-sets.md, DI-21.145, DI-21.146. A check sprite of a change set, and the
       // build-ahead of a set, learn each target's fakes and wire each pair a fake names. The pairs a
       // set snapshot could not start run alone (DI-21.148).
@@ -1491,6 +1519,7 @@ export class SandboxManager {
       docker: runtime.docker === true,
       files: selectKeyFiles(await listRepositoryFiles(sandbox, ref, path), keyFilePatternsOf(runtime)),
       credentials: credentialKeyOf(access.credentials),
+      systemPackages: runtime.systemPackages ?? [],
     });
   }
 

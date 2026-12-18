@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFactoreeConfig } from "~/domain/products/factoree-config.js";
-import { DEFAULT_PROJECT_DEFAULTS, toProjectRuntimeConfig } from "~/domain/runs/project-runtime-config.js";
+import { bootstrapAllowListOf, DEFAULT_PROJECT_DEFAULTS, toProjectRuntimeConfig } from "~/domain/runs/project-runtime-config.js";
+import { bootstrapKeyOf } from "~/domain/runs/warm-snapshot.js";
 
 const IDENTITY = "identity:\n  product: checkout-platform\n  linear:\n    teamKey: PAY\n";
 
@@ -106,6 +107,29 @@ describe("toProjectRuntimeConfig", () => {
   it("carries no bootstrap command when the file names none", () => {
     const resolved = toProjectRuntimeConfig(parseFactoreeConfig(minimum), DEFAULT_PROJECT_DEFAULTS);
     expect(resolved.runtime.bootstrapCommand).toBeNull();
+  });
+
+  // docs/specs/system-packages.md, DI-21.480. The packages never reach the bootstrap command or its
+  // allow list: Factoree installs them in a step of its own, before any repository command.
+  it("carries the sorted system packages apart from the bootstrap command, and keys the warm snapshot with them", () => {
+    const packages = (bootstrap: string): ReturnType<typeof toProjectRuntimeConfig>["runtime"] =>
+      toProjectRuntimeConfig(parseFactoreeConfig(minimum.replace("version: 1", `version: 1\nbootstrap:\n${bootstrap}`)), {
+        ...DEFAULT_PROJECT_DEFAULTS,
+        allowedDomains: ["registry.npmjs.org"],
+      }).runtime;
+    const keyOf = (runtime: ReturnType<typeof packages>): string =>
+      bootstrapKeyOf({ bootstrapCommand: runtime.bootstrapCommand, warmCommand: null, allowedDomains: bootstrapAllowListOf(runtime), systemPackages: runtime.systemPackages ?? [] });
+
+    const runtime = packages("  command: npm ci\n  systemPackages: [sqlite3, jq, jq]\n");
+    expect(runtime).toMatchObject({ bootstrapCommand: "npm ci", systemPackages: ["jq", "sqlite3"], bootstrapAllowedDomains: [] });
+    expect(bootstrapAllowListOf(runtime)).toEqual(["registry.npmjs.org"]);
+
+    const none = packages("  command: npm ci\n");
+    expect(none.systemPackages).toBeUndefined();
+    // A reordered list keeps the key, a changed list changes it, and no list keeps the key it had before the field.
+    expect(keyOf(packages("  command: npm ci\n  systemPackages: [jq, sqlite3]\n"))).toBe(keyOf(runtime));
+    expect(keyOf(runtime)).not.toBe(keyOf(none));
+    expect(keyOf(none)).toBe(bootstrapKeyOf({ bootstrapCommand: "npm ci", warmCommand: null, allowedDomains: ["registry.npmjs.org"] }));
   });
 
   it("normalises the allow list to lower case and removes a duplicate", () => {

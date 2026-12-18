@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { installSystemPackages, SYSTEM_PACKAGE_HOSTS, sealSandbox } from "~/domain/runs/system-packages.js";
 import { withTrailers } from "~/domain/publishing/commit-trailers.js";
 import { choreSubjectOf } from "~/domain/publishing/commit-format.js";
 import { parseDocument } from "yaml";
@@ -307,8 +308,13 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     allowedDomains: string[],
     /** docs/specs/registry-mapping.md, DI-21.387. The mappings the setup froze. */
     mappings: readonly RegistryMapping[],
+    /** The proof seals in its install step, after the checkout of the base. */
+    sealLater = false,
   ): Promise<SandboxRef> => {
     const ref = await sandbox.create({ runId: setupSandboxRunId(setupId), tenantId: egress.tenantId, productId: egress.productId });
+    // docs/specs/system-packages.md, B-2. The setup agent and the repository commands of the proof
+    // get no root package install. The proof installs the proposed packages before it seals.
+    if (!sealLater) await sealSandbox(sandbox, ref);
     await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, egress.tenantId, egress.productId, mappings);
     await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
     await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", ref.workspacePath], cwd: "/" });
@@ -341,10 +347,18 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     if (provider !== undefined && snapshot !== null && snapshot.template === provider.template) {
       try {
         const ref = await provider.restore({ runId: setupSandboxRunId(setup.id), tenantId: setup.tenantId, productId: setup.productId }, snapshot.snapshotId);
-        await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
-        await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
-        await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
-        await startResourceSampler(dependencies.sandbox, ref);
+        try {
+          // A snapshot of an older image may hold no seal.
+          await sealSandbox(sandbox, ref);
+          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
+          await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
+          await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
+          await startResourceSampler(dependencies.sandbox, ref);
+        } catch (error) {
+          // The cold start below needs the slot this sandbox holds.
+          await dependencies.sandbox.destroy(ref).catch(() => undefined);
+          throw error;
+        }
         return { ref, warm: true, egress };
       } catch (error) {
         if (error instanceof SandboxSlotUnavailableError) throw error;
@@ -389,7 +403,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // the size it proves is the size the merge gives every later run.
       const proofSandbox = await sandboxOf(setup, product, url, sandboxMinimumOf(config));
       const egress = await credentialEgressOf(proofSandbox, setup.tenantId, setup.productId, setup.repositoryFullName);
-      let ref = await createSandbox(proofSandbox, setup.id, egress, repositoryHosts, mappings);
+      let ref = await createSandbox(proofSandbox, setup.id, egress, repositoryHosts, mappings, true);
       const parts: SetupPartResult[] = [];
       // docs/specs/run-diagnostics.md. The allow list of the phase a part ran in, for its host hints.
       let phaseAllowList: string[] = repositoryHosts;
@@ -494,6 +508,29 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           logTail: failureExcerpt(`${result.stdout}\n${result.stderr}`),
         };
       };
+      /**
+       * docs/specs/system-packages.md, DI-21.482. The install step of a run: the proposed packages
+       * install, and the sandbox seals, before any repository command. A warm restore is sealed
+       * already and passes with no network. A failed install fails the bootstrap part.
+       */
+      const installPackages = async (afterRestore: boolean): Promise<boolean> => {
+        const packages = runtime.systemPackages ?? [];
+        if (packages.length > 0) await applyEgress(dependencies.sandbox, ref, [...repositoryHosts, ...SYSTEM_PACKAGE_HOSTS], egress);
+        const outcome = await installSystemPackages(proofSandbox, ref, packages);
+        if (packages.length > 0) await applyEgress(dependencies.sandbox, ref, repositoryHosts, egress);
+        if (outcome.installed) return true;
+        if (packages.length === 0) throw new Error(`${outcome.reason}: ${outcome.log.slice(0, 500)}`);
+        const part: SetupPartResult = {
+          kind: "bootstrap",
+          name: "bootstrap",
+          passed: false,
+          reason: afterRestore ? `After a warm restore, ${outcome.reason}` : outcome.reason,
+          ...(outcome.log === "" ? {} : { logTail: failureExcerpt(outcome.log) }),
+        };
+        if (afterRestore) replace(part);
+        else record(part);
+        return false;
+      };
       /** docs/specs/proof-without-a-page.md. Runs one probe as a check sprite runs it, as `agent`, with its proof input. */
       const proveProbe = async (
         path: string,
@@ -558,6 +595,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           throw error;
         }
 
+        const packagesInstalled = await installPackages(false);
+
         // Policy two: the bootstrap phase, with the repository hosts and the bootstrap allow list.
         phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
         await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
@@ -573,7 +612,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             record({ kind: "services", name: "services", passed: false, reason: "the stack did not start", logTail: String(error) });
           }
         }
-        record(await runBootstrap(primary.path, false));
+        if (packagesInstalled) record(await runBootstrap(primary.path, false));
         const coldBootstrapPassed = parts.some((part) => part.kind === "bootstrap" && part.passed);
         if (coldBootstrapPassed && servicesPassed && services !== null) {
           try {
@@ -612,6 +651,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           primary = await refreshPrimary(dependencies.sandbox, ref, { url, ref: session.baseSha }, readToken);
           await applyProposal(primary.path);
           await rewriteRegistrySources(dependencies.sandbox, ref, primary.path, mappings, "forward");
+          const warmPackagesInstalled = await installPackages(true);
           phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
           await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
           let warmServicesPassed = true;
@@ -624,9 +664,9 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               replace({ kind: "services", name: "services", passed: false, reason: "the stack did not start after a warm restore", logTail: String(error) });
             }
           }
-          const warmBootstrap = await runBootstrap(primary.path, true);
-          if (!warmBootstrap.passed) replace(warmBootstrap);
-          warmProof = warmBootstrap.passed && warmServicesPassed ? "passed" : "failed";
+          const warmBootstrap = warmPackagesInstalled ? await runBootstrap(primary.path, true) : null;
+          if (warmBootstrap !== null && !warmBootstrap.passed) replace(warmBootstrap);
+          warmProof = warmBootstrap !== null && warmBootstrap.passed && warmServicesPassed ? "passed" : "failed";
           warmProofMs = Date.now() - warmStarted;
         }
 

@@ -58,6 +58,8 @@ export interface BootstrapInputs {
    * hosts and, for `github`, its repositories. A secret or a token rotation is not part of it.
    */
   credentials?: readonly string[];
+  /** docs/specs/system-packages.md. The sorted Debian packages of `bootstrap.systemPackages`. */
+  systemPackages?: readonly string[];
 }
 
 /** The config file itself. Its fields that change a snapshot are already in the key. */
@@ -101,6 +103,7 @@ export const bootstrapKeyOf = (inputs: BootstrapInputs): string => {
         ...(inputs.docker === true && services === null ? { docker: true } : {}),
         ...(files.length === 0 ? {} : { files: files.map((file) => [file.path, file.sha]) }),
         ...((inputs.credentials ?? []).length === 0 ? {} : { credentials: [...(inputs.credentials ?? [])].sort() }),
+        ...((inputs.systemPackages ?? []).length === 0 ? {} : { systemPackages: [...(inputs.systemPackages ?? [])].sort() }),
       }),
     )
     .digest("hex");
