@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-18
+
+### Fixed
+
+- The triage sandbox of a PR follow-up run, the check sandbox of a bring-current run and the delivery of the context files send heartbeats. Before, a sandbox that took longer than 2 minutes to build failed the run with `activity Heartbeat timeout` on each retry (GitHub issue 225).
+- The publication steps send heartbeats. Before, a publication that took longer than 2 minutes failed with the same heartbeat timeout.
+- A workflow proxy with a heartbeat timeout now accepts only the activities that send heartbeats, so the typecheck refuses the next gap.
+
 ## [0.40.0] - 2026-12-17
 
 ### Added
