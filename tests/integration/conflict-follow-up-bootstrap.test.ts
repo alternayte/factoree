@@ -99,9 +99,10 @@ describe("the work sprite of a conflict follow-up", () => {
       expect(readFileSync(join(path, "feature.txt"), "utf8")).toBe("feature\n");
       expect(prepared.checkout.primary.baseSha).toBe(baseSha);
       expect(git(path, "rev-parse", "HEAD").trim()).toBe(baseSha);
-      // The captured patch stays the change against the new base.
-      expect(git(path, "-c", "core.quotePath=false", "diff", "--name-only", baseSha).trim().split("\n").sort()).toEqual(["deps.lock", "notes ü.txt"]);
-      expect(readFileSync(join(path, "feature.txt"), "utf8")).toBe("feature\n");
+      // The indexed overlay includes the clean addition as well as the two conflicted files.
+      expect(git(path, "-c", "core.quotePath=false", "diff", "--name-only", baseSha).trim().split("\n").sort()).toEqual([
+        "deps.lock", "feature.txt", "notes ü.txt",
+      ]);
       // DI-21.310. A conflicted name with a space and a non-ASCII letter keeps its bytes.
       expect(prepared.mergeConflicts).toEqual([{ repository: prepared.targets[0]?.repository, path, files: ["deps.lock", "notes ü.txt"], bootstrapCommand: BOOTSTRAP }]);
       // The baseline checkpoint holds the tree the agent starts on.

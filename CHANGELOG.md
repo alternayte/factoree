@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `bootstrap.systemPackages`, the Debian packages a repository needs beside its mise toolchains. Factoree installs them as root through a root-owned helper of the sandbox image, in one step right after the checkout of the base and before the patch or any repository command, and that step seals the sandbox, so no repository command and no agent can install a package. `deb.debian.org` is open only during that step. The setup session and the retro sandboxes seal before their agent. Fly Sprites and the local adapter fail a list with a reason. The setup prompt is `setup@21` (docs/specs/system-packages.md, DI-21.480 to DI-21.483).
+- Git submodules. Every checkout initializes the submodules of `.gitmodules` at the commits the index names, over HTTPS only, with a same-host SSH URL rewritten to the HTTPS origin and each submodule push URL disabled. A patch that adds or bumps a submodule reproduces in the check sprite and at publication, also from a warm snapshot. `.gitmodules` joins the warm snapshot key, the setup derived hosts name its hosts, and the read token of a checkout covers the product's accepted repositories of the same GitHub App installation. A patch that points a submodule at a commit its remote does not hold fails with the reason (DI-21.484 to DI-21.487).
 
 ## [0.40.1] - 2026-12-18
 

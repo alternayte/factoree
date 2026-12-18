@@ -49,6 +49,7 @@ export interface RepositoryTextFile {
 
 /** The base names of the files that can name a derived host. */
 const FILE_NAMES = new Set([
+  ".gitmodules",
   ".npmrc",
   ".yarnrc",
   ".yarnrc.yml",
@@ -85,6 +86,7 @@ export const DERIVED_HOST_FILE_LIMIT = 40;
 
 /** The paths Factoree reads when the repository tree is too large to list. */
 export const DERIVED_HOST_ROOT_FILES = [
+  ".gitmodules",
   ".npmrc",
   ".yarnrc.yml",
   "package.json",
@@ -339,6 +341,51 @@ const fromGradle = (text: string): Found[] =>
   [...text.matchAll(/maven\s*[({][^})]*?["']((?:https?):\/\/[^"']+)["']/g)].flatMap((match) => registryAt(match[1]!));
 
 /**
+ * `.gitmodules`: each `url` of a submodule section. Relative paths resolve against `repositoryFullName`
+ * on `github.com` when known, and HTTP(S), SSH or `git://` URLs keep their literal text for mapping.
+ */
+const fromGitmodules = (text: string, repositoryFullName?: string): Found[] => {
+  const found: Found[] = [];
+  let inSubmodule = false;
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (trimmed === "" || trimmed.startsWith("#") || trimmed.startsWith(";")) continue;
+    const section = /^\[([^\]]+)\]$/.exec(trimmed);
+    if (section !== null) {
+      inSubmodule = /^submodule(?:\s|$)/i.test(section[1]!.trim());
+      continue;
+    }
+    if (!inSubmodule) continue;
+    const match = /^url\s*=\s*(.+)$/i.exec(trimmed);
+    if (match === null) continue;
+    const raw = match[1]!.trim().replace(/^"(.*)"$/, "$1").trim();
+    if (raw === "") continue;
+    if (raw.startsWith("./") || raw.startsWith("../")) {
+      if (repositoryFullName === undefined) continue;
+      try {
+        const resolved = new URL(raw, `https://github.com/${repositoryFullName}/`).toString();
+        const repository = githubRepositoryOf(resolved);
+        if (repository !== null) found.push({ host: "github.com", kind: "git", repository, urls: [raw] });
+      } catch {
+        continue;
+      }
+      continue;
+    }
+    const scpOrSpec = gitDependencyOf(raw);
+    if (scpOrSpec !== null) {
+      found.push(...git(scpOrSpec, raw));
+      continue;
+    }
+    const host = hostOfUrl(raw);
+    if (host !== null) {
+      const repository = githubRepositoryOf(raw);
+      found.push({ host, kind: "git", ...(repository === null ? {} : { repository }), urls: [raw] });
+    }
+  }
+  return found;
+};
+
+/**
  * CI workflows, Dockerfiles and devcontainer files: the registry settings they pass to the package
  * managers, such as `registry-url`, `source-url`, `NUGET_SOURCE`, `PIP_INDEX_URL` or `GOPROXY`.
  */
@@ -360,9 +407,10 @@ const fromBuildSettings = (text: string): Found[] => {
   return found;
 };
 
-const parserOf = (path: string): ((text: string) => Found[]) | null => {
+const parserOf = (path: string, repositoryFullName?: string): ((text: string) => Found[]) | null => {
   if (isWorkflow(path)) return fromBuildSettings;
   const name = baseName(path);
+  if (name === ".gitmodules") return (text) => fromGitmodules(text, repositoryFullName);
   if (name === ".npmrc") return fromNpmrc;
   if (name === ".yarnrc" || name === ".yarnrc.yml") return fromYarnrc;
   if (name === "package.json") return fromPackageJson;
@@ -395,10 +443,14 @@ const foundIsMapped = (found: Found, mappings: readonly RegistryMapping[]): bool
  * by `mappings` is decided on every URL and module pattern of an entry, before its lists are cut to
  * `DERIVED_HOST_URL_LIMIT`, and stored as `mapped`.
  */
-export const deriveHosts = (files: readonly RepositoryTextFile[], mappings: readonly RegistryMapping[] = []): DerivedHost[] => {
+export const deriveHosts = (
+  files: readonly RepositoryTextFile[],
+  mappings: readonly RegistryMapping[] = [],
+  repositoryFullName?: string,
+): DerivedHost[] => {
   const byKey = new Map<string, DerivedHost>();
   for (const file of files) {
-    const parse = parserOf(file.path);
+    const parse = parserOf(file.path, repositoryFullName);
     if (parse === null) continue;
     for (const found of parse(file.text)) {
       // DI-21.390. A Go module pattern entry has its own key, so it never merges with a git
@@ -506,5 +558,6 @@ export const readDerivedHosts = async (
   return deriveHosts(
     files.filter((file): file is RepositoryTextFile => file !== null),
     mappings,
+    fullName,
   );
 };
