@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-19
+
+### Added
+
+- The OpenSpec design record. A Factoree OpenSpec change holds a `design.md` when the run decided something beyond the proposal, rendered from data frozen with the validation contract under the `spec-driven` sections: Context (the repository's own contracts, ADRs and specs), Goals / Non-Goals, Decisions and Risks / Trade-offs. A PR follow-up run merges it per section. The Factoree schema gains an optional `design` artifact, so a repository on the 0.42.0 schema reads OpenSpec only until its next setup run proposes the new schema (docs/specs/openspec-design-record.md, DI-21.493).
+
 ## [0.42.0] - 2026-12-18
 
 ### Added
