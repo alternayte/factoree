@@ -7,6 +7,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { TargetEdge } from "~/domain/runs/merge-order.js";
 import { isPreviewRelativePath } from "~/domain/validation/preview-url.js";
 import { COMMIT_TYPES, type CommitType } from "~/domain/publishing/commit-types.js";
+import { SPEC_CHANGES_SCHEMA_LINE, specChangeProposalSchema } from "~/domain/openspec/spec-change.js";
 
 /**
  * docs/specs/egress-honesty-and-issue-status.md, DI-21.47. One host the work needs and the sandbox
@@ -125,6 +126,9 @@ const proposalSchemaOf = (criteriaLimit: number) =>
       // docs/specs/commit-format.md. The change type of the commit subject, with the ticket sentence
       // it follows from. Null when the repository asks for none, and in an older proposal.
       commitType: z.object({ type: z.enum(COMMIT_TYPES), quote: z.string() }).strict().nullable().default(null),
+      // docs/specs/openspec.md. The spec deltas of each OpenSpec repository, as data. Factoree's gate
+      // decides what freezes, and Factoree renders the files. An older proposal names none.
+      specChanges: z.array(specChangeProposalSchema).max(REFINER_TARGETS_LIMIT).default([]),
     })
     .strict();
 
@@ -220,7 +224,8 @@ export const REFINER_PROPOSAL_SCHEMA = [
   '  "conflicts": [{ "subject": string, "left": { "item": string, "quote": string }, "right": { "item": string, "quote": string } }],',
   '  "decisionAnswers": [{ "key": string, "changeRequested": boolean, "answer": string }],',
   '  "context": [{ "ref": string, "reason": string }],',
-  `  "commitType": { "type": ${COMMIT_TYPES.map((type) => `"${type}"`).join(" | ")}, "quote": string } | null`,
+  `  "commitType": { "type": ${COMMIT_TYPES.map((type) => `"${type}"`).join(" | ")}, "quote": string } | null,`,
+  SPEC_CHANGES_SCHEMA_LINE,
   "}",
 ].join("\n");
 

@@ -132,6 +132,15 @@ export const runEventDetailSchemas = {
    * check of a pull request, because it has not accepted `checks: write`. The PR workflow goes on.
    */
   state_check_refused: z.object({ pullRequest: z.string(), headSha: z.string(), status: z.number(), reason: z.string() }),
+  /**
+   * docs/specs/openspec.md. The repository holds a changed Factoree schema, so the run only reads its
+   * OpenSpec specs and writes no change.
+   */
+  openspec_schema_changed: z.object({ repository: z.string() }),
+  /** docs/specs/openspec.md. The implementer changed `openspec/`, so the attempt repairs. */
+  openspec_edit: z.object({ repository: z.string() }),
+  /** docs/specs/openspec.md. Factoree's own render, archive or validation of the OpenSpec change failed. */
+  openspec_failed: z.object({ repository: z.string(), step: z.enum(["render", "archive", "validate"]), error: z.string() }),
   run_ended: z.object({
     status: z.string(),
     reason: z.string().nullable(),
@@ -158,6 +167,8 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "proposal_rejected",
   "cost_cap_reached",
   "secret_in_patch",
+  "openspec_edit",
+  "openspec_failed",
 ];
 
 /** The run or the setup run an event belongs to. Exactly one. */

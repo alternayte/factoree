@@ -1,3 +1,4 @@
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { flippedAssertions, flipReason, planEntrySha256Of, type FlippedAssertion } from "~/domain/validation/flip.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { ValidationResultStore } from "~/domain/validation/validation-result-store.js";
@@ -84,6 +85,8 @@ export interface BuildValidationContractActivityInput {
   goal: string;
   acceptanceCriteria: ValidationCriterion[];
   humanAssertions: string[];
+  /** docs/specs/openspec.md. The gated OpenSpec changes of the refiner. Absent when the run writes none. */
+  openSpec?: OpenSpecChange[];
 }
 
 export interface BuildValidationContractActivityOutput {
@@ -114,6 +117,8 @@ export interface BuildValidationContractActivityOutput {
    */
   testPaths?: string[];
   onBase?: Record<string, OnBase>;
+  /** docs/specs/openspec.md. The frozen OpenSpec changes, which each check sprite capture renders. Absent when none froze. */
+  openSpec?: OpenSpecChange[];
 }
 
 /**
@@ -416,6 +421,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
           manualAssertionIds: manualIdsOf(existing.assertions),
           browserAssertionIds: browserIdsOf(existing.assertions),
           ...baseFactsOf(existing.assertions),
+          ...(existing.openSpec === undefined ? {} : { openSpec: existing.openSpec }),
         };
       }
 
@@ -425,6 +431,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
         goal: input.goal,
         acceptanceCriteria: input.acceptanceCriteria,
         humanAssertions: input.humanAssertions,
+        ...(input.openSpec === undefined ? {} : { openSpec: input.openSpec }),
       });
 
       // SDD section 9 item 5. No observable success assertion exists, so the readiness gate
@@ -491,6 +498,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
         manualAssertionIds: manualIdsOf(stored.assertions),
         browserAssertionIds: browserIdsOf(stored.assertions),
         ...baseFactsOf(stored.assertions),
+        ...(stored.openSpec === undefined ? {} : { openSpec: stored.openSpec }),
       };
     } finally {
       metrics.validationContractDuration.observe(labels, (Date.now() - started) / 1000);

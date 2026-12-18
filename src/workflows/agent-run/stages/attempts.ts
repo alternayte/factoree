@@ -10,7 +10,7 @@ import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
 import { targetResultsSentence } from "../../../domain/publishing/change-set.js";
 import { buildVerifyActivities, cancelActivities, validationActivities } from "../activities.js";
-import { causeOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
+import { causeOf, openSpecEditFindingsOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { CostCapReached, type Run } from "../run.js";
 import {
@@ -342,6 +342,18 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
           "SECRET",
           "the patch adds a secret",
           secretFindings,
+        );
+        continue;
+      }
+      // docs/specs/openspec.md. Factoree writes the OpenSpec change itself. An implementer edit of
+      // openspec/ fails the check, and the implementer puts the files back in its repair.
+      const openSpecFindings = openSpecEditFindingsOf(error);
+      if (openSpecFindings !== null && patched(PATCH.openSpecEdit)) {
+        await state.repair(
+          { reason: "VERIFICATION_FAILED", sentence: "The implementer changed openspec/", detail: `${openSpecFindings.join(" ")} ` },
+          "VERIFICATION",
+          "the implementer changed openspec/, which Factoree writes itself",
+          openSpecFindings,
         );
         continue;
       }

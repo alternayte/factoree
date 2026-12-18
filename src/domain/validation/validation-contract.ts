@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 
 /** SDD section 24 fixes the document schema version. */
 export const VALIDATION_CONTRACT_VERSION = 1 as const;
@@ -78,6 +79,12 @@ export interface ValidationContract {
   workItem: string;
   goal: string;
   assertions: ValidationAssertion[];
+  /**
+   * docs/specs/openspec.md. The OpenSpec change of each target that holds the Factoree schema. It
+   * hashes with the contract. Absent when the run writes none, and in an older contract, so the hash
+   * of an older contract does not change.
+   */
+  openSpec?: OpenSpecChange[];
 }
 
 export class ValidationContractInvalidError extends Error {
@@ -179,6 +186,28 @@ const assertionBlock = (assertion: ValidationAssertion): string[] => [
  * of Phase 7, the Reviewer of Phase 8, and the Proof Pack of Phase 10. It holds no credential and
  * no file body.
  */
+/** docs/specs/openspec.md. The spec requirements the run adds, modifies or removes, for the agents to read. */
+const openSpecBlock = (changes: OpenSpecChange[]): string[] =>
+  changes.length === 0
+    ? []
+    : [
+        "## OpenSpec",
+        "",
+        "Factoree writes these spec changes after the implementer. No agent changes openspec/.",
+        "",
+        ...changes.flatMap((change) => [
+          `### ${change.repository}: ${change.name}`,
+          "",
+          ...(change.capabilities.length === 0
+            ? ["No spec change.", ""]
+            : change.capabilities.flatMap((delta) => [
+                ...delta.added.map((requirement) => `- ${delta.capability}: added "${requirement.name}": ${requirement.statement}`),
+                ...delta.modified.map((requirement) => `- ${delta.capability}: modified "${requirement.name}": ${requirement.statement}`),
+                ...delta.removed.map((removal) => `- ${delta.capability}: removed "${removal.name}"`),
+              ]).concat([""])),
+        ]),
+      ];
+
 export const renderValidationContract = (contract: ValidationContract): string =>
   [
     "# Validation Contract",
@@ -194,6 +223,7 @@ export const renderValidationContract = (contract: ValidationContract): string =
     "## Assertions",
     "",
     ...contract.assertions.flatMap(assertionBlock),
+    ...openSpecBlock(contract.openSpec ?? []),
     "## Rule",
     "",
     "This contract is frozen. You must not change it, and you must not weaken an assertion. " +

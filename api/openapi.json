@@ -15264,6 +15264,178 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "openspec_schema_changed"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "repository": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "repository"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "openspec_edit"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "repository": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "repository"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "openspec_failed"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "repository": {
+                                              "type": "string"
+                                            },
+                                            "step": {
+                                              "type": "string",
+                                              "enum": [
+                                                "render",
+                                                "archive",
+                                                "validate"
+                                              ]
+                                            },
+                                            "error": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "repository",
+                                            "step",
+                                            "error"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "run_ended"
                                           ]
                                         },
@@ -17831,6 +18003,178 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "openspec_schema_changed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "openspec_edit"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "openspec_failed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  },
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "render",
+                                      "archive",
+                                      "validate"
+                                    ]
+                                  },
+                                  "error": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository",
+                                  "step",
+                                  "error"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "run_ended"
                                 ]
                               },
@@ -18988,6 +19332,9 @@
                       "minLength": 1,
                       "pattern": "^[^/\\s]+\\/[^/\\s]+$"
                     }
+                  },
+                  "openSpec": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -20925,6 +21272,178 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "openspec_schema_changed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "openspec_edit"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "openspec_failed"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  },
+                                  "step": {
+                                    "type": "string",
+                                    "enum": [
+                                      "render",
+                                      "archive",
+                                      "validate"
+                                    ]
+                                  },
+                                  "error": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository",
+                                  "step",
+                                  "error"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "run_ended"
                                 ]
                               },
@@ -22782,6 +23301,178 @@
                                               "headSha",
                                               "status",
                                               "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "openspec_schema_changed"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "repository": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "repository"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "openspec_edit"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "repository": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "repository"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "openspec_failed"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "repository": {
+                                                "type": "string"
+                                              },
+                                              "step": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "render",
+                                                  "archive",
+                                                  "validate"
+                                                ]
+                                              },
+                                              "error": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "repository",
+                                              "step",
+                                              "error"
                                             ]
                                           },
                                           "createdAt": {

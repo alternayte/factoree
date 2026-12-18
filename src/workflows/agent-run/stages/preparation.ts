@@ -1,3 +1,4 @@
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { deprecatePatch } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { PrepareSandboxActivityOutput } from "~/activities/sandbox.activities.js";
@@ -43,6 +44,8 @@ export const targetsInput = (run: Run, bases: TargetBase[]): Pick<PrepareInput, 
 export class Workspace {
   /** docs/specs/change-sets.md, DI-21.138. The other present repositories a refiner may add. */
   readonly siblings: AgentRunProductRepositoryInput[];
+  /** docs/specs/openspec.md. The frozen OpenSpec changes, which each check sprite capture renders. */
+  openSpec: OpenSpecChange[] = [];
 
   constructor(
     private readonly run: Run,

@@ -1,3 +1,4 @@
+import { scenarioCitationsOf } from "~/domain/openspec/spec-change.js";
 import { latestBaseOutcomes, type BaseOutcomeRecord, type BaseOutcomeStore } from "~/domain/validation/base-run.js";
 import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
 import {
@@ -763,6 +764,17 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       ...(input.targetResults === undefined || input.targetResults.length === 0 ? {} : { targetResults: input.targetResults }),
       decisions: input.decisions ?? [],
       baseMove: input.baseMove ?? null,
+      // docs/specs/openspec.md. The frozen OpenSpec changes, with the criterion of each new scenario.
+      ...((contract?.openSpec ?? []).length === 0
+        ? {}
+        : {
+            openSpec: (contract?.openSpec ?? []).map((change) => ({
+              repository: change.repository,
+              change: change.name,
+              archiveDate: change.archiveDate,
+              scenarios: scenarioCitationsOf(change),
+            })),
+          }),
       // docs/specs/agent-session-usage-and-hangs.md. Cost is a metric beside the proof, never part of it.
       agentUsage: summarizeAgentSessions(sessionRows),
       waitedMs: input.waitedMs ?? 0,

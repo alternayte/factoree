@@ -3684,6 +3684,44 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "openspec_schema_changed";
+            message: string;
+            detail: {
+              repository: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "openspec_edit";
+            message: string;
+            detail: {
+              repository: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "openspec_failed";
+            message: string;
+            detail: {
+              repository: string;
+              step: "render" | "archive" | "validate";
+              error: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "run_ended";
             message: string;
             detail: {
@@ -4262,6 +4300,44 @@ export type ListRunEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "openspec_schema_changed";
+          message: string;
+          detail: {
+            repository: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "openspec_edit";
+          message: string;
+          detail: {
+            repository: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "openspec_failed";
+          message: string;
+          detail: {
+            repository: string;
+            step: "render" | "archive" | "validate";
+            error: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -4603,6 +4679,7 @@ export type StartRepositorySetupsData = {
   body: {
     linearWorkspaceId: string;
     repositories: Array<string>;
+    openSpec?: boolean;
   };
   path: {
     id: string;
@@ -5073,6 +5150,44 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "openspec_schema_changed";
+          message: string;
+          detail: {
+            repository: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "openspec_edit";
+          message: string;
+          detail: {
+            repository: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "openspec_failed";
+          message: string;
+          detail: {
+            repository: string;
+            step: "render" | "archive" | "validate";
+            error: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "run_ended";
           message: string;
           detail: {
@@ -5480,6 +5595,44 @@ export type ListRepositorySetupHistoryResponses = {
               headSha: string;
               status: number;
               reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "openspec_schema_changed";
+            message: string;
+            detail: {
+              repository: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "openspec_edit";
+            message: string;
+            detail: {
+              repository: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "openspec_failed";
+            message: string;
+            detail: {
+              repository: string;
+              step: "render" | "archive" | "validate";
+              error: string;
             };
             createdAt: string;
           }

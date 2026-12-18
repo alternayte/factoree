@@ -271,6 +271,11 @@ export interface ProofPackInput {
   modelWarning?: string | null;
   /** DI-15.23. The passes whose first Validation Plan Factoree rejected, in attempt order. */
   planCorrections?: ProofPackPlanCorrection[];
+  /**
+   * docs/specs/openspec.md. The OpenSpec change of each target that writes one, with the frozen
+   * criterion each new scenario proves. Absent when the run writes none.
+   */
+  openSpec?: ProofPackOpenSpec[];
   /** docs/specs/skill-registry.md. The skills the implementer loaded, and its skill proposals. */
   skills?: ProofPackSkill[];
   skillProposals?: ProofPackSkillProposal[];
@@ -854,6 +859,30 @@ const footer = (input: ProofPackInput, documentUrl: string | null): string =>
     documentUrl === null ? `${PROOF_PACK_DOCUMENT_NAME} not stored` : `[${PROOF_PACK_DOCUMENT_NAME}](${documentUrl})`,
   ].join(" · ");
 
+/** docs/specs/openspec.md. The OpenSpec change of one target in the proof pack. */
+export interface ProofPackOpenSpec {
+  repository: string;
+  change: string;
+  archiveDate: string;
+  scenarios: Array<{ capability: string; requirement: string; scenario: string; criterion: string }>;
+}
+
+/** docs/specs/openspec.md. One line per scenario, with the criterion of the frozen contract that proves it. */
+const openSpecLines = (changes: ProofPackOpenSpec[]): string[] =>
+  changes.length === 0
+    ? []
+    : [
+        "### OpenSpec",
+        "",
+        ...changes.flatMap((change) => [
+          `**${change.repository}:** \`openspec/changes/archive/${change.archiveDate}-${change.change}/\``,
+          ...(change.scenarios.length === 0
+            ? ["- No spec change."]
+            : change.scenarios.map((entry) => `- \`${entry.capability}\` "${line(entry.requirement)}", scenario "${line(entry.scenario)}": proved by ${entry.criterion}`)),
+          "",
+        ]),
+      ];
+
 /** docs/specs/proof-pack-and-visual-evidence.md. The short body a human reads in Linear. */
 export const renderProofPack = (input: ProofPackInput, documentUrl: string | null): string => {
   const attention = needsAttention(input);
@@ -899,6 +928,7 @@ export const renderProofPack = (input: ProofPackInput, documentUrl: string | nul
     "",
     ...checkLines(input),
     "",
+    ...openSpecLines(input.openSpec ?? []),
     ...(input.agentUsage === undefined || input.agentUsage.roles.length === 0 ? [] : [agentUsageLine(input.agentUsage, input.waitedMs ?? 0), ""]),
     ...(input.sandboxProvider === undefined || input.sandboxProvider === null ? [] : [`**Sandbox provider:** ${input.sandboxProvider}`, ""]),
     ...(skillLines(input).length === 0 ? [] : [...skillLines(input), ""]),

@@ -126,4 +126,6 @@ export const PATCH = {
   refinerContextSearch: "refiner-context-search",
   /** docs/specs/sandbox-url.md. A `patched` gate: a refiner without a reachable gateway freezes the suggestions. */
   sandboxUrl: "sandbox-url",
+  /** docs/specs/openspec.md. A `patched` gate: an implementer edit of `openspec/` is a repair finding. */
+  openSpecEdit: "openspec-edit",
 } as const;

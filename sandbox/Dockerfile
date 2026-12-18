@@ -9,6 +9,8 @@ ARG OPENCODE_VERSION=1.19.5
 ARG CLAUDE_CODE_VERSION=2.1.319
 ARG AGENT_BROWSER_VERSION=0.37.1
 ARG PUPPETEER_BROWSERS_VERSION=3.2.6
+# docs/specs/openspec.md. A pinned OpenSpec CLI that renders and archives the change of a run.
+ARG OPENSPEC_VERSION=2.4.1
 
 # git for the checkouts, iproute2 and procps for the preview port check, unzip for the browser
 # download, and the shared libraries and fonts chrome-headless-shell needs for a screenshot.
@@ -26,7 +28,7 @@ RUN apt-get update \
 # binary, so its script only links it.
 RUN npm install -g --prefix /opt/factoree --ignore-scripts --no-audit --no-fund \
       "opencode-ai@${OPENCODE_VERSION}" "agent-browser@${AGENT_BROWSER_VERSION}" \
-      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+      "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" "@fission-ai/openspec@${OPENSPEC_VERSION}" \
  && (cd /opt/factoree/lib/node_modules/opencode-ai && node postinstall.mjs) \
  && (cd /opt/factoree/lib/node_modules/@anthropic-ai/claude-code && node install.cjs) \
  && (cd /opt/factoree/lib/node_modules/agent-browser && node scripts/postinstall.js) \
@@ -89,3 +91,5 @@ ENV PATH=/opt/factoree/bin:/home/agent/.local/share/mise/shims:/home/agent/.loca
 # docs/specs/claude-code-runner.md. The root-owned CLI cannot update itself, and Claude Code sends
 # no telemetry: the agent phase allows the model host only.
 ENV DISABLE_UPDATES=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+# docs/specs/openspec.md. The OpenSpec CLI sends no telemetry: no phase allows its host.
+ENV OPENSPEC_TELEMETRY=0 DO_NOT_TRACK=1

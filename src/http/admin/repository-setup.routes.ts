@@ -155,6 +155,8 @@ const repositorySetupSchema = z.object({
 const startSchema = z.object({
   linearWorkspaceId: z.string().min(1),
   repositories: z.array(z.string().min(1).regex(/^[^/\s]+\/[^/\s]+$/)).min(1).max(50),
+  /** docs/specs/openspec.md. The setup proposes OpenSpec with the Factoree schema. */
+  openSpec: z.boolean().optional(),
 });
 
 const ACTIVE: ReadonlyArray<RepositorySetupRecord["status"]> = ["queued", "running"];
@@ -475,6 +477,7 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
           repositoryFullName: fullName,
           githubInstallationId: candidates.get(fullName)!.githubInstallationId,
           workflowId,
+          ...(body.data.openSpec === true ? { openSpec: true } : {}),
         });
         if (!(await dependencies.startSetup({ setupId: setup.id, workflowId }))) {
           await dependencies.setups.update(setup.id, {
