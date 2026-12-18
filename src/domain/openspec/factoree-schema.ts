@@ -97,7 +97,7 @@ const SCHEMA_YAML = [
   "      Use only these sections, and omit an empty one: Context, Goals / Non-Goals, Decisions, Risks / Trade-offs.",
   "      Context lists the contracts, ADRs and specs the change follows. Each Decisions line says what was decided and why.",
   "      Each section holds at most 10 bullet lines. Write each line as one sentence.",
-  ...WRITING_RULES.slice(0, 1).map((rule) => `      ${rule}`),
+  ...[WRITING_RULES[0] ?? "", WRITING_RULES.at(-1) ?? ""].map((rule) => `      ${rule}`),
   "      Do not restate the proposal or the specs.",
   "    requires:",
   "      - proposal",

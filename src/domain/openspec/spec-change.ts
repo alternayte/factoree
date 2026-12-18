@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { FACTOREE_SCHEMA_NAME, FILLER_WORDS, SPEC_LIMITS } from "./factoree-schema.js";
+import { describeDecision, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import type { AuthorityClass } from "~/domain/context/authority.js";
 
 /**
  * docs/specs/openspec.md. One scenario of a frozen spec delta. `body` is the Markdown under its
@@ -651,27 +653,33 @@ export const scenarioCitationsOf = (change: OpenSpecChange): Array<{ capability:
 export const DESIGN_LIMITS = { lines: 10, characters: 300 } as const;
 
 /** The context classes with authority to decide. Source files and plain documentation are noise in a record. */
-const DESIGN_AUTHORITY = new Set(["machine_readable_contract", "accepted_adr", "architecture_documentation"]);
+const DESIGN_AUTHORITY: ReadonlySet<AuthorityClass> = new Set<AuthorityClass>(["machine_readable_contract", "accepted_adr", "architecture_documentation"]);
+
+/** The decision kinds of each section. A commit type is mechanical, so it records nothing a reader needs. */
+const NON_GOAL_KINDS: ReadonlySet<FactoreeDecision["kind"]> = new Set<FactoreeDecision["kind"]>(["not_built"]);
+const RISK_KINDS: ReadonlySet<FactoreeDecision["kind"]> = new Set<FactoreeDecision["kind"]>(["visual_evidence", "dropped", "spec"]);
+const SKIPPED_KINDS: ReadonlySet<FactoreeDecision["kind"]> = new Set<FactoreeDecision["kind"]>(["commit_type"]);
 
 const oneLine = (text: string): string => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= DESIGN_LIMITS.characters ? flat : `${flat.slice(0, DESIGN_LIMITS.characters - 1)}…`;
 };
 
+const MORE = /^and \d+ more$/;
+
+/** Each line once, at most the line limit, with a last "and <n> more" line for what the cut drops. */
 const capped = (lines: string[]): string[] => {
-  const unique = [...new Set(lines.map(oneLine).filter((line) => line !== ""))];
+  const unique = [...new Set(lines.map(oneLine).filter((line) => line !== "" && !MORE.test(line)))];
   return unique.length <= DESIGN_LIMITS.lines ? unique : [...unique.slice(0, DESIGN_LIMITS.lines), `and ${String(unique.length - DESIGN_LIMITS.lines)} more`];
 };
 
 export interface DesignInput {
   goal: string;
-  contextItems: ReadonlyArray<{ authority: string; repository: string | null; path: string | null; sha: string | null; ref: string }>;
+  /** The frozen context items of the change's own repository. */
+  contextItems: ReadonlyArray<{ authority: AuthorityClass; repository: string | null; path: string | null; sha: string | null; ref: string }>;
   /** Each decision Factoree took before the contract froze. */
-  decisions: ReadonlyArray<{ kind: string; statement: string; reason: string }>;
+  decisions: ReadonlyArray<FactoreeDecision>;
 }
-
-const sentenceOf = (decision: { statement: string; reason: string }): string =>
-  `Factoree ${decision.statement.trim().replace(/[.\s]+$/, "")}, because ${decision.reason.trim().replace(/[.\s]+$/, "")}.`;
 
 /**
  * docs/specs/openspec-design-record.md. The design record of a run from frozen data, or null when
@@ -688,11 +696,12 @@ export const designRecordOf = (input: DesignInput): DesignRecord | null => {
           : `${item.ref} (${item.authority})`,
       ),
   );
+  const kept = input.decisions.filter((decision) => !SKIPPED_KINDS.has(decision.kind));
   const nonGoals = capped(
-    input.decisions.filter((decision) => decision.kind === "not_built").map((decision) => /^did not build "(.*)"$/s.exec(decision.statement.trim())?.[1] ?? decision.statement),
+    kept.filter((decision) => NON_GOAL_KINDS.has(decision.kind)).map((decision) => /^did not build "(.*)"$/s.exec(decision.statement.trim())?.[1] ?? decision.statement),
   );
-  const risks = capped(input.decisions.filter((decision) => decision.kind === "visual_evidence" || decision.kind === "dropped").map(sentenceOf));
-  const decisions = capped(input.decisions.filter((decision) => !["not_built", "visual_evidence", "dropped"].includes(decision.kind)).map(sentenceOf));
+  const risks = capped(kept.filter((decision) => RISK_KINDS.has(decision.kind)).map(describeDecision));
+  const decisions = capped(kept.filter((decision) => !NON_GOAL_KINDS.has(decision.kind) && !RISK_KINDS.has(decision.kind)).map(describeDecision));
   if (context.length + nonGoals.length + risks.length + decisions.length === 0) return null;
   return { context, goals: input.goal.trim() === "" ? [] : [oneLine(input.goal)], nonGoals, decisions, risks };
 };
@@ -727,11 +736,31 @@ export const parseDesignFile = (markdown: string): DesignFile => {
   return file;
 };
 
-/** Merges an earlier design file with a later one: per section, the earlier lines first, each line once. */
+/** The context line of an item without its SHA, so a newer SHA of the same file replaces the older line. */
+const contextKey = (line: string): string => line.replace(/@[0-9a-f]{7}(?= \()/, "");
+
+/**
+ * Merges an earlier design file with a later one, per section, and cuts each list again. The later
+ * goal replaces the earlier goal, a context file keeps its newest SHA, and every other line keeps
+ * the earlier lines first, each line once.
+ */
 export const mergeDesignFiles = (earlier: DesignFile, later: DesignFile): DesignFile => {
   const merged: DesignFile = new Map();
   for (const heading of [...new Set([...DESIGN_SECTIONS.map((section) => section.heading), ...earlier.keys(), ...later.keys()])]) {
-    const lines = [...new Set([...(earlier.get(heading) ?? []), ...(later.get(heading) ?? [])])];
+    const before = (earlier.get(heading) ?? []).filter((line) => !MORE.test(line));
+    const after = (later.get(heading) ?? []).filter((line) => !MORE.test(line));
+    let lines: string[];
+    if (heading === "Goals / Non-Goals") {
+      const goals = after.filter((line) => line.startsWith("Goal: "));
+      const nonGoals = [...before, ...after].filter((line) => !line.startsWith("Goal: "));
+      lines = [...(goals.length > 0 ? goals : before.filter((line) => line.startsWith("Goal: "))), ...capped(nonGoals)];
+    } else if (heading === "Context") {
+      const byFile = new Map<string, string>();
+      for (const line of [...before, ...after]) byFile.set(contextKey(line), line);
+      lines = capped([...byFile.values()]);
+    } else {
+      lines = capped([...before, ...after]);
+    }
     if (lines.length > 0) merged.set(heading, lines);
   }
   return merged;

@@ -435,31 +435,39 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
         };
       }
 
-      // docs/specs/openspec-design-record.md. The design record reads only what froze before the contract.
-      let openSpec = input.openSpec;
-      if (openSpec !== undefined && openSpec.length > 0) {
-        const context = (await dependencies.contextContracts?.findByRun(input.tenantId, input.runId)) ?? null;
-        const design = designRecordOf({
-          goal: input.goal,
-          contextItems: (context?.items ?? []).map((item) => ({
-            authority: item.authority,
-            repository: item.reference.repository,
-            path: item.reference.path,
-            sha: item.reference.sha,
-            ref: item.reference.ref,
-          })),
-          decisions: input.decisions ?? [],
-        });
-        if (design !== null) openSpec = openSpec.map((change) => ({ ...change, design }));
-      }
-      const built = buildValidationContract({
+      let built = buildValidationContract({
         runId: input.runId,
         workItem: input.workItem,
         goal: input.goal,
         acceptanceCriteria: input.acceptanceCriteria,
         humanAssertions: input.humanAssertions,
-        ...(openSpec === undefined ? {} : { openSpec }),
+        ...(input.openSpec === undefined ? {} : { openSpec: input.openSpec }),
       });
+
+      // docs/specs/openspec-design-record.md. Only a contract that freezes gets a design record. It
+      // reads only what froze before the contract, and each repository lists its own context items.
+      if (built.contract.assertions.length > 0 && input.openSpec !== undefined && input.openSpec.length > 0) {
+        if (dependencies.contextContracts === undefined) throw new Error("buildValidationContract with OpenSpec changes requires ValidationActivityDependencies.contextContracts");
+        const context = await dependencies.contextContracts.findByRun(input.tenantId, input.runId);
+        const openSpec = input.openSpec.map((change) => {
+          const design = designRecordOf({
+            goal: input.goal,
+            contextItems: (context?.items ?? [])
+              .filter((item) => item.reference.repository?.toLowerCase() === change.repository.toLowerCase())
+              .map((item) => ({ authority: item.authority, repository: item.reference.repository, path: item.reference.path, sha: item.reference.sha, ref: item.reference.ref })),
+            decisions: input.decisions ?? [],
+          });
+          return design === null ? change : { ...change, design };
+        });
+        built = buildValidationContract({
+          runId: input.runId,
+          workItem: input.workItem,
+          goal: input.goal,
+          acceptanceCriteria: input.acceptanceCriteria,
+          humanAssertions: input.humanAssertions,
+          openSpec,
+        });
+      }
 
       // SDD section 9 item 5. No observable success assertion exists, so the readiness gate
       // fails and nothing freezes. See DI-6.3.

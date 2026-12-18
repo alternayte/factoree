@@ -127,8 +127,9 @@ describe("mergeDeltaFiles", () => {
 describe("designRecordOf (docs/specs/openspec-design-record.md)", () => {
   const source = { repository: "acme/app", path: "docs/adr/0003-queue.md", sha: "abcdef1234", ref: "r" };
 
-  it("writes no record for a run that decided nothing beyond the proposal", () => {
+  it("writes no record for a run that decided nothing beyond the proposal or only chose the commit type", () => {
     expect(designRecordOf({ goal: "Export invoices.", contextItems: [{ ...source, authority: "source_code" }], decisions: [] })).toBeNull();
+    expect(designRecordOf({ goal: "Export invoices.", contextItems: [], decisions: [{ kind: "commit_type", statement: 'chose the commit type "feat"', reason: "the ticket adds behaviour" }] })).toBeNull();
   });
 
   it("sorts frozen data into the spec-driven sections and renders design.md", () => {
@@ -160,5 +161,15 @@ describe("designRecordOf (docs/specs/openspec-design-record.md)", () => {
     const design = parseDesignFile(renderChange({ ...gated.changes[0]!, design: later }, new Map(), earlier).files["design.md"] ?? "");
     expect(design.get("Decisions")).toEqual(["Factoree chose A, because B.", "Factoree chose B, because C."]);
     expect(design.get("Goals / Non-Goals")).toEqual(["Goal: Export invoices."]);
+  });
+
+  it("cuts a merged list to the limit again", () => {
+    const gated = gate({ why: "Customers need a file copy.", capabilities: [] });
+    const lines = (from: number) => Array.from({ length: 8 }, (_, index) => `Factoree chose ${String(from + index)}, because x.`);
+    const earlier = parseDesignFile(`# Design\n\n## Decisions\n\n${lines(0).map((line) => `- ${line}`).join("\n")}\n`);
+    const later = { context: [], goals: [], nonGoals: [], decisions: lines(100), risks: [] };
+    const merged = parseDesignFile(renderChange({ ...gated.changes[0]!, design: later }, new Map(), earlier).files["design.md"] ?? "").get("Decisions") ?? [];
+    expect(merged).toHaveLength(11);
+    expect(merged.at(-1)).toBe("and 6 more");
   });
 });
