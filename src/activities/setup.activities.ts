@@ -542,6 +542,28 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         else record(part);
         return false;
       };
+      /**
+       * DI-21.487. A submodule that does not check out, such as one on a host outside the allow list,
+       * fails the bootstrap part with the git output, so the report names the host. It does not end
+       * the setup.
+       */
+      const syncProofSubmodules = async (checkout: { path: string; url: string }, afterRestore: boolean): Promise<boolean> => {
+        try {
+          await syncSubmodules(dependencies.sandbox, ref, checkout, readToken);
+          return true;
+        } catch (error) {
+          const part: SetupPartResult = {
+            kind: "bootstrap",
+            name: "bootstrap",
+            passed: false,
+            reason: afterRestore ? "After a warm restore, the git submodules did not check out" : "the git submodules did not check out",
+            logTail: failureExcerpt(error instanceof Error ? error.message : String(error)),
+          };
+          if (afterRestore) replace(part);
+          else record(part);
+          return false;
+        }
+      };
       /** docs/specs/proof-without-a-page.md. Runs one probe as a check sprite runs it, as `agent`, with its proof input. */
       const proveProbe = async (
         path: string,
@@ -612,7 +634,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
         await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
         await probeHosts(dependencies.sandbox, ref, reachableDerivedHosts, "derived host");
-        await syncSubmodules(dependencies.sandbox, ref, primary, readToken);
+        const submodulesSynced = await syncProofSubmodules(primary, false);
         const services = runtime.services ?? null;
         let servicesPassed = true;
         if (runtime.docker === true) {
@@ -624,7 +646,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             record({ kind: "services", name: "services", passed: false, reason: "the stack did not start", logTail: String(error) });
           }
         }
-        if (packagesInstalled) record(await runBootstrap(primary.path, false));
+        if (packagesInstalled && submodulesSynced) record(await runBootstrap(primary.path, false));
         const coldBootstrapPassed = parts.some((part) => part.kind === "bootstrap" && part.passed);
         if (coldBootstrapPassed && servicesPassed && services !== null) {
           try {
@@ -666,7 +688,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           const warmPackagesInstalled = await installPackages(true);
           phaseAllowList = [...bootstrapAllowList, ...egress.access.hosts];
           await applyEgress(dependencies.sandbox, ref, bootstrapAllowList, egress);
-          await syncSubmodules(dependencies.sandbox, ref, primary, readToken);
+          const warmSubmodulesSynced = await syncProofSubmodules(primary, true);
           let warmServicesPassed = true;
           if (runtime.docker === true) {
             try {
@@ -677,7 +699,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               replace({ kind: "services", name: "services", passed: false, reason: "the stack did not start after a warm restore", logTail: String(error) });
             }
           }
-          const warmBootstrap = warmPackagesInstalled ? await runBootstrap(primary.path, true) : null;
+          const warmBootstrap = warmPackagesInstalled && warmSubmodulesSynced ? await runBootstrap(primary.path, true) : null;
           if (warmBootstrap !== null && !warmBootstrap.passed) replace(warmBootstrap);
           warmProof = warmBootstrap !== null && warmBootstrap.passed && warmServicesPassed ? "passed" : "failed";
           warmProofMs = Date.now() - warmStarted;
@@ -1126,7 +1148,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           if (error instanceof RegistryMappingConflictError) return { kind: "failed", reason: error.message };
           throw error;
         }
-        await syncSubmodules(dependencies.sandbox, ref, primary, token);
+        // DI-21.487. A submodule that does not check out leaves its folder empty. The agent still
+        // runs: the derived hosts name the submodule host, and the agent proposes it.
+        await syncSubmodules(dependencies.sandbox, ref, primary, token).catch((error: unknown) =>
+          dependencies.logger.warn("the git submodules did not check out in the setup sandbox", { setup_id: setup.id, error: withoutUrlCredentials(String(error)).slice(0, 500) }),
+        );
         // The agent may start the stack itself to try it. A provider without Docker runs none.
         // The capabilities of the provider that runs this sandbox, which the ref names.
         const owner = dependencies.sandbox.forProvider === undefined ? dependencies.sandbox : await dependencies.sandbox.forProvider(ref.adapter);

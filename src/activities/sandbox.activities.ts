@@ -25,7 +25,7 @@ import type {
   ProjectRuntimeConfig,
   VerificationCommand,
 } from "~/domain/runs/project-runtime-config.js";
-import type { RepositorySpec } from "~/domain/runs/checkout.js";
+import { refuseUnreachableSubmoduleCommits, type RepositorySpec } from "~/domain/runs/checkout.js";
 import { repositorySlugOfUrl } from "~/domain/products/repository-url.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import { loadRunnerEnvironment } from "~/domain/products/runner-credentials.js";
@@ -926,6 +926,7 @@ const prepareSetCheckSandbox = async (
   const captured: Array<SandboxTarget & VerifiedPatch> = [];
   for (const target of workTargets) {
     captured.push({ ...target, ...(await capturePatch(patchDependencies, { ref: workRef, primaryPath: target.path, baseSha: target.baseSha })) });
+    await refuseUnreachableSubmoduleCommits(dependencies.sandbox, workRef, target.path, target.baseSha);
   }
   // docs/specs/run-recovery.md. A follow-up run reads what each target last tried. A failed write
   // costs the follow-up its reference and nothing else.
@@ -1281,6 +1282,12 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
             primaryPath: input.work.primaryPath,
             baseSha: input.work.baseSha,
           });
+          await refuseUnreachableSubmoduleCommits(
+            dependencies.sandbox,
+            { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },
+            input.work.primaryPath,
+            input.work.baseSha,
+          );
           // docs/specs/run-recovery.md. A follow-up run reads what this run last tried. A failed
           // write costs the follow-up its reference and nothing else.
           await dependencies.runs.recordLastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.primary.url), captured.patchBase64, input.attempt).catch((error: unknown) => {

@@ -202,7 +202,7 @@ export const syncSubmodules = async (
       "--recursive",
     ],
     ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
-  });
+  }, true);
   await run(sandbox, ref, {
     file: "git",
     args: [
@@ -215,6 +215,31 @@ export const syncSubmodules = async (
       "git clean -ffd && git remote set-url --push origin DISABLED_BY_FACTOREE",
     ],
   });
+};
+
+/**
+ * DI-21.486. Refuses a staged patch that points a submodule at a commit that no remote branch or tag
+ * of the submodule holds, such as a commit the implementer made inside the submodule. Factoree never
+ * pushes a submodule, so a check sprite could not fetch that commit, and a publication would point
+ * at nothing. Runs in the work sprite after the capture staged every change.
+ */
+export const refuseUnreachableSubmoduleCommits = async (sandbox: Sandbox, ref: SandboxRef, path: string, baseSha: string): Promise<void> => {
+  const raw = await run(sandbox, ref, { file: "git", args: ["-C", path, "diff", "--cached", "--raw", "--no-abbrev", baseSha] });
+  for (const line of raw.stdout.split("\n")) {
+    // :<old mode> <new mode> <old sha> <new sha> <status>\t<path>
+    const match = /^:\d{6} 160000 [0-9a-f]{40} ([0-9a-f]{40}) [AM]\t(.+)$/.exec(line);
+    if (match === null) continue;
+    const [, commit, submodule] = match as unknown as [string, string, string];
+    const holders = await sandbox.exec(ref, {
+      file: "git",
+      args: ["-C", `${path}/${submodule}`, "for-each-ref", "--count=1", "--contains", commit, "refs/remotes", "refs/tags"],
+    });
+    if (holders.exitCode === 0 && holders.stdout.trim() !== "") continue;
+    throw new RunConfigurationError(
+      `The patch points the submodule ${submodule} at commit ${commit}, which only the work sprite holds. Factoree never pushes a submodule, ` +
+        "so no check sprite and no pull request can reach that commit. Change the submodule repository in its own work item, then point the submodule at a commit its remote holds.",
+    );
+  }
 };
 
 /** SDD section 32. Checks out the primary repository. The worktree is writable. */
@@ -321,6 +346,13 @@ const refreshCheckout = async (
     ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
   });
   await run(sandbox, ref, { file: "git", args: ["-C", path, "checkout", "--force", "--detach", "FETCH_HEAD"] });
+  // DI-21.485. A warm snapshot holds each submodule at the commit of its own base. The checkout above
+  // does not move them, and `git add -A` in the patch capture would stage those stale commits over
+  // the gitlinks of the new base or of the patch. Emptied, a submodule is unpopulated, as in a cold
+  // clone, until `syncSubmodules` checks it out at the commit the index names.
+  if (await hasConfiguredSubmodules(sandbox, ref, path)) {
+    await run(sandbox, ref, { file: "git", args: ["-C", path, "submodule", "deinit", "--all", "--force"] });
+  }
   await run(sandbox, ref, { file: "git", args: ["-C", path, "clean", "-ffd"] });
   const head = await run(sandbox, ref, { file: "git", args: ["-C", path, "rev-parse", "HEAD"] });
   const baseSha = head.stdout.trim();
