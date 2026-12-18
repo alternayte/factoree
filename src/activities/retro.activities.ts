@@ -1,4 +1,5 @@
 import type { McpToolPort } from "~/adapters/mcp/mcp-json-rpc-client.js";
+import { sealSandbox } from "~/domain/runs/system-packages.js";
 import { CLAUDE_CREDENTIAL_NAMES, claudeApiHostOf, hasClaudeCredential } from "~/domain/products/agent-settings.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
@@ -229,6 +230,8 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
       const hosts = useGateway ? [...new Set([...modelHosts, new URL(gateway.sandboxUrl).hostname])] : modelHosts;
       const ref: SandboxRef = await sandbox.create({ runId: sessionRunId, tenantId: input.tenantId, productId: input.productId });
       try {
+        // docs/specs/system-packages.md, B-2. The agent gets no root package install.
+        await sealSandbox(sandbox, ref);
         await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId);
         await dependencies.sandbox.applyNetworkPolicy(ref, { allowedDomains: hosts });
         // docs/specs/sandbox-url.md. A sandbox that cannot reach the gateway gets no dead MCP server:

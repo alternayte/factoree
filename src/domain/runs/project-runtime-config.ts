@@ -27,6 +27,11 @@ export interface ProjectRuntimeConfig {
    * the allow list. The agent phase never gets them. Absent in an old history.
    */
   bootstrapAllowedDomains?: string[];
+  /**
+   * docs/specs/system-packages.md. The sorted Debian packages Factoree installs as root before any
+   * repository command. Absent when the repository names none, and in an old history.
+   */
+  systemPackages?: string[];
   /** docs/specs/repository-setup-and-services.md. The compose stack, or null. Absent in an old history. */
   services?: ServicesConfig | null;
   /** docs/specs/repository-setup-and-services.md. True when the sandbox runs Docker. Absent in an old history. */
@@ -143,7 +148,7 @@ import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import type { BrowserLimits } from "~/domain/validation/browser-limits.js";
 import { effectiveRepairBudget, type RepairBudgetSource } from "./repair-budget.js";
 import { wantsCommitType } from "~/domain/publishing/commit-format.js";
-import { normalizeSystemPackages, SYSTEM_PACKAGE_HOSTS, withSystemPackages } from "./system-packages.js";
+import { normalizeSystemPackages } from "./system-packages.js";
 
 /** SDD section 35. One configured deterministic verification command. */
 export interface VerificationCommand {
@@ -228,17 +233,16 @@ export const toProjectRuntimeConfig = (
   const systemPackages = normalizeSystemPackages(config.bootstrap?.systemPackages ?? []);
   return {
     runtime: {
-      // docs/specs/system-packages.md. The packages install first, so the key and every bootstrap path carry them.
-      bootstrapCommand: withSystemPackages(config.bootstrap?.command ?? null, systemPackages),
+      bootstrapCommand: config.bootstrap?.command ?? null,
+      // docs/specs/system-packages.md. Factoree installs them before any repository command.
+      ...(systemPackages.length === 0 ? {} : { systemPackages }),
       warmCommand: config.warm?.command ?? null,
       // The same normalisation the sandbox applies, so the value carried on the Run and the value
       // sent to the adapter can never differ.
       allowedDomains: narrowAllowList(config.sandbox.allowedDomains, defaults.allowedDomains),
       sandboxAllowListDeclared: config.sandbox.allowedDomains.length > 0,
       keyFiles: config.bootstrap?.keyFiles ?? [],
-      bootstrapAllowedDomains: [
-        ...new Set([...ecosystemHostsOf(config.bootstrap?.allowedDomains ?? []), ...(systemPackages.length === 0 ? [] : SYSTEM_PACKAGE_HOSTS)]),
-      ],
+      bootstrapAllowedDomains: ecosystemHostsOf(config.bootstrap?.allowedDomains ?? []),
       services:
         config.services === null
           ? null

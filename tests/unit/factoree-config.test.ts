@@ -98,7 +98,7 @@ describe("parseFactoreeConfig", () => {
   it("reads bootstrap.systemPackages and refuses anything but a Debian package name (docs/specs/system-packages.md)", () => {
     const withPackages = (list: string): string => minimum.replace("version: 1", `version: 1\nbootstrap:\n  command: npm ci\n  systemPackages: ${list}`);
     expect(parseFactoreeConfig(withPackages("[jq, libstdc++6, sqlite3]")).bootstrap?.systemPackages).toEqual(["jq", "libstdc++6", "sqlite3"]);
-    for (const refused of ["[--allow-unauthenticated]", '["jq=1.6"]', "[./tool.deb]", "[Jq]", "[j]", '["jq sqlite3"]']) {
+    for (const refused of ["[--allow-unauthenticated]", '["jq=1.6"]', "[./tool.deb]", "[Jq]", "[j]", '["jq sqlite3"]', "[sudo-]"]) {
       expect(() => parseFactoreeConfig(withPackages(refused)), refused).toThrow(/systemPackages/);
     }
     expect(() => parseFactoreeConfig(withPackages(`[${Array.from({ length: 51 }, (_, index) => `pkg${String(index)}`).join(", ")}]`))).toThrow(/systemPackages/);

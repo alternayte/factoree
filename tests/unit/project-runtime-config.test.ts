@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseFactoreeConfig } from "~/domain/products/factoree-config.js";
 import { bootstrapAllowListOf, DEFAULT_PROJECT_DEFAULTS, toProjectRuntimeConfig } from "~/domain/runs/project-runtime-config.js";
-import { SYSTEM_PACKAGES_HELPER } from "~/domain/runs/system-packages.js";
+import { bootstrapKeyOf } from "~/domain/runs/warm-snapshot.js";
 
 const IDENTITY = "identity:\n  product: checkout-platform\n  linear:\n    teamKey: PAY\n";
 
@@ -109,27 +109,27 @@ describe("toProjectRuntimeConfig", () => {
     expect(resolved.runtime.bootstrapCommand).toBeNull();
   });
 
-  // docs/specs/system-packages.md.
-  it("installs the system packages before the bootstrap command, and only the bootstrap phase reaches the Debian archive", () => {
+  // docs/specs/system-packages.md, DI-21.480. The packages never reach the bootstrap command or its
+  // allow list: Factoree installs them in a step of its own, before any repository command.
+  it("carries the sorted system packages apart from the bootstrap command, and keys the warm snapshot with them", () => {
     const packages = (bootstrap: string): ReturnType<typeof toProjectRuntimeConfig>["runtime"] =>
       toProjectRuntimeConfig(parseFactoreeConfig(minimum.replace("version: 1", `version: 1\nbootstrap:\n${bootstrap}`)), {
         ...DEFAULT_PROJECT_DEFAULTS,
         allowedDomains: ["registry.npmjs.org"],
       }).runtime;
+    const keyOf = (runtime: ReturnType<typeof packages>): string =>
+      bootstrapKeyOf({ bootstrapCommand: runtime.bootstrapCommand, warmCommand: null, allowedDomains: bootstrapAllowListOf(runtime), systemPackages: runtime.systemPackages ?? [] });
 
     const runtime = packages("  command: npm ci\n  systemPackages: [sqlite3, jq, jq]\n");
-    expect(runtime.bootstrapCommand).toBe(
-      `test -x ${SYSTEM_PACKAGES_HELPER} || { echo "bootstrap.systemPackages needs the Factoree sandbox image, and this sandbox does not run it" >&2; exit 78; }\n` +
-        `sudo -n ${SYSTEM_PACKAGES_HELPER} jq sqlite3 || exit $?\nnpm ci`,
-    );
-    expect(runtime.bootstrapAllowedDomains).toEqual(["deb.debian.org"]);
-    expect(runtime.allowedDomains).toEqual(["registry.npmjs.org"]);
-    expect(bootstrapAllowListOf(runtime)).toEqual(["registry.npmjs.org", "deb.debian.org"]);
+    expect(runtime).toMatchObject({ bootstrapCommand: "npm ci", systemPackages: ["jq", "sqlite3"], bootstrapAllowedDomains: [] });
+    expect(bootstrapAllowListOf(runtime)).toEqual(["registry.npmjs.org"]);
 
-    // A reordered list keeps the command, so it keeps the bootstrap key.
-    expect(packages("  command: npm ci\n  systemPackages: [jq, sqlite3]\n").bootstrapCommand).toBe(runtime.bootstrapCommand);
-    // A file with no packages keeps the command and the allow list it had before the field existed.
-    expect(packages("  command: npm ci\n")).toMatchObject({ bootstrapCommand: "npm ci", bootstrapAllowedDomains: [] });
+    const none = packages("  command: npm ci\n");
+    expect(none.systemPackages).toBeUndefined();
+    // A reordered list keeps the key, a changed list changes it, and no list keeps the key it had before the field.
+    expect(keyOf(packages("  command: npm ci\n  systemPackages: [jq, sqlite3]\n"))).toBe(keyOf(runtime));
+    expect(keyOf(runtime)).not.toBe(keyOf(none));
+    expect(keyOf(none)).toBe(bootstrapKeyOf({ bootstrapCommand: "npm ci", warmCommand: null, allowedDomains: ["registry.npmjs.org"] }));
   });
 
   it("normalises the allow list to lower case and removes a duplicate", () => {

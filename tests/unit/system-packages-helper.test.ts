@@ -13,14 +13,13 @@ const run = (args: string[]): { status: number | null; stderr: string } => {
 // docs/specs/system-packages.md. The helper refuses before it reads dpkg or apt, so this runs anywhere.
 describe("sandbox/factoree-system-packages", () => {
   it("refuses every name the config schema refuses", () => {
-    for (const name of ["--allow-unauthenticated", "-o", "jq=1.6", "./tool.deb", "/tmp/tool.deb", "Jq", "j", "jq sqlite3", "jq;id", "$(id)", "x".repeat(101)]) {
+    for (const name of ["--allow-unauthenticated", "-o", "jq=1.6", "./tool.deb", "/tmp/tool.deb", "Jq", "j", "jq sqlite3", "jq;id", "$(id)", "x".repeat(101), "sudo-", "ca-certificates-"]) {
       expect(SYSTEM_PACKAGE_NAME.test(name), name).toBe(false);
       expect(run([name]), name).toMatchObject({ status: 64 });
     }
   });
 
-  it("refuses no name and more names than the schema allows", () => {
-    expect(run([]).status).toBe(64);
+  it("refuses more names than the schema allows", () => {
     expect(run(Array.from({ length: SYSTEM_PACKAGES_MAX + 1 }, (_, index) => `pkg${String(index)}`)).status).toBe(64);
   });
 });

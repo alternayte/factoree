@@ -1,4 +1,5 @@
 import { buildInfo as defaultBuildInfo, type BuildInfo } from "~/config/build-info.js";
+import { sealSandbox } from "~/domain/runs/system-packages.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import { claudeApiHostOf, hasClaudeCredential, CLAUDE_CREDENTIAL_NAMES } from "~/domain/products/agent-settings.js";
 import { assertRunnerCredential } from "~/domain/products/runner-credentials.js";
@@ -185,6 +186,8 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
     }
     const ref: SandboxRef = await sandbox.create({ runId: sessionRunId, tenantId: retro.tenantIds[0]!, productId: "self-retro" });
     try {
+      // docs/specs/system-packages.md, B-2. The agent gets no root package install.
+      await sealSandbox(sandbox, ref);
       dependencies.sandbox.attachEnvironment(ref, environment);
       // DI-21.431. The egress is the model host only.
       await dependencies.sandbox.applyNetworkPolicy(ref, { allowedDomains: [modelHost] });

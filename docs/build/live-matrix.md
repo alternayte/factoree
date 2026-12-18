@@ -979,7 +979,7 @@ Spec: [`docs/specs/system-packages.md`](../specs/system-packages.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | A Kiln run of a repository with `bootstrap.systemPackages` loads the installed library in its verify commands, and its check sprite starts sealed. | not run | by hand |  |  |  |  |  |
+| 3 | A Kiln run and an E2B run of a repository with `bootstrap.systemPackages` load the installed library in their verify commands, and their check sprites start sealed. | not run | by hand |  |  |  |  |  |
 
 ## validator-prompt-facts
 
