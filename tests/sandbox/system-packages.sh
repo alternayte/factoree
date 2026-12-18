@@ -23,9 +23,10 @@ expect "a new name after the failed call is refused" 77 "sudo -n $helper jq"
 
 # The first call installs and seals.
 rm -f "$seal"
-expect "two packages install, one of them virtual" 0 "sudo -n $helper jq awk"
+# libz-dev is a virtual name that only zlib1g-dev provides, so dpkg never lists it as installed.
+expect "two packages install, one of them virtual" 0 "sudo -n $helper jq libz-dev"
 expect "the installed tool runs" 0 "jq --version"
-expect "the same names pass again, the virtual one from the seal" 0 "sudo -n $helper awk jq"
+expect "the same names pass again, the virtual one from the seal" 0 "sudo -n $helper libz-dev jq"
 expect "a new name is refused once sealed" 77 "sudo -n $helper sqlite3"
 expect "a call with no name passes once sealed" 0 "sudo -n $helper"
 expect "a removal is refused" 64 "sudo -n $helper sudo-"
