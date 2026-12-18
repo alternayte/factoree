@@ -25,19 +25,25 @@ type Setup = NonNullable<Repository["setup"]>;
 
 const ACTIVE: ReadonlyArray<Setup["status"]> = ["queued", "running"];
 
-const STATUS: Record<Setup["status"], { tone: "neutral" | "success" | "warning" | "danger"; label: string }> = {
+type Tone = "neutral" | "accent" | "success" | "warning" | "danger";
+
+// GitHub issue 216. An open setup pull request is work in progress, so it is blue, and only a
+// configured repository is green.
+const STATUS: Record<Setup["status"], { tone: Tone; label: string }> = {
   queued: { tone: "neutral", label: "queued" },
   running: { tone: "neutral", label: "running" },
-  proposed: { tone: "success", label: "pull request open" },
+  proposed: { tone: "accent", label: "pull request open" },
   partial: { tone: "warning", label: "partial pull request" },
   failed: { tone: "danger", label: "failed" },
   merged: { tone: "success", label: "merged" },
   unchanged: { tone: "success", label: "no change" },
+  // DI-21.488. Closed without a merge, by a human or by a newer setup.
+  closed: { tone: "neutral", label: "pull request closed" },
 };
 
 /** docs/specs/setup-speed-and-history.md. The badge of one setup; a skipped setup says so. */
 export function setupStatus(setup: Pick<Setup, "status" | "skippedFromSetupId">): {
-  tone: "neutral" | "success" | "warning" | "danger";
+  tone: Tone;
   label: string;
 } {
   if (setup.status === "unchanged" && setup.skippedFromSetupId !== null)
@@ -61,14 +67,14 @@ function State({ repository }: { repository: Repository }) {
       setup !== null && (setup.status === "proposed" || setup.status === "partial") && setup.pullRequestUrl !== null;
     return (
       <span className="flex flex-col items-start gap-1">
-        <Badge tone="success">active</Badge>
+        <Badge tone="success">configured</Badge>
         {repository.membership?.decidedBy ? (
           <span className="text-xs text-mute">accepted by {repository.membership.decidedBy}</span>
         ) : null}
         {running ? <span className="text-xs text-mute">setup {setup.status}</span> : null}
         {open ? (
-          <a className="link text-xs" href={setup.pullRequestUrl!} target="_blank" rel="noreferrer">
-            setup pull request open
+          <a className="text-xs" href={setup.pullRequestUrl!} target="_blank" rel="noreferrer">
+            <Badge tone="accent">setup pull request open</Badge>
           </a>
         ) : null}
       </span>
@@ -401,7 +407,7 @@ function RepositoryRow(props: {
           {setup ? (
             <>
               <span className="block">{formatDate(setup.createdAt)}</span>
-              {setup.pullRequestUrl ? (
+              {setup.pullRequestUrl && setup.status !== "closed" ? (
                 <a className="link" href={setup.pullRequestUrl} target="_blank" rel="noreferrer">
                   Pull request
                 </a>

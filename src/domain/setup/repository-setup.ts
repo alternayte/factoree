@@ -3,9 +3,10 @@ import type { SetupReport } from "./setup-report.js";
 
 /**
  * docs/specs/repository-setup-and-services.md. The state of one setup run. `unchanged`: the proven
- * config equals the one on the default branch, so no pull request opens (DI-21.20).
+ * config equals the one on the default branch, so no pull request opens (DI-21.20). `closed`: its
+ * pull request closed without a merge, by a human or because a newer setup replaced it (DI-21.488).
  */
-export type RepositorySetupStatus = "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged";
+export type RepositorySetupStatus = "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged" | "closed";
 
 /** The usage of the setup agent session, in the shape a run records per role. */
 export interface SetupSessionUsage {
@@ -71,8 +72,12 @@ export interface RepositorySetupStore {
   latestByProduct(productId: string): Promise<RepositorySetupRecord[]>;
   /** DI-21.18. The newest setup of the repository before the given one that holds a report, or null. */
   previousWithReport(productId: string, repositoryFullName: string, before: Date): Promise<RepositorySetupRecord | null>;
-  /** docs/specs/setup-app-change-issues.md. The newest setup of the repository whose pull request is open, or null. */
-  latestOpenPullRequest(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord | null>;
+  /**
+   * docs/specs/setup-app-change-issues.md, DI-21.488. Every setup of the repository with a pull
+   * request that is open, partial or closed, created after its newest merged setup, newest first. A
+   * closed one stays, because a human can reopen and merge it.
+   */
+  unsettledPullRequests(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]>;
   /** docs/specs/setup-speed-and-history.md. The newest ended setup of the repository before the given one, or null. */
   latestEnded(productId: string, repositoryFullName: string, before: Date): Promise<RepositorySetupRecord | null>;
   /** docs/specs/setup-speed-and-history.md. Every setup of the repository, newest first. */
@@ -96,8 +101,11 @@ export const setupWorkflowId = (tenantId: string, repositoryFullName: string): s
 /** The id a setup sandbox carries where a run sandbox carries its run id. */
 export const setupSandboxRunId = (setupId: string): string => `setup:${setupId}`;
 
+/** The prefix of every setup branch. */
+export const SETUP_BRANCH_PREFIX = "factoree/setup-";
+
 /** The branch a setup pull request uses. */
-export const setupBranchName = (setupId: string): string => `factoree/setup-${setupId}`;
+export const setupBranchName = (setupId: string): string => `${SETUP_BRANCH_PREFIX}${setupId}`;
 
 /**
  * docs/specs/setup-speed-and-history.md. The setup a new setup with this input key copies, or null

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { SETUP_BRANCH_PREFIX } from "~/domain/setup/repository-setup.js";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
 import {
   checkRunEventSchema,
@@ -358,6 +359,17 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       if (dependencies.pullRequestEvents !== undefined) {
         const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, number, routedEvent);
         if (routed !== "unmatched") return reply.code(200).send(routedReply(routed));
+      }
+      // GitHub issue 198, DI-21.488. A setup pull request has no run record. Its close, with or
+      // without a merge, and its reopen start the same reconcile as a push, which reads the state of every open
+      // setup pull request of the repository.
+      if (
+        (routedEvent.kind === "closed" || routedEvent.kind === "reopened") &&
+        pullRequest.head.ref?.startsWith(SETUP_BRANCH_PREFIX) === true &&
+        dependencies.setupAfterPush !== undefined
+      ) {
+        await dependencies.setupAfterPush({ tenantId, repositoryFullName: repository.full_name });
+        return reply.code(200).send({ status: "handled" });
       }
       // A pull request with no record: a run published it before the PR workflow existed, or a
       // failed-run draft. A close without a merge makes no push, so only this event says it ended.

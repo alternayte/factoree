@@ -70,12 +70,23 @@ export class PrismaRepositorySetupStore implements RepositorySetupStore {
     return row === null ? null : toRecord(row);
   }
 
-  async latestOpenPullRequest(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord | null> {
-    const row = await this.prisma.repositorySetup.findFirst({
-      where: { tenantId, repositoryFullName, status: { in: ["proposed", "partial"] }, pullRequestUrl: { not: null } },
+  async unsettledPullRequests(tenantId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]> {
+    const merged = await this.prisma.repositorySetup.findFirst({
+      where: { tenantId, repositoryFullName, status: "merged" },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    const rows = await this.prisma.repositorySetup.findMany({
+      where: {
+        tenantId,
+        repositoryFullName,
+        status: { in: ["proposed", "partial", "closed"] },
+        pullRequestUrl: { not: null },
+        ...(merged === null ? {} : { createdAt: { gt: merged.createdAt } }),
+      },
       orderBy: { createdAt: "desc" },
     });
-    return row === null ? null : toRecord(row);
+    return rows.map(toRecord);
   }
 
   async latestEnded(productId: string, repositoryFullName: string, before: Date): Promise<RepositorySetupRecord | null> {

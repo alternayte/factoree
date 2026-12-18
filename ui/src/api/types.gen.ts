@@ -4579,7 +4579,7 @@ export type ListRepositorySetupsResponses = {
     }>;
     setup: {
       id: string;
-      status: "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged";
+      status: "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged" | "closed";
       pullRequestUrl: string | null;
       failureMessage: string | null;
       report: string | null;
@@ -5126,7 +5126,7 @@ export type ListRepositorySetupHistoryResponses = {
    */
   200: Array<{
     id: string;
-    status: "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged";
+    status: "queued" | "running" | "proposed" | "partial" | "failed" | "merged" | "unchanged" | "closed";
     pullRequestUrl: string | null;
     failureMessage: string | null;
     report: string | null;

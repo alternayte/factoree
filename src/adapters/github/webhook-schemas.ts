@@ -100,7 +100,8 @@ export const pullRequestEventSchema = z.object({
     merge_commit_sha: z.string().nullish(),
     mergeable: z.boolean().nullish(),
     mergeable_state: z.string().nullish(),
-    head: z.object({ sha: z.string() }),
+    // GitHub issue 198. The head branch tells a setup pull request apart.
+    head: z.object({ sha: z.string(), ref: z.string().optional() }),
     base: z.object({ ref: z.string() }),
   }),
   repository: z.object({ full_name: z.string() }),

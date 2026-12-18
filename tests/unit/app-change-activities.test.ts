@@ -53,8 +53,8 @@ const build = (input: { setups: RepositorySetupRecord[]; mode?: AppChangeIssueMo
       Promise.resolve([...setups.values()].filter((setup) => setup.report !== null && setup.createdAt < before).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null),
     latestEnded: () => Promise.resolve(null),
     listForRepository: () => Promise.resolve([...setups.values()]),
-    latestOpenPullRequest: () =>
-      Promise.resolve([...setups.values()].reverse().find((setup) => (setup.status === "proposed" || setup.status === "partial") && setup.pullRequestUrl !== null) ?? null),
+    unsettledPullRequests: () =>
+      Promise.resolve([...setups.values()].reverse().filter((setup) => ["proposed", "partial", "closed"].includes(setup.status) && setup.pullRequestUrl !== null)),
     update: (id, patch) => {
       setups.set(id, { ...setups.get(id)!, ...patch });
       return Promise.resolve();
@@ -179,6 +179,28 @@ describe("afterSetupPush (docs/specs/setup-app-change-issues.md)", () => {
     await world.activities.afterSetupPush(push);
     expect(world.setups.get("setup-1")!.status).toBe("merged");
     expect(world.created).toEqual([]);
+  });
+
+  // GitHub issues 198 and 215, DI-21.488. Before, only the newest open setup was read, and a close
+  // without a merge had no state, so both rows read "pull request open" for ever.
+  it("reads every open setup: an older one that merged ends merged, and a newer one closed without a merge ends closed", async () => {
+    const newer = setupOf({ id: "setup-2", pullRequestUrl: "https://github.com/acme/anthology/pull/12", createdAt: new Date(1000), report: null });
+    const world = build({ setups: [setupOf({}), newer] });
+    world.states.set("acme/anthology#11", "merged");
+    world.states.set("acme/anthology#12", "closed");
+    await world.activities.afterSetupPush(push);
+    expect(world.setups.get("setup-1")!.status).toBe("merged");
+    expect(world.setups.get("setup-2")!.status).toBe("closed");
+  });
+
+  it("opens a closed setup again when a human reopens its pull request, and merges it with its issues later", async () => {
+    const world = build({ setups: [setupOf({ status: "closed" })] });
+    await world.activities.afterSetupPush(push);
+    expect(world.setups.get("setup-1")!.status).toBe("proposed");
+    world.states.set("acme/anthology#11", "merged");
+    await world.activities.afterSetupPush(push);
+    expect(world.setups.get("setup-1")!.status).toBe("merged");
+    expect(world.created).toHaveLength(2);
   });
 });
 

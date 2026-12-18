@@ -39,7 +39,7 @@ const build = (registered: RepositoryRecord[] = [repository("acme/c-dash", "prod
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
     latestByProduct: () => Promise.resolve(rows.filter((row, index) => rows.findIndex((other) => other.repositoryFullName === row.repositoryFullName) === index)),
     previousWithReport: () => Promise.resolve(null),
-    latestOpenPullRequest: () => Promise.resolve(null),
+    unsettledPullRequests: () => Promise.resolve([]),
     latestEnded: () => Promise.resolve(null),
     listForRepository: () => Promise.resolve([]),
     update: () => Promise.resolve(),
