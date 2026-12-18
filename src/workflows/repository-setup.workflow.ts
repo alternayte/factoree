@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, log, proxyActivities, sleep, workflowInfo } from "@temporalio/workflow";
-import type { Activities } from "~/activities/index.js";
+import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
 import { gitCommitTimestamp } from "../domain/publishing/commit-timestamp.js";
 
@@ -7,7 +7,7 @@ import { gitCommitTimestamp } from "../domain/publishing/commit-timestamp.js";
  * docs/specs/repository-setup-and-services.md. An agent session is expensive and not idempotent,
  * so an activity runs once. Only a full sandbox provider is worth a wait, and the workflow waits.
  */
-const activities = proxyActivities<Activities>({
+const activities = proxyActivities<HeartbeatActivities>({
   startToCloseTimeout: "2 hours",
   // GitHub issue 54. The session and the proof heartbeat every 30 seconds, so a dead worker
   // fails the setup in two minutes, not after two hours. One attempt stays until GitHub issue 13.

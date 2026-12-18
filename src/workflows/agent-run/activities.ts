@@ -1,5 +1,5 @@
 import { ActivityCancellationType, proxyActivities } from "@temporalio/workflow";
-import type { Activities } from "~/activities/index.js";
+import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
@@ -39,7 +39,7 @@ const RESOLVE_ATTEMPT_TIMEOUT_MS = 30 * 60_000;
  * fails fast.
  */
 export const buildContextActivities = (budgetMs: number) =>
-  proxyActivities<Activities>({
+  proxyActivities<HeartbeatActivities>({
     startToCloseTimeout: `${Math.min(RESOLVE_ATTEMPT_TIMEOUT_MS, budgetMs)} milliseconds`,
     scheduleToCloseTimeout: `${budgetMs} milliseconds`,
     heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
@@ -58,7 +58,7 @@ const PREPARE_ATTEMPT_TIMEOUT_MS = 30 * 60_000;
  * sandbox provider is no fault: the workflow waits for a slot itself (DI-15.14).
  */
 export const buildSandboxActivities = (budgetMs: number) =>
-  proxyActivities<Activities>({
+  proxyActivities<HeartbeatActivities>({
     startToCloseTimeout: `${Math.min(PREPARE_ATTEMPT_TIMEOUT_MS, budgetMs)} milliseconds`,
     scheduleToCloseTimeout: `${budgetMs} milliseconds`,
     heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
@@ -92,7 +92,7 @@ export const buildSessionActivities = (budgetMs: number) =>
  * a retry covers only a transport fault. The caller bounds the budget, so the run keeps time to publish.
  */
 export const buildBaseRunActivities = (budgetMs: number) =>
-  proxyActivities<Activities>({
+  proxyActivities<HeartbeatActivities>({
     startToCloseTimeout: `${budgetMs} milliseconds`,
     scheduleToCloseTimeout: `${budgetMs} milliseconds`,
     heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
@@ -107,7 +107,7 @@ const VERIFY_ATTEMPT_TIMEOUT_MS = 60 * 60_000;
  * sandbox fault is a configuration fault and fails fast.
  */
 export const buildVerifyActivities = (budgetMs: number) =>
-  proxyActivities<Activities>({
+  proxyActivities<HeartbeatActivities>({
     startToCloseTimeout: `${Math.min(VERIFY_ATTEMPT_TIMEOUT_MS, budgetMs)} milliseconds`,
     scheduleToCloseTimeout: `${budgetMs} milliseconds`,
     heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
@@ -121,7 +121,7 @@ const PUBLICATION_FAILURE_TYPES = [RUN_CONFIGURATION_ERROR_TYPE, "PATCH_HASH_MIS
  * SDD section 46. Every publication step is idempotent, so a retry is safe. DI-9.8 keeps the
  * branch name and the pull request lookup deterministic. The semantic types fail fast.
  */
-export const publishingActivities = proxyActivities<Activities>({
+export const publishingActivities = proxyActivities<HeartbeatActivities>({
   startToCloseTimeout: "15 minutes",
   heartbeatTimeout: "2 minutes",
   retry: retry(3, "2 seconds", PUBLICATION_FAILURE_TYPES),
