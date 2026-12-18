@@ -16,6 +16,11 @@ expect() {
   fi
 }
 
+# A name apt-get would read as a regular expression is refused, and the call still seals.
+expect "a name that only a regular expression matches is refused" 64 "sudo -n $helper lib.2"
+expect "the refused call sealed" 0 "test -e $seal"
+rm -f "$seal"
+
 # A failed install still seals, so nothing after it installs.
 expect "an unknown package fails" nonzero "sudo -n $helper factoree-no-such-package"
 expect "the failed call sealed" 0 "test -e $seal"

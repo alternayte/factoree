@@ -347,12 +347,18 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
     if (provider !== undefined && snapshot !== null && snapshot.template === provider.template) {
       try {
         const ref = await provider.restore({ runId: setupSandboxRunId(setup.id), tenantId: setup.tenantId, productId: setup.productId }, snapshot.snapshotId);
-        // A snapshot of an older image may hold no seal.
-        await sealSandbox(sandbox, ref);
-        await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
-        await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
-        await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
-        await startResourceSampler(dependencies.sandbox, ref);
+        try {
+          // A snapshot of an older image may hold no seal.
+          await sealSandbox(sandbox, ref);
+          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, setup.tenantId, setup.productId, mappings);
+          await applyEgress(dependencies.sandbox, ref, allowedDomains, egress);
+          await probeCredentialHosts(dependencies.sandbox, ref, egress.access);
+          await startResourceSampler(dependencies.sandbox, ref);
+        } catch (error) {
+          // The cold start below needs the slot this sandbox holds.
+          await dependencies.sandbox.destroy(ref).catch(() => undefined);
+          throw error;
+        }
         return { ref, warm: true, egress };
       } catch (error) {
         if (error instanceof SandboxSlotUnavailableError) throw error;

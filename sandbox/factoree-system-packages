@@ -71,6 +71,14 @@ if [ -n "$missing" ]; then
   export DEBIAN_FRONTEND
   set -- -o "Dir::Etc::SourceList=$sources" -o Dir::Etc::SourceParts=/nonexistent -o Acquire::Retries=3 -qq
   apt-get "$@" update
+  # apt-get reads a name it does not know, and that holds a ".", as a regular expression, so each
+  # name must be a real or a virtual package of the archive, exactly.
+  for name in $missing; do
+    if ! apt-cache "$@" --all-names pkgnames "$name" | grep -qxF -- "$name"; then
+      echo "factoree-system-packages: \"$name\" is no package of the Debian archive of this image" >&2
+      exit 64
+    fi
+  done
   # shellcheck disable=SC2086 # each missing name is one validated word
   apt-get "$@" install -y --no-install-recommends -- $missing >/dev/null
   apt-get clean

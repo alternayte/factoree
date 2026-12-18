@@ -483,4 +483,25 @@ describe("SandboxManager set snapshots (docs/specs/change-sets.md, DI-21.135, DI
     expect(prepared.ref.id).not.toBe("warm-run-1");
     expect(gitLines(sandbox).filter((line) => line.startsWith("clone"))).toHaveLength(2);
   });
+
+  // docs/specs/system-packages.md, DI-21.482. The first target's snapshot is sealed with its own
+  // names, and the sealed helper refuses any other, so the set must not use it.
+  it("starts the set cold when another target names system packages the first target's snapshot did not install", async () => {
+    const store = new MemoryWarmSnapshotStore();
+    await store.save({ ...stored(KEY), repositoryUrl: API });
+    const sandbox = new WarmFakeSandbox();
+    const base = sandbox.onExec;
+    sandbox.onExec = (command) => {
+      const last = command.args[command.args.length - 1] ?? "";
+      if (command.file === "cat" && last.includes("/acme/web/") && last.endsWith(".factoree/config.yaml")) {
+        return { exitCode: 0, stdout: CONFIG_YAML.replace("  command: npm ci\n", "  command: npm ci\n  systemPackages: [libpq-dev]\n"), stderr: "" };
+      }
+      return base!(command);
+    };
+    const prepared = await new SandboxManager({ sandbox, warmSnapshots: store }).prepare(setInput);
+
+    expect(sandbox.restored).toEqual(["snap-old"]);
+    expect(sandbox.destroyed).toEqual(["warm-run-1"]);
+    expect(prepared.ref.id).not.toBe("warm-run-1");
+  });
 });

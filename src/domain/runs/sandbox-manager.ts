@@ -849,6 +849,19 @@ export class SandboxManager {
       // and the sandbox seals, before a pull request head, a patch or any repository command. A
       // warm fork is sealed already and passes with no network.
       const systemPackages = normalizeSystemPackages(targets.flatMap((target) => target.runtime.systemPackages ?? []));
+      // DI-21.482. A set restored from its first target's snapshot holds that target's seal only, and
+      // a sealed helper installs no other name, so a set that needs more starts without the snapshot.
+      if (warm !== null && setTargets !== null && scope === "first") {
+        const sealed = targets[0]?.runtime.systemPackages ?? [];
+        if (systemPackages.some((name) => !sealed.includes(name))) {
+          this.options.logger?.info("the set needs system packages the first target's snapshot did not install, so the sandbox starts without it", {
+            run_id: input.runId,
+            snapshot_id: warm.snapshotId,
+          });
+          await sandbox.destroy(ref).catch(() => undefined);
+          return null;
+        }
+      }
       if (systemPackages.length > 0) await applyEgress(sandbox, ref, [...repositoryHosts, ...SYSTEM_PACKAGE_HOSTS], egress);
       const packages = await installSystemPackages(sandbox, ref, systemPackages);
       if (!packages.installed) {
