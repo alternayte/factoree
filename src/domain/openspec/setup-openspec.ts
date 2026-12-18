@@ -11,11 +11,13 @@ const OPENSPEC_CONFIG = "openspec/config.yaml";
 export const openSpecSetupFilesOf = async (read: (path: string) => Promise<string | null>, requested: boolean): Promise<Record<string, string> | null> => {
   const files: Record<string, string> = {};
   let present = false;
-  for (const [path, content] of Object.entries(FACTOREE_SCHEMA_FILES)) {
-    const current = await read(path);
-    if (current !== null) present = true;
-    if (current !== content) files[path] = content;
-  }
+  // The reads are independent, so they go out together.
+  const schema = Object.entries(FACTOREE_SCHEMA_FILES);
+  const current = await Promise.all(schema.map(([path]) => read(path)));
+  schema.forEach(([path, content], index) => {
+    if (current[index] !== null) present = true;
+    if (current[index] !== content) files[path] = content;
+  });
   if (!requested && !present) return null;
   if (requested && (await read(OPENSPEC_CONFIG)) === null) {
     files[OPENSPEC_CONFIG] = OPENSPEC_CONFIG_YAML;

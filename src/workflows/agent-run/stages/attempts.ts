@@ -329,6 +329,10 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     // docs/specs/check-isolation.md. The Implementer controlled the work sprite, so every check runs in a new sprite.
     let checked: PrepareCheckSandboxActivityOutput;
     try {
+      // docs/specs/openspec.md. A capture renders into the work sprite and restores it, so the reviewer
+      // sprite build of the attempt before, which captures too, ends first. Only a run with an
+      // OpenSpec change waits: no older history holds one.
+      if (workspace.openSpec.length > 0 && run.reviewBuild !== null) await run.reviewBuild;
       const check = await prepareCheckSprite(run, workspace, run.checkSprite, state.attempt);
       if (check === null) return await (run.stopped ? run.cancel() : run.timeout());
       checked = check;

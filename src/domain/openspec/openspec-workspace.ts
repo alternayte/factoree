@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
 import { FACTOREE_SCHEMA_DIGEST, FACTOREE_SCHEMA_DIRECTORY, digestOfFiles } from "./factoree-schema.js";
-import { parseDeltaFile, renderChange, type DeltaFile, type OpenSpecChange, type RenderedChange } from "./spec-change.js";
+import { mergeDeltaFiles, parseDeltaFile, renderChange, type DeltaFile, type OpenSpecChange, type RenderedChange } from "./spec-change.js";
 
 /** The node binary of the sandbox image. Root-owned, so no agent replaces it. */
 const NODE = "/usr/local/bin/node";
@@ -27,9 +27,9 @@ const MAX_FILE_BYTES = 256 * 1024;
  */
 const STATE_SCRIPT = String.raw`
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const root = process.argv[1], archiveName = process.argv[2] || "";
+const root = process.argv[1], wanted = new Set(JSON.parse(process.argv[2] || "[]"));
 const base = path.join(root, "openspec");
-const out = { present: false, digest: "", schema: {}, specs: {}, config: null, archives: {} };
+const out = { present: false, digest: "", schema: {}, specs: {}, config: null, archives: {}, archiveFolders: [] };
 let stat = null;
 try { stat = fs.lstatSync(base); } catch {}
 if (stat === null || !stat.isDirectory()) { process.stdout.write(JSON.stringify(out)); process.exit(0); }
@@ -51,16 +51,19 @@ const walk = (dir) => {
 walk(base);
 out.digest = hash.digest("hex");
 const text = (content) => (content.length > ${String(MAX_FILE_BYTES)} ? null : content.toString("utf8"));
-const archive = /^openspec\/changes\/archive\/(\d{4}-\d{2}-\d{2}-(.+?))\/specs\/(.+)\/spec\.md$/;
+const archive = /^openspec\/changes\/archive\/([^/]+)\/specs\/(.+)\/spec\.md$/;
+const folders = new Set();
+for (const [rel] of files) { const m = /^openspec\/changes\/archive\/([^/]+)\//.exec(rel); if (m !== null) folders.add(m[1]); }
+out.archiveFolders = [...folders].sort();
 for (const [rel, content] of files) {
   if (rel.startsWith("${FACTOREE_SCHEMA_DIRECTORY}/")) out.schema[rel] = content.toString("utf8");
   else if (/^openspec\/specs\/.+\/spec\.md$/.test(rel)) { const value = text(content); if (value !== null) out.specs[rel.slice(15, -8)] = value; }
   else if (rel === "openspec/config.yaml") out.config = text(content);
-  else if (archiveName !== "") {
+  else {
     const match = archive.exec(rel);
-    if (match !== null && match[2] === archiveName) {
+    if (match !== null && wanted.has(match[1])) {
       const value = text(content);
-      if (value !== null) (out.archives[match[1]] = out.archives[match[1]] || {})[match[3]] = value;
+      if (value !== null) (out.archives[match[1]] = out.archives[match[1]] || {})[match[2]] = value;
     }
   }
 }
@@ -79,8 +82,10 @@ export interface OpenSpecState {
   config: string | null;
   /** The SHA-256 of every file under `openspec/`. */
   treeDigest: string;
-  /** The delta files of each archived change folder with the asked name, by folder and capability. */
+  /** The delta files of each archived change folder the caller asked for, by folder and capability. */
   archives: Map<string, Map<string, string>>;
+  /** The name of every folder under `openspec/changes/archive/`. */
+  archiveFolders: string[];
 }
 
 /** docs/specs/openspec.md. How a run treats the OpenSpec folder of one repository. */
@@ -108,11 +113,11 @@ const stringRecord = (value: unknown): Record<string, string> => {
   return record;
 };
 
-/** Reads the OpenSpec state of the repository at `repositoryPath`. `archiveName` asks for the archived delta files of one change name. */
-export const readOpenSpecState = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string, archiveName = ""): Promise<OpenSpecState> => {
+/** Reads the OpenSpec state of the repository at `repositoryPath`, with the delta files of the archived folders `archiveFolders` names. */
+export const readOpenSpecState = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string, archiveFolders: readonly string[] = []): Promise<OpenSpecState> => {
   const result = await sandbox.exec(ref, {
     file: NODE,
-    args: ["-e", STATE_SCRIPT, repositoryPath, archiveName],
+    args: ["-e", STATE_SCRIPT, repositoryPath, JSON.stringify(archiveFolders)],
     cwd: "/",
     env: BASE_ENVIRONMENT,
     isolated: true,
@@ -138,6 +143,7 @@ export const readOpenSpecState = async (sandbox: Sandbox, ref: SandboxRef, repos
     config: typeof json.config === "string" ? json.config : null,
     treeDigest: typeof json.digest === "string" ? json.digest : "",
     archives,
+    archiveFolders: Array.isArray(json.archiveFolders) ? json.archiveFolders.filter((folder): folder is string => typeof folder === "string") : [],
   };
 };
 
@@ -205,8 +211,8 @@ export const renderInWorkSprite = async (
   const leftover = await shell(sandbox, ref, repositoryPath, 'test -f "$1"', [backupFile]);
   if (leftover.exitCode === 0) await restore();
 
-  const state = await readOpenSpecState(sandbox, ref, repositoryPath, change.name);
-  if (state.treeDigest !== change.treeDigest) return { edited: true };
+  const first = await readOpenSpecState(sandbox, ref, repositoryPath);
+  if (first.treeDigest !== change.treeDigest) return { edited: true };
 
   const backup = await shell(sandbox, ref, repositoryPath, 'rm -f "$1" && tar -cf "$1" openspec', [backupFile]);
   if (backup.exitCode !== 0) fail("Saving openspec/", backup);
@@ -215,16 +221,25 @@ export const renderInWorkSprite = async (
     const tracked = await trustedGit(sandbox, ref, ["-C", repositoryPath, "ls-tree", "-d", "--name-only", "HEAD", "openspec/changes/archive/", "openspec/specs"]);
     if (tracked.exitCode !== 0) fail("Listing openspec/ at HEAD", tracked);
     const trackedPaths = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
-    // An archived folder of this change that HEAD does not hold came from the pull request.
+    // An archived folder that HEAD does not hold came from the pull request, and only Factoree
+    // writes openspec/ there: it is the earlier change of this pull request, whatever its name.
+    const untracked = first.archiveFolders.filter((folder) => !trackedPaths.has(`openspec/changes/archive/${folder}`));
+    const state = untracked.length === 0 ? first : await readOpenSpecState(sandbox, ref, repositoryPath, untracked);
     const earlier = new Map<string, DeltaFile>();
-    const leaving: string[] = [];
-    for (const [folder, files] of [...state.archives.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      if (trackedPaths.has(`openspec/changes/archive/${folder}`)) continue;
-      leaving.push(`openspec/changes/archive/${folder}`);
-      for (const [capability, text] of files) earlier.set(capability, parseDeltaFile(text));
+    for (const folder of [...untracked].sort()) {
+      for (const [capability, text] of state.archives.get(folder) ?? []) {
+        const previous = earlier.get(capability);
+        const file = parseDeltaFile(text);
+        earlier.set(capability, previous === undefined ? file : mergeDeltaFiles(previous, file));
+      }
     }
+    const leaving = untracked.map((folder) => `openspec/changes/archive/${folder}`);
+    // A run of the same work item after a merged one: the archive keeps both, under distinct names.
+    const taken = (name: string) => first.archiveFolders.some((folder) => trackedPaths.has(`openspec/changes/archive/${folder}`) && folder.slice(11) === name);
+    let name = change.name;
+    for (let suffix = 2; taken(name); suffix += 1) name = `${change.name}-${String(suffix)}`;
     const rendered = renderChange(change, earlier);
-    const folder = `openspec/changes/${change.name}`;
+    const folder = `openspec/changes/${name}`;
     const reset = await shell(
       sandbox,
       ref,
@@ -233,7 +248,7 @@ export const renderInWorkSprite = async (
       [folder, ...leaving],
     );
     if (reset.exitCode !== 0) fail("Clearing the earlier change", reset);
-    if (earlier.size > 0) {
+    if (untracked.length > 0) {
       // The main specs go back to the base, and the merged change archives into them again.
       await shell(sandbox, ref, repositoryPath, "rm -rf openspec/specs");
       if (trackedPaths.has("openspec/specs")) {
@@ -246,18 +261,18 @@ export const renderInWorkSprite = async (
     if (mkdir.exitCode !== 0) fail("Creating the change folder", mkdir);
     for (const [path, content] of Object.entries(rendered.files)) await sandbox.writeFile(ref, `${repositoryPath}/${folder}/${path}`, content);
 
-    const validate = await openspec(sandbox, ref, repositoryPath, ["validate", change.name, "--type", "change", "--strict", "--json", "--no-interactive"]);
-    if (validate.exitCode !== 0) fail(`openspec validate ${change.name}`, validate);
+    const validate = await openspec(sandbox, ref, repositoryPath, ["validate", name, "--type", "change", "--strict", "--json", "--no-interactive"]);
+    if (validate.exitCode !== 0) fail(`openspec validate ${name}`, validate);
 
     const archive = async (): Promise<void> => {
-      const result = await openspec(sandbox, ref, repositoryPath, ["archive", change.name, "-y", "--json"]);
-      if (result.exitCode !== 0) fail(`openspec archive ${change.name}`, result);
+      const result = await openspec(sandbox, ref, repositoryPath, ["archive", name, "-y", "--json"]);
+      if (result.exitCode !== 0) fail(`openspec archive ${name}`, result);
       const archivedAs = archivedAsOf(result.stdout);
-      if (archivedAs === null) throw new OpenSpecWorkspaceError(`openspec archive ${change.name} named no archive folder.`);
-      const wanted = `${change.archiveDate}-${change.name}`;
+      if (archivedAs === null) throw new OpenSpecWorkspaceError(`openspec archive ${name} named no archive folder.`);
+      const wanted = `${change.archiveDate}-${name}`;
       if (archivedAs !== wanted) {
         // Every capture of the run holds the same folder name, so the patch hash reproduces.
-        const move = await shell(sandbox, ref, repositoryPath, 'mv "$1" "$2"', [`openspec/changes/archive/${archivedAs}`, `openspec/changes/archive/${wanted}`]);
+        const move = await shell(sandbox, ref, repositoryPath, 'test ! -e "$2" && mv "$1" "$2"', [`openspec/changes/archive/${archivedAs}`, `openspec/changes/archive/${wanted}`]);
         if (move.exitCode !== 0) fail("Naming the archive folder", move);
       }
     };

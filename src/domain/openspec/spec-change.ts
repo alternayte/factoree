@@ -389,8 +389,8 @@ export const gateSpecChanges = (input: SpecGateInput): GatedSpecChanges => {
         problems.push(...fresh.problems);
         const scenarios = fresh.scenarios;
         if (scenarios.length === 0 && problems.length === 0) problems.push(`${where} has no new scenario. Each added or modified requirement needs one that cites a frozen criterion.`);
-        const limit = kind === "added" ? scenarios.length : proposed.scenarios.length;
-        if (limit > SPEC_LIMITS.scenarios) problems.push(`${where} has ${String(limit)} new scenarios. The limit is ${String(SPEC_LIMITS.scenarios)}.`);
+        const total = proposed.scenarios.length + (proposed.keep ?? []).length;
+        if (total > SPEC_LIMITS.scenarios) problems.push(`${where} has ${String(total)} scenarios. The limit is ${String(SPEC_LIMITS.scenarios)}.`);
         if (problems.length > 0) {
           for (const problem of problems) fault(path, name, problem);
           return null;
@@ -540,11 +540,25 @@ export const parseDeltaFile = (markdown: string): DeltaFile => {
   return { purpose, blocks };
 };
 
-/** Merges an earlier delta file with a later one. A later block replaces an earlier block of the same requirement. */
-export const mergeDeltaFiles = (earlier: DeltaFile, later: DeltaFile): DeltaFile => ({
-  purpose: later.purpose ?? earlier.purpose,
-  blocks: [...earlier.blocks.filter((block) => !later.blocks.some((candidate) => sameName(candidate.name, block.name))), ...later.blocks],
-});
+/**
+ * Merges an earlier delta file of a pull request with a later one. Both apply to the same base spec,
+ * so a later block of a requirement the earlier change added stays an addition: a later MODIFIED
+ * keeps the section ADDED with the new text, and a later REMOVED drops the addition. Any other
+ * later block replaces the earlier block of the same requirement.
+ */
+export const mergeDeltaFiles = (earlier: DeltaFile, later: DeltaFile): DeltaFile => {
+  const blocks: DeltaBlock[] = earlier.blocks.filter((block) => !later.blocks.some((candidate) => sameName(candidate.name, block.name)));
+  for (const block of later.blocks) {
+    const previous = earlier.blocks.find((candidate) => sameName(candidate.name, block.name));
+    if (previous?.section === "ADDED") {
+      if (block.section === "REMOVED") continue;
+      blocks.push({ ...block, section: "ADDED" });
+      continue;
+    }
+    blocks.push(block);
+  }
+  return { purpose: later.purpose ?? earlier.purpose, blocks };
+};
 
 /** The Markdown of one delta file. */
 export const formatDeltaFile = (file: DeltaFile): string => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateSpecChanges, parseDeltaFile, renderChange, type SpecChangeProposal } from "~/domain/openspec/spec-change.js";
+import { gateSpecChanges, mergeDeltaFiles, parseDeltaFile, renderChange, type SpecChangeProposal } from "~/domain/openspec/spec-change.js";
 
 const BILLING = [
   "# billing Specification",
@@ -113,5 +113,13 @@ describe("renderChange", () => {
     expect(spec).toContain("The system SHALL attach a PDF of the invoice to the invoice email.");
     expect(spec).not.toContain("an old PDF");
     expect(rendered.files["proposal.md"]).toContain("# FAC-7 Invoice PDF");
+  });
+});
+
+describe("mergeDeltaFiles", () => {
+  it("keeps a requirement the pull request added as an addition when a follow-up modifies or removes it", () => {
+    const earlier = { purpose: "P", blocks: [{ section: "ADDED" as const, name: "A", text: "old A" }, { section: "ADDED" as const, name: "B", text: "old B" }] };
+    const later = { purpose: null, blocks: [{ section: "MODIFIED" as const, name: "A", text: "new A" }, { section: "REMOVED" as const, name: "B", text: "gone" }] };
+    expect(mergeDeltaFiles(earlier, later)).toEqual({ purpose: "P", blocks: [{ section: "ADDED", name: "A", text: "new A" }] });
   });
 });

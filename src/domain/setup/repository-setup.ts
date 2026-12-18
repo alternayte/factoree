@@ -86,7 +86,7 @@ export interface RepositorySetupStore {
   listForRepository(productId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]>;
   update(
     id: string,
-    patch: Partial<Pick<RepositorySetupRecord, "status" | "pullRequestUrl" | "report" | "failureMessage" | "sessionUsage" | "endedAt" | "followUpSetupId" | "inputKey" | "skippedFromSetupId" | "temporalRunId" | "proofMs" | "warm" | "derivedHosts" | "warmProofMs">>,
+    patch: Partial<Pick<RepositorySetupRecord, "status" | "pullRequestUrl" | "report" | "failureMessage" | "sessionUsage" | "endedAt" | "followUpSetupId" | "inputKey" | "skippedFromSetupId" | "temporalRunId" | "proofMs" | "warm" | "derivedHosts" | "warmProofMs" | "openSpec">>,
   ): Promise<void>;
 }
 

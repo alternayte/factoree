@@ -1071,7 +1071,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // parts it proved, so a rerun leaves them alone.
       const previous = await dependencies.setups.previousWithReport(setup.productId, setup.repositoryFullName, setup.createdAt);
       const previousParts = previous?.report?.parts ?? [];
-      const openSpecFiles = await openSpecSetupFilesOf((path) => files.readFile(setup.repositoryFullName, path, headSha, setup.githubInstallationId), setup.openSpec);
+      // docs/specs/openspec.md. A setup replaces the open pull request of the setup before it, so an
+      // open "Use OpenSpec" request carries over, and this setup records it for the next one.
+      const openSpecRequested = setup.openSpec || (previous?.openSpec === true && (previous.status === "proposed" || previous.status === "partial"));
+      if (openSpecRequested && !setup.openSpec) await dependencies.setups.update(setup.id, { openSpec: true });
+      const openSpecFiles = await openSpecSetupFilesOf((path) => files.readFile(setup.repositoryFullName, path, headSha, setup.githubInstallationId), openSpecRequested);
       const testSecretNames = (await dependencies.secrets.list(setup.tenantId, setup.productId))
         .filter((secret) => secret.kind === "test")
         .map((secret) => secret.name)

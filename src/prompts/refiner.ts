@@ -91,7 +91,7 @@ const openSpecSection = (repositories: OpenSpecRepositoryLine[]): string =>
       `- Write ASD-STE100 prose: one statement per sentence, active voice, present tense, simple words.`,
       `- A requirement statement is one sentence with SHALL or MUST, at most ${String(SPEC_LIMITS.statementWords)} words. A name has at most ${String(SPEC_LIMITS.nameWords)} words.`,
       `- A scenario has at most ${String(SPEC_LIMITS.steps)} steps. Each step is one line of at most ${String(SPEC_LIMITS.stepWords)} words that starts with GIVEN, WHEN, THEN or AND. Each scenario has a WHEN or GIVEN step and a THEN step.`,
-      `- A requirement has at most ${String(SPEC_LIMITS.scenarios)} new scenarios. No step repeats the requirement statement. The Why sentence has at most ${String(SPEC_LIMITS.whyWords)} words.`,
+      `- A requirement has at most ${String(SPEC_LIMITS.scenarios)} scenarios, the kept ones included. No step repeats the requirement statement. The Why sentence has at most ${String(SPEC_LIMITS.whyWords)} words.`,
       `- Do not use these words: ${FILLER_WORDS.join(", ")}.`,
       "- Factoree counts these limits. A requirement that breaks one does not freeze.",
     ].join("\n"),
