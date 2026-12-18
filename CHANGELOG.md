@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-18
+
+### Added
+
+- OpenSpec. A repository with `openspec/` gives its specs to the refiner: `openspec/specs/**/spec.md` freezes as `architecture_documentation`, and archived and open changes as `documentation`. With the Factoree schema (`openspec/schemas/factoree/`), the refiner proposes spec deltas as data, a gate counts the ASD-STE100 writing limits and checks each scenario against a frozen criterion, and the change freezes and hashes with the validation contract. Each capture renders and archives the change into the patch, refuses an implementer edit of `openspec/`, and the check sprite validates each spec it wrote. A PR follow-up run merges into the one change of its pull request. "Use OpenSpec" on a repository row starts a setup that adds the schema. The proof pack lists each scenario with its criterion. The sandbox image pins the OpenSpec CLI 2.4.1 with telemetry off. Prompts `refiner@20`, `implementer/16`, `setup@22` (docs/specs/openspec.md, DI-21.490 to DI-21.492).
+
 ## [0.41.0] - 2026-12-18
 
 ### Added
