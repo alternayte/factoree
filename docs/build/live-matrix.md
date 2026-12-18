@@ -442,6 +442,20 @@ Spec: [`docs/specs/multi-repo-tenancy.md`](../specs/multi-repo-tenancy.md).
 
 No live line.
 
+## openspec
+
+Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run on a repository with `openspec/specs/billing/spec.md` freezes that file as an `architecture_documentation` context item. | not run | by hand |  |  |  |  |  |
+| 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate --all --strict` passes on its head. | not run | by hand |  |  |  |  |  |
+| 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | not run | by hand |  |  |  |  |  |
+| 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
+| 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | not run | by hand |  |  |  |  |  |
+
 ## operations-and-key-rotation
 
 Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-rotation.md).
