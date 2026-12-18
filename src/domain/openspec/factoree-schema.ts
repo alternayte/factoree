@@ -88,6 +88,19 @@ const SCHEMA_YAML = [
   "      A MODIFIED requirement holds the whole requirement, with every scenario it keeps.",
   "    requires:",
   "      - proposal",
+  "  - id: design",
+  "    generates: design.md",
+  "    description: The design record. Optional.",
+  "    template: design.md",
+  "    instruction: |",
+  "      Write design.md only when a decision, a non-goal or a risk needs a record. Otherwise write none.",
+  "      Use only these sections, and omit an empty one: Context, Goals / Non-Goals, Decisions, Risks / Trade-offs.",
+  "      Context lists the contracts, ADRs and specs the change follows. Each Decisions line says what was decided and why.",
+  "      Each section holds at most 10 bullet lines. Write each line as one sentence.",
+  ...[WRITING_RULES[0] ?? "", WRITING_RULES.at(-1) ?? ""].map((rule) => `      ${rule}`),
+  "      Do not restate the proposal or the specs.",
+  "    requires:",
+  "      - proposal",
   "apply:",
   "  requires: [specs]",
   "  instruction: Build the requirements of the spec deltas.",
@@ -95,6 +108,28 @@ const SCHEMA_YAML = [
 ].join("\n");
 
 const PROPOSAL_TEMPLATE = ["# <ISSUE KEY> <title>", "", "Work item: <link>", "", "## Why", "", "<one sentence>", "", "## Requirements", "", "- `<capability>`: added \"<requirement>\"", ""].join("\n");
+
+const DESIGN_TEMPLATE = [
+  "# Design",
+  "",
+  "## Context",
+  "",
+  "- <owner/repo path@sha> (<authority>)",
+  "",
+  "## Goals / Non-Goals",
+  "",
+  "- Goal: <goal>",
+  "- Non-goal: <what the change does not do>",
+  "",
+  "## Decisions",
+  "",
+  "- <what was decided>, because <why>.",
+  "",
+  "## Risks / Trade-offs",
+  "",
+  "- <risk>",
+  "",
+].join("\n");
 
 const SPEC_TEMPLATE = [
   "## ADDED Requirements",
@@ -116,6 +151,7 @@ export const FACTOREE_SCHEMA_FILES: Readonly<Record<string, string>> = {
   [`${FACTOREE_SCHEMA_DIRECTORY}/schema.yaml`]: SCHEMA_YAML,
   [`${FACTOREE_SCHEMA_DIRECTORY}/templates/proposal.md`]: PROPOSAL_TEMPLATE,
   [`${FACTOREE_SCHEMA_DIRECTORY}/templates/spec.md`]: SPEC_TEMPLATE,
+  [`${FACTOREE_SCHEMA_DIRECTORY}/templates/design.md`]: DESIGN_TEMPLATE,
 };
 
 /** The `openspec/config.yaml` a setup run proposes when the repository has none. */

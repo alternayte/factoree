@@ -458,8 +458,6 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 
 Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | not run | by hand |  |  |  |  |  |

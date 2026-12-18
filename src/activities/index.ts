@@ -555,6 +555,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     logger: dependencies.logger,
     plans: dependencies.validationPlans,
     results: dependencies.validationResults,
+    contextContracts: dependencies.contextContracts,
     userValidation: {
       sandbox: dependencies.sandbox,
       runners: dependencies.runners,
