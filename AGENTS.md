@@ -148,3 +148,5 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - registry mapping: a product setting that points a private package source the sandbox cannot reach to a reachable target, applied in every sandbox and mapped back at patch capture, never committed. Avoid: registry swap, feed swap, registry rewrite.
 - state check: the one Factoree check run on each head of a Factoree pull request, which shows what Factoree does now, why and what comes next, and never fails. Avoid: status check, progress check, Factoree status.
 - cause trailer: the Factoree-Cause git trailer on a commit that Factoree pushes, which names the finding, check, human or base that the commit answers. Avoid: commit tag, commit reason.
+- spec delta: the requirements that one run adds, modifies or removes per OpenSpec capability, proposed by the refiner and frozen with the validation contract. Avoid: spec diff, spec patch, spec update.
+- Factoree schema: the OpenSpec schema in openspec/schemas/factoree/ that Factoree owns, with proposal.md and spec deltas only. Avoid: lean schema, Factoree template.
