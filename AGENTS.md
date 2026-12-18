@@ -150,3 +150,4 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - cause trailer: the Factoree-Cause git trailer on a commit that Factoree pushes, which names the finding, check, human or base that the commit answers. Avoid: commit tag, commit reason.
 - spec delta: the requirements that one run adds, modifies or removes per OpenSpec capability, proposed by the refiner and frozen with the validation contract. Avoid: spec diff, spec patch, spec update.
 - Factoree schema: the OpenSpec schema in openspec/schemas/factoree/ that Factoree owns, with proposal.md and spec deltas only. Avoid: lean schema, Factoree template.
+- design record: the design.md that Factoree renders from frozen data into an OpenSpec change, under the spec-driven section names. Avoid: design doc, rendered design, decision log.
