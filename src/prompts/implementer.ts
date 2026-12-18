@@ -5,7 +5,7 @@ import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const IMPLEMENTER_PROMPT_VERSION = "implementer/15";
+export const IMPLEMENTER_PROMPT_VERSION = "implementer/16";
 
 export interface ImplementerPromptFields {
   goal: string;
@@ -225,6 +225,10 @@ export const renderImplementerPrompt = (fields: ImplementerPromptFields): string
       "Rules",
       [
         "You must not change the Validation Contract.",
+        // docs/specs/openspec.md. Factoree renders the OpenSpec change from the frozen contract.
+        ...((fields.validationContract ?? "").includes("\n## OpenSpec\n")
+          ? ["You must not change any file under openspec/. Factoree writes the OpenSpec change itself after your session, and an edit there fails the attempt."]
+          : []),
         "You must not push to a git remote.",
         "You must not write a reference repository.",
         "You must state plainly what you did not do.",

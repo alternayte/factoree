@@ -52,6 +52,13 @@ describe("classifyPath", () => {
     expect(classifyPath("docs/decisions/0007-queue.md")?.authority).toBe("accepted_adr");
   });
 
+  it("gives an OpenSpec spec authority, keeps its changes as documentation, and skips its schema", () => {
+    expect(classifyPath("openspec/specs/billing/spec.md")?.authority).toBe("architecture_documentation");
+    expect(classifyPath("openspec/changes/archive/2026-01-02-fac-7-pdf/specs/billing/spec.md")?.authority).toBe("documentation");
+    expect(classifyPath("openspec/changes/fac-8-export/proposal.md")?.authority).toBe("documentation");
+    expect(classifyPath("openspec/schemas/factoree/templates/spec.md")).toBeNull();
+  });
+
   it("classifies an ADR by its file name", () => {
     expect(classifyPath("docs/ADR-031.md")?.authority).toBe("accepted_adr");
   });

@@ -77,6 +77,28 @@ export const classifyPath = (path: string, authority: readonly string[] = []): P
     };
   }
 
+  // docs/specs/openspec.md. A merged OpenSpec spec states current behaviour, so it has architecture
+  // authority. Archived and open changes are history and drafts: they never enter a conflict. The
+  // schema folder describes no product.
+  if (path.startsWith("openspec/")) {
+    if (path.startsWith("openspec/schemas/") || extension !== ".md") return null;
+    if (/^openspec\/specs\/.+\/spec\.md$/.test(path)) {
+      return {
+        authority: "architecture_documentation",
+        reason: "an OpenSpec spec of the current behaviour",
+        rule: "accepted_adr_reference",
+      };
+    }
+    if (path.startsWith("openspec/changes/")) {
+      return {
+        authority: "documentation",
+        reason: "an OpenSpec change, archived or open",
+        rule: "accepted_adr_reference",
+      };
+    }
+    return null;
+  }
+
   if (extension === ".md" && ([...directories].some((d) => ADR_DIRECTORIES.has(d)) || ADR_FILE.test(lowerName))) {
     return {
       authority: "accepted_adr",

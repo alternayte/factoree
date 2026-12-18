@@ -8,6 +8,7 @@ import {
   type ValidationMethod,
   type OnBase,
 } from "./validation-contract.js";
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 
 /** One acceptance criterion Refinement proposed, or one a human stated. */
 export interface ValidationCriterion {
@@ -40,6 +41,8 @@ export interface BuildValidationContractInput {
    * workflow asks one focused question, and the human answer arrives here as a stated assertion.
    */
   humanAssertions: string[];
+  /** docs/specs/openspec.md. The gated OpenSpec changes. Absent or empty when the run writes none. */
+  openSpec?: OpenSpecChange[];
 }
 
 export interface BuiltValidationContract {
@@ -177,6 +180,7 @@ export const buildValidationContract = (
     workItem: input.workItem,
     goal: input.goal,
     assertions: assertionsOf([...input.acceptanceCriteria, ...stated]),
+    ...(input.openSpec === undefined || input.openSpec.length === 0 ? {} : { openSpec: input.openSpec }),
   };
 
   return {

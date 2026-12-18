@@ -3,7 +3,7 @@ import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@21";
+export const SETUP_PROMPT_VERSION = "setup@22";
 
 export interface SetupPromptFields {
   repository: string;
@@ -74,6 +74,12 @@ export interface SetupPromptFields {
    * the check, the killed processes and the peak. Null for any other setup.
    */
   sandboxFault?: string | null;
+  /**
+   * docs/specs/openspec.md. The OpenSpec files Factoree adds to this setup pull request, and the
+   * digest of their content, so the setup input key changes with the shipped schema. Absent when the
+   * setup adds none.
+   */
+  openSpecFiles?: { paths: string[]; digest: string };
 }
 
 /** The name of a report part as the prompt writes it. */
@@ -280,6 +286,18 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
             ]),
       ].join("\n"),
     ),
+    ...(fields.openSpecFiles === undefined
+      ? []
+      : [
+          section(
+            "OpenSpec",
+            [
+              `Factoree adds these OpenSpec files to the setup pull request itself (Factoree schema ${fields.openSpecFiles.digest.slice(0, 12)}):`,
+              ...fields.openSpecFiles.paths.map((path) => `- ${path}`),
+              "You must not write any file under openspec/.",
+            ].join("\n"),
+          ),
+        ]),
     section(
       "External APIs",
       [

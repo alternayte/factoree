@@ -5,6 +5,7 @@ import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
 import { SECRET_IN_PATCH_TYPE } from "../../domain/security/secret-in-patch-type.js";
+import { OPENSPEC_DEFECT_TYPE, OPENSPEC_EDIT_TYPE } from "../../domain/openspec/openspec-failure-types.js";
 
 /** The activity options of the run workflow. Each proxy names the steps it serves. */
 
@@ -62,7 +63,14 @@ export const buildSandboxActivities = (budgetMs: number) =>
     startToCloseTimeout: `${Math.min(PREPARE_ATTEMPT_TIMEOUT_MS, budgetMs)} milliseconds`,
     scheduleToCloseTimeout: `${budgetMs} milliseconds`,
     heartbeatTimeout: LONG_ACTIVITY_HEARTBEAT_TIMEOUT,
-    retry: retry(3, "5 seconds", [RUN_CONFIGURATION_ERROR_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE, SANDBOX_PROVIDER_DOWN_TYPE, SECRET_IN_PATCH_TYPE]),
+    retry: retry(3, "5 seconds", [
+      RUN_CONFIGURATION_ERROR_TYPE,
+      SANDBOX_SLOT_UNAVAILABLE_TYPE,
+      SANDBOX_PROVIDER_DOWN_TYPE,
+      SECRET_IN_PATCH_TYPE,
+      OPENSPEC_EDIT_TYPE,
+      OPENSPEC_DEFECT_TYPE,
+    ]),
   });
 
 /** The margin an agent session keeps after the Run budget ends, for its cancel and its row. */

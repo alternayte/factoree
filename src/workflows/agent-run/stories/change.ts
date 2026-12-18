@@ -85,7 +85,9 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   );
   // docs/specs/pr-comments.md, DI-21.454. The criteria that cite each decision, absent in an older history.
   if (plan.decisions !== undefined) await plan.decisions.afterRefiner(refiner.decisionAnswers, refiner.proposal.decisionCriteria);
-  const validation = await freezeValidationContract(run, refined, refiner.contractCriteria);
+  const validation = await freezeValidationContract(run, refined, refiner.contractCriteria, refiner.proposal.openSpec ?? []);
+  // docs/specs/openspec.md. Each check sprite capture renders the frozen changes.
+  workspace.openSpec = validation.openSpec ?? [];
   const edges = refiner.edges ?? plan.edges;
   const verified = await runAttempts(run, {
     workspace,

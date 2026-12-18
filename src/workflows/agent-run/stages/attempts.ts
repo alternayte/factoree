@@ -10,7 +10,7 @@ import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
 import { targetResultsSentence } from "../../../domain/publishing/change-set.js";
 import { buildVerifyActivities, cancelActivities, validationActivities } from "../activities.js";
-import { causeOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
+import { causeOf, openSpecEditFindingsOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { CostCapReached, type Run } from "../run.js";
 import {
@@ -329,6 +329,10 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     // docs/specs/check-isolation.md. The Implementer controlled the work sprite, so every check runs in a new sprite.
     let checked: PrepareCheckSandboxActivityOutput;
     try {
+      // docs/specs/openspec.md. A capture renders into the work sprite and restores it, so the reviewer
+      // sprite build of the attempt before, which captures too, ends first. Only a run with an
+      // OpenSpec change waits: no older history holds one.
+      if (workspace.openSpec.length > 0 && run.reviewBuild !== null) await run.reviewBuild;
       const check = await prepareCheckSprite(run, workspace, run.checkSprite, state.attempt);
       if (check === null) return await (run.stopped ? run.cancel() : run.timeout());
       checked = check;
@@ -342,6 +346,18 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
           "SECRET",
           "the patch adds a secret",
           secretFindings,
+        );
+        continue;
+      }
+      // docs/specs/openspec.md. Factoree writes the OpenSpec change itself. An implementer edit of
+      // openspec/ fails the check, and the implementer puts the files back in its repair.
+      const openSpecFindings = openSpecEditFindingsOf(error);
+      if (openSpecFindings !== null && patched(PATCH.openSpecEdit)) {
+        await state.repair(
+          { reason: "VERIFICATION_FAILED", sentence: "The implementer changed openspec/", detail: `${openSpecFindings.join(" ")} ` },
+          "VERIFICATION",
+          "the implementer changed openspec/, which Factoree writes itself",
+          openSpecFindings,
         );
         continue;
       }

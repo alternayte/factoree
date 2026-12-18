@@ -2,9 +2,10 @@ import type { EgressFacts } from "~/domain/runs/egress.js";
 import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer.js";
+import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@19";
+export const REFINER_PROMPT_VERSION = "refiner@20";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -52,7 +53,49 @@ export interface RefinerPromptFields {
   };
   /** docs/specs/commit-format.md. True when the repository's commit subject names a change type. */
   commitType?: boolean;
+  /**
+   * docs/specs/openspec.md. Each target repository that holds the Factoree schema: its path, its
+   * capabilities, and its `openspec/config.yaml`. Absent or empty when no target has one.
+   */
+  openSpec?: OpenSpecRepositoryLine[];
 }
+
+/** docs/specs/openspec.md. One OpenSpec repository the refiner writes spec deltas for. */
+export interface OpenSpecRepositoryLine {
+  repository: string;
+  path: string;
+  capabilities: string[];
+  config: string | null;
+}
+
+/** docs/specs/openspec.md. The section that asks for the spec deltas, with the writing limits the gate counts. */
+const openSpecSection = (repositories: OpenSpecRepositoryLine[]): string =>
+  section(
+    "OpenSpec",
+    [
+      "These repositories keep their behaviour in OpenSpec specs under `openspec/specs/<capability>/spec.md`. " +
+        "Factoree writes one OpenSpec change per repository from your `specChanges`, and archives it into the specs. You write no file.",
+      ...repositories.flatMap((repository) => [
+        "",
+        `- ${repository.repository} at ${repository.path}. Capabilities: ${repository.capabilities.length === 0 ? "none yet" : repository.capabilities.join(", ")}.`,
+        ...(repository.config === null ? [] : ["  Its `openspec/config.yaml` (follow its `context` and its `rules.specs` and `rules.proposal`):", "", "```yaml", repository.config.trim(), "```"]),
+      ]),
+      "",
+      "Rules:",
+      "- Add one `specChanges` entry per repository above. `why` is one sentence on why the change exists.",
+      "- A requirement states product behaviour a user or a caller sees. A build, lint, migration or refactor criterion is no requirement.",
+      "- Read the spec of a capability before you change it. Reuse an existing capability path. A new capability needs a `purpose` of one or two sentences; an existing one gets `purpose` null.",
+      "- `added` holds a requirement the spec does not hold. `modified` holds an existing requirement by its exact name, with its whole new statement; `keep` names each existing scenario it keeps unchanged. `removed` names an existing requirement, with a `reason` and a `migration`.",
+      "- Each new scenario sets `criterion` to the position, from 1, of the criterion in your `criteria` list that proves it. Only a criterion that freezes counts.",
+      "- Leave `capabilities` empty when the Work Item changes no product behaviour.",
+      `- Write ASD-STE100 prose: one statement per sentence, active voice, present tense, simple words.`,
+      `- A requirement statement is one sentence with SHALL or MUST, at most ${String(SPEC_LIMITS.statementWords)} words. A name has at most ${String(SPEC_LIMITS.nameWords)} words.`,
+      `- A scenario has at most ${String(SPEC_LIMITS.steps)} steps. Each step is one line of at most ${String(SPEC_LIMITS.stepWords)} words that starts with GIVEN, WHEN, THEN or AND. Each scenario has a WHEN or GIVEN step and a THEN step.`,
+      `- A requirement has at most ${String(SPEC_LIMITS.scenarios)} scenarios, the kept ones included. No step repeats the requirement statement. The Why sentence has at most ${String(SPEC_LIMITS.whyWords)} words.`,
+      `- Do not use these words: ${FILLER_WORDS.join(", ")}.`,
+      "- Factoree counts these limits. A requirement that breaks one does not freeze.",
+    ].join("\n"),
+  );
 
 /** docs/specs/refiner-context-search.md. The section that tells the refiner to search the product's context sources. */
 const contextSearchSection = (search: NonNullable<RefinerPromptFields["contextSearch"]>): string =>
@@ -166,6 +209,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
           ),
         ]),
     ...decisionsSection(fields.humanDecisions ?? []),
+    ...((fields.openSpec ?? []).length === 0 ? [] : [openSpecSection(fields.openSpec ?? [])]),
     section("Skills", list(fields.skills, "None.")),
     ...(fields.egress === undefined || fields.egress === null
       ? []
@@ -219,6 +263,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "Leave `targets` and `edges` empty when no rule above asks for them.",
         "Leave `decisionAnswers` empty, and `decisions` of each criterion empty, when no section \"Human decisions on the pull request\" is above.",
         ...(fields.contextSearch === undefined ? ["Leave `context` empty."] : []),
+        ...((fields.openSpec ?? []).length === 0 ? ["Leave `specChanges` empty."] : []),
         ...(fields.commitType === true
           ? [
               "Set `commitType` to the conventional commit type of the change the Work Item asks for: `feat` for new behaviour, `fix` for a defect, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `style` or `revert` when that is all the change does, and `chore` for anything else. " +
@@ -272,4 +317,26 @@ export const renderRefinerLimitCorrectionPrompt = (fields: RefinerLimitCorrectio
     `Write the whole corrected proposal, as one JSON document, to ${fields.proposalPath}. Write ` +
       "every list again, not only the lists that changed. Write the file and nothing else. " +
       "Factoree asks for a correction only once.",
+  ].join("\n");
+
+/** SDD section 56. Change this value whenever the spec correction template below changes. docs/specs/openspec.md. */
+export const REFINER_SPEC_CORRECTION_VERSION = "refiner-spec-correction@1";
+
+/**
+ * docs/specs/openspec.md. The one correction round after spec deltas that break the writing limits
+ * or do not match the base spec. It names each fault, and asks for the whole proposal again.
+ */
+export const renderRefinerSpecCorrectionPrompt = (fields: { faults: string[]; proposalPath: string }): string =>
+  [
+    "# Spec correction",
+    "",
+    "Factoree cannot freeze these parts of your `specChanges`:",
+    "",
+    list(fields.faults, "None."),
+    "",
+    "Correct each one. Shorten a long text, split a requirement that states two behaviours, and remove every filler word. " +
+      "Keep the criteria as they are.",
+    "",
+    `Write the whole corrected proposal, as one JSON document, to ${fields.proposalPath}. Write the file and nothing else. ` +
+      "Factoree asks for a correction only once. A requirement that still breaks a rule does not freeze.",
   ].join("\n");

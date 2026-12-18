@@ -474,6 +474,8 @@ model ValidationContract {
   // docs/specs/pr-review-merge-and-deploy.md, D1, DI-21.116. The Validation Plan of the last user
   // validation pass that passed, as parsed JSON. A bring-current check replays it with no agent.
   passingPlan Json?                 @map("passing_plan")
+  // docs/specs/openspec.md. The frozen OpenSpec changes of the run, part of the hashed contract.
+  openSpec    Json?                 @map("open_spec")
   createdAt   DateTime              @default(now())
   assertions  ValidationAssertion[]
 
@@ -1242,6 +1244,8 @@ model RepositorySetup {
   warmProofMs          Int?                  @map("warm_proof_ms")
   // docs/specs/sandbox-memory-and-size.md. The sandbox fault of the run that started this setup.
   sandboxFault         String?               @map("sandbox_fault")
+  // docs/specs/openspec.md. The admin asked this setup to propose OpenSpec with the Factoree schema.
+  openSpec             Boolean               @default(false) @map("open_spec")
   createdAt            DateTime              @default(now()) @map("created_at")
   endedAt              DateTime?             @map("ended_at")
   appChangeIssues      SetupAppChangeIssue[]

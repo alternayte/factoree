@@ -55,6 +55,7 @@ import {
   REFINER_LIMIT_CORRECTION_VERSION,
   REFINER_PROMPT_VERSION,
   renderRefinerLimitCorrectionPrompt,
+  renderRefinerSpecCorrectionPrompt,
   renderRefinerPrompt,
   type RefinerDecisionLine,
 } from "~/prompts/refiner.js";
@@ -85,6 +86,9 @@ import type { PrismaContextGatewayStore } from "~/persistence/prisma/context-gat
 import type { SessionMcpServer } from "~/domain/runs/agent-runner.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { runAgentActivity, sessionDeadlineOf, type AgentSessionSteps } from "./agent-session-steps.js";
+import { gateOpenSpec, parseOpenSpecFacts, readOpenSpecFacts, specFaultDecisions } from "~/domain/openspec/refiner-openspec.js";
+import { describeSpecFaults, type OpenSpecChange } from "~/domain/openspec/spec-change.js";
+import { archiveDateOf } from "~/domain/openspec/openspec-workspace.js";
 
 export interface RefineActivityInput {
   runId: string;
@@ -252,6 +256,12 @@ export interface ProposeRefinementActivityInput {
    * proposes the change type, and the gate freezes it. Absent otherwise, and in an older history.
    */
   commitType?: { labels: string[] };
+  /**
+   * docs/specs/openspec.md. The Linear URL and the title of the work item, which name the OpenSpec
+   * change. Absent in an older history: the run then writes no OpenSpec change.
+   */
+  workItemUrl?: string | null;
+  workItemTitle?: string;
 }
 
 export interface ProposeRefinementActivityOutput {
@@ -324,6 +334,11 @@ export interface ProposeRefinementActivityOutput {
   decisionCriteria?: DecisionCriterion[];
   /** docs/specs/commit-format.md. The frozen change type of the commit subject. Absent when the input asked for none. */
   commitType?: CommitType;
+  /**
+   * docs/specs/openspec.md. The OpenSpec change of each target that holds the Factoree schema. It
+   * freezes with the validation contract. Absent when no target has one.
+   */
+  openSpec?: OpenSpecChange[];
 }
 
 /**
@@ -541,6 +556,48 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         : setFingerprintOf(setTargets, (path) => worktreeFingerprint(fingerprint, { ref, primaryPath: path }));
     // docs/specs/agent-reattach.md. A later attempt reads the tree the first attempt took.
     const before = await steps.fact("tree", treeOf);
+    // docs/specs/openspec.md. The OpenSpec state of each target, read before any agent writes. Its
+    // digest freezes with the change, so an implementer edit of openspec/ shows at capture.
+    const openSpecRoots =
+      input.workItemTitle === undefined
+        ? []
+        : (setTargets ?? (input.primaryRepository === undefined ? [] : [{ repository: input.primaryRepository, path: input.primaryPath }]));
+    const openSpecFacts =
+      openSpecRoots.length === 0
+        ? []
+        : parseOpenSpecFacts(await steps.fact("openspec", async () => JSON.stringify(await readOpenSpecFacts(agent.sandbox, ref, openSpecRoots))));
+    for (const fact of openSpecFacts.filter((candidate) => candidate.schemaChanged)) {
+      await recordRunEvent(dependencies.events, {
+        tenantId: input.tenantId,
+        subject: { runId: input.runId },
+        stage: "REFINING",
+        attempt: 1,
+        role: "refiner",
+        kind: "openspec_schema_changed",
+        message:
+          `${fact.repository} holds a changed openspec/schemas/factoree/, so Factoree only reads its OpenSpec specs in this run and writes no change. ` +
+          "The next setup run of the repository proposes the shipped schema again.",
+        detail: { repository: fact.repository },
+        idempotencyKey: `run:${input.runId}:refine:openspec-schema-changed:${fact.repository}`,
+      });
+    }
+    const openSpecWrites = openSpecFacts.filter((fact) => fact.mode === "write");
+    const openSpecMeta = {
+      runId: input.runId,
+      workItemTitle: input.workItemTitle ?? "",
+      workItemUrl: input.workItemUrl ?? null,
+      archiveDate: archiveDateOf(new Date(Number(await steps.fact("openspec-date", () => Promise.resolve(String(Date.now())))))),
+    };
+    /** docs/specs/openspec.md. The spec faults of a proposal text, or none when it does not parse. */
+    const specFaultsOf = (text: string): string[] => {
+      try {
+        const parsed = parseRefinerProposal(text, input.criteriaLimit ?? DEFAULT_REFINER_CRITERIA_LIMIT);
+        const frozen = new Set(gateRefinerProposal(parsed, input.workItemText, { previewConfigured: input.previewConfigured }).accepted.map((criterion) => criterion.id));
+        return describeSpecFaults(gateOpenSpec(parsed.specChanges, openSpecWrites, frozen, openSpecMeta).faults);
+      } catch {
+        return [];
+      }
+    };
 
     const repository = { previewConfigured: input.previewConfigured };
     const actionPolicy = buildActionPolicy({ role: "refiner" });
@@ -568,6 +625,16 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
           ? {}
           : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),
         ...(input.commitType === undefined ? {} : { commitType: true }),
+        ...(openSpecWrites.length === 0
+          ? {}
+          : {
+              openSpec: openSpecWrites.map((fact) => ({
+                repository: fact.repository,
+                path: fact.path,
+                capabilities: Object.keys(fact.specs).sort(),
+                config: fact.config,
+              })),
+            }),
       });
     const prompt = promptFor(proposalPath);
 
@@ -710,6 +777,18 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
             `${currentPath} with the whole proposal. Write the file and nothing else.`,
         );
         invocations.push(reminder);
+        read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
+      }
+    }
+    // docs/specs/openspec.md. Spec deltas that break the writing limits, or that do not match the
+    // base spec, go back to the refiner once. What still breaks a rule after that does not freeze.
+    if (read.exitCode === 0 && openSpecWrites.length > 0 && live() && firstSession !== null) {
+      const faults = specFaultsOf(read.stdout);
+      if (faults.length > 0) {
+        const last = cliSessionOf(invocations.at(-1)!) ?? firstSession;
+        invocations.push(
+          await resumeStep("spec-correction", last, renderRefinerSpecCorrectionPrompt({ faults: faults.slice(0, 40), proposalPath: currentPath })),
+        );
         read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
       }
     }
@@ -871,6 +950,11 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         });
       }
     }
+    // docs/specs/openspec.md. The spec deltas freeze only for frozen criteria, within the limits.
+    const specGate =
+      openSpecWrites.length === 0
+        ? null
+        : gateOpenSpec(parsed.specChanges, openSpecWrites, new Set(gated.accepted.map((criterion) => criterion.id)), openSpecMeta);
     // docs/specs/commit-format.md. The change type freezes with the contract, so every publication of the run reads it.
     const commitType = input.commitType === undefined ? null : gateCommitType(parsed.commitType, input.commitType.labels, input.workItemText);
     if (commitType !== null) await dependencies.commitTypes?.record(input.tenantId, input.runId, commitType.type);
@@ -889,7 +973,12 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     return {
       status: "proposed",
       accepted: gated.accepted,
-      decisions: [...refinementDecisions(gated), ...(targetGate?.refused ?? []), ...(commitType === null ? [] : [commitType.decision])],
+      decisions: [
+        ...refinementDecisions(gated),
+        ...(targetGate?.refused ?? []),
+        ...(commitType === null ? [] : [commitType.decision]),
+        ...(specGate === null ? [] : specFaultDecisions(specGate.faults).map((decision) => ({ ...decision, reason: agent.redactor.redactText(decision.reason) }))),
+      ],
       visualEvidenceGap: gated.visualEvidenceGap,
       forYourEye: gated.forYourEye,
       reason: "",
@@ -899,6 +988,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
       ...(selectedContext.length === 0 ? {} : { selectedContext }),
       ...(commitType === null ? {} : { commitType: commitType.type }),
+      ...(specGate === null ? {} : { openSpec: specGate.changes }),
       ...((input.humanDecisions ?? []).length === 0
         ? {}
         : {

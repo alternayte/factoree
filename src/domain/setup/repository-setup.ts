@@ -58,6 +58,8 @@ export interface RepositorySetupRecord {
   warmProofMs: number | null;
   /** docs/specs/sandbox-memory-and-size.md. The sandbox fault of the run that started this setup, or null. */
   sandboxFault: string | null;
+  /** docs/specs/openspec.md. True when the admin asked this setup to propose OpenSpec with the Factoree schema. */
+  openSpec: boolean;
   createdAt: Date;
   endedAt: Date | null;
 }
@@ -65,7 +67,7 @@ export interface RepositorySetupRecord {
 export interface RepositorySetupStore {
   create(
     input: Pick<RepositorySetupRecord, "tenantId" | "productId" | "repositoryFullName" | "githubInstallationId" | "workflowId"> &
-      Partial<Pick<RepositorySetupRecord, "sandboxFault">>,
+      Partial<Pick<RepositorySetupRecord, "sandboxFault" | "openSpec">>,
   ): Promise<RepositorySetupRecord>;
   findById(id: string): Promise<RepositorySetupRecord | null>;
   /** The newest setup of each repository of the product. */
@@ -84,7 +86,7 @@ export interface RepositorySetupStore {
   listForRepository(productId: string, repositoryFullName: string): Promise<RepositorySetupRecord[]>;
   update(
     id: string,
-    patch: Partial<Pick<RepositorySetupRecord, "status" | "pullRequestUrl" | "report" | "failureMessage" | "sessionUsage" | "endedAt" | "followUpSetupId" | "inputKey" | "skippedFromSetupId" | "temporalRunId" | "proofMs" | "warm" | "derivedHosts" | "warmProofMs">>,
+    patch: Partial<Pick<RepositorySetupRecord, "status" | "pullRequestUrl" | "report" | "failureMessage" | "sessionUsage" | "endedAt" | "followUpSetupId" | "inputKey" | "skippedFromSetupId" | "temporalRunId" | "proofMs" | "warm" | "derivedHosts" | "warmProofMs" | "openSpec">>,
   ): Promise<void>;
 }
 

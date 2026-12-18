@@ -35,6 +35,7 @@ export const prepareCheckSprite = (
       previous: previous === null ? null : { spriteId: previous.spriteId, adapter: previous.adapter, workspacePath: previous.workspacePath },
       attempt,
       ...(expectedPatchSha256 === undefined ? {} : { expectedPatchSha256 }),
+      ...(workspace.openSpec.length === 0 ? {} : { openSpec: workspace.openSpec }),
     }),
   );
 };

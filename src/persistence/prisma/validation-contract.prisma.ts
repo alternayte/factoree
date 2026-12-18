@@ -1,3 +1,4 @@
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Logger } from "~/telemetry/logger.js";
 import type {
@@ -65,6 +66,7 @@ interface ContractRow {
   workItem: string;
   goal: string;
   document: string;
+  openSpec?: unknown;
   createdAt: Date;
   assertions: AssertionRow[];
 }
@@ -94,6 +96,8 @@ const toStored = (row: ContractRow): StoredValidationContract => ({
   goal: row.goal,
   document: row.document,
   assertions: row.assertions.map(toAssertion),
+  // docs/specs/openspec.md. The column holds what the builder froze, or null for a run with none.
+  ...(Array.isArray(row.openSpec) && row.openSpec.length > 0 ? { openSpec: row.openSpec as OpenSpecChange[] } : {}),
   createdAt: row.createdAt,
 });
 
@@ -137,6 +141,7 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
           workItem: input.contract.workItem,
           goal: input.contract.goal,
           document: input.document,
+          ...(input.contract.openSpec === undefined ? {} : { openSpec: input.contract.openSpec as unknown as Prisma.InputJsonValue }),
           assertions: {
             create: input.contract.assertions.map((assertion) => ({
               tenantId: input.tenantId,
@@ -198,6 +203,7 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
           goal: source.goal,
           document: source.document,
           ...(source.passingPlan === null ? {} : { passingPlan: source.passingPlan }),
+          ...(source.openSpec === null ? {} : { openSpec: source.openSpec }),
           assertions: {
             create: source.assertions.map((assertion) => ({
               tenantId,

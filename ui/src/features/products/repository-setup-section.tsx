@@ -139,6 +139,17 @@ export function RepositorySetupSection({
     },
   });
 
+  // docs/specs/openspec.md. A setup that also proposes OpenSpec with the Factoree schema.
+  const openSpecStart = useMutation({
+    mutationFn: async (name: string) =>
+      startRepositorySetups({
+        path: { id: productId },
+        body: { linearWorkspaceId, repositories: [name], openSpec: true },
+        throwOnError: true,
+      }),
+    onSuccess: () => void refresh(),
+  });
+
   const preflight = useMutation({
     mutationFn: async (names: string[]) => {
       const hosts: DerivedHost[] = [];
@@ -226,7 +237,7 @@ export function RepositorySetupSection({
 
   return (
     <Section
-      title={<PreviewTitle features={["repository-setup-and-services", "repository-membership", "setup-speed-and-history"]}>Repositories</PreviewTitle>}
+      title={<PreviewTitle features={["repository-setup-and-services", "repository-membership", "setup-speed-and-history", "openspec"]}>Repositories</PreviewTitle>}
       description="The repositories the GitHub App can read. A setup run writes and proves the Factoree config, then opens a pull request with the parts that passed."
       flush={all.length > 0}
       actions={
@@ -239,7 +250,7 @@ export function RepositorySetupSection({
     >
       {repositories.isPending ? <SkeletonRows label="Loading the repositories" /> : null}
       <ErrorAlert error={repositories.error} title="The repositories did not load" />
-      <ErrorAlert error={start.error} title="The setup did not start" />
+      <ErrorAlert error={start.error ?? openSpecStart.error} title="The setup did not start" />
       <ErrorAlert error={decide.error} title="The decision was not saved" />
       <ErrorAlert error={allowHost.error ?? allowHosts.error} title="The host was not added" />
       <ErrorAlert error={preflight.error} title="The hosts of the repository did not load" />
@@ -306,10 +317,12 @@ export function RepositorySetupSection({
                   onToggle={() => toggle(repository.fullName)}
                   startable={startable(repository)}
                   onStart={() => requestStart([repository.fullName])}
+                  onUseOpenSpec={() => openSpecStart.mutate(repository.fullName)}
+                  startingOpenSpec={openSpecStart.isPending && openSpecStart.variables === repository.fullName}
                   open={open === repository.fullName}
                   onOpen={() => setOpen(open === repository.fullName ? null : repository.fullName)}
                   onAllowHost={(host) => allowHost.mutate({ host, repository: repository.fullName })}
-                  busy={start.isPending || preflight.isPending || allowHost.isPending || allowHosts.isPending}
+                  busy={start.isPending || preflight.isPending || allowHost.isPending || allowHosts.isPending || openSpecStart.isPending}
                   onAllowHosts={(hosts) => allowHosts.mutate(hosts)}
                   addingHosts={allowHosts.isPending}
                   onAddCredential={onAddCredential}
@@ -346,6 +359,9 @@ function RepositoryRow(props: {
   onToggle: () => void;
   startable: boolean;
   onStart: () => void;
+  /** docs/specs/openspec.md. Runs the setup again, and it proposes OpenSpec with the Factoree schema. */
+  onUseOpenSpec: () => void;
+  startingOpenSpec: boolean;
   open: boolean;
   onOpen: () => void;
   onAllowHost: (host: string) => void;
@@ -455,6 +471,18 @@ function RepositoryRow(props: {
           {setup?.report || setup?.failureMessage ? (
             <Button variant="ghost" onClick={props.onOpen}>
               {props.open ? "Hide report" : "Report"}
+            </Button>
+          ) : null}
+          {props.startable && again ? (
+            <Button
+              variant="ghost"
+              className="mr-2"
+              title="Runs the setup again. Its pull request adds OpenSpec with the Factoree schema, and each run then writes its spec change."
+              onClick={props.onUseOpenSpec}
+              disabled={props.busy && !props.startingOpenSpec}
+              pending={props.startingOpenSpec}
+            >
+              Use OpenSpec
             </Button>
           ) : null}
           {props.startable ? (

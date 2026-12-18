@@ -1,3 +1,4 @@
+import { openSpecFilesPromptOf, openSpecSetupContentOf, openSpecSetupFilesOf } from "~/domain/openspec/setup-openspec.js";
 import { createHash } from "node:crypto";
 import { installSystemPackages, SYSTEM_PACKAGE_HOSTS, sealSandbox } from "~/domain/runs/system-packages.js";
 import { withTrailers } from "~/domain/publishing/commit-trailers.js";
@@ -177,6 +178,8 @@ export type SetupSessionOutput =
        * The proof uses them. Absent in a session of an older release.
        */
       registryMappings?: RegistryMapping[];
+      /** docs/specs/openspec.md. The OpenSpec files Factoree adds to the pull request. Absent when it adds none. */
+      openSpecPaths?: string[];
     }
   | { kind: "failed"; reason: string };
 
@@ -868,8 +871,18 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         const proven = provenConfigOf(session.proposal, withPreviewDependents(parts));
         if (proven !== null) {
           await dependencies.sandbox.writeFile(ref, `${primary.path}/${CONFIG}`, proven);
+          // docs/specs/openspec.md. Factoree itself adds the OpenSpec files. No agent writes them.
+          const openSpecPaths = new Set<string>();
+          for (const path of session.openSpecPaths ?? []) {
+            const content = openSpecSetupContentOf(path);
+            if (content === null) continue;
+            const directory = `${primary.path}/${path}`.split("/").slice(0, -1).join("/");
+            await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", directory], cwd: "/" });
+            await dependencies.sandbox.writeFile(ref, `${primary.path}/${path}`, content);
+            openSpecPaths.add(path);
+          }
           const patch = await capturePatch(patchDependencies, { ref, primaryPath: primary.path, baseSha: session.baseSha });
-          const outside = patch.changedFiles.filter((path) => !path.startsWith(".factoree/"));
+          const outside = patch.changedFiles.filter((path) => !path.startsWith(".factoree/") && !openSpecPaths.has(path));
           if (outside.length > 0) throw new Error(`the setup patch changes files outside .factoree/: ${outside.join(", ")}`);
           secretHits = await scanCapturedPatch(
             { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
@@ -1058,6 +1071,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // parts it proved, so a rerun leaves them alone.
       const previous = await dependencies.setups.previousWithReport(setup.productId, setup.repositoryFullName, setup.createdAt);
       const previousParts = previous?.report?.parts ?? [];
+      // docs/specs/openspec.md. A setup replaces the open pull request of the setup before it, so an
+      // open "Use OpenSpec" request carries over, and this setup records it for the next one.
+      const openSpecRequested = setup.openSpec || (previous?.openSpec === true && (previous.status === "proposed" || previous.status === "partial"));
+      if (openSpecRequested && !setup.openSpec) await dependencies.setups.update(setup.id, { openSpec: true });
+      const openSpecFiles = await openSpecSetupFilesOf((path) => files.readFile(setup.repositoryFullName, path, headSha, setup.githubInstallationId), openSpecRequested);
       const testSecretNames = (await dependencies.secrets.list(setup.tenantId, setup.productId))
         .filter((secret) => secret.kind === "test")
         .map((secret) => secret.name)
@@ -1094,6 +1112,9 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         repositoryInstructions,
         // docs/specs/sandbox-memory-and-size.md. A setup a sandbox fault started repairs that fault.
         sandboxFault: setup.sandboxFault,
+        // docs/specs/openspec.md. The OpenSpec files Factoree adds. Their digest is in the prompt, so a
+        // new shipped schema changes the setup input key.
+        ...(openSpecFiles === null ? {} : { openSpecFiles: openSpecFilesPromptOf(openSpecFiles) }),
       };
       const inputKey = setupInputKeyOf(headSha, prompt);
       await dependencies.setups.update(setup.id, { inputKey });
@@ -1347,6 +1368,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           registryMappings: [...mappings],
           ...(leftOut.length === 0 ? {} : { leftOut }),
           ...(Object.keys(probeInputs).length === 0 ? {} : { probeInputs }),
+          ...(prompt.openSpecFiles === undefined ? {} : { openSpecPaths: prompt.openSpecFiles.paths }),
         };
       } finally {
         await dependencies.sandbox.destroy(ref).catch(() => undefined);

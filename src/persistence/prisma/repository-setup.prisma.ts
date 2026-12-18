@@ -32,6 +32,7 @@ const toRecord = (row: Row): RepositorySetupRecord => ({
   derivedHosts: (row.derivedHosts ?? null) as DerivedHost[] | null,
   warmProofMs: row.warmProofMs,
   sandboxFault: row.sandboxFault,
+  openSpec: row.openSpec,
   createdAt: row.createdAt,
   endedAt: row.endedAt,
 });
@@ -43,7 +44,7 @@ export class PrismaRepositorySetupStore implements RepositorySetupStore {
 
   async create(
     input: Pick<RepositorySetupRecord, "tenantId" | "productId" | "repositoryFullName" | "githubInstallationId" | "workflowId"> &
-      Partial<Pick<RepositorySetupRecord, "sandboxFault">>,
+      Partial<Pick<RepositorySetupRecord, "sandboxFault" | "openSpec">>,
   ): Promise<RepositorySetupRecord> {
     return toRecord(await this.prisma.repositorySetup.create({ data: { ...input, status: "queued" } }));
   }

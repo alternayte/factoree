@@ -1,4 +1,5 @@
 import type { Activities } from "~/activities/index.js";
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { validationActivities } from "../activities.js";
 import type { Run } from "../run.js";
 import type { Refined } from "./refinement.js";
@@ -10,7 +11,12 @@ export type ValidationContract = Awaited<ReturnType<Activities["buildValidationC
  * and before the Implementer. With no observable success assertion, a human states one (SDD
  * section 9 item 5). The question rounds and the budget bound the loop.
  */
-export const freezeValidationContract = async (run: Run, refined: Refined, criteria: Refined["criteria"]): Promise<ValidationContract> => {
+export const freezeValidationContract = async (
+  run: Run,
+  refined: Refined,
+  criteria: Refined["criteria"],
+  openSpec: OpenSpecChange[] = [],
+): Promise<ValidationContract> => {
   const { input } = run;
   const humanAssertions: string[] = [];
   let validation: ValidationContract;
@@ -25,6 +31,8 @@ export const freezeValidationContract = async (run: Run, refined: Refined, crite
       goal: refined.goal,
       acceptanceCriteria: criteria,
       humanAssertions,
+      // docs/specs/openspec.md. The OpenSpec changes freeze and hash with the contract.
+      ...(openSpec.length === 0 ? {} : { openSpec }),
     });
     if (validation.status === "ready") {
       // A `ready` result with a null hash is no confirmed frozen contract.

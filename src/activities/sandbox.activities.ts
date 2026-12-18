@@ -1,3 +1,5 @@
+import { captureWithOpenSpec, openSpecChangeOf, validateOpenSpecInCheckSprite, type OpenSpecCaptureContext } from "./openspec-capture.js";
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
@@ -330,6 +332,11 @@ export interface PrepareCheckSandboxActivityInput extends PrepareSandboxActivity
    * check sprite must capture the same patch. Absent for the first check sprite.
    */
   expectedPatchSha256?: string;
+  /**
+   * docs/specs/openspec.md. The frozen OpenSpec changes of the run. The capture renders and archives
+   * each one into its target. Absent when the run writes none.
+   */
+  openSpec?: OpenSpecChange[];
 }
 
 export interface PrepareCheckSandboxActivityOutput extends PrepareSandboxActivityOutput {
@@ -916,6 +923,16 @@ const refuseSecrets = async (
  * before its bootstrap, and proven to be the same patch there. The set patch hash (DI-21.133) names
  * the whole set.
  */
+/** docs/specs/openspec.md. What the OpenSpec capture of one attempt records against. */
+const openSpecContextOf = (dependencies: SandboxActivityDependencies, input: PrepareCheckSandboxActivityInput): OpenSpecCaptureContext => ({
+  sandbox: dependencies.sandbox,
+  redactor: dependencies.redactor,
+  events: dependencies.events,
+  tenantId: input.tenantId,
+  runId: input.runId,
+  attempt: input.attempt,
+});
+
 const prepareSetCheckSandbox = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareCheckSandboxActivityInput,
@@ -924,14 +941,21 @@ const prepareSetCheckSandbox = async (
   const patchDependencies = await patchDependenciesOf(dependencies, input);
   const workRef = { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath };
   const captured: Array<SandboxTarget & VerifiedPatch> = [];
+  const lastPatches = new Map<string, VerifiedPatch>();
+  const openSpecCapabilities = new Map<string, string[]>();
+  const openSpecContext = openSpecContextOf(dependencies, input);
   for (const target of workTargets) {
-    captured.push({ ...target, ...(await capturePatch(patchDependencies, { ref: workRef, primaryPath: target.path, baseSha: target.baseSha })) });
+    // docs/specs/openspec.md. Each target with a frozen OpenSpec change renders and archives it.
+    const capture = await captureWithOpenSpec(openSpecContext, patchDependencies, workRef, target, openSpecChangeOf(input.openSpec, target.repository));
+    captured.push({ ...target, ...capture.captured });
+    lastPatches.set(target.repository, capture.lastPatch);
+    openSpecCapabilities.set(target.repository, capture.capabilities);
     await refuseUnreachableSubmoduleCommits(dependencies.sandbox, workRef, target.path, target.baseSha);
   }
   // docs/specs/run-recovery.md. A follow-up run reads what each target last tried. A failed write
   // costs the follow-up its reference and nothing else.
   for (const target of captured) {
-    await dependencies.runs.recordLastPatch(input.tenantId, input.runId, target.repository, target.patchBase64, input.attempt).catch((error: unknown) => {
+    await dependencies.runs.recordLastPatch(input.tenantId, input.runId, target.repository, (lastPatches.get(target.repository) ?? target).patchBase64, input.attempt).catch((error: unknown) => {
       dependencies.logger.warn("the last patch of a target was not recorded", { run_id: input.runId, repository: target.repository, error: String(error) });
     });
   }
@@ -965,6 +989,7 @@ const prepareSetCheckSandbox = async (
         );
       }
       applied.set(target.repository, recaptured);
+      await validateOpenSpecInCheckSprite(openSpecContext, ref, target.repository, path, openSpecCapabilities.get(target.repository) ?? []);
     }
   });
   const sameBases = captured.every(
@@ -1277,11 +1302,16 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
         async () => {
           const workTargets = setTargetsOf(input.work);
           if (workTargets !== null) return await prepareSetCheckSandbox(dependencies, input, workTargets);
-          const captured = await capturePatch(patchDependencies, {
-            ref: { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },
-            primaryPath: input.work.primaryPath,
-            baseSha: input.work.baseSha,
-          });
+          const primaryRepository = repositorySlugOfUrl(input.primary.url);
+          const openSpecContext = openSpecContextOf(dependencies, input);
+          // docs/specs/openspec.md. The capture renders and archives the frozen OpenSpec change.
+          const { captured, lastPatch, capabilities } = await captureWithOpenSpec(
+            openSpecContext,
+            patchDependencies,
+            { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },
+            { repository: primaryRepository, path: input.work.primaryPath, baseSha: input.work.baseSha },
+            openSpecChangeOf(input.openSpec, primaryRepository),
+          );
           await refuseUnreachableSubmoduleCommits(
             dependencies.sandbox,
             { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },
@@ -1290,7 +1320,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
           );
           // docs/specs/run-recovery.md. A follow-up run reads what this run last tried. A failed
           // write costs the follow-up its reference and nothing else.
-          await dependencies.runs.recordLastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.primary.url), captured.patchBase64, input.attempt).catch((error: unknown) => {
+          await dependencies.runs.recordLastPatch(input.tenantId, input.runId, primaryRepository, lastPatch.patchBase64, input.attempt).catch((error: unknown) => {
             dependencies.logger.warn("the last patch of the run was not recorded", { run_id: input.runId, error: String(error) });
           });
           // docs/specs/run-speed.md. The reviewer's check sprite must hold the patch the first
@@ -1330,6 +1360,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
                   `${captured.patchSha256}. Factoree checks only the patch it captured.`,
               );
             }
+            await validateOpenSpecInCheckSprite(openSpecContext, ref, primaryRepository, primaryPath, capabilities);
           });
           const recaptured = applied as VerifiedPatch | null;
           if (recaptured === null || prepared.checkout.primary.baseSha !== input.work.baseSha) {

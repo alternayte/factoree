@@ -26,6 +26,7 @@ const setupRow: RepositorySetupRecord = {
   derivedHosts: null,
   warmProofMs: null,
   sandboxFault: null,
+  openSpec: false,
   createdAt: new Date(0),
   endedAt: null,
 };

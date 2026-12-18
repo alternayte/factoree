@@ -1,3 +1,4 @@
+import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import type { ValidationAssertion, ValidationContract } from "./validation-contract.js";
 
 /**
@@ -21,6 +22,8 @@ export interface StoredValidationContract {
   goal: string;
   document: string;
   assertions: StoredValidationAssertion[];
+  /** docs/specs/openspec.md. The frozen OpenSpec changes. Absent when the run writes none. */
+  openSpec?: OpenSpecChange[];
   createdAt: Date;
 }
 

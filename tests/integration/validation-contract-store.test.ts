@@ -74,6 +74,25 @@ describe("PrismaValidationContractStore", () => {
     expect(found?.createdAt).toBeInstanceOf(Date);
   });
 
+  it("keeps the frozen OpenSpec changes of a run (docs/specs/openspec.md)", async () => {
+    const seeded = await seedTenantProjectAndRun(prisma);
+    const openSpec = [
+      {
+        repository: "acme/app",
+        name: "fac-7-invoice-pdf",
+        title: "FAC-7 Invoice PDF",
+        workItemUrl: null,
+        why: "Customers need a file copy.",
+        capabilities: [],
+        treeDigest: "a".repeat(64),
+        archiveDate: "2026-12-18",
+      },
+    ];
+    await store.save({ tenantId: seeded.tenantId, runId: seeded.runId, contract: { ...contractOf(seeded.runId), openSpec }, sha256: "e".repeat(64), document: "#\n" });
+    expect((await store.findByRun(seeded.tenantId, seeded.runId))?.openSpec).toEqual(openSpec);
+    expect((await store.findByRun(tenantId, runId))?.openSpec).toBeUndefined();
+  });
+
   it("is idempotent, so a retry returns the contract already frozen", async () => {
     const again = await store.save({
       tenantId,
