@@ -18823,7 +18823,8 @@
                                   "partial",
                                   "failed",
                                   "merged",
-                                  "unchanged"
+                                  "unchanged",
+                                  "closed"
                                 ]
                               },
                               "pullRequestUrl": {
@@ -21096,7 +21097,8 @@
                           "partial",
                           "failed",
                           "merged",
-                          "unchanged"
+                          "unchanged",
+                          "closed"
                         ]
                       },
                       "pullRequestUrl": {

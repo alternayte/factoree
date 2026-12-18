@@ -35,7 +35,7 @@ import { allowListCovers, narrowAllowList, type Sandbox, type SandboxRef } from 
 import { BOOTSTRAP_TIMEOUT_MS, bootstrapScript } from "~/domain/runs/sandbox-manager.js";
 import { dockerLogSize, dockerPullFailures, ensureDocker, listFakes, seedServices, startServices } from "~/domain/runs/services.js";
 import { runVerification } from "~/domain/runs/verification.js";
-import { alreadyRequested, type AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
+import { alreadyRequested, pullRequestOf, type AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
 import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import {
   skipSourceOf,
@@ -371,6 +371,32 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       }
     }
     return { ref: await createSandbox(sandbox, setup.id, egress, allowedDomains, mappings), warm: false, egress };
+  };
+
+  /**
+   * GitHub issue 211, DI-21.489. A repository keeps one open setup pull request: the new one closes
+   * each older one that Factoree still sees open, with a comment that links the new one, and deletes
+   * its branch. A pull request that does not close, for example one a human merged a moment ago,
+   * keeps its row for the reconcile after the next push.
+   */
+  const replaceOlderSetupPullRequests = async (
+    port: PullRequestPort,
+    setup: { id: string; tenantId: string; repositoryFullName: string; githubInstallationId: string },
+    newUrl: string,
+  ): Promise<void> => {
+    for (const older of await dependencies.setups.openPullRequests(setup.tenantId, setup.repositoryFullName)) {
+      if (older.id === setup.id || older.pullRequestUrl === null || older.pullRequestUrl === newUrl) continue;
+      const pullRequest = pullRequestOf(older.pullRequestUrl);
+      if (pullRequest === null) continue;
+      try {
+        await port.comment(pullRequest.slug, pullRequest.number, `Factoree replaced this setup pull request with ${newUrl}.`, older.githubInstallationId);
+        await port.close(pullRequest.slug, pullRequest.number, older.githubInstallationId);
+        await port.deleteBranch(pullRequest.slug, setupBranchName(older.id), older.githubInstallationId);
+        await dependencies.setups.update(older.id, { status: "closed" });
+      } catch (error) {
+        dependencies.logger.warn("an older setup pull request did not close", { setup_id: setup.id, older_setup_id: older.id, error: String(error).slice(0, 500) });
+      }
+    }
   };
 
   /** The proof of one setup. proveAndPublishSetup times it. */
@@ -980,6 +1006,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           title: setupTitle,
           body: renderSetupReport(report),
         }, setup.githubInstallationId));
+      await replaceOlderSetupPullRequests(port, setup, pullRequest.url);
       const allPassed = finalParts.every((part) => part.passed);
       return { status: allPassed ? "proposed" : "partial", pullRequestUrl: pullRequest.url, failureMessage: null };
   };

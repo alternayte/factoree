@@ -67,8 +67,16 @@ export const createAppChangeActivities = (dependencies: AppChangeActivityDepende
 
   return {
     async afterSetupPush(input: { tenantId: string; repositoryFullName: string }): Promise<{ followUps: FollowUpSetup[] }> {
-      const open = await dependencies.setups.latestOpenPullRequest(input.tenantId, input.repositoryFullName);
-      if (open !== null && open.pullRequestUrl !== null && (await stateOf(open.pullRequestUrl, open.githubInstallationId)) === "merged") {
+      // DI-21.488. Every setup whose pull request Factoree last saw open, not only the newest: an
+      // older round can be the one that merged, and a newer one can be closed.
+      for (const open of await dependencies.setups.openPullRequests(input.tenantId, input.repositoryFullName)) {
+        if (open.pullRequestUrl === null) continue;
+        const state = await stateOf(open.pullRequestUrl, open.githubInstallationId);
+        if (state === "closed") {
+          await dependencies.setups.update(open.id, { status: "closed" });
+          continue;
+        }
+        if (state !== "merged") continue;
         // DI-21.20. A newer setup report supersedes the app changes of this one: its agent saw
         // the repository later, and its own issues or its own merge cover what is still needed.
         const newest = await dependencies.setups.previousWithReport(open.productId, open.repositoryFullName, new Date());

@@ -55,7 +55,7 @@ const build = (status: string, world: World = {}) => {
     findById: () => Promise.resolve(setupRow),
     latestByProduct: () => Promise.resolve([]),
     previousWithReport: () => Promise.resolve(previous),
-    latestOpenPullRequest: () => Promise.resolve(null),
+    openPullRequests: () => Promise.resolve([]),
     latestEnded: () => Promise.resolve(world.latest ?? null),
     listForRepository: () => Promise.resolve([]),
     update: (_id, patch) => {

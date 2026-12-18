@@ -477,7 +477,7 @@ describe("GitHub webhook route", () => {
   });
 
   // docs/specs/egress-honesty-and-issue-status.md. A close without a merge makes no push.
-  const pullRequest = (action: string, number: number, merged: boolean) => ({
+  const pullRequest = (action: string, number: number, merged: boolean, headRef = "factoree/run-1") => ({
     method: "POST" as const,
     url: "/webhooks/github",
     headers: { "x-github-event": "pull_request", "x-github-delivery": "delivery-1" },
@@ -489,12 +489,25 @@ describe("GitHub webhook route", () => {
         merged,
         state: "closed",
         merge_commit_sha: merged ? "merge-sha" : null,
-        head: { sha: "pr-head-sha", ref: "factoree/run-1" },
+        head: { sha: "pr-head-sha", ref: headRef },
         base: { ref: "main" },
       },
       repository: { full_name: "Acme/API", default_branch: "main" },
       installation: { id: 42 },
     },
+  });
+
+  // GitHub issue 198, DI-21.488. A setup pull request has no run record, so its close, merged or
+  // not, starts the reconcile of the repository's setups.
+  it("starts the setup reconcile when a setup pull request closes, with or without a merge", async () => {
+    const { app, pushes, closes } = build({});
+    expect((await app.inject(pullRequest("closed", 21, false, "factoree/setup-abc"))).json()).toEqual({ status: "handled" });
+    expect((await app.inject(pullRequest("closed", 21, true, "factoree/setup-abc"))).json()).toEqual({ status: "handled" });
+    expect(pushes).toEqual([
+      { tenantId: "tenant-1", repositoryFullName: "Acme/API" },
+      { tenantId: "tenant-1", repositoryFullName: "Acme/API" },
+    ]);
+    expect(closes).toEqual([]);
   });
 
   it("passes a merged and a closed pull request to the run with the delivery id", async () => {
