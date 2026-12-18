@@ -428,12 +428,18 @@ const NO_SETUP_STORE: RepositorySetupStore = {
 /**
  * GitHub issue 54. The long activities whose options set a heartbeat timeout. Each one heartbeats
  * every 30 seconds, so Temporal finds a dead worker in two minutes.
+ *
+ * GitHub issue 225. A workflow proxy with a heartbeat timeout serves `HeartbeatActivities` only, so
+ * a workflow that calls an activity missing from this list through one fails the typecheck.
  */
 export const HEARTBEAT_ACTIVITIES = [
   "resolveContext",
   "selectSandboxProvider",
   "prepareSandbox",
   "prepareCheckSandbox",
+  "prepareTriageSandbox",
+  "prepareBringCurrentSandbox",
+  "deliverContextFiles",
   "verify",
   // docs/specs/proof-without-a-page.md. The base sprite, its checks and the coverage command run long.
   "prepareBaseSandbox",
@@ -443,6 +449,12 @@ export const HEARTBEAT_ACTIVITIES = [
   "proveAndPublishSetup",
   "runRetroSession",
   "runSelfRetroSession",
+  // SDD section 46. Publication clones, applies and pushes, under the heartbeat timeout of its proxy.
+  "publish",
+  "publishFollowUp",
+  "preflightChangeSet",
+  "rollbackChangeSet",
+  "writeChangeSetBody",
 ] as const;
 
 const createActivityTable = (dependencies: ActivityDependencies) => ({
@@ -805,3 +817,6 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
 export const createActivities = (dependencies: ActivityDependencies) => withHeartbeats(createActivityTable(dependencies), HEARTBEAT_ACTIVITIES);
 
 export type Activities = ReturnType<typeof createActivities>;
+
+/** GitHub issue 225. The activities a workflow proxy with a heartbeat timeout may call. */
+export type HeartbeatActivities = Pick<Activities, (typeof HEARTBEAT_ACTIVITIES)[number]>;

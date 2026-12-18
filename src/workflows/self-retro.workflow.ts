@@ -1,12 +1,12 @@
 import { ActivityFailure, ApplicationFailure, log, proxyActivities, sleep, workflowInfo } from "@temporalio/workflow";
-import type { Activities } from "~/activities/index.js";
+import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
 
 /**
  * docs/specs/self-retro.md. The self retro is its own install-level workflow. An agent session is
  * expensive and not idempotent, so it runs once. A full sandbox provider is worth a wait.
  */
-const sessions = proxyActivities<Activities>({
+const sessions = proxyActivities<HeartbeatActivities>({
   startToCloseTimeout: "45 minutes",
   heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 1 },
