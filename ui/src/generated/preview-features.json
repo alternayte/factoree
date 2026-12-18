@@ -1,6 +1,7 @@
 {
   "commit-format": "Commit format",
   "openspec": "OpenSpec",
+  "openspec-design-record": "OpenSpec design record",
   "sandbox-url": "Sandbox URL",
   "system-packages": "System packages"
 }

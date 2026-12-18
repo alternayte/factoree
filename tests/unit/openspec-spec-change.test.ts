@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gateSpecChanges, mergeDeltaFiles, parseDeltaFile, renderChange, type SpecChangeProposal } from "~/domain/openspec/spec-change.js";
+import { designRecordOf, gateSpecChanges, mergeDeltaFiles, parseDeltaFile, parseDesignFile, renderChange, type SpecChangeProposal } from "~/domain/openspec/spec-change.js";
 
 const BILLING = [
   "# billing Specification",
@@ -121,5 +121,44 @@ describe("mergeDeltaFiles", () => {
     const earlier = { purpose: "P", blocks: [{ section: "ADDED" as const, name: "A", text: "old A" }, { section: "ADDED" as const, name: "B", text: "old B" }] };
     const later = { purpose: null, blocks: [{ section: "MODIFIED" as const, name: "A", text: "new A" }, { section: "REMOVED" as const, name: "B", text: "gone" }] };
     expect(mergeDeltaFiles(earlier, later)).toEqual({ purpose: "P", blocks: [{ section: "ADDED", name: "A", text: "new A" }] });
+  });
+});
+
+describe("designRecordOf (docs/specs/openspec-design-record.md)", () => {
+  const source = { repository: "acme/app", path: "docs/adr/0003-queue.md", sha: "abcdef1234", ref: "r" };
+
+  it("writes no record for a run that decided nothing beyond the proposal", () => {
+    expect(designRecordOf({ goal: "Export invoices.", contextItems: [{ ...source, authority: "source_code" }], decisions: [] })).toBeNull();
+  });
+
+  it("sorts frozen data into the spec-driven sections and renders design.md", () => {
+    const record = designRecordOf({
+      goal: "Export invoices.",
+      contextItems: [{ ...source, authority: "accepted_adr" }],
+      decisions: [
+        { kind: "refiner", statement: 'answered "Which format?" with "CSV"', reason: "the ticket names a spreadsheet" },
+        { kind: "not_built", statement: 'did not build "PDF export"', reason: "no ticket sentence implies it" },
+        { kind: "dropped", statement: 'dropped the criterion "looks clean"', reason: "no automated check can prove it" },
+      ],
+    });
+    expect(record).toEqual({
+      context: ["acme/app docs/adr/0003-queue.md@abcdef1 (accepted_adr)"],
+      goals: ["Export invoices."],
+      nonGoals: ["PDF export"],
+      decisions: ['Factoree answered "Which format?" with "CSV", because the ticket names a spreadsheet.'],
+      risks: ['Factoree dropped the criterion "looks clean", because no automated check can prove it.'],
+    });
+    const gated = gate({ why: "Customers need a file copy.", capabilities: [] });
+    const design = renderChange({ ...gated.changes[0]!, design: record! }).files["design.md"] ?? "";
+    expect([...parseDesignFile(design).keys()]).toEqual(["Context", "Goals / Non-Goals", "Decisions", "Risks / Trade-offs"]);
+  });
+
+  it("merges the earlier record of a pull request line by line", () => {
+    const gated = gate({ why: "Customers need a file copy.", capabilities: [] });
+    const later = { context: [], goals: ["Export invoices."], nonGoals: [], decisions: ["Factoree chose B, because C."], risks: [] };
+    const earlier = parseDesignFile("# Design\n\n## Goals / Non-Goals\n\n- Goal: Export invoices.\n\n## Decisions\n\n- Factoree chose A, because B.\n");
+    const design = parseDesignFile(renderChange({ ...gated.changes[0]!, design: later }, new Map(), earlier).files["design.md"] ?? "");
+    expect(design.get("Decisions")).toEqual(["Factoree chose A, because B.", "Factoree chose B, because C."]);
+    expect(design.get("Goals / Non-Goals")).toEqual(["Goal: Export invoices."]);
   });
 });

@@ -8,7 +8,7 @@ A Factoree OpenSpec change holds a `design.md` when the run decided something be
 ## Decisions
 - The Factoree schema gets a `design` artifact that requires `proposal`. `apply.requires` does not name it. — With the OpenSpec CLI 2.4.1, a change without `design.md` then validates with `--strict` and archives, so the file stays optional.
 - The sections are those of `spec-driven`, filled only from frozen data. Factoree omits an empty section, and it never writes Migration Plan or Open Questions. — One shape across the archive, and no invented text.
-  - Context: the goal, then each frozen context item of class `machine_readable_contract`, `accepted_adr` or `architecture_documentation`, as `owner/repo path@sha7`.
+  - Context: each frozen context item of class `machine_readable_contract`, `accepted_adr` or `architecture_documentation`, as `owner/repo path@sha7`. The goal sits under Goals only, so no line repeats.
   - Goals / Non-Goals: the goal as the goal, and each criterion not built as a non-goal.
   - Decisions: each decision Factoree took before the contract froze, as the sentence the proof pack shows: the refiner's answers, the implied criteria, the target choice, the merge order and the commit type.
   - Risks / Trade-offs: the visual evidence gap Factoree accepted, and each criterion dropped because no automated check proves it.

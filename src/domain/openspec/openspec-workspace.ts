@@ -2,7 +2,17 @@ import { createHash } from "node:crypto";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
 import { FACTOREE_SCHEMA_DIGEST, FACTOREE_SCHEMA_DIRECTORY, digestOfFiles } from "./factoree-schema.js";
-import { mergeDeltaFiles, parseDeltaFile, renderChange, type DeltaFile, type OpenSpecChange, type RenderedChange } from "./spec-change.js";
+import {
+  mergeDeltaFiles,
+  mergeDesignFiles,
+  parseDeltaFile,
+  parseDesignFile,
+  renderChange,
+  type DeltaFile,
+  type DesignFile,
+  type OpenSpecChange,
+  type RenderedChange,
+} from "./spec-change.js";
 
 /** The node binary of the sandbox image. Root-owned, so no agent replaces it. */
 const NODE = "/usr/local/bin/node";
@@ -29,7 +39,7 @@ const STATE_SCRIPT = String.raw`
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const root = process.argv[1], wanted = new Set(JSON.parse(process.argv[2] || "[]"));
 const base = path.join(root, "openspec");
-const out = { present: false, digest: "", schema: {}, specs: {}, config: null, archives: {}, archiveFolders: [] };
+const out = { present: false, digest: "", schema: {}, specs: {}, config: null, archives: {}, designs: {}, archiveFolders: [] };
 let stat = null;
 try { stat = fs.lstatSync(base); } catch {}
 if (stat === null || !stat.isDirectory()) { process.stdout.write(JSON.stringify(out)); process.exit(0); }
@@ -60,6 +70,8 @@ for (const [rel, content] of files) {
   else if (/^openspec\/specs\/.+\/spec\.md$/.test(rel)) { const value = text(content); if (value !== null) out.specs[rel.slice(15, -8)] = value; }
   else if (rel === "openspec/config.yaml") out.config = text(content);
   else {
+    const design = /^openspec\/changes\/archive\/([^/]+)\/design\.md$/.exec(rel);
+    if (design !== null && wanted.has(design[1])) { const value = text(content); if (value !== null) out.designs[design[1]] = value; }
     const match = archive.exec(rel);
     if (match !== null && wanted.has(match[1])) {
       const value = text(content);
@@ -84,6 +96,8 @@ export interface OpenSpecState {
   treeDigest: string;
   /** The delta files of each archived change folder the caller asked for, by folder and capability. */
   archives: Map<string, Map<string, string>>;
+  /** docs/specs/openspec-design-record.md. The `design.md` of each archived folder the caller asked for. */
+  designs: Map<string, string>;
   /** The name of every folder under `openspec/changes/archive/`. */
   archiveFolders: string[];
 }
@@ -143,6 +157,7 @@ export const readOpenSpecState = async (sandbox: Sandbox, ref: SandboxRef, repos
     config: typeof json.config === "string" ? json.config : null,
     treeDigest: typeof json.digest === "string" ? json.digest : "",
     archives,
+    designs: new Map(Object.entries(stringRecord(json.designs))),
     archiveFolders: Array.isArray(json.archiveFolders) ? json.archiveFolders.filter((folder): folder is string => typeof folder === "string") : [],
   };
 };
@@ -233,12 +248,19 @@ export const renderInWorkSprite = async (
         earlier.set(capability, previous === undefined ? file : mergeDeltaFiles(previous, file));
       }
     }
+    let earlierDesign: DesignFile | null = null;
+    for (const folder of [...untracked].sort()) {
+      const text = state.designs.get(folder);
+      if (text === undefined) continue;
+      const file = parseDesignFile(text);
+      earlierDesign = earlierDesign === null ? file : mergeDesignFiles(earlierDesign, file);
+    }
     const leaving = untracked.map((folder) => `openspec/changes/archive/${folder}`);
     // A run of the same work item after a merged one: the archive keeps both, under distinct names.
     const taken = (name: string) => first.archiveFolders.some((folder) => trackedPaths.has(`openspec/changes/archive/${folder}`) && folder.slice(11) === name);
     let name = change.name;
     for (let suffix = 2; taken(name); suffix += 1) name = `${change.name}-${String(suffix)}`;
-    const rendered = renderChange(change, earlier);
+    const rendered = renderChange(change, earlier, earlierDesign);
     const folder = `openspec/changes/${name}`;
     const reset = await shell(
       sandbox,

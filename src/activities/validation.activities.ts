@@ -1,3 +1,6 @@
+import { designRecordOf } from "~/domain/openspec/spec-change.js";
+import type { ContextContractStore } from "~/domain/context/context-contract-store.js";
+import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { flippedAssertions, flipReason, planEntrySha256Of, type FlippedAssertion } from "~/domain/validation/flip.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
@@ -87,6 +90,11 @@ export interface BuildValidationContractActivityInput {
   humanAssertions: string[];
   /** docs/specs/openspec.md. The gated OpenSpec changes of the refiner. Absent when the run writes none. */
   openSpec?: OpenSpecChange[];
+  /**
+   * docs/specs/openspec-design-record.md. The decisions Factoree took before the contract froze. The
+   * design record of each OpenSpec change reads them. Absent when the run writes no OpenSpec change.
+   */
+  decisions?: FactoreeDecision[];
 }
 
 export interface BuildValidationContractActivityOutput {
@@ -158,6 +166,8 @@ export interface ValidationActivityDependencies {
   results?: Pick<ValidationResultStore, "listForRun" | "markUnstable"> | undefined;
   /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault. */
   onSandboxFault?: SandboxFaultSink | undefined;
+  /** docs/specs/openspec-design-record.md. The frozen context items the design record lists. */
+  contextContracts?: Pick<ContextContractStore, "findByRun"> | undefined;
 }
 
 export interface UserValidateActivityInput {
@@ -425,13 +435,30 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
         };
       }
 
+      // docs/specs/openspec-design-record.md. The design record reads only what froze before the contract.
+      let openSpec = input.openSpec;
+      if (openSpec !== undefined && openSpec.length > 0) {
+        const context = (await dependencies.contextContracts?.findByRun(input.tenantId, input.runId)) ?? null;
+        const design = designRecordOf({
+          goal: input.goal,
+          contextItems: (context?.items ?? []).map((item) => ({
+            authority: item.authority,
+            repository: item.reference.repository,
+            path: item.reference.path,
+            sha: item.reference.sha,
+            ref: item.reference.ref,
+          })),
+          decisions: input.decisions ?? [],
+        });
+        if (design !== null) openSpec = openSpec.map((change) => ({ ...change, design }));
+      }
       const built = buildValidationContract({
         runId: input.runId,
         workItem: input.workItem,
         goal: input.goal,
         acceptanceCriteria: input.acceptanceCriteria,
         humanAssertions: input.humanAssertions,
-        ...(input.openSpec === undefined ? {} : { openSpec: input.openSpec }),
+        ...(openSpec === undefined ? {} : { openSpec }),
       });
 
       // SDD section 9 item 5. No observable success assertion exists, so the readiness gate

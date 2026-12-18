@@ -56,6 +56,20 @@ export interface OpenSpecChange {
   treeDigest: string;
   /** The UTC date the change froze, `YYYY-MM-DD`. The archive folder carries it in every capture. */
   archiveDate: string;
+  /**
+   * docs/specs/openspec-design-record.md. The design record, rendered as `design.md`. Absent when
+   * the run decided nothing beyond the proposal, and in a change frozen before it existed.
+   */
+  design?: DesignRecord;
+}
+
+/** docs/specs/openspec-design-record.md. The lines of each section of a design record, frozen with the contract. */
+export interface DesignRecord {
+  context: string[];
+  goals: string[];
+  nonGoals: string[];
+  decisions: string[];
+  risks: string[];
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -582,7 +596,7 @@ export interface RenderedChange {
  * docs/specs/openspec.md. Renders a change from frozen data. `earlier` holds the delta files of an
  * earlier change of the same pull request, by capability path, which a PR follow-up run merges.
  */
-export const renderChange = (change: OpenSpecChange, earlier: ReadonlyMap<string, DeltaFile> = new Map()): RenderedChange => {
+export const renderChange = (change: OpenSpecChange, earlier: ReadonlyMap<string, DeltaFile> = new Map(), earlierDesign: DesignFile | null = null): RenderedChange => {
   const files = new Map<string, DeltaFile>(earlier);
   const retire = new Set<string>();
   for (const delta of change.capabilities) {
@@ -613,6 +627,10 @@ export const renderChange = (change: OpenSpecChange, earlier: ReadonlyMap<string
   ].join("\n");
   const rendered: Record<string, string> = { ".openspec.yaml": metadata, "proposal.md": proposal };
   for (const capability of capabilities) rendered[`specs/${capability}/spec.md`] = formatDeltaFile(files.get(capability) ?? { purpose: null, blocks: [] });
+  // docs/specs/openspec-design-record.md. Only a run that decided something beyond the proposal writes one.
+  const own = change.design === undefined ? null : designFileOf(change.design);
+  const design = earlierDesign === null ? own : own === null ? earlierDesign : mergeDesignFiles(earlierDesign, own);
+  if (design !== null && design.size > 0) rendered["design.md"] = formatDesignFile(design);
   return { files: rendered, capabilities };
 };
 
@@ -625,3 +643,99 @@ export const scenarioCitationsOf = (change: OpenSpecChange): Array<{ capability:
       ),
     ),
   );
+
+// ---------------------------------------------------------------------------------------------
+// The design record. docs/specs/openspec-design-record.md.
+
+/** The most lines of one list, and the most characters of one line. */
+export const DESIGN_LIMITS = { lines: 10, characters: 300 } as const;
+
+/** The context classes with authority to decide. Source files and plain documentation are noise in a record. */
+const DESIGN_AUTHORITY = new Set(["machine_readable_contract", "accepted_adr", "architecture_documentation"]);
+
+const oneLine = (text: string): string => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= DESIGN_LIMITS.characters ? flat : `${flat.slice(0, DESIGN_LIMITS.characters - 1)}…`;
+};
+
+const capped = (lines: string[]): string[] => {
+  const unique = [...new Set(lines.map(oneLine).filter((line) => line !== ""))];
+  return unique.length <= DESIGN_LIMITS.lines ? unique : [...unique.slice(0, DESIGN_LIMITS.lines), `and ${String(unique.length - DESIGN_LIMITS.lines)} more`];
+};
+
+export interface DesignInput {
+  goal: string;
+  contextItems: ReadonlyArray<{ authority: string; repository: string | null; path: string | null; sha: string | null; ref: string }>;
+  /** Each decision Factoree took before the contract froze. */
+  decisions: ReadonlyArray<{ kind: string; statement: string; reason: string }>;
+}
+
+const sentenceOf = (decision: { statement: string; reason: string }): string =>
+  `Factoree ${decision.statement.trim().replace(/[.\s]+$/, "")}, because ${decision.reason.trim().replace(/[.\s]+$/, "")}.`;
+
+/**
+ * docs/specs/openspec-design-record.md. The design record of a run from frozen data, or null when
+ * the run decided nothing beyond the proposal: no context item with authority, no non-goal, no
+ * decision and no risk.
+ */
+export const designRecordOf = (input: DesignInput): DesignRecord | null => {
+  const context = capped(
+    input.contextItems
+      .filter((item) => DESIGN_AUTHORITY.has(item.authority))
+      .map((item) =>
+        item.repository !== null && item.path !== null
+          ? `${item.repository} ${item.path}${item.sha === null ? "" : `@${item.sha.slice(0, 7)}`} (${item.authority})`
+          : `${item.ref} (${item.authority})`,
+      ),
+  );
+  const nonGoals = capped(
+    input.decisions.filter((decision) => decision.kind === "not_built").map((decision) => /^did not build "(.*)"$/s.exec(decision.statement.trim())?.[1] ?? decision.statement),
+  );
+  const risks = capped(input.decisions.filter((decision) => decision.kind === "visual_evidence" || decision.kind === "dropped").map(sentenceOf));
+  const decisions = capped(input.decisions.filter((decision) => !["not_built", "visual_evidence", "dropped"].includes(decision.kind)).map(sentenceOf));
+  if (context.length + nonGoals.length + risks.length + decisions.length === 0) return null;
+  return { context, goals: input.goal.trim() === "" ? [] : [oneLine(input.goal)], nonGoals, decisions, risks };
+};
+
+const DESIGN_SECTIONS: Array<{ heading: string; lines: (record: DesignRecord) => string[] }> = [
+  { heading: "Context", lines: (record) => record.context },
+  { heading: "Goals / Non-Goals", lines: (record) => [...record.goals.map((line) => `Goal: ${line}`), ...record.nonGoals.map((line) => `Non-goal: ${line}`)] },
+  { heading: "Decisions", lines: (record) => record.decisions },
+  { heading: "Risks / Trade-offs", lines: (record) => record.risks },
+];
+
+/** The sections of a design file, each a list of bullet lines. */
+export type DesignFile = Map<string, string[]>;
+
+export const designFileOf = (record: DesignRecord): DesignFile =>
+  new Map(DESIGN_SECTIONS.map((section) => [section.heading, section.lines(record)] as [string, string[]]).filter(([, lines]) => lines.length > 0));
+
+/** Reads a rendered design file back into its sections. A follow-up run merges an earlier one. */
+export const parseDesignFile = (markdown: string): DesignFile => {
+  const file: DesignFile = new Map();
+  let current: string[] | null = null;
+  for (const line of markdown.split("\n")) {
+    const heading = /^##\s+(.+?)\s*$/.exec(line);
+    if (heading !== null) {
+      current = [];
+      file.set(heading[1] ?? "", current);
+      continue;
+    }
+    const bullet = /^-\s+(.+)$/.exec(line);
+    if (bullet !== null && current !== null) current.push(bullet[1] ?? "");
+  }
+  return file;
+};
+
+/** Merges an earlier design file with a later one: per section, the earlier lines first, each line once. */
+export const mergeDesignFiles = (earlier: DesignFile, later: DesignFile): DesignFile => {
+  const merged: DesignFile = new Map();
+  for (const heading of [...new Set([...DESIGN_SECTIONS.map((section) => section.heading), ...earlier.keys(), ...later.keys()])]) {
+    const lines = [...new Set([...(earlier.get(heading) ?? []), ...(later.get(heading) ?? [])])];
+    if (lines.length > 0) merged.set(heading, lines);
+  }
+  return merged;
+};
+
+export const formatDesignFile = (file: DesignFile): string =>
+  `${["# Design", ...[...file.entries()].map(([heading, lines]) => `## ${heading}\n\n${lines.map((line) => `- ${line}`).join("\n")}`)].join("\n\n")}\n`;

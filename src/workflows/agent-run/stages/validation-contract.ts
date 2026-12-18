@@ -32,7 +32,8 @@ export const freezeValidationContract = async (
       acceptanceCriteria: criteria,
       humanAssertions,
       // docs/specs/openspec.md. The OpenSpec changes freeze and hash with the contract.
-      ...(openSpec.length === 0 ? {} : { openSpec }),
+      // docs/specs/openspec-design-record.md. The design record reads the decisions taken so far.
+      ...(openSpec.length === 0 ? {} : { openSpec, decisions: [...run.factoreeDecisions] }),
     });
     if (validation.status === "ready") {
       // A `ready` result with a null hash is no confirmed frozen contract.
