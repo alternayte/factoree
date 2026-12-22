@@ -5,14 +5,15 @@ import type { DerivedHost } from "./derived-hosts.js";
  * docs/specs/repository-setup-and-services.md. One part of a proposed `.factoree/config.yaml` that
  * the setup proof checks on its own. The pull request holds only the parts that passed.
  */
-export type SetupPartKind = "bootstrap" | "verify" | "services" | "preview" | "account" | "stack" | "probe" | "coverage";
+export type SetupPartKind = "bootstrap" | "verify" | "services" | "preview" | "account" | "stack" | "probe" | "coverage" | "test-report";
 
 export interface SetupPartResult {
   kind: SetupPartKind;
   /**
    * The verify command name, the account name, the probe name, or the stack name. The kind for the
    * other parts. docs/specs/proof-without-a-page.md: a `probe` part is one probe of `probes`, and
-   * the `coverage` part is `verify.coverage`.
+   * the `coverage` part is `verify.coverage`. docs/specs/test-review.md: the `test-report` part is
+   * `verify.testReport`.
    * GitHub issue 82: a `stack` is a stack the setup agent found and did not propose, so it never
    * passes and Factoree never proves it.
    */
@@ -125,6 +126,8 @@ export const provenConfigOf = (proposal: string, parts: readonly SetupPartResult
     if (probes.items.length === 0) document.delete("probes");
   }
   if (failed("coverage")) document.deleteIn(["verify", "coverage"]);
+  // docs/specs/test-review.md. A test report that failed its proof is left out too.
+  if (failed("test-report")) document.deleteIn(["verify", "testReport"]);
   return document.toString();
 };
 
@@ -206,6 +209,10 @@ export const failPartsWithSecrets = (
         kind = "coverage";
         name = "coverage";
       }
+      if (hit.line !== null && kind === "verify" && name === null && lineWithin(["verify", "testReport"], hit.line)) {
+        kind = "test-report";
+        name = "test-report";
+      }
       if (hit.line !== null && kind === "probe") name = probeNameAt(hit.line);
     }
     const key = `${kind}\0${name ?? ""}`;
@@ -246,7 +253,9 @@ const partName = (part: SetupPartResult): string =>
           ? `probe \`${part.name}\``
           : part.kind === "coverage"
             ? "coverage command"
-            : part.kind;
+            : part.kind === "test-report"
+              ? "test report"
+              : part.kind;
 
 const partLabel = (part: SetupPartResult): string =>
   part.source === undefined ? partName(part) : `${partName(part)} (from ${part.source === "none" ? "no repository file" : part.source})`;
@@ -258,7 +267,7 @@ const partLabel = (part: SetupPartResult): string =>
 export const parseSetupSources = (text: string): Map<string, string> => {
   const sources = new Map<string, string>();
   for (const line of text.split("\n")) {
-    const match = /^\s*(bootstrap|services|preview|verify|account|probe|coverage|commits)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
+    const match = /^\s*(bootstrap|services|preview|verify|account|probe|coverage|test-report|commits)(?:\s+([^:]+?))?\s*:\s*(.+?)\s*$/.exec(line);
     if (match === null) continue;
     const kind = match[1]!;
     const name = match[2] ?? kind;

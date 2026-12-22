@@ -300,7 +300,7 @@ describe("proveAndPublishSetup (docs/specs/secret-in-patch.md)", () => {
 });
 
 describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
-  it("keeps the probe that reads with its proof input and leaves out a failed probe, an unproven probe and an unsupported coverage report", async () => {
+  it("keeps the probe that reads with its proof input and leaves out a failed probe, an unproven probe, an unsupported coverage report and a test report with no test", async () => {
     const { activities, sandbox, updates } = build("");
     const probeRuns: Array<{ run: string; input: string | undefined }> = [];
     const exec = sandbox.onExec;
@@ -313,12 +313,13 @@ describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
       if (command.file === "cat" && command.args[0]?.endsWith("coverage/clover.xml")) {
         return { exitCode: 0, stdout: '<?xml version="1.0"?>\n<coverage generated="1" clover="3.2.0"><project timestamp="1"/></coverage>\n', stderr: "" };
       }
+      if (command.file === "cat" && command.args[0]?.endsWith("junit.xml")) return { exitCode: 0, stdout: "<testsuites></testsuites>", stderr: "" };
       return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
     };
     const proposal = [
       "version: 1",
       "identity:\n  product: anthology\n  linear:\n    teamKey: FAC",
-      "verify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  coverage:\n    run: npx jest --coverage --coverageReporters=clover\n    report: coverage/clover.xml",
+      "verify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  coverage:\n    run: npx jest --coverage --coverageReporters=clover\n    report: coverage/clover.xml\n  testReport:\n    run: npx vitest run --reporter=junit --outputFile=junit.xml\n    report: junit.xml",
       "probes:",
       "  db:\n    run: docker compose exec -T db psql -At -c \"$FACTOREE_PROBE_INPUT\"\n    description: SQL on the app database.",
       "  cache:\n    run: docker compose exec -T cache redis-cli $FACTOREE_PROBE_INPUT\n    description: A Redis command.",
@@ -349,11 +350,13 @@ describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
     expect(parts).toContainEqual({ kind: "probe", name: "cache", passed: false, reason: "the setup agent named no proof input for it" });
     expect(parts).toContainEqual(expect.objectContaining({ kind: "probe", name: "queue", passed: false, reason: "it exited with code 1 with the input `list_queues`" }));
     expect(parts.find((part) => part.kind === "coverage")?.reason).toContain("coverage format not supported");
+    expect(parts.find((part) => part.kind === "test-report")?.reason).toBe("junit.xml names no test");
     const proven = [...sandbox.files.entries()].find(([path]) => path.endsWith(".factoree/config.yaml"))?.[1] ?? "";
     expect(proven).toContain("db:");
     expect(proven).not.toContain("cache:");
     expect(proven).not.toContain("queue:");
     expect(proven).not.toContain("coverage:");
+    expect(proven).not.toContain("testReport:");
   });
 });
 

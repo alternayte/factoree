@@ -62,6 +62,8 @@ import {
 import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import { signInStepsOf } from "~/domain/validation/user-validator.js";
 import { parseCoverageReport } from "~/domain/validation/coverage.js";
+import { parseTestReport } from "~/domain/validation/test-report.js";
+import { TEST_COMMAND } from "~/domain/test-review/test-review.js";
 import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -746,6 +748,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             if (value !== null) environment[descriptor.name] = value;
           }
           const dockerLogStart = runtime.docker === true ? await dockerLogSize(dependencies.sandbox, ref).catch(() => 0) : 0;
+          // docs/specs/test-review.md. A stale report of the repository must not pass for a new one.
+          const testReport = config.verify.testReport;
+          if (testReport !== undefined) {
+            await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", testReport.report], cwd: primary.path }).catch(() => undefined);
+          }
           const verification = await runVerification({
             sandbox: dependencies.sandbox,
             ref,
@@ -778,6 +785,42 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                     logTail: `${pullNote}${failureExcerpt(check.log ?? "")}`,
                   },
             );
+          }
+          // docs/specs/test-review.md, DI-21.561. The proof reads the test report before the coverage
+          // command runs the tests again. With no `run`, the verify command `test` above wrote it.
+          if (testReport !== undefined) {
+            const fail = (reason: string, logTail?: string): SetupPartResult => ({ kind: "test-report", name: "test-report", passed: false, reason, ...(logTail === undefined ? {} : { logTail }) });
+            let failure: SetupPartResult | null = null;
+            if (testReport.run === undefined) {
+              const test = verification.checks.find((check) => check.name === TEST_COMMAND);
+              if (test === undefined) failure = fail("it names no command, and no verify command is named `test`");
+              else if (!test.passed) failure = fail("the verify command `test` that writes it failed");
+            } else {
+              const run = await runVerification({
+                sandbox: dependencies.sandbox,
+                ref,
+                workingDirectory: primary.path,
+                commands: [{ name: "test-report", run: forwardText(testReport.run, mappings) }],
+                environment,
+                timeoutMs: PROOF_COMMAND_TIMEOUT_MS,
+                redactor: dependencies.redactor,
+              });
+              const check = run.checks[0]!;
+              if (!check.passed) {
+                failure = fail(
+                  `its command ${check.timedOut ? `ran longer than ${String(PROOF_COMMAND_TIMEOUT_MS / 60_000)} minutes` : `exited with code ${String(check.exitCode)}`}`,
+                  failureExcerpt(check.log ?? ""),
+                );
+              }
+            }
+            if (failure === null) {
+              const text = await readText(dependencies.sandbox, ref, `${primary.path}/${testReport.report}`);
+              const report = text === null ? null : parseTestReport(text);
+              if (text === null) failure = fail(`the command wrote no report at ${testReport.report}`);
+              else if (report === null) failure = fail(`test report format not supported: ${testReport.report} is not JUnit XML, TRX or \`go test -json\``);
+              else if (report.tests.length === 0) failure = fail(`${testReport.report} names no test`);
+            }
+            record(failure ?? { kind: "test-report", name: "test-report", passed: true, reason: null });
           }
           // docs/specs/proof-without-a-page.md. The coverage command must write a report in a
           // format Factoree reads. A stale report of the repository must not pass for a new one.
