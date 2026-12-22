@@ -169,6 +169,9 @@ const schema = z
         // docs/specs/proof-without-a-page.md. The optional coverage command and the repository path
         // of the report it writes. Factoree runs it once after review and reads the report.
         coverage: z.object({ run: z.string().min(1), report: REPOSITORY_PATH }).strict().optional(),
+        // docs/specs/test-review.md. The repository path of a JUnit XML, TRX or `go test -json`
+        // report. With no `run`, the verify command named `test` writes it.
+        testReport: z.object({ run: z.string().min(1).optional(), report: REPOSITORY_PATH }).strict().optional(),
       })
       .strict(),
     // docs/specs/proof-without-a-page.md. The named read-only commands that read the state of a

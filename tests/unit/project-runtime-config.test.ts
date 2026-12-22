@@ -47,6 +47,7 @@ describe("toProjectRuntimeConfig", () => {
       spriteRetentionHours: 48,
       probes: [],
       coverage: null,
+      testReport: null,
       commitTypeWanted: false,
     });
     expect(resolved.verifyCommands).toEqual([{ name: "lint", run: "npm run lint" }]);
