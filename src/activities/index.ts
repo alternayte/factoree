@@ -56,6 +56,7 @@ import { createValidationActivities } from "./validation.activities.js";
 import { createBaseRunActivities } from "./base-run.activities.js";
 import { createOriginalTestsActivities } from "./original-tests.activities.js";
 import type { BaseOutcomeStore } from "~/domain/validation/base-run.js";
+import type { TestRemovalLookup } from "~/domain/validation/original-tests.js";
 
 /** A worker with no base outcome store keeps no base outcome. */
 const NO_BASE_OUTCOMES: BaseOutcomeStore = { save: () => Promise.resolve(), list: () => Promise.resolve([]) };
@@ -208,6 +209,8 @@ export interface ActivityDependencies {
   /** docs/specs/external-context-delivery.md. The configured sources the work sprite delivery reads. */
   contextDelivery?: ContextDeliverySourceProvider | undefined;
   validationContracts: ValidationContractStore;
+  /** docs/specs/test-review.md, DI-21.568. Which runs make a removal that a test review found. */
+  testRemovals: TestRemovalLookup;
   /** docs/specs/pr-review-merge-and-deploy.md, D1. The passing Validation Plans and the contract adoption. */
   validationPlans?: ValidationPlanStore | undefined;
   /** docs/specs/proof-without-a-page.md. The base outcome of each check. Absent keeps none. */
@@ -633,6 +636,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     events: dependencies.events,
     onSandboxFault: dependencies.onSandboxFault,
     contracts: dependencies.validationContracts,
+    testRemovals: dependencies.testRemovals,
     sandbox: dependencies.sandbox,
     redactor: dependencies.redactor,
     secrets: dependencies.secrets,

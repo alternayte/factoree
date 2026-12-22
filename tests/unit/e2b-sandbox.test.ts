@@ -3,6 +3,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { Context } from "@temporalio/activity";
+import { MockActivityEnvironment } from "@temporalio/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { E2BGateway, E2BRunOptions, E2BRunResult, E2BSandboxRequest, E2BTemplateRequest } from "~/adapters/sandbox/e2b/e2b-client.js";
 import { commandLine, E2BSandbox, processWrapperScript } from "~/adapters/sandbox/e2b/e2b-sandbox.js";
@@ -232,18 +234,18 @@ describe("E2BSandbox (docs/specs/e2b-sandbox-provider.md)", () => {
     }
   });
 
-  it("lets the sandbox pause when the activity is cancelled or the worker stops during a command (DI-21.563)", async () => {
+  it.each(["CANCELLED", "WORKER_SHUTDOWN"] as const)("lets the sandbox pause when Temporal stops the activity during a command: %s (DI-21.563)", async (reason) => {
     vi.useFakeTimers();
     try {
       const { gateway, recorded } = fakeGateway({ run: (_id, command) => (command.includes("suite") ? new Promise(() => undefined) : Promise.resolve({ timedOut: false, exitCode: 0, stdout: "", stderr: "" })) });
-      const activity = new AbortController();
-      const sandbox = new E2BSandbox({ gateway, image: IMAGE, stopSignal: () => activity.signal });
+      const activity = new MockActivityEnvironment();
+      const sandbox = new E2BSandbox({ gateway, image: IMAGE, stopSignal: () => Context.current().cancellationSignal });
       const ref = await sandbox.create(input);
-      void sandbox.exec(ref, { file: "suite", args: [] });
+      void activity.run(() => sandbox.exec(ref, { file: "suite", args: [] })).catch(() => undefined);
       await vi.advanceTimersByTimeAsync(5 * 60_000);
       const before = recorded.keepAlives;
       expect(before).toBeGreaterThanOrEqual(4);
-      activity.abort();
+      activity.cancel(reason);
       await vi.advanceTimersByTimeAsync(30 * 60_000);
       expect(recorded.keepAlives).toBe(before);
       expect(vi.getTimerCount()).toBe(0);

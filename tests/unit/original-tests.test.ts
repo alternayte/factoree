@@ -43,6 +43,8 @@ interface CheckOptions {
   shell?: (run: string) => CommandResult | null;
   kernelLog?: string[];
   onSandboxFault?: SandboxFaultSink;
+  /** The stored finding says that the run makes a removal of a test review. */
+  isTestRemoval?: () => Promise<boolean>;
 }
 
 /** Runs the activity in real repositories, one per target. `patch` maps a path to its new content, or to null for a deletion. */
@@ -102,6 +104,7 @@ const checkTargets = async (
   const stages: string[] = [];
   const activities = createOriginalTestsActivities({
     contracts: { findByRun: () => Promise.resolve(null) } as never,
+    testRemovals: { isTestRemoval: options.isTestRemoval ?? (() => Promise.resolve(false)) },
     sandbox,
     redactor: new Redactor(),
     secrets: new MemorySecretStore(),
@@ -182,6 +185,24 @@ describe("runOriginalTests", { timeout: 30_000 }, () => {
     }
     // What the policy does not know as a test file, a removal may not change.
     expect(changedFilesProblem("removal", ["tests/other.sh", "tests/conftest.py"])).toContain("tests/conftest.py");
+  });
+
+  // DI-21.568. Without `verify.testReport` no comparison shows that a test is gone.
+  it("holds a test taken from a file that stays in the run of a removal issue, and not in an ordinary run", async () => {
+    const patch = { "tests/value.sh": "echo SKIP\n" };
+    expect((await check(patch)).weakened).toEqual([]);
+    const isTestRemoval = () => Promise.resolve(true);
+    const reason = "the change removes tests that a test review proposed to remove";
+    const { weakened } = await check(patch, { isTestRemoval });
+    expect(weakened).toEqual([{ files: ["tests/value.sh"], reason, output: null }]);
+    expect(checkFileHoldLine({ files: heldFilesOf([], weakened), listCut: false })).toContain("tests/value.sh");
+    // A file with a mark of its own gets no second one.
+    expect((await check({ ...patch, "tests/other.sh": null }, { isTestRemoval })).weakened.map((item) => [item.files, item.reason])).toEqual([
+      [["tests/other.sh"], "the change deletes the test file"],
+      [["tests/value.sh"], reason],
+    ]);
+    // The activity fails for its retry. After the last one the workflow marks the files as not checked.
+    await expect(check(patch, { isTestRemoval: () => Promise.reject(new Error("the database is away")) })).rejects.toThrow("the database is away");
   });
 
   it("runs nothing and writes no stage row for a new test file and an unchanged renamed one", async () => {

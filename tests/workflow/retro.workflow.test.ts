@@ -24,13 +24,14 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     const skipped: Array<{ productId: string; status: string }> = [];
     let finished: string | null = null;
     let claimed: string[] = [];
-    const ended: string[] = [];
+    const ended: { reviewId: string; status: string; reason: string | null }[] = [];
     // A workflow of the first review runs already, as after a retry. It ends no other start.
     await environment.client.workflow.start(retroWorkflow, { taskQueue: "no-worker", workflowId: testReviewWorkflowId("taken"), args: [{ tenantId: "tenant-1", trigger: "manual" }] });
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
       workflowsPath: new URL("../../src/workflows/retro.workflow.ts", import.meta.url).pathname,
+      interceptors: { workflowModules: [new URL("./support/refuse-child-start.ts", import.meta.url).pathname] },
       activities: {
         prepareRetro: () => Promise.resolve({ kind: "run", retroId: "retro-1", productIds: ["broken", "first", "second"], costCapUsd: 1 }),
         runRetroSession: (input: { productId: string }) => {
@@ -44,10 +45,10 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
         },
         claimTestReviews: (input: { productIds: string[] }) => {
           claimed = input.productIds;
-          return Promise.resolve(["taken", "free"]);
+          return Promise.resolve(["taken", "refused", "free"]);
         },
-        finishTestReview: (input: { reviewId: string }) => {
-          ended.push(input.reviewId);
+        finishTestReview: (input: { reviewId: string; status: string; reason: string | null }) => {
+          ended.push(input);
           return Promise.resolve();
         },
         finishRetro: (input: { status: string }) => {
@@ -70,6 +71,7 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     expect(claimed).toEqual(["broken", "first", "second"]);
     expect(finished).toBe("succeeded");
     expect((await environment.client.workflow.getHandle(testReviewWorkflowId("free")).describe()).type).toBe("testReviewWorkflow");
-    expect(ended).toEqual([]);
+    // An open review with no workflow would block its repository, so the retro ends the one that did not start.
+    expect(ended).toEqual([{ reviewId: "refused", status: "failed", reason: "The review did not start: the namespace is not found" }]);
   });
 });

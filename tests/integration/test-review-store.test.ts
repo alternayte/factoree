@@ -19,6 +19,17 @@ const openReview = async (prisma: FactoreePrismaClient, ids: { tenantId: string;
   return answer.review.id;
 };
 
+/** Stores a proposal that stands, with the Linear issue that an admin created from its finding. */
+const createdIssue = async (prisma: FactoreePrismaClient, ids: { tenantId: string; productId: string }, kind: "speed_up" | "removal", issueId: string): Promise<void> => {
+  const store = new PrismaTestReviewStore(prisma);
+  const reviewId = await openReview(prisma, ids, `acme/${issueId}`);
+  await store.addProposals(reviewId, [{ kind, title: issueId, reason: "r", patch: "diff", commands: null, dropReason: null }]);
+  const [proposal] = await store.proposals(reviewId);
+  await store.stand((await store.find(reviewId))!, proposal!.id, { title: issueId, description: "d" });
+  const finding = (await store.proposals(reviewId))[0]!.finding!;
+  await new PrismaRetroStore(prisma).markCreated(ids.tenantId, finding.id, { id: issueId, identifier: "FAC-1", url: "https://linear.invalid/FAC-1" }, "an admin");
+};
+
 /** docs/specs/test-review.md, against PostgreSQL. */
 describe("the test review store", () => {
   it("starts one review at a time, and one from a retro in 30 days", async () => {
@@ -89,6 +100,29 @@ describe("the test review store", () => {
       expect(unfinished).toMatchObject({ status: "not_checked", dropReason: "The review ended first." });
       expect(await prisma.retroFinding.count()).toBe(1);
       expect(await new PrismaRetroStore(prisma).finding(ids.tenantId, stands!.finding!.id)).toMatchObject({ kind: "test", retroId: null, testReviewId: reviewId, patch: "diff", status: "proposed" });
+    });
+  });
+});
+
+// DI-21.568. The original tests run marks the edited test files of such a run, so a person merges it.
+describe("the run of a removal issue", () => {
+  it("is known by its work item, also in a follow-up run, and a speed-up, an ordinary issue and another tenant are not", async () => {
+    await withDatabase(async (prisma) => {
+      const ids = await seedTenantProjectAndRun(prisma);
+      const store = new PrismaTestReviewStore(prisma);
+      await createdIssue(prisma, ids, "removal", "issue-removal");
+      await createdIssue(prisma, ids, "speed_up", "issue-speed-up");
+      const runOf = async (linearIssueId: string | null, owner = ids, followUpOfRunId: string | null = null): Promise<string> => {
+        const id = randomUUID();
+        return (await prisma.run.create({ data: { tenantId: owner.tenantId, productId: owner.productId, linearIssueId, linearAgentSessionId: id, temporalWorkflowId: id, status: "REVIEWING", autonomyLevel: "L4", followUpOfRunId } })).id;
+      };
+      const first = await runOf("issue-removal");
+      expect(await store.isTestRemoval(ids.tenantId, first)).toBe(true);
+      expect(await store.isTestRemoval(ids.tenantId, await runOf("issue-removal", ids, first))).toBe(true);
+      for (const issue of ["issue-speed-up", "issue-ordinary", null]) expect(await store.isTestRemoval(ids.tenantId, await runOf(issue))).toBe(false);
+      const other = await seedTenantProjectAndRun(prisma);
+      expect(await store.isTestRemoval(other.tenantId, await runOf("issue-removal", other))).toBe(false);
+      await expect(store.isTestRemoval(other.tenantId, first)).rejects.toThrow();
     });
   });
 });

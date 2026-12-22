@@ -609,6 +609,7 @@ const pullRequestClose = new PullRequestCloseHandler({
 });
 
 const validationContracts = new PrismaValidationContractStore(prisma, logger);
+const testReviews = new PrismaTestReviewStore(prisma);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
 // request records and the change sets they form.
 const pullRequestRecords = new PrismaPullRequestStore(prisma);
@@ -685,7 +686,7 @@ const worker = await Worker.create({
     },
     // docs/specs/test-review.md.
     testReview: {
-      reviews: new PrismaTestReviewStore(prisma),
+      reviews: testReviews,
       retroSettings: retroSettingsStore,
       products,
       repositories,
@@ -779,6 +780,7 @@ const worker = await Worker.create({
     // docs/specs/pr-body-for-humans.md, DI-21.217. The proof pack step writes each pull request body.
     pullRequestBodies: new GitHubPullRequests({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     validationContracts,
+    testRemovals: testReviews,
     // docs/specs/pr-review-merge-and-deploy.md, D1. The same store holds the passing plans.
     validationPlans: validationContracts,
     repositoryReader,

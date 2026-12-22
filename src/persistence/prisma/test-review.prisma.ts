@@ -21,6 +21,7 @@ import {
   type TestReviewTrigger,
 } from "~/domain/test-review/test-review.js";
 import { medianOf } from "~/domain/test-review/measurement.js";
+import type { TestRemovalLookup } from "~/domain/validation/original-tests.js";
 import type { FactoreePrismaClient } from "./client.js";
 
 const withProduct = { product: { select: { name: true } } } as const;
@@ -83,7 +84,7 @@ export interface StartTestReviewInput {
 }
 
 /** docs/specs/test-review.md. The test reviews, their proposals and the findings of the ones that stand. */
-export class PrismaTestReviewStore {
+export class PrismaTestReviewStore implements TestRemovalLookup {
   constructor(private readonly prisma: FactoreePrismaClient) {}
 
   /**
@@ -283,6 +284,16 @@ export class PrismaTestReviewStore {
   /** How many sandboxes of the review a run took so far. */
   async evictionsOf(reviewId: string): Promise<number> {
     return (await this.prisma.testReview.findUniqueOrThrow({ where: { id: reviewId }, select: { evictions: true } })).evictions;
+  }
+
+  /**
+   * DI-21.568. It reads the stored finding, never the text or a label of the issue, which a person can
+   * edit. Each follow-up run and bring-current run has the work item of the run it follows.
+   */
+  async isTestRemoval(tenantId: string, runId: string): Promise<boolean> {
+    const { linearIssueId } = await this.prisma.run.findFirstOrThrow({ where: { id: runId, tenantId }, select: { linearIssueId: true } });
+    if (linearIssueId === null) return false;
+    return (await this.prisma.retroFinding.count({ where: { tenantId, linearIssueId, kind: "test", testReviewProposal: { kind: "removal" } } })) > 0;
   }
 
   /** False once another sandbox took the slot of this one, so a failed command there proves nothing. */

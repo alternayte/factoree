@@ -17,7 +17,7 @@ import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
 import { pauseServices, startServices } from "~/domain/runs/services.js";
 import { readSandboxFault, readSandboxPeak, reportSandboxFault, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import { runVerification, type VerificationCheckResult } from "~/domain/runs/verification.js";
-import { DELETED_TESTS_REASON, missingTests, testPathsIn, type TestFileChanges, type WeakenedTests } from "~/domain/validation/original-tests.js";
+import { DELETED_TESTS_REASON, missingTests, REVIEWED_REMOVAL_REASON, testPathsIn, type TestFileChanges, type TestRemovalLookup, type WeakenedTests } from "~/domain/validation/original-tests.js";
 import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import { parseTestReport, type TestReport } from "~/domain/validation/test-report.js";
 import { testSecretsOf } from "./base-run.activities.js";
@@ -25,6 +25,7 @@ import { testSecretsOf } from "./base-run.activities.js";
 /** docs/specs/check-file-policy.md. What the original tests run needs. */
 export interface OriginalTestsActivityDependencies {
   contracts: ValidationContractStore;
+  testRemovals: TestRemovalLookup;
   sandbox: Sandbox;
   redactor: Redactor;
   secrets: SecretStore;
@@ -135,6 +136,9 @@ interface CheckContext {
   log: Record<string, unknown>;
 }
 
+/** The name of a file of the target in a mark. */
+const nameIn = (target: OriginalTestsTarget, path: string): string => (target.repository === null ? path : `${target.repository}/${path}`);
+
 export const createOriginalTestsActivities = (dependencies: OriginalTestsActivityDependencies) => {
   /** Why a command did not run to its end, so its result says nothing about a test. Null when it did. */
   const cutShort = async (ref: SandboxRef, context: CheckContext, repository: string | null, name: string, check: VerificationCheckResult): Promise<string | null> => {
@@ -175,9 +179,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     context: CheckContext,
   ): Promise<WeakenedTests[]> => {
     const { changes } = testFiles;
-    const named = (path: string): string => (target.repository === null ? path : `${target.repository}/${path}`);
-    const files = changes.map((change) => named(change.path));
-    const deleted = changes.filter((change) => change.change === "deleted").map((change) => named(change.path));
+    const files = changes.map((change) => nameIn(target, change.path));
+    const deleted = changes.filter((change) => change.change === "deleted").map((change) => nameIn(target, change.path));
     const weakened: WeakenedTests[] = deleted.length === 0 ? [] : [{ files: deleted, reason: DELETED_TESTS_REASON, output: null }];
     const mark = (reason: string, check: VerificationCheckResult | null): WeakenedTests => ({ files, reason, output: check?.log == null ? null : check.log.slice(-OUTPUT_LIMIT) });
 
@@ -313,6 +316,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
       if (testFiles.changes.length > 0) work.push({ target, testFiles });
     }
     if (work.length === 0) return { weakened: [] };
+    // DI-21.568. Read before the tests run, so a failed read costs no test time on the retry.
+    const removal = await dependencies.testRemovals.isTestRemoval(input.tenantId, input.runId);
 
     const mappings = (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)) ?? [];
     await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, mappings);
@@ -330,7 +335,12 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
           // DI-21.146. Each target of a change set runs with its own stack alone.
           if (target.services !== null) await startServices(dependencies.sandbox, ref, target.path, target.services);
           try {
-            found.push(...(await checkTarget(ref, target, testFiles, { input, environment, mappings, deadline, log })));
+            const marks = await checkTarget(ref, target, testFiles, { input, environment, mappings, deadline, log });
+            found.push(...marks);
+            // A removal takes tests away on purpose, and without `verify.testReport` no comparison shows it.
+            const marked = new Set(marks.flatMap((item) => item.files));
+            const unmarked = testFiles.changes.map((change) => nameIn(target, change.path)).filter((file) => !marked.has(file));
+            if (removal && unmarked.length > 0) found.push({ files: unmarked, reason: REVIEWED_REMOVAL_REASON, output: null });
           } finally {
             if (target.services !== null) await pauseServices(dependencies.sandbox, ref, target.path, target.services);
           }
@@ -348,7 +358,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
      * deletes against the new code, in the reviewer's check sprite of the attempt, after its session.
      * That sprite is no source of publication, and the reviewer guard has read its worktree already.
      * It runs the verify command named `test`, or every verify command when none has that name. With
-     * `verify.testReport`, a second run with the files of the patch shows which tests are gone. A
+     * `verify.testReport`, a second run with the files of the patch shows which tests are gone. In a
+     * run of a removal that a test review found, each edited or deleted test file gets a mark (DI-21.568). A
      * patch that edits and deletes no test file of the base runs nothing and writes no stage row.
      */
     async runOriginalTests(input: RunOriginalTestsInput): Promise<RunOriginalTestsOutput> {
