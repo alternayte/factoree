@@ -122,12 +122,20 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
 
   async runCost(tenantId: string, runId: string, excludeKeys: readonly string[] = []): Promise<RunCost> {
     // docs/specs/cost-limits.md. The cap is read now, so a raise during the run counts at the next session.
-    const run = await this.prisma.run.findFirst({ where: { id: runId, tenantId }, select: { product: { select: { maxRunCostUsd: true } } } });
+    const run = await this.prisma.run.findFirst({
+      where: { id: runId, tenantId },
+      select: { recoveryOfRunId: true, product: { select: { maxRunCostUsd: true } } },
+    });
     const sum = await this.prisma.agentSession.aggregate({
       where: { tenantId, runId, ...(excludeKeys.length === 0 ? {} : { idempotencyKey: { notIn: [...excludeKeys] } }) },
       _sum: { costUsd: true },
     });
-    return { capUsd: run?.product.maxRunCostUsd ?? null, spentUsd: sum._sum.costUsd ?? 0 };
+    const spentUsd = sum._sum.costUsd ?? 0;
+    const capUsd = run?.product.maxRunCostUsd ?? null;
+    if (capUsd === null || run === null || run.recoveryOfRunId === null) return { capUsd, spentUsd };
+    // docs/specs/unattended-runs.md. The cost cap of a recovery run is what the failed run left.
+    const failed = await this.prisma.agentSession.aggregate({ where: { tenantId, runId: run.recoveryOfRunId }, _sum: { costUsd: true } });
+    return { capUsd: Math.max(0, capUsd - (failed._sum.costUsd ?? 0)), spentUsd };
   }
 
   async listRecentForProduct(tenantId: string, productId: string, limit: number): Promise<AgentSessionRecord[]> {

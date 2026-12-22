@@ -15,7 +15,7 @@ import {
 } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
-import { stateCheckWriter } from "./pr-state-check.js";
+import { holdWriter, stateCheckWriter, type ShownState } from "./pr-state-check.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -34,6 +34,7 @@ import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-
 import {
   PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH, CHANGE_SET_STATUS_PATCH,
   SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH, SET_DECISIONS_PATCH,
+  L4_GATE_PATCH,
 } from "./pr-workflow-patches.js";
 import { answerDecisionOutcomes, answerEndedMention, holdAgain, runChildWait } from "./pr-decisions.js";
 import { mentionsFactoree } from "../domain/pull-requests/pull-request-event.js";
@@ -87,6 +88,8 @@ export interface PullRequestWorkflowInput {
   decisions?: DecisionEvent[];
   /** DI-21.209. The settle of the head that a continue-as-new carried over, or null. */
   attention?: ReviewSettle | null;
+  /** docs/specs/unattended-runs.md, DI-21.520. What the state check showed before a continue-as-new. */
+  shown?: ShownState;
 }
 
 /**
@@ -312,7 +315,9 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   };
 
   // docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull request.
-  const showState = stateCheckWriter(input.tenantId, input.pullRequestId);
+  const shown: ShownState = input.shown ?? { resting: null, hold: null };
+  const stateCheck = holdWriter(stateCheckWriter(input.tenantId, input.pullRequestId), shown);
+  const showState = stateCheck.show;
   // docs/specs/pr-comments.md, DI-21.462. True when the PR workflow stopped the last run because the branch moved.
   let branchMoved = false;
 
@@ -320,6 +325,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
     try {
       const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha });
+      stateCheck.steered(steered.hold ?? null);
       return steered.bringCurrent ?? null;
     } catch (error) {
       if (isCancellation(error)) throw error;
@@ -673,6 +679,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     await showState({ kind: "waiting" });
     const wanted = await steer("start", null);
     if (wanted !== null && patched(BRING_CURRENT_PATCH)) await bringCurrent(wanted, "start");
+    if (stateCheck.holdChanged()) await stateCheck.refresh();
   }
 
   for (;;) {
@@ -686,6 +693,13 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
           if (queue.length === 0) continue;
         } else if (!(await condition(() => queue.length > 0, REREAD_WAIT))) {
           await reread();
+          // docs/specs/unattended-runs.md, DI-21.519. A repository setting that changed sends no event, so
+          // the re-read reads the L4 gate again. An event it found steers by itself.
+          if (queue.length === 0 && patched(L4_GATE_PATCH)) {
+            const wanted = await steer("event", null);
+            if (wanted !== null) await bringCurrent(wanted, `reread:${String(Date.now())}`);
+            if (stateCheck.holdChanged()) await stateCheck.refresh();
+          }
           continue;
         }
       } else {
@@ -783,6 +797,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (mayAmend(event) && patched(DEPLOYS_PATCH) && !patched(NO_COMMENT_AMENDMENTS_PATCH)) {
         await amend(event);
       }
+      // DI-21.520. While the reviews settle, the check run shows the settle, and its end names the hold.
+      if (attention === null && stateCheck.holdChanged()) await stateCheck.refresh();
     }
     // A pull request with many check runs takes many events. The history starts again before it
     // grows too large, and the events not yet taken move to the new run.
@@ -794,6 +810,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         ...(mergedAt === null ? {} : { mergedAt }),
         ...(decisions.length === 0 ? {} : { decisions: [...decisions] }),
         ...(attention === null ? {} : { attention }),
+        shown,
       });
     }
   }

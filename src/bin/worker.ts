@@ -79,7 +79,9 @@ import { PrismaContextContractStore } from "~/persistence/prisma/context-contrac
 import { PrismaValidationContractStore } from "~/persistence/prisma/validation-contract.prisma.js";
 import { PrismaContextSourceConfigurationStore } from "~/persistence/prisma/context-source-configuration.prisma.js";
 import { createActivities } from "~/activities/index.js";
-import { createBuildAheadRequester, createHeldDecisionsReader, createRepositorySetupStarter, createTemporalClient, createWorkerConnection } from "~/temporal/connection.js";
+import { createDraftActivities } from "~/activities/draft.activities.js";
+import { createRecoveryActivities } from "~/activities/recovery.activities.js";
+import { createBuildAheadRequester, createHeldDecisionsReader, createRepositorySetupStarter, createTemporalClient, createTemporalWorkflowStarter, createWorkerConnection } from "~/temporal/connection.js";
 import { createSetupAfterFault } from "~/domain/setup/setup-after-fault.js";
 import { BuildAheadTrigger, setBuildAheadRequest } from "~/domain/runs/build-ahead.js";
 import { parseWorkflowId } from "~/temporal/workflow-id.js";
@@ -561,7 +563,7 @@ const httpValidationFetch: HttpValidationFetch = async (url, init) => {
 
 // docs/specs/blocked-by-wait.md. The sweep below and the merge of a pull request both release waiting runs.
 const blockerClient = await createTemporalClient(env);
-const { blockerWait, drainMode, monthlyBudget } = createRunWaits({
+const { blockerWait, drainMode, monthlyBudget, recoveryRuns, recoverySweep } = createRunWaits({
   prisma,
   linearToken: (workspaceId) => linearTokens.tokenFor(workspaceId),
   client: blockerClient,
@@ -775,6 +777,15 @@ const worker = await Worker.create({
     // repository takes a skill proposal as a pull request.
     skills: new PrismaRunSkillStore(prisma),
     runViews: new PrismaRunViewReader(prisma),
+    // docs/specs/unattended-runs.md. The end of a failed run plans its recovery run and starts it when it is due.
+    recoveryRuns: {
+      store: recoveryRuns,
+      release: async (runId) => void (await recoverySweep.release(runId)),
+      stop: async ({ tenantId, runId, workflowId, request }) => {
+        if (await blockerWait.stop(tenantId, runId, request)) return;
+        await createTemporalWorkflowStarter(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE).signalStop(workflowId, request);
+      },
+    },
     // docs/specs/draft-of-failed-run.md. The facts and the record of a draft of a failed run.
     drafts: new PrismaRunDraftStore(prisma),
     setups: new PrismaRepositorySetupStore(prisma),
@@ -903,6 +914,48 @@ const blockerTimer = setInterval(() => {
     });
 }, BLOCKER_SWEEP_INTERVAL_MS);
 blockerTimer.unref();
+
+// docs/specs/unattended-runs.md. The sweep starts each recovery run whose time came, and sends the
+// failure post of a failed run whose recovery run cannot start, with the draft offer after it.
+const RECOVERY_SWEEP_INTERVAL_MS = 60_000;
+const failurePosts = createRecoveryActivities({
+  runPageUrl: (runId: string) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/runs/${runId}`,
+  runViews: new PrismaRunViewReader(prisma),
+  redactor,
+  logger,
+});
+const draftOffers = createDraftActivities({
+  drafts: new PrismaRunDraftStore(prisma),
+  runs,
+  agentSession,
+  repositoryBaseUrl: githubBaseUrl(settings),
+  redactor,
+  logger,
+});
+let recovering = false;
+const recoveryTimer = setInterval(() => {
+  if (recovering) return;
+  recovering = true;
+  void recoverySweep
+    .release()
+    .then(() =>
+      recoverySweep.postHeldFailures(async (held) => {
+        const { tenantId, runId, linearAgentSessionId: sessionId } = held;
+        await agentSession.fail(sessionId, await failurePosts.describeRunFailure({ tenantId, runId, message: held.failureMessage }));
+        // The post went out, so a failed offer must not repeat it.
+        await draftOffers.offerDraft({ tenantId, runId, sessionId }).catch((error: unknown) => {
+          logger.warn("the draft offer after a held failure post was not sent", { tenant_id: tenantId, run_id: runId, error: String(error), step: "recovery" });
+        });
+      }),
+    )
+    .catch((error: unknown) => {
+      logger.error("the recovery sweep failed", { error: String(error), step: "recovery" });
+    })
+    .finally(() => {
+      recovering = false;
+    });
+}, RECOVERY_SWEEP_INTERVAL_MS);
+recoveryTimer.unref();
 
 // docs/specs/run-speed.md. A release can change the default sandbox image, and the install settings
 // can change while no worker runs. A warm snapshot of another template then serves no run, so the

@@ -105,8 +105,18 @@ const summaryOf = (paragraphs: ReadonlyArray<string | readonly string[]>): strin
     .filter((paragraph) => paragraph.trim() !== "")
     .join("\n\n");
 
-/** The check run of one state, with the links of its summary. */
-export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): StateCheckView => {
+/**
+ * The check run of one state, with the links of its summary. `hold` names what holds back the merge of
+ * an L4 pull request (docs/specs/unattended-runs.md): a state in which Factoree waits shows it.
+ */
+export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, hold: string | null = null): StateCheckView => {
+  const view = viewOf(state, links);
+  if (hold === null || view.status !== "completed" || state.kind === "superseded" || state.kind === "ended") return view;
+  const line = `Factoree does not merge this pull request now: ${hold}`;
+  return { ...view, title: state.kind === "waiting" ? title(line) : view.title, summary: `${line}\n\n${view.summary}` };
+};
+
+const viewOf = (state: StateCheckState, links: StateCheckLinks): StateCheckView => {
   switch (state.kind) {
     case "waiting":
       return {

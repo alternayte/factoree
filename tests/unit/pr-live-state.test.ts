@@ -163,7 +163,7 @@ const checkRun = (appSlug: string, completed: boolean): CheckOnCommit => ({
   detailsUrl: null,
 });
 
-const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean } = {}) => {
+const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string } = {}) => {
   const events: NewRunEvent[] = [];
   const store: RunEventStore = {
     record: (event) => {
@@ -182,7 +182,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const activities = createPullRequestActivities({
     pullRequests: {
-      find: () => Promise.resolve({ ...record, state: options.state ?? "open" }),
+      find: () => Promise.resolve({ ...record, state: options.state ?? "open", ...(options.hold === undefined ? {} : { autonomyLevel: "L4", autoMergeReason: options.hold }) }),
       originFacts: () =>
         Promise.resolve({
           productId: "product-1",
@@ -260,6 +260,18 @@ describe("writeStateCheck", () => {
     const { activities } = build(port, { inSet: true });
     await write(activities, { kind: "run_ended", workflowId: "pr-follow-up:1", headSha: HEAD, result: { runId: "run-2", status: "READY_FOR_HUMAN" } });
     expect(writes).toEqual([{ headSha: HEAD, status: "completed", conclusion: "neutral", title: "No commit: the change set pushed no commit to this pull request", when: "always" }]);
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.520. The state check names the check that holds the merge.
+  it("names the hold of an L4 merge, and keeps the state of the last run", async () => {
+    const { writes, port } = recording();
+    const { activities } = build(port, { hold: "The check lint failed on the head commit." });
+    await write(activities, { kind: "hold_changed", shown: null });
+    await write(activities, { kind: "hold_changed", shown: { kind: "handover", reason: "the limit is reached" } });
+    expect(writes.map((entry) => entry.title)).toEqual([
+      "Factoree does not merge this pull request now: The check lint failed on the head commit.",
+      "Handed over to a human: the limit is reached",
+    ]);
   });
 
   // DI-21.408. No state stays queued or in progress on a merged or closed pull request.

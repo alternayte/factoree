@@ -77,6 +77,39 @@ describe("AT-03 — a material uncertainty stops the Run before any implementati
     });
   });
 
+  // docs/specs/unattended-runs.md. One wait lasts at most 24 hours, past the run limit of 90 minutes.
+  it("ends on its question after 24 hours with no answer", async () => {
+    const result = await runWorker(async () => (await start("ses-at03g", { workItem: openQuestionWorkItem })).result());
+    expect(result.status).toBe("FAILED");
+    expect(completionsOf("run-ses-at03g").at(-1)?.failureReason).toBe("REFINEMENT_UNRESOLVED");
+    expect(completionsOf("run-ses-at03g").at(-1)?.waitedMs).toBeGreaterThanOrEqual(24 * 60 * 60_000);
+  });
+
+  it("asks a carried question of the failed run no second time", async () => {
+    refineOverrides.set("run-ses-at03h", (input) => ({
+      status: input.decisions.length === 0 ? "needs_input" : "ready",
+      goal: "Send one.",
+      primaryRepository: input.project.primaryRepository,
+      referenceRepositories: input.project.referenceRepositories,
+      acceptanceCriteria: [],
+      criteria: [],
+      workItemReferences: [],
+      constraints: [],
+      risks: [],
+      unresolvedQuestions: input.decisions.length === 0 ? [{ id: "Q-1", question: "Which channel do we use?", whyMaterial: "The Work Item is open." }] : [],
+      autonomyLevel: "L2",
+      autonomyReasons: [],
+    }));
+    const before = elicitations.length;
+    const decision = { questionId: "Q-1", question: "Which channel do we use?", answer: "Email." };
+    const result = await runWorker(async () =>
+      (await start("ses-at03h", { workItem: openQuestionWorkItem, recoveryOfRunId: "run-first", carriedDecisions: [decision] })).result(),
+    );
+    refineOverrides.delete("run-ses-at03h");
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    expect(elicitations.length).toBe(before);
+  });
+
   it("fails the Run when refinement needs input but names no question", async () => {
     // A needs_input result with an empty question list once fell through to implementation.
     refineOverrides.set("run-ses-at03e", (input) => ({

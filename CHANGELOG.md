@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The recovery run. A run that ends on `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` or `PUBLICATION_FAILED` with no pull request starts one new run of the same work item by itself, 10 minutes later when the model provider was unreachable. Its cost cap is what the failed run left. Linear gets one line, and asks for a reply only when the recovery run fails too. A stop or a reply cancels one that did not start. The run page links both runs, and the Results page counts recovery runs and those that succeeded (docs/specs/unattended-runs.md, DI-21.510 to DI-21.514, DI-21.517).
+- The L4 gate waits for every check run and commit status of the head, and holds on a failed one unless it also failed on the base. The state check names the check (DI-21.518, DI-21.520).
+
+### Changed
+
+- A wait for a human answer no longer uses the run limit. One wait lasts at most 24 hours, and a run whose sandbox ended during it continues in a new one (DI-21.515, DI-21.516).
+- The L4 gate reads the repository settings again at each pull request event and at the 6 hour re-read, so "Allow auto-merge" takes effect on an open pull request (DI-21.519).
+
 ## [0.43.0] - 2026-12-19
 
 ### Added

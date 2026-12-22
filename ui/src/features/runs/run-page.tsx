@@ -203,6 +203,31 @@ function RunDetail({
           </Link>
         </Alert>
       ) : null}
+      {run.recoveryOfRunId ? (
+        // docs/specs/unattended-runs.md. The failed run and its recovery run link each other.
+        <Alert tone="info" className="mb-4" title={<PreviewTitle features={["unattended-runs"]}>Recovery run</PreviewTitle>}>
+          This run recovers a failed run. No human started it.{" "}
+          <Link to="/runs/$runId" params={{ runId: run.recoveryOfRunId }} search={{ ws: workspaceId }} className="link">
+            Open the failed run
+          </Link>
+        </Alert>
+      ) : null}
+      {run.recoveryRunId ? (
+        <Alert tone="info" className="mb-4" title={<PreviewTitle features={["unattended-runs"]}>Recovery run</PreviewTitle>}>
+          Factoree planned one recovery run after this failure.{" "}
+          <Link to="/runs/$runId" params={{ runId: run.recoveryRunId }} search={{ ws: workspaceId }} className="link">
+            Open the recovery run
+          </Link>
+        </Alert>
+      ) : null}
+      {run.status === "WAITING_FOR_RECOVERY" ? (
+        <Alert tone="info" className="mb-4" title="Waiting to start">
+          <p>
+            Factoree starts this run within a minute, or 10 minutes after the failed run when the model provider was
+            unreachable. A stop or a reply in Linear cancels it.
+          </p>
+        </Alert>
+      ) : null}
       {run.status === "WAITING_FOR_UPDATE" ? (
         // docs/specs/drain-mode.md. The sweep starts the run within a minute of the end of drain mode.
         <Alert tone="info" className="mb-4" title="Waiting for the update">

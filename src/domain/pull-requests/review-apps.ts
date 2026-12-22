@@ -165,6 +165,15 @@ const ciFailed = (check: CheckOnCommit): boolean =>
   check.completed &&
   (check.kind === "check_run" ? check.conclusion === "failure" || check.conclusion === "timed_out" : check.conclusion === "failure" || check.conclusion === "error");
 
+/** Factoree's own checks on a commit: its state check and its change-set status. They are no CI check. */
+export const isCheckOfFactoree = (check: CheckOnCommit, factoreeSlug: string | null): boolean => {
+  const self = factoreeSlug?.toLowerCase() ?? null;
+  return (
+    check.name === FACTOREE_STATUS_CONTEXT ||
+    (self !== null && (check.kind === "check_run" ? check.appSlug === self : check.creatorLogin === botOf(self)))
+  );
+};
+
 /**
  * docs/specs/pr-feedback-loop.md, DI-21.208. The repository CI checks that failed on the head: each
  * failed check run or commit status from an app that is neither a review app nor Factoree, and that
@@ -177,14 +186,10 @@ export const failedCiChecks = (input: {
   reviewApps: readonly string[];
   factoreeSlug: string | null;
 }): CheckOnCommit[] => {
-  const self = input.factoreeSlug?.toLowerCase() ?? null;
   const ownedByReviewApp = (check: CheckOnCommit): boolean => input.reviewApps.some((app) => checksOfApp([check], app).length > 0);
-  const byFactoree = (check: CheckOnCommit): boolean =>
-    check.name === FACTOREE_STATUS_CONTEXT ||
-    (self !== null && (check.kind === "check_run" ? check.appSlug === self : check.creatorLogin === botOf(self)));
   const failedOnBase = new Set(input.base.filter(ciFailed).map((check) => `${check.kind}:${check.name}`));
   return input.head.filter(
-    (check) => ciFailed(check) && !ownedByReviewApp(check) && !byFactoree(check) && !failedOnBase.has(`${check.kind}:${check.name}`),
+    (check) => ciFailed(check) && !ownedByReviewApp(check) && !isCheckOfFactoree(check, input.factoreeSlug) && !failedOnBase.has(`${check.kind}:${check.name}`),
   );
 };
 

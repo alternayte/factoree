@@ -324,6 +324,8 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
         "PUBLICATION_FAILED",
         `This self-improvement change touches the protected core of Factoree (${touched.join(", ")}), so Factoree published nothing. ` +
           "src/domain/self-retro/protected-paths.ts lists the protected core. A human makes this change.",
+        // docs/specs/unattended-runs.md. A recovery run would write the same change and meet the same refusal.
+        { recovers: false },
       );
     }
   }

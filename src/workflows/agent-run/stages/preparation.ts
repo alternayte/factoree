@@ -6,7 +6,7 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { renderMissingHostsFailure, type MissingHost } from "../../../domain/runs/egress.js";
-import { buildSandboxActivities } from "../activities.js";
+import { activities, buildSandboxActivities } from "../activities.js";
 import { isMergePreparationFault, isSandboxProviderDown, withCause } from "../failures.js";
 import { conflictPreparationFailure, type MergeConflictFacts } from "../../../domain/pull-requests/pr-follow-up.js";
 import { PATCH } from "../patches.js";
@@ -125,6 +125,28 @@ export class Workspace {
   }
 
   /**
+   * docs/specs/unattended-runs.md, DI-21.516. A human answer can come after the sandbox ended, or
+   * close to its retention deadline. A live work sprite keeps its retention from now. One that ended
+   * is prepared again at the same base SHAs: no implementation exists yet, so nothing is lost.
+   */
+  async resume(): Promise<void> {
+    const { run, prepared: work } = this;
+    if (work === null) return;
+    const { alive } = await activities.keepWorkSandbox({
+      tenantId: run.input.tenantId,
+      runId: run.id,
+      spriteId: work.spriteId,
+      adapter: work.adapter,
+      workspacePath: work.workspacePath,
+      retentionHours: work.runtime.spriteRetentionHours,
+    });
+    if (alive || run.stopped) return;
+    await run.progress("The sandbox of this run ended while Factoree waited for the answer, so Factoree prepares a new one.");
+    await run.enter("PREPARING");
+    await this.prepare(this.workInput(false));
+  }
+
+  /**
    * docs/specs/egress-honesty-and-issue-status.md, DI-21.48. A host the work needs and the allow
    * list lacks ends the Run FAILED_CONFIGURATION, and the post names each host and where to add it.
    */
@@ -199,6 +221,7 @@ export const prepareWorkspace = async (
   };
   const workspace = new Workspace(run, prepareInput, null, plan.startPoint, plan.targetsOpen, plan.bases, plan.goal, plan.mergeConflict ?? null);
   await workspace.prepare(workspace.workInput(true));
+  run.resumeWorkSprite = () => workspace.resume();
   // docs/specs/skill-registry.md. A Product with no skill source sends no signal and no proposal.
   if ((input.product.skillRegistry ?? null) !== null || organizationSkills !== null) {
     run.skillSources = {

@@ -10,11 +10,14 @@ const WAITING = "WAITING_FOR_BLOCKERS";
 const HELD = "WAITING_FOR_UPDATE";
 /** docs/specs/cost-limits.md. A run held for the monthly budget of its product. */
 const BUDGET = "WAITING_FOR_BUDGET";
-const EITHER = { in: [WAITING, HELD, BUDGET] };
+/** docs/specs/unattended-runs.md. A recovery run before its start. */
+const RECOVERY = "WAITING_FOR_RECOVERY";
+const EITHER = { in: [WAITING, HELD, BUDGET, RECOVERY] };
 
-const waitingStatusOf = (status: string): WaitingStatus => (status === HELD ? HELD : status === BUDGET ? BUDGET : WAITING);
+const waitingStatusOf = (status: string): WaitingStatus =>
+  status === HELD || status === BUDGET || status === RECOVERY ? status : WAITING;
 
-const waitingSelect = {
+export const waitingSelect = {
   id: true,
   status: true,
   tenantId: true,
@@ -46,7 +49,7 @@ export const blockersFromJson = (value: Prisma.JsonValue | null): Blocker[] | nu
   }));
 };
 
-const toWaiting = (row: WaitingRow): WaitingRun | null =>
+export const toWaiting = (row: WaitingRow): WaitingRun | null =>
   isRecord(row.waitingStartInput)
     ? {
         id: row.id,
@@ -117,7 +120,7 @@ export class PrismaWaitingRunStore implements WaitingRunStore {
   }
 
   async holdForUpdate(runId: string): Promise<boolean> {
-    const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: WAITING }, data: { status: HELD } });
+    const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: { in: [WAITING, RECOVERY] } }, data: { status: HELD } });
     return count === 1;
   }
 

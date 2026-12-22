@@ -110,12 +110,14 @@ export class PrismaResultsStore {
         repairCount: number;
         completedAt: Date;
         prFollowUp: boolean;
+        recovery: boolean;
         costUsd: number;
         withoutCost: string[];
       }>
     >`
       SELECT r."id", r."status", r."failureCategory", r."repairCount", r."completedAt",
         ${isPrFollowUp("r")} AS "prFollowUp",
+        (r."recovery_of_run_id" IS NOT NULL AND r."startedAt" IS NOT NULL) AS "recovery",
         COALESCE((SELECT SUM(s."cost_usd") FROM "AgentSession" s WHERE s."run_id" = r."id"), 0)::float8 AS "costUsd",
         COALESCE((SELECT array_agg(s."id") FROM "AgentSession" s WHERE s."run_id" = r."id" AND s."cost_usd" IS NULL), '{}') AS "withoutCost"
       FROM "Run" r
@@ -130,6 +132,7 @@ export class PrismaResultsStore {
       repairCount: row.repairCount,
       completedAt: row.completedAt,
       prFollowUp: row.prFollowUp,
+      recovery: row.recovery,
       costUsd: row.costUsd,
       sessionsWithoutCost: row.withoutCost,
     }));

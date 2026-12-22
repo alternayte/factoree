@@ -762,7 +762,7 @@ export const agentUsageLine = (usage: AgentUsageTotals, waitedMs = 0): string =>
     tokenLine(usage),
     `${formatDuration(usage.modelTimeMs)} model time`,
     // DI-21.56. A wait for a run slot or a sandbox slot is not work, so it stands apart.
-    ...(waitedMs >= 1_000 ? [`waited ${formatDuration(waitedMs)} for a free slot`] : []),
+    ...(waitedMs >= 1_000 ? [`waited ${formatDuration(waitedMs)} for a free slot or an answer`] : []),
     ...(missing === 0 ? [] : [`${missing} ${missing === 1 ? "session" : "sessions"} without a usage record`]),
   ].join(" · ");
 };

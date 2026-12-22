@@ -451,6 +451,7 @@ describe("pullRequestWorkflow re-read", () => {
     const taskQueue = `pr-${randomUUID()}`;
     const taken: string[] = [];
     const closes: { merged: boolean; closedAt?: string }[] = [];
+    const intents: string[] = [];
     let state: PullRequestState = "open";
     let rereads = 0;
     const worker = await Worker.create({
@@ -469,8 +470,12 @@ describe("pullRequestWorkflow re-read", () => {
           return state;
         },
         // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
-        writeStateCheck: async () => ({ written: false }),
-        steerAutoMerge: async () => ({ state: "off" }),
+        writeStateCheck: async (input: { intent: { kind: string } }) => {
+          intents.push(input.intent.kind);
+          return { written: false };
+        },
+        // docs/specs/unattended-runs.md. "Allow auto-merge" is off until the first re-read.
+        steerAutoMerge: async () => (rereads === 0 ? { state: "unavailable", hold: "The repository does not allow auto-merge." } : { state: "enabled" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         rereadPullRequest: async () => {
           rereads += 1;
@@ -479,13 +484,13 @@ describe("pullRequestWorkflow re-read", () => {
       },
     });
     const edited: PullRequestEvent = { kind: "edited", deliveryId: "github:edit-1", headSha: "head-1", baseBranch: "main", baseChanged: false, mergeable: true, mergeableState: "clean" };
-    return { worker, taskQueue, taken, closes, edited, rereads: () => rereads };
+    return { worker, taskQueue, taken, closes, edited, intents, rereads: () => rereads };
   };
 
   it("ends as merged when the re-read finds a merge 4 days old, and closes the record at merged_at", async () => {
     let mergedAt = "";
     // The first re-read finds no change, so it queues nothing. The second finds a merge 4 days old.
-    const { worker, taskQueue, closes, edited, rereads } = await start((calls, serverNow) => {
+    const { worker, taskQueue, closes, edited, intents, rereads } = await start((calls, serverNow) => {
       if (calls === 1) return [];
       mergedAt = new Date(serverNow - 4 * 24 * 60 * 60_000).toISOString();
       return [{ kind: "closed", deliveryId: "reread:pr-9:closed", merged: true, mergeCommitSha: "merge-9", headSha: "head-1", mergedAt }];
@@ -502,6 +507,9 @@ describe("pullRequestWorkflow re-read", () => {
       await waitFor(async () => (await handle.query(pullRequestStateQuery)).taken === 1, "the edit");
       await environment.sleep("6 hours");
       await waitFor(() => rereads() === 1, "the first re-read");
+      // DI-21.519, DI-21.520. The re-read steers with no event, and the state check drops the hold.
+      await waitFor(() => intents.length === 3, "the state check after the re-read");
+      expect(intents).toEqual(["waiting", "hold_changed", "hold_changed"]);
       await environment.sleep("6 hours");
       await waitFor(async () => (await handle.query(pullRequestStateQuery)).state === "merged", "the merge the second re-read found");
       // DI-21.121. The 14-day deploy window started at merged_at, 4 days before the re-read.

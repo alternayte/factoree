@@ -128,4 +128,14 @@ export const PATCH = {
   sandboxUrl: "sandbox-url",
   /** docs/specs/openspec.md. A `patched` gate: an implementer edit of `openspec/` is a repair finding. */
   openSpecEdit: "openspec-edit",
+  /**
+   * docs/specs/unattended-runs.md. A `patched` gate: a run that ended on a fault outside the ticket,
+   * the configuration and the change starts one recovery run, and its failure post is held back.
+   */
+  recoveryRun: "recovery-run",
+  /**
+   * docs/specs/unattended-runs.md. A `patched` gate: the wait for a human answer moves the deadline and
+   * lasts at most 24 hours, and the work sprite is checked, or prepared again, after it.
+   */
+  humanWait: "human-wait",
 } as const;

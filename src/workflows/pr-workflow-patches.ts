@@ -79,5 +79,11 @@ export const PENDING_REVIEW_PATCH = "pr-pending-review";
  */
 export const SET_DECISIONS_PATCH = "pr-set-decisions";
 
+/**
+ * docs/specs/unattended-runs.md, DI-21.519 and DI-21.520. A history from before it steers no auto-merge
+ * after the 6 hour re-read, and does not write the state check again when what holds the L4 merge changes.
+ */
+export const L4_GATE_PATCH = "l4-gate";
+
 /** DI-21.460. A history from before it answers no mention that waits in the queue of a merged or closed pull request. */
 export const ENDED_MENTION_PATCH = "pr-ended-mention";

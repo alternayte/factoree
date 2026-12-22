@@ -94,6 +94,8 @@ export interface CompletionCall {
   status: string;
   failureReason?: string;
   failureMessage?: string;
+  /** The wait for a slot and for a human answer. */
+  waitedMs?: number;
 }
 
 /** The single verification command every Run of the harness gets by default. */
@@ -453,6 +455,11 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
    * A run id in this map replaces the refinement result. The real engine answers every other
    * run id, so a test that states no override drives the real Refinement rules.
    */
+  /** docs/specs/unattended-runs.md. The run ids whose failure plans a recovery run, and each plan. */
+  const recoveryPlans = new Set<string>();
+  const recoveryPlanCalls: { runId: string; reason: string; startInput: AgentRunWorkflowInput }[] = [];
+  /** The run ids whose work sandbox ended during a wait for a human answer. */
+  const endedWorkSandboxes = new Set<string>();
   const refineOverrides = new Map<string, (input: RefineActivityInput) => RefineActivityOutput>();
   /**
    * The conflicts the context double reports for one run id, in order. It reports them only on a
@@ -1189,6 +1196,27 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       activityOrder.push("describeRunFailure");
       return Promise.resolve(activityInput.message);
     },
+    // docs/specs/unattended-runs.md. The real activity writes the row of the recovery run once. The
+    // double plans one only for a run id in `recoveryPlans`, so every other failure posts as before.
+    planRecoveryRun: (activityInput: { runId: string; reason: string; startInput: AgentRunWorkflowInput }) => {
+      if (!recoveryPlans.has(activityInput.runId)) return Promise.resolve(null);
+      activityOrder.push("planRecoveryRun");
+      recoveryPlanCalls.push(activityInput);
+      return Promise.resolve({ runId: `recovery-${activityInput.runId}`, workflowId: `recovery:${activityInput.runId}` });
+    },
+    releaseRecoveryRun: (): Promise<void> => {
+      activityOrder.push("releaseRecoveryRun");
+      return Promise.resolve();
+    },
+    stopRecoveryRun: (): Promise<void> => {
+      activityOrder.push("stopRecoveryRun");
+      return Promise.resolve();
+    },
+    // docs/specs/unattended-runs.md. The work sprite after a wait for a human answer.
+    keepWorkSandbox: (activityInput: { runId: string; spriteId: string }) => {
+      activityOrder.push("keepWorkSandbox");
+      return Promise.resolve({ alive: !endedWorkSandboxes.has(activityInput.runId) });
+    },
     // docs/specs/draft-of-failed-run.md. The real activity reads the draft facts and may post the offer.
     offerDraft: (): Promise<void> => {
       activityOrder.push("offerDraft");
@@ -1449,6 +1477,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     refineCalls,
     contextCalls,
     refineOverrides,
+    recoveryPlans,
+    recoveryPlanCalls,
+    endedWorkSandboxes,
     contextConflicts,
     missingBranches,
     workItemInput,

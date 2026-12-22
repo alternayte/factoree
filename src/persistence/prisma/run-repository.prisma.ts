@@ -104,8 +104,9 @@ export class PrismaRunRepository implements RunRepository {
     // The status condition makes the adoption and the cancel of a stop exclude each other.
     const { count } = await this.prisma.run.updateMany({
       // docs/specs/drain-mode.md. A run held for the update is adopted the same way, and so is a run
-      // held for the monthly budget (docs/specs/cost-limits.md).
-      where: { temporalWorkflowId, status: { in: ["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET"] } },
+      // held for the monthly budget (docs/specs/cost-limits.md) and a recovery run
+      // (docs/specs/unattended-runs.md).
+      where: { temporalWorkflowId, status: { in: ["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET", "WAITING_FOR_RECOVERY"] } },
       // docs/specs/retro-agent.md, DI-21.410. The worker that adopts the run is the one that runs it.
       data: { status: "RECEIVED", ...(build === undefined ? {} : { factoreeVersion: build.version, factoreeCommit: build.commit }) },
     });
@@ -262,6 +263,11 @@ export class PrismaRunRepository implements RunRepository {
     if (updated.count === 0) {
       throw new Error(`no Run "${runId}" of tenant "${tenantId}" received the delivered context`);
     }
+  }
+
+  async extendSandboxRetention(tenantId: string, runId: string, spriteId: string, retainUntil: Date): Promise<boolean> {
+    const { count } = await this.prisma.run.updateMany({ where: { id: runId, tenantId, spriteId }, data: { spriteRetainUntil: retainUntil } });
+    return count === 1;
   }
 
   async clearSandbox(tenantId: string, runId: string): Promise<void> {

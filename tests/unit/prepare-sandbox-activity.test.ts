@@ -93,6 +93,7 @@ const build = (
   const runs = {
     setSandbox: vi.fn().mockResolvedValue(superseded),
     clearSandbox: vi.fn().mockResolvedValue(undefined),
+    extendSandboxRetention: vi.fn().mockResolvedValue(true),
     findById: vi.fn().mockResolvedValue(null),
     listExpiredSandboxes: vi.fn().mockResolvedValue([]),
     createIfAbsent: vi.fn(),
