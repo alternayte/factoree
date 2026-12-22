@@ -12,6 +12,7 @@ import type { HttpValidationFetch } from "~/domain/validation/http-validation.js
 import { startPreview, stopPreview, PreviewStartError, type PreviewHandle, type ReadinessProbe } from "~/domain/runs/preview.js";
 import { runUserValidation } from "~/domain/validation/user-validator.js";
 import { SandboxFaultError } from "~/domain/runs/sandbox-fault.js";
+import { readSandboxFile, tooLargeLine } from "~/domain/runs/read-sandbox-file.js";
 import { runVerification } from "~/domain/runs/verification.js";
 import type { ValidationContract, ValidationAssertion } from "~/domain/validation/validation-contract.js";
 import type { ValidationContractStore, ValidationPlanStore, StoredValidationContract } from "~/domain/validation/validation-contract-store.js";
@@ -689,9 +690,10 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
       if (check === undefined || !check.passed) {
         return answer({ kind: "did_not_run", reason: check?.timedOut === true ? "the command ran out of time" : `the command exited with code ${String(check?.exitCode ?? "none")}` });
       }
-      const read = await dependencies.sandbox.exec(ref, { file: "cat", args: [reportPath] });
-      if (read.exitCode !== 0) return answer({ kind: "did_not_run", reason: `the command wrote no report at ${input.coverage.report}` });
-      const report = parseCoverageReport(read.stdout);
+      const file = await readSandboxFile(dependencies.sandbox, ref, reportPath);
+      if (file.kind === "missing") return answer({ kind: "did_not_run", reason: `the command wrote no report at ${input.coverage.report}` });
+      if (file.kind === "too_large") return answer({ kind: "did_not_run", reason: `the report ${tooLargeLine(input.coverage.report, file.bytes)}` });
+      const report = parseCoverageReport(file.text);
       if (report === null) return answer({ kind: "unsupported" });
       const patchBase64 = await dependencies.runs.lastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.repositoryUrl));
       if (patchBase64 === null) return answer({ kind: "did_not_run", reason: "the run holds no patch of its last attempt" });

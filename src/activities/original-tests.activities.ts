@@ -12,6 +12,7 @@ import { attachRunnerEnvironment } from "~/domain/products/runner-credentials.js
 import { rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
 import { TRUSTED_ENVIRONMENT, trustedGit } from "~/domain/publishing/trusted-git.js";
 import { guardAgainstForbiddenMaterial } from "~/domain/runs/implementer-input.js";
+import { readSandboxFile, tooLargeLine } from "~/domain/runs/read-sandbox-file.js";
 import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
 import { pauseServices, startServices } from "~/domain/runs/services.js";
 import { readSandboxFault, readSandboxPeak, reportSandboxFault, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
@@ -208,10 +209,12 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     const dropReport = async (): Promise<void> => {
       if (reportPath !== null) await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", reportPath] });
     };
-    const readReport = async (): Promise<TestReport | null> => {
-      if (reportPath === null) return null;
-      const read = await dependencies.sandbox.exec(ref, { file: "cat", args: [reportPath] });
-      return read.exitCode === 0 ? parseTestReport(read.stdout) : null;
+    const readReport = async (): Promise<{ report: TestReport | null; problem: string }> => {
+      const unreadable = "left no report that Factoree can read";
+      if (reportPath === null || report === null) return { report: null, problem: unreadable };
+      const file = await readSandboxFile(dependencies.sandbox, ref, reportPath);
+      if (file.kind === "too_large") return { report: null, problem: `left a report that Factoree does not read: ${tooLargeLine(report.report, file.bytes)}` };
+      return { report: file.kind === "text" ? parseTestReport(file.text) : null, problem: unreadable };
     };
     const mapSources = () => rewriteRegistrySources(dependencies.sandbox, ref, target.path, context.mappings, "forward");
     const reportCommand: VerificationCommand | undefined =
@@ -246,12 +249,13 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
         const cut = await cutShort(ref, context, target.repository, reportName, check);
         if (cut !== null) return { mark: mark(`the original test files did not run to the end on this change: ${cut}`, check), report: null };
       }
-      const original = await readReport();
+      const { report: original, problem } = await readReport();
       if (original === null) {
         dependencies.logger.warn("a test report was not readable, so the original tests run compared no tests", {
           ...context.log,
           repository: target.repository,
           report: report.report,
+          reason: problem,
         });
       }
       return { mark: null, report: original };
@@ -272,9 +276,9 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     await dropReport();
     const check = await run(reportCommand);
     const cut = await cutShort(ref, context, target.repository, reportName, check);
-    const patch = cut === null ? await readReport() : null;
+    const { report: patch, problem } = cut === null ? await readReport() : { report: null, problem: "" };
     if (patch === null) {
-      return [...weakened, mark(`Factoree could not compare the tests of this change with the original ones: ${cut ?? `${reportName} left no report that Factoree can read`}`, check)];
+      return [...weakened, mark(`Factoree could not compare the tests of this change with the original ones: ${cut ?? `${reportName} ${problem}`}`, check)];
     }
     const missing = missingTests(original, patch, testFiles);
     if (missing.length === 0) return weakened;
