@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await -- test activity doubles intentionally return immediately */
+import type { RunOriginalTestsInput, RunOriginalTestsOutput } from "~/activities/original-tests.activities.js";
 import type { SkillOutcomeInput, SubmitSkillProposalsInput } from "~/activities/skill-registry.activities.js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -371,6 +372,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const publishOutcomes = new Map<string, () => PublishActivityOutput>();
   /** Every recorded `publish` call, in order. */
   const publishCalls: PublishActivityInput[] = [];
+  /** docs/specs/check-file-policy.md. The check-defining files of the check sprite, by run id. */
+  const checkDefiningFiles = new Map<string, string[]>();
+  const originalTestsCalls: RunOriginalTestsInput[] = [];
+  const originalTestsOutcomes = new Map<string, (attempt: number) => RunOriginalTestsOutput | Promise<RunOriginalTestsOutput>>();
   /** Every recorded `publishProofPack` call, in order. */
   const proofPackCalls: PublishProofPackActivityInput[] = [];
   /** docs/specs/skill-registry.md. Every recorded skill proposal and outcome call, in order. */
@@ -753,7 +758,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         patchSha256: "d".repeat(64),
         treeSha: "b".repeat(40),
         changedFiles: ["src/a.ts"],
-        checkDefiningFiles: [],
+        checkDefiningFiles: checkDefiningFiles.get(activityInput.runId) ?? [],
       };
     },
     // docs/specs/refiner-agent.md. The default refiner proposes nothing, so the Run keeps the
@@ -802,6 +807,12 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         skills: [],
         baseFiles: [],
       };
+    },
+    // docs/specs/check-file-policy.md. A review with `testFiles` starts it.
+    runOriginalTests: async (activityInput: RunOriginalTestsInput): Promise<RunOriginalTestsOutput> => {
+      activityOrder.push("runOriginalTests");
+      originalTestsCalls.push(activityInput);
+      return (await originalTestsOutcomes.get(activityInput.runId)?.(activityInput.attempt)) ?? { weakened: [] };
     },
     // The default base run checks nothing, so it judges no check of a harness run.
     runBaseChecks: async () => {
@@ -1436,6 +1447,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     recordRunTargetFactsCalls,
     recordRunTargetEdgesCalls,
     recordPullRequestCalls,
+    checkDefiningFiles,
+    originalTestsCalls,
+    originalTestsOutcomes,
     pullRequestWorkflowRuns,
     decisionCalls,
     targetIdentityOutcomes,

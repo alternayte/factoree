@@ -28,6 +28,12 @@ const autoMergeOf = (value: string): AutoMergeState =>
 /** DI-21.308. The notice key of one conflict merge. */
 const conflictNoticeKeyOf = (merge: ConflictMergeKey): string => `${merge.baseSha} ${merge.headSha}`;
 
+/** docs/specs/check-file-policy.md. A caller that names no files leaves the head unread, never unmarked. */
+const checkFileColumns = (head: { headSha: string; checkFiles?: string[] }): { checkFiles: string[]; checkFilesHeadSha: string | null } => ({
+  checkFiles: head.checkFiles ?? [],
+  checkFilesHeadSha: head.checkFiles === undefined ? null : head.headSha,
+});
+
 const toRecord = (row: Row): PublishedPullRequest => ({
   id: row.id,
   tenantId: row.tenantId,
@@ -58,6 +64,8 @@ const toRecord = (row: Row): PublishedPullRequest => ({
   reviewAppNoticeKey: row.reviewAppNoticeKey,
   previewUrl: row.previewUrl,
   previewHeadSha: row.previewHeadSha,
+  checkFiles: row.checkFiles,
+  checkFilesHeadSha: row.checkFilesHeadSha,
   workflowId: row.workflowId,
 });
 
@@ -204,11 +212,11 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
   async recordCheckedHead(
     tenantId: string,
     pullRequestId: string,
-    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string },
+    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[] },
   ): Promise<boolean> {
     const updated = await this.prisma.pullRequest.updateMany({
       where: { id: pullRequestId, tenantId, headSha: head.headSha, state: "open" },
-      data: { verifiedHeadSha: head.headSha, verifiedBaseSha: head.baseSha, verifiedRunId: head.runId, autonomyLevel: head.autonomyLevel },
+      data: { verifiedHeadSha: head.headSha, verifiedBaseSha: head.baseSha, verifiedRunId: head.runId, autonomyLevel: head.autonomyLevel, ...checkFileColumns(head) },
     });
     return updated.count > 0;
   }
@@ -244,6 +252,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
         autonomyLevel: input.autonomyLevel,
         verifiedBaseSha: input.baseSha,
         verifiedRunId: input.runId,
+        ...checkFileColumns(input),
         workflowId: pullRequestWorkflowId(input.tenantId, repository.fullName, input.number),
       },
       // DI-9.8. The pull request existed. The origin run and the workflow id stay. The pushed head
@@ -256,6 +265,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
         autonomyLevel: input.autonomyLevel,
         verifiedBaseSha: input.baseSha,
         verifiedRunId: input.runId,
+        ...checkFileColumns(input),
         ...(input.contractRevision === undefined ? {} : { contractRevision: input.contractRevision }),
       },
       include,

@@ -1,3 +1,5 @@
+import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import { scenarioCitationsOf } from "~/domain/openspec/spec-change.js";
 import { latestBaseOutcomes, type BaseOutcomeRecord, type BaseOutcomeStore } from "~/domain/validation/base-run.js";
 import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
@@ -330,6 +332,9 @@ export interface PublishProofPackActivityInput {
   autonomyReasons: string[];
   /** docs/specs/check-isolation.md. Changed files that define a check. */
   checkDefiningFiles: string[];
+  /** docs/specs/check-file-policy.md. The weakened test files, and the policy the run read. Absent in an older history. */
+  weakenedTests?: WeakenedTests[];
+  checkFilePolicy?: CheckFilePolicy;
   /**
    * docs/specs/draft-of-failed-run.md. The draft of a failed run: the attempt whose check sprite
    * received the published patch, and whether a review of it finished. Only the results, the
@@ -757,6 +762,8 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       autonomyLevel: input.autonomyLevel,
       autonomyReasons: input.autonomyReasons,
       checkDefiningFiles: input.checkDefiningFiles,
+      ...(input.weakenedTests === undefined ? {} : { weakenedTests: input.weakenedTests }),
+      ...(input.checkFilePolicy === undefined ? {} : { checkFilePolicy: input.checkFilePolicy }),
       visualEvidenceGap: input.visualEvidenceGap ?? null,
       needsYourEye,
       fakes: (input.fakes ?? []).map((fake) => ({ service: fake.service, name: fake.name, ...(fake.target === undefined ? {} : { target: fake.target }) })),

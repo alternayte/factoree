@@ -19,6 +19,11 @@ const build = (
     provider?: PublishedPullRequest["state"];
     /** docs/specs/pr-feedback-loop.md, DI-21.212. The conclusion of the review app sayso's check on the head, or none. */
     sayso?: string | null;
+    /** docs/specs/check-file-policy.md. The policy of the product, and the held files of the checked head. */
+    checkFilePolicy?: ProductRecord["checkFilePolicy"];
+    checkFiles?: string[];
+    /** The files GitHub lists for the pull request. Absent rejects the read. */
+    gitHubFiles?: Array<{ path: string; status: string; previousPath: string | null }>;
   } = {},
 ) => {
   const record: PublishedPullRequest = {
@@ -50,6 +55,8 @@ const build = (
     reviewAppNoticeKey: null,
     previewUrl: null,
     previewHeadSha: null,
+    checkFiles: options.checkFiles ?? [],
+    checkFilesHeadSha: "head-1",
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -165,7 +172,7 @@ const build = (
     logger: createLogger({ level: "error", redactor: new Redactor() }),
     autoMerge: port,
     deploys: { contains: reject, previousSuccess: reject },
-    products: { findById: () => Promise.resolve({ reviewAppDenyList: [], automaticFollowUpLimit: 3 } as unknown as ProductRecord) },
+    products: { findById: () => Promise.resolve({ reviewAppDenyList: [], automaticFollowUpLimit: 3, checkFilePolicy: options.checkFilePolicy ?? "hold" } as unknown as ProductRecord) },
     agentSession: {
       respond: (_sessionId: string, body: string) => {
         said.push(body);
@@ -210,6 +217,7 @@ const build = (
       lineComment: reject,
       lineComments: reject,
       commentBodies: reject,
+      changedFiles: () => (options.gitHubFiles === undefined ? reject() : Promise.resolve(options.gitHubFiles)),
     },
     repositories: { listByProduct: reject },
     workItems: { facts: reject },
@@ -254,6 +262,26 @@ describe("steerAutoMerge", () => {
     expect(passed.calls).toEqual(["enable head-1 squash"]);
   });
 
+  // docs/specs/check-file-policy.md.
+  it("turns on no auto-merge for a held check file and names it, and the allow policy merges", async () => {
+    const held = build({ checkFiles: ["package.json"] });
+    expect(await held.steer("start")).toEqual({ state: "off" });
+    expect(held.calls).toEqual([]);
+    expect(held.record.autoMergeReason).toContain("package.json");
+    const allowed = build({ checkFiles: ["package.json"], checkFilePolicy: "allow" });
+    expect(await allowed.steer("start")).toEqual({ state: "enabled" });
+  });
+
+  it("reads the files from GitHub when the record holds the files of an older head", async () => {
+    const files = [{ path: "src/a.ts", status: "modified", previousPath: null }];
+    const { steer, record, github } = build({ checkFiles: ["package.json"], gitHubFiles: files });
+    record.headSha = record.verifiedHeadSha = github.headSha = "head-2";
+    expect(await steer("new_head")).toEqual({ state: "enabled" });
+    files.push({ path: "vitest.config.ts", status: "modified", previousPath: null });
+    expect(await steer("event")).toEqual({ state: "off" });
+    expect(record.autoMergeReason).toContain("vitest.config.ts");
+  });
+
   it("keeps the pull request as L3 and posts Needs your attention once when the gate fails", async () => {
     const { steer, calls, said } = build({
       gate: { settings: { allowAutoMerge: false, allowSquash: true, allowMergeCommit: false, allowRebase: false }, baseRequirements: [], requiresUpToDate: false },
@@ -272,6 +300,7 @@ describe("steerAutoMerge", () => {
     github.headSha = "head-2";
     expect(await steer("new_head")).toEqual({ state: "off" });
     record.verifiedHeadSha = "head-3";
+    record.checkFilesHeadSha = "head-3";
     github.headSha = "head-3";
     expect(await steer("new_head")).toEqual({ state: "enabled" });
     expect(calls).toEqual(["enable head-1 squash", "disable", "enable head-3 squash"]);

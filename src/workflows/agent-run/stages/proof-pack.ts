@@ -109,6 +109,9 @@ export const publishProofPack = async (
       autonomyLevel: facts.refined.autonomyLevel,
       autonomyReasons: facts.refined.autonomyReasons,
       checkDefiningFiles: checked.checkDefiningFiles,
+      // docs/specs/check-file-policy.md. The policy decides the draft, and the proof pack says so.
+      ...(verified.weakenedTests === undefined ? {} : { weakenedTests: verified.weakenedTests }),
+      ...(input.product.checkFilePolicy === undefined ? {} : { checkFilePolicy: input.product.checkFilePolicy }),
       ...(facts.pullRequest === null ? {} : { pullRequestFollowUp: facts.pullRequest }),
       // docs/specs/pr-body-for-humans.md, DI-21.217. The proof pack step writes each pull request body.
       whereToLook: verified.whereToLook,

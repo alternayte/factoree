@@ -325,6 +325,8 @@ export const bodyFactsOfProofPack = (
       : [
           `The change edits files that define a check, so Factoree's own checks cannot prove it: ${(input.checkDefiningFiles ?? []).map((file) => `\`${file}\``).join(", ")}.`,
         ]),
+    // docs/specs/check-file-policy.md. A weakened test proves less than it did before the change.
+    ...(input.weakenedTests ?? []).map((item) => `The change weakens ${item.files.map((file) => `\`${file}\``).join(", ")}: ${item.reason}.`),
     ...unproven.map((assertion) => `${assertion.statement} is ${RESULT_WORDS[assertion.result].toLowerCase()}: ${assertion.reason}`),
     ...(input.fakes ?? []).map(
       (fake) => `A fake answered for ${fake.name} (the compose service \`${fake.service}\`${fake.target === undefined ? "" : ` of ${fake.target}`}), so the data it served is not real.`,

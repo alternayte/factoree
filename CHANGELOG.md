@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The product setting "Changes to checks", for a change to a file that defines a check and for a change that weakens a test. `hold`, the default, opens the pull request ready for review, lists the files first and keeps auto-merge off. `draft` opens a draft, as before. `allow` only lists the files. `.factoree/config.yaml` cannot set it, and each change of it writes a policy history row (docs/specs/check-file-policy.md, DI-21.495 to DI-21.508).
+- The original tests run. When a change edits or deletes an existing test file, Factoree runs the original files against the new code in the reviewer's check sprite. A failure, a timeout, a deleted test file or a missing test marks the change, and the policy applies. The proof pack names the files and shows the output.
+- `verify.testReport` in `.factoree/config.yaml` names the test report of the repository, in JUnit XML, TRX or `go test -json`. The original tests run reads it to find a test that no longer runs (DI-21.494).
+- The state check and the auto-merge reason name the files that hold an L4 merge back.
+
+### Changed
+
+- **Every existing product takes `hold`.** A change to a file that defines a check no longer opens a draft. Select `draft` on the product page to keep the draft.
+- Prompt `reviewer@10` lists each edited or deleted test file. Migration `20261231171100_check_file_policy` adds `Product.check_file_policy`, `pull_request.check_files` and `pull_request.check_files_head_sha`.
+- "Changes to checks" is in Preview until its live lines pass.
+
 ## [0.43.0] - 2026-12-19
 
 ### Added

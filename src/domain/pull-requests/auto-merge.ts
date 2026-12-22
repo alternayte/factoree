@@ -175,7 +175,18 @@ export interface AutoMergeConditionInput {
   /** docs/specs/pr-feedback-loop.md, DI-21.212. The review apps that hold back the merge of the verified head. */
   reviewAppHolds: readonly ReviewAppHold[];
   changeRequests: readonly string[];
+  /** docs/specs/check-file-policy.md. The files that hold the head back for a human. Absent holds none. */
+  checkFileHold?: readonly string[];
 }
+
+/** The most files one hold line names. */
+const HELD_FILES_SHOWN = 10;
+
+/** docs/specs/check-file-policy.md. Why the check files of a head hold an L4 merge back. */
+export const checkFileHoldLine = (files: readonly string[]): string => {
+  const more = files.length - HELD_FILES_SHOWN;
+  return `The change edits files that define a check, or weakens a test, so a human merges it: ${files.slice(0, HELD_FILES_SHOWN).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}.`;
+};
 
 /**
  * docs/specs/pr-review-merge-and-deploy.md. Each auto-merge condition that does not hold for the
@@ -190,6 +201,7 @@ export const unmetConditions = (input: AutoMergeConditionInput): string[] => {
     unmet.push(`Factoree did not verify the head commit ${input.pullRequest.headSha.slice(0, 12)}.`);
   }
   unmet.push(...input.reviewAppHolds.map(reviewAppHoldLine));
+  if ((input.checkFileHold ?? []).length > 0) unmet.push(checkFileHoldLine(input.checkFileHold ?? []));
   if (input.changeRequests.length > 0) {
     unmet.push(`A "request changes" review is open from ${input.changeRequests.join(", ")}.`);
   }

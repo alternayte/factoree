@@ -891,4 +891,14 @@ export interface PullRequestReviewPort {
   lineComments(slug: string, number: number, installationId: string): Promise<LineCommentOnGitHub[]>;
   /** DI-21.456. The author and body of every conversation comment and line comment of the pull request. */
   commentBodies(slug: string, number: number, installationId: string): Promise<Array<{ authorLogin: string; body: string }>>;
+  /** docs/specs/check-file-policy.md. Every file the pull request changes against its base, as GitHub lists it now. */
+  changedFiles(slug: string, number: number, installationId: string): Promise<PullRequestFileOnGitHub[]>;
+}
+
+/** One changed file of a pull request, with GitHub's status, such as added, modified, removed or renamed. */
+export interface PullRequestFileOnGitHub {
+  path: string;
+  status: string;
+  /** The path at the base of a renamed file, or null. */
+  previousPath: string | null;
 }

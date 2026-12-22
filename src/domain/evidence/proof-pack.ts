@@ -1,3 +1,6 @@
+import { checkFileItems, originalTestOutputLines } from "~/domain/evidence/check-file-lines.js";
+import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import { ALREADY_HELD, BASE_OUTCOME_WORDS, isNotProven, notProvenReason, proofLabelOf, type BaseOutcome, type ProofLabel } from "~/domain/validation/base-run.js";
 import type { OnBase } from "~/domain/validation/validation-contract.js";
 import { describeDecision, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
@@ -239,6 +242,10 @@ export interface ProofPackInput {
   autonomyReasons?: string[];
   /** docs/specs/check-isolation.md. Changed files that define a check. A human reads them first. */
   checkDefiningFiles?: string[];
+  /** docs/specs/check-file-policy.md. Why the change weakens test files of the base. */
+  weakenedTests?: WeakenedTests[];
+  /** docs/specs/check-file-policy.md. The policy the run read at its start. Absent opens a draft. */
+  checkFilePolicy?: CheckFilePolicy;
   /** The visual evidence gap Factoree accepted at refinement, or null. */
   visualEvidenceGap: string | null;
   /** docs/specs/by-eye-criteria-and-selector-recheck.md. The criteria a person judges by eye. */
@@ -438,6 +445,8 @@ export interface ProofPackDocument {
     changedFileCount: number;
     patchByteLength: number;
     checkDefiningFiles: string[];
+    /** docs/specs/check-file-policy.md. The test files the change weakens, each with its reason and output tail. */
+    weakenedTests: WeakenedTests[];
   };
   routing: ProofPackRouting | null;
   /** DI-21.154. Each target of a change set, or empty for one target. */
@@ -478,9 +487,15 @@ const openable = (ref: string | null): ref is string => ref !== null && /^https:
  * accepted visual evidence gap each need a human, and none of them may sit at the bottom.
  */
 export const needsAttention = (input: ProofPackInput): string[] => {
-  const items: string[] = [];
   const draft = input.draft;
-  // docs/specs/proof-without-a-page.md. A check no change depends on needs a human, so it comes first.
+  // docs/specs/check-file-policy.md. A change that can weaken its own checks comes first.
+  const items: string[] = checkFileItems({
+    policy: input.checkFilePolicy,
+    onOpenPullRequest: input.pullRequestFollowUp !== undefined,
+    checkDefiningFiles: input.checkDefiningFiles ?? [],
+    weakenedTests: input.weakenedTests ?? [],
+  });
+  // docs/specs/proof-without-a-page.md. A check no change depends on needs a human, so it comes before the rest.
   for (const assertion of input.assertions) {
     if (labelOf(input, assertion) !== "Not proven" || assertion.onBase === undefined || assertion.base === undefined) continue;
     items.push(
@@ -530,12 +545,6 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   }
   for (const decision of input.decisions ?? []) {
     items.push(decision.kind === "not_built" ? `Not built: ${decision.statement.replace(/^did not build /, "")}.` : describeDecision(decision));
-  }
-  const checkDefining = input.checkDefiningFiles ?? [];
-  if (checkDefining.length > 0) {
-    items.push(
-      `The change edits files that define a check, so the pull request is a draft. Read them first: ${checkDefining.join(", ")}.`,
-    );
   }
   for (const finding of input.findings.filter((candidate) => !candidate.blocking)) {
     items.push(
@@ -588,6 +597,7 @@ export const buildProofPackDocument = (input: ProofPackInput): ProofPackDocument
     changedFileCount: input.changedFiles.length,
     patchByteLength: input.patchByteLength,
     checkDefiningFiles: input.checkDefiningFiles ?? [],
+    weakenedTests: input.weakenedTests ?? [],
   },
   routing: input.routing ?? null,
   targetResults: input.targetResults ?? [],
@@ -910,6 +920,7 @@ export const renderProofPack = (input: ProofPackInput, documentUrl: string | nul
     "",
     ...(attention.length === 0 ? ["Nothing."] : attention.map((item) => `- ${line(item)}`)),
     "",
+    ...originalTestOutputLines(input.weakenedTests ?? []),
     ...(eye.length === 0
       ? []
       : [

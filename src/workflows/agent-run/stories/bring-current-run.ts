@@ -6,6 +6,8 @@ import { activities, bringCurrentActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, withCause } from "../failures.js";
 import { RunEnded, type Run, type RunEnding } from "../run.js";
 import { checkMerge } from "../stages/merge-check.js";
+import { checkFileLines } from "../../../domain/evidence/check-file-lines.js";
+import { heldFilesOf } from "../../../domain/validation/original-tests.js";
 import { isMember } from "../../../domain/products/membership.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 
@@ -139,7 +141,7 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
   }
   const merged = merge;
   const members = update.changeSet?.members ?? null;
-  const { adopted, sprite, verification, replayed } = await checkMerge(
+  const { adopted, sprite, verification, replayed, weakenedTests } = await checkMerge(
     run,
     { url: update.url, baseBranch: update.baseBranch, contractRunId: update.contractRunId, edges: (update.changeSet?.edges ?? []).map((edge) => ({ provider: edge.provider, consumer: edge.consumer })) },
     repository,
@@ -176,6 +178,10 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
   });
   // DI-21.104, D2. The merge commit is the verified head, and the new base is its base. The level
   // and the contract revision of the head stay, because the contract did not change.
+  // docs/specs/check-file-policy.md. The whole change against the new base is judged again. Under
+  // `draft`, a marked commit on an open pull request records L2, as a PR follow-up commit does.
+  const checkFiles = heldFilesOf(sprite.checkDefiningFiles, weakenedTests);
+  const policy = input.product.checkFilePolicy;
   await activities.recordPullRequest({
     tenantId: input.tenantId,
     runId: run.id,
@@ -185,9 +191,10 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
     headBranch: update.headBranch,
     headSha: pushed.commitSha,
     baseBranch: update.baseBranch,
-    autonomyLevel: update.autonomyLevel,
+    autonomyLevel: policy === "draft" && checkFiles.length > 0 ? "L2" : update.autonomyLevel,
     baseSha: merged.baseSha,
     contractRevision: update.contractRevision,
+    checkFiles,
   });
   // docs/specs/change-sets.md, slice 9. The merge commit is a head Factoree pushed after a set check,
   // so each consumer status of the set is set again from it.
@@ -203,6 +210,7 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
         `- Verified patch: ${pushed.patchSha256}, the diff from the new base to the merge.`,
         `- Verification: ${verification.summary}`,
         `- Validation Contract ${short(adopted.sha256)} (contract revision ${String(update.contractRevision)}), replayed with no agent: ${replayed.summary}`,
+        ...checkFileLines({ policy, onOpenPullRequest: true, checkDefiningFiles: sprite.checkDefiningFiles, weakenedTests }),
       ].join("\n"),
     ),
     { kind: "pushed", commitSha: pushed.commitSha, baseSha: merged.baseSha },

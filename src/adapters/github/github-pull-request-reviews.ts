@@ -16,6 +16,7 @@ import {
   type DecisionReaction,
   type LineCommentOnGitHub,
   type PrReviewFinding,
+  type PullRequestFileOnGitHub,
   type PullRequestReviewPort,
   type ReviewOfPullRequest,
 } from "~/domain/pull-requests/pr-follow-up.js";
@@ -380,6 +381,12 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
       });
     }
     return findings;
+  }
+
+  async changedFiles(slug: string, number: number, installationId: string): Promise<PullRequestFileOnGitHub[]> {
+    return (await this.list(slug, `/pulls/${String(number)}/files`, installationId)).flatMap((file) =>
+      typeof file.filename === "string" ? [{ path: file.filename, status: text(file.status) ?? "modified", previousPath: text(file.previous_filename) }] : [],
+    );
   }
 
   private async list(slug: string, path: string, installationId: string): Promise<Array<Record<string, unknown>>> {

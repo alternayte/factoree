@@ -49,6 +49,7 @@ import { ContextSourcesSection } from "./context-sources-section";
 import { ModelWarning, RecentSessionsSection } from "./model-defaults";
 import {
   bodyOf,
+  CHECK_FILE_POLICY_CHOICES,
   byteLength,
   formOf,
   LIMITS,
@@ -314,8 +315,8 @@ function ProductEditor({
           />
 
           <Section
-            title={<PreviewTitle features={["autonomy-levels", "egress-honesty-and-issue-status"]}>Policy</PreviewTitle>}
-            description="The default autonomy, the risk caps per Linear label, and the domains agents may reach."
+            title={<PreviewTitle features={["autonomy-levels", "egress-honesty-and-issue-status", "check-file-policy"]}>Policy</PreviewTitle>}
+            description="The default autonomy, the risk caps per Linear label, what a change to a check does, and the domains agents may reach."
           >
             <div className="flex flex-col gap-5">
               <div className="flex flex-col gap-4">
@@ -332,6 +333,25 @@ function ProductEditor({
                   )}
                 </Field>
                 <RiskCaps value={form.riskCaps} onChange={(caps) => set("riskCaps", caps)} disabled={disabled} />
+                <Field
+                  label="Changes to checks"
+                  hint={`For a change to a file that defines a check, or a change that weakens a test. ${CHECK_FILE_POLICY_CHOICES.find((choice) => choice.value === form.checkFilePolicy)?.hint ?? ""}`}
+                >
+                  {(props) => (
+                    <Select
+                      {...props}
+                      disabled={disabled}
+                      value={form.checkFilePolicy}
+                      onChange={(e) => set("checkFilePolicy", e.target.value as ProductForm["checkFilePolicy"])}
+                    >
+                      {CHECK_FILE_POLICY_CHOICES.map((choice) => (
+                        <option key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
+                </Field>
               </div>
               <Field
                 label="Allowed domains"

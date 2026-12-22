@@ -1,3 +1,4 @@
+import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { RunStatus } from "~/domain/runs/run-status.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
@@ -43,6 +44,11 @@ export interface AgentRunProductInput {
    * before the setting existed.
    */
   baseRun?: boolean;
+  /**
+   * docs/specs/check-file-policy.md. What a change to a check-defining file or a weakened test does.
+   * Absent in a history recorded before the setting existed, which opens a draft.
+   */
+  checkFilePolicy?: CheckFilePolicy;
 }
 
 /** SDD section 7. The Work Item text, exactly as the author wrote it. */

@@ -183,7 +183,7 @@ export interface ChangeSetStore {
   recordCheckedHead(
     tenantId: string,
     pullRequestId: string,
-    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string },
+    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[] },
   ): Promise<boolean>;
   /** DI-21.158. Gives the set back. Only its holder can. */
   releaseChangeSetLock(tenantId: string, originRunId: string, holder: string): Promise<void>;

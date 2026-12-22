@@ -808,6 +808,10 @@ model Product {
   // USD. Null means no cap and no budget.
   maxRunCostUsd                Float?                       @map("max_run_cost_usd")
   monthlyBudgetUsd             Float?                       @map("monthly_budget_usd")
+  // docs/specs/check-file-policy.md. What a change to a check-defining file or a weakened test does:
+  // hold keeps auto-merge off, draft opens a draft, allow only lists the files. Only the product
+  // sets it, never .factoree/config.yaml.
+  checkFilePolicy              String                       @default("hold") @map("check_file_policy")
   createdAt                    DateTime                     @default(now())
   updatedAt                    DateTime                     @updatedAt
   repositories                 Repository[]
@@ -1363,6 +1367,10 @@ model PullRequest {
   // deployment on the head, and that head. A new head clears both until its own deployment.
   previewUrl                  String?             @map("preview_url")
   previewHeadSha              String?             @map("preview_head_sha")
+  // docs/specs/check-file-policy.md. The check-defining files and the weakened test files of the change
+  // against its base, and the head they belong to. A head that this names not is read from GitHub.
+  checkFiles                  String[]            @default([]) @map("check_files")
+  checkFilesHeadSha           String?             @map("check_files_head_sha")
   // docs/specs/change-sets.md, DI-21.155. The last factoree/change-set commit status Factoree set on
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?             @map("change_set_status_key")

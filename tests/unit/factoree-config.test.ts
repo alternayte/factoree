@@ -221,6 +221,24 @@ secrets:
     ).toThrowError(/secrets.values/);
   });
 
+  // docs/specs/check-file-policy.md. The repository never loosens the policy of the product.
+  it("fails when the file sets the check-file policy", () => {
+    expect(() =>
+      parseFactoreeConfig(`
+version: 1
+identity:
+  product: checkout-platform
+  linear:
+    teamKey: PAY
+verify:
+  commands:
+    - name: test
+      run: npm test
+checkFilePolicy: allow
+`),
+    ).toThrowError(/checkFilePolicy/);
+  });
+
   describe("browser limits and the ready selector (issue #44, DI-21.68, DI-21.69)", () => {
     it("takes 30 s per step and 3 min per scenario when the file sets no validation block", () => {
       expect(parseFactoreeConfig(minimum).validation.browser).toEqual({ stepTimeoutSeconds: 30, scenarioTimeoutSeconds: 180 });
