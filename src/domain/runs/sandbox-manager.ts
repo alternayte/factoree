@@ -265,6 +265,11 @@ export interface PreparedSandbox {
    */
   setCheck: SetCheckFacts | null;
   baselineCheckpoint: CheckpointRef | null;
+  /**
+   * docs/specs/test-review.md. The warm snapshot the sandbox started from, or null for a cold start. A
+   * test review compares only the times of sandboxes with the same start.
+   */
+  warmSnapshotId: string | null;
   /** Built from `.factoree/config.yaml` and the Project defaults. SDD sections 15 and 57. */
   runtime: ProjectRuntimeConfig;
   /** SDD section 35. The deterministic verification commands of this Run. */
@@ -1126,6 +1131,7 @@ export class SandboxManager {
         siblings,
         setCheck,
         baselineCheckpoint,
+        warmSnapshotId: warm?.snapshotId ?? null,
         runtime,
         verifyCommands,
         preview,

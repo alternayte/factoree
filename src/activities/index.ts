@@ -56,6 +56,7 @@ import { createValidationActivities } from "./validation.activities.js";
 import { createBaseRunActivities } from "./base-run.activities.js";
 import { createOriginalTestsActivities } from "./original-tests.activities.js";
 import type { BaseOutcomeStore } from "~/domain/validation/base-run.js";
+import type { TestRemovalLookup } from "~/domain/validation/original-tests.js";
 
 /** A worker with no base outcome store keeps no base outcome. */
 const NO_BASE_OUTCOMES: BaseOutcomeStore = { save: () => Promise.resolve(), list: () => Promise.resolve([]) };
@@ -75,6 +76,7 @@ import { createBuildAheadActivities } from "./build-ahead.activities.js";
 import { createSetupActivities } from "./setup.activities.js";
 import { createRetroActivities, type RetroActivities, type RetroActivityDependencies } from "./retro.activities.js";
 import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActivityDependencies } from "./self-retro.activities.js";
+import { createTestReviewActivities, type TestReviewActivities, type TestReviewActivityDependencies } from "./test-review.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
 import { createWebhookRedeliveryActivities, type WebhookRedeliveryActivityDependencies } from "./webhook-redelivery.activities.js";
 import { createAppChangeActivities } from "./app-change.activities.js";
@@ -119,7 +121,24 @@ const NO_SELF_RETRO_ACTIVITIES: SelfRetroActivities = {
   finishSelfRetro: noSelfRetro,
 };
 
+/** A worker with no test review wiring, as in a test, fails a test review activity with a clear message. */
+const noTestReview = (): Promise<never> => Promise.reject(new Error("this worker holds no test review dependencies"));
+const NO_TEST_REVIEW_ACTIVITIES: TestReviewActivities = {
+  claimTestReviews: () => Promise.resolve([]),
+  prepareTestReview: noTestReview,
+  proposeTestReport: noTestReview,
+  measureTests: noTestReview,
+  proposeTestChanges: noTestReview,
+  pendingTestProposals: noTestReview,
+  checkTestProposal: noTestReview,
+  checkTestFaults: noTestReview,
+  failTestProposal: noTestReview,
+  finishTestReview: noTestReview,
+};
+
 export interface ActivityDependencies {
+  /** docs/specs/test-review.md. The stores and ports of the test reviews. Absent in a test that runs none. */
+  testReview?: TestReviewActivityDependencies | undefined;
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
@@ -190,6 +209,8 @@ export interface ActivityDependencies {
   /** docs/specs/external-context-delivery.md. The configured sources the work sprite delivery reads. */
   contextDelivery?: ContextDeliverySourceProvider | undefined;
   validationContracts: ValidationContractStore;
+  /** docs/specs/test-review.md, DI-21.568. Which runs make a removal that a test review found. */
+  testRemovals: TestRemovalLookup;
   /** docs/specs/pr-review-merge-and-deploy.md, D1. The passing Validation Plans and the contract adoption. */
   validationPlans?: ValidationPlanStore | undefined;
   /** docs/specs/proof-without-a-page.md. The base outcome of each check. Absent keeps none. */
@@ -455,6 +476,12 @@ export const HEARTBEAT_ACTIVITIES = [
   "proveAndPublishSetup",
   "runRetroSession",
   "runSelfRetroSession",
+  // docs/specs/test-review.md. Each one holds a sandbox, and the fault check runs for hours.
+  "proposeTestReport",
+  "measureTests",
+  "proposeTestChanges",
+  "checkTestProposal",
+  "checkTestFaults",
   // SDD section 46. Publication clones, applies and pushes, under the heartbeat timeout of its proxy.
   "publish",
   "publishFollowUp",
@@ -611,6 +638,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     events: dependencies.events,
     onSandboxFault: dependencies.onSandboxFault,
     contracts: dependencies.validationContracts,
+    testRemovals: dependencies.testRemovals,
     sandbox: dependencies.sandbox,
     redactor: dependencies.redactor,
     secrets: dependencies.secrets,
@@ -816,6 +844,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     events: dependencies.events,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
+  ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
   ...(dependencies.webhookRedelivery === undefined
     ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }

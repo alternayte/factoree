@@ -1039,8 +1039,6 @@ Spec: [`docs/specs/system-packages.md`](../specs/system-packages.md).
 
 Spec: [`docs/specs/test-review.md`](../specs/test-review.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | With the switch on, a retro over a repository whose `test` command takes 8 minutes starts one test review. The next retro in the same month starts none. | not run | by hand |  |  |  |  |  |

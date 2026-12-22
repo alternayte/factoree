@@ -1,3 +1,4 @@
+import { MockActivityEnvironment } from "@temporalio/testing";
 import { describe, expect, it } from "vitest";
 import { createSetupActivities, type SetupActivityDependencies } from "~/activities/setup.activities.js";
 import type { RepositorySetupRecord, RepositorySetupStore } from "~/domain/setup/repository-setup.js";
@@ -108,6 +109,9 @@ const build = (status: string, world: World = {}) => {
   };
   return { activities, session, sandbox, updates, runs, prompts };
 };
+
+/** The answer of the sandbox to the read of a small file: its size, then its bytes. */
+const sandboxFile = (text: string) => ({ exitCode: 0, stdout: `${String(Buffer.byteLength(text))}\n${Buffer.from(text).toString("base64")}\n`, stderr: "" });
 
 describe("runSetupSession (repository-setup-and-services.md)", () => {
   it("runs the setup role and refuses a session that changed a file outside .factoree/", async () => {
@@ -300,7 +304,7 @@ describe("proveAndPublishSetup (docs/specs/secret-in-patch.md)", () => {
 });
 
 describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
-  it("keeps the probe that reads with its proof input and leaves out a failed probe, an unproven probe and an unsupported coverage report", async () => {
+  it("keeps the probe that reads with its proof input and leaves out a failed probe, an unproven probe, an unsupported coverage report and a test report with no test", async () => {
     const { activities, sandbox, updates } = build("");
     const probeRuns: Array<{ run: string; input: string | undefined }> = [];
     const exec = sandbox.onExec;
@@ -310,15 +314,14 @@ describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
         probeRuns.push({ run: script, input: command.env?.FACTOREE_PROBE_INPUT });
         return script.includes("exec -T db") ? { exitCode: 0, stdout: "1\n", stderr: "" } : { exitCode: 1, stdout: "", stderr: "service \"queue\" is not running" };
       }
-      if (command.file === "cat" && command.args[0]?.endsWith("coverage/clover.xml")) {
-        return { exitCode: 0, stdout: '<?xml version="1.0"?>\n<coverage generated="1" clover="3.2.0"><project timestamp="1"/></coverage>\n', stderr: "" };
-      }
+      if (command.file === "/bin/sh" && command.args[2]?.endsWith("coverage/clover.xml")) return sandboxFile('<?xml version="1.0"?>\n<coverage generated="1" clover="3.2.0"><project timestamp="1"/></coverage>\n');
+      if (command.file === "/bin/sh" && command.args[2]?.endsWith("junit.xml")) return sandboxFile("<testsuites></testsuites>");
       return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
     };
     const proposal = [
       "version: 1",
       "identity:\n  product: anthology\n  linear:\n    teamKey: FAC",
-      "verify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  coverage:\n    run: npx jest --coverage --coverageReporters=clover\n    report: coverage/clover.xml",
+      "verify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  coverage:\n    run: npx jest --coverage --coverageReporters=clover\n    report: coverage/clover.xml\n  testReport:\n    run: npx vitest run --reporter=junit --outputFile=junit.xml\n    report: junit.xml",
       "probes:",
       "  db:\n    run: docker compose exec -T db psql -At -c \"$FACTOREE_PROBE_INPUT\"\n    description: SQL on the app database.",
       "  cache:\n    run: docker compose exec -T cache redis-cli $FACTOREE_PROBE_INPUT\n    description: A Redis command.",
@@ -349,11 +352,44 @@ describe("proveAndPublishSetup (docs/specs/proof-without-a-page.md)", () => {
     expect(parts).toContainEqual({ kind: "probe", name: "cache", passed: false, reason: "the setup agent named no proof input for it" });
     expect(parts).toContainEqual(expect.objectContaining({ kind: "probe", name: "queue", passed: false, reason: "it exited with code 1 with the input `list_queues`" }));
     expect(parts.find((part) => part.kind === "coverage")?.reason).toContain("coverage format not supported");
+    expect(parts.find((part) => part.kind === "test-report")?.reason).toBe("junit.xml names no test");
     const proven = [...sandbox.files.entries()].find(([path]) => path.endsWith(".factoree/config.yaml"))?.[1] ?? "";
     expect(proven).toContain("db:");
     expect(proven).not.toContain("cache:");
     expect(proven).not.toContain("queue:");
     expect(proven).not.toContain("coverage:");
+    expect(proven).not.toContain("testReport:");
+  });
+
+  it("leaves the test report out and keeps the other parts when little time of the proof is left (DI-21.561)", async () => {
+    const { activities, sandbox, updates } = build("");
+    const scripts: string[] = [];
+    const exec = sandbox.onExec;
+    sandbox.onExec = (command) => {
+      if (command.file === "sh") scripts.push(command.args.at(-1) ?? "");
+      return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
+    };
+    const input = {
+      setupId: "setup-1",
+      session: {
+        kind: "proposed" as const,
+        defaultBranch: "main",
+        baseSha: "a".repeat(40),
+        patchBase64: "",
+        proposal:
+          "version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nverify:\n  commands:\n    - name: build\n      run: tsc --noEmit\n  testReport:\n    run: npx vitest run --reporter=junit --outputFile=junit.xml\n    report: junit.xml\n",
+        observedHosts: [],
+        deniedHosts: [],
+        egressRecorded: true,
+        appChanges: [],
+        warm: false,
+      },
+    };
+    await new MockActivityEnvironment({ startToCloseTimeoutMs: 18 * 60_000 }).run((value: typeof input) => activities.proveAndPublishSetup(value), input);
+    const parts = updates.find((update) => update.report !== undefined)?.report?.parts ?? [];
+    expect(parts).toContainEqual({ kind: "verify", name: "build", passed: true, reason: null });
+    expect(parts.find((part) => part.kind === "test-report")?.reason).toContain("too little time of the proof was left");
+    expect(scripts.some((script) => script.includes("vitest"))).toBe(false);
   });
 });
 

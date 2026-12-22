@@ -13,6 +13,8 @@ import { buildAheadRepositoriesOf, buildAheadWorkflowId, type RequestBuildAhead 
 import { buildAheadSignal, buildAheadWorkflow } from "~/workflows/build-ahead.workflow.js";
 import { releaseMemo } from "~/workflows/release.js";
 import { repositorySetupWorkflow } from "~/workflows/repository-setup.workflow.js";
+import { testReviewWorkflow } from "~/workflows/test-review.workflow.js";
+import { testReviewWorkflowId } from "~/domain/test-review/test-review.js";
 import { draftRunWorkflow } from "~/workflows/draft-run.workflow.js";
 import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow } from "~/workflows/pr.workflow.js";
 import type { DecisionEvent } from "~/domain/pull-requests/pr-follow-up.js";
@@ -157,6 +159,13 @@ export const createRepositorySetupStarter =
       if (error instanceof WorkflowExecutionAlreadyStartedError) return false;
       throw error;
     }
+  };
+
+/** docs/specs/test-review.md. Starts the workflow of one test review that a person asked for. */
+export const createTestReviewStarter =
+  (client: Client, taskQueue: string) =>
+  async (reviewId: string): Promise<void> => {
+    await client.workflow.start(testReviewWorkflow, { taskQueue, workflowId: testReviewWorkflowId(reviewId), args: [{ reviewId }] });
   };
 
 /**

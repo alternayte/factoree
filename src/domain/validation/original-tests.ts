@@ -227,6 +227,13 @@ export interface WeakenedTests {
 }
 
 export const DELETED_TESTS_REASON = "the change deletes the test file";
+export const REVIEWED_REMOVAL_REASON = "the change removes tests that a test review proposed to remove";
+
+/** docs/specs/test-review.md, DI-21.568. */
+export interface TestRemovalLookup {
+  /** True when the work item of the run is the Linear issue of a removal that a test review found. */
+  isTestRemoval(tenantId: string, runId: string): Promise<boolean>;
+}
 
 /** Every file a policy looks at: the check-defining files and the weakened test files, each once. */
 export const heldFilesOf = (checkDefiningFiles: readonly string[], weakened: readonly WeakenedTests[]): string[] => [

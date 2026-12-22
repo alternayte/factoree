@@ -520,7 +520,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title={<PreviewTitle features={["retro-agent"]}>Retro data</PreviewTitle>}
+            title={<PreviewTitle features={["retro-agent", "test-review"]}>Retro data</PreviewTitle>}
             description="A kept transcript is the redacted, gzipped output and tool inputs of one agent session. The retro agent reads it. Factoree deletes kept transcripts, signal results and web results after the retention."
           >
             <div className="flex flex-col gap-4">
@@ -548,6 +548,19 @@ function ProductEditor({
                     to turn this on.
                   </p>
                 ) : null}
+              </div>
+              <div className="flex flex-col gap-1">
+                <Switch
+                  checked={form.automaticTestReviews}
+                  disabled={disabled}
+                  label="Automatic test reviews"
+                  onCheckedChange={(on) => set("automaticTestReviews", on)}
+                />
+                <p className="t-hint">
+                  A retro starts a test review of a repository when the median time of its test command is over 5 minutes across at
+                  least 5 runs, at most once in 30 days. A review uses up to 3 sandboxes for up to 4 hours, and only when no run
+                  waits for one.
+                </p>
               </div>
               <Field
                 label="Retro data retention (days)"

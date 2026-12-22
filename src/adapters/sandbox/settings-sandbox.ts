@@ -28,6 +28,7 @@ import { SandboxSlots, type RetainedSandbox, type SandboxLeaseStore, type SlotLi
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { DEFAULT_WORKSPACE_PATH } from "~/domain/runs/sprite-reaper.js";
+import { isTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import type { Logger } from "~/telemetry/logger.js";
 import { KilnClient } from "./kiln/kiln-client.js";
 import { KilnSandbox } from "./kiln/kiln-sandbox.js";
@@ -58,6 +59,8 @@ export interface SettingsSandboxOptions {
   logger?: Logger;
   /** Runs after the limit deleted a retained sandbox. The worker counts it. */
   onEvicted?: (victim: RetainedSandbox) => void;
+  /** DI-21.563. The cancel signal of the running activity, or undefined outside one. */
+  stopSignal?: () => AbortSignal | undefined;
 }
 
 /** The settings of one provider that change its adapter. The limit, priority and state do not. */
@@ -159,6 +162,7 @@ export class SettingsSandbox implements Sandbox {
           }),
           image: requireSetting(settings.image ?? buildInfo.sandboxImageDefault, "sandbox image"),
           size: kilnSandboxSize(provider),
+          stopSignal: this.options.stopSignal,
           ...registryCredential,
         });
       case "fly-sprites":
@@ -332,7 +336,8 @@ export class SettingsSandbox implements Sandbox {
     const maxLive = limits.maxLive;
     // docs/specs/repository-setup-and-services.md. A setup waits behind runs: it never takes the
     // last free slot of a provider that has more than one, so a Linear run always finds one.
-    const limit = runId.startsWith("setup:") && maxLive !== null && maxLive > 1 ? maxLive - 1 : maxLive;
+    // docs/specs/test-review.md, DI-21.551. A test review waits behind runs in the same way.
+    const limit = (runId.startsWith("setup:") || isTestReviewSandboxRunId(runId)) && maxLive !== null && maxLive > 1 ? maxLive - 1 : maxLive;
     const leaseId = await slots.acquire(providerId, runId, { ...limits, maxLive: limit });
     let ref: SandboxRef;
     try {

@@ -23,6 +23,7 @@ model Tenant {
   linearMembers        LinearMember[]
   retroSettings        RetroSettings?
   retros               Retro[]
+  testReviews          TestReview[]
 }
 
 model GitHubInstallation {
@@ -815,6 +816,9 @@ model Product {
   retroRetentionDays           Int                          @default(30) @map("retro_retention_days")
   // docs/specs/retro-web-research.md. The retro agent may search the web through the retro gateway.
   webResearch                  Boolean                      @default(false) @map("web_research")
+  // docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a
+  // repository of the product with a slow test command. Off by default.
+  automaticTestReviews         Boolean                      @default(false) @map("automatic_test_reviews")
   // docs/specs/s3-object-store.md. Days after which video and traces leave the object store. Null keeps them.
   evidenceRetentionDays        Int?                         @map("evidence_retention_days")
   // docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC calendar month, in
@@ -843,6 +847,7 @@ model Product {
   webResults                   WebResult[]
   retroGatewaySessions         RetroGatewaySession[]
   transcripts                  AgentTranscript[]
+  testReviews                  TestReview[]
 
   @@unique([tenantId, slug])
   // One Linear team maps to at most one Product. This constraint makes the routing rule of
@@ -1583,6 +1588,7 @@ model Retro {
   webResults      WebResult[]
   gatewaySessions RetroGatewaySession[]
   sessionPulses   SessionPulse[]
+  testReviews     TestReview[]
 
   @@index([tenantId, startedAt])
   @@index([tenantId, status])
@@ -1618,35 +1624,108 @@ model RetroSession {
 
 // docs/specs/retro-agent.md. One retro finding. Factoree checked its citations before it stored it.
 model RetroFinding {
-  id                    String    @id @default(uuid())
-  tenantId              String    @map("tenant_id")
-  retroId               String    @map("retro_id")
-  retro                 Retro     @relation(fields: [retroId], references: [id], onDelete: Cascade)
-  productId             String    @map("product_id")
-  product               Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
-  // factory, error or idea.
+  id                    String              @id @default(uuid())
+  tenantId              String              @map("tenant_id")
+  // Null for a finding of kind test: a test review found it, and a person can start one with no retro.
+  retroId               String?             @map("retro_id")
+  retro                 Retro?              @relation(fields: [retroId], references: [id], onDelete: Cascade)
+  // docs/specs/test-review.md. The proposal that stands behind a finding of kind test.
+  testReviewProposalId  String?             @unique @map("test_review_proposal_id")
+  testReviewProposal    TestReviewProposal? @relation(fields: [testReviewProposalId], references: [id], onDelete: Cascade)
+  productId             String              @map("product_id")
+  product               Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // factory, error, idea or test.
   kind                  String
   title                 String
   description           String
-  runIds                String[]  @map("run_ids")
-  signalResultIds       String[]  @map("signal_result_ids")
+  runIds                String[]            @map("run_ids")
+  signalResultIds       String[]            @map("signal_result_ids")
   // docs/specs/retro-web-research.md. The web results of the session that the finding cites.
-  webResultIds          String[]  @default([]) @map("web_result_ids")
+  webResultIds          String[]            @default([]) @map("web_result_ids")
   repositories          String[]
   // proposed, created, dismissed or already_proposed.
   status                String
   // The open finding of the same product with the same title, for an already_proposed finding.
-  duplicateOfId         String?   @map("duplicate_of_id")
-  linearIssueId         String?   @map("linear_issue_id")
-  linearIssueIdentifier String?   @map("linear_issue_identifier")
-  linearIssueUrl        String?   @map("linear_issue_url")
-  decidedBy             String?   @map("decided_by")
-  decidedAt             DateTime? @map("decided_at")
-  createdAt             DateTime  @default(now()) @map("created_at")
+  duplicateOfId         String?             @map("duplicate_of_id")
+  linearIssueId         String?             @map("linear_issue_id")
+  linearIssueIdentifier String?             @map("linear_issue_identifier")
+  linearIssueUrl        String?             @map("linear_issue_url")
+  decidedBy             String?             @map("decided_by")
+  decidedAt             DateTime?           @map("decided_at")
+  createdAt             DateTime            @default(now()) @map("created_at")
 
   @@index([retroId])
   @@index([productId, status])
   @@map("retro_finding")
+}
+
+// docs/specs/test-review.md. One measurement of the tests of one repository, with the proposals that
+// Factoree checked.
+model TestReview {
+  id                 String               @id @default(uuid())
+  tenantId           String               @map("tenant_id")
+  tenant             Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productId          String               @map("product_id")
+  product            Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  repositoryFullName String               @map("repository_full_name")
+  // The retro that started it, or null for a start by a person.
+  retroId            String?              @map("retro_id")
+  retro              Retro?               @relation(fields: [retroId], references: [id], onDelete: SetNull)
+  // retro or manual.
+  trigger            String
+  startedBy          String?              @map("started_by")
+  // running, succeeded or failed.
+  status             String
+  // Why it ended with no result, or what it could not check.
+  reason             String?
+  // The head of the default branch that every sandbox of the review checks out.
+  baseSha            String?              @map("base_sha")
+  // The one sandbox provider of the review, so its times compare.
+  sandboxProviderId  String?              @map("sandbox_provider_id")
+  promptVersion      String?              @map("prompt_version")
+  runner             String?
+  model              String?
+  effort             String?
+  costUsd            Float?               @map("cost_usd")
+  // How many of its sandboxes a run took.
+  evictions          Int                  @default(0)
+  // The report command, the times before a change, the tests and the slowest of them.
+  measurement        Json?
+  startedAt          DateTime             @default(now()) @map("started_at")
+  // 4 hours after the workflow starts.
+  deadlineAt         DateTime?            @map("deadline_at")
+  endedAt            DateTime?            @map("ended_at")
+  proposals          TestReviewProposal[]
+
+  @@index([tenantId, startedAt])
+  @@index([productId, repositoryFullName, startedAt])
+  @@map("test_review")
+}
+
+// docs/specs/test-review.md. One change that the agent of a test review proposed, and what Factoree measured.
+model TestReviewProposal {
+  id         String        @id @default(uuid())
+  tenantId   String        @map("tenant_id")
+  reviewId   String        @map("review_id")
+  review     TestReview    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  ordinal    Int
+  // speed_up or removal.
+  kind       String
+  title      String
+  reason     String
+  patch      String
+  // For a removal: the commands and the source files that the agent named.
+  commands   Json?
+  // pending, stands, dropped or not_checked.
+  status     String
+  dropReason String?       @map("drop_reason")
+  // The times with the patch, the removed tests, the coverage and the faults.
+  evidence   Json          @default("{}")
+  createdAt  DateTime      @default(now()) @map("created_at")
+  finding    RetroFinding?
+
+  @@unique([reviewId, ordinal])
+  @@map("test_review_proposal")
 }
 
 // docs/specs/retro-agent.md. A product's MCP server for production errors or analytics, with the

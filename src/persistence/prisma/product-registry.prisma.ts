@@ -93,6 +93,7 @@ type ProductRow = {
   keepTranscripts: boolean;
   retroRetentionDays: number;
   webResearch: boolean;
+  automaticTestReviews: boolean;
   evidenceRetentionDays: number | null;
   maxRunCostUsd: number | null;
   monthlyBudgetUsd: number | null;
@@ -488,6 +489,7 @@ export class PrismaProductRegistry implements ProductRegistry {
         keepTranscripts: settings.keepTranscripts,
         retroRetentionDays: settings.retroRetentionDays,
         webResearch: settings.webResearch,
+        automaticTestReviews: settings.automaticTestReviews,
         evidenceRetentionDays: settings.evidenceRetentionDays,
       }).filter(([, value]) => value !== undefined),
     );

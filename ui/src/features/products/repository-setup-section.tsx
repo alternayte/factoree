@@ -9,12 +9,13 @@ import {
   decideRepositoryMembership,
   listSetupDerivedHosts,
   startRepositorySetups,
+  startTestReview,
   updateProduct,
 } from "@/api/sdk.gen";
 import type { ListRepositorySetupsResponse } from "@/api/types.gen";
 import { Button } from "@/components/button";
 import { Input } from "@/components/form";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import { formatDate } from "@/lib/utils";
 import { DerivedHostsPanel, type CredentialPrefill, type DerivedHost } from "./derived-hosts";
@@ -150,6 +151,15 @@ export function RepositorySetupSection({
     onSuccess: () => void refresh(),
   });
 
+  // docs/specs/test-review.md. The product switch is only for the reviews that a retro starts.
+  const navigate = useNavigate();
+  const testReview = useMutation({
+    mutationFn: async (repository: string) =>
+      (await startTestReview({ path: { id: productId }, body: { linearWorkspaceId, repository }, throwOnError: true })).data,
+    onSuccess: ({ reviewId }) =>
+      void navigate({ to: "/retro/test-reviews/$reviewId", params: { reviewId }, search: { ws: linearWorkspaceId } }),
+  });
+
   const preflight = useMutation({
     mutationFn: async (names: string[]) => {
       const hosts: DerivedHost[] = [];
@@ -251,6 +261,7 @@ export function RepositorySetupSection({
       {repositories.isPending ? <SkeletonRows label="Loading the repositories" /> : null}
       <ErrorAlert error={repositories.error} title="The repositories did not load" />
       <ErrorAlert error={start.error ?? openSpecStart.error} title="The setup did not start" />
+      <ErrorAlert error={testReview.error} title="The test review did not start" />
       <ErrorAlert error={decide.error} title="The decision was not saved" />
       <ErrorAlert error={allowHost.error ?? allowHosts.error} title="The host was not added" />
       <ErrorAlert error={preflight.error} title="The hosts of the repository did not load" />
@@ -319,10 +330,12 @@ export function RepositorySetupSection({
                   onStart={() => requestStart([repository.fullName])}
                   onUseOpenSpec={() => openSpecStart.mutate(repository.fullName)}
                   startingOpenSpec={openSpecStart.isPending && openSpecStart.variables === repository.fullName}
+                  onStartTestReview={() => testReview.mutate(repository.fullName)}
+                  startingTestReview={testReview.isPending && testReview.variables === repository.fullName}
                   open={open === repository.fullName}
                   onOpen={() => setOpen(open === repository.fullName ? null : repository.fullName)}
                   onAllowHost={(host) => allowHost.mutate({ host, repository: repository.fullName })}
-                  busy={start.isPending || preflight.isPending || allowHost.isPending || allowHosts.isPending || openSpecStart.isPending}
+                  busy={start.isPending || preflight.isPending || allowHost.isPending || allowHosts.isPending || openSpecStart.isPending || testReview.isPending}
                   onAllowHosts={(hosts) => allowHosts.mutate(hosts)}
                   addingHosts={allowHosts.isPending}
                   onAddCredential={onAddCredential}
@@ -362,6 +375,9 @@ function RepositoryRow(props: {
   /** docs/specs/openspec.md. Runs the setup again, and it proposes OpenSpec with the Factoree schema. */
   onUseOpenSpec: () => void;
   startingOpenSpec: boolean;
+  /** docs/specs/test-review.md. Starts a test review of the repository and opens its page. */
+  onStartTestReview: () => void;
+  startingTestReview: boolean;
   open: boolean;
   onOpen: () => void;
   onAllowHost: (host: string) => void;
@@ -471,6 +487,18 @@ function RepositoryRow(props: {
           {setup?.report || setup?.failureMessage ? (
             <Button variant="ghost" onClick={props.onOpen}>
               {props.open ? "Hide report" : "Report"}
+            </Button>
+          ) : null}
+          {props.canEdit && repository.registered && !undecided ? (
+            <Button
+              variant="ghost"
+              className="mr-2"
+              title="Measures the tests of the repository in a sandbox and checks proposals that make them faster. It takes up to 4 hours and costs one or two agent sessions."
+              onClick={props.onStartTestReview}
+              disabled={props.busy && !props.startingTestReview}
+              pending={props.startingTestReview}
+            >
+              Start test review
             </Button>
           ) : null}
           {props.startable && again ? (

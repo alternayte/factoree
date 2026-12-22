@@ -1,3 +1,4 @@
+import { Context } from "@temporalio/activity";
 import { openSpecFilesPromptOf, openSpecSetupContentOf, openSpecSetupFilesOf } from "~/domain/openspec/setup-openspec.js";
 import { createHash } from "node:crypto";
 import { installSystemPackages, SYSTEM_PACKAGE_HOSTS, sealSandbox } from "~/domain/runs/system-packages.js";
@@ -35,6 +36,7 @@ import { bootstrapAllowListOf, toProjectRuntimeConfig } from "~/domain/runs/proj
 import { allowListCovers, narrowAllowList, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
 import { BOOTSTRAP_TIMEOUT_MS, bootstrapScript } from "~/domain/runs/sandbox-manager.js";
 import { dockerLogSize, dockerPullFailures, ensureDocker, listFakes, seedServices, startServices } from "~/domain/runs/services.js";
+import { readSandboxFile, tooLargeLine } from "~/domain/runs/read-sandbox-file.js";
 import { runVerification } from "~/domain/runs/verification.js";
 import { alreadyRequested, pullRequestOf, type AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
 import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
@@ -62,6 +64,8 @@ import {
 import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import { signInStepsOf } from "~/domain/validation/user-validator.js";
 import { parseCoverageReport } from "~/domain/validation/coverage.js";
+import { parseTestReport } from "~/domain/validation/test-report.js";
+import { TEST_COMMAND } from "~/domain/test-review/test-review.js";
 import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -194,6 +198,12 @@ export interface SetupProofOutput {
 const SETUP_SESSION_TIMEOUT_MS = 60 * 60_000;
 /** The longest one proof command may run. */
 const PROOF_COMMAND_TIMEOUT_MS = 30 * 60_000;
+/** The time of the proof activity in its workflow, for a caller outside an activity. */
+const PROOF_TIMEOUT_MS = 2 * 60 * 60_000;
+/** What the proof keeps for the probes, the preview, the sign-ins and the pull request. */
+const PROOF_REST_MS = 15 * 60_000;
+/** A test report command with less time than this does not start. */
+const TEST_REPORT_MIN_MS = 5 * 60_000;
 /** GitHub issue 84. The least session time a retry after a hang needs to write a config. */
 const SETUP_HANG_RETRY_MIN_MS = 10 * 60_000;
 /** docs/specs/proof-without-a-page.md. The longest one probe may run in the proof. */
@@ -238,6 +248,15 @@ const changedPaths = async (sandbox: Sandbox, ref: SandboxRef, primaryPath: stri
     if (record[0] === "R" || record[0] === "C") index += 1;
   }
   return paths;
+};
+
+/** The whole time of the running activity. */
+const proofTimeoutMs = (): number => {
+  try {
+    return Context.current().info.startToCloseTimeoutMs;
+  } catch {
+    return PROOF_TIMEOUT_MS;
+  }
 };
 
 const readText = async (sandbox: Sandbox, ref: SandboxRef, path: string): Promise<string | null> => {
@@ -404,6 +423,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
 
   /** The proof of one setup. proveAndPublishSetup times it. */
   const prove = async (input: { setupId: string; session: Extract<SetupSessionOutput, { kind: "proposed" }>; commitTimestamp?: string }): Promise<SetupProofOutput> => {
+      const proofDeadline = Date.now() + proofTimeoutMs();
       const { setup, product, url } = await load(input.setupId);
       const session = input.session;
       let config;
@@ -746,6 +766,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             if (value !== null) environment[descriptor.name] = value;
           }
           const dockerLogStart = runtime.docker === true ? await dockerLogSize(dependencies.sandbox, ref).catch(() => 0) : 0;
+          // docs/specs/test-review.md. A stale report of the repository must not pass for a new one.
+          const testReport = config.verify.testReport;
+          if (testReport !== undefined) {
+            await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", testReport.report], cwd: primary.path }).catch(() => undefined);
+          }
           const verification = await runVerification({
             sandbox: dependencies.sandbox,
             ref,
@@ -779,6 +804,48 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                   },
             );
           }
+          // docs/specs/test-review.md, DI-21.561. The proof reads the test report before the coverage
+          // command runs the tests again. With no `run`, the verify command `test` above wrote it.
+          if (testReport !== undefined) {
+            const fail = (reason: string, logTail?: string): SetupPartResult => ({ kind: "test-report", name: "test-report", passed: false, reason, ...(logTail === undefined ? {} : { logTail }) });
+            let failure: SetupPartResult | null = null;
+            const test = verification.checks.find((check) => check.name === TEST_COMMAND);
+            // DI-21.561. The coverage command and the parts after it keep their time.
+            const leftMs = proofDeadline - Date.now() - PROOF_REST_MS - (config.verify.coverage === undefined ? 0 : PROOF_COMMAND_TIMEOUT_MS);
+            if (testReport.run === undefined) {
+              if (test === undefined) failure = fail("it names no command, and no verify command is named `test`");
+              else if (!test.passed) failure = fail("the verify command `test` that writes it failed");
+            } else if (leftMs < Math.max(TEST_REPORT_MIN_MS, (test?.durationMs ?? 0) * 1.2)) {
+              failure = fail("too little time of the proof was left to run its command, after the bootstrap and the verify commands");
+            } else {
+              const timeoutMs = Math.min(PROOF_COMMAND_TIMEOUT_MS, leftMs);
+              const run = await runVerification({
+                sandbox: dependencies.sandbox,
+                ref,
+                workingDirectory: primary.path,
+                commands: [{ name: "test-report", run: forwardText(testReport.run, mappings) }],
+                environment,
+                timeoutMs,
+                redactor: dependencies.redactor,
+              });
+              const check = run.checks[0]!;
+              if (!check.passed) {
+                failure = fail(
+                  `its command ${check.timedOut ? `ran longer than ${String(Math.round(timeoutMs / 60_000))} minutes` : `exited with code ${String(check.exitCode)}`}`,
+                  failureExcerpt(check.log ?? ""),
+                );
+              }
+            }
+            if (failure === null) {
+              const file = await readSandboxFile(dependencies.sandbox, ref, `${primary.path}/${testReport.report}`);
+              const report = file.kind === "text" ? parseTestReport(file.text) : null;
+              if (file.kind === "too_large") failure = fail(`the report ${tooLargeLine(testReport.report, file.bytes)}`);
+              else if (file.kind === "missing") failure = fail(`the command wrote no report at ${testReport.report}`);
+              else if (report === null) failure = fail(`test report format not supported: ${testReport.report} is not JUnit XML, TRX or \`go test -json\``);
+              else if (report.tests.length === 0) failure = fail(`${testReport.report} names no test`);
+            }
+            record(failure ?? { kind: "test-report", name: "test-report", passed: true, reason: null });
+          }
           // docs/specs/proof-without-a-page.md. The coverage command must write a report in a
           // format Factoree reads. A stale report of the repository must not pass for a new one.
           const coverage = config.verify.coverage;
@@ -794,7 +861,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               redactor: dependencies.redactor,
             });
             const check = run.checks[0]!;
-            const report = check.passed ? await readText(dependencies.sandbox, ref, `${primary.path}/${coverage.report}`) : null;
+            const file = check.passed ? await readSandboxFile(dependencies.sandbox, ref, `${primary.path}/${coverage.report}`) : null;
             record(
               !check.passed
                 ? {
@@ -804,9 +871,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                     reason: `coverage did not run: ${check.timedOut ? `it ran longer than ${String(PROOF_COMMAND_TIMEOUT_MS / 60_000)} minutes` : `it exited with code ${String(check.exitCode)}`}`,
                     logTail: failureExcerpt(check.log ?? ""),
                   }
-                : report === null
-                  ? { kind: "coverage", name: "coverage", passed: false, reason: `coverage did not run: it wrote no report at ${coverage.report}` }
-                  : parseCoverageReport(report) === null
+                : file?.kind !== "text"
+                  ? {
+                      kind: "coverage",
+                      name: "coverage",
+                      passed: false,
+                      reason: file?.kind === "too_large" ? `the coverage report ${tooLargeLine(coverage.report, file.bytes)}` : `coverage did not run: it wrote no report at ${coverage.report}`,
+                    }
+                  : parseCoverageReport(file.text) === null
                     ? {
                         kind: "coverage",
                         name: "coverage",

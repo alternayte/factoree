@@ -10,7 +10,9 @@ import type { CommandResult } from "~/domain/runs/sandbox.js";
 import type { SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import type { RunStageSpan } from "~/domain/runs/run-stage.js";
 import type { TestReportConfig } from "~/domain/runs/project-runtime-config.js";
-import { heldFilesOfPullRequest, isTestFile, missingTests, testFileChangesOf } from "~/domain/validation/original-tests.js";
+import { checkFileHoldLine } from "~/domain/pull-requests/auto-merge.js";
+import { changedFilesProblem } from "~/domain/test-review/proposal.js";
+import { heldFilesOf, heldFilesOfPullRequest, isTestFile, missingTests, testFileChangesOf } from "~/domain/validation/original-tests.js";
 import type { TestCase, TestReport } from "~/domain/validation/test-report.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -41,6 +43,8 @@ interface CheckOptions {
   shell?: (run: string) => CommandResult | null;
   kernelLog?: string[];
   onSandboxFault?: SandboxFaultSink;
+  /** The stored finding says that the run makes a removal of a test review. */
+  isTestRemoval?: () => Promise<boolean>;
 }
 
 /** Runs the activity in real repositories, one per target. `patch` maps a path to its new content, or to null for a deletion. */
@@ -100,6 +104,7 @@ const checkTargets = async (
   const stages: string[] = [];
   const activities = createOriginalTestsActivities({
     contracts: { findByRun: () => Promise.resolve(null) } as never,
+    testRemovals: { isTestRemoval: options.isTestRemoval ?? (() => Promise.resolve(false)) },
     sandbox,
     redactor: new Redactor(),
     secrets: new MemorySecretStore(),
@@ -159,6 +164,45 @@ describe("runOriginalTests", { timeout: 30_000 }, () => {
     ]);
     // The comparison ran the files of the patch again, so the worktree equals the staged patch.
     expect(worktree()).toBe("");
+  });
+
+  // docs/specs/test-review.md, "Result". The run of a removal issue makes a change that a test review
+  // let through, so each such change must keep an L4 pull request open for a person.
+  it("marks each removal that a test review accepts, and holds its merge", async () => {
+    const base = { ...BASE, "tests/pair.sh": BASE["tests/value.sh"], "tests/__snapshots__/value.snap": "one\n" };
+    const removals: Record<string, string | null>[] = [
+      { "tests/other.sh": null },
+      { "tests/other.sh": null, "tests/__snapshots__/value.snap": null },
+      { "tests/pair.sh": "echo SKIP\n" },
+    ];
+    for (const patch of removals) {
+      const files = Object.keys(patch);
+      expect(changedFilesProblem("removal", files)).toBeNull();
+      const { weakened } = await check(patch, { base, testReport: REPORT });
+      const held = heldFilesOf([], weakened);
+      expect([...held].sort()).toEqual([...files].sort());
+      expect(checkFileHoldLine({ files: held, listCut: false })).toContain(files[0]);
+    }
+    // What the policy does not know as a test file, a removal may not change.
+    expect(changedFilesProblem("removal", ["tests/other.sh", "tests/conftest.py"])).toContain("tests/conftest.py");
+  });
+
+  // DI-21.568. Without `verify.testReport` no comparison shows that a test is gone.
+  it("holds a test taken from a file that stays in the run of a removal issue, and not in an ordinary run", async () => {
+    const patch = { "tests/value.sh": "echo SKIP\n" };
+    expect((await check(patch)).weakened).toEqual([]);
+    const isTestRemoval = () => Promise.resolve(true);
+    const reason = "the change removes tests that a test review proposed to remove";
+    const { weakened } = await check(patch, { isTestRemoval });
+    expect(weakened).toEqual([{ files: ["tests/value.sh"], reason, output: null }]);
+    expect(checkFileHoldLine({ files: heldFilesOf([], weakened), listCut: false })).toContain("tests/value.sh");
+    // A file with a mark of its own gets no second one.
+    expect((await check({ ...patch, "tests/other.sh": null }, { isTestRemoval })).weakened.map((item) => [item.files, item.reason])).toEqual([
+      [["tests/other.sh"], "the change deletes the test file"],
+      [["tests/value.sh"], reason],
+    ]);
+    // The activity fails for its retry. After the last one the workflow marks the files as not checked.
+    await expect(check(patch, { isTestRemoval: () => Promise.reject(new Error("the database is away")) })).rejects.toThrow("the database is away");
   });
 
   it("runs nothing and writes no stage row for a new test file and an unchanged renamed one", async () => {

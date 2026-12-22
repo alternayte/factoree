@@ -2,7 +2,9 @@ import { z } from "zod";
 import type { SignalSourceKind } from "./signal-source.js";
 
 /** docs/specs/retro-agent.md. A factory finding rests on runs, an error finding on errors, an idea finding on analytics or the web. */
-export const RETRO_FINDING_KINDS = ["factory", "error", "idea"] as const;
+export const RETRO_AGENT_FINDING_KINDS = ["factory", "error", "idea"] as const;
+/** docs/specs/test-review.md. Only a test review makes a finding of kind `test`: Factoree measured it, and no retro agent may claim one. */
+export const RETRO_FINDING_KINDS = [...RETRO_AGENT_FINDING_KINDS, "test"] as const;
 export type RetroFindingKind = (typeof RETRO_FINDING_KINDS)[number];
 
 export const RETRO_FINDING_STATUSES = ["proposed", "created", "dismissed", "already_proposed"] as const;
@@ -13,7 +15,7 @@ export const MAX_FINDINGS = 20;
 /** One finding as the retro agent writes it in findings.json. An agent claim until Factoree checks it. */
 export const proposedFindingSchema = z.object({
   product: z.string().min(1),
-  kind: z.enum(RETRO_FINDING_KINDS),
+  kind: z.enum(RETRO_AGENT_FINDING_KINDS),
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(8_000),
   runIds: z.array(z.string().min(1)).max(50).default([]),

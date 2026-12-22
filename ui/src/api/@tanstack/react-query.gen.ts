@@ -54,6 +54,7 @@ import {
   getSetupState,
   getSetupStatus,
   getSignalResult,
+  getTestReview,
   getWebhookHealth,
   getWebResult,
   listApiKeys,
@@ -79,6 +80,7 @@ import {
   listSetupDerivedHosts,
   listSetupLinearTeams,
   listSignalSources,
+  listTestReviews,
   listWorkspaces,
   openSelfFindingReport,
   type Options,
@@ -101,6 +103,7 @@ import {
   startLinearInstall,
   startRepositorySetups,
   startSetupLinearInstall,
+  startTestReview,
   stopRun,
   testContextSource,
   testObjectStore,
@@ -239,6 +242,9 @@ import type {
   GetSignalResultData,
   GetSignalResultError,
   GetSignalResultResponse,
+  GetTestReviewData,
+  GetTestReviewError,
+  GetTestReviewResponse,
   GetWebhookHealthData,
   GetWebhookHealthResponse,
   GetWebResultData,
@@ -311,6 +317,9 @@ import type {
   ListSignalSourcesData,
   ListSignalSourcesError,
   ListSignalSourcesResponse,
+  ListTestReviewsData,
+  ListTestReviewsError,
+  ListTestReviewsResponse,
   ListWorkspacesData,
   ListWorkspacesResponse,
   OpenSelfFindingReportData,
@@ -373,6 +382,9 @@ import type {
   StartSetupLinearInstallData,
   StartSetupLinearInstallError,
   StartSetupLinearInstallResponse,
+  StartTestReviewData,
+  StartTestReviewError,
+  StartTestReviewResponse,
   StopRunData,
   StopRunError,
   StopRunResponse,
@@ -2227,7 +2239,7 @@ export const getWebResultOptions = (options: Options<GetWebResultData>) =>
   });
 
 /**
- * Creates the Linear issue of a finding. A factory or error finding is delegated to Factoree, an idea finding is not.
+ * Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.
  */
 export const createRetroFindingIssueMutation = (
   options?: Partial<Options<CreateRetroFindingIssueData>>,
@@ -2377,6 +2389,111 @@ export const testSignalSourceMutation = (
   };
   return mutationOptions;
 };
+
+/**
+ * Starts a test review of one repository of the product. It needs no product switch.
+ */
+export const startTestReviewMutation = (
+  options?: Partial<Options<StartTestReviewData>>,
+): UseMutationOptions<StartTestReviewResponse, StartTestReviewError, Options<StartTestReviewData>> => {
+  const mutationOptions: UseMutationOptions<
+    StartTestReviewResponse,
+    StartTestReviewError,
+    Options<StartTestReviewData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await startTestReview({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listTestReviewsQueryKey = (options: Options<ListTestReviewsData>) =>
+  createQueryKey("listTestReviews", options);
+
+export const listTestReviewsOptions = (options: Options<ListTestReviewsData>) =>
+  queryOptions<
+    ListTestReviewsResponse,
+    ListTestReviewsError,
+    ListTestReviewsResponse,
+    ReturnType<typeof listTestReviewsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listTestReviews({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listTestReviewsQueryKey(options),
+  });
+
+export const listTestReviewsInfiniteQueryKey = (
+  options: Options<ListTestReviewsData>,
+): QueryKey<Options<ListTestReviewsData>> => createQueryKey("listTestReviews", options, true);
+
+export const listTestReviewsInfiniteOptions = (options: Options<ListTestReviewsData>) => {
+  const opts = infiniteQueryOptions<
+    ListTestReviewsResponse,
+    ListTestReviewsError,
+    InfiniteData<ListTestReviewsResponse>,
+    QueryKey<Options<ListTestReviewsData>>,
+    string | Pick<QueryKey<Options<ListTestReviewsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListTestReviewsData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  cursor: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listTestReviews({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listTestReviewsInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+export const getTestReviewQueryKey = (options: Options<GetTestReviewData>) => createQueryKey("getTestReview", options);
+
+export const getTestReviewOptions = (options: Options<GetTestReviewData>) =>
+  queryOptions<
+    GetTestReviewResponse,
+    GetTestReviewError,
+    GetTestReviewResponse,
+    ReturnType<typeof getTestReviewQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getTestReview({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getTestReviewQueryKey(options),
+  });
 
 export const getSelfRetroSettingsQueryKey = (options?: Options<GetSelfRetroSettingsData>) =>
   createQueryKey("getSelfRetroSettings", options);

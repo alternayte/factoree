@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The state check and the auto-merge reason name the files that hold an L4 merge back.
 - The recovery run. A run that ends on `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` or `PUBLICATION_FAILED` with no pull request starts one new run of the same work item by itself, 10 minutes later when the model provider was unreachable. Its cost cap is what the failed run left. Linear gets one line, and asks for a reply only when the recovery run fails too. A stop or a reply cancels one that did not start. A cause that a new run meets again, such as a ticket over the criteria limit or a rule of the branch that refuses the push, starts none. The run page links both runs, and the Results page counts recovery runs and those that succeeded (docs/specs/unattended-runs.md, DI-21.510 to DI-21.514, DI-21.517, DI-21.522).
 - The L4 gate waits for every check run and commit status of the head, and holds on a failed one unless it also failed on the base. A head with no check waits 10 minutes when the base has one. The state check names the check (DI-21.518, DI-21.520, DI-21.521).
+- Test reviews. A background workflow measures the tests of one repository 3 times, asks a fresh agent for speed-ups and removals as patches, and checks each one by running it. A speed-up stands when 3 runs pass, the same tests run and the median falls by at least 10%. A removal also needs 20 small faults in the covered code that the other tests catch, and unchanged line coverage. "Start test review" on a repository starts one, and the product switch "Automatic test reviews" (off by default) lets a retro start one for a repository whose `test` command has a median over 5 minutes. A review never holds a sandbox slot that a waiting run needs. The Retro page lists the reviews with the slowest tests, the time no test explains, and each proposal with its numbers or its reason. "Create issue" delegates the change with the patch as reference. In the run of a removal, the check file policy of the product decides on every edited or deleted test file (docs/specs/test-review.md, DI-21.550 to DI-21.568). Migration `20261231171400_test_review`.
+- The setup run proposes and proves `verify.testReport`, a JUnit XML, TRX or `go test -json` report. Prompt `setup@23`.
+- The retro export holds the time of each verify command. Prompt `retro@4`.
 
 ### Changed
 
@@ -22,6 +25,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - "Changes to checks" is in Preview until its live lines pass.
 - A wait for a human answer no longer uses the run limit. One wait lasts at most 24 hours, and a run whose sandbox ended during it continues in a new one (DI-21.515, DI-21.516).
 - The L4 gate reads the repository settings again at each pull request event and at the 6 hour re-read, so "Allow auto-merge" takes effect on an open pull request (DI-21.519).
+
+### Fixed
+
+- E2B no longer pauses a sandbox while a command runs longer than 10 minutes (DI-21.563).
+- A coverage report or a test report larger than 8 MiB no longer fails the setup proof, the coverage of added lines and the original tests run on Kiln (DI-21.564).
 
 ## [0.43.0] - 2026-12-19
 

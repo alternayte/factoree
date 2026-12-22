@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
+import { testReviewWorkflowId } from "~/domain/test-review/test-review.js";
 import { retroWorkflow } from "~/workflows/retro.workflow.js";
 
 let environment: TestWorkflowEnvironment;
@@ -22,10 +23,15 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     const sessions: string[] = [];
     const skipped: Array<{ productId: string; status: string }> = [];
     let finished: string | null = null;
+    let claimed: string[] = [];
+    const ended: { reviewId: string; status: string; reason: string | null }[] = [];
+    // A workflow of the first review runs already, as after a retry. It ends no other start.
+    await environment.client.workflow.start(retroWorkflow, { taskQueue: "no-worker", workflowId: testReviewWorkflowId("taken"), args: [{ tenantId: "tenant-1", trigger: "manual" }] });
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
       workflowsPath: new URL("../../src/workflows/retro.workflow.ts", import.meta.url).pathname,
+      interceptors: { workflowModules: [new URL("./support/refuse-child-start.ts", import.meta.url).pathname] },
       activities: {
         prepareRetro: () => Promise.resolve({ kind: "run", retroId: "retro-1", productIds: ["broken", "first", "second"], costCapUsd: 1 }),
         runRetroSession: (input: { productId: string }) => {
@@ -35,6 +41,14 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
         },
         skipRetroSession: (input: { productId: string; status?: string }) => {
           skipped.push({ productId: input.productId, status: input.status ?? "skipped" });
+          return Promise.resolve();
+        },
+        claimTestReviews: (input: { productIds: string[] }) => {
+          claimed = input.productIds;
+          return Promise.resolve(["taken", "refused", "free"]);
+        },
+        finishTestReview: (input: { reviewId: string; status: string; reason: string | null }) => {
+          ended.push(input);
           return Promise.resolve();
         },
         finishRetro: (input: { status: string }) => {
@@ -53,6 +67,11 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
       { productId: "broken", status: "failed" },
       { productId: "second", status: "skipped" },
     ]);
+    // docs/specs/test-review.md. The cost cap bounds the sessions, not the search for slow repositories.
+    expect(claimed).toEqual(["broken", "first", "second"]);
     expect(finished).toBe("succeeded");
+    expect((await environment.client.workflow.getHandle(testReviewWorkflowId("free")).describe()).type).toBe("testReviewWorkflow");
+    // An open review with no workflow would block its repository, so the retro ends the one that did not start.
+    expect(ended).toEqual([{ reviewId: "refused", status: "failed", reason: "The review did not start: the namespace is not found" }]);
   });
 });

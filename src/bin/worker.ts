@@ -15,6 +15,7 @@ import { PrismaRunDraftStore } from "~/persistence/prisma/run-draft.prisma.js";
 import { SkaelRegistry } from "~/adapters/skael/skael-registry.js";
 import { OrganizationSkillsRegistry } from "~/adapters/github/organization-skills-registry.js";
 import { GitHubSkillProposals } from "~/adapters/github/github-skill-proposals.js";
+import { Context } from "@temporalio/activity";
 import { Worker } from "@temporalio/worker";
 import { loadEnv, masterKeysOf, sandboxUrlOf } from "~/config/env.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -113,6 +114,8 @@ import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, Pr
 import { effectiveEvidenceStore, effectiveExaKey } from "~/domain/settings/install-settings.js";
 import { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 import { S3EvidenceStorage } from "~/adapters/evidence/s3-evidence-storage.js";
+import { PrismaTestReviewStore } from "~/persistence/prisma/test-review.prisma.js";
+import { parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import { parseRetroSessionRunId, resolveRetroRole } from "~/domain/retro/retro-settings.js";
 import { completeBucket, effectiveBucket } from "~/domain/retro/transcript.js";
 import { S3ObjectStore, type ObjectStore } from "~/adapters/s3/s3-object-store.js";
@@ -175,6 +178,14 @@ const sandbox = new SettingsSandbox({
   leases,
   logger,
   onEvicted: (victim) => metrics.sandboxesDestroyed.inc({ adapter: victim.adapter, reason: "LIMIT" }),
+  // The worker shutdown aborts it too, after its grace time.
+  stopSignal: () => {
+    try {
+      return Context.current().cancellationSignal;
+    } catch {
+      return undefined;
+    }
+  },
 });
 const providerSelector = new SandboxProviderSelector({
   refresh: () => sandbox.refresh(),
@@ -310,8 +321,12 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
     };
   }
   const retroSession = parseRetroSessionRunId(input.runId);
+  // docs/specs/test-review.md. A session of a test review runs under its sandbox id, with the retro settings.
+  const testReview = parseTestReviewSandboxRunId(input.runId);
   const product =
-    retroSession !== null
+    testReview !== null
+      ? (await prisma.testReview.findUniqueOrThrow({ where: { id: testReview.reviewId }, include: { product: true } })).product
+      : retroSession !== null
       ? await prisma.product.findUniqueOrThrow({ where: { id: retroSession.productId } })
       : input.runId.startsWith("setup:")
         ? (await prisma.repositorySetup.findUniqueOrThrow({ where: { id: input.runId.slice("setup:".length) }, include: { product: true } })).product
@@ -597,6 +612,7 @@ const pullRequestClose = new PullRequestCloseHandler({
 });
 
 const validationContracts = new PrismaValidationContractStore(prisma, logger);
+const testReviews = new PrismaTestReviewStore(prisma);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
 // request records and the change sets they form.
 const pullRequestRecords = new PrismaPullRequestStore(prisma);
@@ -670,6 +686,25 @@ const worker = await Worker.create({
       logger,
       credentialEnv: { value: env.FACTOREE_SELF_RETRO_CREDENTIAL, name: env.FACTOREE_SELF_RETRO_CREDENTIAL_NAME },
       readFile: (path) => readFile(path),
+    },
+    // docs/specs/test-review.md.
+    testReview: {
+      reviews: testReviews,
+      retroSettings: retroSettingsStore,
+      products,
+      repositories,
+      repositoryFiles: discoveryClient,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      tokens: githubTokens,
+      secrets,
+      registryMappings,
+      sandboxManager,
+      sandbox,
+      providerSelector,
+      runners,
+      budget: monthlyBudget,
+      redactor,
+      logger,
     },
     // docs/specs/retro-agent.md.
     retro: {
@@ -748,6 +783,7 @@ const worker = await Worker.create({
     // docs/specs/pr-body-for-humans.md, DI-21.217. The proof pack step writes each pull request body.
     pullRequestBodies: new GitHubPullRequests({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens }),
     validationContracts,
+    testRemovals: testReviews,
     // docs/specs/pr-review-merge-and-deploy.md, D1. The same store holds the passing plans.
     validationPlans: validationContracts,
     repositoryReader,

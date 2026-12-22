@@ -43,7 +43,7 @@ describe("failPartsWithSecrets", () => {
     expect(failed.filter((part) => !part.passed).map((part) => part.kind)).toEqual(["services"]);
   });
 
-  it("fails only the coverage command and the probe whose text holds the line (docs/specs/proof-without-a-page.md)", () => {
+  it("fails only the coverage command, the test report and the probe whose text holds the line (docs/specs/proof-without-a-page.md)", () => {
     const withProbes = [
       "version: 1",
       "verify:",
@@ -53,6 +53,9 @@ describe("failPartsWithSecrets", () => {
       "  coverage:",
       "    run: TOKEN=xyz npm run coverage",
       "    report: coverage/lcov.info",
+      "  testReport:",
+      "    run: TOKEN=xyz npm test",
+      "    report: junit.xml",
       "probes:",
       "  db:",
       "    run: PGPASSWORD=xyz psql",
@@ -66,15 +69,17 @@ describe("failPartsWithSecrets", () => {
       [
         { kind: "verify", name: "unit", passed: true, reason: null },
         { kind: "coverage", name: "coverage", passed: true, reason: null },
+        { kind: "test-report", name: "test-report", passed: true, reason: null },
         { kind: "probe", name: "db", passed: true, reason: null },
         { kind: "probe", name: "cache", passed: true, reason: null },
       ],
       [
         { file: ".factoree/config.yaml", line: 7, description: "line 7: the secret TOKEN" },
-        { file: ".factoree/config.yaml", line: 11, description: "line 11: the secret PGPASSWORD" },
+        { file: ".factoree/config.yaml", line: 10, description: "line 10: the secret TOKEN" },
+        { file: ".factoree/config.yaml", line: 14, description: "line 14: the secret PGPASSWORD" },
       ],
       withProbes,
     );
-    expect(failed.filter((part) => !part.passed).map((part) => `${part.kind}:${part.name}`)).toEqual(["coverage:coverage", "probe:db"]);
+    expect(failed.filter((part) => !part.passed).map((part) => `${part.kind}:${part.name}`)).toEqual(["coverage:coverage", "test-report:test-report", "probe:db"]);
   });
 });

@@ -1,6 +1,9 @@
-import { ActivityFailure, ApplicationFailure, log, proxyActivities, sleep, workflowInfo } from "@temporalio/workflow";
+import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
+import { ActivityFailure, ApplicationFailure, CancellationScope, log, ParentClosePolicy, patched, proxyActivities, sleep, startChild, workflowInfo } from "@temporalio/workflow";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
+import { testReviewWorkflowId } from "../domain/test-review/test-review.js";
+import { testReviewWorkflow } from "./test-review.workflow.js";
 
 /**
  * docs/specs/retro-agent.md. An agent session is expensive and not idempotent, so a session runs
@@ -16,6 +19,9 @@ const record = proxyActivities<Activities>({
   startToCloseTimeout: "1 minute",
   retry: { maximumAttempts: 5 },
 });
+
+/** docs/specs/test-review.md. A history from before the test reviews starts none. */
+export const TEST_REVIEWS_PATCH = "test-reviews";
 
 const SLOT_POLL_MS = 60_000;
 const SLOT_WAIT_MS = 2 * 60 * 60_000;
@@ -36,6 +42,32 @@ export interface RetroWorkflowInput {
   tenantId: string;
   trigger: "schedule" | "manual";
 }
+
+/**
+ * docs/specs/test-review.md. Starts the test reviews of the slow repositories. Each one is its own
+ * workflow and outlives the retro. A fault here never fails the retro.
+ */
+const startTestReviews = async (input: { tenantId: string; retroId: string; productIds: string[] }): Promise<void> => {
+  let reviewIds: string[];
+  try {
+    reviewIds = await record.claimTestReviews(input);
+  } catch (error) {
+    log.warn("the retro started no test review", { retro_id: input.retroId, error: messageOf(error) });
+    return;
+  }
+  for (const reviewId of reviewIds) {
+    try {
+      await startChild(testReviewWorkflow, { workflowId: testReviewWorkflowId(reviewId), args: [{ reviewId }], parentClosePolicy: ParentClosePolicy.ABANDON });
+    } catch (error) {
+      if (error instanceof WorkflowExecutionAlreadyStartedError) continue;
+      log.warn("a test review did not start", { retro_id: input.retroId, review_id: reviewId, error: messageOf(error) });
+      // An open review with no workflow would hold its repository, and nobody would end it.
+      await CancellationScope.nonCancellable(() =>
+        record.finishTestReview({ reviewId, status: "failed", reason: `The review did not start: ${messageOf(error)}` }),
+      ).catch((failure: unknown) => log.warn("a test review that did not start stays open", { review_id: reviewId, error: messageOf(failure) }));
+    }
+  }
+};
 
 /**
  * docs/specs/retro-agent.md. One retro: one agent session per product in scope, in sequence. The
@@ -80,6 +112,7 @@ export const retroWorkflow = async (input: RetroWorkflowInput): Promise<void> =>
         }
       }
     }
+    if (patched(TEST_REVIEWS_PATCH)) await startTestReviews({ tenantId: input.tenantId, retroId: prepared.retroId, productIds: prepared.productIds });
     await record.finishRetro({ retroId: prepared.retroId, status: "succeeded", failureMessage: null });
   } catch (error) {
     log.warn("the retro failed", { retro_id: prepared.retroId, error: messageOf(error) });

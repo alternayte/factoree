@@ -3,7 +3,7 @@ import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@22";
+export const SETUP_PROMPT_VERSION = "setup@23";
 
 export interface SetupPromptFields {
   repository: string;
@@ -88,9 +88,9 @@ const partName = (part: { kind: string; name: string }): string => (part.kind ==
 /** docs/specs/setup-speed-and-history.md. What the agent runs itself before it stops. */
 const ownRunRule = (fields: SetupPromptFields): string =>
   fields.existingConfig === null
-    ? "Run the bootstrap, the verify commands, the stack, the coverage command, each probe with its proof input, and the preview yourself before you stop, so the configuration works. Factoree checks each part again in a fresh sandbox, and your own run is not evidence."
+    ? "Run the bootstrap, the verify commands, the stack, the coverage command, the test report, each probe with its proof input, and the preview yourself before you stop, so the configuration works. Factoree checks each part again in a fresh sandbox, and your own run is not evidence."
     : [
-        "Run yourself only the parts you add or change, and every part that depends on them, in this order: bootstrap, services, seed, verify, coverage, probes and preview, accounts. A change to the bootstrap means you run every part again.",
+        "Run yourself only the parts you add or change, and every part that depends on them, in this order: bootstrap, services, seed, verify, test report, coverage, probes and preview, accounts. A change to the bootstrap means you run every part again.",
         "Do not run a part the previous setup proved and you leave unchanged. Factoree proves every part again in a fresh sandbox, and your own run is not evidence.",
         `The previous setup proved these parts:\n${list(fields.previousProven.map(partName), "None.")}`,
       ].join("\n");
@@ -121,6 +121,9 @@ verify:
   coverage:               # optional: a test run that writes a coverage report to one fixed path
     run: <command>
     report: coverage/coverage.cobertura.xml
+  testReport:             # optional: a report that names each test, its result and its time
+    run: <command>        # leave out when the verify command named test writes the report
+    report: test-report.xml
 probes:                   # optional: read-only commands that read the state of a compose service
   db:
     run: docker compose -f docker-compose.yml -f .factoree/compose.yaml exec -T db psql -U app -d app -At -c "$FACTOREE_PROBE_INPUT"
@@ -195,7 +198,7 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
           ? []
           : [
               `Write one line per part to ${fields.sourcesPath}, in the form \`<part>: <file> step "<step name>"\`, or \`<part>: none\` for a command of your own. ` +
-                "The parts are `bootstrap`, `services`, `preview`, `verify <name>`, `coverage`, `probe <name>`, `account <name>` and `commits`. " +
+                "The parts are `bootstrap`, `services`, `preview`, `verify <name>`, `coverage`, `test-report`, `probe <name>`, `account <name>` and `commits`. " +
                 "For `commits`, name each file you read and the number of commits you counted, such as `commits: commitlint.config.js, release-please-config.json, 100 commits`. " +
                 'For example: `verify test: .github/workflows/ci.yml step "Run tests"`. The setup report shows each source.',
             ]),
@@ -243,7 +246,7 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
       ].join("\n"),
     ),
     section(
-      "Build, probes and coverage",
+      "Build, probes, coverage and test report",
       [
         "Name the verify command that compiles the code `build`, and make it compile the test code too: `tsc --noEmit`, `go vet ./...`, `dotnet build`, `cargo test --no-run` or `mvn test-compile`. Factoree runs the tests of a change against the old code, and only a build that compiles the tests tells a missing symbol from a failed assertion.",
         "",
@@ -266,6 +269,16 @@ export const renderSetupPrompt = (fields: SetupPromptFields): string =>
         "- `report` names one fixed file. When the tool writes into a generated directory, such as a GUID directory of `dotnet test`, the command copies the report to a fixed path.",
         "- The bootstrap installs the coverage tool when the repository lacks it. Never change a repository file to add it.",
         "Factoree runs the coverage command once in its proof and reads the report. It leaves the coverage command out when the command fails, writes no report, or writes a format it does not read.",
+        "",
+        "Write verify.testReport for the tests of the verify command named `test`: a report that names each test with its result and its time. Factoree reads JUnit XML, TRX and `go test -json`, and no other format.",
+        "- When the command `test` from the repository already writes such a report to one fixed path, write only `report`.",
+        "- Otherwise write `run`: the same tests as the command `test`, with the reporter flag of the runner. Keep the command `test` as the repository runs it.",
+        "- Vitest: `--reporter=junit --outputFile=<path>`. Jest: jest-junit when the repository has it. Node: `node --test --test-reporter=junit --test-reporter-destination=<path>`. Python: `pytest --junitxml=<path>`.",
+        "- Go: `go test -json ./... > <path>`. .NET: `dotnet test --logger trx --results-directory <directory>`, then join the TRX files into the fixed path with `cat`.",
+        "- Java and Kotlin: Maven Surefire and Gradle write one XML file per class. Join them into the fixed path with `cat`, and delete the files of an earlier run first.",
+        "- The command exits with the exit code of the tests: join the reports in a way that keeps it.",
+        "- `report` is a path that git ignores, or a path under a build output directory.",
+        "Factoree runs the command once in its proof and reads the report. It leaves verify.testReport out when the command fails, or the report is missing, names no test or has another format.",
       ].join("\n"),
     ),
     section(

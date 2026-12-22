@@ -3,7 +3,9 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { Context } from "@temporalio/activity";
+import { MockActivityEnvironment } from "@temporalio/testing";
+import { describe, expect, it, vi } from "vitest";
 import type { E2BGateway, E2BRunOptions, E2BRunResult, E2BSandboxRequest, E2BTemplateRequest } from "~/adapters/sandbox/e2b/e2b-client.js";
 import { commandLine, E2BSandbox, processWrapperScript } from "~/adapters/sandbox/e2b/e2b-sandbox.js";
 import { SandboxError } from "~/domain/runs/sandbox.js";
@@ -208,6 +210,48 @@ describe("E2BSandbox (docs/specs/e2b-sandbox-provider.md)", () => {
     now = 60_000;
     await sandbox.exec(ref, { file: "true", args: [] });
     expect(recorded.keepAlives).toBe(1);
+  });
+
+  it("keeps the sandbox awake while one command runs longer than the idle time (DI-21.563)", async () => {
+    vi.useFakeTimers();
+    try {
+      const suite: E2BRunResult = { timedOut: false, exitCode: 0, stdout: "", stderr: "" };
+      const { gateway, recorded } = fakeGateway({
+        run: (_id, command) => (command.includes("suite") ? new Promise((resolve) => setTimeout(() => resolve(suite), 25 * 60_000)) : Promise.resolve(suite)),
+      });
+      const sandbox = new E2BSandbox({ gateway, image: IMAGE });
+      const ref = await sandbox.create(input);
+      const ended = sandbox.exec(ref, { file: "suite", args: [] });
+      await vi.advanceTimersByTimeAsync(24 * 60_000);
+      expect(recorded.keepAlives).toBeGreaterThanOrEqual(23);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await ended;
+      const after = recorded.keepAlives;
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(recorded.keepAlives).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["CANCELLED", "WORKER_SHUTDOWN"] as const)("lets the sandbox pause when Temporal stops the activity during a command: %s (DI-21.563)", async (reason) => {
+    vi.useFakeTimers();
+    try {
+      const { gateway, recorded } = fakeGateway({ run: (_id, command) => (command.includes("suite") ? new Promise(() => undefined) : Promise.resolve({ timedOut: false, exitCode: 0, stdout: "", stderr: "" })) });
+      const activity = new MockActivityEnvironment();
+      const sandbox = new E2BSandbox({ gateway, image: IMAGE, stopSignal: () => Context.current().cancellationSignal });
+      const ref = await sandbox.create(input);
+      void activity.run(() => sandbox.exec(ref, { file: "suite", args: [] })).catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      const before = recorded.keepAlives;
+      expect(before).toBeGreaterThanOrEqual(4);
+      activity.cancel(reason);
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(recorded.keepAlives).toBe(before);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("passes a failed kill to the caller, because E2B keeps a paused sandbox until a kill", async () => {

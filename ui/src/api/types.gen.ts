@@ -782,6 +782,7 @@ export type CreateSetupProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -964,6 +965,7 @@ export type ListProductsResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1076,6 +1078,7 @@ export type CreateProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1188,6 +1191,7 @@ export type CopyProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1333,6 +1337,7 @@ export type GetProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1400,6 +1405,7 @@ export type UpdateProductData = {
     keepTranscripts?: boolean;
     retroRetentionDays?: number;
     webResearch?: boolean;
+    automaticTestReviews?: boolean;
     evidenceRetentionDays?: number | null;
   };
   path: {
@@ -1502,6 +1508,7 @@ export type UpdateProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1612,6 +1619,7 @@ export type ActivateProductResponses = {
     keepTranscripts: boolean;
     retroRetentionDays: number;
     webResearch: boolean;
+    automaticTestReviews: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -7337,10 +7345,12 @@ export type GetRetroResponses = {
     }>;
     findings: Array<{
       id: string;
-      retroId: string;
+      retroId: string | null;
+      testReviewId: string | null;
+      patch: string | null;
       productId: string;
       productName: string;
-      kind: "factory" | "error" | "idea";
+      kind: "factory" | "error" | "idea" | "test";
       title: string;
       description: string;
       runIds: Array<string>;
@@ -7523,10 +7533,12 @@ export type CreateRetroFindingIssueResponses = {
    */
   201: {
     id: string;
-    retroId: string;
+    retroId: string | null;
+    testReviewId: string | null;
+    patch: string | null;
     productId: string;
     productName: string;
-    kind: "factory" | "error" | "idea";
+    kind: "factory" | "error" | "idea" | "test";
     title: string;
     description: string;
     runIds: Array<string>;
@@ -7586,10 +7598,12 @@ export type DismissRetroFindingResponses = {
    */
   200: {
     id: string;
-    retroId: string;
+    retroId: string | null;
+    testReviewId: string | null;
+    patch: string | null;
     productId: string;
     productName: string;
-    kind: "factory" | "error" | "idea";
+    kind: "factory" | "error" | "idea" | "test";
     title: string;
     description: string;
     runIds: Array<string>;
@@ -7910,6 +7924,215 @@ export type TestSignalSourceResponses = {
 };
 
 export type TestSignalSourceResponse = TestSignalSourceResponses[keyof TestSignalSourceResponses];
+
+export type StartTestReviewData = {
+  body: {
+    linearWorkspaceId: string;
+    repository: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/test-reviews";
+};
+
+export type StartTestReviewErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: unknown;
+  };
+};
+
+export type StartTestReviewError = StartTestReviewErrors[keyof StartTestReviewErrors];
+
+export type StartTestReviewResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    reviewId: string;
+  };
+};
+
+export type StartTestReviewResponse = StartTestReviewResponses[keyof StartTestReviewResponses];
+
+export type ListTestReviewsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    cursor?: string;
+  };
+  url: "/admin/test-reviews";
+};
+
+export type ListTestReviewsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListTestReviewsError = ListTestReviewsErrors[keyof ListTestReviewsErrors];
+
+export type ListTestReviewsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    reviews: Array<{
+      id: string;
+      productId: string;
+      productName: string;
+      repositoryFullName: string;
+      retroId: string | null;
+      trigger: "retro" | "manual";
+      startedBy: string | null;
+      status: "running" | "succeeded" | "failed";
+      reason: string | null;
+      costUsd: number | null;
+      startedAt: string;
+      deadlineAt: string | null;
+      endedAt: string | null;
+      proposals: {
+        pending: number;
+        stands: number;
+        dropped: number;
+        notChecked: number;
+      };
+    }>;
+    nextCursor: string | null;
+  };
+};
+
+export type ListTestReviewsResponse = ListTestReviewsResponses[keyof ListTestReviewsResponses];
+
+export type GetTestReviewData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/test-reviews/{id}";
+};
+
+export type GetTestReviewErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetTestReviewError = GetTestReviewErrors[keyof GetTestReviewErrors];
+
+export type GetTestReviewResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    repositoryFullName: string;
+    retroId: string | null;
+    trigger: "retro" | "manual";
+    startedBy: string | null;
+    status: "running" | "succeeded" | "failed";
+    reason: string | null;
+    costUsd: number | null;
+    startedAt: string;
+    deadlineAt: string | null;
+    endedAt: string | null;
+    proposals: {
+      pending: number;
+      stands: number;
+      dropped: number;
+      notChecked: number;
+    };
+    baseSha: string | null;
+    runner: string | null;
+    model: string | null;
+    effort: string | null;
+    measurement: {
+      command: string;
+      report: string;
+      commandFromAgent: boolean;
+      beforeMs: Array<number>;
+      medianMs: number;
+      tests: number;
+      testsMs: number;
+      unexplainedMs: number;
+      untimed: number;
+      slowest: Array<{
+        id: string;
+        durationMs: number;
+      }>;
+    } | null;
+    checks: Array<{
+      id: string;
+      kind: "speed_up" | "removal";
+      title: string;
+      reason: string;
+      patch: string;
+      status: "pending" | "stands" | "dropped" | "not_checked";
+      dropReason: string | null;
+      afterMs: Array<number>;
+      changePercent: number | null;
+      testsAfter: number | null;
+      removedTests: Array<string>;
+      coverageNotCompared: string | null;
+      noProductCode: boolean;
+      faults: {
+        needed: number;
+        line: string;
+        caught: Array<{
+          file: string;
+          line: number;
+          kind: string;
+          before: string;
+          after: string;
+        }>;
+      } | null;
+      finding: {
+        id: string;
+        status: "proposed" | "created" | "dismissed" | "already_proposed";
+        linearIssueIdentifier: string | null;
+        linearIssueUrl: string | null;
+        decidedBy: string | null;
+        decidedAt: string | null;
+      } | null;
+    }>;
+  };
+};
+
+export type GetTestReviewResponse = GetTestReviewResponses[keyof GetTestReviewResponses];
 
 export type GetSelfRetroSettingsData = {
   body?: never;
