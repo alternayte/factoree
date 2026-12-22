@@ -786,6 +786,7 @@ export type CreateSetupProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -968,6 +969,7 @@ export type ListProductsResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1080,6 +1082,7 @@ export type CreateProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1192,6 +1195,7 @@ export type CopyProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1337,6 +1341,7 @@ export type GetProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1361,6 +1366,7 @@ export type UpdateProductData = {
     };
     maxRunCostUsd?: number | null;
     monthlyBudgetUsd?: number | null;
+    checkFilePolicy?: "hold" | "draft" | "allow";
     allowedDomains?: Array<string>;
     defaultRunner?: "opencode" | "claude";
     model?: string | null;
@@ -1506,6 +1512,7 @@ export type UpdateProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;
@@ -1616,6 +1623,7 @@ export type ActivateProductResponses = {
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
+    checkFilePolicy: "hold" | "draft" | "allow";
     createdAt: string;
     updatedAt: string;
     pendingRepositories?: number;

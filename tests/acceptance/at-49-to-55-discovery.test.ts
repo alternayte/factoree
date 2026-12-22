@@ -73,6 +73,7 @@ class FakeProductRegistry implements ProductRegistry {
       silenceMinutes: 10,
       refinerCriteriaLimit: 20,
       baseRun: true,
+      checkFilePolicy: "hold",
       repairMaxAttempts: 2,
       sandboxRetentionHours: 24,
       sandboxProviderIds: [],

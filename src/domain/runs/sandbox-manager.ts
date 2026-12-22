@@ -1465,6 +1465,7 @@ export class SandboxManager {
         ...(services === null ? { fakes: [] } : await listStack(sandbox, ref, target.checkout.path, services)),
         bootstrapCommand: target.runtime.bootstrapCommand,
         verifyCommands: verifyCommands.filter((command) => command.workingDirectory === target.checkout.path),
+        testReport: target.runtime.testReport ?? null,
       });
     }
     // DI-21.150. The sandbox address serves the path by the fake's service name.

@@ -1,7 +1,7 @@
 import { imageFilesBody } from "./context-files.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REVIEWER_PROMPT_VERSION = "reviewer@9";
+export const REVIEWER_PROMPT_VERSION = "reviewer@10";
 
 export interface ReviewerPromptFields {
   goal: string;
@@ -11,6 +11,8 @@ export interface ReviewerPromptFields {
   sourceDiff: string;
   diffTruncated: boolean;
   changedFiles: string[];
+  /** docs/specs/check-file-policy.md. Each test file of the base that the change edits or deletes. */
+  testFiles?: ReadonlyArray<{ path: string; change: "edited" | "deleted" }>;
   verificationSummary: string;
   repositoryInstructions: string;
   reportPath: string;
@@ -51,6 +53,21 @@ const selfImprovementSection = (unbumped: string[]): string =>
   );
 
 /**
+ * docs/specs/check-file-policy.md. The edited and deleted test files. The answer reaches the human in
+ * the pull request body and gates nothing: Factoree runs the original files itself.
+ */
+const testFilesSection = (files: NonNullable<ReviewerPromptFields["testFiles"]>): string =>
+  section(
+    "Edited and deleted test files",
+    [
+      "The change edits or deletes these test files, which the baseline holds:",
+      files.map((file) => `- ${file.path} (${file.change})`).join("\n"),
+      "Which criterion of the Validation Contract does each edit serve? Answer in testEdits, with one entry per file whose reason names the criterion, or says that the edit serves none.",
+      "An edit that serves no criterion is no finding by itself. Factoree runs the original files against the change and decides.",
+    ].join("\n\n"),
+  );
+
+/**
  * SDD section 40 fixes the Reviewer input list, and docs/specs/run-speed.md amends it. This
  * function receives the goal, the frozen Validation Contract, the Context Contract, the
  * constraints, the source diff, the changed files, the deterministic verification result, and the
@@ -72,6 +89,7 @@ export const renderReviewerPrompt = (fields: ReviewerPromptFields): string =>
     section("Constraints", list(fields.constraints, "None recorded.")),
     section("Repository rules", fields.repositoryInstructions),
     section("Changed files", list(fields.changedFiles, "The change touched no file.")),
+    ...((fields.testFiles ?? []).length === 0 ? [] : [testFilesSection(fields.testFiles ?? [])]),
     section(
       "Source diff",
       fields.diffTruncated

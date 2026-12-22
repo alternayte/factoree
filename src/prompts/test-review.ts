@@ -87,7 +87,7 @@ export const renderTestProposalPrompt = (fields: TestReviewPromptFields & { meas
       "Factoree checks each proposal by itself. It drops one that does not hold:",
       "",
       `- A speed-up passes in 3 runs of the command above, runs the same tests by name and count, and makes the median time at least ${saving} lower.`,
-      `- A removal changes test files only, and makes the median time at least ${saving} lower. The tests that stay must catch ${String(FAULTS_NEEDED)} small faults that Factoree puts into the code that the removed tests cover, at least one in each covered file. The line coverage must not change. A test that runs no product code needs only the unchanged coverage.`,
+      `- A removal changes test files only, no project file, lockfile or test configuration such as \`conftest.py\`, and makes the median time at least ${saving} lower. The tests that stay must catch ${String(FAULTS_NEEDED)} small faults that Factoree puts into the code that the removed tests cover, at least one in each covered file. The line coverage must not change. A test that runs no product code needs only the unchanged coverage.`,
       "- Factoree runs the command above as it is, so a patch must work through the files that the command reads. No proposal may change `.factoree/`.",
       "- A result cache is no speed-up: Factoree clears it before each run.",
       "- Factoree tests all removed tests of one proposal together. Put copies of the same test into one proposal.",

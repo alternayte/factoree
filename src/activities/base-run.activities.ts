@@ -131,7 +131,7 @@ const frozenOf = (stored: StoredValidationContract, assertions: ValidationAssert
 });
 
 /** The Project test secrets marked for injection, as a check sprite's checks receive them. SDD section 30. */
-const testSecretsOf = async (secrets: SecretStore, tenantId: string, productId: string): Promise<Record<string, string>> => {
+export const testSecretsOf = async (secrets: SecretStore, tenantId: string, productId: string): Promise<Record<string, string>> => {
   const environment: Record<string, string> = {};
   for (const descriptor of await secrets.list(tenantId, productId)) {
     if (descriptor.kind !== "test" || !descriptor.injectIntoImplementer) continue;

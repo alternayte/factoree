@@ -83,6 +83,20 @@ describe("the cost limits in PostgreSQL", () => {
     });
   });
 
+  // docs/specs/check-file-policy.md.
+  it("holds the merge by default for a change to a check, and records one history row per change of the policy", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId } = await seedTenantProjectAndRun(prisma);
+      const products = new PrismaProductRegistry(prisma);
+      expect((await products.findById(tenantId, productId))?.checkFilePolicy).toBe("hold");
+      await products.updatePolicy(tenantId, productId, { checkFilePolicy: "draft" }, "api-key:key-1");
+      const updated = await products.updatePolicy(tenantId, productId, { checkFilePolicy: "draft" }, "api-key:key-1");
+      expect(updated?.checkFilePolicy).toBe("draft");
+      const history = await prisma.productPolicyChange.findMany({ where: { tenantId, productId, field: "checkFilePolicy" } });
+      expect(history.map((change) => [change.oldValue, change.newValue])).toEqual([["hold", "draft"]]);
+    });
+  });
+
   it("holds a run for the budget, starts it through the adoption of its workflow, and cancels it on a stop", async () => {
     await withDatabase(async (prisma) => {
       const { tenantId, productId } = await seedTenantProjectAndRun(prisma);

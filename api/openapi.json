@@ -2789,6 +2789,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -2836,6 +2844,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -3632,6 +3641,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -3679,6 +3696,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -4122,6 +4140,14 @@
                           "null"
                         ]
                       },
+                      "checkFilePolicy": {
+                        "type": "string",
+                        "enum": [
+                          "hold",
+                          "draft",
+                          "allow"
+                        ]
+                      },
                       "createdAt": {
                         "type": "string"
                       },
@@ -4169,6 +4195,7 @@
                       "evidenceRetentionDays",
                       "maxRunCostUsd",
                       "monthlyBudgetUsd",
+                      "checkFilePolicy",
                       "createdAt",
                       "updatedAt"
                     ]
@@ -4635,6 +4662,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -4682,6 +4717,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -5133,6 +5169,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -5180,6 +5224,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -5352,6 +5397,14 @@
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "checkFilePolicy": {
+                    "type": "string",
+                    "enum": [
+                      "hold",
+                      "draft",
+                      "allow"
                     ]
                   },
                   "allowedDomains": {
@@ -6058,6 +6111,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -6105,6 +6166,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]
@@ -6668,6 +6730,14 @@
                         "null"
                       ]
                     },
+                    "checkFilePolicy": {
+                      "type": "string",
+                      "enum": [
+                        "hold",
+                        "draft",
+                        "allow"
+                      ]
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -6715,6 +6785,7 @@
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
+                    "checkFilePolicy",
                     "createdAt",
                     "updatedAt"
                   ]

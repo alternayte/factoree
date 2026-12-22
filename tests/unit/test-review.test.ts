@@ -9,7 +9,6 @@ import { applyFault, faultsOf } from "~/domain/test-review/faults.js";
 import { baselineTestsOf, differenceOf, savesEnough } from "~/domain/test-review/measurement.js";
 import { changedFilesProblem } from "~/domain/test-review/proposal.js";
 import { emptyFaultCheck } from "~/domain/test-review/test-review.js";
-import { isTestPath } from "~/domain/test-review/test-paths.js";
 import { Redactor } from "~/telemetry/redaction.js";
 
 const allLines = (content: string): Set<number> => new Set(content.split("\n").map((_, index) => index + 1));
@@ -62,9 +61,9 @@ describe("the measured tests", () => {
   });
 
   it("refuses a removal that touches more than test files, and any change of .factoree", () => {
-    expect(changedFilesProblem("removal", ["src/a.test.ts"], isTestPath)).toBeNull();
-    expect(changedFilesProblem("removal", ["src/a.test.ts", "src/a.ts"], isTestPath)).toContain("src/a.ts");
-    expect(changedFilesProblem("speed_up", [".factoree/config.yaml"], isTestPath)).toContain(".factoree");
+    expect(changedFilesProblem("removal", ["src/a.test.ts"])).toBeNull();
+    expect(changedFilesProblem("removal", ["src/a.test.ts", "src/a.ts"])).toContain("src/a.ts");
+    expect(changedFilesProblem("speed_up", [".factoree/config.yaml"])).toContain(".factoree");
   });
 });
 

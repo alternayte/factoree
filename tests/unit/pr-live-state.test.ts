@@ -71,6 +71,13 @@ describe("the state check of each state", () => {
     const base = { ...followUp, trigger: "base" as const, baseUpdate: { previousBaseSha: "d".repeat(40), conflicts: ["a.ts", "b.ts"], failure: null } };
     expect(stateCheckView({ kind: "follow_up", followUp: base, startPost: "" }, links).title).toBe("Resolves the conflict with main in 2 files");
   });
+
+  it("names the files that hold an L4 merge back in the state that ends on a head", () => {
+    const view = stateCheckView({ kind: "waiting" }, links, { files: ["package.json"], listCut: false });
+    expect(view.title).toContain("package.json");
+    expect(view.summary).toContain("Auto-merge stays off.");
+    expect(stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, { files: ["package.json"], listCut: false }).summary).toContain("package.json");
+  });
 });
 
 // docs/specs/pr-live-state.md, DI-21.403. Git, not Factoree, must read the trailers.
@@ -143,6 +150,8 @@ const record: PublishedPullRequest = {
   reviewAppNoticeKey: null,
   previewUrl: null,
   previewHeadSha: null,
+  checkFiles: [],
+  checkFilesHeadSha: null,
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
 };
@@ -212,6 +221,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),

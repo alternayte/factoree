@@ -1,3 +1,4 @@
+import { CHECK_FILE_POLICIES } from "~/domain/products/check-file-policy.js";
 import { z } from "zod";
 import { PROJECT_SECRET_KINDS } from "~/domain/products/secret-store.js";
 import {
@@ -116,6 +117,8 @@ export const productSchema = z.object({
   maxRunCostUsd: z.number().nullable(),
   /** docs/specs/cost-limits.md. The budget of one UTC calendar month in USD, or null for no budget. */
   monthlyBudgetUsd: z.number().nullable(),
+  /** docs/specs/check-file-policy.md. What a change to a check-defining file or a weakened test does. */
+  checkFilePolicy: z.enum(CHECK_FILE_POLICIES),
   createdAt: z.string(),
   updatedAt: z.string(),
   /** docs/specs/repository-membership.md. The products list only: the claims no admin decided yet. */

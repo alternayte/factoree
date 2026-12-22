@@ -54,6 +54,7 @@ import { createRefinementActivities } from "./refinement.activities.js";
 import { createContextActivities } from "./context.activities.js";
 import { createValidationActivities } from "./validation.activities.js";
 import { createBaseRunActivities } from "./base-run.activities.js";
+import { createOriginalTestsActivities } from "./original-tests.activities.js";
 import type { BaseOutcomeStore } from "~/domain/validation/base-run.js";
 
 /** A worker with no base outcome store keeps no base outcome. */
@@ -384,6 +385,7 @@ const NO_REVIEWS: PullRequestReviewPort = {
   lineComment: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   lineComments: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
   commentBodies: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
+  changedFiles: () => Promise.reject(new Error(NO_REVIEWS_REASON)),
 };
 
 const NO_AUTO_MERGE_REASON = "this worker holds no GitHub auto-merge port";
@@ -418,6 +420,7 @@ const NO_CHANGE_SETS: ChangeSetStore = {
   acquireChangeSetLock: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
   releaseChangeSetLock: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
   recordCheckedHead: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
+  recordCheckFiles: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
 };
 
 /** A worker built without the commit status port sets no `factoree/change-set` status. */
@@ -463,6 +466,7 @@ export const HEARTBEAT_ACTIVITIES = [
   "prepareBaseSandbox",
   "runBaseChecks",
   "measureCoverage",
+  "runOriginalTests",
   "runSetupSession",
   "proveAndPublishSetup",
   "runRetroSession",
@@ -624,6 +628,17 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       storage: dependencies.evidenceStorage,
       logger: dependencies.logger,
     }),
+  }),
+  ...createOriginalTestsActivities({
+    events: dependencies.events,
+    onSandboxFault: dependencies.onSandboxFault,
+    contracts: dependencies.validationContracts,
+    sandbox: dependencies.sandbox,
+    redactor: dependencies.redactor,
+    secrets: dependencies.secrets,
+    registryMappings: dependencies.registryMappings,
+    logger: dependencies.logger,
+    stages: dependencies.stages,
   }),
   ...createReviewActivities({
     events: dependencies.events,

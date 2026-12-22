@@ -1,5 +1,6 @@
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { AppChangeIssueMode } from "~/domain/setup/app-change-issues.js";
+import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { AgentRunnerName, RoleValues } from "~/domain/products/agent-settings.js";
 
 export interface ProductRecord {
@@ -72,6 +73,8 @@ export interface ProductRecord {
   maxRunCostUsd: number | null;
   /** docs/specs/cost-limits.md. The budget of one UTC calendar month in USD, or null for no budget. */
   monthlyBudgetUsd: number | null;
+  /** docs/specs/check-file-policy.md. What a change to a check-defining file or a weakened test does. */
+  checkFilePolicy: CheckFilePolicy;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -212,4 +215,6 @@ export interface ProductPolicyUpdate {
   /** docs/specs/cost-limits.md. A budget is policy, so its history shows who moved it. Null clears it. */
   maxRunCostUsd?: number | null;
   monthlyBudgetUsd?: number | null;
+  /** docs/specs/check-file-policy.md. */
+  checkFilePolicy?: CheckFilePolicy;
 }

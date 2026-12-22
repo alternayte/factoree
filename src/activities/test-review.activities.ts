@@ -27,13 +27,12 @@ import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-mana
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { DEFAULT_WORKSPACE_PATH } from "~/domain/runs/sprite-reaper.js";
-import { lostLinesOf, productCoverageOf, runsNoProductCode, type ProductCoverage } from "~/domain/test-review/covered-lines.js";
+import { isProductFile, lostLinesOf, productCoverageOf, runsNoProductCode, type ProductCoverage } from "~/domain/test-review/covered-lines.js";
 import { checkFaults } from "~/domain/test-review/fault-check.js";
 import { baselineTestsOf, cannotSaveEnough, differenceOf, MEASURED_RUNS, savesEnough, testCountsOf, testTimesOf, totalOf } from "~/domain/test-review/measurement.js";
 import { changedFilesProblem, MAX_PATCH_BYTES, MAX_PROPOSALS, proposalsFileSchema, readProposal, reportCommandOf } from "~/domain/test-review/proposal.js";
 import { faultCheckLine, formatSeconds, testFindingText } from "~/domain/test-review/proposal-text.js";
 import { CandidateTests, outcomeWords, repositoryFilesOf, runCoverage, runTests, runTestsWithCoverage, SandboxTakenError, type TestRun, type TestSandbox } from "~/domain/test-review/sandbox-tests.js";
-import { isTestPath } from "~/domain/test-review/test-paths.js";
 import {
   BUILD_COMMAND,
   emptyFaultCheck,
@@ -191,7 +190,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
           // Factoree reads the changed files from git, never from the agent.
           const changed = await trustedGit(dependencies.sandbox, ref, ["-C", path, "diff", "--cached", "--no-renames", "--name-only", "-z", baseSha]);
           if (changed.exitCode !== 0) throw new Error(`git diff failed in the test review sandbox: ${redactor.redactText(changed.stderr).slice(0, 300)}`);
-          const problem = changedFilesProblem(options.patch.kind, changed.stdout.split("\0").filter((file) => file !== ""), isTestPath);
+          const problem = changedFilesProblem(options.patch.kind, changed.stdout.split("\0").filter((file) => file !== ""));
           if (problem !== null) throw (dropped = new ProposalDroppedError(problem));
         },
       );
@@ -350,7 +349,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       if (config !== null) {
         const answer = await runCoverage(target, config);
         if ("problem" in answer) problem = answer.problem;
-        else all = productCoverageOf(answer.report, files, isTestPath);
+        else all = productCoverageOf(answer.report, files);
       }
 
       const alone = await runTestsWithCoverage(target, named.run, { tests: report, coverage: named.coverageReport });
@@ -363,7 +362,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       if (others.length > 0 || absent.length > 0) {
         throw new ProposalDroppedError(`The command for only these tests ${others.length > 0 ? `also ran ${some(others)}` : `did not run ${some(absent)}`}, so Factoree cannot see which code they cover. The tests stay.`);
       }
-      const own = alone.coverage === null ? null : productCoverageOf(alone.coverage, files, isTestPath);
+      const own = alone.coverage === null ? null : productCoverageOf(alone.coverage, files);
 
       let command = measurement.command.run;
       let narrowed = false;
@@ -381,7 +380,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
         const answer = await runCoverage(target, config);
         if ("problem" in answer) problem = `without the tests, ${answer.problem}`;
         else {
-          const lost = lostLinesOf(all, productCoverageOf(answer.report, files, isTestPath));
+          const lost = lostLinesOf(all, productCoverageOf(answer.report, files));
           if (lost.length > 0) throw new ProposalDroppedError(`Without these tests, ${String(lost.length)} ${lost.length === 1 ? "line" : "lines"} of the product code lose their coverage, such as ${some(lost)}. The tests stay.`);
         }
       }
@@ -393,7 +392,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       // DI-21.557. With no coverage of the candidates, the agent names the files, and only a fault that
       // the candidates catch too counts, so a wrong name proves nothing.
       const known = new Set(files);
-      const sourceFiles = commands.sourceFiles.filter((file) => known.has(file) && !isTestPath(file));
+      const sourceFiles = commands.sourceFiles.filter((file) => known.has(file) && isProductFile(file));
       if (sourceFiles.length === 0) throw new ProposalDroppedError("No coverage report shows which code these tests cover, and the agent named no product file of the repository. The tests stay.");
       return { ...shared, covered: null, files: sourceFiles, noProductCode: false };
     });

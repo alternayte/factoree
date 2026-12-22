@@ -174,6 +174,8 @@ export class Run {
   reviewBuild: Promise<unknown> | null = null;
   /** docs/specs/run-speed.md. The reviewer that runs beside user validation. */
   liveReview: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
+  /** docs/specs/check-file-policy.md. The original tests run in the reviewer's check sprite, once it started. */
+  liveOriginalTests: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
   skillSources: SkillSources | null = null;
   skillProposalsSent = false;
   repairs = 0;
@@ -211,6 +213,18 @@ export class Run {
 
   progress(message: string): Promise<void> {
     return notify(() => activities.postProgress({ sessionId: this.input.agentSessionId, message }));
+  }
+
+  /**
+   * docs/specs/check-file-policy.md. Stops an original tests run whose change a repair replaces, or
+   * whose Run ends. A Run that started none adds no command.
+   */
+  async cancelOriginalTests(): Promise<void> {
+    const tests = this.liveOriginalTests;
+    this.liveOriginalTests = null;
+    if (tests === null) return;
+    tests.scope.cancel();
+    await tests.branch;
   }
 
   /** Ends the Run on its deadline when no time remains. */
@@ -265,6 +279,7 @@ export class Run {
         review.scope.cancel();
         await review.branch;
       }
+      if (this.liveOriginalTests !== null) await this.cancelOriginalTests();
       // docs/specs/early-review-sprite.md. A reviewer's check sprite that still builds ends first.
       const pendingBuild = this.reviewBuild;
       this.reviewBuild = null;

@@ -1,3 +1,4 @@
+import { CHECK_FILE_POLICIES } from "~/domain/products/check-file-policy.js";
 import type { SandboxProviderStore } from "~/domain/settings/sandbox-providers.js";
 import type { FastifyInstance } from "fastify";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
@@ -98,6 +99,8 @@ const updateSchema = z
     // docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC month, in USD. Null clears it.
     maxRunCostUsd: costLimit,
     monthlyBudgetUsd: costLimit,
+    // docs/specs/check-file-policy.md. Each change writes a policy history row.
+    checkFilePolicy: z.enum(CHECK_FILE_POLICIES),
     // R-4. The egress ceiling of every sandbox of this Product. A repository can only narrow it.
     allowedDomains: z.array(z.string().min(1)).transform((domains, context) => {
       try {
@@ -415,7 +418,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       body.data.riskCaps !== undefined ||
       body.data.allowedDomains !== undefined ||
       body.data.maxRunCostUsd !== undefined ||
-      body.data.monthlyBudgetUsd !== undefined
+      body.data.monthlyBudgetUsd !== undefined ||
+      body.data.checkFilePolicy !== undefined
     ) {
       const before = await dependencies.products.findById(tenant.id, request.params.id);
       product = await dependencies.products.updatePolicy(
@@ -427,6 +431,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
           ...(body.data.allowedDomains === undefined ? {} : { allowedDomains: body.data.allowedDomains }),
           ...(body.data.maxRunCostUsd === undefined ? {} : { maxRunCostUsd: body.data.maxRunCostUsd }),
           ...(body.data.monthlyBudgetUsd === undefined ? {} : { monthlyBudgetUsd: body.data.monthlyBudgetUsd }),
+          ...(body.data.checkFilePolicy === undefined ? {} : { checkFilePolicy: body.data.checkFilePolicy }),
         },
         actorOf(request),
       );

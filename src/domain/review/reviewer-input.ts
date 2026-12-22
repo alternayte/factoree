@@ -17,6 +17,8 @@ export interface BuildReviewerInput {
   sourceDiff: string;
   diffTruncated: boolean;
   changedFiles: string[];
+  /** docs/specs/check-file-policy.md. Each test file of the base that the change edits or deletes. */
+  testFiles?: ReadonlyArray<{ path: string; change: "edited" | "deleted" }>;
   verificationSummary: string;
   repositoryInstructions: string;
   reportPath: string;
@@ -49,6 +51,7 @@ export const buildReviewerInput = (input: BuildReviewerInput): ReviewerInput => 
       sourceDiff: input.sourceDiff,
       diffTruncated: input.diffTruncated,
       changedFiles: input.changedFiles,
+      testFiles: input.testFiles ?? [],
       verificationSummary: input.verificationSummary,
       repositoryInstructions: input.repositoryInstructions,
       reportPath: input.reportPath,

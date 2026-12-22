@@ -1,3 +1,5 @@
+import { checkDefiningFilesOf } from "~/domain/runs/check-defining-files.js";
+import { isTestFile } from "~/domain/validation/original-tests.js";
 import { isSourceFile, reportLinesOf, type CoverageReport } from "~/domain/validation/coverage.js";
 
 /** docs/specs/test-review.md. Coverage of the product code, by repository path. Pure: no I/O. */
@@ -8,8 +10,14 @@ export interface ProductCoverage {
   covered: Record<string, number[]>;
 }
 
-export const productCoverageOf = (report: CoverageReport, repositoryFiles: readonly string[], isTestPath: (path: string) => boolean): ProductCoverage => {
-  const product = repositoryFiles.filter((path) => isSourceFile(path) && !isTestPath(path));
+/**
+ * True for a source file that is no test and defines no check. A `conftest.py` or a test runner config
+ * is no product code, so a test that runs only such a file covers none.
+ */
+export const isProductFile = (path: string): boolean => isSourceFile(path) && !isTestFile(path, []) && checkDefiningFilesOf([path]).length === 0;
+
+export const productCoverageOf = (report: CoverageReport, repositoryFiles: readonly string[]): ProductCoverage => {
+  const product = repositoryFiles.filter(isProductFile);
   const lines = reportLinesOf(report, product);
   const covered: Record<string, number[]> = {};
   for (const [path, entry] of lines) if (entry.covered.size > 0) covered[path] = [...entry.covered].sort((a, b) => a - b);

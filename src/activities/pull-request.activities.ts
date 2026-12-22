@@ -63,12 +63,14 @@ import {
   gateGaps,
   mergeabilityOf,
   mergeMethodOf,
+  NO_CHECK_FILE_HOLD,
   openChangeRequests,
   reviewAppHoldNotice,
   unmetConditions,
   type AutoMergeGate,
   type AutoMergePort,
   type BringCurrentReason,
+  type CheckFileHold,
   type Mergeability,
 } from "~/domain/pull-requests/auto-merge.js";
 import {
@@ -113,6 +115,8 @@ import {
   type ReviewAppHold,
   type ReviewThreadOnGitHub,
 } from "~/domain/pull-requests/review-apps.js";
+
+import { heldFilesOfPullRequest } from "~/domain/validation/original-tests.js";
 
 export interface PullRequestActivityDependencies {
   pullRequests: PullRequestStore;
@@ -337,6 +341,34 @@ const reviewAppHoldsOn = async (
   return reviewAppHolds({ apps, checks, threads, factoreeSlug: self });
 };
 
+/**
+ * docs/specs/check-file-policy.md. The files that hold an L4 merge of this head back, from the policy
+ * the product has now. The record names the files of the head Factoree checked last. Any other head,
+ * such as one a person pushed, gets its files from GitHub, so a hold never belongs to an old head. The
+ * files of the other targets of a change set stay, because their pull requests did not move. A list
+ * that GitHub cut holds the head too, because a check file can be in the rest.
+ */
+const checkFileHoldOn = async (
+  dependencies: PullRequestActivityDependencies,
+  record: PublishedPullRequest,
+  productId: string,
+  headSha: string,
+  installationId: string,
+): Promise<CheckFileHold> => {
+  if (record.autonomyLevel !== "L4") return NO_CHECK_FILE_HOLD;
+  const product = await dependencies.products.findById(record.tenantId, productId);
+  if (product?.checkFilePolicy === "allow") return NO_CHECK_FILE_HOLD;
+  if (record.checkFilesHeadSha === headSha) return { files: record.checkFiles, listCut: false };
+  const changed = await dependencies.reviews.changedFiles(record.repositoryFullName, record.number, installationId);
+  const files = heldFilesOfPullRequest(changed.files);
+  if ((await dependencies.changeSets.changeSetOfPullRequest(record.tenantId, record.id)) === null) return { files, listCut: changed.cut };
+  const own = `${record.repositoryFullName}/`;
+  return {
+    files: [...files.map((file) => `${own}${file}`), ...record.checkFiles.filter((file) => !file.toLowerCase().startsWith(own.toLowerCase()))],
+    listCut: changed.cut,
+  };
+};
+
 /** DI-21.214. The SHA-256 fingerprint of a review app finding with no thread. */
 const fingerprintOf = (finding: ReviewAppFinding): string =>
   createHash("sha256").update(unthreadedFindingFingerprintText(finding)).digest("hex");
@@ -346,6 +378,9 @@ const labelOf = (firstComment: string): { label?: string } => {
   const label = findingLabelOf(firstComment);
   return label === null ? {} : { label };
 };
+
+/** docs/specs/check-file-policy.md. The states of a head that name the files that hold its merge back. */
+const NAMES_HOLD: ReadonlySet<StateCheckState["kind"]> = new Set(["waiting", "pushed", "no_commit", "handover"]);
 
 const CHANGE_SET_LOCK_STALE_MS = 24 * 60 * 60_000;
 
@@ -1074,10 +1109,21 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         break;
     }
 
+    // docs/specs/check-file-policy.md. A state that ends on the current head names the files that hold
+    // its L4 merge back. A failed read costs only that line.
+    let held = NO_CHECK_FILE_HOLD;
+    if (record.state === "open" && writes.some((write) => NAMES_HOLD.has(write.state.kind))) {
+      try {
+        held = await checkFileHoldOn(dependencies, record, origin.productId, record.headSha, installationId);
+      } catch (error) {
+        dependencies.logger.warn("the check files of the state check were not read", { ...log, error: String(error) });
+      }
+    }
+
     let written = false;
     for (const write of writes) {
       // DI-21.408. The summary quotes human and app text, and anyone who reads the repository reads it.
-      const rendered = stateCheckView(write.state, links);
+      const rendered = stateCheckView(write.state, links, write.headSha === record.headSha ? held : NO_CHECK_FILE_HOLD);
       const redact = dependencies.redactText ?? ((text: string) => text);
       const view = { ...rendered, title: redact(rendered.title), summary: redact(rendered.summary) };
       const outcome = await checks.write({ slug, headSha: write.headSha, installationId, view, detailsUrl: runPage, when: write.when });
@@ -1632,14 +1678,27 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     baseSha: string;
     runId: string;
     autonomyLevel: string;
+    /** docs/specs/check-file-policy.md. The files of the set for this head. Absent in an older history. */
+    checkFiles?: string[];
   }): Promise<{ recorded: boolean }> {
     const recorded = await dependencies.changeSets.recordCheckedHead(input.tenantId, input.pullRequestId, {
       headSha: input.headSha,
       baseSha: input.baseSha,
       runId: input.runId,
       autonomyLevel: input.autonomyLevel,
+      ...(input.checkFiles === undefined ? {} : { checkFiles: input.checkFiles }),
     });
     if (!recorded) dependencies.logger.info("the head moved after the set run checked it, so it stays unverified", { pull_request_id: input.pullRequestId, step: "pull_request_record" });
+    return { recorded };
+  },
+
+  /**
+   * docs/specs/check-file-policy.md. Writes the files of the whole set to an open pull request whose head
+   * a bring-current run of the set checked and did not move. Its verified head and level stay.
+   */
+  async recordCheckFiles(input: { tenantId: string; pullRequestId: string; headSha: string; checkFiles: string[] }): Promise<{ recorded: boolean }> {
+    const recorded = await dependencies.changeSets.recordCheckFiles(input.tenantId, input.pullRequestId, { headSha: input.headSha, checkFiles: input.checkFiles });
+    if (!recorded) dependencies.logger.info("the head moved, so its check files stay unread", { pull_request_id: input.pullRequestId, step: "pull_request_record" });
     return { recorded };
   },
 
@@ -1754,6 +1813,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       pullRequest,
       reviewAppHolds,
       changeRequests,
+      checkFileHold: await checkFileHoldOn(dependencies, record, facts.productId, pullRequest.headSha, installationId).catch((error: unknown) => {
+        // A head Factoree did not verify never merges, so a failed read must not keep auto-merge on.
+        if (pullRequest.headSha === record.verifiedHeadSha) throw error;
+        return NO_CHECK_FILE_HOLD;
+      }),
     });
     // docs/specs/pr-review-merge-and-deploy.md, D7, DI-21.157. In a change set, a consumer pull request
     // takes auto-merge only after every provider pull request merged.

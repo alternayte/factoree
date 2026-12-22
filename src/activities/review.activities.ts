@@ -44,8 +44,12 @@ import {
   ReviewReportInvalidError,
   type ReviewFinding,
   type ReviewGuideEntry,
+  type ReviewTestEdit,
+  testEditsOf,
 } from "~/domain/review/review-report.js";
 import { decideReview, failureLine } from "~/domain/review/blocking.js";
+import { testPathsIn } from "~/domain/validation/original-tests.js";
+import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import type { ReviewFindingStore } from "~/domain/review/review-finding-store.js";
 import { attachRunnerEnvironment } from "~/domain/products/runner-credentials.js";
 import type { RunStageStore } from "~/domain/runs/run-stage.js";
@@ -155,6 +159,14 @@ export interface ReviewActivityOutput {
   reportProblem: string | null;
   /** Every path the change touched, relative to the primary worktree. */
   changedFiles: string[];
+  /**
+   * docs/specs/check-file-policy.md. The test files of the base that the change edits or deletes, as
+   * `<owner/repo>/<path>` in a change set. A usable review names them, and the original tests run
+   * starts from them. Absent in a history from before it existed, and when the change has none.
+   */
+  testFiles?: string[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves, as the reviewer says. Absent with `testFiles`. */
+  testEdits?: ReviewTestEdit[];
   /**
    * The git tree object of the primary worktree, taken after the Reviewer session returned. It
    * is the identity of the content the independent review examined. The publication compares it
@@ -491,6 +503,21 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       // first attempt took, so a write before the worker stopped is still caught.
       const beforeFingerprint = await steps.fact("tree", treeFingerprint);
 
+      // docs/specs/check-file-policy.md. The edited and deleted test files, read from the staged
+      // worktree. The prompt asks which criterion each edit serves, and the answer gates nothing.
+      const frozenTestPaths = storedContract.assertions.flatMap((assertion) => (assertion.testPath === undefined ? [] : [assertion.testPath]));
+      const testFiles: Array<{ path: string; change: "edited" | "deleted" }> = [];
+      for (const target of setTargets ?? [{ repository: null, path: input.primaryPath, baseSha: input.baseSha }]) {
+        const { changes } = await readTestFileChanges(dependencies, {
+          ref,
+          path: target.path,
+          baseSha: target.baseSha,
+          tree: null,
+          testPaths: target.repository === null ? frozenTestPaths : testPathsIn(frozenTestPaths, target.repository),
+        });
+        testFiles.push(...changes.map((change) => ({ path: target.repository === null ? change.path : `${target.repository}/${change.path}`, change: change.change })));
+      }
+
       // The tree object cannot see `HEAD` or the ref set. A Reviewer that commits, resets, or
       // creates a branch changes the base the patch is taken against, and no tree comparison
       // catches that. SDD section 40 requires an independent review, not an edit.
@@ -527,6 +554,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         sourceDiff: diff.text,
         diffTruncated: diff.truncated,
         changedFiles: diff.changedFiles,
+        testFiles,
         verificationSummary: input.verificationSummary,
         repositoryInstructions: input.repositoryInstructions,
         reportPath,
@@ -797,6 +825,15 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         reportUsable: true,
         reportProblem: null,
         changedFiles: diff.changedFiles,
+        ...(testFiles.length === 0
+          ? {}
+          : {
+              testFiles: testFiles.map((file) => file.path),
+              testEdits: testEditsOf(
+                report.testEdits,
+                testFiles.map((file) => file.path),
+              ).map((edit) => ({ path: edit.path, reason: dependencies.redactor.redactText(edit.reason) })),
+            }),
         // The identity of the reviewed content. The publication refuses a tree that differs.
         worktreeSha: afterFingerprint,
         hang: null,

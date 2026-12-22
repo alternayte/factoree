@@ -1,4 +1,4 @@
-import type { AccountConfig, PreviewConfig, ServicesConfig, VerificationCommand } from "./project-runtime-config.js";
+import type { AccountConfig, PreviewConfig, ServicesConfig, TestReportConfig, VerificationCommand } from "./project-runtime-config.js";
 import type { BrowserLimits } from "~/domain/validation/browser-limits.js";
 import type { PlanTargetRules } from "~/domain/validation/validation-plan.js";
 import type { ProcessRef, Sandbox, SandboxRef } from "./sandbox.js";
@@ -35,6 +35,8 @@ export interface SetCheckTarget {
   bootstrapCommand: string | null;
   /** The verify commands of the target, named `<owner/repo>: <name>`, with its folder. */
   verifyCommands: VerificationCommand[];
+  /** docs/specs/check-file-policy.md. `verify.testReport` of the target. Absent in a fact an older worker recorded. */
+  testReport?: TestReportConfig | null;
 }
 
 /**

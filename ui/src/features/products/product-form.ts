@@ -40,6 +40,8 @@ export type ProductForm = {
   effort: Record<Role, string>;
   defaultAutonomy: AutonomyLevel;
   riskCaps: { label: string; level: AutonomyLevel }[];
+  /** docs/specs/check-file-policy.md. What a change to a check-defining file or a weakened test does. */
+  checkFilePolicy: Product["checkFilePolicy"];
   allowedDomains: string;
   /** docs/specs/retro-agent.md. The product goal in markdown. Empty clears it. */
   productGoal: string;
@@ -120,6 +122,7 @@ export function formOf(p: Product): ProductForm {
     effort: roleValues((role) => p.effort[role] ?? ""),
     defaultAutonomy: asLevel(p.defaultAutonomy),
     riskCaps: Object.entries(p.riskCaps ?? {}).map(([label, level]) => ({ label, level: asLevel(level) })),
+    checkFilePolicy: p.checkFilePolicy,
     allowedDomains: p.allowedDomains.join("\n"),
     productGoal: p.productGoal ?? "",
     keepTranscripts: p.keepTranscripts,
@@ -131,6 +134,17 @@ export function formOf(p: Product): ProductForm {
     monthlyBudgetUsd: p.monthlyBudgetUsd === null ? "" : String(p.monthlyBudgetUsd),
   };
 }
+
+/** docs/specs/check-file-policy.md. The choices of "Changes to checks", with what each one does. */
+export const CHECK_FILE_POLICY_CHOICES: { value: ProductForm["checkFilePolicy"]; label: string; hint: string }[] = [
+  {
+    value: "hold",
+    label: "Hold the merge",
+    hint: "The pull request opens ready for review and lists the files first. Factoree never turns on auto-merge for it.",
+  },
+  { value: "draft", label: "Open a draft", hint: "The pull request opens as a draft and lists the files first." },
+  { value: "allow", label: "Allow", hint: "Factoree only lists the files. At L4 the pull request can merge with no human." },
+];
 
 type Limits = { key: keyof ProductForm; label: string; min: number; max: number };
 
@@ -237,6 +251,7 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
       effort: roleValues(effort),
       defaultAutonomy: form.defaultAutonomy,
       riskCaps,
+      checkFilePolicy: form.checkFilePolicy,
       allowedDomains: form.allowedDomains
         .split(/[\s,]+/)
         .map((d) => d.trim())

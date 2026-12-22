@@ -76,6 +76,8 @@ const build = (
     reviewAppNoticeKey: null,
     previewUrl: null,
     previewHeadSha: null,
+    checkFiles: [],
+    checkFilesHeadSha: null,
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -197,6 +199,7 @@ const build = (
     lineComment: (_slug, commentId) => Promise.resolve(liveLineComments.get(commentId) ?? null),
     lineComments: () => Promise.resolve([...liveLineComments.values()].flatMap((comment) => (comment === null ? [] : [comment]))),
     commentBodies: () => Promise.resolve([...commented, ...replied.map((entry) => entry.body)].map((body) => ({ authorLogin: "factoreetemp[bot]", body }))),
+    changedFiles: () => Promise.reject(new Error("not used")),
   };
   const activities = createPullRequestActivities({
     pullRequests: store,
@@ -253,6 +256,7 @@ const build = (
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),

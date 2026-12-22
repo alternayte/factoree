@@ -98,6 +98,7 @@ The image has these commands:
 Each feature below has a live check in [docs/build/live-matrix.md](docs/build/live-matrix.md) that has not passed on a release. The UI shows "Preview" on its page or setting. `npm run gen` writes this list from the matrix.
 
 <!-- preview-features:start -->
+- `check-file-policy`: [Check file policy](docs/specs/check-file-policy.md)
 - `commit-format`: [Commit format](docs/specs/commit-format.md)
 - `openspec`: [OpenSpec](docs/specs/openspec.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)

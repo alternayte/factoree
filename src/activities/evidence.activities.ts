@@ -1,3 +1,5 @@
+import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import { scenarioCitationsOf } from "~/domain/openspec/spec-change.js";
 import { latestBaseOutcomes, type BaseOutcomeRecord, type BaseOutcomeStore } from "~/domain/validation/base-run.js";
 import type { PullRequestPort } from "~/domain/publishing/pull-request.js";
@@ -10,7 +12,7 @@ import {
   type PullRequestBodyTarget,
 } from "~/domain/publishing/pull-request-body.js";
 import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
-import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
+import type { ReviewGuideEntry, ReviewTestEdit } from "~/domain/review/review-report.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { NOT_CHECKED_REASON } from "~/domain/runs/run-draft.js";
 import { ApplicationFailure } from "@temporalio/activity";
@@ -330,6 +332,9 @@ export interface PublishProofPackActivityInput {
   autonomyReasons: string[];
   /** docs/specs/check-isolation.md. Changed files that define a check. */
   checkDefiningFiles: string[];
+  /** docs/specs/check-file-policy.md. The weakened test files, and the policy the run read. Absent in an older history. */
+  weakenedTests?: WeakenedTests[];
+  checkFilePolicy?: CheckFilePolicy;
   /**
    * docs/specs/draft-of-failed-run.md. The draft of a failed run: the attempt whose check sprite
    * received the published patch, and whether a review of it finished. Only the results, the
@@ -345,6 +350,8 @@ export interface PublishProofPackActivityInput {
    */
   pullRequestBodies?: PullRequestBodyTarget[];
   whereToLook?: ReviewGuideEntry[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves. */
+  testEdits?: ReviewTestEdit[];
   /**
    * docs/specs/proof-without-a-page.md. Why the run has no base run: a change set, or the product
    * setting. Absent when it ran one, and in a history recorded before the base run.
@@ -757,6 +764,8 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       autonomyLevel: input.autonomyLevel,
       autonomyReasons: input.autonomyReasons,
       checkDefiningFiles: input.checkDefiningFiles,
+      ...(input.weakenedTests === undefined ? {} : { weakenedTests: input.weakenedTests }),
+      ...(input.checkFilePolicy === undefined ? {} : { checkFilePolicy: input.checkFilePolicy }),
       visualEvidenceGap: input.visualEvidenceGap ?? null,
       needsYourEye,
       fakes: (input.fakes ?? []).map((fake) => ({ service: fake.service, name: fake.name, ...(fake.target === undefined ? {} : { target: fake.target }) })),
@@ -809,6 +818,7 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       ...(input.pullRequestFollowUp === undefined ? {} : { pullRequestFollowUp: input.pullRequestFollowUp }),
       // DI-21.220. A preview after the proof pack rewrites the body from this stored input.
       ...(input.whereToLook === undefined ? {} : { whereToLook: input.whereToLook }),
+      ...(input.testEdits === undefined ? {} : { testEdits: input.testEdits }),
       ...(input.pullRequestBodies === undefined ? {} : { bodyTargets: input.pullRequestBodies }),
     };
 

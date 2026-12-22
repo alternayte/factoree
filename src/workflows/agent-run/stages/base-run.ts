@@ -49,7 +49,7 @@ export interface BaseProofInput {
 }
 
 /** The budget a proof step may spend, or 0 when it must not start. */
-const stepBudget = (run: Run): number => {
+export const stepBudget = (run: Run): number => {
   const left = run.remainingMs() - PUBLICATION_RESERVE_MS;
   return left < BASE_STEP_FLOOR_MS ? 0 : left;
 };
