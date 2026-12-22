@@ -1021,11 +1021,11 @@ Not built.
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | not run | by hand |  |  |  |  |  |
+| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | not run | by hand |  |  |  |  |  |
+| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | not run | by hand |  |  |  |  |  |
+| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | not run | by hand |  |  |  |  |  |
+| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | not run | by hand |  |  |  |  |  |
 
 ## webhook-recovery
 
