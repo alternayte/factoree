@@ -21,6 +21,7 @@ const {
   runWorker,
   endedWorkSandboxes,
   duringResume,
+  contextCalls,
 } = harness;
 
 beforeAll(async () => {
@@ -126,7 +127,7 @@ describe("AT-08 — an unresolvable conflict stops the Run and asks one question
       const handle = await start("ses-at08g");
       await waitForStatus(handle, "WAITING_FOR_INPUT");
       await environment.sleep("3 hours");
-      // A message during the resume of the sandbox answers nothing.
+      // A message during the resume of the sandbox does not replace the answer to the question.
       duringResume.set("run-ses-at08g", () => handle.signal(humanInputSignal, "Rename the button too."));
       await handle.signal(humanInputSignal, "ADR-042 governs the notification channel.");
       return handle.result();
@@ -136,9 +137,9 @@ describe("AT-08 — an unresolvable conflict stops the Run and asks one question
 
     expect(result.status).toBe("READY_FOR_HUMAN");
     expect(preparedOf("run-ses-at08g").map((call) => call.primary.ref)).toEqual([PRIMARY_SHA, PRIMARY_SHA]);
-    const answers = implementsOf("run-ses-at08g")[0]?.humanDecisions?.join("\n");
-    expect(answers).toContain("ADR-042 governs the notification channel.");
-    expect(answers).not.toContain("Rename the button too.");
+    expect(contextCalls.filter((call) => call.runId === "run-ses-at08g").at(-1)?.decisions.map((decision) => decision.answer)).toEqual([
+      "ADR-042 governs the notification channel.",
+    ]);
     expect(completionsOf("run-ses-at08g").at(-1)?.waitedMs).toBeGreaterThanOrEqual(3 * 60 * 60_000);
   });
 

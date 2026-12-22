@@ -600,7 +600,7 @@ export class Run {
     await notify(() => activities.postElicitation({ sessionId: this.input.agentSessionId, question: question.question }));
     const answers = () => this.stopped || this.control.humanInputs.length > answersBefore;
     // SDD section 23 permits one question at a time, so the last input belongs to this question. It is
-    // read when the wait ends: a message that arrives while the sandbox resumes answers nothing.
+    // read when the wait ends: a message that arrives while the sandbox resumes does not replace it.
     const lastInput = () => this.control.humanInputs[this.control.humanInputs.length - 1] ?? "";
     let answered: boolean;
     let answer: string;
