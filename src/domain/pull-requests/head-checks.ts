@@ -26,19 +26,24 @@ const excuses = (check: CheckOnCommit): boolean => failed(check) && (check.kind 
 
 const keyOf = (check: CheckOnCommit): string => `${check.kind}:${check.appSlug ?? ""}:${check.name}`;
 
+/** A run that ended with one of these decided nothing, so a newer run of the same name takes its place. */
+const REPLACEABLE_CHECK_RUN = new Set(["cancelled", "stale"]);
+
 /**
- * The newest check run per app and name, and the newest commit status per context. GitHub answers the
- * latest run of each check suite, so a head with two suites holds an old run next to a newer one. The
- * run ids grow, and GitHub lists the statuses newest first.
+ * The newest commit status per context, and each check run that no newer run replaces. GitHub answers
+ * the latest run of each check suite, and a check run does not name its workflow. So two runs of one
+ * name can be two workflows, and a newer pass must never hide a failed or a pending run. Only a
+ * cancelled or stale run gives way to a newer run of the same app and name. The run ids grow, and
+ * GitHub lists the statuses newest first.
  */
-const newestOf = (checks: readonly CheckOnCommit[]): CheckOnCommit[] => {
-  const newest = new Map<string, CheckOnCommit>();
-  for (const check of checks) {
-    const known = newest.get(keyOf(check));
-    if (known === undefined || (check.id ?? 0) > (known.id ?? 0)) newest.set(keyOf(check), check);
-  }
-  return [...newest.values()];
-};
+const currentOf = (checks: readonly CheckOnCommit[]): CheckOnCommit[] =>
+  checks.filter((check, index) =>
+    check.kind === "status"
+      ? checks.findIndex((other) => keyOf(other) === keyOf(check)) === index
+      : !check.completed ||
+        !REPLACEABLE_CHECK_RUN.has(check.conclusion ?? "") ||
+        !checks.some((other) => keyOf(other) === keyOf(check) && (other.id ?? 0) > (check.id ?? 0)),
+  );
 
 /** GitHub creates the checks of a push a few seconds after it, and an outside CI service some minutes after it. */
 export const CHECK_START_GRACE_MS = 10 * 60_000;
@@ -57,11 +62,13 @@ export const headCheckHolds = (input: {
   inGrace: boolean;
 }): HeadCheckHold[] => {
   const counted = (checks: readonly CheckOnCommit[]) =>
-    newestOf(checks).filter((check) => !isCheckOfFactoree(check, input.factoreeSlug) && !input.reviewApps.some((app) => checksOfApp([check], app).length > 0));
+    currentOf(checks).filter((check) => !isCheckOfFactoree(check, input.factoreeSlug) && !input.reviewApps.some((app) => checksOfApp([check], app).length > 0));
   const head = counted(input.head);
   const base = counted(input.base);
   if (head.length === 0) return input.inGrace && base.length > 0 ? [{ reason: "not_started", names: [] }] : [];
-  const excused = new Set(base.filter(excuses).map(keyOf));
+  // One pass of that name on the base means that the base does not always fail it, so nothing is excused.
+  const basePasses = new Set(base.filter((check) => !excuses(check)).map(keyOf));
+  const excused = new Set(base.filter(excuses).map(keyOf).filter((key) => !basePasses.has(key)));
   const names = (matching: readonly CheckOnCommit[]) => [...new Set(matching.map((check) => check.name))];
   const pending = names(head.filter((check) => !check.completed));
   const broken = names(head.filter((check) => failed(check) && !excused.has(keyOf(check))));

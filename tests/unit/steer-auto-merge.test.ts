@@ -568,8 +568,14 @@ describe("headCheckHolds", () => {
     expect(holds([run(1, "test", "failure")], [run(2, "test", conclusion)])).toEqual([]);
   });
 
-  it("reads only the newest run of one app and name, on the head and on the base", () => {
+  it("replaces only a cancelled or stale run with a newer run of one app and name", () => {
     expect(holds([run(5, "test", "cancelled"), run(9, "test", "success")], [])).toEqual([]);
+    expect(holds([run(5, "test", "stale"), run(9, "test", "success")], [])).toEqual([]);
+    expect(holds([run(5, "test", "success"), run(9, "test", "cancelled")], [])).toEqual(failed);
+    // Two workflows can hold a job of one name, so a newer pass hides no failure and no pending run.
+    expect(holds([run(5, "test", "failure"), run(9, "test", "success")], [])).toEqual(failed);
+    expect(holds([run(5, "test", null), run(9, "test", "success")], [])).toEqual([{ reason: "pending", names: ["test"] }]);
+    expect(holds([run(5, "test", "failure")], [run(3, "test", "success"), run(4, "test", "failure")])).toEqual(failed);
     expect(holds([run(9, "test", "failure"), run(5, "test", "success")], [])).toEqual(failed);
     // The base passes again, so its old failure excuses nothing.
     expect(holds([run(9, "test", "failure")], [run(3, "test", "failure"), run(4, "test", "success")])).toEqual(failed);
