@@ -1,4 +1,5 @@
-import { ActivityFailure, ApplicationFailure, log, ParentClosePolicy, patched, proxyActivities, sleep, startChild, workflowInfo } from "@temporalio/workflow";
+import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
+import { ActivityFailure, ApplicationFailure, CancellationScope, log, ParentClosePolicy, patched, proxyActivities, sleep, startChild, workflowInfo } from "@temporalio/workflow";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
 import { testReviewWorkflowId } from "../domain/test-review/test-review.js";
@@ -47,12 +48,24 @@ export interface RetroWorkflowInput {
  * workflow and outlives the retro. A fault here never fails the retro.
  */
 const startTestReviews = async (input: { tenantId: string; retroId: string; productIds: string[] }): Promise<void> => {
+  let reviewIds: string[];
   try {
-    for (const reviewId of await record.claimTestReviews(input)) {
-      await startChild(testReviewWorkflow, { workflowId: testReviewWorkflowId(reviewId), args: [{ reviewId }], parentClosePolicy: ParentClosePolicy.ABANDON });
-    }
+    reviewIds = await record.claimTestReviews(input);
   } catch (error) {
     log.warn("the retro started no test review", { retro_id: input.retroId, error: messageOf(error) });
+    return;
+  }
+  for (const reviewId of reviewIds) {
+    try {
+      await startChild(testReviewWorkflow, { workflowId: testReviewWorkflowId(reviewId), args: [{ reviewId }], parentClosePolicy: ParentClosePolicy.ABANDON });
+    } catch (error) {
+      if (error instanceof WorkflowExecutionAlreadyStartedError) continue;
+      log.warn("a test review did not start", { retro_id: input.retroId, review_id: reviewId, error: messageOf(error) });
+      // An open review with no workflow would hold its repository, and nobody would end it.
+      await CancellationScope.nonCancellable(() =>
+        record.finishTestReview({ reviewId, status: "failed", reason: `The review did not start: ${messageOf(error)}` }),
+      ).catch((failure: unknown) => log.warn("a test review that did not start stays open", { review_id: reviewId, error: messageOf(failure) }));
+    }
   }
 };
 

@@ -104,7 +104,10 @@ export class PrismaTestReviewStore {
         return input.retroId !== null && running.retroId === input.retroId ? { kind: "started" as const, review: toReview(running) } : { kind: "running" as const, reviewId: running.id };
       }
       if (input.trigger === "retro") {
-        const recent = await tx.testReview.count({ where: { ...where, startedAt: { gt: new Date(input.now.getTime() - TEST_REVIEW_INTERVAL_MS) } } });
+        // A failed review with no deadline never started: its workflow pinned no commit.
+        const recent = await tx.testReview.count({
+          where: { ...where, startedAt: { gt: new Date(input.now.getTime() - TEST_REVIEW_INTERVAL_MS) }, NOT: { status: "failed", deadlineAt: null } },
+        });
         if (recent > 0) return { kind: "recent" as const };
       }
       const row = await tx.testReview.create({
@@ -275,6 +278,11 @@ export class PrismaTestReviewStore {
 
   allSandboxesOf(reviewId: string): Promise<Array<{ adapter: string; sandboxId: string }>> {
     return this.sandboxesOf(testReviewSandboxPrefix(reviewId));
+  }
+
+  /** How many sandboxes of the review a run took so far. */
+  async evictionsOf(reviewId: string): Promise<number> {
+    return (await this.prisma.testReview.findUniqueOrThrow({ where: { id: reviewId }, select: { evictions: true } })).evictions;
   }
 
   /** False once another sandbox took the slot of this one, so a failed command there proves nothing. */

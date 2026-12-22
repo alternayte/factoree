@@ -129,6 +129,8 @@ export interface ProposalEvidence {
   testsAfter?: number;
   /** The tests that the patch removes, by id, once per run of the id. */
   removedTests?: string[];
+  /** The files that the patch changes, as git names them. */
+  changedFiles?: string[];
   inspection?: RemovalInspection;
   faults?: FaultCheckState;
 }

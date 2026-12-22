@@ -15,7 +15,7 @@ import type { SecretStore } from "~/domain/products/secret-store.js";
 import { applyPatch, PatchError } from "~/domain/publishing/patch.js";
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
 import { resolveRetroRole } from "~/domain/retro/retro-settings.js";
-import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
+import type { AgentRunnerRegistry, AgentRunResult } from "~/domain/runs/agent-runner.js";
 import { projectDefaultsOf } from "~/domain/runs/build-ahead.js";
 import { budgetSpent, formatUsd } from "~/domain/runs/cost-limits.js";
 import { mappedConfigOf } from "~/domain/runs/mapped-config.js";
@@ -27,8 +27,8 @@ import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-mana
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { DEFAULT_WORKSPACE_PATH } from "~/domain/runs/sprite-reaper.js";
-import { isProductFile, lostLinesOf, productCoverageOf, runsNoProductCode, type ProductCoverage } from "~/domain/test-review/covered-lines.js";
-import { checkFaults } from "~/domain/test-review/fault-check.js";
+import { isProductFile, lostLinesOf, productCoverageOf, runsNoProductCode, unmatchedLine, type ProductCoverage } from "~/domain/test-review/covered-lines.js";
+import { checkFaults, tooManyFilesLine } from "~/domain/test-review/fault-check.js";
 import { baselineTestsOf, cannotSaveEnough, differenceOf, MEASURED_RUNS, savesEnough, testCountsOf, testTimesOf, totalOf } from "~/domain/test-review/measurement.js";
 import { changedFilesProblem, MAX_PATCH_BYTES, MAX_PROPOSALS, proposalsFileSchema, readProposal, reportCommandOf } from "~/domain/test-review/proposal.js";
 import { faultCheckLine, formatSeconds, testFindingText } from "~/domain/test-review/proposal-text.js";
@@ -85,6 +85,8 @@ const CONFIG = ".factoree/config.yaml";
 const SESSION_TIMEOUT_MS = 45 * 60_000;
 /** Below this a session cannot start: the CLI refuses a smaller spend limit. */
 const MIN_SESSION_USD = 0.05;
+/** A hung session with less time left than this gets no second one. */
+const HANG_RETRY_MIN_MS = 5 * 60_000;
 
 /** The review cannot go on, for a reason that a person must read. */
 class ReviewEndedError extends Error {}
@@ -143,7 +145,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
   const inSandbox = async <T>(
     context: Awaited<ReturnType<typeof load>>,
     part: string,
-    options: { patch?: { text: string; kind: NewTestProposal["kind"] }; agentHosts?: string[] },
+    options: { patch?: { text: string; kind: NewTestProposal["kind"]; changed?: (files: string[]) => void }; agentHosts?: string[] },
     work: (target: TestSandbox, prepared: PreparedSandbox) => Promise<T>,
   ): Promise<T> => {
     const { review, product, repository, url } = context;
@@ -164,6 +166,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
     }
     let dropped: ProposalDroppedError | null = null;
     let prepared: PreparedSandbox;
+    const evictions = await reviews.evictionsOf(review.id);
     try {
       prepared = await dependencies.sandboxManager.prepare(
         {
@@ -190,11 +193,16 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
           // Factoree reads the changed files from git, never from the agent.
           const changed = await trustedGit(dependencies.sandbox, ref, ["-C", path, "diff", "--cached", "--no-renames", "--name-only", "-z", baseSha]);
           if (changed.exitCode !== 0) throw new Error(`git diff failed in the test review sandbox: ${redactor.redactText(changed.stderr).slice(0, 300)}`);
-          const problem = changedFilesProblem(options.patch.kind, changed.stdout.split("\0").filter((file) => file !== ""));
+          const files = changed.stdout.split("\0").filter((file) => file !== "");
+          options.patch.changed?.(files);
+          const problem = changedFilesProblem(options.patch.kind, files);
           if (problem !== null) throw (dropped = new ProposalDroppedError(problem));
         },
       );
     } catch (error) {
+      // DI-21.566. The failed preparation deleted its sandbox and the lease, so only the count tells
+      // that a run took it first. Each fault after that says nothing about the repository or the patch.
+      if ((await reviews.evictionsOf(review.id)) !== evictions) throw new SandboxSlotUnavailableError("a run took the sandbox slot of the test review while it started");
       if (dropped !== null) throw dropped as ProposalDroppedError;
       // The bootstrap of the unchanged commit passed for the baseline, so the patch broke it. No command
       // exits with -1: the provider gives it when the sandbox went away, so the activity tries again.
@@ -247,23 +255,40 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       const output = `${ref.workspacePath}/test-review`;
       await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", output], cwd: "/" });
       started = true;
-      const result = await dependencies.runners.get(role.runner).run({
-        maxBudgetUsd: leftUsd,
-        runId: testReviewSandboxRunId(review.id, part),
-        tenantId: review.tenantId,
-        role: "retro",
-        sandbox: dependencies.sandbox,
-        ref,
-        workingDirectory: target.path,
-        repositoryPath: target.path,
-        prompt: render({ repository: review.repositoryFullName, repositoryPath: target.path, outputDirectory: output, verifyCommands: prepared.verifyCommands.map(({ name, run }) => ({ name, run })) }, prepared),
-        promptVersion: TEST_REVIEW_PROMPT_VERSION,
-        environment: {},
-        actionPolicy: buildActionPolicy({ role: "retro" }),
-        deadline: Math.min(Date.now() + SESSION_TIMEOUT_MS, review.deadlineAt?.getTime() ?? Number.POSITIVE_INFINITY),
-      });
-      if (result.usage?.costUsd != null) await reviews.addCost(review.id, result.usage.costUsd);
-      if (!(await target.stillHeld())) throw new SandboxTakenError();
+      const deadline = Math.min(Date.now() + SESSION_TIMEOUT_MS, review.deadlineAt?.getTime() ?? Number.POSITIVE_INFINITY);
+      const prompt = render({ repository: review.repositoryFullName, repositoryPath: target.path, outputDirectory: output, verifyCommands: prepared.verifyCommands.map(({ name, run }) => ({ name, run })) }, prepared);
+      const startSession = async (maxBudgetUsd: number): Promise<AgentRunResult> => {
+        const session = await dependencies.runners.get(role.runner).run({
+          maxBudgetUsd,
+          runId: testReviewSandboxRunId(review.id, part),
+          tenantId: review.tenantId,
+          role: "retro",
+          sandbox: dependencies.sandbox,
+          ref,
+          workingDirectory: target.path,
+          repositoryPath: target.path,
+          prompt,
+          promptVersion: TEST_REVIEW_PROMPT_VERSION,
+          environment: {},
+          actionPolicy: buildActionPolicy({ role: "retro" }),
+          deadline,
+        });
+        if (session.usage?.costUsd != null) await reviews.addCost(review.id, session.usage.costUsd);
+        if (!(await target.stillHeld())) throw new SandboxTakenError();
+        return session;
+      };
+      // The tracked files as the agent got them, with the registry mappings. Empty when they equal HEAD.
+      const before = (await trustedGit(dependencies.sandbox, ref, ["-C", target.path, "-c", "user.name=factoree", "-c", "user.email=factoree@localhost", "stash", "create"])).stdout.trim() || "HEAD";
+      let result = await startSession(leftUsd);
+      // docs/specs/agent-session-usage-and-hangs.md. A hung session gets one fresh session more, with
+      // the time and the budget that are left, and no file of the first one.
+      const budgetUsd = leftUsd - (result.usage?.costUsd ?? 0);
+      if (result.outcome === "hung" && deadline - Date.now() >= HANG_RETRY_MIN_MS && budgetUsd >= MIN_SESSION_USD) {
+        logger.warn("the test review session hung, so Factoree starts it once more", { review_id: review.id });
+        await trustedGit(dependencies.sandbox, ref, ["-C", target.path, "checkout", "-f", before, "--", "."]);
+        await dependencies.sandbox.exec(ref, { file: "/bin/sh", args: ["-c", 'rm -rf -- "$0" && mkdir -p -- "$0"', output], cwd: "/" });
+        result = await startSession(budgetUsd);
+      }
       const file = async (name: string, maxBytes: number): Promise<string | null> => {
         const answer = await dependencies.sandbox.exec(ref, { file: "head", args: ["-c", String(maxBytes + 1), "--", `${output}/${name}`], cwd: "/", isolated: true });
         return answer.exitCode === 0 ? answer.stdout : null;
@@ -299,7 +324,8 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
     const measurement = measurementOf(context.review);
     const { evidence } = proposal;
     const number = (evidence.afterMs?.length ?? 0) + 1;
-    const run = await inSandbox(context, proposal.id, { patch: { text: proposal.patch, kind: proposal.kind } }, async (target, prepared) => {
+    const changed = (files: string[]): void => void (evidence.changedFiles = files);
+    const run = await inSandbox(context, proposal.id, { patch: { text: proposal.patch, kind: proposal.kind, changed } }, async (target, prepared) => {
       if (prepared.warmSnapshotId !== measurement.startedFrom) {
         throw new ProposalDroppedError("The warm snapshot of the repository changed during the review, so the times do not compare. Start a new test review.");
       }
@@ -307,7 +333,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
     });
     const at = `Run ${String(number)} of ${String(MEASURED_RUNS)} with the patch`;
     if (!run.passed) throw new ProposalDroppedError(`${at} failed: ${failedTestsOf(run)}.`);
-    if (run.report === null) throw new ProposalDroppedError(`${at} wrote no test report that Factoree reads.`);
+    if (run.report === null) throw new ProposalDroppedError(`${at} passed, but ${run.reportProblem ?? "Factoree read no test report"}.`);
     const counts = testCountsOf(run.report);
     const before = baselineTestsOf(measurement.counts);
     const difference = differenceOf(before, counts);
@@ -349,12 +375,15 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       if (config !== null) {
         const answer = await runCoverage(target, config);
         if ("problem" in answer) problem = answer.problem;
-        else all = productCoverageOf(answer.report, files);
+        else {
+          all = productCoverageOf(answer.report, files);
+          problem = unmatchedLine(all);
+        }
       }
 
       const alone = await runTestsWithCoverage(target, named.run, { tests: report, coverage: named.coverageReport });
       if (!alone.passed || alone.report === null) {
-        throw new ProposalDroppedError(`The command for only these tests ${alone.passed ? "wrote no test report that Factoree reads" : outcomeWords(alone)}, so Factoree cannot see which code they cover. The tests stay.`);
+        throw new ProposalDroppedError(`The command for only these tests ${alone.passed ? `passed, but ${alone.reportProblem ?? "Factoree read no test report"}` : outcomeWords(alone)}, so Factoree cannot see which code they cover. The tests stay.`);
       }
       const ran = Object.keys(testCountsOf(alone.report));
       const others = ran.filter((id) => !candidates.has(id));
@@ -363,6 +392,8 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
         throw new ProposalDroppedError(`The command for only these tests ${others.length > 0 ? `also ran ${some(others)}` : `did not run ${some(absent)}`}, so Factoree cannot see which code they cover. The tests stay.`);
       }
       const own = alone.coverage === null ? null : productCoverageOf(alone.coverage, files);
+      // A covered file that has no name could hold the code that only these tests protect.
+      if (own !== null && own.ambiguous.length > 0) throw new ProposalDroppedError(`The command for only these tests covers code that Factoree cannot name: ${unmatchedLine(own)!}. The tests stay.`);
 
       let command = measurement.command.run;
       let narrowed = false;
@@ -380,21 +411,34 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
         const answer = await runCoverage(target, config);
         if ("problem" in answer) problem = `without the tests, ${answer.problem}`;
         else {
-          const lost = lostLinesOf(all, productCoverageOf(answer.report, files));
+          const without = productCoverageOf(answer.report, files);
+          problem ??= unmatchedLine(without);
+          const lost = lostLinesOf(all, without);
           if (lost.length > 0) throw new ProposalDroppedError(`Without these tests, ${String(lost.length)} ${lost.length === 1 ? "line" : "lines"} of the product code lose their coverage, such as ${some(lost)}. The tests stay.`);
         }
+      }
+      // DI-21.565. A file that is a test only by its name goes with the tests when coverage was compared
+      // and counts no line of it. Else it can be product code.
+      const doubtful = (proposal.evidence.changedFiles ?? []).filter((file) => isProductFile(file) && (problem !== null || all?.files.includes(file) === true));
+      if (doubtful.length > 0) {
+        throw new ProposalDroppedError(`The patch changes ${some(doubtful)}, which only the name shows to be a test, and ${problem ?? "the coverage report counts its lines"}. So it can be product code. The tests stay.`);
       }
       const shared = { coverageNotCompared: problem === null ? null : notCompared(problem), command, narrowed };
       if (own !== null && alone.coverage !== null && runsNoProductCode({ report: alone.coverage, coverage: own, command: named.run }, all)) {
         return { ...shared, covered: {}, files: [], noProductCode: true };
       }
-      if (own !== null && Object.keys(own.covered).length > 0) return { ...shared, covered: own.covered, files: Object.keys(own.covered).sort(), noProductCode: false };
+      const faulty = (covered: RemovalInspection["covered"], names: string[]): RemovalInspection => {
+        const refused = tooManyFilesLine(names);
+        if (refused !== null) throw new ProposalDroppedError(refused);
+        return { ...shared, covered, files: names, noProductCode: false };
+      };
+      if (own !== null && Object.keys(own.covered).length > 0) return faulty(own.covered, Object.keys(own.covered).sort());
       // DI-21.557. With no coverage of the candidates, the agent names the files, and only a fault that
       // the candidates catch too counts, so a wrong name proves nothing.
       const known = new Set(files);
       const sourceFiles = commands.sourceFiles.filter((file) => known.has(file) && isProductFile(file));
       if (sourceFiles.length === 0) throw new ProposalDroppedError("No coverage report shows which code these tests cover, and the agent named no product file of the repository. The tests stay.");
-      return { ...shared, covered: null, files: sourceFiles, noProductCode: false };
+      return faulty(null, sourceFiles);
     });
     await reviews.saveEvidence(proposal.id, { ...proposal.evidence, inspection });
   };
@@ -455,21 +499,27 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
     async claimTestReviews(input: { tenantId: string; retroId: string; productIds: string[] }): Promise<string[]> {
       const started: string[] = [];
       const at = now();
-      for (const productId of input.productIds) {
+      const claim = async (productId: string): Promise<void> => {
         const product = await dependencies.products.findById(input.tenantId, productId);
-        if (product === null || product.status !== "active" || !product.automaticTestReviews) continue;
+        if (product === null || product.status !== "active" || !product.automaticTestReviews) return;
         const slow = slowRepositoriesOf(await reviews.testCommandTimes(productId, new Date(at.getTime() - TEST_REVIEW_INTERVAL_MS)));
-        if (slow.length === 0) continue;
+        if (slow.length === 0) return;
         const month = await dependencies.budget?.current(productId);
         if (month !== undefined && month.budgetUsd !== null && budgetSpent(month.budgetUsd, month.spentUsd)) {
           logger.info("the product spent its monthly budget, so the retro starts no test review", { tenant_id: input.tenantId, product_id: productId });
-          continue;
+          return;
         }
         const members = new Set((await dependencies.repositories.listByProduct(productId)).filter((row) => row.tenantId === input.tenantId && row.absentSince === null && isMember(row)).map((row) => row.fullName));
         for (const repositoryFullName of slow.filter((name) => members.has(name))) {
           const answer = await reviews.start({ tenantId: input.tenantId, productId, repositoryFullName, trigger: "retro", retroId: input.retroId, startedBy: null, now: at });
           if (answer.kind === "started") started.push(answer.review.id);
         }
+      };
+      for (const productId of input.productIds) {
+        // One product's fault never keeps the claimed reviews of the others from their workflow.
+        await claim(productId).catch((error: unknown) => {
+          logger.warn("the retro claimed no further test review of a product", { tenant_id: input.tenantId, product_id: productId, error: messageOf(error) });
+        });
       }
       return started;
     },
@@ -550,7 +600,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
         }));
         const at = `Run ${String(number)} of ${String(MEASURED_RUNS)} with no change`;
         if (!run.passed) throw new ReviewEndedError(`${at} failed, so Factoree cannot compare a change: ${failedTestsOf(run)}.${run.log === null ? "" : `\n\n${run.log.slice(-1_500)}`}`);
-        if (run.report === null) throw new ReviewEndedError(`\`${measurement.command.run}\` wrote no JUnit XML, TRX or \`go test -json\` report at ${measurement.command.report}.`);
+        if (run.report === null) throw new ReviewEndedError(`\`${measurement.command.run}\` passed, but ${run.reportProblem ?? "Factoree read no test report"}.`);
         if (run.report.tests.length === 0) throw new ReviewEndedError(`The test report at ${measurement.command.report} names no test.`);
         // A new warm snapshot during the baseline changes the start, so the times before it do not compare.
         const same = measurement.beforeMs.length === 0 || measurement.startedFrom === startedFrom;

@@ -29,6 +29,15 @@ export interface FaultCheckInput {
   save: (state: FaultCheckState) => Promise<void>;
 }
 
+/**
+ * docs/specs/test-review.md. Each covered file needs a caught fault, so a check that may try fewer faults
+ * than there are files can never end well. The reason, or null when the check can start.
+ */
+export const tooManyFilesLine = (files: readonly string[]): string | null =>
+  files.length <= MAX_TRIED_FAULTS
+    ? null
+    : `These tests cover ${String(files.length)} product files. Each one needs a caught fault, and a fault check tries at most ${String(MAX_TRIED_FAULTS)} faults. Remove fewer tests at once. The tests stay.`;
+
 export type FaultCheckVerdict = { stands: true } | { stands: false; reason: string };
 
 const describe = (fault: Pick<Fault, "file" | "line" | "before" | "after">): string => `${fault.file}:${String(fault.line)} (\`${fault.before}\` ${fault.after === "" ? "was removed" : `became \`${fault.after}\``})`;
@@ -66,7 +75,7 @@ export const checkFaults = async (input: FaultCheckInput): Promise<FaultCheckVer
     }
     const run = await runTests(target, input.command, input.report);
     if (!run.passed) return { problem: `the tests without the candidates failed with no fault: the command ${outcomeWords(run)}` };
-    if (run.report === null) return { problem: "the tests without the candidates wrote no test report that Factoree reads" };
+    if (run.report === null) return { problem: `the tests ran without the candidates, but ${run.reportProblem ?? "Factoree read no test report"}` };
     const counts = testCountsOf(run.report);
     const stale = input.removedIds.filter((id) => (counts[id] ?? 0) > 0);
     if (stale.length > 0) return { problem: `the command still ran removed tests, such as ${names(stale)}` };

@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The original tests run. When a change edits or deletes an existing test file, Factoree runs the original files against the new code in the reviewer's check sprite. A failure, a timeout, a deleted test file or a missing test marks the change, and the policy applies. The proof pack names the files and shows the output.
 - `verify.testReport` in `.factoree/config.yaml` names the test report of the repository, in JUnit XML, TRX or `go test -json`. The original tests run reads it to find a test that no longer runs (DI-21.494).
 - The state check and the auto-merge reason name the files that hold an L4 merge back.
-- Test reviews. A background workflow measures the tests of one repository 3 times, asks a fresh agent for speed-ups and removals as patches, and checks each one by running it. A speed-up stands when 3 runs pass, the same tests run and the median falls by at least 10%. A removal also needs 20 small faults in the covered code that the other tests catch, and unchanged line coverage. "Start test review" on a repository starts one, and the product switch "Automatic test reviews" (off by default) lets a retro start one for a repository whose `test` command has a median over 5 minutes. A review never holds a sandbox slot that a waiting run needs. The Retro page lists the reviews with the slowest tests, the time no test explains, and each proposal with its numbers or its reason. "Create issue" delegates the change with the patch as reference (docs/specs/test-review.md, DI-21.550 to DI-21.563). Migration `20261231171400_test_review`.
+- Test reviews. A background workflow measures the tests of one repository 3 times, asks a fresh agent for speed-ups and removals as patches, and checks each one by running it. A speed-up stands when 3 runs pass, the same tests run and the median falls by at least 10%. A removal also needs 20 small faults in the covered code that the other tests catch, and unchanged line coverage. "Start test review" on a repository starts one, and the product switch "Automatic test reviews" (off by default) lets a retro start one for a repository whose `test` command has a median over 5 minutes. A review never holds a sandbox slot that a waiting run needs. The Retro page lists the reviews with the slowest tests, the time no test explains, and each proposal with its numbers or its reason. "Create issue" delegates the change with the patch as reference (docs/specs/test-review.md, DI-21.550 to DI-21.567). Migration `20261231171400_test_review`.
 - The setup run proposes and proves `verify.testReport`, a JUnit XML, TRX or `go test -json` report. Prompt `setup@23`.
 - The retro export holds the time of each verify command. Prompt `retro@4`.
 
@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - E2B no longer pauses a sandbox while a command runs longer than 10 minutes (DI-21.563).
+- A coverage report or a test report larger than 8 MiB no longer fails the setup proof, the coverage of added lines and the original tests run on Kiln (DI-21.564).
 
 ## [0.43.0] - 2026-12-19
 

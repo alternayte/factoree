@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
+import { testReviewWorkflowId } from "~/domain/test-review/test-review.js";
 import { retroWorkflow } from "~/workflows/retro.workflow.js";
 
 let environment: TestWorkflowEnvironment;
@@ -23,6 +24,9 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     const skipped: Array<{ productId: string; status: string }> = [];
     let finished: string | null = null;
     let claimed: string[] = [];
+    const ended: string[] = [];
+    // A workflow of the first review runs already, as after a retry. It ends no other start.
+    await environment.client.workflow.start(retroWorkflow, { taskQueue: "no-worker", workflowId: testReviewWorkflowId("taken"), args: [{ tenantId: "tenant-1", trigger: "manual" }] });
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
@@ -40,7 +44,11 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
         },
         claimTestReviews: (input: { productIds: string[] }) => {
           claimed = input.productIds;
-          return Promise.resolve([]);
+          return Promise.resolve(["taken", "free"]);
+        },
+        finishTestReview: (input: { reviewId: string }) => {
+          ended.push(input.reviewId);
+          return Promise.resolve();
         },
         finishRetro: (input: { status: string }) => {
           finished = input.status;
@@ -61,5 +69,7 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     // docs/specs/test-review.md. The cost cap bounds the sessions, not the search for slow repositories.
     expect(claimed).toEqual(["broken", "first", "second"]);
     expect(finished).toBe("succeeded");
+    expect((await environment.client.workflow.getHandle(testReviewWorkflowId("free")).describe()).type).toBe("testReviewWorkflow");
+    expect(ended).toEqual([]);
   });
 });

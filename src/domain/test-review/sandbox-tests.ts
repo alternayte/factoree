@@ -1,5 +1,6 @@
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
 import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import { readSandboxFile, tooLargeLine, type SandboxFile } from "~/domain/runs/read-sandbox-file.js";
 import { runVerification } from "~/domain/runs/verification.js";
 import { parseCoverageReport, type CoverageReport } from "~/domain/validation/coverage.js";
 import { parseTestReport, type TestReport } from "~/domain/validation/test-report.js";
@@ -54,6 +55,8 @@ export interface CommandOutcome {
 export interface TestRun extends CommandOutcome {
   /** Null when the command wrote no report that Factoree reads. */
   report: TestReport | null;
+  /** Why there is no report, as in "the command wrote no test report at report.xml". */
+  reportProblem: string | null;
 }
 
 export const runCommand = async (target: TestSandbox, command: string, timeoutMs = TEST_COMMAND_TIMEOUT_MS): Promise<CommandOutcome> => {
@@ -73,10 +76,19 @@ export const runCommand = async (target: TestSandbox, command: string, timeoutMs
   return { passed: check.passed, timedOut: check.timedOut, exitCode: check.exitCode, wallMs: check.durationMs, log: check.log };
 };
 
-const readText = async (target: TestSandbox, path: string): Promise<string | null> => {
-  const read = await target.sandbox.exec(target.ref, { file: "cat", args: ["--", `${target.path}/${path}`], cwd: "/", isolated: true });
-  if (read.exitCode !== 0 && !(await target.stillHeld())) throw new SandboxTakenError();
-  return read.exitCode === 0 ? read.stdout : null;
+const readFile = async (target: TestSandbox, path: string): Promise<SandboxFile> => {
+  const file = await readSandboxFile(target.sandbox, target.ref, `${target.path}/${path}`);
+  if (file.kind === "missing" && !(await target.stillHeld())) throw new SandboxTakenError();
+  return file;
+};
+
+/** The test report at `path`, or why Factoree has none. */
+const readTestReport = async (target: TestSandbox, path: string): Promise<Pick<TestRun, "report" | "reportProblem">> => {
+  const file = await readFile(target, path);
+  if (file.kind === "missing") return { report: null, reportProblem: `the command wrote no test report at ${path}` };
+  if (file.kind === "too_large") return { report: null, reportProblem: `the test report ${tooLargeLine(path, file.bytes)}` };
+  const report = parseTestReport(file.text);
+  return { report, reportProblem: report === null ? `the test report ${path} is not JUnit XML, TRX or \`go test -json\`` : null };
 };
 
 const prepareRun = async (target: TestSandbox, reports: readonly string[]): Promise<void> => {
@@ -89,17 +101,16 @@ const prepareRun = async (target: TestSandbox, reports: readonly string[]): Prom
 export const runTests = async (target: TestSandbox, command: string, report: string, timeoutMs?: number): Promise<TestRun> => {
   await prepareRun(target, [report]);
   const outcome = await runCommand(target, command, timeoutMs);
-  const text = await readText(target, report);
-  return { ...outcome, report: text === null ? null : parseTestReport(text) };
+  return { ...outcome, ...(await readTestReport(target, report)) };
 };
 
 /** Runs a command that writes a test report and a coverage report. */
 export const runTestsWithCoverage = async (target: TestSandbox, command: string, reports: { tests: string; coverage: string | null }): Promise<TestRun & { coverage: CoverageReport | null }> => {
   await prepareRun(target, [reports.tests, ...(reports.coverage === null ? [] : [reports.coverage])]);
   const outcome = await runCommand(target, command);
-  const text = await readText(target, reports.tests);
-  const coverage = reports.coverage === null ? null : await readText(target, reports.coverage);
-  return { ...outcome, report: text === null ? null : parseTestReport(text), coverage: coverage === null ? null : parseCoverageReport(coverage) };
+  const tests = await readTestReport(target, reports.tests);
+  const coverage = reports.coverage === null ? null : await readFile(target, reports.coverage);
+  return { ...outcome, ...tests, coverage: coverage?.kind === "text" ? parseCoverageReport(coverage.text) : null };
 };
 
 /** The coverage of the whole suite, or why there is none. */
@@ -107,9 +118,10 @@ export const runCoverage = async (target: TestSandbox, config: { run: string; re
   await prepareRun(target, [config.report]);
   const outcome = await runCommand(target, config.run);
   if (!outcome.passed) return { problem: `the coverage command ${outcomeWords(outcome)}` };
-  const text = await readText(target, config.report);
-  if (text === null) return { problem: `the coverage command wrote no report at ${config.report}` };
-  const report = parseCoverageReport(text);
+  const file = await readFile(target, config.report);
+  if (file.kind === "missing") return { problem: `the coverage command wrote no report at ${config.report}` };
+  if (file.kind === "too_large") return { problem: `the coverage report ${tooLargeLine(config.report, file.bytes)}` };
+  const report = parseCoverageReport(file.text);
   return report === null ? { problem: `${config.report} is not lcov, Cobertura XML, a Go coverprofile or JaCoCo XML` } : { report };
 };
 
@@ -165,8 +177,8 @@ export class SourceFile {
 
   /** Null when the file does not read as text that Factoree can write back. */
   static async open(target: TestSandbox, path: string): Promise<SourceFile | null> {
-    const content = await readText(target, path);
-    return content === null ? null : new SourceFile(target, path, content);
+    const file = await readFile(target, path);
+    return file.kind === "text" ? new SourceFile(target, path, file.text) : null;
   }
 
   private async shell(script: string): Promise<void> {

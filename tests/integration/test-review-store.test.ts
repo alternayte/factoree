@@ -34,7 +34,12 @@ describe("the test review store", () => {
       expect([first.kind, second.kind].sort()).toEqual(["running", "started"]);
       const open = first.kind === "started" ? first : second;
       if (open.kind !== "started") throw new Error("no review started");
-      await store.finish(open.review.id, "succeeded", null, () => "");
+      // A review whose workflow never started holds back no retro.
+      await store.finish(open.review.id, "failed", "The review did not start.", () => "");
+      const next = await store.start({ ...input, trigger: "retro", retroId: null, now });
+      if (next.kind !== "started") throw new Error(next.kind);
+      await store.update(next.review.id, { deadlineAt: now });
+      await store.finish(next.review.id, "succeeded", null, () => "");
 
       const inside = new Date(now.getTime() + TEST_REVIEW_INTERVAL_MS - 1_000);
       expect((await store.start({ ...input, trigger: "retro", retroId: null, now: inside })).kind).toBe("recent");
@@ -109,8 +114,25 @@ describe("the sandbox slots of a test review", () => {
       const answer = await leases.hold({ adapter: "kiln", runId: ids.runId, count: 3, ...live(3) });
       expect(answer).toMatchObject({ kind: "evict", victim: { sandboxId: "sprite-two" } });
       const reviews = new PrismaTestReviewStore(prisma);
+      // The activity that prepares the sandbox reads the count, because its lease goes with the sandbox.
+      expect(await reviews.evictionsOf(reviewId)).toBe(1);
       expect(await reviews.holdsSandbox("kiln", "sprite-two")).toBe(false);
       expect(await reviews.holdsSandbox("kiln", "sprite-one")).toBe(true);
+    });
+  });
+
+  it("deletes no kept sandbox of a run for a review", async () => {
+    await withDatabase(async (prisma) => {
+      const ids = await seedTenantProjectAndRun(prisma);
+      const leases = new PrismaSandboxLeaseStore(prisma);
+      const reviewId = await openReview(prisma, ids);
+      const kept = await leases.reserve({ adapter: "kiln", runId: ids.runId, ...live(1) });
+      if (kept.kind !== "granted") throw new Error(kept.kind);
+      await leases.bind(kept.leaseId, "sprite-run");
+      await prisma.run.update({ where: { id: ids.runId }, data: { status: "FAILED", spriteId: "sprite-run", spriteAdapter: "kiln" } });
+      expect(await leases.reserve({ adapter: "kiln", runId: testReviewSandboxRunId(reviewId, "one"), ...live(1) })).toMatchObject({ kind: "full" });
+      // A run still takes the room of a kept sandbox.
+      expect(await leases.reserve({ adapter: "kiln", runId: "another-run", ...live(1) })).toMatchObject({ kind: "evict", victim: { sandboxId: "sprite-run" } });
     });
   });
 

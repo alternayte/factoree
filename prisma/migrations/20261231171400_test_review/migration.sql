@@ -25,6 +25,7 @@ CREATE TABLE "test_review" (
     "model" TEXT,
     "effort" TEXT,
     "cost_usd" DOUBLE PRECISION,
+    "evictions" INTEGER NOT NULL DEFAULT 0,
     "measurement" JSONB,
     "started_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "deadline_at" TIMESTAMP(3),

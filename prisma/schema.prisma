@@ -1674,6 +1674,8 @@ model TestReview {
   model              String?
   effort             String?
   costUsd            Float?               @map("cost_usd")
+  // How many of its sandboxes a run took.
+  evictions          Int                  @default(0)
   // The report command, the times before a change, the tests and the slowest of them.
   measurement        Json?
   startedAt          DateTime             @default(now()) @map("started_at")

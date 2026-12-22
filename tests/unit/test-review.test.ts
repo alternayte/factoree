@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { LocalProcessSandbox } from "~/adapters/sandbox/local/local-process-sandbox.js";
-import { checkFaults } from "~/domain/test-review/fault-check.js";
+import { lostLinesOf, productCoverageOf, runsNoProductCode, unmatchedLine } from "~/domain/test-review/covered-lines.js";
+import { checkFaults, tooManyFilesLine } from "~/domain/test-review/fault-check.js";
 import { applyFault, faultsOf } from "~/domain/test-review/faults.js";
 import { baselineTestsOf, differenceOf, savesEnough } from "~/domain/test-review/measurement.js";
 import { changedFilesProblem } from "~/domain/test-review/proposal.js";
 import { emptyFaultCheck } from "~/domain/test-review/test-review.js";
+import type { CoverageFile, CoverageReport } from "~/domain/validation/coverage.js";
 import { Redactor } from "~/telemetry/redaction.js";
 
 const allLines = (content: string): Set<number> => new Set(content.split("\n").map((_, index) => index + 1));
@@ -64,6 +66,48 @@ describe("the measured tests", () => {
     expect(changedFilesProblem("removal", ["src/a.test.ts"])).toBeNull();
     expect(changedFilesProblem("removal", ["src/a.test.ts", "src/a.ts"])).toContain("src/a.ts");
     expect(changedFilesProblem("speed_up", [".factoree/config.yaml"])).toContain(".factoree");
+  });
+});
+
+// A wrong "covers no product code" here lets a test go with no fault check.
+describe("the coverage of the candidate tests", () => {
+  const file = (path: string, covered: number[]): CoverageFile => ({ path, executable: [1, 2, 3], covered });
+  const report = (format: CoverageReport["format"], ...files: CoverageFile[]): CoverageReport => ({ format, files });
+  const noProductCode = (candidates: CoverageReport, all: CoverageReport, files: string[]): boolean =>
+    runsNoProductCode({ report: candidates, coverage: productCoverageOf(candidates, files), command: "go test -coverpkg=./... ./..." }, productCoverageOf(all, files));
+
+  it("counts a product file that only its name shows to be a test", () => {
+    const files = ["src/main/java/jobs/JobSpec.java", "src/main/java/jobs/Job.java", "src/audit/AUDIT.cs", "lab/tests/models.py", "src/test/java/jobs/JobTest.java", "Shop.Tests/CartTests.cs", "tests/helpers.py", "src/a.test.ts"];
+    const covered = productCoverageOf(report("cobertura", ...files.map((path) => file(path, [1]))), files).covered;
+    expect(Object.keys(covered).sort()).toEqual(["lab/tests/models.py", "src/audit/AUDIT.cs", "src/main/java/jobs/Job.java", "src/main/java/jobs/JobSpec.java"]);
+    const all = report("jacoco", file("jobs/JobSpec.java", [1]), file("jobs/Job.java", [1]));
+    expect(noProductCode(report("jacoco", file("jobs/JobSpec.java", [1]), file("jobs/Job.java", [])), all, files)).toBe(false);
+    expect(noProductCode(report("jacoco", file("jobs/JobSpec.java", []), file("jobs/Job.java", [])), all, files)).toBe(true);
+  });
+
+  it("gives a report path to the root file and not to its namesake in a folder", () => {
+    const js = ["index.js", "src/index.js", "src/cart.js"];
+    const all = report("lcov", file("index.js", [1, 2]), file("src/cart.js", [1]));
+    expect(productCoverageOf(all, js).covered).toEqual({ "index.js": [1, 2], "src/cart.js": [1] });
+    expect(noProductCode(report("lcov", file("index.js", [1]), file("src/cart.js", [])), all, js)).toBe(false);
+    expect(lostLinesOf(productCoverageOf(all, js), productCoverageOf(report("lcov", file("index.js", [1]), file("src/cart.js", [1])), js))).toEqual(["index.js:2"]);
+    const go = productCoverageOf(report("go", file("example.com/shop/util.go", [1]), file("example.com/shop/sub/util.go", [2])), ["util.go", "sub/util.go"]);
+    expect(go).toMatchObject({ covered: { "util.go": [1], "sub/util.go": [2] }, unknown: [], ambiguous: [] });
+  });
+
+  it("claims nothing when a covered line fits no file or two files of the repository", () => {
+    const files = ["a/src/main/java/shop/Cart.java", "b/src/main/java/shop/Cart.java", "a/src/main/java/shop/Price.java"];
+    const all = report("jacoco", file("shop/Price.java", [1]), file("shop/Cart.java", [1]));
+    expect(productCoverageOf(all, files).ambiguous).toEqual(["shop/Cart.java"]);
+    expect(unmatchedLine(productCoverageOf(all, files))).toContain("shop/Cart.java");
+    const generated = report("jacoco", file("shop/Price.java", []), file("shop/gen/Codes.java", [1]));
+    expect(noProductCode(generated, report("jacoco", file("shop/Price.java", [1])), files)).toBe(false);
+  });
+
+  it("refuses a fault check that covers more files than it may try faults", () => {
+    const names = Array.from({ length: 101 }, (_, index) => `src/${String(index)}.ts`);
+    expect(tooManyFilesLine(names)).toContain("101 product files");
+    expect(tooManyFilesLine(names.slice(1))).toBeNull();
   });
 });
 

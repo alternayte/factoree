@@ -92,15 +92,20 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       LIMIT 1`;
     if (victim === undefined) return null;
     await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
+    // DI-21.566. The lease goes with the sandbox, and the count stays for the activity that loses it.
+    await tx.testReview.updateMany({ where: { id: parseTestReviewSandboxRunId(victim.runId)?.reviewId ?? "" }, data: { evictions: { increment: 1 } } });
     return { kind: "evict", victim: { ...victim, adapter: limits.adapter } };
   }
 
   /**
    * Marks the oldest retained sandbox of the provider for deletion by this caller, then a sandbox of a
-   * test review, or answers full. A test review takes the room of no other review.
+   * test review, or answers full.
    */
   private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation> {
     const { adapter } = input;
+    const full: SandboxReservation = { kind: "full", live: used.live, memoryMb: used.memoryMb };
+    // DI-21.551. A review deletes no sandbox for its own room, a retained one of a run included.
+    if (isTestReviewSandboxRunId(input.runId)) return full;
     const victims = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
       SELECT l."id" AS "leaseId", l."sandboxId", r."id" AS "runId", r."tenantId"
       FROM "SandboxLease" l
@@ -111,10 +116,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       ORDER BY l."createdAt" ASC, l."id" ASC
       LIMIT 1`;
     const victim = victims[0];
-    if (victim === undefined) {
-      const review = isTestReviewSandboxRunId(input.runId) ? null : await this.reviewVictim(tx, input, count, now, used);
-      return review ?? { kind: "full", live: used.live, memoryMb: used.memoryMb };
-    }
+    if (victim === undefined) return (await this.reviewVictim(tx, input, count, now, used)) ?? full;
     await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
     return { kind: "evict", victim: { ...victim, adapter } };
   }
