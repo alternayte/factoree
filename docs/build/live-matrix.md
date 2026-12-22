@@ -201,11 +201,11 @@ Not built.
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | The product page refuses `cursor-cloud` for the implementer until the unenforced egress switch is on, and refuses a model that `GET /v1/models` does not list. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
-| 3 | A run with the `cursor-cloud` implementer on c-dash opens a pull request whose diff equals the verified patch, and the Cursor branch is gone afterwards. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
-| 4 | The proof pack of that run names the runner, states that implementer egress is not enforced, and shows the token usage. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
-| 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
-| 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | bbe8dc9b3fc7ee57c4327505b5dcf7918737f922 |
+| 2 | The product page refuses `cursor-cloud` for the implementer until the unenforced egress switch is on, and refuses a model that `GET /v1/models` does not list. | not run | by hand |  |  |  |  |  |
+| 3 | A run with the `cursor-cloud` implementer on c-dash opens a pull request whose diff equals the verified patch, and the Cursor branch is gone afterwards. | not run | by hand |  |  |  |  |  |
+| 4 | The proof pack of that run names the runner, states that implementer egress is not enforced, and shows the token usage. | not run | by hand |  |  |  |  |  |
+| 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | not run | by hand |  |  |  |  |  |
+| 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | not run | by hand |  |  |  |  |  |
 
 ## draft-of-failed-run
 
@@ -1021,11 +1021,11 @@ Not built.
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
-| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | e94b9e49cd6ecccc4472b8af52ada1f40874215f |
+| 3 | After the first run, the VCR project lists the sandbox image with the digest of the GHCR image. | not run | by hand |  |  |  |  |  |
+| 4 | A run of a repository without Docker on a Vercel-only product opens a pull request, and its proof pack names the Vercel provider. | not run | by hand |  |  |  |  |  |
+| 5 | An implementer `curl` to a domain outside the allow list fails inside the Vercel sandbox. | not run | by hand |  |  |  |  |  |
+| 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | not run | by hand |  |  |  |  |  |
+| 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | not run | by hand |  |  |  |  |  |
 
 ## webhook-recovery
 
