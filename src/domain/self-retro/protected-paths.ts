@@ -13,6 +13,10 @@ export const PROTECTED_PATHS: readonly string[] = [
   "src/domain/runs/check-defining-files.ts",
   // Check isolation.
   "src/workflows/agent-run/stages/checks.ts",
+  // docs/specs/check-file-policy.md. The original tests run and the policy that reads its result.
+  "src/activities/original-tests.activities.ts",
+  "src/workflows/agent-run/stages/original-tests.ts",
+  "src/domain/products/check-file-policy.ts",
   // The action policy.
   "src/domain/policy/",
   // Egress.

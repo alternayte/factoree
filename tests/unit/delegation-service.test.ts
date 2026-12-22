@@ -37,6 +37,7 @@ const productFor = (slug: string, organizationSkillsRepository: string | null = 
   silenceMinutes: 10,
   refinerCriteriaLimit: 20,
   baseRun: true,
+  checkFilePolicy: "hold",
   repairMaxAttempts: 2,
   sandboxRetentionHours: 24,
   sandboxProviderIds: [],
@@ -373,6 +374,7 @@ describe("DelegationService", () => {
       productPageUrl: "https://factoree.example/products/product-app",
       refinerCriteriaLimit: 20,
       baseRun: true,
+      checkFilePolicy: "hold",
     });
     expect(started.args[0]?.workItem).toMatchObject({
       title: "Fix the header",

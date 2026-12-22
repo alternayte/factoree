@@ -42,6 +42,8 @@ const pullRequest = (overrides: Partial<PublishedPullRequest> = {}): PublishedPu
   reviewAppNoticeKey: null,
   previewUrl: null,
   previewHeadSha: null,
+  checkFiles: [],
+  checkFilesHeadSha: null,
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
   ...overrides,

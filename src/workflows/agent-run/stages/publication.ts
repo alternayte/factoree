@@ -5,6 +5,7 @@ import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
+import { heldFilesOf } from "../../../domain/validation/original-tests.js";
 import { protectedPathsOf } from "../../../domain/self-retro/protected-paths.js";
 import { commitCauses } from "../../../domain/publishing/commit-trailers.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
@@ -184,6 +185,8 @@ const recordPullRequests = async (
   published: PublishedTarget[],
   set: SetPublication | null,
   draft: boolean,
+  /** docs/specs/check-file-policy.md. Of the whole change, so one weak target weakens the set. */
+  checkFiles: string[],
 ): Promise<boolean> => {
   const { input } = run;
   const pullRequest = plan.pullRequest;
@@ -237,6 +240,7 @@ const recordPullRequests = async (
           autonomyLevel: level,
           baseSha: target.baseSha,
           contractRevision: member.contractRevision + 1,
+          checkFiles,
         }),
       );
     }
@@ -249,6 +253,7 @@ const recordPullRequests = async (
           baseSha: checked.baseSha,
           runId: run.id,
           autonomyLevel: level,
+          checkFiles,
         }),
       );
     }
@@ -272,6 +277,7 @@ const recordPullRequests = async (
         autonomyLevel: (pullRequest !== null && draft) || plan.verified.notProven === true ? "L2" : plan.refined.autonomyLevel,
         // D2. The next PR follow-up run starts from this base.
         baseSha: target.baseSha,
+        checkFiles,
         ...(pullRequest === null ? {} : { contractRevision: pullRequest.contractRevision }),
       });
       if (pullRequest !== null) return;
@@ -302,11 +308,13 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   const pullRequest = plan.pullRequest;
   await run.ensureTime();
   if (run.stopped) await run.cancel();
-  // docs/specs/autonomy-levels.md, check-isolation.md and run-recovery.md. L2 opens a draft, and so
-  // does a patch that changes a file that defines a check, and a run with an unstable assertion.
+  // docs/specs/autonomy-levels.md, check-file-policy.md and run-recovery.md. L2 opens a draft, and so
+  // do a change to a check under the `draft` policy and a run with an unstable assertion.
+  const checkFiles = heldFilesOf(run.checkSprite?.checkDefiningFiles ?? [], verified.weakenedTests ?? []);
   const draft =
     (refined.autonomyLevel !== "L3" && refined.autonomyLevel !== "L4") ||
-    (run.checkSprite?.checkDefiningFiles.length ?? 0) > 0 ||
+    // docs/specs/check-file-policy.md. Only the `draft` policy opens a draft for a change to a check.
+    ((input.product.checkFilePolicy ?? "draft") === "draft" && checkFiles.length > 0) ||
     verified.validationUnstableOnly ||
     // docs/specs/proof-without-a-page.md. A change that no check depends on needs a human.
     verified.notProven === true;
@@ -418,7 +426,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   await run.progress(publishedLine(published, set, pullRequest));
   // A later stop message and a later timeout message read this, so neither claims nothing was published.
   run.publishedPullRequestUrls.push(...urls);
-  const linked = await recordPullRequests(run, plan, published, set, draft);
+  const linked = await recordPullRequests(run, plan, published, set, draft, checkFiles);
 
   // docs/specs/change-sets.md, slices 8 and 9, DI-21.155. Each consumer pull request of the set gets
   // its `factoree/change-set` status. A failure costs only the status.

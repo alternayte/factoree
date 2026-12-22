@@ -4,6 +4,7 @@
  * in place, and its conclusion is `success` or `neutral`, never `failure`, so it never gates a merge.
  */
 import type { BringCurrentInput } from "./bring-current.js";
+import { checkFileHoldLine, NO_CHECK_FILE_HOLD, type CheckFileHold } from "./auto-merge.js";
 import { followUpParts, type PrFollowUpInput } from "./pr-follow-up.js";
 
 export const STATE_CHECK_NAME = "Factoree";
@@ -106,24 +107,35 @@ const summaryOf = (paragraphs: ReadonlyArray<string | readonly string[]>): strin
     .join("\n\n");
 
 /**
- * The check run of one state, with the links of its summary. `hold` names what holds back the merge of
- * an L4 pull request (docs/specs/unattended-runs.md): a state in which Factoree waits shows it.
+ * The check run of one state, with the links of its summary. `held` names the check files that hold an
+ * L4 merge of this head back (docs/specs/check-file-policy.md), and each completed state of the head shows
+ * them. `autoMergeHold` is every reason Factoree does not merge the pull request now
+ * (docs/specs/unattended-runs.md, DI-21.520). What it adds to the check files comes first.
  */
-export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, hold: string | null = null): StateCheckView => {
-  const view = viewOf(state, links);
-  if (hold === null || view.status !== "completed" || state.kind === "superseded" || state.kind === "ended") return view;
-  const line = `Factoree does not merge this pull request now: ${hold}`;
-  return { ...view, title: state.kind === "waiting" ? title(line) : view.title, summary: `${line}\n\n${view.summary}` };
+export const stateCheckView = (
+  state: StateCheckState,
+  links: StateCheckLinks,
+  held: CheckFileHold = NO_CHECK_FILE_HOLD,
+  autoMergeHold: string | null = null,
+): StateCheckView => {
+  const view = viewOf(state, links, held);
+  const fileLine = checkFileHoldLine(held);
+  const others = (fileLine === null ? (autoMergeHold ?? "") : (autoMergeHold ?? "").replace(fileLine, "")).replace(/\s+/g, " ").trim();
+  if (others === "" || view.status !== "completed" || state.kind === "superseded" || state.kind === "ended") return view;
+  const line = `Factoree does not merge this pull request now: ${others}`;
+  return { ...view, title: state.kind === "waiting" ? title(fileLine === null ? line : `${line} ${fileLine}`) : view.title, summary: `${line}\n\n${view.summary}` };
 };
 
-const viewOf = (state: StateCheckState, links: StateCheckLinks): StateCheckView => {
+const viewOf = (state: StateCheckState, links: StateCheckLinks, held: CheckFileHold): StateCheckView => {
+  const holdLine = checkFileHoldLine(held);
+  const hold = holdLine === null ? "" : `Auto-merge stays off. ${holdLine}`;
   switch (state.kind) {
     case "waiting":
       return {
         status: "completed",
         conclusion: "success",
-        title: title(NEXT_EVENT),
-        summary: summaryOf(["Factoree does nothing on this head now.", `${NEXT_EVENT}.`, linkLines(links)]),
+        title: title(holdLine === null ? NEXT_EVENT : `Auto-merge stays off for a human: ${held.files.length === 0 ? "GitHub lists only a part of the changed files" : held.files.join(", ")}`),
+        summary: summaryOf(["Factoree does nothing on this head now.", hold, `${NEXT_EVENT}.`, linkLines(links)]),
       };
     case "settling": {
       const pending = state.pendingApps.length === 0 ? "no review app pending" : `${state.pendingApps.join(", ")} pending`;
@@ -168,6 +180,7 @@ const viewOf = (state: StateCheckState, links: StateCheckLinks): StateCheckView 
         summary: summaryOf([
           `Factoree pushed the verified commit ${state.sha}.`,
           state.causes.length === 0 ? [] : ["It answers:", ...state.causes.map((cause) => `- ${cause}`)],
+          hold,
           linkLines(links),
           `${NEXT_EVENT}.`,
         ]),
@@ -177,7 +190,7 @@ const viewOf = (state: StateCheckState, links: StateCheckLinks): StateCheckView 
         status: "completed",
         conclusion: "neutral",
         title: title(`No commit: ${state.reason}`),
-        summary: summaryOf([`Factoree pushed no commit: ${state.reason}.`, linkLines(links), `${NEXT_EVENT}.`]),
+        summary: summaryOf([`Factoree pushed no commit: ${state.reason}.`, hold, linkLines(links), `${NEXT_EVENT}.`]),
       };
     case "handover":
       return {
@@ -186,6 +199,7 @@ const viewOf = (state: StateCheckState, links: StateCheckLinks): StateCheckView 
         title: title(`Handed over to a human: ${state.reason}`),
         summary: summaryOf([
           `Factoree pushed no commit and hands this pull request to a human: ${state.reason}.`,
+          hold,
           linkLines(links),
           'Next: Factoree acts on a human decision: a mention of Factoree, a "request changes" review or a reply in the agent session.',
         ]),

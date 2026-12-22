@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import type { Blocker, CreateWaitingRunInput, WaitingRun, WaitingRunStore, WaitingStatus } from "~/domain/runs/blocker-wait.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
+import { checkFilePolicyOf } from "~/domain/products/check-file-policy.js";
 import { failureCategoryOf } from "~/domain/runs/failure-category.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import { buildInfo } from "~/config/build-info.js";
@@ -27,6 +28,8 @@ export const waitingSelect = {
   temporalWorkflowId: true,
   blockers: true,
   waitingStartInput: true,
+  recoveryOfRunId: true,
+  product: { select: { checkFilePolicy: true } },
 } satisfies Prisma.RunSelect;
 
 type WaitingRow = Prisma.RunGetPayload<{ select: typeof waitingSelect }>;
@@ -49,6 +52,15 @@ export const blockersFromJson = (value: Prisma.JsonValue | null): Blocker[] | nu
   }));
 };
 
+/**
+ * docs/specs/unattended-runs.md, DI-21.523. The start input of a recovery run is a copy of the one of the
+ * failed run, so it takes the check file policy that the product has now.
+ */
+const startInputOf = (row: WaitingRow): AgentRunWorkflowInput => {
+  const input = row.waitingStartInput as unknown as AgentRunWorkflowInput;
+  return row.recoveryOfRunId === null ? input : { ...input, product: { ...input.product, checkFilePolicy: checkFilePolicyOf(row.product.checkFilePolicy) } };
+};
+
 export const toWaiting = (row: WaitingRow): WaitingRun | null =>
   isRecord(row.waitingStartInput)
     ? {
@@ -60,7 +72,7 @@ export const toWaiting = (row: WaitingRow): WaitingRun | null =>
         linearAgentSessionId: row.linearAgentSessionId,
         temporalWorkflowId: row.temporalWorkflowId,
         blockers: blockersFromJson(row.blockers),
-        startInput: row.waitingStartInput as unknown as AgentRunWorkflowInput,
+        startInput: startInputOf(row),
       }
     : null;
 

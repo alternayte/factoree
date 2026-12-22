@@ -13,6 +13,7 @@ import type { PrFollowUpInput, PullRequestReviewPort } from "~/domain/pull-reque
 import type { PublishedPullRequest, PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
 import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
+import { checkFileHoldLine } from "~/domain/pull-requests/auto-merge.js";
 import { stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -70,6 +71,25 @@ describe("the state check of each state", () => {
   it("names the conflict files of a base update", () => {
     const base = { ...followUp, trigger: "base" as const, baseUpdate: { previousBaseSha: "d".repeat(40), conflicts: ["a.ts", "b.ts"], failure: null } };
     expect(stateCheckView({ kind: "follow_up", followUp: base, startPost: "" }, links).title).toBe("Resolves the conflict with main in 2 files");
+  });
+
+  it("names the files that hold an L4 merge back in the state that ends on a head", () => {
+    const view = stateCheckView({ kind: "waiting" }, links, { files: ["package.json"], listCut: false });
+    expect(view.title).toContain("package.json");
+    expect(view.summary).toContain("Auto-merge stays off.");
+    expect(stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, { files: ["package.json"], listCut: false }).summary).toContain("package.json");
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.523. The auto-merge reason holds both sentences.
+  it("names a failed check of the head and the check files together, each once", () => {
+    const held = { files: ["package.json"], listCut: false };
+    const reason = `The check lint failed on the head commit. ${checkFileHoldLine(held) ?? ""}`;
+    const waiting = stateCheckView({ kind: "waiting" }, links, held, reason);
+    expect(waiting.title).toContain("The check lint failed on the head commit. The change edits files that define a check");
+    for (const view of [waiting, stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, held, reason)]) {
+      expect(view.summary.split("The check lint failed on the head commit.")).toHaveLength(2);
+      expect(view.summary.split("package.json")).toHaveLength(2);
+    }
   });
 });
 
@@ -143,6 +163,8 @@ const record: PublishedPullRequest = {
   reviewAppNoticeKey: null,
   previewUrl: null,
   previewHeadSha: null,
+  checkFiles: [],
+  checkFilesHeadSha: null,
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
 };
@@ -212,6 +234,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),

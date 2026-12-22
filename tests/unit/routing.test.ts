@@ -26,6 +26,7 @@ const product = (id: string, linearTeamId: string): ProductRecord => ({
   silenceMinutes: 10,
   refinerCriteriaLimit: 20,
   baseRun: true,
+  checkFilePolicy: "hold",
   repairMaxAttempts: 2,
   sandboxRetentionHours: 24,
   sandboxProviderIds: [],

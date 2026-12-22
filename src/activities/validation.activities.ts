@@ -383,7 +383,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
     tenantId: string;
     runId: string;
     fromRunId: string;
-  }): Promise<{ sha256: string; goal: string; hasPlan: boolean; automatedAssertions: number } | null> {
+  }): Promise<{ sha256: string; goal: string; hasPlan: boolean; automatedAssertions: number; testPaths?: string[] } | null> {
     if (dependencies.plans === undefined) throw new Error("adoptValidationContract requires ValidationActivityDependencies.plans");
     const adopted = await dependencies.plans.adopt(input.tenantId, input.fromRunId, input.runId);
     if (adopted === null) return null;
@@ -393,6 +393,8 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
       goal: adopted.contract.goal,
       hasPlan: adopted.hasPlan,
       automatedAssertions: adopted.contract.assertions.filter((assertion) => assertion.method !== "manual" && assertion.method !== "code_review").length,
+      // docs/specs/check-file-policy.md. The frozen test paths name test files too. Absent in an older history.
+      testPaths: baseFactsOf(adopted.contract.assertions).testPaths,
     };
   },
 

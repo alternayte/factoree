@@ -8,11 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The product setting "Changes to checks", for a change to a file that defines a check and for a change that weakens a test. `hold`, the default, opens the pull request ready for review, lists the files first and keeps auto-merge off. `draft` opens a draft, as before. `allow` only lists the files. `.factoree/config.yaml` cannot set it, and each change of it writes a policy history row (docs/specs/check-file-policy.md, DI-21.495 to DI-21.508).
+- The original tests run. When a change edits or deletes an existing test file, Factoree runs the original files against the new code in the reviewer's check sprite. A failure, a timeout, a deleted test file or a missing test marks the change, and the policy applies. The proof pack names the files and shows the output.
+- `verify.testReport` in `.factoree/config.yaml` names the test report of the repository, in JUnit XML, TRX or `go test -json`. The original tests run reads it to find a test that no longer runs (DI-21.494).
+- The state check and the auto-merge reason name the files that hold an L4 merge back.
 - The recovery run. A run that ends on `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` or `PUBLICATION_FAILED` with no pull request starts one new run of the same work item by itself, 10 minutes later when the model provider was unreachable. Its cost cap is what the failed run left. Linear gets one line, and asks for a reply only when the recovery run fails too. A stop or a reply cancels one that did not start. A cause that a new run meets again, such as a ticket over the criteria limit or a rule of the branch that refuses the push, starts none. The run page links both runs, and the Results page counts recovery runs and those that succeeded (docs/specs/unattended-runs.md, DI-21.510 to DI-21.514, DI-21.517, DI-21.522).
 - The L4 gate waits for every check run and commit status of the head, and holds on a failed one unless it also failed on the base. A head with no check waits 10 minutes when the base has one. The state check names the check (DI-21.518, DI-21.520, DI-21.521).
 
 ### Changed
 
+- **Every existing product takes `hold`.** A change to a file that defines a check no longer opens a draft. Select `draft` on the product page to keep the draft.
+- Prompt `reviewer@10` lists each edited or deleted test file, and the pull request body says which criterion each edit serves. Migration `20261231171100_check_file_policy` adds `Product.check_file_policy`, `pull_request.check_files` and `pull_request.check_files_head_sha`.
+- "Changes to checks" is in Preview until its live lines pass.
 - A wait for a human answer no longer uses the run limit. One wait lasts at most 24 hours, and a run whose sandbox ended during it continues in a new one (DI-21.515, DI-21.516).
 - The L4 gate reads the repository settings again at each pull request event and at the 6 hour re-read, so "Allow auto-merge" takes effect on an open pull request (DI-21.519).
 

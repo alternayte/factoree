@@ -570,6 +570,31 @@ describe("the prepareCheckSandbox activity", () => {
     expect(applies).toEqual(["/workspace/targets/acme/api", "/workspace/targets/acme/web"]);
     expect(runs.recordLastPatch.mock.calls.map((call: unknown[]) => String(call[2]))).toEqual(["acme/api", "acme/web"]);
   });
+
+  // docs/specs/check-file-policy.md. A test file the merge only adds weakens nothing, so no mark may name it.
+  it("names the edited and deleted test files of a bring-current merge, and no added one", async () => {
+    const status = ["M", "src/a.ts", "M", "tests/a.test.ts", "D", "tests/b.test.ts", "A", "tests/new.test.ts", "M", "checks/total.sh", ""].join("\0");
+    const bring = async (extra: object) => {
+      const sandbox = sandboxWithConfig(DEFAULT_CONFIG_YAML, [{ matcher: /--name-status/, result: { stdout: status } }, ...captureOverrides(() => PATCH)]);
+      const { activities, runs } = build({ spriteId: null, adapter: null }, {}, sandbox);
+      runs.lastPatch.mockResolvedValue(Buffer.from(PATCH).toString("base64"));
+      return activities.prepareBringCurrentSandbox({
+        ...input,
+        primary: { url: "https://github.com/acme/api.git", ref: HEAD },
+        patchSha256: createHash("sha256").update(PATCH).digest("hex"),
+        ...extra,
+      });
+    };
+    expect((await bring({ testPaths: ["checks/total.sh"] })).testFiles).toEqual(["tests/a.test.ts", "tests/b.test.ts", "checks/total.sh"]);
+    const targets = ["api", "web"].map((name) => ({ repository: `acme/${name}`, url: `https://github.com/acme/${name}.git`, ref: HEAD, githubInstallationId: "" }));
+    expect((await bring({ targets, mergeRepository: "acme/api", testPaths: ["acme/web/checks/total.sh"] })).testFiles).toEqual([
+      "acme/api/tests/a.test.ts",
+      "acme/api/tests/b.test.ts",
+      "acme/web/tests/a.test.ts",
+      "acme/web/tests/b.test.ts",
+      "acme/web/checks/total.sh",
+    ]);
+  });
 });
 
 // docs/specs/sandbox-provider-spillover.md. A work sprite create that fails at the provider moves

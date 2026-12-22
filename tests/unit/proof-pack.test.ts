@@ -123,6 +123,17 @@ describe("the Proof Pack body (proof-pack-and-visual-evidence.md)", () => {
     expect(render()).toMatch(/### Needs your attention\n\nNothing\./);
   });
 
+  // docs/specs/check-file-policy.md.
+  it("lists a check file and a weakened test first, with the effect of the policy and the output", () => {
+    const weakenedTests = [{ files: ["a.test.ts"], reason: "the original test files do not pass on this change", output: "expected ``` to be 2" }];
+    const hold = render({ checkDefiningFiles: ["package.json"], weakenedTests, checkFilePolicy: "hold", visualEvidenceGap: "No visual evidence." });
+    expect(hold).toMatch(/### Needs your attention\n\n- package\.json: .*does not turn on auto-merge.*\n- a\.test\.ts: /);
+    expect(hold).toContain("````\nexpected ``` to be 2\n````");
+    expect(hold).not.toContain("is a draft");
+    expect(render({ checkDefiningFiles: ["package.json"], checkFilePolicy: "allow" })).toContain("the product allows that");
+    expect(render({ checkDefiningFiles: ["package.json"] })).toContain("so the pull request is a draft");
+  });
+
   it("puts every item that needs a human above the checks", () => {
     const body = render({
       checkDefiningFiles: ["package.json"],

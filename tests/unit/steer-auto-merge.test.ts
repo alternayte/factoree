@@ -25,6 +25,13 @@ const build = (
     checks?: Record<string, Record<string, string | null>>;
     /** GitHub's refusal of auto-merge. */
     refusal?: string;
+    /** docs/specs/check-file-policy.md. The policy of the product, and the held files of the checked head. */
+    checkFilePolicy?: ProductRecord["checkFilePolicy"];
+    checkFiles?: string[];
+    /** The files GitHub lists for the pull request. Absent rejects the read. */
+    gitHubFiles?: Array<{ path: string; status: string; previousPath: string | null }>;
+    /** GitHub returned only a part of the files. */
+    gitHubListCut?: boolean;
   } = {},
 ) => {
   const ciChecks = (sha: string): CheckOnCommit[] =>
@@ -70,6 +77,8 @@ const build = (
     reviewAppNoticeKey: null,
     previewUrl: null,
     previewHeadSha: null,
+    checkFiles: options.checkFiles ?? [],
+    checkFilesHeadSha: "head-1",
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -186,7 +195,7 @@ const build = (
     logger: createLogger({ level: "error", redactor: new Redactor() }),
     autoMerge: port,
     deploys: { contains: reject, previousSuccess: reject },
-    products: { findById: () => Promise.resolve({ reviewAppDenyList: [], automaticFollowUpLimit: 3 } as unknown as ProductRecord) },
+    products: { findById: () => Promise.resolve({ reviewAppDenyList: [], automaticFollowUpLimit: 3, checkFilePolicy: options.checkFilePolicy ?? "hold" } as unknown as ProductRecord) },
     agentSession: {
       respond: (_sessionId: string, body: string) => {
         said.push(body);
@@ -231,6 +240,7 @@ const build = (
       lineComment: reject,
       lineComments: reject,
       commentBodies: reject,
+      changedFiles: () => (options.gitHubFiles === undefined ? reject() : Promise.resolve({ files: options.gitHubFiles, cut: options.gitHubListCut ?? false })),
     },
     repositories: { listByProduct: reject },
     workItems: { facts: reject },
@@ -244,6 +254,7 @@ const build = (
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
@@ -292,6 +303,33 @@ describe("steerAutoMerge", () => {
     expect(passed.calls).toEqual(["enable head-1 squash"]);
   });
 
+  // docs/specs/check-file-policy.md.
+  it("turns on no auto-merge for a held check file and names it, and the allow policy merges", async () => {
+    const held = build({ checkFiles: ["package.json"] });
+    expect(await held.steer("start")).toEqual({ state: "off" });
+    expect(held.calls).toEqual([]);
+    expect(held.record.autoMergeReason).toContain("package.json");
+    const allowed = build({ checkFiles: ["package.json"], checkFilePolicy: "allow" });
+    expect(await allowed.steer("start")).toEqual({ state: "enabled" });
+  });
+
+  it("reads the files from GitHub when the record holds the files of an older head", async () => {
+    const files = [{ path: "src/a.ts", status: "modified", previousPath: null }];
+    const { steer, record, github } = build({ checkFiles: ["package.json"], gitHubFiles: files });
+    record.headSha = record.verifiedHeadSha = github.headSha = "head-2";
+    expect(await steer("new_head")).toEqual({ state: "enabled" });
+    files.push({ path: "vitest.config.ts", status: "modified", previousPath: null });
+    expect(await steer("event")).toEqual({ state: "off" });
+    expect(record.autoMergeReason).toContain("vitest.config.ts");
+  });
+
+  it("holds a head whose file list GitHub cut, and says why", async () => {
+    const { steer, record } = build({ gitHubFiles: [{ path: "src/a.ts", status: "modified", previousPath: null }], gitHubListCut: true });
+    record.checkFilesHeadSha = null;
+    expect(await steer("event")).toEqual({ state: "off" });
+    expect(record.autoMergeReason).toContain("GitHub lists only a part of the changed files");
+  });
+
   it("keeps the pull request as L3 and posts Needs your attention once when the gate fails", async () => {
     const { steer, calls, said } = build({
       gate: { settings: { allowAutoMerge: false, allowSquash: true, allowMergeCommit: false, allowRebase: false }, baseRequirements: [], requiresUpToDate: false },
@@ -310,6 +348,7 @@ describe("steerAutoMerge", () => {
     github.headSha = "head-2";
     expect(await steer("new_head")).toEqual({ state: "off" });
     record.verifiedHeadSha = "head-3";
+    record.checkFilesHeadSha = "head-3";
     github.headSha = "head-3";
     expect(await steer("new_head")).toEqual({ state: "enabled" });
     expect(calls).toEqual(["enable head-1 squash", "disable", "enable head-3 squash"]);
@@ -353,7 +392,7 @@ describe("steerAutoMerge", () => {
     expect(await built.steer("event")).toEqual({ state: "off" });
     expect(built.headChecks.recheckAt).toBe(pushed + 10 * 60_000);
     // A new head starts its own 10 minutes, also when an event other than the push shows it first.
-    built.github.headSha = built.record.verifiedHeadSha = "head-2";
+    built.github.headSha = built.record.verifiedHeadSha = built.record.checkFilesHeadSha = "head-2";
     vi.setSystemTime(pushed + 11 * 60_000);
     expect(await built.steer("event")).toEqual({ state: "off" });
     expect(built.headChecks.recheckAt).toBe(pushed + 21 * 60_000);

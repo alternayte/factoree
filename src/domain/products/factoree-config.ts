@@ -42,6 +42,8 @@ export const PRIVILEGE_KEYS = [
   "riskCaps",
   "redaction",
   "secrets.values",
+  // docs/specs/check-file-policy.md. The product alone decides what a change to a check does.
+  "checkFilePolicy",
 ] as const;
 
 /** Thrown when `.factoree/config.yaml` sets a key that only the Product can own. */

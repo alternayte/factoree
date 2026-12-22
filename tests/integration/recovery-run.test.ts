@@ -101,13 +101,15 @@ describe("the recovery run in PostgreSQL", () => {
 describe("the recovery sweep of the worker", () => {
   const sweepOf = (prisma: FactoreePrismaClient, fail: (sessionId: string, message: string) => Promise<void>) => {
     const started: string[] = [];
+    const policies: unknown[] = [];
     const client = {
       workflow: {
         // Temporal takes one workflow per id.
-        start: async (_workflow: unknown, options: { workflowId: string }) => {
+        start: async (_workflow: unknown, options: { workflowId: string; args: [AgentRunWorkflowInput] }) => {
           await Promise.resolve();
           if (started.includes(options.workflowId)) throw new WorkflowExecutionAlreadyStartedError("already started", options.workflowId, "agentRunWorkflow");
           started.push(options.workflowId);
+          policies.push(options.args[0].product.checkFilePolicy);
         },
       },
     } as unknown as Client;
@@ -123,20 +125,23 @@ describe("the recovery sweep of the worker", () => {
         offerDraft: ({ runId }) => Promise.resolve(void offers.push(runId)),
         logger,
       })();
-    return { pass, started, offers };
+    return { pass, started, policies, offers };
   };
 
   it("starts a due recovery run once with two sweeps at the same time", async () => {
     await withDatabase(async (prisma) => {
-      const { runId, plan } = await seedFailed(prisma);
+      const { runId, productId, plan } = await seedFailed(prisma);
       const planned = await plan();
       if (planned.kind !== "planned") throw new Error("no recovery run was planned");
-      const { pass, started } = sweepOf(prisma, () => Promise.reject(new Error("no post is due")));
+      // DI-21.523. The run takes the policy of its start, not the one of the failed run.
+      await prisma.product.update({ where: { id: productId }, data: { checkFilePolicy: "allow" } });
+      const { pass, started, policies } = sweepOf(prisma, () => Promise.reject(new Error("no post is due")));
       await pass();
       expect(started).toEqual([]);
       await prisma.run.update({ where: { id: planned.runId }, data: { recoveryDueAt: new Date(Date.now() - 1_000) } });
       await Promise.all([pass(), pass()]);
       expect(started).toEqual([planned.workflowId]);
+      expect(policies).toEqual(["allow"]);
       expect(await prisma.run.count({ where: { recoveryOfRunId: runId } })).toBe(1);
     });
   });

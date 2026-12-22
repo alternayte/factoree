@@ -132,8 +132,6 @@ Spec: [`docs/specs/check-faults.md`](../specs/check-faults.md).
 
 Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | not run | by hand |  |  |  |  |  |

@@ -59,6 +59,14 @@ describe("parseTestReport", () => {
     expect(report?.tests).toEqual([{ id: "a.B.slow", file: null, status: "passed", durationMs: 1_234_500 }]);
   });
 
+  it("reads each construct where it starts, so a comment sign in a log hides no later test", () => {
+    const report = parseTestReport(
+      `<testsuite name="s"><testcase classname="a" name="one"/><system-out><![CDATA[<!-- open]]></system-out><testcase classname="a" name="two"/>` +
+        `<!-- <![CDATA[ --><testcase classname="a" name="three"/><system-out><![CDATA[--> <testcase classname="a" name="printed"/>]]></system-out></testsuite>`,
+    );
+    expect(report?.tests.map((test) => test.id)).toEqual(["a.one", "a.two", "a.three"]);
+  });
+
   it("reads TRX, with the class name of each definition", () => {
     expect(parseTestReport(TRX)).toEqual({
       format: "trx",
