@@ -59,6 +59,8 @@ export interface SettingsSandboxOptions {
   logger?: Logger;
   /** Runs after the limit deleted a retained sandbox. The worker counts it. */
   onEvicted?: (victim: RetainedSandbox) => void;
+  /** DI-21.563. The cancel signal of the running activity, or undefined outside one. */
+  stopSignal?: () => AbortSignal | undefined;
 }
 
 /** The settings of one provider that change its adapter. The limit, priority and state do not. */
@@ -160,6 +162,7 @@ export class SettingsSandbox implements Sandbox {
           }),
           image: requireSetting(settings.image ?? buildInfo.sandboxImageDefault, "sandbox image"),
           size: kilnSandboxSize(provider),
+          stopSignal: this.options.stopSignal,
           ...registryCredential,
         });
       case "fly-sprites":

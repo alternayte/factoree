@@ -15,6 +15,7 @@ import { PrismaRunDraftStore } from "~/persistence/prisma/run-draft.prisma.js";
 import { SkaelRegistry } from "~/adapters/skael/skael-registry.js";
 import { OrganizationSkillsRegistry } from "~/adapters/github/organization-skills-registry.js";
 import { GitHubSkillProposals } from "~/adapters/github/github-skill-proposals.js";
+import { Context } from "@temporalio/activity";
 import { Worker } from "@temporalio/worker";
 import { loadEnv, masterKeysOf, sandboxUrlOf } from "~/config/env.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -174,6 +175,14 @@ const sandbox = new SettingsSandbox({
   leases,
   logger,
   onEvicted: (victim) => metrics.sandboxesDestroyed.inc({ adapter: victim.adapter, reason: "LIMIT" }),
+  // The worker shutdown aborts it too, after its grace time.
+  stopSignal: () => {
+    try {
+      return Context.current().cancellationSignal;
+    } catch {
+      return undefined;
+    }
+  },
 });
 const providerSelector = new SandboxProviderSelector({
   refresh: () => sandbox.refresh(),

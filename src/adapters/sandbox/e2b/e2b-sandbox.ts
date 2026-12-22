@@ -33,6 +33,8 @@ export interface E2BSandboxOptions {
   cancelRetryMs?: number;
   /** The clock of the keep-alive. A test replaces it. */
   now?: () => number;
+  /** DI-21.563. The signal that ends the work around a command: the cancel of its activity, or the worker shutdown. */
+  stopSignal?: (() => AbortSignal | undefined) | undefined;
   /** The tries of the egress confirmation after `applyNetworkPolicy`. A test sets fewer. */
   networkPolicyAttempts?: number;
   /** The delay between two tries of the egress confirmation. A test sets it to zero. */
@@ -201,7 +203,14 @@ export class E2BSandbox implements Sandbox {
     const envs = this.environmentFor(ref, command.env, command.isolated);
     // DI-21.563. A command can run longer than the idle time, and E2B would pause the sandbox under it.
     // A failed keep-alive ends no command: the next one tries again, and the command reports its own fault.
-    const alive = setInterval(() => void this.keepAlive(ref).catch(() => undefined), KEEP_ALIVE_EVERY_MS);
+    // The end of the command, the cancel of the activity and the shutdown of the worker stop it, so no
+    // sandbox stays awake for work that nobody waits for: it pauses after the idle time.
+    const signal = this.options.stopSignal?.();
+    const alive = setInterval(() => {
+      if (signal?.aborted === true) clearInterval(alive);
+      else void this.keepAlive(ref).catch(() => undefined);
+    }, KEEP_ALIVE_EVERY_MS);
+    alive.unref();
     const result = await this.options.gateway
       .run(ref.id, commandLine([command.file, ...command.args], envs), {
         cwd: this.resolveCwd(ref, command.cwd),

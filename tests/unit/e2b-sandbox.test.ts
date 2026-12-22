@@ -232,6 +232,26 @@ describe("E2BSandbox (docs/specs/e2b-sandbox-provider.md)", () => {
     }
   });
 
+  it("lets the sandbox pause when the activity is cancelled or the worker stops during a command (DI-21.563)", async () => {
+    vi.useFakeTimers();
+    try {
+      const { gateway, recorded } = fakeGateway({ run: (_id, command) => (command.includes("suite") ? new Promise(() => undefined) : Promise.resolve({ timedOut: false, exitCode: 0, stdout: "", stderr: "" })) });
+      const activity = new AbortController();
+      const sandbox = new E2BSandbox({ gateway, image: IMAGE, stopSignal: () => activity.signal });
+      const ref = await sandbox.create(input);
+      void sandbox.exec(ref, { file: "suite", args: [] });
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      const before = recorded.keepAlives;
+      expect(before).toBeGreaterThanOrEqual(4);
+      activity.abort();
+      await vi.advanceTimersByTimeAsync(30 * 60_000);
+      expect(recorded.keepAlives).toBe(before);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("passes a failed kill to the caller, because E2B keeps a paused sandbox until a kill", async () => {
     const { gateway } = fakeGateway({ kill: () => Promise.reject(new Error("e2b: 503")) });
     const sandbox = new E2BSandbox({ gateway, image: IMAGE });
