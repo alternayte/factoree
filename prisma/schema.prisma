@@ -1682,6 +1682,7 @@ model TestReview {
 // docs/specs/test-review.md. One change that the agent of a test review proposed, and what Factoree measured.
 model TestReviewProposal {
   id         String        @id @default(uuid())
+  tenantId   String        @map("tenant_id")
   reviewId   String        @map("review_id")
   review     TestReview    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   ordinal    Int

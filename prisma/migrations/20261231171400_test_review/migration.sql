@@ -36,6 +36,7 @@ CREATE TABLE "test_review" (
 -- CreateTable
 CREATE TABLE "test_review_proposal" (
     "id" TEXT NOT NULL,
+    "tenant_id" TEXT NOT NULL,
     "review_id" TEXT NOT NULL,
     "ordinal" INTEGER NOT NULL,
     "kind" TEXT NOT NULL,

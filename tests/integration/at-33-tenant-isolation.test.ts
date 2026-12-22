@@ -167,6 +167,9 @@ describe("AT-33 tenant isolation", () => {
         // docs/specs/refiner-context-search.md. The context gateway sessions and calls of one tenant's runs.
         "context_gateway_session",
         "context_gateway_call",
+        // docs/specs/test-review.md, DI-21.550. The test reviews of one tenant's repositories, and their proposals.
+        "test_review",
+        "test_review_proposal",
       ].sort(),
     );
   });

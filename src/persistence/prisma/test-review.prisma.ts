@@ -139,8 +139,10 @@ export class PrismaTestReviewStore {
 
   /** Stores the proposals of the agent once. A retry of the session finds them and changes nothing. */
   async addProposals(reviewId: string, proposals: readonly NewTestProposal[]): Promise<void> {
+    const { tenantId } = await this.prisma.testReview.findUniqueOrThrow({ where: { id: reviewId }, select: { tenantId: true } });
     await this.prisma.testReviewProposal.createMany({
       data: proposals.map((proposal, ordinal) => ({
+        tenantId,
         reviewId,
         ordinal,
         kind: proposal.kind,
