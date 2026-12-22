@@ -1,10 +1,17 @@
+import { WorkflowExecutionAlreadyStartedError, type Client } from "@temporalio/client";
 import { describe, expect, it } from "vitest";
+import { createRecoveryActivities } from "~/activities/recovery.activities.js";
+import { createRunWaits } from "~/bin/blocker-wait-wiring.js";
+import { createRecoverySweepPass } from "~/bin/recovery-sweep-wiring.js";
 import { PrismaAgentSessionStore } from "~/persistence/prisma/agent-session.prisma.js";
 import { PrismaRecoveryRunStore } from "~/persistence/prisma/recovery-run.prisma.js";
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
 import { PrismaWaitingRunStore } from "~/persistence/prisma/waiting-run.prisma.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
+import { PrismaRunViewReader } from "~/persistence/prisma/run-view.prisma.js";
+import { createLogger } from "~/telemetry/logger.js";
+import { Redactor } from "~/telemetry/redaction.js";
 import { withDatabase, seedTenantProjectAndRun } from "./support/database.js";
 
 const seedFailed = async (prisma: FactoreePrismaClient) => {
@@ -66,7 +73,7 @@ describe("the recovery run in PostgreSQL", () => {
       expect(await held()).toEqual([]);
       expect(await new PrismaWaitingRunStore(prisma).cancel(tenantId, planned.runId, { source: "linear" }, new Date())).not.toBeNull();
       expect((await held()).map((post) => post.failureMessage)).toEqual(["The worker stopped."]);
-      await store.markFailurePosted(runId);
+      expect(await store.sendHeldFailurePost(runId, () => Promise.resolve())).toBe(true);
       expect(await held()).toEqual([]);
     });
   });
@@ -86,6 +93,76 @@ describe("the recovery run in PostgreSQL", () => {
       await prisma.product.update({ where: { id: spent.productId }, data: { maxRunCostUsd: 1 } });
       await prisma.agentSession.create({ data: { tenantId: spent.tenantId, runId: spent.runId, role: "refiner", attempt: 1, runner: "claude", outcome: "finished", costUsd: 1, idempotencyKey: "all" } });
       expect(await spent.plan()).toEqual({ kind: "none", reason: "the run left nothing of its cost cap" });
+    });
+  });
+});
+
+/** docs/specs/unattended-runs.md, DI-21.510 and DI-21.513. The pass of the worker, with the ports it uses. */
+describe("the recovery sweep of the worker", () => {
+  const sweepOf = (prisma: FactoreePrismaClient, fail: (sessionId: string, message: string) => Promise<void>) => {
+    const started: string[] = [];
+    const client = {
+      workflow: {
+        // Temporal takes one workflow per id.
+        start: async (_workflow: unknown, options: { workflowId: string }) => {
+          await Promise.resolve();
+          if (started.includes(options.workflowId)) throw new WorkflowExecutionAlreadyStartedError("already started", options.workflowId, "agentRunWorkflow");
+          started.push(options.workflowId);
+        },
+      },
+    } as unknown as Client;
+    const redactor = new Redactor();
+    const logger = createLogger({ level: "error", redactor });
+    const offers: string[] = [];
+    // Each worker builds its own pass on the same database.
+    const pass = () =>
+      createRecoverySweepPass({
+        sweep: createRunWaits({ prisma, linearToken: () => Promise.reject(new Error("not used")), client, taskQueue: "test", logger }).recoverySweep,
+        describeRunFailure: (failed) => createRecoveryActivities({ runViews: new PrismaRunViewReader(prisma), redactor, logger }).describeRunFailure(failed),
+        fail,
+        offerDraft: ({ runId }) => Promise.resolve(void offers.push(runId)),
+        logger,
+      })();
+    return { pass, started, offers };
+  };
+
+  it("starts a due recovery run once with two sweeps at the same time", async () => {
+    await withDatabase(async (prisma) => {
+      const { runId, plan } = await seedFailed(prisma);
+      const planned = await plan();
+      if (planned.kind !== "planned") throw new Error("no recovery run was planned");
+      const { pass, started } = sweepOf(prisma, () => Promise.reject(new Error("no post is due")));
+      await pass();
+      expect(started).toEqual([]);
+      await prisma.run.update({ where: { id: planned.runId }, data: { recoveryDueAt: new Date(Date.now() - 1_000) } });
+      await Promise.all([pass(), pass()]);
+      expect(started).toEqual([planned.workflowId]);
+      expect(await prisma.run.count({ where: { recoveryOfRunId: runId } })).toBe(1);
+    });
+  });
+
+  it("sends a held failure post once with two sweeps at the same time, and again after a failed post", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, runId, plan } = await seedFailed(prisma);
+      const planned = await plan();
+      if (planned.kind !== "planned") throw new Error("no recovery run was planned");
+      await new PrismaWaitingRunStore(prisma).cancel(tenantId, planned.runId, { source: "linear" }, new Date());
+      const posts: string[] = [];
+      let down = true;
+      const { pass, started, offers } = sweepOf(prisma, async (_sessionId, message) => {
+        posts.push(message);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        if (down) throw new Error("Linear is down");
+      });
+      await pass();
+      expect([posts.length, offers]).toEqual([1, []]);
+      down = false;
+      await Promise.all([pass(), pass()]);
+      await pass();
+      expect(posts).toHaveLength(2);
+      expect(posts[1]).toContain("The worker stopped.");
+      expect(offers).toEqual([runId]);
+      expect(started).toEqual([]);
     });
   });
 });

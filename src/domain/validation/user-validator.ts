@@ -793,7 +793,7 @@ const validate = async (
     for (const assertion of pendingAssertions) {
       const kind = planKindForMethod(assertion.method);
       if (needsPreview(kind)) {
-        outcomesById.set(assertion.id, blockedOutcome(assertion, NO_PREVIEW_REASON(assertion.id)));
+        outcomesById.set(assertion.id, { ...blockedOutcome(assertion, NO_PREVIEW_REASON(assertion.id)), configurationFault: true });
       }
     }
   }

@@ -24,7 +24,7 @@ import { queuedMessage } from "../../domain/runs/run-slots.js";
 import { endsWithoutPullRequest } from "../../domain/runs/issue-status.js";
 import { describeDecision, type FactoreeDecision } from "../../domain/runs/factoree-decision.js";
 import { capReached } from "../../domain/runs/cost-limits.js";
-import { recoversFrom, recoveryLine } from "../../domain/runs/recovery-run.js";
+import { recoversFrom } from "../../domain/runs/recovery-run.js";
 import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
 import {
   isConfigurationFault,
@@ -423,20 +423,21 @@ export class Run {
     if (this.stopped || this.publishedPullRequestUrls.length > 0 || !patched(PATCH.recoveryRun)) return false;
     return await CancellationScope.nonCancellable(async () => {
       const decisions = [...this.decisions, ...this.carried];
-      let recovery: { runId: string; workflowId: string } | null = null;
+      let recovery: { runId: string; workflowId: string; line: string } | null = null;
       try {
         recovery = await activities.planRecoveryRun({
           tenantId: this.input.tenantId,
           runId: this.id,
           reason,
+          message,
           startInput: { ...this.input, recoveryOfRunId: this.id, ...(decisions.length === 0 ? {} : { carriedDecisions: decisions }) },
         });
       } catch {
         // A person must still learn of the failure, so the failure post goes out.
       }
       if (recovery === null) return false;
-      const { runId, workflowId } = recovery;
-      await this.progress(recoveryLine(reason, message));
+      const { runId, workflowId, line } = recovery;
+      await this.progress(line);
       if (!this.stopped) await notify(() => activities.releaseRecoveryRun({ runId }));
       // A stop that reached this run while it ended stops the recovery run too.
       if (this.stopped) {
@@ -528,8 +529,8 @@ export class Run {
     const message = withCause(INTERNAL_ERROR_SENTENCE, error);
     await this.complete("FAILED", { failureReason: "INTERNAL_ERROR", failureMessage: message });
     deprecatePatch(PATCH.internalErrorPost);
-    // An operator who cancelled the workflow wants no new run.
-    const recovering = !isCancellation(error) && (await this.startRecoveryRun("INTERNAL_ERROR", message));
+    // An operator who cancelled the workflow wants no new run, and a configuration fault repeats in it.
+    const recovering = !isCancellation(error) && !isConfigurationFault(error) && (await this.startRecoveryRun("INTERNAL_ERROR", message));
     if (!recovering) await CancellationScope.nonCancellable(async () => {
       let post = message;
       try {
@@ -583,22 +584,27 @@ export class Run {
     await this.enter(question.waitingStatus ?? "WAITING_FOR_INPUT");
     await notify(() => activities.postElicitation({ sessionId: this.input.agentSessionId, question: question.question }));
     const answers = () => this.stopped || this.control.humanInputs.length > answersBefore;
+    // SDD section 23 permits one question at a time, so the last input belongs to this question. It is
+    // read when the wait ends: a message that arrives while the sandbox resumes answers nothing.
+    const lastInput = () => this.control.humanInputs[this.control.humanInputs.length - 1] ?? "";
     let answered: boolean;
+    let answer: string;
     if (patched(PATCH.humanWait)) {
       const asked = Date.now();
       answered = await condition(answers, HUMAN_WAIT_LIMIT_MS);
+      answer = lastInput();
       this.addWait(Date.now() - asked);
       if (answered && !this.stopped) await this.resumeWorkSprite?.();
     } else {
       answered = await condition(answers, this.remainingMs());
+      answer = lastInput();
     }
     this.control.openQuestion = null;
     if (!answered || this.stopped) return false;
-    // SDD section 23 permits one question at a time, so the last input belongs to this question.
     this.decisions.push({
       questionId: question.id,
       question: question.question,
-      answer: this.control.humanInputs[this.control.humanInputs.length - 1] ?? "",
+      answer,
       ...(question.subject === undefined ? {} : { subject: question.subject }),
       ...(question.domain === undefined ? {} : { domain: question.domain }),
     });

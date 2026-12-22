@@ -511,6 +511,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         return await run.fail(
           "VALIDATION_BLOCKED",
           `Factoree could not run at least one user validation check, so it proved nothing. ${userValidation.summary} A repair cannot help. Factoree published nothing.`,
+          { recovers: userValidation.blockedByConfiguration !== true },
         );
       }
       // SDD section 36 forbids completion of an L3 Run without a human.

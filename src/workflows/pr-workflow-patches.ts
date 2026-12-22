@@ -85,5 +85,11 @@ export const SET_DECISIONS_PATCH = "pr-set-decisions";
  */
 export const L4_GATE_PATCH = "l4-gate";
 
+/**
+ * docs/specs/unattended-runs.md, DI-21.521. A history from before it waits 6 hours for the next event.
+ * After it, the wait ends with the grace period of a head whose checks did not start.
+ */
+export const HEAD_CHECK_WAIT_PATCH = "pr-head-check-wait";
+
 /** DI-21.460. A history from before it answers no mention that waits in the queue of a merged or closed pull request. */
 export const ENDED_MENTION_PATCH = "pr-ended-mention";

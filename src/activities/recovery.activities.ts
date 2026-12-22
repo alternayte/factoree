@@ -2,7 +2,7 @@ import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { RunDetail, RunViewReader } from "~/domain/runs/run-view.js";
 import { renderFailurePost } from "~/domain/runs/run-recovery.js";
-import { bothRunsFailedLines, recoveryDelayMs, type RecoveryRunStore } from "~/domain/runs/recovery-run.js";
+import { bothRunsFailedLines, recoveryDelayMs, recoveryLine, type RecoveryRunStore } from "~/domain/runs/recovery-run.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
 import type { RunFailureReason } from "~/domain/runs/run-status.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
@@ -41,9 +41,10 @@ export const createRecoveryActivities = (dependencies: RecoveryActivityDependenc
   }): Promise<string> {
     // docs/specs/run-diagnostics.md. The person in Linear reaches the full diagnosis in one click.
     const link = dependencies.runPageUrl === undefined ? "" : `\n\nThe diagnosis of this run: ${dependencies.runPageUrl(input.runId)}`;
+    const redact = (text: string): string => dependencies.redactor.redactText(text);
     try {
       const run = (await dependencies.runViews?.detail(input.tenantId, input.runId)) ?? null;
-      if (run === null) return `${input.message}${link}`;
+      if (run === null) return `${redact(input.message)}${link}`;
       const first = run.recoveryOfRunId === null ? null : ((await dependencies.runViews?.detail(input.tenantId, run.recoveryOfRunId)) ?? null);
       // docs/specs/unattended-runs.md. The post of a failed recovery run names both runs.
       const named = (detail: Pick<RunDetail, "id" | "failureReason" | "failureMessage">) => ({
@@ -53,26 +54,28 @@ export const createRecoveryActivities = (dependencies: RecoveryActivityDependenc
         url: dependencies.runPageUrl?.(detail.id) ?? null,
       });
       const message = first === null ? input.message : [...bothRunsFailedLines(named(first), named(run)), "", input.message].join("\n");
-      return `${dependencies.redactor.redactText(renderFailurePost(message, run, input.kind ?? "run"))}${link}`;
+      return `${redact(renderFailurePost(message, run, input.kind ?? "run"))}${link}`;
     } catch (error) {
       dependencies.logger.warn("the failure post was built without the run facts", {
         run_id: input.runId,
         error: String(error),
       });
-      return `${input.message}${link}`;
+      return `${redact(input.message)}${link}`;
     }
   },
 
   /**
    * docs/specs/unattended-runs.md, DI-21.510. Creates the one recovery run of a failed run, or answers
-   * null when the run gets none. A retry answers the row the first attempt created.
+   * null when the run gets none. A retry answers the row the first attempt created. The line is the one
+   * Linear gets in place of the failure post. It holds error text, so it is redacted before it is cut.
    */
   async planRecoveryRun(input: {
     tenantId: string;
     runId: string;
     reason: RunFailureReason;
+    message: string;
     startInput: AgentRunWorkflowInput;
-  }): Promise<{ runId: string; workflowId: string } | null> {
+  }): Promise<{ runId: string; workflowId: string; line: string } | null> {
     if (dependencies.recoveryRuns === undefined) return null;
     const plan = await dependencies.recoveryRuns.store.plan({
       tenantId: input.tenantId,
@@ -87,7 +90,7 @@ export const createRecoveryActivities = (dependencies: RecoveryActivityDependenc
       return null;
     }
     dependencies.logger.info("the failed run gets a recovery run", { ...log, recovery_run_id: plan.runId, reason: input.reason });
-    return { runId: plan.runId, workflowId: plan.workflowId };
+    return { runId: plan.runId, workflowId: plan.workflowId, line: recoveryLine(input.reason, dependencies.redactor.redactText(input.message)) };
   },
 
   /** Starts the recovery run now when its time came. The sweep of the worker tries again each minute. */

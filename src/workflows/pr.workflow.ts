@@ -16,6 +16,7 @@ import {
 import type { Activities } from "~/activities/index.js";
 import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
 import { holdWriter, stateCheckWriter, type ShownState } from "./pr-state-check.js";
+import { keepHeadChecks, rereadWait, type HeadCheckWait } from "./pr-head-checks.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -91,6 +92,7 @@ export interface PullRequestWorkflowInput {
   attention?: ReviewSettle | null;
   /** docs/specs/unattended-runs.md, DI-21.520. What the state check showed before a continue-as-new. */
   shown?: ShownState;
+  headChecks?: HeadCheckWait; // DI-21.521. The head of the last steer, and its grace period.
 }
 
 /**
@@ -130,8 +132,6 @@ const followUpActivities = proxyActivities<Activities>({
 /** docs/specs/drain-mode.md. A held PR workflow reads drain mode again this often. */
 const DRAIN_MODE_POLL = "60 seconds";
 
-/** DI-21.258. An open pull request with no event is read from GitHub after this long. */
-const REREAD_WAIT = "6 hours";
 /** DI-21.158. A waiting PR workflow reads the set again this often, in case a release signal was lost. */
 const SET_WAIT = "5 minutes";
 /** DI-21.115. GitHub computes the merge state after a push. The workflow reads it this often at most. */
@@ -319,17 +319,20 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   const shown: ShownState = input.shown ?? { resting: null, hold: null };
   const stateCheck = holdWriter(stateCheckWriter(input.tenantId, input.pullRequestId), shown);
   const showState = stateCheck.show;
+  const headChecks: HeadCheckWait = input.headChecks ?? { seenHead: null, recheckAt: null };
   // docs/specs/pr-comments.md, DI-21.462. True when the PR workflow stopped the last run because the branch moved.
   let branchMoved = false;
 
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
   const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null, eventSenderLogin: string | null = null): Promise<BringCurrentReason | null> => {
     try {
-      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha, eventSenderLogin });
+      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha, eventSenderLogin, seenHead: headChecks.seenHead });
+      keepHeadChecks(headChecks, steered);
       stateCheck.steered(steered.hold ?? null);
       return steered.bringCurrent ?? null;
     } catch (error) {
       if (isCancellation(error)) throw error;
+      keepHeadChecks(headChecks, null);
       log.warn("the auto-merge steer failed", { trigger, error: String(error) });
       return null;
     }
@@ -668,7 +671,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
           await condition(() => queue.length > 0 || woken);
           woken = false;
           if (queue.length === 0) continue;
-        } else if (!(await condition(() => queue.length > 0, REREAD_WAIT))) {
+        } else if (!(await condition(() => queue.length > 0, rereadWait(headChecks)))) {
           await reread();
           // docs/specs/unattended-runs.md, DI-21.519. A repository setting that changed sends no event, so
           // the re-read reads the L4 gate again. An event it found steers by itself.
@@ -788,6 +791,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         ...(decisions.length === 0 ? {} : { decisions: [...decisions] }),
         ...(attention === null ? {} : { attention }),
         shown,
+        headChecks,
       });
     }
   }

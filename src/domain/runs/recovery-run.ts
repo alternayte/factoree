@@ -81,7 +81,11 @@ export interface RecoveryRunStore {
   listDue(now: Date, runId?: string): Promise<WaitingRun[]>;
   /** Each failed run whose recovery run a stop cancelled before its start, or waits for the monthly budget. */
   listHeldFailurePosts(): Promise<HeldFailurePost[]>;
-  markFailurePosted(runId: string): Promise<void>;
+  /**
+   * Runs the post of one held failure and marks it sent. It answers false when another sweep posts it
+   * now, or when nothing holds it any more. The mark follows the post, so a failed post stays held.
+   */
+  sendHeldFailurePost(runId: string, post: () => Promise<void>): Promise<boolean>;
   /**
    * A human reply on the newest run of a session. A pending recovery run is cancelled, and no later
    * one starts. It answers the run the reply belongs to: the failed run while its recovery run never

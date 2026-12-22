@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- The recovery run. A run that ends on `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` or `PUBLICATION_FAILED` with no pull request starts one new run of the same work item by itself, 10 minutes later when the model provider was unreachable. Its cost cap is what the failed run left. Linear gets one line, and asks for a reply only when the recovery run fails too. A stop or a reply cancels one that did not start. The run page links both runs, and the Results page counts recovery runs and those that succeeded (docs/specs/unattended-runs.md, DI-21.510 to DI-21.514, DI-21.517).
-- The L4 gate waits for every check run and commit status of the head, and holds on a failed one unless it also failed on the base. The state check names the check (DI-21.518, DI-21.520).
+- The recovery run. A run that ends on `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` or `PUBLICATION_FAILED` with no pull request starts one new run of the same work item by itself, 10 minutes later when the model provider was unreachable. Its cost cap is what the failed run left. Linear gets one line, and asks for a reply only when the recovery run fails too. A stop or a reply cancels one that did not start. A cause that a new run meets again, such as a ticket over the criteria limit or a rule of the branch that refuses the push, starts none. The run page links both runs, and the Results page counts recovery runs and those that succeeded (docs/specs/unattended-runs.md, DI-21.510 to DI-21.514, DI-21.517, DI-21.522).
+- The L4 gate waits for every check run and commit status of the head, and holds on a failed one unless it also failed on the base. A head with no check waits 10 minutes when the base has one. The state check names the check (DI-21.518, DI-21.520, DI-21.521).
 
 ### Changed
 

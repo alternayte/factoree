@@ -546,8 +546,12 @@ export class DelegationService {
     // docs/specs/unattended-runs.md, DI-21.514. The draft takes the place of a pending recovery run. A
     // recovery run that works on the issue would open a second pull request, so the draft waits for its end.
     const current = (await this.dependencies.recoveryRuns?.takeReply(input.tenantId, input.runId, new Date())) ?? null;
-    if (current !== null && current.id !== input.runId && !isTerminalRunStatus(current.status)) {
-      return { kind: "refused", reason: "The recovery run of this run works on the issue now. Stop it first to publish this draft." };
+    if (current !== null && current.id !== input.runId) {
+      if (!isTerminalRunStatus(current.status)) {
+        return { kind: "refused", reason: "The recovery run of this run works on the issue now. Stop it first to publish this draft." };
+      }
+      const opened = ((await this.dependencies.sessionRuns?.listRunTargets(input.tenantId, current.id)) ?? []).flatMap((target) => target.pullRequestUrl ?? []);
+      if (opened.length > 0) return { kind: "refused", reason: `The recovery run of this run already opened a pull request: ${opened.join(", ")}.` };
     }
     const workflowId = buildDraftWorkflowId(input.runId);
     const started = await this.dependencies.starter.startDraft({ workflowId, tenantId: input.tenantId, runId: input.runId });

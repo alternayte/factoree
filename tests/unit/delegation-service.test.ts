@@ -93,7 +93,7 @@ const build = (
     draftRunning: boolean;
     deployFailure: OpenDeployFailure | null;
     /** docs/specs/unattended-runs.md. The run that a reply belongs to once a pending recovery run is cancelled. */
-    takenReply: { id: string; status: "FAILED" | "IMPLEMENTING"; temporalWorkflowId: string };
+    takenReply: { id: string; status: "FAILED" | "IMPLEMENTING" | "READY_FOR_HUMAN"; temporalWorkflowId: string };
   }> = {},
 ) => {
   const followedUpDeploys: Array<{ deployId: string; workflowId: string }> = [];
@@ -490,6 +490,22 @@ describe("the delegation service and the organization skills repository", () => 
       const outcome = await service.requestDraft({ tenantId: "tenant-1", runId: "run-73", request: { source: "factoree_ui", by: null } });
       expect(outcome.kind).toBe("refused");
       expect(starter.startDraft).not.toHaveBeenCalled();
+    });
+
+    // DI-21.514. The recovery run opened the pull request, so a draft or a reply would start a second change.
+    it("refuses the draft of a failed run whose recovery run opened a pull request, and starts nothing for a reply", async () => {
+      const recovery = { id: "run-74", status: "READY_FOR_HUMAN" as const, temporalWorkflowId: "recovery" };
+      const { service, starter, postedResponses } = build({
+        latest: { ...recovery, pullRequestUrl: "https://github.com/acme/web/pull/24" },
+        takenReply: recovery,
+        draftFacts: { status: "FAILED", pullRequestUrls: [] },
+      });
+      const outcome = await service.requestDraft({ tenantId: "tenant-1", runId: "run-73", request: { source: "factoree_ui", by: null } });
+      expect(outcome).toEqual({ kind: "refused", reason: expect.stringContaining("https://github.com/acme/web/pull/24") as string });
+      expect(starter.startDraft).not.toHaveBeenCalled();
+      expect((await service.handleAgentSessionEvent(reply("Try the EU region."), "delivery-after-recovery")).kind).toBe("follow_up_refused");
+      expect(starter.start).not.toHaveBeenCalled();
+      expect(postedResponses).toEqual([expect.stringContaining("pull/24")]);
     });
 
     it("answers a reply after a run that succeeded with one line, and starts nothing", async () => {

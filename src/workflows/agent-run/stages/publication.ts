@@ -9,7 +9,7 @@ import { protectedPathsOf } from "../../../domain/self-retro/protected-paths.js"
 import { commitCauses } from "../../../domain/publishing/commit-trailers.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
-import { isConfigurationFault, notify, publicationFailureReasonOf, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
+import { isConfigurationFault, notify, publicationFailureReasonOf, publicationRecovers, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
 import type { Verified } from "./attempts.js";
@@ -151,6 +151,7 @@ const publishOne = async (
           : reason === "EMPTY_PATCH"
             ? "Every check passed and the change holds no file, so Factoree had nothing to publish."
             : withCause("Factoree could not publish the verified change. Factoree created no pull request for it.", error),
+      { recovers: publicationRecovers(error) },
     );
   }
 };

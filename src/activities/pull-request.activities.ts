@@ -113,7 +113,7 @@ import {
   type ReviewAppHold,
   type ReviewThreadOnGitHub,
 } from "~/domain/pull-requests/review-apps.js";
-import { headCheckHolds, type HeadCheckHold } from "~/domain/pull-requests/head-checks.js";
+import { CHECK_START_GRACE_MS, headCheckHolds, type HeadCheckHold } from "~/domain/pull-requests/head-checks.js";
 
 export interface PullRequestActivityDependencies {
   pullRequests: PullRequestStore;
@@ -330,7 +330,7 @@ const holdsOnHead = async (
   productId: string,
   headSha: string,
   installationId: string,
-  justPublished: boolean,
+  inGrace: boolean,
 ): Promise<{ reviewAppHolds: ReviewAppHold[]; headCheckHolds: HeadCheckHold[] }> => {
   const product = await dependencies.products.findById(record.tenantId, productId);
   const self = (await dependencies.factoreeAppSlug?.()) ?? null;
@@ -343,7 +343,7 @@ const holdsOnHead = async (
     : [];
   return {
     reviewAppHolds: reviewAppHolds({ apps, checks, threads, factoreeSlug: self }),
-    headCheckHolds: headCheckHolds({ head: checks, base, reviewApps: apps, factoreeSlug: self, justPublished }),
+    headCheckHolds: headCheckHolds({ head: checks, base, reviewApps: apps, factoreeSlug: self, inGrace }),
   };
 };
 
@@ -441,11 +441,21 @@ const oneLine = (text: string, limit: number): string => {
 export type AutoMergeTrigger = "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved";
 
 /** What one steer did, and the bring-current update it asks the PR workflow for (slice 4). */
+/** DI-21.521. A head commit, and when a steer first saw it, in milliseconds since the epoch. */
+export interface SeenHead {
+  sha: string;
+  at: number;
+}
+
 export interface SteerAutoMergeOutput {
   state: AutoMergeState;
   bringCurrent?: BringCurrentReason;
   /** docs/specs/unattended-runs.md, DI-21.520. Why Factoree does not merge the L4 pull request now. Absent when nothing holds it. */
   hold?: string;
+  /** DI-21.521. The head this steer read. The PR workflow gives it to the next steer. */
+  seenHead?: SeenHead;
+  /** DI-21.521. When the grace period of a head with no check ends, so the PR workflow steers again then. */
+  recheckAt?: number;
 }
 
 export interface SteerAutoMergeInput {
@@ -456,6 +466,8 @@ export interface SteerAutoMergeInput {
   eventHeadSha?: string | null;
   /** DI-21.518. Who caused the event. Absent in a history from before it. */
   eventSenderLogin?: string | null;
+  /** DI-21.521. The head the last steer saw. Null before the first one. */
+  seenHead?: SeenHead | null;
 }
 
 const NEEDS_ATTENTION = "### Needs your attention";
@@ -1117,8 +1129,9 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     let written = false;
     for (const write of writes) {
       // DI-21.408. The summary quotes human and app text, and anyone who reads the repository reads it.
-      const rendered = stateCheckView(write.state, links, write.headSha === record.headSha ? hold : null);
       const redact = dependencies.redactText ?? ((text: string) => text);
+      // The title is cut, and a cut secret no longer matches the redactor, so the hold is redacted first.
+      const rendered = stateCheckView(write.state, links, write.headSha === record.headSha && hold !== null ? redact(hold) : null);
       const view = { ...rendered, title: redact(rendered.title), summary: redact(rendered.summary) };
       const outcome = await checks.write({ slug, headSha: write.headSha, installationId, view, detailsUrl: runPage, when: write.when });
       if (outcome.kind === "written") {
@@ -1748,6 +1761,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     if (!pullRequest.open) return { state: record.autoMerge };
     let state = record.autoMerge;
     let reason = record.autoMergeReason;
+    // A check name and a GitHub message come from outside, and the reason reaches the UI and GitHub.
+    const redact = dependencies.redactText ?? ((text: string) => text);
+    // DI-21.521. The grace period starts at the first steer that sees the head, whatever event caused it.
+    const seenHead = input.seenHead?.sha === pullRequest.headSha ? input.seenHead : { sha: pullRequest.headSha, at: Date.now() };
+    const graceEndsAt = seenHead.at + CHECK_START_GRACE_MS;
 
     // The spec: a new head turns off the auto-merge Factoree turned on. It turns on again only when
     // every condition holds for the new head.
@@ -1784,7 +1802,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
             ].join("\n"),
           );
         }
-        return heldOr("unavailable", gaps.join(" "));
+        return { ...heldOr("unavailable", gaps.join(" ")), seenHead };
       }
       if (state === "unavailable") {
         state = "off";
@@ -1795,10 +1813,14 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const verified = pullRequest.headSha === record.verifiedHeadSha;
     // docs/specs/pr-feedback-loop.md, DI-21.212. At L4 every review app must pass the verified head.
     // docs/specs/unattended-runs.md, DI-21.518. Every other check of the head must pass too.
-    const justPublished = input.trigger === "start" || input.trigger === "new_head";
     const { reviewAppHolds, headCheckHolds } = verified
-      ? await holdsOnHead(dependencies, record, facts.productId, pullRequest.headSha, installationId, justPublished)
+      ? await holdsOnHead(dependencies, record, facts.productId, pullRequest.headSha, installationId, Date.now() < graceEndsAt)
       : { reviewAppHolds: [], headCheckHolds: [] };
+    const steered = (output: SteerAutoMergeOutput): SteerAutoMergeOutput => ({
+      ...output,
+      seenHead,
+      ...(headCheckHolds.some((hold) => hold.reason === "not_started") ? { recheckAt: graceEndsAt } : {}),
+    });
     const changeRequests = verified ? openChangeRequests(await port.reviews(slug, record.number, installationId)) : [];
     const unmet = unmetConditions({
       level: record.autonomyLevel,
@@ -1815,11 +1837,12 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     if (providersWaiting !== null) unmet.push(providersWaiting);
     // GitHub refused auto-merge before. Factoree asks again only once every condition holds, so the
     // refusal reaches Linear once, not once per event.
-    if (refused && unmet.length > 0) return heldOr("unavailable", record.autoMergeReason);
+    if (refused && unmet.length > 0) return steered(heldOr("unavailable", record.autoMergeReason));
     const action = decideAutoMerge({ state, unmet, pullRequest });
-    const write = async (next: AutoMergeState, nextReason: string | null) => {
+    const write = async (next: AutoMergeState, rawReason: string | null) => {
+      const nextReason = rawReason === null ? null : redact(rawReason);
       await store.setAutoMerge(input.tenantId, record.id, { state: next, reason: nextReason, gateBase: pullRequest.baseBranch });
-      return heldOr(next, nextReason);
+      return steered(heldOr(next, nextReason));
     };
 
     // docs/specs/pr-review-merge-and-deploy.md, slice 4, DI-21.115. Just before an L4 merge, a branch
@@ -1873,9 +1896,10 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         if (!merge) {
           const outcome = await port.enable(slug, pullRequest, method, installationId);
           if (outcome.kind === "refused") {
-            const refusal = `${AUTO_MERGE_REFUSED} ${outcome.message}`;
+            const message = redact(outcome.message);
+            const refusal = `${AUTO_MERGE_REFUSED} ${message}`;
             if (record.autoMergeReason !== refusal) {
-              await say(`${NEEDS_ATTENTION}\n\nGitHub refused auto-merge for ${record.url}, so it stays open as at L3. GitHub said: ${outcome.message}`);
+              await say(`${NEEDS_ATTENTION}\n\nGitHub refused auto-merge for ${record.url}, so it stays open as at L3. GitHub said: ${message}`);
             }
             dependencies.logger.warn("GitHub refused auto-merge", { ...log, error: outcome.message });
             return write("unavailable", refusal);

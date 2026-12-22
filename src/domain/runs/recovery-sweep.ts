@@ -5,7 +5,7 @@ import type { MonthlyBudget } from "./monthly-budget.js";
 import type { HeldFailurePost, RecoveryRunStore } from "./recovery-run.js";
 
 export interface RecoverySweepDependencies {
-  store: Pick<RecoveryRunStore, "listDue" | "listHeldFailurePosts" | "markFailurePosted">;
+  store: Pick<RecoveryRunStore, "listDue" | "listHeldFailurePosts" | "sendHeldFailurePost">;
   /** The idempotent start of the blocked-by wait: "already_started" when the workflow id exists. */
   start: (workflowId: string, input: AgentRunWorkflowInput) => Promise<"started" | "already_started">;
   drain: Pick<DrainMode, "isOn" | "holdReleasedBlockedRun">;
@@ -54,9 +54,8 @@ export class RecoverySweep {
     for (const held of await this.dependencies.store.listHeldFailurePosts()) {
       const log = { tenant_id: held.tenantId, run_id: held.runId, step: "recovery" };
       try {
-        await post(held);
-        await this.dependencies.store.markFailurePosted(held.runId);
-        this.dependencies.logger.info("the held failure post was sent", log);
+        const sent = await this.dependencies.store.sendHeldFailurePost(held.runId, () => post(held));
+        if (sent) this.dependencies.logger.info("the held failure post was sent", log);
       } catch (error) {
         this.dependencies.logger.warn("the held failure post was not sent; the next sweep tries again", { ...log, error: String(error) });
       }

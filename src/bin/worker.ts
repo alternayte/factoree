@@ -89,6 +89,7 @@ import type { AgentSessionPort, WorkItemPort } from "~/domain/runs/ports.js";
 import { LinearTokenProvider } from "~/domain/products/linear-token-provider.js";
 import { githubApiBaseUrl, githubAppCredentials, githubBaseUrl, linearOAuthFromSettings } from "./install-wiring.js";
 import { createRunWaits } from "./blocker-wait-wiring.js";
+import { createRecoverySweepPass } from "./recovery-sweep-wiring.js";
 import { PullRequestCloseHandler } from "~/domain/runs/pull-request-close.js";
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
 import { PrismaPullRequestStore } from "~/persistence/prisma/pull-request-store.prisma.js";
@@ -932,28 +933,20 @@ const draftOffers = createDraftActivities({
   redactor,
   logger,
 });
+const recoverySweepPass = createRecoverySweepPass({
+  sweep: recoverySweep,
+  describeRunFailure: (failed) => failurePosts.describeRunFailure(failed),
+  fail: (sessionId, message) => agentSession.fail(sessionId, message),
+  offerDraft: (failed) => draftOffers.offerDraft(failed),
+  logger,
+});
 let recovering = false;
 const recoveryTimer = setInterval(() => {
   if (recovering) return;
   recovering = true;
-  void recoverySweep
-    .release()
-    .then(() =>
-      recoverySweep.postHeldFailures(async (held) => {
-        const { tenantId, runId, linearAgentSessionId: sessionId } = held;
-        await agentSession.fail(sessionId, await failurePosts.describeRunFailure({ tenantId, runId, message: held.failureMessage }));
-        // The post went out, so a failed offer must not repeat it.
-        await draftOffers.offerDraft({ tenantId, runId, sessionId }).catch((error: unknown) => {
-          logger.warn("the draft offer after a held failure post was not sent", { tenant_id: tenantId, run_id: runId, error: String(error), step: "recovery" });
-        });
-      }),
-    )
-    .catch((error: unknown) => {
-      logger.error("the recovery sweep failed", { error: String(error), step: "recovery" });
-    })
-    .finally(() => {
-      recovering = false;
-    });
+  void recoverySweepPass().finally(() => {
+    recovering = false;
+  });
 }, RECOVERY_SWEEP_INTERVAL_MS);
 recoveryTimer.unref();
 

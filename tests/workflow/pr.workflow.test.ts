@@ -11,6 +11,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { HELD_LINE } from "~/domain/runs/drain-mode.js";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
+import type { SteerAutoMergeInput, SteerAutoMergeOutput } from "~/activities/pull-request.activities.js";
 import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow, rereadWakeSignal } from "~/workflows/pr.workflow.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
@@ -447,7 +448,7 @@ describe("pullRequestWorkflow", () => {
  */
 describe("pullRequestWorkflow re-read", () => {
   // The time-skipping clock runs ahead of the real one, so the re-read takes its time from the server.
-  const start = async (rereadEvents: (calls: number, serverNow: number) => PullRequestEvent[]) => {
+  const start = async (rereadEvents: (calls: number, serverNow: number) => PullRequestEvent[], steer?: (input: SteerAutoMergeInput, serverNow: number) => SteerAutoMergeOutput) => {
     const taskQueue = `pr-${randomUUID()}`;
     const taken: string[] = [];
     const closes: { merged: boolean; closedAt?: string }[] = [];
@@ -475,7 +476,7 @@ describe("pullRequestWorkflow re-read", () => {
           return { written: false };
         },
         // docs/specs/unattended-runs.md. "Allow auto-merge" is off until the first re-read.
-        steerAutoMerge: async () => (rereads === 0 ? { state: "unavailable", hold: "The repository does not allow auto-merge." } : { state: "enabled" }),
+        steerAutoMerge: async (input: SteerAutoMergeInput) => steer !== undefined ? steer(input, Context.current().info.currentAttemptScheduledTimestampMs) : (rereads === 0 ? { state: "unavailable", hold: "The repository does not allow auto-merge." } : { state: "enabled" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         rereadPullRequest: async () => {
           rereads += 1;
@@ -521,6 +522,38 @@ describe("pullRequestWorkflow re-read", () => {
     });
     expect(result).toBe("merged");
     expect(closes).toEqual([{ tenantId: "tenant-1", pullRequestId: "pr-9", merged: true, mergeCommitSha: "merge-9", closedAt: mergedAt }]);
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.521. A repository whose checks never start sends no event.
+  it("steers again when the grace period of a head with no check ends, and not before the next re-read after it", async () => {
+    const steers: { trigger: string; seen: string | null; at: number }[] = [];
+    const { worker, taskQueue, edited, rereads } = await start(
+      () => [],
+      ({ trigger, seenHead }, serverNow) => {
+        steers.push({ trigger, seen: seenHead?.sha ?? null, at: serverNow });
+        const head = seenHead ?? { sha: "head-1", at: serverNow };
+        const recheckAt = head.at + 10 * 60_000;
+        return serverNow < recheckAt ? { state: "off", hold: "The checks of the head commit did not start yet.", seenHead: head, recheckAt } : { state: "enabled", seenHead: head };
+      },
+    );
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-11" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [edited],
+      });
+      await waitFor(() => steers.length === 2, "the start and the edit");
+      await environment.sleep("11 minutes");
+      await waitFor(() => steers.length === 3, "the steer at the end of the grace period");
+      expect(steers.map(({ trigger, seen }) => [trigger, seen])).toEqual([["start", null], ["event", "head-1"], ["event", "head-1"]]);
+      expect((steers[2]?.at ?? 0) - (steers[0]?.at ?? 0)).toBeGreaterThanOrEqual(10 * 60_000);
+      await environment.sleep("1 hour");
+      expect(rereads()).toBe(1);
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
   });
 
   it("closes nothing twice when the real close arrives after the re-read", async () => {

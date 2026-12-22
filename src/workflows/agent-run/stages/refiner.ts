@@ -120,6 +120,8 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
     return await run.fail(
       "REFINEMENT_UNAVAILABLE",
       proposal.message ?? `Factoree could not use the Refiner proposal. ${proposal.reason} Factoree published nothing.`,
+      // docs/specs/unattended-runs.md, DI-21.522. A person splits the ticket or raises the limit, so a new run meets the limit again.
+      { recovers: proposal.message === undefined },
     );
   }
   return proposal;

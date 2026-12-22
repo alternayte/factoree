@@ -249,6 +249,8 @@ export interface UserValidateActivityOutput {
   hasManual: boolean;
   /** True when at least one assertion is BLOCKED. */
   hasBlocked: boolean;
+  /** docs/specs/unattended-runs.md, DI-21.522. True when the configuration blocked an assertion, so a new run is blocked too. */
+  blockedByConfiguration?: boolean;
   /**
    * docs/specs/run-recovery.md. True when at least one assertion is UNSTABLE. Absent in a history
    * recorded before the result existed.
@@ -1513,6 +1515,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
           (assertionOutcome) => assertionOutcome.result === "MANUAL_REQUIRED",
         ),
         hasBlocked: outcome.outcomes.some((assertionOutcome) => assertionOutcome.result === "BLOCKED"),
+        ...(outcome.outcomes.some((assertionOutcome) => assertionOutcome.configurationFault === true) ? { blockedByConfiguration: true } : {}),
         hasUnstable: outcome.outcomes.some((assertionOutcome) => assertionOutcome.result === "UNSTABLE"),
         ...(flipped.length === 0 ? {} : { flipped }),
         summary: outcome.summary,

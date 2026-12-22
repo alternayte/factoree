@@ -12,6 +12,14 @@ const RECOVERY = "WAITING_FOR_RECOVERY";
 const PENDING = [RECOVERY, "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET"];
 const PLANNED: RecoveryState = "planned";
 
+/** The failed runs whose failure post a recovery run held back and that run cannot start now. */
+const HELD = {
+  recoveryState: PLANNED,
+  recoveryRun: { is: { OR: [{ status: "WAITING_FOR_BUDGET" }, { status: "CANCELLED", startedAt: null }] } },
+} satisfies Prisma.RunWhereInput;
+/** The longest time of one post to Linear with its retries. After it the lock ends, and a later sweep posts. */
+const POST_TIMEOUT_MS = 120_000;
+
 const none = (reason: string): RecoveryPlan => ({ kind: "none", reason });
 
 /**
@@ -88,10 +96,7 @@ export class PrismaRecoveryRunStore implements RecoveryRunStore {
 
   async listHeldFailurePosts(): Promise<HeldFailurePost[]> {
     const rows = await this.prisma.run.findMany({
-      where: {
-        recoveryState: PLANNED,
-        recoveryRun: { is: { OR: [{ status: "WAITING_FOR_BUDGET" }, { status: "CANCELLED", startedAt: null }] } },
-      },
+      where: HELD,
       orderBy: [{ completedAt: "asc" }, { id: "asc" }],
       select: { id: true, tenantId: true, linearAgentSessionId: true, failureMessage: true },
     });
@@ -103,8 +108,18 @@ export class PrismaRecoveryRunStore implements RecoveryRunStore {
     }));
   }
 
-  async markFailurePosted(runId: string): Promise<void> {
-    await this.prisma.run.updateMany({ where: { id: runId, recoveryState: PLANNED }, data: { recoveryState: "posted" satisfies RecoveryState } });
+  async sendHeldFailurePost(runId: string, post: () => Promise<void>): Promise<boolean> {
+    return await this.prisma.$transaction(
+      async (tx) => {
+        // An advisory lock and not a row lock: a human reply never waits for Linear.
+        const [lock] = await tx.$queryRaw<{ locked: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext(${`recovery-post:${runId}`})) AS "locked"`;
+        if (lock?.locked !== true || (await tx.run.count({ where: { ...HELD, id: runId } })) === 0) return false;
+        await post();
+        await tx.run.updateMany({ where: { id: runId, recoveryState: PLANNED }, data: { recoveryState: "posted" satisfies RecoveryState } });
+        return true;
+      },
+      { maxWait: 10_000, timeout: POST_TIMEOUT_MS },
+    );
   }
 
   async takeReply(tenantId: string, latestRunId: string, at: Date): Promise<{ id: string; status: RunStatus; temporalWorkflowId: string } | null> {
