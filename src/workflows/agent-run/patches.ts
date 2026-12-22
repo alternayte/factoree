@@ -128,4 +128,20 @@ export const PATCH = {
   sandboxUrl: "sandbox-url",
   /** docs/specs/openspec.md. A `patched` gate: an implementer edit of `openspec/` is a repair finding. */
   openSpecEdit: "openspec-edit",
+  /**
+   * docs/specs/check-file-policy.md. A `patched` gate: after a review with no blocker, the run runs the
+   * original version of each edited or deleted test file in the reviewer's check sprite. Only a change
+   * that edits or deletes a test file reaches it, so no older history meets the gate.
+   */
+  originalTests: "check-file-policy-original-tests",
+  /**
+   * docs/specs/check-file-policy.md. A `patched` gate: a bring-current run runs the original test files
+   * on the merge before it pushes. Only a merge whose patch touches a test file reaches it.
+   */
+  mergedOriginalTests: "check-file-policy-merged-tests",
+  /**
+   * docs/specs/check-file-policy.md. A `patched` gate: a bring-current run of a change set writes the
+   * files of the whole set to each other open pull request whose head did not move.
+   */
+  memberCheckFiles: "check-file-policy-member-files",
 } as const;

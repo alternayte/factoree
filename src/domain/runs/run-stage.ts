@@ -21,7 +21,9 @@ export type RunStageName =
   /** docs/specs/proof-without-a-page.md. The base sprite and its checks, after the last passed attempt. */
   | "base_run"
   /** docs/specs/proof-without-a-page.md. The coverage command in the validator's check sprite. */
-  | "coverage";
+  | "coverage"
+  /** docs/specs/check-file-policy.md. The tests of an attempt from their base version, in the reviewer's check sprite. */
+  | "original_tests";
 
 export interface RunStageSpan {
   tenantId: string;

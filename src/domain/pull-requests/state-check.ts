@@ -4,6 +4,7 @@
  * in place, and its conclusion is `success` or `neutral`, never `failure`, so it never gates a merge.
  */
 import type { BringCurrentInput } from "./bring-current.js";
+import { checkFileHoldLine, NO_CHECK_FILE_HOLD, type CheckFileHold } from "./auto-merge.js";
 import { followUpParts, type PrFollowUpInput } from "./pr-follow-up.js";
 
 export const STATE_CHECK_NAME = "Factoree";
@@ -105,15 +106,20 @@ const summaryOf = (paragraphs: ReadonlyArray<string | readonly string[]>): strin
     .filter((paragraph) => paragraph.trim() !== "")
     .join("\n\n");
 
-/** The check run of one state, with the links of its summary. */
-export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): StateCheckView => {
+/**
+ * The check run of one state, with the links of its summary. `held` is what holds an L4
+ * merge of this head back (docs/specs/check-file-policy.md): each completed state of the head names them.
+ */
+export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, held: CheckFileHold = NO_CHECK_FILE_HOLD): StateCheckView => {
+  const holdLine = checkFileHoldLine(held);
+  const hold = holdLine === null ? "" : `Auto-merge stays off. ${holdLine}`;
   switch (state.kind) {
     case "waiting":
       return {
         status: "completed",
         conclusion: "success",
-        title: title(NEXT_EVENT),
-        summary: summaryOf(["Factoree does nothing on this head now.", `${NEXT_EVENT}.`, linkLines(links)]),
+        title: title(holdLine === null ? NEXT_EVENT : `Auto-merge stays off for a human: ${held.files.length === 0 ? "GitHub lists only a part of the changed files" : held.files.join(", ")}`),
+        summary: summaryOf(["Factoree does nothing on this head now.", hold, `${NEXT_EVENT}.`, linkLines(links)]),
       };
     case "settling": {
       const pending = state.pendingApps.length === 0 ? "no review app pending" : `${state.pendingApps.join(", ")} pending`;
@@ -158,6 +164,7 @@ export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): 
         summary: summaryOf([
           `Factoree pushed the verified commit ${state.sha}.`,
           state.causes.length === 0 ? [] : ["It answers:", ...state.causes.map((cause) => `- ${cause}`)],
+          hold,
           linkLines(links),
           `${NEXT_EVENT}.`,
         ]),
@@ -167,7 +174,7 @@ export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): 
         status: "completed",
         conclusion: "neutral",
         title: title(`No commit: ${state.reason}`),
-        summary: summaryOf([`Factoree pushed no commit: ${state.reason}.`, linkLines(links), `${NEXT_EVENT}.`]),
+        summary: summaryOf([`Factoree pushed no commit: ${state.reason}.`, hold, linkLines(links), `${NEXT_EVENT}.`]),
       };
     case "handover":
       return {
@@ -176,6 +183,7 @@ export const stateCheckView = (state: StateCheckState, links: StateCheckLinks): 
         title: title(`Handed over to a human: ${state.reason}`),
         summary: summaryOf([
           `Factoree pushed no commit and hands this pull request to a human: ${state.reason}.`,
+          hold,
           linkLines(links),
           'Next: Factoree acts on a human decision: a mention of Factoree, a "request changes" review or a reply in the agent session.',
         ]),

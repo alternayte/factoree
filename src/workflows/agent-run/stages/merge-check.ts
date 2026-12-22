@@ -5,6 +5,7 @@ import type { BringCurrentMergeActivityOutput } from "~/activities/publishing.ac
 import type { UserValidateActivityOutput } from "~/activities/validation.activities.js";
 import type { VerifyActivityOutput } from "~/activities/verification.activities.js";
 import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repository.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import type { PrSetMember } from "~/domain/pull-requests/pr-follow-up.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
@@ -13,6 +14,7 @@ import { validationActivities } from "../activities.js";
 import type { Run } from "../run.js";
 import { runUserValidate } from "../sessions.js";
 import { verify } from "./checks.js";
+import { checkMergedTests } from "./original-tests.js";
 import { oneOffSpriteInput, prepareOneOffSprite } from "./one-off-sprite.js";
 
 type Merged = Extract<BringCurrentMergeActivityOutput, { kind: "merged" }>;
@@ -26,6 +28,8 @@ export interface MergeChecked {
   sprite: PrepareCheckSandboxActivityOutput;
   verification: VerifyActivityOutput;
   replayed: UserValidateActivityOutput;
+  /** docs/specs/check-file-policy.md. Why the merged change weakens test files of the new base. */
+  weakenedTests: WeakenedTests[];
 }
 
 /**
@@ -62,7 +66,11 @@ export const checkMerge = async (
     );
   }
 
-  const checkInput = { ...oneOffSpriteInput(run, repository, merged.baseSha), patchSha256: merged.patchSha256 };
+  const checkInput = {
+    ...oneOffSpriteInput(run, repository, merged.baseSha),
+    patchSha256: merged.patchSha256,
+    ...(adopted.testPaths === undefined ? {} : { testPaths: adopted.testPaths }),
+  };
   const setTargets =
     set === null
       ? null
@@ -121,5 +129,5 @@ export const checkMerge = async (
       [replayed.summary, ...replayed.failures].join("\n"),
     );
   }
-  return { adopted, sprite, verification, replayed };
+  return { adopted, sprite, verification, replayed, weakenedTests: await checkMergedTests(run, sprite) };
 };

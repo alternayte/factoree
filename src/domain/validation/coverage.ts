@@ -5,6 +5,8 @@
  * gives "not supported" and never a guess.
  */
 
+import { xmlRoot, xmlTags } from "./xml-tags.js";
+
 export type CoverageFormat = "lcov" | "cobertura" | "go" | "jacoco";
 
 /** One file of a report. The path is as the report writes it, normalised: JaCoCo gives package/sourcefile, Go gives import path/file. */
@@ -97,53 +99,6 @@ const parseGo = (content: string): CoverageReport => {
     for (let line = start; line <= end; line += 1) lines.add(path, line, count > 0);
   }
   return { format: "go", files: lines.toFiles() };
-};
-
-interface XmlTag {
-  name: string;
-  closing: boolean;
-  selfClosing: boolean;
-  attributes: Map<string, string>;
-}
-
-const decodeEntities = (text: string): string =>
-  text.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (whole, entity: string) => {
-    if (entity === "amp") return "&";
-    if (entity === "lt") return "<";
-    if (entity === "gt") return ">";
-    if (entity === "quot") return '"';
-    if (entity === "apos") return "'";
-    const code = entity.startsWith("#x") ? Number.parseInt(entity.slice(2), 16) : Number.parseInt(entity.slice(1), 10);
-    return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-  });
-
-const ATTRIBUTE = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-const TAG = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
-
-/**
- * The element tags of an XML text, in order. Comments, CDATA, processing instructions and the
- * doctype go first, so no markup inside them reads as a tag. Text content is not needed.
- */
-const xmlTags = function* (content: string): Generator<XmlTag> {
-  const stripped = content
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
-    .replace(/<\?[\s\S]*?\?>/g, "")
-    .replace(/<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>/gi, "");
-  for (const match of stripped.matchAll(TAG)) {
-    const attributes = new Map<string, string>();
-    for (const attribute of (match[3] ?? "").matchAll(ATTRIBUTE)) {
-      attributes.set(attribute[1]!, decodeEntities(attribute[2] ?? attribute[3] ?? ""));
-    }
-    yield { name: match[2]!, closing: match[1] === "/", selfClosing: match[4] === "/", attributes };
-  }
-};
-
-/** The root element of an XML text, or null when the text is not XML. */
-const xmlRoot = (content: string): XmlTag | null => {
-  if (!content.trimStart().startsWith("<")) return null;
-  for (const tag of xmlTags(content)) return tag.closing ? null : tag;
-  return null;
 };
 
 // Cobertura: `<class filename="...">` holds `<line number="N" hits="H"/>`. The lines under

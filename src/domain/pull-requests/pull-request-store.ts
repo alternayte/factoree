@@ -60,6 +60,13 @@ export interface PublishedPullRequest {
    */
   previewUrl: string | null;
   previewHeadSha: string | null;
+  /**
+   * docs/specs/check-file-policy.md. The check-defining files and the weakened test files of the whole
+   * change, and the head they belong to. In a change set they are those of every target, as
+   * `<owner/repo>/<path>`, because one weak target weakens the set. Another head needs its own read.
+   */
+  checkFiles: string[];
+  checkFilesHeadSha: string | null;
   workflowId: string;
 }
 
@@ -105,6 +112,8 @@ export interface RecordPublishedPullRequestInput {
   baseSha: string;
   /** The contract revision of the pushed head. Absent for the run that opened the pull request. */
   contractRevision?: number;
+  /** docs/specs/check-file-policy.md. The files of `checkFiles` for this head. Absent in an older history. */
+  checkFiles?: string[];
 }
 
 /** DI-21.308. The merge a conflict follow-up prepares: the new base and the pull request head. */

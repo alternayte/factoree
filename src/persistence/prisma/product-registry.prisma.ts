@@ -1,3 +1,4 @@
+import { checkFilePolicyOf } from "~/domain/products/check-file-policy.js";
 import type { RepositorySetupMarks } from "~/domain/setup/repository-setup.js";
 import { Prisma } from "@prisma/client";
 import { toMembership } from "~/domain/products/membership.js";
@@ -95,6 +96,7 @@ type ProductRow = {
   evidenceRetentionDays: number | null;
   maxRunCostUsd: number | null;
   monthlyBudgetUsd: number | null;
+  checkFilePolicy: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -147,6 +149,7 @@ const toProduct = (row: ProductRow): ProductRecord => {
     riskCaps: toRiskCaps(row.riskCaps),
     status: row.status === "active" ? "active" : "pending",
     appChangeIssues: row.appChangeIssues === "one_for_all" ? "one_for_all" : "one_per_change",
+    checkFilePolicy: checkFilePolicyOf(row.checkFilePolicy),
     defaultRunner: toRunner(defaultRunner) ?? "opencode",
     runners: {
       implementer: toRunner(runnerImplementer),
@@ -428,9 +431,13 @@ export class PrismaProductRegistry implements ProductRegistry {
           changes.push({ field, oldValue: existing[field] ?? Prisma.JsonNull, newValue: next ?? Prisma.JsonNull });
         }
       }
+      if (policy.checkFilePolicy !== undefined && policy.checkFilePolicy !== existing.checkFilePolicy) {
+        changes.push({ field: "checkFilePolicy", oldValue: existing.checkFilePolicy, newValue: policy.checkFilePolicy });
+      }
       const row = await tx.product.update({
         where: { id },
         data: {
+          ...(policy.checkFilePolicy === undefined ? {} : { checkFilePolicy: policy.checkFilePolicy }),
           ...(policy.defaultAutonomy === undefined ? {} : { defaultAutonomy: policy.defaultAutonomy }),
           ...(policy.riskCaps === undefined ? {} : { riskCaps: policy.riskCaps }),
           ...(policy.allowedDomains === undefined ? {} : { allowedDomains: policy.allowedDomains }),

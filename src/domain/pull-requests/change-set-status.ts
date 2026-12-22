@@ -183,8 +183,13 @@ export interface ChangeSetStore {
   recordCheckedHead(
     tenantId: string,
     pullRequestId: string,
-    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string },
+    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[] },
   ): Promise<boolean>;
+  /**
+   * docs/specs/check-file-policy.md. Writes the check files of an open pull request, only while the
+   * record still names the head. False when the head moved.
+   */
+  recordCheckFiles(tenantId: string, pullRequestId: string, head: { headSha: string; checkFiles: string[] }): Promise<boolean>;
   /** DI-21.158. Gives the set back. Only its holder can. */
   releaseChangeSetLock(tenantId: string, originRunId: string, holder: string): Promise<void>;
 }

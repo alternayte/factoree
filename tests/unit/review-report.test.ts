@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CHANGE_DESCRIPTION_CHARACTERS, parseReviewReport, ReviewReportInvalidError } from "~/domain/review/review-report.js";
+import { MAX_CHANGE_DESCRIPTION_CHARACTERS, MAX_TEST_EDITS, parseReviewReport, ReviewReportInvalidError, testEditsOf } from "~/domain/review/review-report.js";
 
 const finding = {
   id: "RV-1",
@@ -23,6 +23,17 @@ describe("parseReviewReport", () => {
     );
     expect(report.findings[0]?.id).toBe("RV-1");
     expect(report.findings[0]?.severity).toBe("high");
+  });
+
+  // docs/specs/check-file-policy.md. A change of many test files must not cost the run its verdict.
+  it("takes any number of test edits, and no bad entry rejects the report", () => {
+    const files = Array.from({ length: MAX_TEST_EDITS + 10 }, (_, index) => `tests/${String(index)}.test.ts`);
+    const pass = { version: 1, verdict: "pass", changeDescription: "The change adds the health endpoint.", findings: [] };
+    const edits = files.map((path) => ({ path, reason: "Serves AC-1." }));
+    const report = parseReviewReport(JSON.stringify({ ...pass, testEdits: [{ path: "" }, 4, { path: "src/a.ts", reason: "No test file." }, ...edits] }));
+    expect(report.verdict).toBe("pass");
+    expect(testEditsOf(report.testEdits, files)).toEqual(edits.slice(0, MAX_TEST_EDITS));
+    expect(parseReviewReport(JSON.stringify({ ...pass, testEdits: "none" })).testEdits).toEqual([]);
   });
 
   it("refuses text that is not JSON", () => {

@@ -76,6 +76,7 @@ describe("PrismaPullRequestStore", () => {
         baseBranch: "main",
         autonomyLevel: "L4",
         baseSha: "base-1",
+        checkFiles: ["package.json"],
       };
       const recorded = await store.recordPublished(publication);
       expect(recorded).toMatchObject({
@@ -89,6 +90,8 @@ describe("PrismaPullRequestStore", () => {
         autoMergeGateBase: null,
         verifiedBaseSha: "base-1",
         verifiedRunId: runId,
+        checkFiles: ["package.json"],
+        checkFilesHeadSha: "head-1",
       });
       expect(recorded.workflowId).toBe(`pr:${tenantId}:Acme/API#12`);
       // DI-9.8. A second publication of the same pull request keeps the record and its origin run.
@@ -97,6 +100,17 @@ describe("PrismaPullRequestStore", () => {
       const first = await store.recordEvent(tenantId, recorded.id, synchronize("github:d-1", "head-2"));
       expect(first.isNew).toBe(true);
       expect(first.pullRequest.headSha).toBe("head-2");
+      // docs/specs/check-file-policy.md. The files stay those of the head Factoree checked.
+      expect(first.pullRequest).toMatchObject({ checkFiles: ["package.json"], checkFilesHeadSha: "head-1" });
+      // The files of a set check go on the head they belong to, and the verified head and level stay.
+      expect(await store.recordCheckFiles(tenantId, recorded.id, { headSha: "head-1", checkFiles: ["acme/web/a.test.ts"] })).toBe(false);
+      expect(await store.recordCheckFiles(tenantId, recorded.id, { headSha: "head-2", checkFiles: ["acme/web/a.test.ts"] })).toBe(true);
+      expect(await store.findByNumber(tenantId, "acme/api", 12)).toMatchObject({
+        checkFiles: ["acme/web/a.test.ts"],
+        checkFilesHeadSha: "head-2",
+        verifiedHeadSha: "head-1",
+        autonomyLevel: "L4",
+      });
       const again = await store.recordEvent(tenantId, recorded.id, synchronize("github:d-1", "head-3"));
       expect(again.isNew).toBe(false);
       expect(again.pullRequest.headSha).toBe("head-2");
@@ -125,6 +139,9 @@ describe("PrismaPullRequestStore", () => {
       const closed = await store.markClosed(tenantId, recorded.id, { merged: true, mergeCommitSha: "merge-1", closedAt: new Date() });
       expect(closed.state).toBe("merged");
       expect((await store.findByCommit(tenantId, "acme/api", "merge-1")).map((entry) => entry.id)).toEqual([recorded.id]);
+
+      // A closed pull request takes no more files.
+      expect(await store.recordCheckFiles(tenantId, recorded.id, { headSha: "head-2", checkFiles: [] })).toBe(false);
 
       const run = await new PrismaRunRepository(prisma).closePullRequest(tenantId, "acme/api", 12, "merged", runId);
       expect(run?.runId).toBe(runId);

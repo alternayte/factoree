@@ -1,10 +1,11 @@
-import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
+import type { ReviewGuideEntry, ReviewTestEdit } from "~/domain/review/review-report.js";
 import { ActivityFailure, ApplicationFailure, deprecatePatch, isCancellation, patched } from "@temporalio/workflow";
 import type { PrepareCheckSandboxActivityOutput } from "~/activities/sandbox.activities.js";
 import type { UserValidateActivityOutput } from "~/activities/validation.activities.js";
 import type { VerifyActivityOutput } from "~/activities/verification.activities.js";
 import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
@@ -30,6 +31,7 @@ import type { ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
 import { awaitReview, startReview, type CheckBrief } from "./review.js";
 import { proveOnBase } from "./base-run.js";
+import { awaitOriginalTests, startOriginalTests } from "./original-tests.js";
 import type { ValidationContract } from "./validation-contract.js";
 
 /**
@@ -86,6 +88,8 @@ export interface Verified {
   whereToLook: ReviewGuideEntry[];
   /** docs/specs/commit-format.md. The breaking changes the reviewer cited. Absent in an older history. */
   breaking?: ReviewGuideEntry[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves. Absent when none was edited. */
+  testEdits?: ReviewTestEdit[];
   repairCount: number;
   repairLimit: number;
   /** SDD sections 24 and 68. The moment the first Implementer attempt started. */
@@ -95,6 +99,8 @@ export interface Verified {
    * pull request is a draft at every autonomy level. Absent before the base run existed.
    */
   notProven?: boolean;
+  /** docs/specs/check-file-policy.md. Why the change weakens test files of the base. Absent when it weakens none. */
+  weakenedTests?: WeakenedTests[];
   /** docs/specs/proof-without-a-page.md. Why the run has no base run, for the proof pack. */
   baseRunNote?: string;
   /** docs/specs/proof-without-a-page.md. The coverage line of the added lines. */
@@ -413,6 +419,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     const brief: CheckBrief = { ...plan.brief, attempt: state.attempt };
     state.reviewPasses += 1;
     const review = startReview(run, brief, reviewSprite.build, verification.summary);
+    const originalTests = startOriginalTests(run, review, state.attempt);
     await run.enter("USER_VALIDATING");
     const validate = (afterHang: boolean, unreachableRetry: number) =>
       runUserValidate(run, { prepared: checked, goal: brief.goal, attempt: brief.attempt, forYourEye: brief.forYourEye, edges: brief.edges, afterHang, unreachableRetry });
@@ -492,6 +499,8 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
               "Factoree counts them as unstable, starts no repair, and offers the change as a draft pull request.",
           );
         } else {
+          // docs/specs/check-file-policy.md. The repair replaces the change the original tests run on.
+          if (run.liveOriginalTests !== null) await run.cancelOriginalTests();
           await state.repair(
             {
               reason: "VALIDATION_FAILED",
@@ -561,6 +570,11 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     }
     if (passed.passed) {
       run.reviewVerdict = passed.verdict;
+      // docs/specs/check-file-policy.md. The original tests run uses the reviewer's check sprite, which
+      // the base run releases, so it ends first. A mark starts no repair.
+      const testFiles = passed.testFiles ?? [];
+      const weakenedTests = testFiles.length === 0 ? [] : await awaitOriginalTests(run, originalTests, testFiles);
+      if (run.stopped) await run.cancel();
       // docs/specs/proof-without-a-page.md. The base run, the Not proven round and the coverage command.
       const proof = await proveOnBase(run, {
         workspace,
@@ -588,6 +602,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       }
       return {
         ...(proof.notProven ? { notProven: true } : {}),
+        ...(weakenedTests.length === 0 ? {} : { weakenedTests }),
         ...(proof.baseRunNote === undefined ? {} : { baseRunNote: proof.baseRunNote }),
         checked,
         changedFiles: passed.changedFiles,
@@ -606,6 +621,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         changeDescription: passed.changeDescription,
         whereToLook: passed.whereToLook ?? [],
         breaking: passed.breaking ?? [],
+        ...((passed.testEdits ?? []).length === 0 ? {} : { testEdits: passed.testEdits }),
         repairCount: state.repairCount,
         repairLimit: state.limit,
         implementationStartedAt: state.implementationStartedAt,

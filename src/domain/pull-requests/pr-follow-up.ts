@@ -891,4 +891,17 @@ export interface PullRequestReviewPort {
   lineComments(slug: string, number: number, installationId: string): Promise<LineCommentOnGitHub[]>;
   /** DI-21.456. The author and body of every conversation comment and line comment of the pull request. */
   commentBodies(slug: string, number: number, installationId: string): Promise<Array<{ authorLogin: string; body: string }>>;
+  /**
+   * docs/specs/check-file-policy.md. The files the pull request changes against its base, as GitHub lists
+   * them now. `cut` is true when the list is not complete: GitHub returns at most 3,000 files.
+   */
+  changedFiles(slug: string, number: number, installationId: string): Promise<{ files: PullRequestFileOnGitHub[]; cut: boolean }>;
+}
+
+/** One changed file of a pull request, with GitHub's status, such as added, modified, removed or renamed. */
+export interface PullRequestFileOnGitHub {
+  path: string;
+  status: string;
+  /** The path at the base of a renamed file, or null. */
+  previousPath: string | null;
 }

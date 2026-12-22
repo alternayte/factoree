@@ -64,6 +64,14 @@ describe("the pull request body (AT-29, docs/specs/pr-body-for-humans.md)", () =
     expect(body).toContain("Nothing.");
   });
 
+  // docs/specs/check-file-policy.md. The answers are apart from the guide, which keeps the core files.
+  it("lists what each edit of a test file serves", () => {
+    const base = facts();
+    expect(renderOwnedBlock(base)).not.toContain("### Edited and deleted tests");
+    const body = renderOwnedBlock(facts({ proof: { ...base.proof!, testEdits: [{ path: "tests/a.test.ts", reason: "Serves AC-1." }] } }));
+    expect(body).toContain("- `tests/a.test.ts`: Serves AC-1.");
+  });
+
   it("leaves out an empty section, but always states what Factoree did not prove", () => {
     const body = renderOwnedBlock(facts({ summary: "", whereToLook: [] }));
     expect(body).not.toContain("### Summary");

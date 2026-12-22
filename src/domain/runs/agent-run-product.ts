@@ -43,6 +43,8 @@ export const agentRunProductInput = (input: {
     refinerCriteriaLimit: product.refinerCriteriaLimit,
     // docs/specs/proof-without-a-page.md. The base run is a Product setting.
     baseRun: product.baseRun,
+    // docs/specs/check-file-policy.md. What a change to a check does is a Product setting.
+    checkFilePolicy: product.checkFilePolicy,
     // docs/specs/egress-honesty-and-issue-status.md. A missing-host post names the product page.
     ...(input.productPageUrl === null ? {} : { productPageUrl: input.productPageUrl }),
   };
