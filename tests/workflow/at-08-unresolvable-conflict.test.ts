@@ -3,7 +3,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { humanInputSignal, stopSignal } from "~/workflows/agent-run.workflow.js";
 import { MAX_QUESTION_ROUNDS } from "~/workflows/agent-run.workflow.js";
 import { conflictQuestion } from "~/domain/context/conflicts.js";
-import { createWorkflowHarness, waitFor, waitForStatus } from "./support/harness.js";
+import { createWorkflowHarness, waitFor, waitForIdle, waitForStatus } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
 
@@ -126,6 +126,8 @@ describe("AT-08 — an unresolvable conflict stops the Run and asks one question
     const result = await runWorker(async () => {
       const handle = await start("ses-at08g");
       await waitForStatus(handle, "WAITING_FOR_INPUT");
+      // The status comes before the question is posted, and the wait starts after it.
+      await waitForIdle(handle, "the wait for the answer");
       await environment.sleep("3 hours");
       // A message during the resume of the sandbox does not replace the answer to the question.
       duringResume.set("run-ses-at08g", () => handle.signal(humanInputSignal, "Rename the button too."));
