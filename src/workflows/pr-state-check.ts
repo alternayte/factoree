@@ -41,17 +41,17 @@ export const holdWriter = (write: (intent: StateCheckIntent) => Promise<void>, s
   let hold = shown.hold;
   return {
     /** It adds no promise of its own, so an old history replays with the same turns. */
-    show(intent: StateCheckIntent): Promise<void> {
+    show: (intent: StateCheckIntent): Promise<void> => {
       if (intent.kind === "waiting" || intent.kind === "handover" || intent.kind === "run_ended") shown.resting = intent;
       // A run that pushed the new head shows on it, and the activity compares the heads.
       else if (intent.kind === "new_head" && shown.resting?.kind !== "run_ended") shown.resting = null;
       return write(intent);
     },
-    steered(next: string | null): void {
+    steered: (next: string | null): void => {
       hold = next;
     },
     holdChanged: (): boolean => hold !== shown.hold,
-    async refresh(): Promise<void> {
+    refresh: async (): Promise<void> => {
       if (!patched(L4_GATE_PATCH)) return;
       shown.hold = hold;
       await write({ kind: "hold_changed", shown: shown.resting });

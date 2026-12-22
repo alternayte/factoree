@@ -36,6 +36,7 @@ import {
   SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH, SET_DECISIONS_PATCH,
   L4_GATE_PATCH,
 } from "./pr-workflow-patches.js";
+import { setChangeSetStatuses, writePreview } from "./pr-event-writes.js";
 import { answerDecisionOutcomes, answerEndedMention, holdAgain, runChildWait } from "./pr-decisions.js";
 import { mentionsFactoree } from "../domain/pull-requests/pull-request-event.js";
 import { HELD_LINE } from "../domain/runs/drain-mode.js";
@@ -322,9 +323,9 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   let branchMoved = false;
 
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
-  const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
+  const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null, eventSenderLogin: string | null = null): Promise<BringCurrentReason | null> => {
     try {
-      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha });
+      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha, eventSenderLogin });
       stateCheck.steered(steered.hold ?? null);
       return steered.bringCurrent ?? null;
     } catch (error) {
@@ -635,30 +636,6 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
   };
 
-  /**
-   * docs/specs/change-sets.md, slice 8, DI-21.155. Sets the `factoree/change-set` status of each
-   * consumer of the set again, from the records after the event. A failure costs only the status:
-   * the next event of the set sets it again.
-   */
-  const setStatuses = async (event: PullRequestEvent): Promise<void> => {
-    try {
-      await activities.setChangeSetStatuses({ tenantId: input.tenantId, pullRequestId: input.pullRequestId });
-    } catch (error) {
-      if (isCancellation(error)) throw error;
-      log.warn("the change-set status was not set", { delivery_id: event.deliveryId, error: String(error) });
-    }
-  };
-
-  /** DI-21.220. Writes the body again with the preview link of the head. */
-  const preview = async (event: PullRequestEvent): Promise<void> => {
-    try {
-      await activities.writePullRequestPreviewBody({ tenantId: input.tenantId, pullRequestId: input.pullRequestId });
-    } catch (error) {
-      if (isCancellation(error)) throw error;
-      log.warn("the preview link was not written", { delivery_id: event.deliveryId, error: String(error) });
-    }
-  };
-
   /** DI-21.258. Queues the close, merge or new head that a GitHub read found. A failure costs only this re-read. */
   const reread = async (): Promise<void> => {
     try {
@@ -749,7 +726,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       // DI-21.408. A merge or a close completes a queued or running state check.
       await showState({ kind: "ended" });
       // DI-21.155. A provider that merged or closed moves the status of each consumer of its set.
-      if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
+      if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setChangeSetStatuses(input.tenantId, input.pullRequestId, event);
       // Slice 5, DI-21.121. A merge keeps the workflow open for the deploys of the merge commit. The
       // events that arrived with it stay in the queue and are taken as events of a merged pull request.
       if (view.state === "merged" && patched(DEPLOYS_PATCH)) {
@@ -768,13 +745,13 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     } else {
       // DI-21.220. A successful deployment of the head is its preview: the record took it, and the
       // body links it. A failure costs only the link.
-      if (event.kind === "deployment_status" && event.state === "success" && patched(PREVIEW_LINK_PATCH)) await preview(event);
+      if (event.kind === "deployment_status" && event.state === "success" && patched(PREVIEW_LINK_PATCH)) await writePreview(input.tenantId, input.pullRequestId, event);
       // DI-21.155. A new head of a provider or a consumer moves the status of the set.
-      if (taken.changeSet === true && movesSetStatus(event) && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
+      if (taken.changeSet === true && movesSetStatus(event) && patched(CHANGE_SET_STATUS_PATCH)) await setChangeSetStatuses(input.tenantId, input.pullRequestId, event);
       // docs/specs/pr-live-state.md, DI-21.404. A new head gets its check run, and the old head's one is superseded.
       if (event.kind === "synchronized") await showState({ kind: "new_head", beforeSha: event.beforeSha });
       const trigger = autoMergeTriggerOf(event);
-      const wanted = trigger === null ? null : await steer(trigger, event.kind === "auto_merge_disabled" ? event.headSha : null);
+      const wanted = trigger === null ? null : await (event.kind === "auto_merge_disabled" ? steer(trigger, event.headSha, event.senderLogin) : steer(trigger, null));
       // DI-21.209. A new head starts a new settle. The decisions held for the old head stay, and
       // their settle starts again on the new head.
       if (event.kind === "synchronized" && attention !== null) {

@@ -247,8 +247,8 @@ const build = (
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
   });
-  const steer = async (trigger: "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved", eventHeadSha: string | null = null) => {
-    const { hold, ...steered } = await activities.steerAutoMerge({ tenantId: "tenant-1", pullRequestId: "pr-1", trigger, eventHeadSha });
+  const steer = async (trigger: "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved", eventHeadSha: string | null = null, eventSenderLogin: string | null = null) => {
+    const { hold, ...steered } = await activities.steerAutoMerge({ tenantId: "tenant-1", pullRequestId: "pr-1", trigger, eventHeadSha, eventSenderLogin });
     // DI-21.520. The hold is the reason of an auto-merge that is not on.
     expect(hold ?? null).toBe(steered.state === "enabled" ? null : record.autoMergeReason);
     return steered;
@@ -331,6 +331,13 @@ describe("steerAutoMerge", () => {
     const built = build({ github: { mergeableState: "clean" }, checks: { "base-1": { build: "success" } } });
     expect(await built.steer("new_head")).toEqual({ state: "off" });
     expect(await built.steer("event")).toEqual({ state: "enabled" });
+  });
+
+  it("takes no late auto-merge event of its own app as a human", async () => {
+    const built = build();
+    await built.steer("start");
+    expect(await built.steer("auto_merge_disabled", "head-1", "factoreetemp[bot]")).toEqual({ state: "enabled" });
+    expect(await built.steer("auto_merge_disabled", "head-1", "dana")).toEqual({ state: "stopped" });
   });
 
   // docs/specs/unattended-runs.md, DI-21.519.

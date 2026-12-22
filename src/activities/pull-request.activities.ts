@@ -454,6 +454,8 @@ export interface SteerAutoMergeInput {
   trigger: AutoMergeTrigger;
   /** The head commit the event named. */
   eventHeadSha?: string | null;
+  /** DI-21.518. Who caused the event. Absent in a history from before it. */
+  eventSenderLogin?: string | null;
 }
 
 const NEEDS_ATTENTION = "### Needs your attention";
@@ -1727,7 +1729,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
 
     // DI-21.105. GitHub reports auto-merge off on the head Factoree turned it on for. Factoree did not
     // turn it off, because it writes its own off before GitHub reports it, so a human stopped it.
-    if (input.trigger === "auto_merge_disabled" && record.autoMerge === "enabled" && input.eventHeadSha === record.verifiedHeadSha) {
+    // DI-21.518. A check that starts late turns auto-merge off and on again on one head, so a late event
+    // of Factoree's own app is no human either.
+    const self = (await dependencies.factoreeAppSlug?.()) ?? null;
+    const byFactoree = self !== null && input.eventSenderLogin?.toLowerCase() === `${self.toLowerCase()}[bot]`;
+    if (input.trigger === "auto_merge_disabled" && !byFactoree && record.autoMerge === "enabled" && input.eventHeadSha === record.verifiedHeadSha) {
       await store.setAutoMerge(input.tenantId, record.id, { state: "stopped", reason: "A human turned off auto-merge on this pull request." });
       dependencies.logger.info("a human turned off auto-merge", log);
       await say(`A human turned off auto-merge on ${record.url}. Factoree does not turn it on again for this pull request.`);
