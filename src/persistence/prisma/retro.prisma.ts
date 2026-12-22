@@ -129,7 +129,11 @@ export interface RetroSessionRecord {
 
 export interface RetroFindingRecord {
   id: string;
-  retroId: string;
+  /** Null for a finding of a test review, which holds its own page. */
+  retroId: string | null;
+  /** docs/specs/test-review.md. The test review and the measured patch of a finding of kind `test`, or null. */
+  testReviewId: string | null;
+  patch: string | null;
   productId: string;
   productName: string;
   kind: RetroFindingKind;
@@ -202,9 +206,14 @@ const toRetro = (row: Prisma.RetroGetPayload<object>): RetroRecord => ({
   endedAt: row.endedAt,
 });
 
-const toFinding = (row: Prisma.RetroFindingGetPayload<{ include: { product: { select: { name: true } } } }>): RetroFindingRecord => ({
+/** What `toFinding` reads beside the row: the product name, and the test review of a finding of kind `test`. */
+const FINDING_INCLUDE = { product: { select: { name: true } }, testReviewProposal: { select: { reviewId: true, patch: true } } } as const;
+
+const toFinding = (row: Prisma.RetroFindingGetPayload<{ include: typeof FINDING_INCLUDE }>): RetroFindingRecord => ({
   id: row.id,
   retroId: row.retroId,
+  testReviewId: row.testReviewProposal?.reviewId ?? null,
+  patch: row.testReviewProposal?.patch ?? null,
   productId: row.productId,
   productName: row.product.name,
   kind: row.kind as RetroFindingKind,
@@ -223,6 +232,13 @@ const toFinding = (row: Prisma.RetroFindingGetPayload<{ include: { product: { se
   decidedAt: row.decidedAt,
   createdAt: row.createdAt,
 });
+
+/** The time of a verify command from the metadata of its evidence. An older row can lack a field. */
+const verifyCommandOf = (metadata: Prisma.JsonValue): RetroRunExport["verifyCommands"] => {
+  if (metadata === null || typeof metadata !== "object" || Array.isArray(metadata)) return [];
+  const { name, attempt, durationMs, passed } = metadata;
+  return typeof name === "string" && typeof durationMs === "number" ? [{ name, attempt: typeof attempt === "number" ? attempt : 1, durationMs, passed: passed === true }] : [];
+};
 
 const OPEN_FINDING: RetroFindingStatus[] = ["proposed"];
 
@@ -390,7 +406,7 @@ export class PrismaRetroStore {
       where: { id, tenantId },
       include: {
         sessions: { include: { product: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
-        findings: { include: { product: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+        findings: { include: FINDING_INCLUDE, orderBy: { createdAt: "asc" } },
         signalResults: { select: { id: true, productId: true, sourceName: true, sourceKind: true, queryName: true, bytes: true, live: true }, orderBy: { createdAt: "asc" } },
         webResults: {
           select: { id: true, productId: true, kind: true, query: true, url: true, title: true, publishedDate: true, bytes: true },
@@ -439,7 +455,7 @@ export class PrismaRetroStore {
   }
 
   async finding(tenantId: string, id: string): Promise<RetroFindingRecord | null> {
-    const row = await this.prisma.retroFinding.findFirst({ where: { id, tenantId }, include: { product: { select: { name: true } } } });
+    const row = await this.prisma.retroFinding.findFirst({ where: { id, tenantId }, include: FINDING_INCLUDE });
     return row === null ? null : toFinding(row);
   }
 
@@ -481,6 +497,7 @@ export class PrismaRetroStore {
         reviewFindings: { orderBy: [{ attempt: "asc" }, { findingKey: "asc" }] },
         agentSessions: { orderBy: { createdAt: "asc" } },
         targets: { include: { repository: { select: { fullName: true } } } },
+        evidence: { where: { kind: "deterministic_check", source: { startsWith: "verify:" } }, select: { metadata: true }, orderBy: { createdAt: "asc" } },
       },
     });
     return rows.map((run) => ({
@@ -500,6 +517,7 @@ export class PrismaRetroStore {
       followUpReply: run.followUpReply,
       repositories: [...new Set(run.targets.map((target) => target.repository.fullName))],
       stages: run.stages.map((stage) => ({ stage: stage.stage, attempt: stage.attempt, durationMs: stage.endedAt.getTime() - stage.startedAt.getTime() })),
+      verifyCommands: run.evidence.flatMap(({ metadata }) => verifyCommandOf(metadata)),
       events: run.events.map((event) => ({ stage: event.stage, attempt: event.attempt, role: event.role, kind: event.kind, message: event.message, detail: event.detail })),
       reviewFindings: run.reviewFindings.map((finding) => ({
         attempt: finding.attempt,

@@ -26,6 +26,11 @@ export interface RetroRunExport {
   followUpReply: string | null;
   repositories: string[];
   stages: Array<{ stage: string; attempt: number; durationMs: number }>;
+  /**
+   * docs/specs/test-review.md. The time and the result of each verify command, per attempt. A run with
+   * two or more targets names a command `<owner/repo>: <name>`.
+   */
+  verifyCommands: Array<{ name: string; attempt: number; durationMs: number; passed: boolean }>;
   /** The faults and decisions of the run, with their typed detail and retained logs. */
   events: Array<{ stage: string; attempt: number; role: string | null; kind: string; message: string; detail: unknown }>;
   reviewFindings: Array<{ attempt: number; severity: string; category: string; description: string; blocking: boolean; decisionReason: string }>;
@@ -59,7 +64,7 @@ export const isFirstPass = (run: { status: string; repairCount: number }): boole
 export const repairsPerRunOf = (runs: readonly { repairCount: number }[]): number | null =>
   runs.length === 0 ? null : runs.reduce((sum, run) => sum + run.repairCount, 0) / runs.length;
 
-export const retroMetricsOf = (runs: readonly RetroRunExport[]): RetroMetrics => {
+export const retroMetricsOf = (runs: readonly Omit<RetroRunExport, "verifyCommands">[]): RetroMetrics => {
   if (runs.length === 0) return { runs: 0, firstPassRate: null, repairsPerRun: null, hungSessions: 0, costPerRun: null };
   const firstPass = runs.filter(isFirstPass).length;
   const hung = runs.reduce((sum, run) => sum + run.sessions.filter((session) => session.outcome === "hung").length, 0);

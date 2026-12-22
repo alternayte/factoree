@@ -46,6 +46,7 @@ export type ProductForm = {
   keepTranscripts: boolean;
   /** docs/specs/retro-web-research.md. The retro agent may search the web through the retro gateway. */
   webResearch: boolean;
+  automaticTestReviews: boolean;
   retroRetentionDays: string;
   /** docs/specs/s3-object-store.md. The days the object store keeps video and traces. Empty keeps them. */
   evidenceRetentionDays: string;
@@ -123,6 +124,7 @@ export function formOf(p: Product): ProductForm {
     productGoal: p.productGoal ?? "",
     keepTranscripts: p.keepTranscripts,
     webResearch: p.webResearch,
+    automaticTestReviews: p.automaticTestReviews,
     retroRetentionDays: String(p.retroRetentionDays),
     evidenceRetentionDays: p.evidenceRetentionDays === null ? "" : String(p.evidenceRetentionDays),
     maxRunCostUsd: p.maxRunCostUsd === null ? "" : String(p.maxRunCostUsd),
@@ -243,6 +245,7 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
       productGoal: form.productGoal.trim() ? form.productGoal : "",
       keepTranscripts: form.keepTranscripts,
       webResearch: form.webResearch,
+      automaticTestReviews: form.automaticTestReviews,
       retroRetentionDays: retention,
       evidenceRetentionDays: evidenceRetention,
       maxRunCostUsd,

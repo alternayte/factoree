@@ -47,6 +47,8 @@ import { registerInstallationRoutes } from "./admin/installations.routes.js";
 import { registerContextSourceRoutes, type GitHubRepositoryContextDependencies } from "./admin/context-sources.routes.js";
 import { registerSettingsRoutes } from "./admin/settings.routes.js";
 import { registerRetroRoutes, type RetroRouteDependencies } from "./admin/retro.routes.js";
+import { registerTestReviewRoutes } from "./admin/test-review.routes.js";
+import { PrismaTestReviewStore } from "~/persistence/prisma/test-review.prisma.js";
 import { registerSelfRetroRoutes } from "./admin/self-retro.routes.js";
 import { PrismaSelfRetroSettingsStore, PrismaSelfRetroStore } from "~/persistence/prisma/self-retro.prisma.js";
 import type { SelfRetroScheduler } from "~/temporal/self-retro-schedule.js";
@@ -184,6 +186,8 @@ export interface ServerDependencies {
    * of a signal source test. Absent in a server that starts no workflow, such as the OpenAPI build.
    */
   retro?: Pick<RetroRouteDependencies, "scheduler" | "linearIssues" | "mcpTools" | "redactor">;
+  /** docs/specs/test-review.md. Starts the workflow of a test review. Absent in a server that starts no workflow. */
+  startTestReview?: (reviewId: string) => Promise<void>;
   /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
   selfRetro?: { scheduler: SelfRetroScheduler };
 }
@@ -526,6 +530,19 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
           (() => ({ callTool: () => Promise.reject(new Error("this server calls no MCP server")) })),
         redactor: dependencies.retro?.redactor ?? { redactText: (text) => text },
         publicUrl,
+        userName: async (userId) => {
+          const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+          return user === null ? null : user.name.trim() || user.email;
+        },
+        logger: dependencies.logger,
+      });
+      // docs/specs/test-review.md.
+      registerTestReviewRoutes(admin, {
+        tenants: dependencies.tenants,
+        products: dependencies.products,
+        repositories: dependencies.repositories,
+        reviews: new PrismaTestReviewStore(dependencies.prisma),
+        startReview: dependencies.startTestReview ?? null,
         userName: async (userId) => {
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
           return user === null ? null : user.name.trim() || user.email;

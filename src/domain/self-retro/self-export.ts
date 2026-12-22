@@ -6,7 +6,7 @@ import type { MetricRun } from "./metrics.js";
  * docs/specs/self-retro.md, DI-21.434. One shared run as the self retro reads it: the retro export,
  * plus the human corrections of Factoree. Every text is a redacted record Factoree wrote itself.
  */
-export interface SelfRunExport extends RetroRunExport {
+export interface SelfRunExport extends Omit<RetroRunExport, "verifyCommands"> {
   /** The work item the run belongs to, so a pattern counts work items. Follow-up runs share it. */
   workItem: string;
   /** The prompt version of each agent execution of the run. */

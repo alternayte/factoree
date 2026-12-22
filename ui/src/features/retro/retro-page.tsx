@@ -7,7 +7,7 @@ import {
   getSelfRetroShareOptions,
   listProductsOptions,
 } from "@/api/@tanstack/react-query.gen";
-import { listRetros, putRetroSettings, putSelfRetroShare, retryRetroSchedule, runRetroNow } from "@/api/sdk.gen";
+import { listRetros, listTestReviews, putRetroSettings, putSelfRetroShare, retryRetroSchedule, runRetroNow } from "@/api/sdk.gen";
 import type { GetRetroSettingsResponse } from "@/api/types.gen";
 import { Button } from "@/components/button";
 import { Field, Input, SavedNote, Select, Switch } from "@/components/form";
@@ -39,6 +39,7 @@ import {
   timeZones,
   WEEKDAYS,
   type RetroSummary,
+  type TestReviewSummary,
 } from "./retro-format";
 import { PreviewTitle } from "@/components/preview-badge";
 
@@ -157,7 +158,75 @@ export function RetroPage({ ws }: { ws?: string }) {
           </div>
         ) : null}
       </Section>
+      <TestReviewsSection linearWorkspaceId={linearWorkspaceId} />
     </>
+  );
+}
+
+/** docs/specs/test-review.md. The test reviews of the workspace, each with what became of its proposals. */
+function TestReviewsSection({ linearWorkspaceId }: { linearWorkspaceId: string }) {
+  const reviews = useInfiniteQuery({
+    queryKey: ["test-reviews", linearWorkspaceId],
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) =>
+      (await listTestReviews({ query: { linearWorkspaceId, ...(pageParam ? { cursor: pageParam } : {}) }, throwOnError: true })).data,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: (q) => (q.state.data?.pages.some((page) => page.reviews.some((review) => review.status === "running")) ? 10_000 : false),
+  });
+  const items = reviews.data?.pages.flatMap((page) => page.reviews) ?? [];
+  return (
+    <Section
+      title={<PreviewTitle features={["test-review"]}>Test reviews</PreviewTitle>}
+      className="mt-4"
+      description="A test review measures the tests of one repository, and checks each proposed speed-up or removal by running it. Start one on the product page."
+    >
+      {reviews.isPending ? <SkeletonRows label="Loading the test reviews" /> : null}
+      <ErrorAlert error={reviews.error} title="The test reviews did not load" />
+      {reviews.data && items.length === 0 ? <Empty>No test review ran yet.</Empty> : null}
+      {items.length > 0 ? (
+        <ul className="stagger -my-2 divide-y divide-hairline">
+          {items.map((review) => (
+            <TestReviewRow key={review.id} review={review} linearWorkspaceId={linearWorkspaceId} />
+          ))}
+        </ul>
+      ) : null}
+      {reviews.hasNextPage ? (
+        <div className="mt-4">
+          <Button variant="secondary" onClick={() => void reviews.fetchNextPage()} disabled={reviews.isFetchingNextPage}>
+            {reviews.isFetchingNextPage ? "Loading…" : "Load older test reviews"}
+          </Button>
+        </div>
+      ) : null}
+    </Section>
+  );
+}
+
+function TestReviewRow({ review, linearWorkspaceId }: { review: TestReviewSummary; linearWorkspaceId: string }) {
+  const { proposals } = review;
+  const counts = [
+    [proposals.stands, "stand"],
+    [proposals.dropped, "dropped"],
+    [proposals.notChecked, "not checked"],
+    [proposals.pending, "being checked"],
+  ] as const;
+  const shown = counts.filter(([count]) => count > 0).map(([count, label]) => `${count} ${label}`);
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+      <Link
+        to="/retro/test-reviews/$reviewId"
+        params={{ reviewId: review.id }}
+        search={{ ws: linearWorkspaceId }}
+        className="link min-w-0 font-medium break-all no-underline hover:underline"
+      >
+        {review.repositoryFullName}
+      </Link>
+      <Badge tone={retroTone(review.status)}>{review.status}</Badge>
+      <span className="t-hint">{formatDate(review.startedAt)}</span>
+      <span className="ml-auto flex flex-wrap gap-x-3 font-mono text-xs text-body tabular-nums">
+        <span>{formatCost(review.costUsd)}</span>
+        <span>{shown.length > 0 ? shown.join(", ") : "no proposal"}</span>
+      </span>
+    </li>
   );
 }
 

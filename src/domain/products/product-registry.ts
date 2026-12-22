@@ -64,6 +64,8 @@ export interface ProductRecord {
   retroRetentionDays: number;
   /** docs/specs/retro-web-research.md. The retro agent may search the web through the retro gateway. */
   webResearch: boolean;
+  /** docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a slow repository. */
+  automaticTestReviews: boolean;
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: number | null;
   /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
@@ -120,6 +122,7 @@ export interface ProductSettingsUpdate {
   keepTranscripts?: boolean;
   retroRetentionDays?: number;
   webResearch?: boolean;
+  automaticTestReviews?: boolean;
   evidenceRetentionDays?: number | null;
 }
 

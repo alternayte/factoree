@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
+import { isTestReviewSandboxRunId, parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import { slotsFit, type RetainedSandbox, type SandboxLeaseStore, type SandboxReservation, type SlotLimits } from "~/domain/runs/sandbox-slots.js";
 import type { FactoreePrismaClient } from "./client.js";
 import type { CredentialBindingRecord, CredentialBindingStore } from "~/domain/runs/credential-egress.js";
@@ -9,6 +10,9 @@ const UNBOUND_LEASE_MS = 15 * 60_000;
 
 /** An eviction mark whose worker stopped before the delete ended. */
 const STALE_EVICTION_MS = 10 * 60_000;
+
+/** The first part of the run id of every sandbox of a test review. */
+const TEST_REVIEW = "test-review:%";
 
 type Transaction = Prisma.TransactionClient;
 
@@ -54,8 +58,49 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     return { live: Number(rows[0]?.live ?? 0), memoryMb: Number(rows[0]?.memory ?? 0) };
   }
 
-  /** Marks the oldest retained sandbox of the provider for deletion by this caller, or answers full. */
-  private async victim(tx: Transaction, adapter: string, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation> {
+  /**
+   * docs/specs/test-review.md, DI-21.551. True when a test review may take one more sandbox: it still
+   * runs, and no run waits for a slot. A run that waits for its provider is PREPARING with no lease.
+   */
+  private async reviewMayTake(tx: Transaction, runId: string): Promise<boolean> {
+    const reviewId = parseTestReviewSandboxRunId(runId)?.reviewId ?? "";
+    const rows = await tx.$queryRaw<Array<{ may: boolean }>>`
+      SELECT EXISTS (SELECT 1 FROM "test_review" t WHERE t."id" = ${reviewId} AND t."status" = 'running' AND t."deadline_at" > ${new Date()})
+        AND NOT EXISTS (
+          SELECT 1 FROM "Run" r WHERE r."status" = 'PREPARING'
+            AND NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id")
+        ) AS "may"`;
+    return rows[0]?.may === true;
+  }
+
+  /**
+   * docs/specs/test-review.md, DI-21.551. Marks the newest sandbox of a test review for deletion, when
+   * the sandboxes of all test reviews hold enough room for what the caller asks. Else null: a review
+   * then loses no work for a caller that still does not fit.
+   */
+  private async reviewVictim(tx: Transaction, limits: { adapter: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | null> {
+    const [reviews] = await tx.$queryRaw<Array<{ live: bigint; memory: bigint | null }>>`
+      SELECT count(*) AS "live", sum(coalesce("memory_mb", ${limits.fallbackMemoryMb})) AS "memory"
+      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND "runId" LIKE ${TEST_REVIEW}`;
+    if (!slotsFit(limits, used.live - Number(reviews?.live ?? 0), used.memoryMb - Number(reviews?.memory ?? 0), count)) return null;
+    const [victim] = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
+      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", t."tenant_id" AS "tenantId"
+      FROM "SandboxLease" l JOIN "test_review" t ON t."id" = split_part(l."runId", ':', 2)
+      WHERE l."adapter" = ${limits.adapter} AND l."runId" LIKE ${TEST_REVIEW} AND l."sandboxId" IS NOT NULL
+        AND (l."evictingSince" IS NULL OR l."evictingSince" < ${new Date(now - STALE_EVICTION_MS)})
+      ORDER BY l."createdAt" DESC, l."id" DESC
+      LIMIT 1`;
+    if (victim === undefined) return null;
+    await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
+    return { kind: "evict", victim: { ...victim, adapter: limits.adapter } };
+  }
+
+  /**
+   * Marks the oldest retained sandbox of the provider for deletion by this caller, then a sandbox of a
+   * test review, or answers full. A test review takes the room of no other review.
+   */
+  private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation> {
+    const { adapter } = input;
     const victims = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
       SELECT l."id" AS "leaseId", l."sandboxId", r."id" AS "runId", r."tenantId"
       FROM "SandboxLease" l
@@ -66,7 +111,10 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       ORDER BY l."createdAt" ASC, l."id" ASC
       LIMIT 1`;
     const victim = victims[0];
-    if (victim === undefined) return { kind: "full", live: used.live, memoryMb: used.memoryMb };
+    if (victim === undefined) {
+      const review = isTestReviewSandboxRunId(input.runId) ? null : await this.reviewVictim(tx, input, count, now, used);
+      return review ?? { kind: "full", live: used.live, memoryMb: used.memoryMb };
+    }
     await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
     return { kind: "evict", victim: { ...victim, adapter } };
   }
@@ -83,11 +131,14 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       });
       if (held !== null) return { kind: "granted", leaseId: held.id };
       const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
+      if (isTestReviewSandboxRunId(input.runId) && !(await this.reviewMayTake(tx, input.runId))) {
+        return { kind: "full", live: used.live, memoryMb: used.memoryMb };
+      }
       if (slotsFit(input, used.live, used.memoryMb, 1)) {
         const lease = await tx.sandboxLease.create({ data: { adapter: input.adapter, runId: input.runId, memoryMb: input.memoryMb } });
         return { kind: "granted", leaseId: lease.id };
       }
-      return await this.victim(tx, input.adapter, now, used);
+      return await this.victim(tx, input, 1, now, used);
     });
   }
 
@@ -106,7 +157,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
         });
         return { kind: "granted", leaseId: "" };
       }
-      return await this.victim(tx, input.adapter, now, used);
+      return await this.victim(tx, input, missing, now, used);
     });
   }
 
@@ -173,14 +224,20 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     await this.prisma.sandboxLease.updateMany({ where: { adapter, sandboxId }, data: { destroyFailedAt: new Date() } });
   }
 
+  /**
+   * docs/specs/test-review.md, DI-21.551. A sandbox of a test review that ended is one too: its worker
+   * stopped before the delete, and no run names it.
+   */
   async failedDestroys(limit: number): Promise<Array<{ adapter: string; sandboxId: string }>> {
-    const rows = await this.prisma.sandboxLease.findMany({
-      where: { destroyFailedAt: { not: null }, sandboxId: { not: null } },
-      orderBy: { destroyFailedAt: "asc" },
-      take: limit,
-      select: { adapter: true, sandboxId: true },
-    });
-    return rows.flatMap((row) => (row.sandboxId === null ? [] : [{ adapter: row.adapter, sandboxId: row.sandboxId }]));
+    return this.prisma.$queryRaw<Array<{ adapter: string; sandboxId: string }>>`
+      SELECT l."adapter", l."sandboxId" FROM "SandboxLease" l
+      WHERE l."sandboxId" IS NOT NULL AND (
+        l."destroy_failed_at" IS NOT NULL
+        OR (l."runId" LIKE ${TEST_REVIEW} AND NOT EXISTS (
+          SELECT 1 FROM "test_review" t WHERE t."id" = split_part(l."runId", ':', 2) AND t."status" = 'running'))
+      )
+      ORDER BY l."destroy_failed_at" ASC NULLS LAST, l."createdAt" ASC
+      LIMIT ${limit}`;
   }
 }
 

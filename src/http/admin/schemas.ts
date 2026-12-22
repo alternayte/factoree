@@ -108,6 +108,8 @@ export const productSchema = z.object({
   retroRetentionDays: z.number(),
   /** docs/specs/retro-web-research.md. The retro agent may search the web through the retro gateway. */
   webResearch: z.boolean(),
+  /** docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a slow repository. */
+  automaticTestReviews: z.boolean(),
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: z.number().nullable(),
   /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
@@ -205,6 +207,7 @@ export const productSettingsFields = {
   keepTranscripts: z.boolean(),
   retroRetentionDays: z.number().int().min(RETRO_RETENTION_DAYS_MIN).max(RETRO_RETENTION_DAYS_MAX),
   webResearch: z.boolean(),
+  automaticTestReviews: z.boolean(),
   evidenceRetentionDays: z.number().int().min(1).max(3650).nullable(),
 };
 

@@ -30,6 +30,7 @@ import {
   createPullRequestEventSender,
   createEndedMentionStarter,
   createRepositorySetupStarter,
+  createTestReviewStarter,
   createSetupAfterPushRequester,
   createSyncInstallationStarter,
   createTemporalClient,
@@ -352,6 +353,8 @@ const app = buildServer({
     mcpTools: (endpoint, token) => new McpJsonRpcClient({ endpoint, token, fetch }),
     redactor,
   },
+  // docs/specs/test-review.md. "Start test review" on a repository.
+  startTestReview: createTestReviewStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
   // docs/specs/self-retro.md. The self retro schedule follows each save of its settings.
   selfRetro: { scheduler: createSelfRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
   // dist/bin/api.js sits two levels below the repository root, beside ui/dist.

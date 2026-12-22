@@ -2768,6 +2768,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -2829,6 +2832,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -3607,6 +3611,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -3668,6 +3675,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -4093,6 +4101,9 @@
                       "webResearch": {
                         "type": "boolean"
                       },
+                      "automaticTestReviews": {
+                        "type": "boolean"
+                      },
                       "evidenceRetentionDays": {
                         "type": [
                           "number",
@@ -4154,6 +4165,7 @@
                       "keepTranscripts",
                       "retroRetentionDays",
                       "webResearch",
+                      "automaticTestReviews",
                       "evidenceRetentionDays",
                       "maxRunCostUsd",
                       "monthlyBudgetUsd",
@@ -4602,6 +4614,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -4663,6 +4678,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -5096,6 +5112,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -5157,6 +5176,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -5630,6 +5650,9 @@
                   "webResearch": {
                     "type": "boolean"
                   },
+                  "automaticTestReviews": {
+                    "type": "boolean"
+                  },
                   "evidenceRetentionDays": {
                     "anyOf": [
                       {
@@ -6014,6 +6037,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -6075,6 +6101,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -6620,6 +6647,9 @@
                     "webResearch": {
                       "type": "boolean"
                     },
+                    "automaticTestReviews": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -6681,6 +6711,7 @@
                     "keepTranscripts",
                     "retroRetentionDays",
                     "webResearch",
+                    "automaticTestReviews",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -29289,7 +29320,22 @@
                             "type": "string"
                           },
                           "retroId": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "testReviewId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "patch": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "productId": {
                             "type": "string"
@@ -29302,7 +29348,8 @@
                             "enum": [
                               "factory",
                               "error",
-                              "idea"
+                              "idea",
+                              "test"
                             ]
                           },
                           "title": {
@@ -29423,6 +29470,8 @@
                         "required": [
                           "id",
                           "retroId",
+                          "testReviewId",
+                          "patch",
                           "productId",
                           "productName",
                           "kind",
@@ -29848,7 +29897,7 @@
     "/admin/retro/findings/{id}/issue": {
       "post": {
         "operationId": "createRetroFindingIssue",
-        "summary": "Creates the Linear issue of a finding. A factory or error finding is delegated to Factoree, an idea finding is not.",
+        "summary": "Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.",
         "tags": [
           "retro"
         ],
@@ -29902,7 +29951,22 @@
                       "type": "string"
                     },
                     "retroId": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "testReviewId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "patch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "productId": {
                       "type": "string"
@@ -29915,7 +29979,8 @@
                       "enum": [
                         "factory",
                         "error",
-                        "idea"
+                        "idea",
+                        "test"
                       ]
                     },
                     "title": {
@@ -30000,6 +30065,8 @@
                   "required": [
                     "id",
                     "retroId",
+                    "testReviewId",
+                    "patch",
                     "productId",
                     "productName",
                     "kind",
@@ -30145,7 +30212,22 @@
                       "type": "string"
                     },
                     "retroId": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "testReviewId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "patch": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "productId": {
                       "type": "string"
@@ -30158,7 +30240,8 @@
                       "enum": [
                         "factory",
                         "error",
-                        "idea"
+                        "idea",
+                        "test"
                       ]
                     },
                     "title": {
@@ -30243,6 +30326,8 @@
                   "required": [
                     "id",
                     "retroId",
+                    "testReviewId",
+                    "patch",
                     "productId",
                     "productName",
                     "kind",
@@ -31319,6 +31404,804 @@
                   },
                   "required": [
                     "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/test-reviews": {
+      "post": {
+        "operationId": "startTestReview",
+        "summary": "Starts a test review of one repository of the product. It needs no product switch.",
+        "tags": [
+          "retro"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "repository": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId",
+                  "repository"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviewId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reviewId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/test-reviews": {
+      "get": {
+        "operationId": "listTestReviews",
+        "tags": [
+          "retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "repositoryFullName": {
+                            "type": "string"
+                          },
+                          "retroId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "retro",
+                              "manual"
+                            ]
+                          },
+                          "startedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "succeeded",
+                              "failed"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "costUsd": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "deadlineAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "proposals": {
+                            "type": "object",
+                            "properties": {
+                              "pending": {
+                                "type": "number"
+                              },
+                              "stands": {
+                                "type": "number"
+                              },
+                              "dropped": {
+                                "type": "number"
+                              },
+                              "notChecked": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "pending",
+                              "stands",
+                              "dropped",
+                              "notChecked"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productId",
+                          "productName",
+                          "repositoryFullName",
+                          "retroId",
+                          "trigger",
+                          "startedBy",
+                          "status",
+                          "reason",
+                          "costUsd",
+                          "startedAt",
+                          "deadlineAt",
+                          "endedAt",
+                          "proposals"
+                        ]
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "reviews",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/test-reviews/{id}": {
+      "get": {
+        "operationId": "getTestReview",
+        "tags": [
+          "retro"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string"
+                    },
+                    "productName": {
+                      "type": "string"
+                    },
+                    "repositoryFullName": {
+                      "type": "string"
+                    },
+                    "retroId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "trigger": {
+                      "type": "string",
+                      "enum": [
+                        "retro",
+                        "manual"
+                      ]
+                    },
+                    "startedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "running",
+                        "succeeded",
+                        "failed"
+                      ]
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "costUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "startedAt": {
+                      "type": "string"
+                    },
+                    "deadlineAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "endedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "proposals": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "number"
+                        },
+                        "stands": {
+                          "type": "number"
+                        },
+                        "dropped": {
+                          "type": "number"
+                        },
+                        "notChecked": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "stands",
+                        "dropped",
+                        "notChecked"
+                      ]
+                    },
+                    "baseSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "runner": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "model": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "effort": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "measurement": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "command": {
+                              "type": "string"
+                            },
+                            "report": {
+                              "type": "string"
+                            },
+                            "commandFromAgent": {
+                              "type": "boolean"
+                            },
+                            "beforeMs": {
+                              "type": "array",
+                              "items": {
+                                "type": "number"
+                              }
+                            },
+                            "medianMs": {
+                              "type": "number"
+                            },
+                            "tests": {
+                              "type": "number"
+                            },
+                            "testsMs": {
+                              "type": "number"
+                            },
+                            "unexplainedMs": {
+                              "type": "number"
+                            },
+                            "untimed": {
+                              "type": "number"
+                            },
+                            "slowest": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "durationMs": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "durationMs"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "command",
+                            "report",
+                            "commandFromAgent",
+                            "beforeMs",
+                            "medianMs",
+                            "tests",
+                            "testsMs",
+                            "unexplainedMs",
+                            "untimed",
+                            "slowest"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "speed_up",
+                              "removal"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "patch": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "stands",
+                              "dropped",
+                              "not_checked"
+                            ]
+                          },
+                          "dropReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "afterMs": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          "changePercent": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "testsAfter": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "removedTests": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "coverageNotCompared": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "noProductCode": {
+                            "type": "boolean"
+                          },
+                          "faults": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "needed": {
+                                    "type": "number"
+                                  },
+                                  "line": {
+                                    "type": "string"
+                                  },
+                                  "caught": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "file": {
+                                          "type": "string"
+                                        },
+                                        "line": {
+                                          "type": "number"
+                                        },
+                                        "kind": {
+                                          "type": "string"
+                                        },
+                                        "before": {
+                                          "type": "string"
+                                        },
+                                        "after": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "file",
+                                        "line",
+                                        "kind",
+                                        "before",
+                                        "after"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "needed",
+                                  "line",
+                                  "caught"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "finding": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "proposed",
+                                      "created",
+                                      "dismissed",
+                                      "already_proposed"
+                                    ]
+                                  },
+                                  "linearIssueIdentifier": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "linearIssueUrl": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "decidedBy": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "decidedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "status",
+                                  "linearIssueIdentifier",
+                                  "linearIssueUrl",
+                                  "decidedBy",
+                                  "decidedAt"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "title",
+                          "reason",
+                          "patch",
+                          "status",
+                          "dropReason",
+                          "afterMs",
+                          "changePercent",
+                          "testsAfter",
+                          "removedTests",
+                          "coverageNotCompared",
+                          "noProductCode",
+                          "faults",
+                          "finding"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "productName",
+                    "repositoryFullName",
+                    "retroId",
+                    "trigger",
+                    "startedBy",
+                    "status",
+                    "reason",
+                    "costUsd",
+                    "startedAt",
+                    "deadlineAt",
+                    "endedAt",
+                    "proposals",
+                    "baseSha",
+                    "runner",
+                    "model",
+                    "effort",
+                    "measurement",
+                    "checks"
                   ]
                 }
               }

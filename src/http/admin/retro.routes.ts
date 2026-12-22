@@ -7,6 +7,7 @@ import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import { findingIssueText, RETRO_FINDING_KINDS, RETRO_FINDING_STATUSES } from "~/domain/retro/retro-finding.js";
+import { testFindingIssueText } from "~/domain/test-review/proposal-text.js";
 import { FIRST_RETRO_WINDOW_MS, FIRST_VERSIONED_RELEASE } from "~/domain/retro/retro-export.js";
 import { RETRO_SCHEDULES, retroSettingsInputSchema, retroSettingsProblems, type RetroSettings } from "~/domain/retro/retro-settings.js";
 import { fetchSignals } from "~/domain/retro/signal-fetch.js";
@@ -72,7 +73,12 @@ const metricsSchema = z.object({
 
 const findingSchema = z.object({
   id: z.string(),
-  retroId: z.string(),
+  /** Null for a finding of a test review. */
+  retroId: z.string().nullable(),
+  /** docs/specs/test-review.md. The test review of a finding of kind `test`, or null. */
+  testReviewId: z.string().nullable(),
+  /** The patch that the test review measured, or null. */
+  patch: z.string().nullable(),
   productId: z.string(),
   productName: z.string(),
   kind: z.enum(RETRO_FINDING_KINDS),
@@ -504,7 +510,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "createRetroFindingIssue",
-        summary: "Creates the Linear issue of a finding. A factory or error finding is delegated to Factoree, an idea finding is not.",
+        summary: "Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(workspaceBodySchema),
@@ -521,12 +527,15 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       if (finding.status !== "proposed") return reply.code(409).send({ error: `the finding is ${finding.status.replace("_", " ")}` });
       const product = await dependencies.products.findById(tenant.id, finding.productId);
       if (!product) return reply.code(404).send({ error: "product not found" });
-      const text = findingIssueText(finding, {
-        runUrl: (runId) => `${base}/runs/${runId}`,
-        signalResultUrl: (id) => `${base}/retro/signal-results/${id}`,
-        webResultUrl: (id) => `${base}/retro/web-results/${id}`,
-        retroUrl: `${base}/retro/${finding.retroId}`,
-      });
+      const text =
+        finding.patch !== null
+          ? testFindingIssueText(finding, finding.patch, `${base}/retro/test-reviews/${finding.testReviewId ?? ""}`)
+          : findingIssueText(finding, {
+              runUrl: (runId) => `${base}/runs/${runId}`,
+              signalResultUrl: (id) => `${base}/retro/signal-results/${id}`,
+              webResultUrl: (id) => `${base}/retro/web-results/${id}`,
+              retroUrl: `${base}/retro/${finding.retroId ?? ""}`,
+            });
       let issue;
       try {
         // An idea is a product decision: a human edits and delegates the issue.

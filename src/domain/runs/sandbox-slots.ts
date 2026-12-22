@@ -13,7 +13,10 @@ export interface RetainedSandbox {
 
 export type SandboxReservation =
   | { kind: "granted"; leaseId: string }
-  /** The provider is at its limit. This retained sandbox is marked for deletion by this caller. */
+  /**
+   * The provider is at its limit. This caller deletes the marked sandbox: a retained one, or with
+   * none retained, one of a test review (docs/specs/test-review.md, DI-21.551).
+   */
   | { kind: "evict"; victim: RetainedSandbox }
   /** The provider is at its limit, and no retained sandbox can go. */
   | { kind: "full"; live: number; memoryMb: number };
@@ -73,7 +76,7 @@ export interface SandboxLeaseStore {
   evictionFailed(victim: RetainedSandbox): Promise<void>;
   /** Marks the lease of a sandbox whose delete at the provider failed. */
   destroyFailed(adapter: string, sandboxId: string): Promise<void>;
-  /** The sandboxes whose delete failed, oldest mark first. */
+  /** The sandboxes whose delete failed, oldest mark first, then those an ended test review left. */
   failedDestroys(limit: number): Promise<Array<{ adapter: string; sandboxId: string }>>;
 }
 
@@ -139,7 +142,7 @@ export class SandboxSlots {
     }
     await this.options.store.evicted(victim);
     this.options.onEvicted?.(victim);
-    this.options.logger?.info("the oldest retained sandbox is deleted to free a slot of the provider limit", {
+    this.options.logger?.info(`${victim.runId.startsWith("test-review:") ? "a sandbox of a test review" : "the oldest retained sandbox"} is deleted to free a slot of the provider limit`, {
       sprite_id: victim.sandboxId,
       adapter: victim.adapter,
       retained_run_id: victim.runId,

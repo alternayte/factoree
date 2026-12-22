@@ -26,6 +26,8 @@ const DETAIL: RetroDetail = {
     {
       id: "f1",
       retroId: "r1",
+      testReviewId: null,
+      patch: null,
       productId: "p1",
       productName: "Shop",
       kind: "factory",

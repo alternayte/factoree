@@ -1,4 +1,4 @@
-import type { GetRetroResponse, ListRetrosResponse } from "@/api/types.gen";
+import type { GetRetroResponse, GetTestReviewResponse, ListRetrosResponse, ListTestReviewsResponse } from "@/api/types.gen";
 
 /** docs/specs/retro-agent.md. The shared formatting of the Retro pages. */
 export type RetroSummary = ListRetrosResponse["retros"][number];
@@ -24,7 +24,29 @@ export const webResultLabel = (result: { title: string | null; url: string }): s
 export const retroTone = (status: RetroSummary["status"]) =>
   status === "running" ? "accent" : status === "succeeded" ? "success" : "danger";
 
-export const KIND_TONE = { factory: "accent", error: "danger", idea: "warning" } as const;
+export const KIND_TONE = { factory: "accent", error: "danger", idea: "warning", test: "accent" } as const;
+
+/** docs/specs/test-review.md. */
+export type TestReviewSummary = ListTestReviewsResponse["reviews"][number];
+export type TestReviewDetail = GetTestReviewResponse;
+export type TestCheck = TestReviewDetail["checks"][number];
+
+export const CHECK_STATUS = {
+  pending: { tone: "accent", label: "being checked" },
+  stands: { tone: "success", label: "stands" },
+  dropped: { tone: "neutral", label: "dropped" },
+  not_checked: { tone: "warning", label: "not checked" },
+} as const;
+
+export const CHECK_KIND_LABEL = { speed_up: "speed-up", removal: "removal" } as const;
+
+/** The time of a test or of a whole run. */
+export const formatTestTime = (ms: number): string => {
+  if (ms < 1_000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1_000).toFixed(1)}s`;
+  const seconds = Math.round(ms / 1_000);
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+};
 
 export const FINDING_STATUS_LABEL: Record<Finding["status"], string> = {
   proposed: "proposed",

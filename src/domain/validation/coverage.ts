@@ -263,7 +263,7 @@ const SOURCE_EXTENSIONS = new Set([
   "rb", "php", "swift", "c", "h", "cc", "cpp", "hpp", "ex", "exs", "dart",
 ]);
 
-const isSourceFile = (path: string): boolean => {
+export const isSourceFile = (path: string): boolean => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
   return dot > 0 && SOURCE_EXTENSIONS.has(name.slice(dot + 1).toLowerCase());
@@ -279,26 +279,26 @@ const commonSuffix = (a: readonly string[], b: readonly string[]): number => {
 };
 
 /**
- * Maps each changed file of `added` to the one report file whose path is a suffix of its path, or
- * whose path it is a suffix of, with the most equal trailing segments. A match on the file name
- * alone counts only when one whole path is that name: `src/a/index.ts` never takes the data of
- * `src/b/index.ts`. No match, or two report files with the same longest match, leaves the changed
- * file out (DI-21.344). covered = added lines the report marks run; executable = added lines the
- * report marks executable. missingFiles = changed source files with added lines that no report
- * file maps to, sorted.
+ * Maps each path to the one report file whose path is a suffix of it, or whose path it is a suffix of,
+ * with the most equal trailing segments. A match on the file name alone counts only when one whole path
+ * is that name: `src/a/index.ts` never takes the data of `src/b/index.ts`. No match, or two report
+ * files with the same longest match, leaves the path out (DI-21.344).
  */
-export const summarizeCoverage = (
-  report: CoverageReport,
-  added: ReadonlyMap<string, readonly number[]>,
-): Extract<CoverageSummary, { kind: "measured" }> => {
-  const reportFiles = report.files.map((file) => ({ file, segments: segmentsOf(file.path) }));
+export const reportLinesOf = (report: CoverageReport, paths: Iterable<string>): Map<string, { executable: Set<number>; covered: Set<number> }> => {
+  // Every match shares the file name, so a path compares only with the report files of its name.
+  const byName = new Map<string, Array<{ file: CoverageFile; segments: string[] }>>();
+  for (const file of report.files) {
+    const segments = segmentsOf(file.path);
+    const name = segments.at(-1) ?? "";
+    byName.set(name, [...(byName.get(name) ?? []), { file, segments }]);
+  }
   const mapped = new Map<string, { executable: Set<number>; covered: Set<number> }>();
   const chosen: Array<{ path: string; reportPath: string; length: number; files: CoverageFile[] }> = [];
-  for (const path of added.keys()) {
+  for (const path of paths) {
     const segments = segmentsOf(path);
     let best = 0;
     let matches: CoverageFile[] = [];
-    for (const candidate of reportFiles) {
+    for (const candidate of byName.get(segments.at(-1) ?? "") ?? []) {
       const length = commonSuffix(segments, candidate.segments);
       // One whole path must be a suffix of the other.
       if (length === 0 || length < Math.min(segments.length, candidate.segments.length)) continue;
@@ -314,10 +314,12 @@ export const summarizeCoverage = (
     if (matches.length === 0 || distinct.size > 1) continue;
     chosen.push({ path, reportPath: [...distinct][0]!, length: best, files: matches });
   }
-  // A report file that two changed files match equally is a tie too: it maps to neither.
+  // A report file that two paths match equally is a tie too: it maps to neither.
+  const rivals = new Map<string, number>();
+  const rivalKey = (choice: (typeof chosen)[number]): string => `${choice.reportPath}\0${String(choice.length)}`;
+  for (const choice of chosen) rivals.set(rivalKey(choice), (rivals.get(rivalKey(choice)) ?? 0) + 1);
   for (const choice of chosen) {
-    const rivals = chosen.filter((other) => other.reportPath === choice.reportPath && other.length === choice.length);
-    if (rivals.length > 1) continue;
+    if ((rivals.get(rivalKey(choice)) ?? 0) > 1) continue;
     const entry = { executable: new Set<number>(), covered: new Set<number>() };
     for (const file of choice.files) {
       for (const line of file.executable) entry.executable.add(line);
@@ -325,6 +327,19 @@ export const summarizeCoverage = (
     }
     mapped.set(choice.path, entry);
   }
+  return mapped;
+};
+
+/**
+ * The lines of each changed file of `added` that the tests ran, by `reportLinesOf`. covered = added
+ * lines the report marks run; executable = added lines the report marks executable. missingFiles =
+ * changed source files with added lines that no report file maps to, sorted.
+ */
+export const summarizeCoverage = (
+  report: CoverageReport,
+  added: ReadonlyMap<string, readonly number[]>,
+): Extract<CoverageSummary, { kind: "measured" }> => {
+  const mapped = reportLinesOf(report, added.keys());
   let covered = 0;
   let executable = 0;
   const missingFiles: string[] = [];

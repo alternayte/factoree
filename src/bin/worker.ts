@@ -110,6 +110,8 @@ import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, Pr
 import { effectiveEvidenceStore, effectiveExaKey } from "~/domain/settings/install-settings.js";
 import { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 import { S3EvidenceStorage } from "~/adapters/evidence/s3-evidence-storage.js";
+import { PrismaTestReviewStore } from "~/persistence/prisma/test-review.prisma.js";
+import { parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import { parseRetroSessionRunId, resolveRetroRole } from "~/domain/retro/retro-settings.js";
 import { completeBucket, effectiveBucket } from "~/domain/retro/transcript.js";
 import { S3ObjectStore, type ObjectStore } from "~/adapters/s3/s3-object-store.js";
@@ -307,8 +309,12 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
     };
   }
   const retroSession = parseRetroSessionRunId(input.runId);
+  // docs/specs/test-review.md. A session of a test review runs under its sandbox id, with the retro settings.
+  const testReview = parseTestReviewSandboxRunId(input.runId);
   const product =
-    retroSession !== null
+    testReview !== null
+      ? (await prisma.testReview.findUniqueOrThrow({ where: { id: testReview.reviewId }, include: { product: true } })).product
+      : retroSession !== null
       ? await prisma.product.findUniqueOrThrow({ where: { id: retroSession.productId } })
       : input.runId.startsWith("setup:")
         ? (await prisma.repositorySetup.findUniqueOrThrow({ where: { id: input.runId.slice("setup:".length) }, include: { product: true } })).product
@@ -667,6 +673,25 @@ const worker = await Worker.create({
       logger,
       credentialEnv: { value: env.FACTOREE_SELF_RETRO_CREDENTIAL, name: env.FACTOREE_SELF_RETRO_CREDENTIAL_NAME },
       readFile: (path) => readFile(path),
+    },
+    // docs/specs/test-review.md.
+    testReview: {
+      reviews: new PrismaTestReviewStore(prisma),
+      retroSettings: retroSettingsStore,
+      products,
+      repositories,
+      repositoryFiles: discoveryClient,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      tokens: githubTokens,
+      secrets,
+      registryMappings,
+      sandboxManager,
+      sandbox,
+      providerSelector,
+      runners,
+      budget: monthlyBudget,
+      redactor,
+      logger,
     },
     // docs/specs/retro-agent.md.
     retro: {

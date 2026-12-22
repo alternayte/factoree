@@ -18,8 +18,11 @@ export class PrismaProductSpend implements ProductSpendReader {
         (SELECT COALESCE(SUM((u."session_usage" ->> 'costUsd')::float8), 0) FROM "repository_setup" u
           WHERE u."product_id" = ${productId} AND u."created_at" >= ${window.start} AND u."created_at" < ${window.end}
             AND jsonb_typeof(u."session_usage" -> 'costUsd') = 'number')::float8 AS "setups",
-        (SELECT COALESCE(SUM(t."cost_usd"), 0) FROM "retro_session" t
-          WHERE t."product_id" = ${productId} AND t."created_at" >= ${window.start} AND t."created_at" < ${window.end})::float8 AS "retros"`;
+        -- docs/specs/test-review.md, DI-21.553. A test review counts with the retros.
+        ((SELECT COALESCE(SUM(t."cost_usd"), 0) FROM "retro_session" t
+          WHERE t."product_id" = ${productId} AND t."created_at" >= ${window.start} AND t."created_at" < ${window.end})
+        + (SELECT COALESCE(SUM(v."cost_usd"), 0) FROM "test_review" v
+          WHERE v."product_id" = ${productId} AND v."started_at" >= ${window.start} AND v."started_at" < ${window.end}))::float8 AS "retros"`;
     const parts = { runs: row?.runs ?? 0, setups: row?.setups ?? 0, retros: row?.retros ?? 0 };
     return { budgetUsd: product?.monthlyBudgetUsd ?? null, spentUsd: parts.runs + parts.setups + parts.retros, parts };
   }

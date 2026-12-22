@@ -131,6 +131,9 @@ import type {
   GetSignalResultData,
   GetSignalResultErrors,
   GetSignalResultResponses,
+  GetTestReviewData,
+  GetTestReviewErrors,
+  GetTestReviewResponses,
   GetWebhookHealthData,
   GetWebhookHealthResponses,
   GetWebResultData,
@@ -203,6 +206,9 @@ import type {
   ListSignalSourcesData,
   ListSignalSourcesErrors,
   ListSignalSourcesResponses,
+  ListTestReviewsData,
+  ListTestReviewsErrors,
+  ListTestReviewsResponses,
   ListWorkspacesData,
   ListWorkspacesResponses,
   OpenSelfFindingReportData,
@@ -265,6 +271,9 @@ import type {
   StartSetupLinearInstallData,
   StartSetupLinearInstallErrors,
   StartSetupLinearInstallResponses,
+  StartTestReviewData,
+  StartTestReviewErrors,
+  StartTestReviewResponses,
   StopRunData,
   StopRunErrors,
   StopRunResponses,
@@ -1905,7 +1914,7 @@ export const getWebResult = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Creates the Linear issue of a finding. A factory or error finding is delegated to Factoree, an idea finding is not.
+ * Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.
  */
 export const createRetroFindingIssue = <ThrowOnError extends boolean = false>(
   options: Options<CreateRetroFindingIssueData, ThrowOnError>,
@@ -2068,6 +2077,73 @@ export const testSignalSource = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Starts a test review of one repository of the product. It needs no product switch.
+ */
+export const startTestReview = <ThrowOnError extends boolean = false>(
+  options: Options<StartTestReviewData, ThrowOnError>,
+): RequestResult<StartTestReviewResponses, StartTestReviewErrors, ThrowOnError> =>
+  (options.client ?? client).post<StartTestReviewResponses, StartTestReviewErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/test-reviews",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const listTestReviews = <ThrowOnError extends boolean = false>(
+  options: Options<ListTestReviewsData, ThrowOnError>,
+): RequestResult<ListTestReviewsResponses, ListTestReviewsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListTestReviewsResponses, ListTestReviewsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/test-reviews",
+    ...options,
+  });
+
+export const getTestReview = <ThrowOnError extends boolean = false>(
+  options: Options<GetTestReviewData, ThrowOnError>,
+): RequestResult<GetTestReviewResponses, GetTestReviewErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetTestReviewResponses, GetTestReviewErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/test-reviews/{id}",
+    ...options,
   });
 
 export const getSelfRetroSettings = <ThrowOnError extends boolean = false>(

@@ -22,6 +22,7 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
     const sessions: string[] = [];
     const skipped: Array<{ productId: string; status: string }> = [];
     let finished: string | null = null;
+    let claimed: string[] = [];
     const worker = await Worker.create({
       connection: environment.nativeConnection,
       taskQueue,
@@ -36,6 +37,10 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
         skipRetroSession: (input: { productId: string; status?: string }) => {
           skipped.push({ productId: input.productId, status: input.status ?? "skipped" });
           return Promise.resolve();
+        },
+        claimTestReviews: (input: { productIds: string[] }) => {
+          claimed = input.productIds;
+          return Promise.resolve([]);
         },
         finishRetro: (input: { status: string }) => {
           finished = input.status;
@@ -53,6 +58,8 @@ describe("retroWorkflow (docs/specs/retro-agent.md)", () => {
       { productId: "broken", status: "failed" },
       { productId: "second", status: "skipped" },
     ]);
+    // docs/specs/test-review.md. The cost cap bounds the sessions, not the search for slow repositories.
+    expect(claimed).toEqual(["broken", "first", "second"]);
     expect(finished).toBe("succeeded");
   });
 });

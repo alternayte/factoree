@@ -2,7 +2,7 @@ import { FIRST_VERSIONED_RELEASE, isReleaseVersion, type RetroMetrics } from "~/
 import { MAX_FINDINGS } from "~/domain/retro/retro-finding.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const RETRO_PROMPT_VERSION = "retro@3";
+export const RETRO_PROMPT_VERSION = "retro@4";
 
 export interface RetroPromptSignal {
   id: string;
@@ -107,7 +107,9 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
       "Runs",
       [
         `The directory ${fields.runsDirectory} holds one JSON file per run that ended ${fields.windowStart === null ? "" : `after ${fields.windowStart} and `}at or before ${fields.windowEnd}: ${fields.runCount} runs. ` +
-          "Each file holds the status, the stages, the run events with their logs, the review findings, the repairs, the agent sessions with their outcome and cost, and the human reply of a follow-up run. " +
+          "Each file holds the status, the stages, the time of each verify command, the run events with their logs, the review findings, the repairs, the agent sessions with their outcome and cost, and the human reply of a follow-up run. " +
+          // docs/specs/test-review.md. A test review measures the tests of a slow repository.
+          "Never propose to remove a test: Factoree measures slow tests in a test review. " +
           "A run with kept transcripts names their files under `transcripts`.",
         "",
         // DI-21.410. A fault of an older release may be fixed in the release the retro runs on.
