@@ -115,6 +115,9 @@ const resultsSchema = z.object({
     failedRunsByCategory: breakdownSchema,
     prFollowUpRuns: numberSchema,
     prFollowUpRunsPerPullRequest: numberSchema,
+    /** docs/specs/unattended-runs.md. The recovery runs that ended, and those that ended done. */
+    recoveryRuns: numberSchema,
+    recoveryRunsSucceeded: numberSchema,
     failedDeployShare: numberSchema,
   }),
   cost: z.object({
@@ -240,6 +243,8 @@ export const registerResultRoutes = (
             failedRuns: results.quality.failedRuns,
             prFollowUpRuns: results.quality.prFollowUpRuns,
             prFollowUpRunsPerPullRequest: results.quality.prFollowUpRunsPerPullRequest,
+            recoveryRuns: results.quality.recoveryRuns,
+            recoveryRunsSucceeded: results.quality.recoveryRunsSucceeded,
             failedDeployShare: results.quality.failedDeployShare,
           }),
           failedRunsByCategory: breakdownJson(results.quality.failedRunsByCategory),
@@ -334,6 +339,8 @@ export const runIdsFor = async (
     case "counted":
     case "failed":
     case "pr_follow_up":
+    case "recovery":
+    case "recovery_succeeded":
       return { ids: runIdsOf(input.metric, { ...empty, counted: await results.countedRuns(scope) }), touches: null };
     case "unmerged_work":
       return { ids: runIdsOf(input.metric, { ...empty, unmerged: await results.unmergedRuns(scope) }), touches: null };

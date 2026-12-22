@@ -83,6 +83,29 @@ describe("an unreachable model provider in the Run workflow", () => {
     expect(harness.postedErrors.at(-1)).toContain("could not reach the model provider");
   });
 
+  // docs/specs/unattended-runs.md. One recovery run, one line and no request for a reply.
+  it("plans one recovery run and holds the failure post back, and a recovery run plans none", async () => {
+    harness.implementProviderUnreachable.set("run-recovers", () => unreachable);
+    harness.implementProviderUnreachable.set("run-recovery", () => unreachable);
+    harness.recoveryPlans.add("run-recovers");
+    harness.recoveryPlans.add("run-recovery");
+    const posts = harness.postedErrors.length;
+
+    const [first, second] = await harness.runWorker(async () => {
+      const failed = await (await harness.start("recovers")).result();
+      expect(harness.postedErrors).toHaveLength(posts);
+      expect(harness.postedProgress.at(-1)).toContain("Factoree starts one recovery run in 10 minutes.");
+      return [failed, await (await harness.start("recovery", { recoveryOfRunId: "run-recovers" })).result()] as const;
+    });
+
+    expect([first.status, second.status]).toEqual(["FAILED", "FAILED"]);
+    expect(harness.recoveryPlanCalls.map((call) => [call.runId, call.reason, call.startInput.recoveryOfRunId])).toEqual([
+      ["run-recovers", "PROVIDER_UNREACHABLE", "run-recovers"],
+    ]);
+    expect(harness.activityOrder.filter((name) => name === "releaseRecoveryRun")).toHaveLength(1);
+    expect(harness.postedErrors).toHaveLength(posts + 1);
+  });
+
   describe("the provider detail of the failure message (docs/specs/provider-unreachable.md, section 5)", () => {
     const detailOf = (message: string | undefined): string => {
       const text = message ?? "";

@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { createPullRequestActivities } from "~/activities/pull-request.activities.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createPullRequestActivities, type SteerAutoMergeOutput } from "~/activities/pull-request.activities.js";
 import type { AutoMergeGate, AutoMergePort, MergeMethod, PullRequestOnGitHub } from "~/domain/pull-requests/auto-merge.js";
 import type { AutoMergeUpdate, PublishedPullRequest, PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { ProductRecord } from "~/domain/products/product-registry.js";
+import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
+import { headCheckHolds } from "~/domain/pull-requests/head-checks.js";
 import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -19,6 +21,10 @@ const build = (
     provider?: PublishedPullRequest["state"];
     /** docs/specs/pr-feedback-loop.md, DI-21.212. The conclusion of the review app sayso's check on the head, or none. */
     sayso?: string | null;
+    /** docs/specs/unattended-runs.md. The CI checks per commit, by name: a conclusion, or null while it runs. */
+    checks?: Record<string, Record<string, string | null>>;
+    /** GitHub's refusal of auto-merge. */
+    refusal?: string;
     /** docs/specs/check-file-policy.md. The policy of the product, and the held files of the checked head. */
     checkFilePolicy?: ProductRecord["checkFilePolicy"];
     checkFiles?: string[];
@@ -28,6 +34,20 @@ const build = (
     gitHubListCut?: boolean;
   } = {},
 ) => {
+  const ciChecks = (sha: string): CheckOnCommit[] =>
+    Object.entries(options.checks?.[sha] ?? {}).map(([name, conclusion]) => ({
+      kind: "check_run",
+      id: 7,
+      name,
+      appSlug: name === "Factoree" ? "factoreetemp" : "github-actions",
+      creatorLogin: null,
+      completed: conclusion !== null,
+      conclusion,
+      title: null,
+      summary: null,
+      text: null,
+      detailsUrl: null,
+    }));
   const record: PublishedPullRequest = {
     id: "pr-1",
     tenantId: "tenant-1",
@@ -132,6 +152,7 @@ const build = (
     reviews: () => Promise.resolve([]),
     enable: (_slug: string, pullRequest: PullRequestOnGitHub, method: MergeMethod) => {
       calls.push(`enable ${pullRequest.headSha} ${method}`);
+      if (options.refusal !== undefined) return Promise.resolve({ kind: "refused", message: options.refusal });
       github.autoMergeEnabled = true;
       return Promise.resolve({ kind: "enabled" });
     },
@@ -190,10 +211,10 @@ const build = (
         Promise.resolve(
           options.sayso === undefined ? [] : [{ reviewId: 1, authorLogin: "sayso[bot]", authorType: "Bot", state: "COMMENTED", commitSha: "head-1", body: "" }],
         ),
-      checksOnCommit: () =>
+      checksOnCommit: (_slug: string, sha: string) =>
         Promise.resolve(
           options.sayso === undefined || options.sayso === null
-            ? []
+            ? ciChecks(sha)
             : [
                 {
                   kind: "check_run" as const,
@@ -237,14 +258,31 @@ const build = (
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
+    redactText: (text: string) => text.replaceAll("s3cr3t-value", "[REDACTED]"),
   });
-  const steer = (trigger: "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved", eventHeadSha: string | null = null) =>
-    activities.steerAutoMerge({ tenantId: "tenant-1", pullRequestId: "pr-1", trigger, eventHeadSha });
-  return { steer, record, github, calls, said, counted, activities };
+  // DI-21.521. The PR workflow keeps the head the last steer saw, and the time to steer again.
+  const headChecks: Pick<SteerAutoMergeOutput, "seenHead" | "recheckAt"> = {};
+  const steer = async (trigger: "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved", eventHeadSha: string | null = null, eventSenderLogin: string | null = null) => {
+    const { hold, seenHead, recheckAt, ...steered } = await activities.steerAutoMerge({
+      tenantId: "tenant-1",
+      pullRequestId: "pr-1",
+      trigger,
+      eventHeadSha,
+      eventSenderLogin,
+      seenHead: headChecks.seenHead ?? null,
+    });
+    Object.assign(headChecks, { seenHead: seenHead ?? headChecks.seenHead, recheckAt });
+    // DI-21.520. The hold is the reason of an auto-merge that is not on.
+    expect(hold ?? null).toBe(steered.state === "enabled" ? null : record.autoMergeReason);
+    return steered;
+  };
+  return { steer, headChecks, record, github, calls, said, counted, activities };
 };
 
 /** docs/specs/pr-review-merge-and-deploy.md, D5, DI-21.104 to DI-21.106. */
 describe("steerAutoMerge", () => {
+  afterEach(() => void vi.useRealTimers());
+
   it("turns on auto-merge with squash, pinned to the verified head, and says so once", async () => {
     const { steer, calls, said, record } = build();
     expect(await steer("start")).toEqual({ state: "enabled" });
@@ -323,6 +361,92 @@ describe("steerAutoMerge", () => {
     expect(await steer("auto_merge_disabled", "head-1")).toEqual({ state: "stopped" });
     expect(await steer("event")).toEqual({ state: "stopped" });
     expect(calls).toEqual(["enable head-1 squash"]);
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.518. GitHub merges an `unstable` pull request at once.
+  it("merges no pull request with a pending check or a failed optional check, and names the check", async () => {
+    const github = { mergeableState: "unstable" };
+    const checks: Record<string, Record<string, string | null>> = { "head-1": { build: "success", lint: null, Factoree: null }, "base-1": { build: "success" } };
+    const built = build({ github, checks });
+    expect(await built.steer("event")).toEqual({ state: "off" });
+    expect(built.record.autoMergeReason).toBe("The check lint is still pending on the head commit.");
+    checks["head-1"] = { build: "success", lint: "failure" };
+    expect(await built.steer("event")).toEqual({ state: "off" });
+    expect(built.record.autoMergeReason).toBe("The check lint failed on the head commit.");
+    expect(built.calls).toEqual([]);
+    // The base is broken in the same check, so the pull request did not break it.
+    checks["base-1"] = { build: "success", lint: "failure" };
+    expect(await built.steer("event")).toEqual({ state: "enabled" });
+    expect(built.calls).toEqual(["merge head-1 squash"]);
+  });
+
+  // DI-21.521. An edit or a comment review can arrive before GitHub creates the first check.
+  it("holds a head with no check for 10 minutes, whatever steers it, and merges it after them", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const pushed = Date.now();
+    const checks: Record<string, Record<string, string | null>> = { "base-1": { build: "success" } };
+    const built = build({ github: { mergeableState: "clean" }, checks });
+    expect(await built.steer("start")).toEqual({ state: "off" });
+    expect(built.record.autoMergeReason).toBe("The checks of the head commit did not start yet.");
+    vi.setSystemTime(pushed + 9 * 60_000);
+    expect(await built.steer("event")).toEqual({ state: "off" });
+    expect(built.headChecks.recheckAt).toBe(pushed + 10 * 60_000);
+    // A new head starts its own 10 minutes, also when an event other than the push shows it first.
+    built.github.headSha = built.record.verifiedHeadSha = built.record.checkFilesHeadSha = "head-2";
+    vi.setSystemTime(pushed + 11 * 60_000);
+    expect(await built.steer("event")).toEqual({ state: "off" });
+    expect(built.headChecks.recheckAt).toBe(pushed + 21 * 60_000);
+    expect(built.calls).toEqual([]);
+    vi.setSystemTime(pushed + 21 * 60_000);
+    expect(await built.steer("event")).toEqual({ state: "enabled" });
+    expect(built.headChecks.recheckAt).toBeUndefined();
+    expect(built.calls).toEqual(["merge head-2 squash"]);
+  });
+
+  it("writes no secret of a check name to the record, the state check or Linear", async () => {
+    const built = build({ checks: { "head-1": { "deploy s3cr3t-value": "failure" } } });
+    await built.steer("event");
+    expect(built.record.autoMergeReason).toBe("The check deploy [REDACTED] failed on the head commit.");
+    const refused = build({ refusal: "bad token s3cr3t-value" });
+    await refused.steer("event");
+    await refused.steer("event");
+    expect(refused.record.autoMergeReason).toContain("bad token [REDACTED]");
+    expect(refused.said).toEqual([expect.stringContaining("bad token [REDACTED]")]);
+  });
+
+  it("takes no late auto-merge event of its own app as a human", async () => {
+    const built = build();
+    await built.steer("start");
+    expect(await built.steer("auto_merge_disabled", "head-1", "factoreetemp[bot]")).toEqual({ state: "enabled" });
+    expect(await built.steer("auto_merge_disabled", "head-1", "dana")).toEqual({ state: "stopped" });
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.519.
+  it("reads the gate again at each steer, and never against a human who turned auto-merge off", async () => {
+    const gate = { settings: { allowAutoMerge: false, allowSquash: true, allowMergeCommit: false, allowRebase: false }, baseRequirements: ["pull_request"], requiresUpToDate: false };
+    const built = build({ gate });
+    expect(await built.steer("start")).toEqual({ state: "unavailable" });
+    gate.settings.allowAutoMerge = true;
+    expect(await built.steer("event")).toEqual({ state: "enabled" });
+    // The gate broke again, so the auto-merge that Factoree turned on goes off.
+    gate.settings.allowAutoMerge = false;
+    expect(await built.steer("event")).toEqual({ state: "unavailable" });
+    expect(built.calls).toEqual(["enable head-1 squash", "disable"]);
+
+    const stopped = build({ autoMerge: "stopped", gate });
+    expect(await stopped.steer("event")).toEqual({ state: "stopped" });
+    expect(stopped.said).toEqual([]);
+  });
+
+  it("posts one refusal of GitHub once, however many events follow", async () => {
+    const checks: Record<string, Record<string, string | null>> = {};
+    const built = build({ refusal: "the plan has no auto-merge", checks });
+    await built.steer("event");
+    checks["head-1"] = { lint: null };
+    await built.steer("event");
+    checks["head-1"] = { lint: "success" };
+    expect(await built.steer("event")).toEqual({ state: "unavailable" });
+    expect(built.said).toHaveLength(1);
   });
 
   // docs/specs/pr-review-merge-and-deploy.md, D7, DI-21.157.
@@ -415,5 +539,52 @@ describe("planBringCurrent", () => {
     await expect(plan(built, "conflict")).rejects.toThrow("not used");
     const strict = build({ github: { mergeableState: "behind" }, behindBy: 1 });
     await expect(plan(strict, "up_to_date")).rejects.toThrow("not used");
+  });
+});
+
+/** docs/specs/unattended-runs.md, DI-21.518. */
+describe("headCheckHolds", () => {
+  const run = (id: number, name: string, conclusion: string | null, appSlug = "github-actions"): CheckOnCommit => ({
+    kind: "check_run",
+    id,
+    name,
+    appSlug,
+    creatorLogin: null,
+    completed: conclusion !== null,
+    conclusion,
+    title: null,
+    summary: null,
+    text: null,
+    detailsUrl: null,
+  });
+  const holds = (head: CheckOnCommit[], base: CheckOnCommit[], inGrace = false) => headCheckHolds({ head, base, reviewApps: ["sayso"], factoreeSlug: "factoreetemp", inGrace });
+  const failed = [{ reason: "failed", names: ["test"] }];
+
+  it.each(["cancelled", "stale", "action_required"])("excuses no failure with a base check that ended %s", (conclusion) => {
+    expect(holds([run(1, "test", "failure")], [run(2, "test", conclusion)])).toEqual(failed);
+  });
+
+  it.each(["failure", "timed_out", "startup_failure"])("excuses a failure with a base check that ended %s", (conclusion) => {
+    expect(holds([run(1, "test", "failure")], [run(2, "test", conclusion)])).toEqual([]);
+  });
+
+  it("replaces only a cancelled or stale run with a newer run of one app and name", () => {
+    expect(holds([run(5, "test", "cancelled"), run(9, "test", "success")], [])).toEqual([]);
+    expect(holds([run(5, "test", "stale"), run(9, "test", "success")], [])).toEqual([]);
+    expect(holds([run(5, "test", "success"), run(9, "test", "cancelled")], [])).toEqual(failed);
+    // Two workflows can hold a job of one name, so a newer pass hides no failure and no pending run.
+    expect(holds([run(5, "test", "failure"), run(9, "test", "success")], [])).toEqual(failed);
+    expect(holds([run(5, "test", null), run(9, "test", "success")], [])).toEqual([{ reason: "pending", names: ["test"] }]);
+    expect(holds([run(5, "test", "failure")], [run(3, "test", "success"), run(4, "test", "failure")])).toEqual(failed);
+    expect(holds([run(9, "test", "failure"), run(5, "test", "success")], [])).toEqual(failed);
+    // The base passes again, so its old failure excuses nothing.
+    expect(holds([run(9, "test", "failure")], [run(3, "test", "failure"), run(4, "test", "success")])).toEqual(failed);
+    // Another app with the same check name decides for itself.
+    expect(holds([run(5, "test", "failure"), run(9, "test", "success", "circleci")], [run(3, "test", "failure", "circleci")])).toEqual(failed);
+  });
+
+  it("waits for the first check while only a review app wrote one", () => {
+    expect(holds([run(1, "sayso", "success", "sayso")], [run(2, "test", "success")], true)).toEqual([{ reason: "not_started", names: [] }]);
+    expect(holds([run(1, "sayso", "success", "sayso")], [run(2, "sayso", "success", "sayso")], true)).toEqual([]);
   });
 });

@@ -155,6 +155,10 @@ export interface RunDetail extends RunListItem {
   autonomyLevel: string;
   /** docs/specs/run-recovery.md. The failed run this run follows up, or null. */
   followUpOfRunId: string | null;
+  /** docs/specs/unattended-runs.md. The failed run this recovery run recovers, or null. */
+  recoveryOfRunId: string | null;
+  /** The recovery run of this failed run, or null. */
+  recoveryRunId: string | null;
   skillRegistrySet: string | null;
   skillResolutionId: string | null;
   proofPackPostedAt: Date | null;

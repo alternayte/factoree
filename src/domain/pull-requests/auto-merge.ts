@@ -1,3 +1,4 @@
+import { headCheckHoldLine, type HeadCheckHold } from "./head-checks.js";
 import type { AutoMergeState } from "./pull-request-store.js";
 import type { ReviewAppHold } from "./review-apps.js";
 
@@ -175,6 +176,8 @@ export interface AutoMergeConditionInput {
   /** docs/specs/pr-feedback-loop.md, DI-21.212. The review apps that hold back the merge of the verified head. */
   reviewAppHolds: readonly ReviewAppHold[];
   changeRequests: readonly string[];
+  /** docs/specs/unattended-runs.md, DI-21.518. The checks that hold back the merge of the verified head. */
+  headCheckHolds?: readonly HeadCheckHold[];
   /** docs/specs/check-file-policy.md. What holds the head back for a human. Absent holds nothing. */
   checkFileHold?: CheckFileHold;
 }
@@ -216,6 +219,7 @@ export const unmetConditions = (input: AutoMergeConditionInput): string[] => {
   if (input.changeRequests.length > 0) {
     unmet.push(`A "request changes" review is open from ${input.changeRequests.join(", ")}.`);
   }
+  unmet.push(...(input.headCheckHolds ?? []).map(headCheckHoldLine));
   return unmet;
 };
 

@@ -71,6 +71,23 @@ describe("the refiner in the Run workflow", () => {
     expect(harness.implementCalls.filter((entry) => entry.runId === "run-ref-dirty")).toEqual([]);
   });
 
+  // docs/specs/unattended-runs.md, DI-21.522. A person splits the ticket, so a second run meets the same limit.
+  it("plans a recovery run for an unusable proposal, and none for a proposal over the limit", async () => {
+    const unusable = { status: "unavailable" as const, accepted: [], decisions: [], visualEvidenceGap: null, reason: "The refiner wrote no proposal.", hang: null };
+    const limit = "The refiner proposed 14 criteria, and the limit is 12.";
+    harness.refinerOutcomes.set("run-ref-unusable", unusable);
+    harness.refinerOutcomes.set("run-ref-limit", { ...unusable, reason: limit, message: limit });
+    harness.recoveryPlans.add("run-ref-unusable");
+    harness.recoveryPlans.add("run-ref-limit");
+    const errors = harness.postedErrors.length;
+    await harness.runWorker(async () => {
+      await (await harness.start("ref-unusable")).result();
+      await (await harness.start("ref-limit")).result();
+    });
+    expect(harness.recoveryPlanCalls.map((call) => call.runId)).toEqual(["run-ref-unusable"]);
+    expect(harness.postedErrors.slice(errors)).toEqual([expect.stringContaining(limit)]);
+  });
+
   // GitHub issue 143. A worker restart during the refiner session retries it on another worker.
   it("retries a refiner session the worker shutdown stopped, and reaches the Implementer", async () => {
     let calls = 0;

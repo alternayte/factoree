@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createRecoveryActivities } from "~/activities/recovery.activities.js";
+import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import { createRunActivities } from "~/activities/run.activities.js";
 import type { RunRecord, RunRepository, RunStatusPatch } from "~/domain/runs/run-repository.js";
 import type { RunStatus } from "~/domain/runs/run-status.js";
@@ -79,6 +81,35 @@ const repairCount = async (reason = "VERIFICATION"): Promise<number> => {
   );
   return sample?.value ?? 0;
 };
+
+/** docs/specs/unattended-runs.md. The error text of a failed run reaches Linear in two more places. */
+describe("the texts of a recovery run", () => {
+  const secret = "s3cr3t-value-of-the-product";
+  const recoveryActivities = () =>
+    createRecoveryActivities({
+      redactor: new Redactor([secret]),
+      logger: createLogger({ level: "error", redactor: new Redactor() }),
+      recoveryRuns: { store: { plan: () => Promise.resolve({ kind: "planned", runId: "run-2", workflowId: "w-2" }) }, release: () => Promise.resolve(), stop: () => Promise.resolve() },
+    });
+
+  it("redacts the line that replaces the failure post, also where the line is cut", async () => {
+    for (const padding of [0, 290]) {
+      const plan = await recoveryActivities().planRecoveryRun({
+        tenantId: "tenant-1",
+        runId: "run-1",
+        reason: "INTERNAL_ERROR",
+        message: `${"x".repeat(padding)} Cause: ${secret} was refused`,
+        startInput: { workspaceId: "workspace-1", agentSessionId: "session-1" } as AgentRunWorkflowInput,
+      });
+      expect(plan?.line).toContain("Factoree starts one recovery run now.");
+      expect(plan?.line).not.toContain("s3cr3t");
+    }
+  });
+
+  it("redacts the held failure post when the run facts cannot be read", async () => {
+    expect(await recoveryActivities().describeRunFailure({ tenantId: "tenant-1", runId: "run-1", message: `Cause: ${secret}` })).toBe("Cause: [REDACTED]");
+  });
+});
 
 describe("setRunStatus", () => {
   it("passes the repair count of SDD section 53 into the status patch", async () => {

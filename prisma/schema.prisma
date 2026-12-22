@@ -90,6 +90,16 @@ model Run {
   // docs/specs/retro-agent.md. The redacted human reply that started this follow-up run, so a
   // retro reads it. Null on a run that no reply started.
   followUpReply             String?                     @map("follow_up_reply")
+  // docs/specs/unattended-runs.md, DI-21.510. The failed run this recovery run recovers. Unique, so
+  // the database holds one failed run to one recovery run.
+  recoveryOfRunId           String?                     @unique @map("recovery_of_run_id")
+  recoveryOf                Run?                        @relation("recovery", fields: [recoveryOfRunId], references: [id], onDelete: SetNull)
+  recoveryRun               Run?                        @relation("recovery")
+  // The time from which a WAITING_FOR_RECOVERY run may start. Null on every other run.
+  recoveryDueAt             DateTime?                   @map("recovery_due_at")
+  // On a failed run: "planned" while its recovery run holds the failure post back, "posted" once the
+  // failure post went out instead, "closed" once a human reply took over. Null when nothing decided.
+  recoveryState             String?                     @map("recovery_state")
   temporalWorkflowId        String                      @unique
   status                    String
   failureReason             String?
@@ -151,7 +161,8 @@ model Run {
   createdAt                 DateTime                    @default(now())
   startedAt                 DateTime?
   completedAt               DateTime?
-  // DI-21.56. The time the Run waited for a run slot (QUEUED) or a sandbox slot. It is not work,
+  // DI-21.56. The time the Run waited for a run slot (QUEUED), a sandbox slot or, since
+  // docs/specs/unattended-runs.md, a human answer. It is not work,
   // so the shown duration and the deadline leave it out.
   waitedMs                  Int                         @default(0) @map("waited_ms")
   // docs/specs/release-0-1-0.md, DI-15.13. The moment the Run took one of its Product's
@@ -209,6 +220,8 @@ model Run {
   @@index([status])
   // docs/specs/results-page.md. The runs that ended in a period.
   @@index([tenantId, completedAt])
+  // docs/specs/unattended-runs.md. The sweep reads the held failure posts each minute.
+  @@index([recoveryState])
 }
 
 model AgentExecution {

@@ -198,7 +198,9 @@ describe("USER_VALIDATING", () => {
 
   it("fails with VALIDATION_BLOCKED and starts no repair", async () => {
     const runId = "run-ses-uv5";
-    userValidationOutcomes.set(runId, () => blockedOnly);
+    // docs/specs/unattended-runs.md, DI-21.522. The configuration names no preview, so a new run is blocked too.
+    userValidationOutcomes.set(runId, () => ({ ...blockedOnly, blockedByConfiguration: true }));
+    harness.recoveryPlans.add(runId);
 
     await runWorker(async () => {
       const handle = await startRun("ses-uv5");
@@ -210,6 +212,7 @@ describe("USER_VALIDATING", () => {
       status: "FAILED",
       failureReason: "VALIDATION_BLOCKED",
     });
+    expect(harness.recoveryPlanCalls).toEqual([]);
   });
 
   it("cancels the Run when a stop arrives during user validation", async () => {

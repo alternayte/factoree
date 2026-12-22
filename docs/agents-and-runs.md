@@ -28,6 +28,7 @@ The implementer works in the **work sprite**, which lives for the whole run. The
 |---|---|---|
 | New run | A human delegates a Linear issue to Factoree. | A new pull request, or a report at L0 and L1. |
 | Follow-up run | A human replies in the agent session of a failed run. It is a new run with the reply as a decision. | The same as a new run. |
+| Recovery run | Factoree starts it by itself, once, after a new run or a follow-up run ends on a fault outside the ticket, the configuration and the change. It takes the human answers of the failed run and what is left of its cost cap. | The same as a new run. |
 | PR follow-up run | A failed PR reviewer check, a human "request changes" review, or a base conflict on an open Factoree pull request. | One new verified commit on that pull request. |
 | Bring-current run | The base branch moved and the pull request must be up to date. | A merge commit of the base. No agent runs. Factoree replays the stored checks. |
 

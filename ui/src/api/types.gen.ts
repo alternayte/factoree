@@ -2952,6 +2952,62 @@ export type GetResultsResponses = {
           };
         }>;
       };
+      recoveryRuns: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
+      recoveryRunsSucceeded: {
+        value: number | null;
+        count: number;
+        list: {
+          list: "runs" | "pullRequests";
+          metric: string;
+          productId: string | null;
+          from: string;
+          to: string;
+          status?: string;
+          failureCategory?: string;
+        };
+        weeks: Array<{
+          from: string;
+          to: string;
+          value: number | null;
+          count: number;
+          list: {
+            list: "runs" | "pullRequests";
+            metric: string;
+            productId: string | null;
+            from: string;
+            to: string;
+            status?: string;
+            failureCategory?: string;
+          };
+        }>;
+      };
       failedDeployShare: {
         value: number | null;
         count: number;
@@ -3216,7 +3272,15 @@ export type ListRunsData = {
     failureCategory?: string;
     cursor?: string;
     limit?: number;
-    metric?: "delegated" | "counted" | "failed" | "pr_follow_up" | "unmerged_work" | "touched";
+    metric?:
+      | "delegated"
+      | "counted"
+      | "failed"
+      | "pr_follow_up"
+      | "recovery"
+      | "recovery_succeeded"
+      | "unmerged_work"
+      | "touched";
     from?: string;
     to?: string;
   };
@@ -3763,6 +3827,8 @@ export type GetRunResponses = {
     sandboxRetentionHours: number;
     autonomyLevel: string;
     followUpOfRunId: string | null;
+    recoveryOfRunId: string | null;
+    recoveryRunId: string | null;
     skillRegistrySet: string | null;
     skillResolutionId: string | null;
     proofPackPostedAt: string | null;

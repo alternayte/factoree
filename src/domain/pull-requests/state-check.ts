@@ -107,10 +107,26 @@ const summaryOf = (paragraphs: ReadonlyArray<string | readonly string[]>): strin
     .join("\n\n");
 
 /**
- * The check run of one state, with the links of its summary. `held` is what holds an L4
- * merge of this head back (docs/specs/check-file-policy.md): each completed state of the head names them.
+ * The check run of one state, with the links of its summary. `held` names the check files that hold an
+ * L4 merge of this head back (docs/specs/check-file-policy.md), and each completed state of the head shows
+ * them. `autoMergeHold` is every reason Factoree does not merge the pull request now
+ * (docs/specs/unattended-runs.md, DI-21.520). What it adds to the check files comes first.
  */
-export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, held: CheckFileHold = NO_CHECK_FILE_HOLD): StateCheckView => {
+export const stateCheckView = (
+  state: StateCheckState,
+  links: StateCheckLinks,
+  held: CheckFileHold = NO_CHECK_FILE_HOLD,
+  autoMergeHold: string | null = null,
+): StateCheckView => {
+  const view = viewOf(state, links, held);
+  const fileLine = checkFileHoldLine(held);
+  const others = (fileLine === null ? (autoMergeHold ?? "") : (autoMergeHold ?? "").replace(fileLine, "")).replace(/\s+/g, " ").trim();
+  if (others === "" || view.status !== "completed" || state.kind === "superseded" || state.kind === "ended") return view;
+  const line = `Factoree does not merge this pull request now: ${others}`;
+  return { ...view, title: state.kind === "waiting" ? title(fileLine === null ? line : `${line} ${fileLine}`) : view.title, summary: `${line}\n\n${view.summary}` };
+};
+
+const viewOf = (state: StateCheckState, links: StateCheckLinks, held: CheckFileHold): StateCheckView => {
   const holdLine = checkFileHoldLine(held);
   const hold = holdLine === null ? "" : `Auto-merge stays off. ${holdLine}`;
   switch (state.kind) {

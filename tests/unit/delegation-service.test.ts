@@ -93,6 +93,8 @@ const build = (
     draftFacts: Partial<DraftFacts>;
     draftRunning: boolean;
     deployFailure: OpenDeployFailure | null;
+    /** docs/specs/unattended-runs.md. The run that a reply belongs to once a pending recovery run is cancelled. */
+    takenReply: { id: string; status: "FAILED" | "IMPLEMENTING" | "READY_FOR_HUMAN"; temporalWorkflowId: string };
   }> = {},
 ) => {
   const followedUpDeploys: Array<{ deployId: string; workflowId: string }> = [];
@@ -191,6 +193,7 @@ const build = (
       markPublished: () => Promise.resolve(true),
     },
     ...(overrides.blockerWait === undefined ? {} : { blockerWait: overrides.blockerWait }),
+    ...(overrides.takenReply === undefined ? {} : { recoveryRuns: { takeReply: () => Promise.resolve(overrides.takenReply ?? null) } }),
     deployFailures: {
       openDeployFailure: () => Promise.resolve(overrides.deployFailure ?? null),
       markDeployFollowedUp: (_tenantId: string, deployId: string, workflowId: string) => {
@@ -468,6 +471,43 @@ describe("the delegation service and the organization skills repository", () => 
       expect(started?.args[0].workItem.description).toContain("- VAL-UI-001: Shows Loading configs...");
       expect(started?.args[0].workItem.description).toContain("diff --git a/x b/x");
       expect(started?.args[0].followUpBrowserAssertions).toEqual(["VAL-UI-001"]);
+    });
+
+    // docs/specs/unattended-runs.md. The newest run of the session is the pending recovery run.
+    it("starts the follow-up run of the failed run for a reply that cancels its recovery run", async () => {
+      const { service, starter } = build({
+        latest: { id: "run-74", status: "WAITING_FOR_BLOCKERS", temporalWorkflowId: "recovery", pullRequestUrl: null },
+        takenReply: { id: "run-73", status: "FAILED", temporalWorkflowId: "linear:workspace-123:session-1" },
+      });
+      expect((await service.handleAgentSessionEvent(reply("Try the EU region."), "delivery-recovery")).kind).toBe("started");
+      expect(starter.start.mock.calls[0]?.[0].args[0].followUpOfRunId).toBe("run-73");
+      expect(starter.signalHumanInput).not.toHaveBeenCalled();
+    });
+
+    it("refuses the draft of a failed run while its recovery run works on the issue", async () => {
+      const { service, starter } = build({
+        latest: { id: "run-73", status: "FAILED", temporalWorkflowId: "linear:workspace-123:session-1", pullRequestUrl: null },
+        takenReply: { id: "run-74", status: "IMPLEMENTING", temporalWorkflowId: "recovery" },
+      });
+      const outcome = await service.requestDraft({ tenantId: "tenant-1", runId: "run-73", request: { source: "factoree_ui", by: null } });
+      expect(outcome.kind).toBe("refused");
+      expect(starter.startDraft).not.toHaveBeenCalled();
+    });
+
+    // DI-21.514. The recovery run opened the pull request, so a draft or a reply would start a second change.
+    it("refuses the draft of a failed run whose recovery run opened a pull request, and starts nothing for a reply", async () => {
+      const recovery = { id: "run-74", status: "READY_FOR_HUMAN" as const, temporalWorkflowId: "recovery" };
+      const { service, starter, postedResponses } = build({
+        latest: { ...recovery, pullRequestUrl: "https://github.com/acme/web/pull/24" },
+        takenReply: recovery,
+        draftFacts: { status: "FAILED", pullRequestUrls: [] },
+      });
+      const outcome = await service.requestDraft({ tenantId: "tenant-1", runId: "run-73", request: { source: "factoree_ui", by: null } });
+      expect(outcome).toEqual({ kind: "refused", reason: expect.stringContaining("https://github.com/acme/web/pull/24") as string });
+      expect(starter.startDraft).not.toHaveBeenCalled();
+      expect((await service.handleAgentSessionEvent(reply("Try the EU region."), "delivery-after-recovery")).kind).toBe("follow_up_refused");
+      expect(starter.start).not.toHaveBeenCalled();
+      expect(postedResponses).toEqual([expect.stringContaining("pull/24")]);
     });
 
     it("answers a reply after a run that succeeded with one line, and starts nothing", async () => {

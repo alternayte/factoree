@@ -8,6 +8,13 @@ export const buildFollowUpWorkflowId = (workspaceId: string, agentSessionId: str
   `${buildWorkflowId(workspaceId, agentSessionId)}:follow-up:${failedRunId}`;
 
 /**
+ * docs/specs/unattended-runs.md. The workflow of the one recovery run of a failed run. The id holds
+ * the failed run, so Temporal refuses a second start.
+ */
+export const buildRecoveryWorkflowId = (workspaceId: string, agentSessionId: string, failedRunId: string): string =>
+  `${buildWorkflowId(workspaceId, agentSessionId)}:recovery:${failedRunId}`;
+
+/**
  * docs/specs/pr-review-merge-and-deploy.md, D6. The workflow of one PR follow-up run. It shares the
  * agent session of the run that published the pull request, so the Linear calls of the worker find
  * the workspace in its id. The key names the event that started it and holds no colon.
@@ -38,8 +45,8 @@ export const parseWorkflowId = (workflowId: string): ParsedWorkflowId => {
   const parts = workflowId.split(":");
   const [prefix, workspaceId, agentSessionId] = parts;
   // docs/specs/run-recovery.md. A follow-up run adds `:follow-up:<failed run id>`. D6: a PR
-  // follow-up run adds `:pr-follow-up:<key>`.
-  const followUp = parts.length === 5 && (parts[3] === "follow-up" || parts[3] === "pr-follow-up") && Boolean(parts[4]);
+  // follow-up run adds `:pr-follow-up:<key>`. A recovery run adds `:recovery:<failed run id>`.
+  const followUp = parts.length === 5 && (parts[3] === "follow-up" || parts[3] === "pr-follow-up" || parts[3] === "recovery") && Boolean(parts[4]);
   if ((parts.length !== 3 && !followUp) || prefix !== "linear" || !workspaceId || !agentSessionId) {
     throw new Error(`malformed workflow id ${workflowId}`);
   }

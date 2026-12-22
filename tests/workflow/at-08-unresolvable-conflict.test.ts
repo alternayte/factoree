@@ -3,7 +3,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { humanInputSignal, stopSignal } from "~/workflows/agent-run.workflow.js";
 import { MAX_QUESTION_ROUNDS } from "~/workflows/agent-run.workflow.js";
 import { conflictQuestion } from "~/domain/context/conflicts.js";
-import { createWorkflowHarness, waitFor, waitForStatus } from "./support/harness.js";
+import { createWorkflowHarness, waitFor, waitForIdle, waitForStatus } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
 
@@ -19,6 +19,9 @@ const {
   PRIMARY_SHA,
   start,
   runWorker,
+  endedWorkSandboxes,
+  duringResume,
+  contextCalls,
 } = harness;
 
 beforeAll(async () => {
@@ -113,6 +116,33 @@ describe("AT-08 — an unresolvable conflict stops the Run and asks one question
     });
     contextConflicts.delete("run-ses-at08a");
     refinerOutcomes.delete("run-ses-at08a");
+  });
+
+  // docs/specs/unattended-runs.md. The run limit is 90 minutes, and the sandbox did not outlive the wait.
+  it("continues after an answer that comes 3 hours later, in a new sandbox at the same base", async () => {
+    contextConflicts.set("run-ses-at08g", [adrConflict]);
+    reportConflict("run-ses-at08g");
+    endedWorkSandboxes.add("run-ses-at08g");
+    const result = await runWorker(async () => {
+      const handle = await start("ses-at08g");
+      await waitForStatus(handle, "WAITING_FOR_INPUT");
+      // The status comes before the question is posted, and the wait starts after it.
+      await waitForIdle(handle, "the wait for the answer");
+      await environment.sleep("3 hours");
+      // A message during the resume of the sandbox does not replace the answer to the question.
+      duringResume.set("run-ses-at08g", () => handle.signal(humanInputSignal, "Rename the button too."));
+      await handle.signal(humanInputSignal, "ADR-042 governs the notification channel.");
+      return handle.result();
+    });
+    contextConflicts.delete("run-ses-at08g");
+    refinerOutcomes.delete("run-ses-at08g");
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    expect(preparedOf("run-ses-at08g").map((call) => call.primary.ref)).toEqual([PRIMARY_SHA, PRIMARY_SHA]);
+    expect(contextCalls.filter((call) => call.runId === "run-ses-at08g").at(-1)?.decisions.map((decision) => decision.answer)).toEqual([
+      "ADR-042 governs the notification channel.",
+    ]);
+    expect(completionsOf("run-ses-at08g").at(-1)?.waitedMs).toBeGreaterThanOrEqual(3 * 60 * 60_000);
   });
 
   it("reaches PREPARING once a human decision settles the subject", async () => {

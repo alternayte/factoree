@@ -115,6 +115,7 @@ import {
   type ReviewAppHold,
   type ReviewThreadOnGitHub,
 } from "~/domain/pull-requests/review-apps.js";
+import { CHECK_START_GRACE_MS, headCheckHolds, type HeadCheckHold } from "~/domain/pull-requests/head-checks.js";
 
 import { heldFilesOfPullRequest } from "~/domain/validation/original-tests.js";
 
@@ -190,7 +191,12 @@ export type StateCheckIntent =
   /** DI-21.408. A run waits to start, for this reason: drain mode or a spent budget. */
   | { kind: "held"; reason: string }
   /** DI-21.408. The pull request merged or closed. */
-  | { kind: "ended" };
+  | { kind: "ended" }
+  /**
+   * docs/specs/unattended-runs.md, DI-21.520. What holds back the L4 merge changed, so the resting state
+   * `shown` is written again with it. No `shown`, or a run that ended on an older head, is `waiting`.
+   */
+  | { kind: "hold_changed"; shown: StateCheckIntent | null };
 
 /**
  * docs/specs/pr-comments.md, DI-21.456. The decision keys that a reply of Factoree on the pull request
@@ -316,30 +322,55 @@ export type PullRequestFollowUpPlan =
    */
   | { kind: "start"; workflowId: string; input: AgentRunWorkflowInput; changeSet?: boolean; waiting?: DecisionEvent[] };
 
-/** DI-21.158. A PR workflow that held the set longer than this died with it, so another one may take it. */
 /**
- * docs/specs/pr-feedback-loop.md, DI-21.212. The review apps that hold back an L4 merge of one head:
- * the apps of the pull request, other than Factoree and the product deny list, whose checks did not
- * all pass, or that have no check and an unanswered open thread.
+ * docs/specs/pr-feedback-loop.md, DI-21.212, and docs/specs/unattended-runs.md, DI-21.518. What holds
+ * back an L4 merge of one head: the review apps of the pull request, other than Factoree and the
+ * product deny list, whose checks did not all pass, or that have no check and an unanswered open
+ * thread; and each other check that is pending, or that failed and passes on the verified base.
  */
-const reviewAppHoldsOn = async (
+const holdsOnHead = async (
   dependencies: PullRequestActivityDependencies,
   record: PublishedPullRequest,
   productId: string,
   headSha: string,
   installationId: string,
-): Promise<ReviewAppHold[]> => {
+  inGrace: boolean,
+): Promise<{ reviewAppHolds: ReviewAppHold[]; headCheckHolds: HeadCheckHold[] }> => {
   const product = await dependencies.products.findById(record.tenantId, productId);
   const self = (await dependencies.factoreeAppSlug?.()) ?? null;
   const reviews = await dependencies.reviews.reviews(record.repositoryFullName, record.number, installationId);
   const apps = reviewAppsOf(reviews, self, product?.reviewAppDenyList ?? []);
-  if (apps.length === 0) return [];
   const checks = await dependencies.reviews.checksOnCommit(record.repositoryFullName, headSha, installationId);
+  const base = record.verifiedBaseSha === null ? [] : await dependencies.reviews.checksOnCommit(record.repositoryFullName, record.verifiedBaseSha, installationId);
   const threads = apps.some((app) => reviewAppVerdict(checks, app) === "none")
     ? await dependencies.reviews.reviewThreads(record.repositoryFullName, record.number, installationId)
     : [];
-  return reviewAppHolds({ apps, checks, threads, factoreeSlug: self });
+  return {
+    reviewAppHolds: reviewAppHolds({ apps, checks, threads, factoreeSlug: self }),
+    headCheckHolds: headCheckHolds({ head: checks, base, reviewApps: apps, factoreeSlug: self, inGrace }),
+  };
 };
+
+/** DI-21.520. The intent of one state check write. A changed hold writes the resting state of the head again. */
+const restingIntentOf = (intent: StateCheckIntent, record: PublishedPullRequest | null): Exclude<StateCheckIntent, { kind: "hold_changed" }> => {
+  if (intent.kind !== "hold_changed") return intent;
+  const shown = intent.shown;
+  if (shown === null || shown.kind === "hold_changed") return { kind: "waiting" };
+  if (shown.kind !== "run_ended" || record === null) return shown;
+  const pushed = shown.result !== null && record.verifiedRunId === shown.result.runId && record.verifiedHeadSha === record.headSha;
+  return pushed || shown.headSha === record.headSha ? shown : { kind: "waiting" };
+};
+
+/** DI-21.520. The answer of one steer, with the reason of an auto-merge that is not on. */
+const heldOr = (state: AutoMergeState, reason: string | null): SteerAutoMergeOutput =>
+  state === "enabled" || reason === null ? { state } : { state, hold: reason };
+
+/**
+ * docs/specs/unattended-runs.md, DI-21.520. Why Factoree does not merge an open L4 pull request now, for
+ * its state check, or null at another level and while auto-merge is on.
+ */
+const autoMergeHoldOf = (record: PublishedPullRequest): string | null =>
+  record.state === "open" && record.autonomyLevel === "L4" && record.autoMerge !== "enabled" ? record.autoMergeReason : null;
 
 /**
  * docs/specs/check-file-policy.md. The files that hold an L4 merge of this head back, from the policy
@@ -382,6 +413,7 @@ const labelOf = (firstComment: string): { label?: string } => {
 /** docs/specs/check-file-policy.md. The states of a head that name the files that hold its merge back. */
 const NAMES_HOLD: ReadonlySet<StateCheckState["kind"]> = new Set(["waiting", "pushed", "no_commit", "handover"]);
 
+/** DI-21.158. A PR workflow that held the set longer than this died with it, so another one may take it. */
 const CHANGE_SET_LOCK_STALE_MS = 24 * 60 * 60_000;
 
 /**
@@ -444,9 +476,21 @@ const oneLine = (text: string, limit: number): string => {
 export type AutoMergeTrigger = "start" | "new_head" | "auto_merge_disabled" | "event" | "base_moved";
 
 /** What one steer did, and the bring-current update it asks the PR workflow for (slice 4). */
+/** DI-21.521. A head commit, and when a steer first saw it, in milliseconds since the epoch. */
+export interface SeenHead {
+  sha: string;
+  at: number;
+}
+
 export interface SteerAutoMergeOutput {
   state: AutoMergeState;
   bringCurrent?: BringCurrentReason;
+  /** docs/specs/unattended-runs.md, DI-21.520. Why Factoree does not merge the L4 pull request now. Absent when nothing holds it. */
+  hold?: string;
+  /** DI-21.521. The head this steer read. The PR workflow gives it to the next steer. */
+  seenHead?: SeenHead;
+  /** DI-21.521. When the grace period of a head with no check ends, so the PR workflow steers again then. */
+  recheckAt?: number;
 }
 
 export interface SteerAutoMergeInput {
@@ -455,9 +499,16 @@ export interface SteerAutoMergeInput {
   trigger: AutoMergeTrigger;
   /** The head commit the event named. */
   eventHeadSha?: string | null;
+  /** DI-21.518. Who caused the event. Absent in a history from before it. */
+  eventSenderLogin?: string | null;
+  /** DI-21.521. The head the last steer saw. Null before the first one. */
+  seenHead?: SeenHead | null;
 }
 
 const NEEDS_ATTENTION = "### Needs your attention";
+
+/** The start of the auto-merge reason of a pull request whose auto-merge GitHub refused. */
+const AUTO_MERGE_REFUSED = "GitHub refused auto-merge:";
 
 export interface TakePullRequestEventOutput {
   isNew: boolean;
@@ -1000,7 +1051,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const checks = dependencies.stateChecks;
     if (checks === undefined) return { written: false };
     const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
-    const intent = input.intent;
+    const intent = restingIntentOf(input.intent, record);
     // DI-21.408. A merged or closed pull request takes only the end of its state: no state stays queued or in progress.
     const ending = intent.kind === "ended" || intent.kind === "run_ended";
     if (record === null || (record.state !== "open" && !ending) || (record.state === "open" && intent.kind === "ended")) return { written: false };
@@ -1109,6 +1160,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         break;
     }
 
+    const autoMergeHold = autoMergeHoldOf(record);
     // docs/specs/check-file-policy.md. A state that ends on the current head names the files that hold
     // its L4 merge back. A failed read costs only that line.
     let held = NO_CHECK_FILE_HOLD;
@@ -1123,8 +1175,15 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     let written = false;
     for (const write of writes) {
       // DI-21.408. The summary quotes human and app text, and anyone who reads the repository reads it.
-      const rendered = stateCheckView(write.state, links, write.headSha === record.headSha ? held : NO_CHECK_FILE_HOLD);
       const redact = dependencies.redactText ?? ((text: string) => text);
+      // The title is cut, and a cut secret no longer matches the redactor, so the holds are redacted first.
+      const current = write.headSha === record.headSha;
+      const rendered = stateCheckView(
+        write.state,
+        links,
+        current ? { ...held, files: held.files.map(redact) } : NO_CHECK_FILE_HOLD,
+        current && autoMergeHold !== null ? redact(autoMergeHold) : null,
+      );
       const view = { ...rendered, title: redact(rendered.title), summary: redact(rendered.summary) };
       const outcome = await checks.write({ slug, headSha: write.headSha, installationId, view, detailsUrl: runPage, when: write.when });
       if (outcome.kind === "written") {
@@ -1748,11 +1807,15 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
 
     // DI-21.105. GitHub reports auto-merge off on the head Factoree turned it on for. Factoree did not
     // turn it off, because it writes its own off before GitHub reports it, so a human stopped it.
-    if (input.trigger === "auto_merge_disabled" && record.autoMerge === "enabled" && input.eventHeadSha === record.verifiedHeadSha) {
+    // DI-21.518. A check that starts late turns auto-merge off and on again on one head, so a late event
+    // of Factoree's own app is no human either.
+    const self = (await dependencies.factoreeAppSlug?.()) ?? null;
+    const byFactoree = self !== null && input.eventSenderLogin?.toLowerCase() === `${self.toLowerCase()}[bot]`;
+    if (input.trigger === "auto_merge_disabled" && !byFactoree && record.autoMerge === "enabled" && input.eventHeadSha === record.verifiedHeadSha) {
       await store.setAutoMerge(input.tenantId, record.id, { state: "stopped", reason: "A human turned off auto-merge on this pull request." });
       dependencies.logger.info("a human turned off auto-merge", log);
       await say(`A human turned off auto-merge on ${record.url}. Factoree does not turn it on again for this pull request.`);
-      return { state: "stopped" };
+      return heldOr("stopped", "A human turned off auto-merge on this pull request.");
     }
     if (record.autonomyLevel !== "L4") return { state: record.autoMerge };
 
@@ -1763,6 +1826,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     if (!pullRequest.open) return { state: record.autoMerge };
     let state = record.autoMerge;
     let reason = record.autoMergeReason;
+    // A check name and a GitHub message come from outside, and the reason reaches the UI and GitHub.
+    const redact = dependencies.redactText ?? ((text: string) => text);
+    // DI-21.521. The grace period starts at the first steer that sees the head, whatever event caused it.
+    const seenHead = input.seenHead?.sha === pullRequest.headSha ? input.seenHead : { sha: pullRequest.headSha, at: Date.now() };
+    const graceEndsAt = seenHead.at + CHECK_START_GRACE_MS;
 
     // The spec: a new head turns off the auto-merge Factoree turned on. It turns on again only when
     // every condition holds for the new head.
@@ -1777,10 +1845,16 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     // GitHub turned it off itself, for example after a push.
     if (state === "enabled" && !pullRequest.autoMergeEnabled) state = "off";
 
-    // D5, DI-21.106. The gate is read when the pull request opens, and again when its base changes.
-    if (record.autoMergeGateBase !== pullRequest.baseBranch) {
-      const gaps = gateGaps(await port.gate(slug, pullRequest.baseBranch, installationId), slug, pullRequest.baseBranch);
+    // docs/specs/unattended-runs.md, DI-21.519. Every steer reads the gate again, so a repository setting
+    // that a human changes takes effect on an open pull request. A human who turned auto-merge off
+    // stays the last word, so the gate then decides nothing.
+    const refused = state === "unavailable" && (reason ?? "").startsWith(AUTO_MERGE_REFUSED);
+    let gate: AutoMergeGate | null = null;
+    if (state !== "stopped") {
+      gate = await port.gate(slug, pullRequest.baseBranch, installationId);
+      const gaps = gateGaps(gate, slug, pullRequest.baseBranch);
       if (gaps.length > 0) {
+        if (state === "enabled") await port.disable(slug, pullRequest, installationId);
         const before = await store.setAutoMerge(input.tenantId, record.id, { state: "unavailable", reason: gaps.join(" "), gateBase: pullRequest.baseBranch });
         dependencies.logger.info("the L4 gate failed", { ...log, gaps: gaps.length });
         if (before.autoMerge !== "unavailable") {
@@ -1793,19 +1867,25 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
             ].join("\n"),
           );
         }
-        return { state: "unavailable" };
+        return { ...heldOr("unavailable", gaps.join(" ")), seenHead };
       }
       if (state === "unavailable") {
         state = "off";
         reason = null;
       }
-      await store.setAutoMerge(input.tenantId, record.id, { state, reason, gateBase: pullRequest.baseBranch });
     }
-    if (state === "unavailable") return { state };
 
     const verified = pullRequest.headSha === record.verifiedHeadSha;
     // docs/specs/pr-feedback-loop.md, DI-21.212. At L4 every review app must pass the verified head.
-    const reviewAppHolds = verified && record.autonomyLevel === "L4" ? await reviewAppHoldsOn(dependencies, record, facts.productId, pullRequest.headSha, installationId) : [];
+    // docs/specs/unattended-runs.md, DI-21.518. Every other check of the head must pass too.
+    const { reviewAppHolds, headCheckHolds } = verified
+      ? await holdsOnHead(dependencies, record, facts.productId, pullRequest.headSha, installationId, Date.now() < graceEndsAt)
+      : { reviewAppHolds: [], headCheckHolds: [] };
+    const steered = (output: SteerAutoMergeOutput): SteerAutoMergeOutput => ({
+      ...output,
+      seenHead,
+      ...(headCheckHolds.some((hold) => hold.reason === "not_started") ? { recheckAt: graceEndsAt } : {}),
+    });
     const changeRequests = verified ? openChangeRequests(await port.reviews(slug, record.number, installationId)) : [];
     const unmet = unmetConditions({
       level: record.autonomyLevel,
@@ -1813,6 +1893,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       pullRequest,
       reviewAppHolds,
       changeRequests,
+      headCheckHolds,
       checkFileHold: await checkFileHoldOn(dependencies, record, facts.productId, pullRequest.headSha, installationId).catch((error: unknown) => {
         // A head Factoree did not verify never merges, so a failed read must not keep auto-merge on.
         if (pullRequest.headSha === record.verifiedHeadSha) throw error;
@@ -1824,17 +1905,20 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const changeSet = await dependencies.changeSets.changeSetOfPullRequest(input.tenantId, record.id);
     const providersWaiting = changeSet === null ? null : providersNotMerged(changeSet, record.id);
     if (providersWaiting !== null) unmet.push(providersWaiting);
+    // GitHub refused auto-merge before. Factoree asks again only once every condition holds, so the
+    // refusal reaches Linear once, not once per event.
+    if (refused && unmet.length > 0) return steered(heldOr("unavailable", record.autoMergeReason));
     const action = decideAutoMerge({ state, unmet, pullRequest });
-    const write = async (next: AutoMergeState, nextReason: string | null) => {
-      await store.setAutoMerge(input.tenantId, record.id, { state: next, reason: nextReason });
-      return { state: next };
+    const write = async (next: AutoMergeState, rawReason: string | null) => {
+      const nextReason = rawReason === null ? null : redact(rawReason);
+      await store.setAutoMerge(input.tenantId, record.id, { state: next, reason: nextReason, gateBase: pullRequest.baseBranch });
+      return steered(heldOr(next, nextReason));
     };
 
     // docs/specs/pr-review-merge-and-deploy.md, slice 4, DI-21.115. Just before an L4 merge, a branch
     // that conflicts, or that the base branch requires up to date and that is behind, is brought
     // current first. An auto-merge that is on already is checked when the base branch moved, because
     // GitHub then holds it back for ever.
-    let gate: AutoMergeGate | null = null;
     const mergesSoon =
       action.kind === "enable" ||
       action.kind === "merge" ||
@@ -1848,7 +1932,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         dependencies.logger.info("the pull request conflicts with its base, so Factoree brings it current first", log);
         return { ...(await write(state, "The branch conflicts with its base, so Factoree brings it current first.")), bringCurrent: "conflict" };
       }
-      gate = await port.gate(slug, pullRequest.baseBranch, installationId);
+      gate ??= await port.gate(slug, pullRequest.baseBranch, installationId);
       if (gate.requiresUpToDate || pullRequest.mergeableState === "behind") {
         const behind =
           pullRequest.mergeableState === "behind" || (await port.behindBy(slug, pullRequest.baseBranch, pullRequest.headSha, installationId)) > 0;
@@ -1882,11 +1966,13 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         if (!merge) {
           const outcome = await port.enable(slug, pullRequest, method, installationId);
           if (outcome.kind === "refused") {
-            await say(
-              `${NEEDS_ATTENTION}\n\nGitHub refused auto-merge for ${record.url}, so it stays open as at L3. GitHub said: ${outcome.message}`,
-            );
+            const message = redact(outcome.message);
+            const refusal = `${AUTO_MERGE_REFUSED} ${message}`;
+            if (record.autoMergeReason !== refusal) {
+              await say(`${NEEDS_ATTENTION}\n\nGitHub refused auto-merge for ${record.url}, so it stays open as at L3. GitHub said: ${message}`);
+            }
             dependencies.logger.warn("GitHub refused auto-merge", { ...log, error: outcome.message });
-            return write("unavailable", `GitHub refused auto-merge: ${outcome.message}`);
+            return write("unavailable", refusal);
           }
           merge = outcome.kind === "clean";
           if (!merge) {

@@ -12,6 +12,7 @@ import type { RunStopLog, StopRequest } from "~/domain/runs/run-stop.js";
 import type { BlockerWait } from "~/domain/runs/blocker-wait.js";
 import type { DrainMode } from "~/domain/runs/drain-mode.js";
 import type { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
+import type { RecoveryRunStore } from "~/domain/runs/recovery-run.js";
 import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { OpenDeployFailure } from "~/domain/pull-requests/deploys.js";
 import type { PullRequestLinearReplyEvent } from "~/domain/pull-requests/pull-request-event.js";
@@ -142,6 +143,8 @@ export interface DelegationDependencies {
   blockerWait?: Pick<BlockerWait, "hold" | "stop" | "answerReply"> | undefined;
   /** docs/specs/drain-mode.md. While drain mode is on, a new run waits as a row for the update. */
   drainMode?: Pick<DrainMode, "hold"> | undefined;
+  /** docs/specs/unattended-runs.md. A human reply cancels a pending recovery run and takes its place. */
+  recoveryRuns?: Pick<RecoveryRunStore, "takeReply"> | undefined;
   /**
    * docs/specs/cost-limits.md. While the product spent its monthly budget, a new run waits as a row
    * for the budget. Drain mode comes first.
@@ -211,7 +214,13 @@ export class DelegationService {
     if (command.kind === "ignore") return { kind: "ignored", reason: command.reason };
     // docs/specs/run-recovery.md. A follow-up run shares the session, so the newest run of the
     // session owns its workflow.
-    const latest = (await this.dependencies.sessionRuns?.findByAgentSession(tenantId, event.agentSession.id)) ?? null;
+    const newest = (await this.dependencies.sessionRuns?.findByAgentSession(tenantId, event.agentSession.id)) ?? null;
+    // docs/specs/unattended-runs.md. A reply cancels a recovery run that did not start, and belongs to
+    // the failed run then. A recovery run that started takes the reply as any run.
+    const latest =
+      command.kind === "prompt" && newest !== null && this.dependencies.recoveryRuns !== undefined
+        ? ((await this.dependencies.recoveryRuns.takeReply(tenantId, newest.id, new Date())) ?? newest)
+        : newest;
     if (command.kind === "stop") {
       const target = latest?.temporalWorkflowId ?? workflowId;
       const signalled = await this.stopRun({
@@ -534,6 +543,16 @@ export class DelegationService {
     const decision = decideDraft(facts);
     if (decision.kind === "refused") return { kind: "refused", reason: decision.reason };
     if (decision.kind === "published") return { kind: "published", pullRequestUrl: decision.pullRequestUrl };
+    // docs/specs/unattended-runs.md, DI-21.514. The draft takes the place of a pending recovery run. A
+    // recovery run that works on the issue would open a second pull request, so the draft waits for its end.
+    const current = (await this.dependencies.recoveryRuns?.takeReply(input.tenantId, input.runId, new Date())) ?? null;
+    if (current !== null && current.id !== input.runId) {
+      if (!isTerminalRunStatus(current.status)) {
+        return { kind: "refused", reason: "The recovery run of this run works on the issue now. Stop it first to publish this draft." };
+      }
+      const opened = ((await this.dependencies.sessionRuns?.listRunTargets(input.tenantId, current.id)) ?? []).flatMap((target) => target.pullRequestUrl ?? []);
+      if (opened.length > 0) return { kind: "refused", reason: `The recovery run of this run already opened a pull request: ${opened.join(", ")}.` };
+    }
     const workflowId = buildDraftWorkflowId(input.runId);
     const started = await this.dependencies.starter.startDraft({ workflowId, tenantId: input.tenantId, runId: input.runId });
     metrics.humanInterventions.inc({ tenant_id: input.tenantId, product_id: "" });

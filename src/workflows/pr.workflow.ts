@@ -15,7 +15,8 @@ import {
 } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
-import { stateCheckWriter } from "./pr-state-check.js";
+import { holdWriter, stateCheckWriter, type ShownState } from "./pr-state-check.js";
+import { keepHeadChecks, rereadWait, type HeadCheckWait } from "./pr-head-checks.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -34,7 +35,9 @@ import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-
 import {
   PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH, CHANGE_SET_STATUS_PATCH,
   SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH, SET_DECISIONS_PATCH,
+  L4_GATE_PATCH,
 } from "./pr-workflow-patches.js";
+import { setChangeSetStatuses, writePreview } from "./pr-event-writes.js";
 import { answerDecisionOutcomes, answerEndedMention, holdAgain, runChildWait } from "./pr-decisions.js";
 import { mentionsFactoree } from "../domain/pull-requests/pull-request-event.js";
 import { HELD_LINE } from "../domain/runs/drain-mode.js";
@@ -87,6 +90,9 @@ export interface PullRequestWorkflowInput {
   decisions?: DecisionEvent[];
   /** DI-21.209. The settle of the head that a continue-as-new carried over, or null. */
   attention?: ReviewSettle | null;
+  /** docs/specs/unattended-runs.md, DI-21.520. What the state check showed before a continue-as-new. */
+  shown?: ShownState;
+  headChecks?: HeadCheckWait; // DI-21.521. The head of the last steer, and its grace period.
 }
 
 /**
@@ -126,8 +132,6 @@ const followUpActivities = proxyActivities<Activities>({
 /** docs/specs/drain-mode.md. A held PR workflow reads drain mode again this often. */
 const DRAIN_MODE_POLL = "60 seconds";
 
-/** DI-21.258. An open pull request with no event is read from GitHub after this long. */
-const REREAD_WAIT = "6 hours";
 /** DI-21.158. A waiting PR workflow reads the set again this often, in case a release signal was lost. */
 const SET_WAIT = "5 minutes";
 /** DI-21.115. GitHub computes the merge state after a push. The workflow reads it this often at most. */
@@ -312,17 +316,23 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   };
 
   // docs/specs/pr-live-state.md, DI-21.404. Shows one state on the `Factoree` check run of the pull request.
-  const showState = stateCheckWriter(input.tenantId, input.pullRequestId);
+  const shown: ShownState = input.shown ?? { resting: null, hold: null };
+  const stateCheck = holdWriter(stateCheckWriter(input.tenantId, input.pullRequestId), shown);
+  const showState = stateCheck.show;
+  const headChecks: HeadCheckWait = input.headChecks ?? { seenHead: null, recheckAt: null };
   // docs/specs/pr-comments.md, DI-21.462. True when the PR workflow stopped the last run because the branch moved.
   let branchMoved = false;
 
   /** Steers auto-merge, and answers the bring-current update the steer asks for, or null. */
-  const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null): Promise<BringCurrentReason | null> => {
+  const steer = async (trigger: AutoMergeTrigger, eventHeadSha: string | null, eventSenderLogin: string | null = null): Promise<BringCurrentReason | null> => {
     try {
-      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha });
+      const steered = await autoMergeActivities.steerAutoMerge({ tenantId: input.tenantId, pullRequestId: input.pullRequestId, trigger, eventHeadSha, eventSenderLogin, seenHead: headChecks.seenHead });
+      keepHeadChecks(headChecks, steered);
+      stateCheck.steered(steered.hold ?? null);
       return steered.bringCurrent ?? null;
     } catch (error) {
       if (isCancellation(error)) throw error;
+      keepHeadChecks(headChecks, null);
       log.warn("the auto-merge steer failed", { trigger, error: String(error) });
       return null;
     }
@@ -629,30 +639,6 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     }
   };
 
-  /**
-   * docs/specs/change-sets.md, slice 8, DI-21.155. Sets the `factoree/change-set` status of each
-   * consumer of the set again, from the records after the event. A failure costs only the status:
-   * the next event of the set sets it again.
-   */
-  const setStatuses = async (event: PullRequestEvent): Promise<void> => {
-    try {
-      await activities.setChangeSetStatuses({ tenantId: input.tenantId, pullRequestId: input.pullRequestId });
-    } catch (error) {
-      if (isCancellation(error)) throw error;
-      log.warn("the change-set status was not set", { delivery_id: event.deliveryId, error: String(error) });
-    }
-  };
-
-  /** DI-21.220. Writes the body again with the preview link of the head. */
-  const preview = async (event: PullRequestEvent): Promise<void> => {
-    try {
-      await activities.writePullRequestPreviewBody({ tenantId: input.tenantId, pullRequestId: input.pullRequestId });
-    } catch (error) {
-      if (isCancellation(error)) throw error;
-      log.warn("the preview link was not written", { delivery_id: event.deliveryId, error: String(error) });
-    }
-  };
-
   /** DI-21.258. Queues the close, merge or new head that a GitHub read found. A failure costs only this re-read. */
   const reread = async (): Promise<void> => {
     try {
@@ -673,6 +659,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     await showState({ kind: "waiting" });
     const wanted = await steer("start", null);
     if (wanted !== null && patched(BRING_CURRENT_PATCH)) await bringCurrent(wanted, "start");
+    if (stateCheck.holdChanged()) await stateCheck.refresh();
   }
 
   for (;;) {
@@ -684,8 +671,15 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
           await condition(() => queue.length > 0 || woken);
           woken = false;
           if (queue.length === 0) continue;
-        } else if (!(await condition(() => queue.length > 0, REREAD_WAIT))) {
+        } else if (!(await condition(() => queue.length > 0, rereadWait(headChecks)))) {
           await reread();
+          // docs/specs/unattended-runs.md, DI-21.519. A repository setting that changed sends no event, so
+          // the re-read reads the L4 gate again. An event it found steers by itself.
+          if (queue.length === 0 && patched(L4_GATE_PATCH)) {
+            const wanted = await steer("event", null);
+            if (wanted !== null) await bringCurrent(wanted, `reread:${String(Date.now())}`);
+            if (stateCheck.holdChanged()) await stateCheck.refresh();
+          }
           continue;
         }
       } else {
@@ -735,7 +729,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       // DI-21.408. A merge or a close completes a queued or running state check.
       await showState({ kind: "ended" });
       // DI-21.155. A provider that merged or closed moves the status of each consumer of its set.
-      if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
+      if (taken.changeSet === true && patched(CHANGE_SET_STATUS_PATCH)) await setChangeSetStatuses(input.tenantId, input.pullRequestId, event);
       // Slice 5, DI-21.121. A merge keeps the workflow open for the deploys of the merge commit. The
       // events that arrived with it stay in the queue and are taken as events of a merged pull request.
       if (view.state === "merged" && patched(DEPLOYS_PATCH)) {
@@ -754,13 +748,13 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
     } else {
       // DI-21.220. A successful deployment of the head is its preview: the record took it, and the
       // body links it. A failure costs only the link.
-      if (event.kind === "deployment_status" && event.state === "success" && patched(PREVIEW_LINK_PATCH)) await preview(event);
+      if (event.kind === "deployment_status" && event.state === "success" && patched(PREVIEW_LINK_PATCH)) await writePreview(input.tenantId, input.pullRequestId, event);
       // DI-21.155. A new head of a provider or a consumer moves the status of the set.
-      if (taken.changeSet === true && movesSetStatus(event) && patched(CHANGE_SET_STATUS_PATCH)) await setStatuses(event);
+      if (taken.changeSet === true && movesSetStatus(event) && patched(CHANGE_SET_STATUS_PATCH)) await setChangeSetStatuses(input.tenantId, input.pullRequestId, event);
       // docs/specs/pr-live-state.md, DI-21.404. A new head gets its check run, and the old head's one is superseded.
       if (event.kind === "synchronized") await showState({ kind: "new_head", beforeSha: event.beforeSha });
       const trigger = autoMergeTriggerOf(event);
-      const wanted = trigger === null ? null : await steer(trigger, event.kind === "auto_merge_disabled" ? event.headSha : null);
+      const wanted = trigger === null ? null : await (event.kind === "auto_merge_disabled" ? steer(trigger, event.headSha, event.senderLogin) : steer(trigger, null));
       // DI-21.209. A new head starts a new settle. The decisions held for the old head stay, and
       // their settle starts again on the new head.
       if (event.kind === "synchronized" && attention !== null) {
@@ -783,6 +777,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (mayAmend(event) && patched(DEPLOYS_PATCH) && !patched(NO_COMMENT_AMENDMENTS_PATCH)) {
         await amend(event);
       }
+      // DI-21.520. While the reviews settle, the check run shows the settle, and its end names the hold.
+      if (attention === null && stateCheck.holdChanged()) await stateCheck.refresh();
     }
     // A pull request with many check runs takes many events. The history starts again before it
     // grows too large, and the events not yet taken move to the new run.
@@ -794,6 +790,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
         ...(mergedAt === null ? {} : { mergedAt }),
         ...(decisions.length === 0 ? {} : { decisions: [...decisions] }),
         ...(attention === null ? {} : { attention }),
+        shown,
+        headChecks,
       });
     }
   }

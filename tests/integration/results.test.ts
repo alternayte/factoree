@@ -226,7 +226,8 @@ beforeAll(async () => {
     status: "READY_FOR_HUMAN",
     createdAt: at(0),
     completedAt: at(180),
-    waitedMs: 5 * 60_000,
+    // docs/specs/unattended-runs.md, DI-21.515. 5 minutes for a slot, and the 2 hours of the question.
+    waitedMs: 125 * 60_000,
   });
   ids.asked = asked;
   await statusChanges(asked, [
@@ -255,6 +256,15 @@ beforeAll(async () => {
   });
   await session(prFollowUp, 0.25, at(311));
   ids.prFollowUp = prFollowUp;
+
+  // docs/specs/unattended-runs.md. A recovery run that delivered, one that failed, and one a reply cancelled before its start.
+  const recovery = await product(tenantId, "recovery");
+  ids.recovery = recovery.productId;
+  for (const [status, startedAt] of [["READY_FOR_HUMAN", ago(3 * DAY)], ["FAILED", ago(3 * DAY)], ["CANCELLED", null]] as const) {
+    const first = await run({ productId: recovery.productId, issue: `recovery-${status}`, status: "FAILED", createdAt: ago(4 * DAY), completedAt: ago(4 * DAY - HOUR) });
+    const second = await run({ productId: recovery.productId, issue: `recovery-${status}`, status, createdAt: ago(3 * DAY), completedAt: ago(3 * DAY - HOUR) });
+    await prisma.run.update({ where: { id: second }, data: { recoveryOfRunId: first, startedAt } });
+  }
 
   await prisma.$executeRaw`ALTER TABLE "Run" ENABLE TRIGGER "run_status_change_trigger"`;
 
@@ -446,6 +456,12 @@ describe("GET /admin/results", () => {
     expect(numberOf(body, "time", "factoryMs").value).toBe(45 * 60_000);
     const list = await listOf(numberOf(body, "time", "humanMs").list);
     expect(list.items[0]?.delegation).toEqual({ totalMs: 170 * 60_000, factoryMs: 45 * 60_000, humanMs: 2 * HOUR, slotMs: 5 * 60_000, blockerMs: 0, settled: true });
+  });
+
+  it("counts the recovery runs that started and how many of them succeeded", async () => {
+    const body = await results(ids.recovery);
+    expect(numberOf(body, "quality", "recoveryRuns").value).toBe(2);
+    expect(numberOf(body, "quality", "recoveryRunsSucceeded").value).toBe(1);
   });
 
   it("gives a list for each number, and each week, whose count equals the count of the number", async () => {

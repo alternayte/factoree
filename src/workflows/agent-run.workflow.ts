@@ -75,10 +75,13 @@ export async function agentRunWorkflow(input: AgentRunWorkflowInput): Promise<Ag
   // The Run budget starts here, so every later step and wait consumes it.
   const run = new Run(created.runId, input, control, ending);
   try {
-    await activities.acknowledgeSession({
-      sessionId: input.agentSessionId,
-      message: bringCurrent !== null ? bringCurrentGreeting(bringCurrent) : prFollowUp !== null ? prFollowUpGreeting(prFollowUp) : NEW_RUN_GREETING,
-    });
+    // docs/specs/unattended-runs.md. The failed run announced its recovery run in its one line.
+    if (input.recoveryOfRunId === undefined) {
+      await activities.acknowledgeSession({
+        sessionId: input.agentSessionId,
+        message: bringCurrent !== null ? bringCurrentGreeting(bringCurrent) : prFollowUp !== null ? prFollowUpGreeting(prFollowUp) : NEW_RUN_GREETING,
+      });
+    }
     await run.enter("RECEIVED", { startedAt: new Date(Date.now()).toISOString() });
     if (bringCurrent !== null) return await bringCurrentRun(run, bringCurrent);
     if (prFollowUp !== null) return await prFollowUpRun(run, prFollowUp);

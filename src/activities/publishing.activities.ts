@@ -29,6 +29,7 @@ import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
 import {
   bringCurrentOnTrustedCheckout,
   PatchHashMismatchError,
+  isRepositoryRefusal,
   publishToBranch as publishToBranchDefault,
   TrustedCheckoutError,
   type BaseMove,
@@ -405,11 +406,12 @@ const asNonRetryable = (redactor: Redactor, error: unknown): unknown => {
   // repeat for ever. A network failure and a timeout carry no such phrase, so they stay
   // retryable.
   if (error instanceof TrustedCheckoutError && error.deterministic) {
-    return ApplicationFailure.nonRetryable(redactor.redactText(error.message), "PUBLICATION_FAILED");
+    return ApplicationFailure.nonRetryable(redactor.redactText(error.message), "PUBLICATION_FAILED", { recovers: !isRepositoryRefusal(error.message) });
   }
   // A GitHub 4xx names a fault of the request itself. A 408, a 429, and every 5xx stay retryable.
+  // A new run sends the same request, so only a rate limit, which GitHub can answer as a 403, passes.
   if (error instanceof GitHubApiError && error.deterministic) {
-    return ApplicationFailure.nonRetryable(redactor.redactText(error.message), "PUBLICATION_FAILED");
+    return ApplicationFailure.nonRetryable(redactor.redactText(error.message), "PUBLICATION_FAILED", { recovers: /rate limit/i.test(error.message) });
   }
   // A rejected mint of the write credential is a configuration fault, not an infrastructure
   // fault: an operator must repair the GitHub App installation, not wait for a retry. The class

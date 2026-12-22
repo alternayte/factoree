@@ -542,6 +542,16 @@ describe("the publish activity", () => {
     expect((error as ApplicationFailure).nonRetryable).toBe(true);
   });
 
+  // docs/specs/unattended-runs.md, DI-21.522.
+  it.each([
+    [new GitHubApiError("the GitHub API answered 422: Draft pull requests are not supported in this repository", 422), false],
+    [new GitHubApiError("the GitHub API answered 403: API rate limit exceeded", 403), true],
+  ])("marks whether a new run meets the refusal again: %s", async (pullRequestFailure, recovers) => {
+    const { activities } = build({ pullRequestFailure });
+    const error = await activities.publish(input).catch((thrown: unknown) => thrown);
+    expect((error as ApplicationFailure).details).toEqual([{ recovers }]);
+  });
+
   it("keeps a GitHub 500 retryable", async () => {
     const { activities } = build({
       pullRequestFailure: new GitHubApiError("the GitHub API answered 500 for the pull request", 500),

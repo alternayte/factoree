@@ -13,6 +13,7 @@ import type { PrFollowUpInput, PullRequestReviewPort } from "~/domain/pull-reque
 import type { PublishedPullRequest, PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
 import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
+import { checkFileHoldLine } from "~/domain/pull-requests/auto-merge.js";
 import { stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -77,6 +78,18 @@ describe("the state check of each state", () => {
     expect(view.title).toContain("package.json");
     expect(view.summary).toContain("Auto-merge stays off.");
     expect(stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, { files: ["package.json"], listCut: false }).summary).toContain("package.json");
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.523. The auto-merge reason holds both sentences.
+  it("names a failed check of the head and the check files together, each once", () => {
+    const held = { files: ["package.json"], listCut: false };
+    const reason = `The check lint failed on the head commit. ${checkFileHoldLine(held) ?? ""}`;
+    const waiting = stateCheckView({ kind: "waiting" }, links, held, reason);
+    expect(waiting.title).toContain("The check lint failed on the head commit. The change edits files that define a check");
+    for (const view of [waiting, stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, held, reason)]) {
+      expect(view.summary.split("The check lint failed on the head commit.")).toHaveLength(2);
+      expect(view.summary.split("package.json")).toHaveLength(2);
+    }
   });
 });
 
@@ -172,7 +185,7 @@ const checkRun = (appSlug: string, completed: boolean): CheckOnCommit => ({
   detailsUrl: null,
 });
 
-const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean } = {}) => {
+const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string } = {}) => {
   const events: NewRunEvent[] = [];
   const store: RunEventStore = {
     record: (event) => {
@@ -191,7 +204,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const activities = createPullRequestActivities({
     pullRequests: {
-      find: () => Promise.resolve({ ...record, state: options.state ?? "open" }),
+      find: () => Promise.resolve({ ...record, state: options.state ?? "open", ...(options.hold === undefined ? {} : { autonomyLevel: "L4", autoMergeReason: options.hold }) }),
       originFacts: () =>
         Promise.resolve({
           productId: "product-1",
@@ -270,6 +283,18 @@ describe("writeStateCheck", () => {
     const { activities } = build(port, { inSet: true });
     await write(activities, { kind: "run_ended", workflowId: "pr-follow-up:1", headSha: HEAD, result: { runId: "run-2", status: "READY_FOR_HUMAN" } });
     expect(writes).toEqual([{ headSha: HEAD, status: "completed", conclusion: "neutral", title: "No commit: the change set pushed no commit to this pull request", when: "always" }]);
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.520. The state check names the check that holds the merge.
+  it("names the hold of an L4 merge, and keeps the state of the last run", async () => {
+    const { writes, port } = recording();
+    const { activities } = build(port, { hold: "The check lint failed on the head commit." });
+    await write(activities, { kind: "hold_changed", shown: null });
+    await write(activities, { kind: "hold_changed", shown: { kind: "handover", reason: "the limit is reached" } });
+    expect(writes.map((entry) => entry.title)).toEqual([
+      "Factoree does not merge this pull request now: The check lint failed on the head commit.",
+      "Handed over to a human: the limit is reached",
+    ]);
   });
 
   // DI-21.408. No state stays queued or in progress on a merged or closed pull request.

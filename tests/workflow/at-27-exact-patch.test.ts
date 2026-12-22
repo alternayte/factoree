@@ -144,6 +144,22 @@ describe("AT-27 — Factoree publishes the exact verified patch", () => {
     expect(body).toContain("published");
   });
 
+  // docs/specs/unattended-runs.md, DI-21.522. Only a person changes a rule of the branch or a permission.
+  it("plans a recovery run for a failed publication, and none for a refusal of the repository", async () => {
+    const failing = (recovers: boolean) => () => {
+      throw ApplicationFailure.nonRetryable("GitHub answered no pull request", "PUBLICATION_FAILED", { recovers });
+    };
+    publishOutcomes.set("run-ses-at27e", failing(true));
+    publishOutcomes.set("run-ses-at27f", failing(false));
+    harness.recoveryPlans.add("run-ses-at27e");
+    harness.recoveryPlans.add("run-ses-at27f");
+    await runWorker(async () => {
+      await (await startRun("ses-at27e")).result();
+      await (await startRun("ses-at27f")).result();
+    });
+    expect(harness.recoveryPlanCalls.map((call) => call.runId)).toEqual(["run-ses-at27e"]);
+  });
+
   // SDD section 50. A stop must cancel the Run and must prevent publication. A stop that arrives
   // while the publication runs must end the Run CANCELLED, not FAILED.
   it("ends the Run CANCELLED when a stop arrives while the publication runs", async () => {

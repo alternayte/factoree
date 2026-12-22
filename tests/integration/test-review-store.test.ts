@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TEST_REVIEW_INTERVAL_MS, testReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import type { SlotLimits } from "~/domain/runs/sandbox-slots.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
+import { PrismaRecoveryRunStore } from "~/persistence/prisma/recovery-run.prisma.js";
 import { PrismaRetroStore } from "~/persistence/prisma/retro.prisma.js";
 import { PrismaSandboxLeaseStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { PrismaTestReviewStore, slowRepositoriesOf } from "~/persistence/prisma/test-review.prisma.js";
@@ -106,7 +107,7 @@ describe("the test review store", () => {
 
 // DI-21.568. The original tests run marks the edited test files of such a run, so a person merges it.
 describe("the run of a removal issue", () => {
-  it("is known by its work item, also in a follow-up run, and a speed-up, an ordinary issue and another tenant are not", async () => {
+  it("is known by its work item, also in a follow-up run and a recovery run, and a speed-up, an ordinary issue and another tenant are not", async () => {
     await withDatabase(async (prisma) => {
       const ids = await seedTenantProjectAndRun(prisma);
       const store = new PrismaTestReviewStore(prisma);
@@ -119,6 +120,11 @@ describe("the run of a removal issue", () => {
       const first = await runOf("issue-removal");
       expect(await store.isTestRemoval(ids.tenantId, first)).toBe(true);
       expect(await store.isTestRemoval(ids.tenantId, await runOf("issue-removal", ids, first))).toBe(true);
+      // docs/specs/unattended-runs.md. The recovery run of a failed removal run makes the same removal.
+      await prisma.run.update({ where: { id: first }, data: { status: "FAILED" } });
+      const plan = await new PrismaRecoveryRunStore(prisma).plan({ tenantId: ids.tenantId, failedRunId: first, startInput: { autonomyLevel: "L4" } as never, workflowId: randomUUID(), dueAt: new Date() });
+      if (plan.kind !== "planned") throw new Error(plan.reason);
+      expect(await store.isTestRemoval(ids.tenantId, plan.runId)).toBe(true);
       for (const issue of ["issue-speed-up", "issue-ordinary", null]) expect(await store.isTestRemoval(ids.tenantId, await runOf(issue))).toBe(false);
       const other = await seedTenantProjectAndRun(prisma);
       expect(await store.isTestRemoval(other.tenantId, await runOf("issue-removal", other))).toBe(false);
@@ -134,6 +140,8 @@ describe("the sandbox slots of a test review", () => {
       const ids = await seedTenantProjectAndRun(prisma);
       const leases = new PrismaSandboxLeaseStore(prisma);
       const reviewId = await openReview(prisma, ids);
+      // docs/specs/unattended-runs.md. A recovery run that is due waits for no slot until it starts.
+      await prisma.run.update({ where: { id: ids.runId }, data: { status: "WAITING_FOR_RECOVERY", recoveryDueAt: new Date(0) } });
       for (const part of ["one", "two"]) {
         const lease = await leases.reserve({ adapter: "kiln", runId: testReviewSandboxRunId(reviewId, part), ...live(3) });
         if (lease.kind !== "granted") throw new Error(lease.kind);
