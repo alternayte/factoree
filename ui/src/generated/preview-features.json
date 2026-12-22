@@ -4,5 +4,6 @@
   "openspec": "OpenSpec",
   "openspec-design-record": "OpenSpec design record",
   "sandbox-url": "Sandbox URL",
-  "system-packages": "System packages"
+  "system-packages": "System packages",
+  "unattended-runs": "Unattended runs"
 }

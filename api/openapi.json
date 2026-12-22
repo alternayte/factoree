@@ -11913,6 +11913,266 @@
                             "weeks"
                           ]
                         },
+                        "recoveryRuns": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "list": {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "string",
+                                  "enum": [
+                                    "runs",
+                                    "pullRequests"
+                                  ]
+                                },
+                                "metric": {
+                                  "type": "string"
+                                },
+                                "productId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "from": {
+                                  "type": "string"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "failureCategory": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "list",
+                                "metric",
+                                "productId",
+                                "from",
+                                "to"
+                              ]
+                            },
+                            "weeks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "string"
+                                  },
+                                  "to": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "list": {
+                                    "type": "object",
+                                    "properties": {
+                                      "list": {
+                                        "type": "string",
+                                        "enum": [
+                                          "runs",
+                                          "pullRequests"
+                                        ]
+                                      },
+                                      "metric": {
+                                        "type": "string"
+                                      },
+                                      "productId": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      },
+                                      "status": {
+                                        "type": "string"
+                                      },
+                                      "failureCategory": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "list",
+                                      "metric",
+                                      "productId",
+                                      "from",
+                                      "to"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "value",
+                                  "count",
+                                  "list"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count",
+                            "list",
+                            "weeks"
+                          ]
+                        },
+                        "recoveryRunsSucceeded": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "count": {
+                              "type": "number"
+                            },
+                            "list": {
+                              "type": "object",
+                              "properties": {
+                                "list": {
+                                  "type": "string",
+                                  "enum": [
+                                    "runs",
+                                    "pullRequests"
+                                  ]
+                                },
+                                "metric": {
+                                  "type": "string"
+                                },
+                                "productId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "from": {
+                                  "type": "string"
+                                },
+                                "to": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "type": "string"
+                                },
+                                "failureCategory": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "list",
+                                "metric",
+                                "productId",
+                                "from",
+                                "to"
+                              ]
+                            },
+                            "weeks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "string"
+                                  },
+                                  "to": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "count": {
+                                    "type": "number"
+                                  },
+                                  "list": {
+                                    "type": "object",
+                                    "properties": {
+                                      "list": {
+                                        "type": "string",
+                                        "enum": [
+                                          "runs",
+                                          "pullRequests"
+                                        ]
+                                      },
+                                      "metric": {
+                                        "type": "string"
+                                      },
+                                      "productId": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "from": {
+                                        "type": "string"
+                                      },
+                                      "to": {
+                                        "type": "string"
+                                      },
+                                      "status": {
+                                        "type": "string"
+                                      },
+                                      "failureCategory": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "list",
+                                      "metric",
+                                      "productId",
+                                      "from",
+                                      "to"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to",
+                                  "value",
+                                  "count",
+                                  "list"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count",
+                            "list",
+                            "weeks"
+                          ]
+                        },
                         "failedDeployShare": {
                           "type": "object",
                           "properties": {
@@ -12051,6 +12311,8 @@
                         "failedRunsByCategory",
                         "prFollowUpRuns",
                         "prFollowUpRunsPerPullRequest",
+                        "recoveryRuns",
+                        "recoveryRunsSucceeded",
                         "failedDeployShare"
                       ]
                     },
@@ -13159,6 +13421,8 @@
                 "counted",
                 "failed",
                 "pr_follow_up",
+                "recovery",
+                "recovery_succeeded",
                 "unmerged_work",
                 "touched"
               ]
@@ -15646,6 +15910,18 @@
                         "null"
                       ]
                     },
+                    "recoveryOfRunId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recoveryRunId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "skillRegistrySet": {
                       "type": [
                         "string",
@@ -15992,6 +16268,8 @@
                     "sandboxRetentionHours",
                     "autonomyLevel",
                     "followUpOfRunId",
+                    "recoveryOfRunId",
+                    "recoveryRunId",
                     "skillRegistrySet",
                     "skillResolutionId",
                     "proofPackPostedAt",

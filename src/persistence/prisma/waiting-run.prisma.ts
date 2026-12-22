@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import type { Blocker, CreateWaitingRunInput, WaitingRun, WaitingRunStore, WaitingStatus } from "~/domain/runs/blocker-wait.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
+import { checkFilePolicyOf } from "~/domain/products/check-file-policy.js";
 import { failureCategoryOf } from "~/domain/runs/failure-category.js";
 import type { AgentRunWorkflowInput } from "~/workflows/agent-run.workflow.js";
 import { buildInfo } from "~/config/build-info.js";
@@ -10,11 +11,14 @@ const WAITING = "WAITING_FOR_BLOCKERS";
 const HELD = "WAITING_FOR_UPDATE";
 /** docs/specs/cost-limits.md. A run held for the monthly budget of its product. */
 const BUDGET = "WAITING_FOR_BUDGET";
-const EITHER = { in: [WAITING, HELD, BUDGET] };
+/** docs/specs/unattended-runs.md. A recovery run before its start. */
+const RECOVERY = "WAITING_FOR_RECOVERY";
+const EITHER = { in: [WAITING, HELD, BUDGET, RECOVERY] };
 
-const waitingStatusOf = (status: string): WaitingStatus => (status === HELD ? HELD : status === BUDGET ? BUDGET : WAITING);
+const waitingStatusOf = (status: string): WaitingStatus =>
+  status === HELD || status === BUDGET || status === RECOVERY ? status : WAITING;
 
-const waitingSelect = {
+export const waitingSelect = {
   id: true,
   status: true,
   tenantId: true,
@@ -24,6 +28,8 @@ const waitingSelect = {
   temporalWorkflowId: true,
   blockers: true,
   waitingStartInput: true,
+  recoveryOfRunId: true,
+  product: { select: { checkFilePolicy: true } },
 } satisfies Prisma.RunSelect;
 
 type WaitingRow = Prisma.RunGetPayload<{ select: typeof waitingSelect }>;
@@ -46,7 +52,16 @@ export const blockersFromJson = (value: Prisma.JsonValue | null): Blocker[] | nu
   }));
 };
 
-const toWaiting = (row: WaitingRow): WaitingRun | null =>
+/**
+ * docs/specs/unattended-runs.md, DI-21.523. The start input of a recovery run is a copy of the one of the
+ * failed run, so it takes the check file policy that the product has now.
+ */
+const startInputOf = (row: WaitingRow): AgentRunWorkflowInput => {
+  const input = row.waitingStartInput as unknown as AgentRunWorkflowInput;
+  return row.recoveryOfRunId === null ? input : { ...input, product: { ...input.product, checkFilePolicy: checkFilePolicyOf(row.product.checkFilePolicy) } };
+};
+
+export const toWaiting = (row: WaitingRow): WaitingRun | null =>
   isRecord(row.waitingStartInput)
     ? {
         id: row.id,
@@ -57,7 +72,7 @@ const toWaiting = (row: WaitingRow): WaitingRun | null =>
         linearAgentSessionId: row.linearAgentSessionId,
         temporalWorkflowId: row.temporalWorkflowId,
         blockers: blockersFromJson(row.blockers),
-        startInput: row.waitingStartInput as unknown as AgentRunWorkflowInput,
+        startInput: startInputOf(row),
       }
     : null;
 
@@ -117,7 +132,7 @@ export class PrismaWaitingRunStore implements WaitingRunStore {
   }
 
   async holdForUpdate(runId: string): Promise<boolean> {
-    const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: WAITING }, data: { status: HELD } });
+    const { count } = await this.prisma.run.updateMany({ where: { id: runId, status: { in: [WAITING, RECOVERY] } }, data: { status: HELD } });
     return count === 1;
   }
 

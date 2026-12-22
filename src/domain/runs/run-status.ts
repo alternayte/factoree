@@ -46,6 +46,9 @@ export const RUN_STATUSES = [
   // docs/specs/cost-limits.md. The product spent its monthly budget when the run arrived. No workflow
   // exists yet: the sweep starts it once the spend is under the budget, and the workflow adopts the row.
   "WAITING_FOR_BUDGET",
+  // docs/specs/unattended-runs.md. A recovery run before its start. No workflow exists yet: Factoree
+  // starts it at once, or 10 minutes after an unreachable provider, and the workflow adopts the row.
+  "WAITING_FOR_RECOVERY",
 ] as const;
 
 export type RunStatus = (typeof RUN_STATUSES)[number];

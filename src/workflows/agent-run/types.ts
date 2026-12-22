@@ -2,6 +2,7 @@ import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { RunStatus } from "~/domain/runs/run-status.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
+import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import type { DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
 import type { BringCurrentInput, BringCurrentOutcome } from "~/domain/pull-requests/bring-current.js";
 // The workflow bundler resolves a relative path only, so this type import does not use the
@@ -81,6 +82,10 @@ export interface AgentRunWorkflowInput {
   followUpBrowserAssertions?: string[];
   /** docs/specs/change-sets.md, DI-21.131. The repository ids of the targets of the followed run. */
   followUpTargets?: string[];
+  /** docs/specs/unattended-runs.md. The failed run this recovery run recovers. A recovery run starts no other. */
+  recoveryOfRunId?: string;
+  /** DI-21.512. The human answers of the failed run, so the recovery run asks no question again. */
+  carriedDecisions?: RecordedDecision[];
   /** docs/specs/work-item-images-and-links.md. The moment of the delegation, ISO 8601. */
   delegatedAt?: string;
   /** docs/specs/work-item-images-and-links.md. The reply said "ignore the images". */

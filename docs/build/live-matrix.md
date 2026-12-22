@@ -1056,8 +1056,6 @@ Not built.
 
 Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run whose worker raises an internal error ends FAILED, and its agent session shows one line and a new run. No reply is needed. | not run | by hand |  |  |  |  |  |

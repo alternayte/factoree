@@ -36,6 +36,7 @@ describe("run status", () => {
       "WAITING_FOR_BLOCKERS",
       "WAITING_FOR_UPDATE",
       "WAITING_FOR_BUDGET",
+      "WAITING_FOR_RECOVERY",
     ]);
   });
 

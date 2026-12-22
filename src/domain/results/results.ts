@@ -52,10 +52,11 @@ const inWindow = (at: Date, window: TimeWindow): boolean => at.getTime() >= wind
  * - counted: each counted run that ended in the window.
  * - failed: each counted run with a failure category.
  * - pr_follow_up: each counted PR follow-up run.
+ * - recovery: each counted recovery run that started. recovery_succeeded: those that ended done.
  * - unmerged_work: each run of each work item that ended in the window with no merged pull request.
  * - touched: each run with a human touch recorded in the window.
  */
-export const RUN_METRICS = ["delegated", "counted", "failed", "pr_follow_up", "unmerged_work", "touched"] as const;
+export const RUN_METRICS = ["delegated", "counted", "failed", "pr_follow_up", "recovery", "recovery_succeeded", "unmerged_work", "touched"] as const;
 export type RunMetric = (typeof RUN_METRICS)[number];
 
 /**
@@ -81,11 +82,16 @@ export interface CountedRunRow {
   repairCount: number;
   completedAt: Date;
   prFollowUp: boolean;
+  /** docs/specs/unattended-runs.md. True for a recovery run that started. */
+  recovery: boolean;
   /** The sum of the reported session costs. A session with no cost adds nothing. */
   costUsd: number;
   /** The ids of the sessions of the run that reported no cost. */
   sessionsWithoutCost: string[];
 }
+
+/** docs/specs/unattended-runs.md. A recovery run succeeded when it delivered: a pull request, or an L0 or L1 report. */
+const recoverySucceeded = (run: CountedRunRow): boolean => run.recovery && (run.status === "READY_FOR_HUMAN" || run.status === "REPORTED");
 
 /** The first run of one work item. */
 export interface DelegatedRow {
@@ -160,9 +166,10 @@ export interface TouchRow {
 const HUMAN_STATUSES = new Set(["WAITING_FOR_INPUT", "BLOCKED_TARGET"]);
 /**
  * Statuses where the run waits for a blocker or a release. DI-21.349: the wait for the monthly
- * budget is a hold of the same kind, so it counts here and not as factory time.
+ * budget is a hold of the same kind, so it counts here and not as factory time. DI-21.510: so is the
+ * wait of a recovery run.
  */
-const HOLD_STATUSES = new Set(["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET"]);
+const HOLD_STATUSES = new Set(["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET", "WAITING_FOR_RECOVERY"]);
 
 export interface TimedRun {
   createdAt: Date;
@@ -176,7 +183,8 @@ export interface TimedRun {
  * docs/specs/results-page.md. From the first run of the work item to the creation of the pull
  * request. Human time is the time in WAITING_FOR_INPUT or BLOCKED_TARGET and each gap where no run
  * of the work item was live. Slot time is the `waited_ms` of each run created before the pull
- * request. Blocker or release time is the time in a hold status. Factory time is the rest.
+ * request, less the human time of that run, which `waited_ms` holds too (DI-21.515). Blocker or
+ * release time is the time in a hold status. Factory time is the rest.
  */
 export const delegationTimeOf = (pullRequestCreatedAt: Date, runs: readonly TimedRun[]): DelegationTime => {
   const end = pullRequestCreatedAt.getTime();
@@ -189,13 +197,21 @@ export const delegationTimeOf = (pullRequestCreatedAt: Date, runs: readonly Time
   // intervals across the runs, counted once (DI-21.359).
   const human: Interval[] = [];
   const hold: Interval[] = [];
+  let slotWaitedMs = 0;
   for (const run of before) {
+    const own: Interval[] = [];
     const runEnd = run.completedAt?.getTime() ?? end;
     run.changes.forEach((change, index) => {
       const interval = { from: change.at.getTime(), to: run.changes[index + 1]?.at.getTime() ?? runEnd };
-      if (HUMAN_STATUSES.has(change.status)) human.push(interval);
+      if (HUMAN_STATUSES.has(change.status)) own.push(interval);
       else if (HOLD_STATUSES.has(change.status)) hold.push(interval);
     });
+    human.push(...own);
+    // A run from before docs/specs/unattended-runs.md wrote a `waited_ms` with no human time in it, so
+    // it is smaller than that time. The status changes of a question take a moment more than its wait.
+    const askedMs = unionMs(own, run.createdAt.getTime(), runEnd);
+    const holdsHumanTime = run.waitedMs + own.length * STATUS_CHANGE_MARGIN_MS >= askedMs;
+    slotWaitedMs += holdsHumanTime ? Math.max(0, run.waitedMs - askedMs) : run.waitedMs;
   }
   // The gaps where no run of the work item was live: the end of one run to the start of the next.
   const lives = before
@@ -209,12 +225,12 @@ export const delegationTimeOf = (pullRequestCreatedAt: Date, runs: readonly Time
   if (covered < end) human.push({ from: covered, to: end });
   const humanMs = Math.min(unionMs(human, start, end), totalMs);
   const blockerMs = Math.min(unionMs(hold, start, end), totalMs - humanMs);
-  const slotMs = Math.min(
-    before.reduce((sum, run) => sum + run.waitedMs, 0),
-    totalMs - humanMs - blockerMs,
-  );
+  const slotMs = Math.min(slotWaitedMs, totalMs - humanMs - blockerMs);
   return { totalMs, factoryMs: totalMs - humanMs - blockerMs - slotMs, humanMs, slotMs, blockerMs, settled };
 };
+
+/** The most time the two status changes around one question add to its wait. */
+const STATUS_CHANGE_MARGIN_MS = 60_000;
 
 interface Interval {
   from: number;
@@ -316,6 +332,8 @@ export interface Results {
     failedRunsByCategory: ResultBreakdown[];
     prFollowUpRuns: ResultNumber;
     prFollowUpRunsPerPullRequest: ResultNumber;
+    recoveryRuns: ResultNumber;
+    recoveryRunsSucceeded: ResultNumber;
     failedDeployShare: ResultNumber;
   };
   cost: {
@@ -383,6 +401,7 @@ export const resultsOf = (input: { window: TimeWindow; productId: string | null;
   const categories = [...new Set(counted.flatMap((row) => (row.failureCategory === null ? [] : [row.failureCategory])))].sort();
   const failed = counted.filter((row) => row.failureCategory !== null);
   const prFollowUps = counted.filter((row) => row.prFollowUp);
+  const recoveries = counted.filter((row) => row.recovery);
 
   // Two sets in one quotient: each is bucketed by its own time, so a past week never changes.
   const followUpsPerPull = (week: TimeWindow) => {
@@ -469,6 +488,8 @@ export const resultsOf = (input: { window: TimeWindow; productId: string | null;
         list: pulls("closed")(window),
         weeks: weeks.map((week) => ({ from: week.from, to: week.to, ...followUpsPerPull(week), list: pulls("closed")(week) })),
       },
+      recoveryRuns: numberOf(recoveries, countedAt, weeks, window, runs("recovery"), counting),
+      recoveryRunsSucceeded: numberOf(recoveries.filter(recoverySucceeded), countedAt, weeks, window, runs("recovery_succeeded"), counting),
       failedDeployShare: numberOf(merged, closedAt, weeks, window, pulls("merged"), (part) => ({
         value: rate(part.filter((row) => row.failedDeploy).length, part.length),
         count: part.length,
@@ -508,6 +529,10 @@ export const runIdsOf = (metric: RunMetric, rows: Pick<ResultsRows, "counted" | 
       return rows.counted.filter((row) => row.failureCategory !== null).map((row) => row.id);
     case "pr_follow_up":
       return rows.counted.filter((row) => row.prFollowUp).map((row) => row.id);
+    case "recovery":
+      return rows.counted.filter((row) => row.recovery).map((row) => row.id);
+    case "recovery_succeeded":
+      return rows.counted.filter(recoverySucceeded).map((row) => row.id);
     case "unmerged_work":
       return rows.unmerged.map((row) => row.runId);
     case "touched":

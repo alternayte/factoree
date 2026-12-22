@@ -66,6 +66,17 @@ export const publicationFailureReasonOf = (error: unknown): "PATCH_HASH_MISMATCH
         ? "EMPTY_PATCH"
         : "PUBLICATION_FAILED";
 
+/**
+ * docs/specs/unattended-runs.md, DI-21.522. False when the publication names a refusal that a new run
+ * meets again, such as a missing permission or a rule of the branch.
+ */
+export const publicationRecovers = (error: unknown): boolean => {
+  for (let current: unknown = error; current instanceof Error; current = current.cause) {
+    if (current instanceof ApplicationFailure && (current.details?.[0] as { recovers?: unknown } | undefined)?.recovers === false) return false;
+  }
+  return true;
+};
+
 /** docs/specs/secret-in-patch.md. The sentence of a publication the secret scan refused. */
 export const SECRET_IN_PATCH_SENTENCE = "The patch holds a secret, so Factoree pushed nothing. Check each place below, and rotate the credential if it is real.";
 

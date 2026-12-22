@@ -1,7 +1,7 @@
 import { isCancellation, log, patched, proxyActivities } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { StateCheckIntent } from "~/activities/pull-request.activities.js";
-import { STATE_CHECK_PATCH } from "./pr-workflow-patches.js";
+import { L4_GATE_PATCH, STATE_CHECK_PATCH } from "./pr-workflow-patches.js";
 
 /** DI-21.404. A state check write goes again a few times. A failure after that costs only the state. */
 const stateCheckActivities = proxyActivities<Activities>({
@@ -25,3 +25,36 @@ export const stateCheckWriter =
       log.warn("the state check was not written", { intent: intent.kind, error: String(error) });
     }
   };
+
+/** DI-21.520. What a state check shows at rest, and the hold of the L4 merge it names. A continue-as-new carries it. */
+export interface ShownState {
+  resting: StateCheckIntent | null;
+  hold: string | null;
+}
+
+/**
+ * docs/specs/unattended-runs.md, DI-21.520. Follows the states the PR workflow shows, and writes the
+ * resting one again when the hold of the L4 merge changed. A follow-up run, a settle and a held run
+ * show their own state, and the state that ends them names the hold.
+ */
+export const holdWriter = (write: (intent: StateCheckIntent) => Promise<void>, shown: ShownState) => {
+  let hold = shown.hold;
+  return {
+    /** It adds no promise of its own, so an old history replays with the same turns. */
+    show: (intent: StateCheckIntent): Promise<void> => {
+      if (intent.kind === "waiting" || intent.kind === "handover" || intent.kind === "run_ended") shown.resting = intent;
+      // A run that pushed the new head shows on it, and the activity compares the heads.
+      else if (intent.kind === "new_head" && shown.resting?.kind !== "run_ended") shown.resting = null;
+      return write(intent);
+    },
+    steered: (next: string | null): void => {
+      hold = next;
+    },
+    holdChanged: (): boolean => hold !== shown.hold,
+    refresh: async (): Promise<void> => {
+      if (!patched(L4_GATE_PATCH)) return;
+      shown.hold = hold;
+      await write({ kind: "hold_changed", shown: shown.resting });
+    },
+  };
+};

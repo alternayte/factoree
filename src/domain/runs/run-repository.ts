@@ -257,6 +257,11 @@ export interface RunRepository {
    * entry per item, with no content. A retried preparation replaces the record.
    */
   setDeliveredContext(tenantId: string, runId: string, entries: DeliveredContextEntry[]): Promise<void>;
+  /**
+   * docs/specs/unattended-runs.md. Moves the retention deadline of the sandbox the Run holds. It
+   * answers false when the Run no longer holds that sandbox, because the reaper deleted it.
+   */
+  extendSandboxRetention(tenantId: string, runId: string, spriteId: string, retainUntil: Date): Promise<boolean>;
   /** Removes the sandbox reference after the sandbox is deleted. The evidence stays. */
   clearSandbox(tenantId: string, runId: string): Promise<void>;
   /** docs/specs/sandbox-provider-spillover.md. Pins the run to a sandbox provider, or null to unpin it. */

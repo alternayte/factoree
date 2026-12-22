@@ -11,6 +11,7 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { HELD_LINE } from "~/domain/runs/drain-mode.js";
 import { bundleWorkflowCode, Worker } from "@temporalio/worker";
 import { Context } from "@temporalio/activity";
+import type { SteerAutoMergeInput, SteerAutoMergeOutput } from "~/activities/pull-request.activities.js";
 import { pullRequestEventSignal, pullRequestStateQuery, pullRequestWorkflow, rereadWakeSignal } from "~/workflows/pr.workflow.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
@@ -447,10 +448,11 @@ describe("pullRequestWorkflow", () => {
  */
 describe("pullRequestWorkflow re-read", () => {
   // The time-skipping clock runs ahead of the real one, so the re-read takes its time from the server.
-  const start = async (rereadEvents: (calls: number, serverNow: number) => PullRequestEvent[]) => {
+  const start = async (rereadEvents: (calls: number, serverNow: number) => PullRequestEvent[], steer?: (input: SteerAutoMergeInput, serverNow: number) => SteerAutoMergeOutput) => {
     const taskQueue = `pr-${randomUUID()}`;
     const taken: string[] = [];
     const closes: { merged: boolean; closedAt?: string }[] = [];
+    const intents: string[] = [];
     let state: PullRequestState = "open";
     let rereads = 0;
     const worker = await Worker.create({
@@ -469,8 +471,12 @@ describe("pullRequestWorkflow re-read", () => {
           return state;
         },
         // docs/specs/pr-live-state.md. The state check is information, and these tests read none.
-        writeStateCheck: async () => ({ written: false }),
-        steerAutoMerge: async () => ({ state: "off" }),
+        writeStateCheck: async (input: { intent: { kind: string } }) => {
+          intents.push(input.intent.kind);
+          return { written: false };
+        },
+        // docs/specs/unattended-runs.md. "Allow auto-merge" is off until the first re-read.
+        steerAutoMerge: async (input: SteerAutoMergeInput) => steer !== undefined ? steer(input, Context.current().info.currentAttemptScheduledTimestampMs) : (rereads === 0 ? { state: "unavailable", hold: "The repository does not allow auto-merge." } : { state: "enabled" }),
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         rereadPullRequest: async () => {
           rereads += 1;
@@ -479,13 +485,13 @@ describe("pullRequestWorkflow re-read", () => {
       },
     });
     const edited: PullRequestEvent = { kind: "edited", deliveryId: "github:edit-1", headSha: "head-1", baseBranch: "main", baseChanged: false, mergeable: true, mergeableState: "clean" };
-    return { worker, taskQueue, taken, closes, edited, rereads: () => rereads };
+    return { worker, taskQueue, taken, closes, edited, intents, rereads: () => rereads };
   };
 
   it("ends as merged when the re-read finds a merge 4 days old, and closes the record at merged_at", async () => {
     let mergedAt = "";
     // The first re-read finds no change, so it queues nothing. The second finds a merge 4 days old.
-    const { worker, taskQueue, closes, edited, rereads } = await start((calls, serverNow) => {
+    const { worker, taskQueue, closes, edited, intents, rereads } = await start((calls, serverNow) => {
       if (calls === 1) return [];
       mergedAt = new Date(serverNow - 4 * 24 * 60 * 60_000).toISOString();
       return [{ kind: "closed", deliveryId: "reread:pr-9:closed", merged: true, mergeCommitSha: "merge-9", headSha: "head-1", mergedAt }];
@@ -502,6 +508,9 @@ describe("pullRequestWorkflow re-read", () => {
       await waitFor(async () => (await handle.query(pullRequestStateQuery)).taken === 1, "the edit");
       await environment.sleep("6 hours");
       await waitFor(() => rereads() === 1, "the first re-read");
+      // DI-21.519, DI-21.520. The re-read steers with no event, and the state check drops the hold.
+      await waitFor(() => intents.length === 3, "the state check after the re-read");
+      expect(intents).toEqual(["waiting", "hold_changed", "hold_changed"]);
       await environment.sleep("6 hours");
       await waitFor(async () => (await handle.query(pullRequestStateQuery)).state === "merged", "the merge the second re-read found");
       // DI-21.121. The 14-day deploy window started at merged_at, 4 days before the re-read.
@@ -513,6 +522,38 @@ describe("pullRequestWorkflow re-read", () => {
     });
     expect(result).toBe("merged");
     expect(closes).toEqual([{ tenantId: "tenant-1", pullRequestId: "pr-9", merged: true, mergeCommitSha: "merge-9", closedAt: mergedAt }]);
+  });
+
+  // docs/specs/unattended-runs.md, DI-21.521. A repository whose checks never start sends no event.
+  it("steers again when the grace period of a head with no check ends, and not before the next re-read after it", async () => {
+    const steers: { trigger: string; seen: string | null; at: number }[] = [];
+    const { worker, taskQueue, edited, rereads } = await start(
+      () => [],
+      ({ trigger, seenHead }, serverNow) => {
+        steers.push({ trigger, seen: seenHead?.sha ?? null, at: serverNow });
+        const head = seenHead ?? { sha: "head-1", at: serverNow };
+        const recheckAt = head.at + 10 * 60_000;
+        return serverNow < recheckAt ? { state: "off", hold: "The checks of the head commit did not start yet.", seenHead: head, recheckAt } : { state: "enabled", seenHead: head };
+      },
+    );
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-11" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [edited],
+      });
+      await waitFor(() => steers.length === 2, "the start and the edit");
+      await environment.sleep("11 minutes");
+      await waitFor(() => steers.length === 3, "the steer at the end of the grace period");
+      expect(steers.map(({ trigger, seen }) => [trigger, seen])).toEqual([["start", null], ["event", "head-1"], ["event", "head-1"]]);
+      expect((steers[2]?.at ?? 0) - (steers[0]?.at ?? 0)).toBeGreaterThanOrEqual(10 * 60_000);
+      await environment.sleep("1 hour");
+      expect(rereads()).toBe(1);
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
   });
 
   it("closes nothing twice when the real close arrives after the re-read", async () => {

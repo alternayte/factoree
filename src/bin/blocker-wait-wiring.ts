@@ -4,10 +4,12 @@ import { createLinearBlockerReader } from "~/adapters/linear/linear-blockers.js"
 import { BlockerWait } from "~/domain/runs/blocker-wait.js";
 import { DrainMode } from "~/domain/runs/drain-mode.js";
 import { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
+import { RecoverySweep } from "~/domain/runs/recovery-sweep.js";
 import { PrismaProductSpend } from "~/persistence/prisma/product-spend.prisma.js";
 import { PrismaDrainSettings } from "~/persistence/prisma/drain-settings.prisma.js";
 import { FACTOREE_RELEASE } from "~/workflows/release.js";
 import { PrismaWaitingRunStore } from "~/persistence/prisma/waiting-run.prisma.js";
+import { PrismaRecoveryRunStore } from "~/persistence/prisma/recovery-run.prisma.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { createReleasedRunStarter } from "~/temporal/connection.js";
 import type { Logger } from "~/telemetry/logger.js";
@@ -25,7 +27,7 @@ export const createRunWaits = (input: {
   client: Client;
   taskQueue: string;
   logger: Logger;
-}): { blockerWait: BlockerWait; drainMode: DrainMode; monthlyBudget: MonthlyBudget } => {
+}): { blockerWait: BlockerWait; drainMode: DrainMode; monthlyBudget: MonthlyBudget; recoveryRuns: PrismaRecoveryRunStore; recoverySweep: RecoverySweep } => {
   const tokenOfTenant = async (tenantId: string): Promise<string> => {
     const tenant = await input.prisma.tenant.findUnique({ where: { id: tenantId }, select: { linearWorkspaceId: true } });
     if (tenant === null) throw new Error(`no tenant ${tenantId} for the blockers`);
@@ -58,5 +60,8 @@ export const createRunWaits = (input: {
     drain: drainMode,
     budget: monthlyBudget,
   });
-  return { blockerWait, drainMode, monthlyBudget };
+  // docs/specs/unattended-runs.md. The rows hold the wait of a recovery run, and the worker sweeps them.
+  const recoveryRuns = new PrismaRecoveryRunStore(input.prisma);
+  const recoverySweep = new RecoverySweep({ store: recoveryRuns, start, drain: drainMode, budget: monthlyBudget, logger: input.logger });
+  return { blockerWait, drainMode, monthlyBudget, recoveryRuns, recoverySweep };
 };

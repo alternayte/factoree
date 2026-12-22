@@ -1625,6 +1625,37 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
   },
 
   /**
+   * docs/specs/unattended-runs.md, DI-21.516. After a wait for a human answer: moves the retention
+   * deadline of the work sprite to a full window from now, so the reaper does not take it while the
+   * run works, and runs one command in it. A sandbox that answers twice with an error has ended.
+   */
+  async keepWorkSandbox(input: {
+    tenantId: string;
+    runId: string;
+    spriteId: string;
+    adapter: string;
+    workspacePath: string;
+    retentionHours: number;
+  }): Promise<{ alive: boolean }> {
+    const log = { tenant_id: input.tenantId, run_id: input.runId, sprite_id: input.spriteId, step: "human_wait" };
+    const retainUntil = new Date(Date.now() + input.retentionHours * MILLISECONDS_PER_HOUR);
+    if (!(await dependencies.runs.extendSandboxRetention(input.tenantId, input.runId, input.spriteId, retainUntil))) {
+      dependencies.logger.info("the work sandbox was deleted during the wait for a human", log);
+      return { alive: false };
+    }
+    const ref = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
+    for (let probe = 1; probe <= 2; probe += 1) {
+      try {
+        const result = await dependencies.sandbox.exec(ref, { file: "test", args: ["-d", input.workspacePath], cwd: "/", timeoutMs: 20_000 });
+        if (result.exitCode === 0) return { alive: true };
+      } catch (error) {
+        dependencies.logger.warn("the work sandbox did not answer after the wait for a human", { ...log, probe, error: dependencies.redactor.redactText(String(error)) });
+      }
+    }
+    return { alive: false };
+  },
+
+  /**
    * An explicit early teardown. This activity is reserved for a later phase that needs one, for
    * example an operator command. The normal terminal path never calls it. SDD section 51 keeps
    * the sandbox for the retention window, and `SpriteReaper` deletes it later.

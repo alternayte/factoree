@@ -116,6 +116,10 @@ export const runDetailSchema = runListItemSchema.extend({
   sandboxRetentionHours: z.number(),
   autonomyLevel: z.string(),
   followUpOfRunId: z.string().nullable(),
+  /** docs/specs/unattended-runs.md. The failed run this recovery run recovers, or null. */
+  recoveryOfRunId: z.string().nullable(),
+  /** The recovery run of this failed run, or null. */
+  recoveryRunId: z.string().nullable(),
   skillRegistrySet: z.string().nullable(),
   skillResolutionId: z.string().nullable(),
   proofPackPostedAt: z.string().nullable(),

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   credentialEnvironment,
   isDeterministicCheckoutFailure,
+  isRepositoryRefusal,
   publishToBranch,
   PatchHashMismatchError,
   TrustedCheckoutError,
@@ -252,6 +253,9 @@ describe("publishToBranch", () => {
     expect(isDeterministicCheckoutFailure("fatal: Authentication failed for the remote")).toBe(true);
     expect(isDeterministicCheckoutFailure("error: patch failed: README.md:1")).toBe(true);
     expect(isDeterministicCheckoutFailure("fatal: unable to read tree (0000)")).toBe(true);
+    // docs/specs/unattended-runs.md, DI-21.522. A rule of the branch refuses every run. A lost lock does not.
+    expect(isRepositoryRefusal("! [remote rejected] HEAD -> factoree/run-1 (push declined due to repository rule violations)")).toBe(true);
+    expect(isRepositoryRefusal("! [remote rejected] HEAD -> factoree/run-1 (cannot lock ref)")).toBe(false);
   });
 
   // docs/specs/pr-review-merge-and-deploy.md, D2, DI-21.112. A PR follow-up commit takes the head it

@@ -24,6 +24,7 @@ import { queuedMessage } from "../../domain/runs/run-slots.js";
 import { endsWithoutPullRequest } from "../../domain/runs/issue-status.js";
 import { describeDecision, type FactoreeDecision } from "../../domain/runs/factoree-decision.js";
 import { capReached } from "../../domain/runs/cost-limits.js";
+import { recoversFrom } from "../../domain/runs/recovery-run.js";
 import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
 import {
   isConfigurationFault,
@@ -49,6 +50,9 @@ export const MAX_QUESTION_ROUNDS = 5;
 const RUN_SLOT_POLL_MS = 20_000;
 /** DI-15.14. How long a Run waits before it asks the sandbox provider for a slot again. */
 const SANDBOX_SLOT_POLL_MS = 30_000;
+
+/** docs/specs/unattended-runs.md. The longest one wait for a human answer. Then the Run ends on its question. */
+export const HUMAN_WAIT_LIMIT_MS = 24 * 60 * 60_000;
 
 const TIMEOUT_MESSAGE = "Factoree stopped the Run because it reached the maximum Run duration.";
 
@@ -180,6 +184,10 @@ export class Run {
   skillProposalsSent = false;
   repairs = 0;
   reviewVerdict: string | null = null;
+  /** DI-21.512. The answers of the failed run that no question of this recovery run took yet. */
+  private readonly carried: RecordedDecision[];
+  /** docs/specs/unattended-runs.md. Checks the work sprite after a wait for a human. Set once one exists. */
+  resumeWorkSprite: (() => Promise<void>) | null = null;
   /** docs/specs/change-sets.md. A stop or timeout message must not claim that nothing was published. */
   readonly publishedPullRequestUrls: string[] = [];
 
@@ -192,6 +200,7 @@ export class Run {
     // `maxRunMinutes` can be a fraction. A whole number of milliseconds, with a floor of one
     // second, keeps every derived Temporal duration valid.
     this.deadline = Date.now() + Math.max(1_000, Math.round(input.maxRunMinutes * 60_000));
+    this.carried = [...(input.carriedDecisions ?? [])];
   }
 
   get stopped(): boolean {
@@ -342,7 +351,8 @@ export class Run {
     return new RunEnded({ runId: this.id, status: this.control.status });
   }
 
-  async fail(failureReason: FailureReason, message: string): Promise<never> {
+  /** `recovers: false` is a refusal that a new run would meet again, whatever its reason. */
+  async fail(failureReason: FailureReason, message: string, options: { recovers?: boolean } = {}): Promise<never> {
     // SDD section 50 obligation 1. The live implementer session goes, unless its activity cancelled it.
     // An older history keeps the exact awaits it recorded, so its commands replay in order.
     const live = this.implementerSession;
@@ -355,6 +365,7 @@ export class Run {
       failureReason === "CONFIGURATION_INVALID" ? "FAILED_CONFIGURATION" : failureReason === "REVIEW_BLOCKING_FINDINGS" ? "FAILED_REVIEW" : "FAILED";
     // Write the durable terminal state first. A Linear outage must not leave the Run open.
     await this.complete(status, { failureReason, failureMessage: message });
+    if (options.recovers !== false && (await this.startRecoveryRun(failureReason, message))) throw this.ended();
     const note = this.ending.failureNote;
     let post = note === null ? message : `${message}\n\n${note}`;
     // docs/specs/run-recovery.md. A run that can take a follow-up says what blocked it and how to reply.
@@ -413,6 +424,43 @@ export class Run {
       if (error instanceof RunEnded) return error.result;
       throw error;
     }
+  }
+
+  /**
+   * docs/specs/unattended-runs.md, DI-21.510 and DI-21.511. Starts the one recovery run of a new run or
+   * a follow-up run that a fault outside the ticket, the configuration and the change ended. It
+   * answers true once the recovery run holds the failure post back. The row of the recovery run holds
+   * its wait, so this workflow ends at once. The recovery run is best effort: without one, the run
+   * posts its failure as before.
+   */
+  private async startRecoveryRun(reason: RunFailureReason, message: string): Promise<boolean> {
+    if (this.ending.failureNote !== null || this.input.recoveryOfRunId !== undefined || !recoversFrom(reason)) return false;
+    if (this.stopped || this.publishedPullRequestUrls.length > 0 || !patched(PATCH.recoveryRun)) return false;
+    return await CancellationScope.nonCancellable(async () => {
+      const decisions = [...this.decisions, ...this.carried];
+      let recovery: { runId: string; workflowId: string; line: string } | null = null;
+      try {
+        recovery = await activities.planRecoveryRun({
+          tenantId: this.input.tenantId,
+          runId: this.id,
+          reason,
+          message,
+          startInput: { ...this.input, recoveryOfRunId: this.id, ...(decisions.length === 0 ? {} : { carriedDecisions: decisions }) },
+        });
+      } catch {
+        // A person must still learn of the failure, so the failure post goes out.
+      }
+      if (recovery === null) return false;
+      const { runId, workflowId, line } = recovery;
+      await this.progress(line);
+      if (!this.stopped) await notify(() => activities.releaseRecoveryRun({ runId }));
+      // A stop that reached this run while it ended stops the recovery run too.
+      if (this.stopped) {
+        const request = this.control.stopRequest ?? { source: "linear" as const };
+        await notify(() => activities.stopRecoveryRun({ tenantId: this.input.tenantId, runId, workflowId, request }));
+      }
+      return true;
+    });
   }
 
   private async offerDraft(): Promise<void> {
@@ -496,7 +544,9 @@ export class Run {
     const message = withCause(INTERNAL_ERROR_SENTENCE, error);
     await this.complete("FAILED", { failureReason: "INTERNAL_ERROR", failureMessage: message });
     deprecatePatch(PATCH.internalErrorPost);
-    await CancellationScope.nonCancellable(async () => {
+    // An operator who cancelled the workflow wants no new run, and a configuration fault repeats in it.
+    const recovering = !isCancellation(error) && !isConfigurationFault(error) && (await this.startRecoveryRun("INTERNAL_ERROR", message));
+    if (!recovering) await CancellationScope.nonCancellable(async () => {
       let post = message;
       try {
         post = await activities.describeRunFailure({ tenantId: this.input.tenantId, runId: this.id, message });
@@ -513,14 +563,22 @@ export class Run {
   }
 
   /**
-   * SDD section 23. One focused question, one human input, recorded against that question. The
-   * remaining Run budget bounds the wait, and a stop ends it. An unanswered question ends the Run
-   * with the reason and the message the caller names. It answers the reply.
+   * SDD section 23. One focused question, one human input, recorded against that question. The wait
+   * lasts at most 24 hours and moves the deadline (docs/specs/unattended-runs.md), and a stop ends it.
+   * An unanswered question ends the Run with the reason and the message the caller names. It answers
+   * the reply.
    */
   async ask(
     question: { id: string; question: string; subject?: string; domain?: AuthorityDomain; waitingStatus?: RunStatus },
     unanswered: { reason: FailureReason; message: string },
   ): Promise<string> {
+    // DI-21.512. The failed run asked this question already, so its answer counts here too.
+    const known = this.carried.findIndex((decision) => decision.questionId === question.id && decision.question === question.question);
+    const [carried] = known < 0 ? [] : this.carried.splice(known, 1);
+    if (carried !== undefined) {
+      this.decisions.push(carried);
+      return carried.answer;
+    }
     const answered = await this.askAndWait(question);
     if (this.stopped) await this.cancel();
     if (!answered) {
@@ -540,14 +598,28 @@ export class Run {
     // Specification section 10. The target-selection gate reports BLOCKED_TARGET while it waits.
     await this.enter(question.waitingStatus ?? "WAITING_FOR_INPUT");
     await notify(() => activities.postElicitation({ sessionId: this.input.agentSessionId, question: question.question }));
-    const answered = await condition(() => this.stopped || this.control.humanInputs.length > answersBefore, this.remainingMs());
+    const answers = () => this.stopped || this.control.humanInputs.length > answersBefore;
+    // SDD section 23 permits one question at a time, so the last input belongs to this question. It is
+    // read when the wait ends: a message that arrives while the sandbox resumes does not replace it.
+    const lastInput = () => this.control.humanInputs[this.control.humanInputs.length - 1] ?? "";
+    let answered: boolean;
+    let answer: string;
+    if (patched(PATCH.humanWait)) {
+      const asked = Date.now();
+      answered = await condition(answers, HUMAN_WAIT_LIMIT_MS);
+      answer = lastInput();
+      this.addWait(Date.now() - asked);
+      if (answered && !this.stopped) await this.resumeWorkSprite?.();
+    } else {
+      answered = await condition(answers, this.remainingMs());
+      answer = lastInput();
+    }
     this.control.openQuestion = null;
     if (!answered || this.stopped) return false;
-    // SDD section 23 permits one question at a time, so the last input belongs to this question.
     this.decisions.push({
       questionId: question.id,
       question: question.question,
-      answer: this.control.humanInputs[this.control.humanInputs.length - 1] ?? "",
+      answer,
       ...(question.subject === undefined ? {} : { subject: question.subject }),
       ...(question.domain === undefined ? {} : { domain: question.domain }),
     });

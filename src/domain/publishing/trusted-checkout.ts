@@ -44,6 +44,17 @@ export class PatchHashMismatchError extends Error {
 }
 
 /**
+ * docs/specs/unattended-runs.md, DI-21.522. The repository or the installation refuses the push: no
+ * repository, no access, a rejected credential, or a rule of the branch. Only a person changes that, so
+ * a new run meets the same refusal.
+ */
+export const isRepositoryRefusal = (text: string): boolean =>
+  isDeterministicRemoteFailure(text) ||
+  /invalid credentials/i.test(text) ||
+  /bad credentials/i.test(text) ||
+  /\[remote rejected\].*(?:declined|refusing to allow)/i.test(text);
+
+/**
  * Recognizes a git failure of the trusted checkout that repeats on every attempt. The remote
  * phrases come from the repository reader, so one list serves both callers. The local phrases
  * cover a patch that does not apply and a base object the clone does not hold. SDD section 49
@@ -51,7 +62,7 @@ export class PatchHashMismatchError extends Error {
  * and a temporary DNS failure carry none of these phrases, so they stay retryable.
  */
 export const isDeterministicCheckoutFailure = (text: string): boolean =>
-  isDeterministicRemoteFailure(text) ||
+  isRepositoryRefusal(text) ||
   /patch does not apply/i.test(text) ||
   /error: patch failed/i.test(text) ||
   /corrupt patch/i.test(text) ||
@@ -63,9 +74,7 @@ export const isDeterministicCheckoutFailure = (text: string): boolean =>
   // parent that no branch reaches any more. Both repeat on every attempt.
   /\[rejected\]/i.test(text) ||
   /non-fast-forward/i.test(text) ||
-  /not a valid object name/i.test(text) ||
-  /invalid credentials/i.test(text) ||
-  /bad credentials/i.test(text);
+  /not a valid object name/i.test(text);
 
 export class TrustedCheckoutError extends Error {
   /**

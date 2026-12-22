@@ -162,13 +162,27 @@ function ResultsBody({ view, ws }: { view: ResultsView; ws: string }) {
           <Stat ws={ws} label="PR open to merge, median" number={time.openToMergeMedianMs} kind="duration" />
         </Grid>
       </Section>
-      <Section title="Quality">
+      <Section title={<PreviewTitle features={["unattended-runs"]}>Quality</PreviewTitle>}>
         <Grid>
           <Stat ws={ws} label="First-pass rate" number={quality.firstPassRate} kind="rate" hint="Runs that ended done with no repair." />
           <Stat ws={ws} label="Repairs per run" number={quality.repairsPerRun} kind="decimal" />
           <Stat ws={ws} label="Failed runs" number={quality.failedRuns} kind="count" />
           <Stat ws={ws} label="PR follow-up runs" number={quality.prFollowUpRuns} kind="count" />
           <Stat ws={ws} label="PR follow-up runs per PR" number={quality.prFollowUpRunsPerPullRequest} kind="decimal" />
+          <Stat
+            ws={ws}
+            label="Recovery runs"
+            number={quality.recoveryRuns}
+            kind="count"
+            hint="Factoree started each one by itself after a fault outside the ticket, the configuration and the change."
+          />
+          <Stat
+            ws={ws}
+            label="Recovery runs that succeeded"
+            number={quality.recoveryRunsSucceeded}
+            kind="count"
+            hint="Recovery runs that ended with a pull request or a report."
+          />
           <Stat
             ws={ws}
             label="Failed-deploy share"

@@ -29,6 +29,8 @@ export interface AssertionOutcome {
   /** One readable sentence. It reaches Linear, the repair prompt, and the operator log. */
   reason: string;
   artifacts: EvidenceArtifact[];
+  /** docs/specs/unattended-runs.md, DI-21.522. A BLOCKED result that only a change of the configuration ends. */
+  configurationFault?: boolean;
 }
 
 export interface UserValidationOutcome {

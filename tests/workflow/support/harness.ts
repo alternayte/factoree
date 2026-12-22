@@ -67,6 +67,8 @@ import {
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { SandboxProviderDownError, SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { RunSlotClaim } from "~/domain/runs/run-slots.js";
+import { recoveryLine } from "~/domain/runs/recovery-run.js";
+import type { RunFailureReason } from "~/domain/runs/run-status.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { RecordPublishedPullRequestInput } from "~/domain/pull-requests/pull-request-store.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
@@ -97,6 +99,8 @@ export interface CompletionCall {
   status: string;
   failureReason?: string;
   failureMessage?: string;
+  /** The wait for a slot and for a human answer. */
+  waitedMs?: number;
 }
 
 /** The single verification command every Run of the harness gets by default. */
@@ -464,6 +468,13 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
    * A run id in this map replaces the refinement result. The real engine answers every other
    * run id, so a test that states no override drives the real Refinement rules.
    */
+  /** docs/specs/unattended-runs.md. The run ids whose failure plans a recovery run, and each plan. */
+  const recoveryPlans = new Set<string>();
+  const recoveryPlanCalls: { runId: string; reason: string; startInput: AgentRunWorkflowInput }[] = [];
+  /** The run ids whose work sandbox ended during a wait for a human answer. */
+  const endedWorkSandboxes = new Set<string>();
+  /** What happens while the work sandbox of a run id resumes after an answer. */
+  const duringResume = new Map<string, () => Promise<void>>();
   const refineOverrides = new Map<string, (input: RefineActivityInput) => RefineActivityOutput>();
   /**
    * The conflicts the context double reports for one run id, in order. It reports them only on a
@@ -1239,6 +1250,28 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       activityOrder.push("describeRunFailure");
       return Promise.resolve(activityInput.message);
     },
+    // docs/specs/unattended-runs.md. The real activity writes the row of the recovery run once. The
+    // double plans one only for a run id in `recoveryPlans`, so every other failure posts as before.
+    planRecoveryRun: (activityInput: { runId: string; reason: RunFailureReason; message: string; startInput: AgentRunWorkflowInput }) => {
+      if (!recoveryPlans.has(activityInput.runId)) return Promise.resolve(null);
+      activityOrder.push("planRecoveryRun");
+      recoveryPlanCalls.push(activityInput);
+      return Promise.resolve({ runId: `recovery-${activityInput.runId}`, workflowId: `recovery:${activityInput.runId}`, line: recoveryLine(activityInput.reason, activityInput.message) });
+    },
+    releaseRecoveryRun: (): Promise<void> => {
+      activityOrder.push("releaseRecoveryRun");
+      return Promise.resolve();
+    },
+    stopRecoveryRun: (): Promise<void> => {
+      activityOrder.push("stopRecoveryRun");
+      return Promise.resolve();
+    },
+    // docs/specs/unattended-runs.md. The work sprite after a wait for a human answer.
+    keepWorkSandbox: async (activityInput: { runId: string; spriteId: string }) => {
+      activityOrder.push("keepWorkSandbox");
+      await duringResume.get(activityInput.runId)?.();
+      return { alive: !endedWorkSandboxes.has(activityInput.runId) };
+    },
     // docs/specs/draft-of-failed-run.md. The real activity reads the draft facts and may post the offer.
     offerDraft: (): Promise<void> => {
       activityOrder.push("offerDraft");
@@ -1505,6 +1538,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     refineCalls,
     contextCalls,
     refineOverrides,
+    recoveryPlans,
+    recoveryPlanCalls,
+    endedWorkSandboxes,
+    duringResume,
     contextConflicts,
     missingBranches,
     workItemInput,

@@ -82,7 +82,7 @@ import type { AppChangeIssuePort, AppChangeIssueStore } from "~/domain/setup/app
 import type { RepositorySetupMarks, RepositorySetupStore } from "~/domain/setup/repository-setup.js";
 import type { RunSkillStore } from "~/domain/runs/run-skill.js";
 import type { RunViewReader } from "~/domain/runs/run-view.js";
-import { createRecoveryActivities } from "./recovery.activities.js";
+import { createRecoveryActivities, type RecoveryRunPorts } from "./recovery.activities.js";
 import { createDraftActivities } from "./draft.activities.js";
 import type { RunDraftStore } from "~/domain/runs/run-draft.js";
 import { createIssueStatusActivities } from "./issue-status.activities.js";
@@ -226,6 +226,8 @@ export interface ActivityDependencies {
   organizationSkills?: OrganizationSkillsFactory | undefined;
   /** docs/specs/run-recovery.md. The facts of a failed run, for its failure post. */
   runViews?: RunViewReader | undefined;
+  /** docs/specs/unattended-runs.md. The recovery run of a failed run. */
+  recoveryRuns?: RecoveryRunPorts | undefined;
   /**
    * docs/specs/draft-of-failed-run.md. The facts and the record of a draft of a failed run. A
    * worker without it refuses every draft and offers none.
@@ -691,6 +693,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...createRecoveryActivities({
     runPageUrl: dependencies.runPageUrl,
     runViews: dependencies.runViews,
+    recoveryRuns: dependencies.recoveryRuns,
     redactor: dependencies.redactor,
     logger: dependencies.logger,
   }),

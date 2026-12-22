@@ -129,11 +129,12 @@ export const closedWithoutMergeLine = (blocker: Blocker, pullRequest: string): s
 
 /**
  * A run with a row and no workflow: it waits for its blockers, or, in drain mode, for the update
- * (docs/specs/drain-mode.md), or for the monthly budget of its product (docs/specs/cost-limits.md).
+ * (docs/specs/drain-mode.md), or for the monthly budget of its product (docs/specs/cost-limits.md), or
+ * it is a recovery run before its start (docs/specs/unattended-runs.md).
  */
-export type WaitingStatus = "WAITING_FOR_BLOCKERS" | "WAITING_FOR_UPDATE" | "WAITING_FOR_BUDGET";
+export type WaitingStatus = "WAITING_FOR_BLOCKERS" | "WAITING_FOR_UPDATE" | "WAITING_FOR_BUDGET" | "WAITING_FOR_RECOVERY";
 
-/** One run in WAITING_FOR_BLOCKERS, WAITING_FOR_UPDATE or WAITING_FOR_BUDGET. */
+/** One run in a waiting status. */
 export interface WaitingRun {
   id: string;
   status: WaitingStatus;
@@ -170,16 +171,15 @@ export interface WaitingRunStore {
   /** docs/specs/drain-mode.md. Every run that waits for the update, oldest first. */
   listHeld(): Promise<WaitingRun[]>;
   /**
-   * docs/specs/drain-mode.md. Moves a run from WAITING_FOR_BLOCKERS to WAITING_FOR_UPDATE. It answers
-   * false when another sweep, a stop or the start took the run.
+   * docs/specs/drain-mode.md. Moves a run from WAITING_FOR_BLOCKERS or WAITING_FOR_RECOVERY to
+   * WAITING_FOR_UPDATE. It answers false when another sweep, a stop or the start took the run.
    */
   holdForUpdate(runId: string): Promise<boolean>;
   /** docs/specs/cost-limits.md. Every run that waits for the monthly budget, oldest first. */
   listBudgetHeld(): Promise<WaitingRun[]>;
   /**
-   * docs/specs/cost-limits.md. Moves a run from WAITING_FOR_BLOCKERS or WAITING_FOR_UPDATE to
-   * WAITING_FOR_BUDGET while it still holds `from`. It answers false when another sweep, a stop or
-   * the start took the run.
+   * docs/specs/cost-limits.md. Moves a run from any other waiting status to WAITING_FOR_BUDGET
+   * while it still holds `from`. It answers false when another sweep, a stop or the start took the run.
    */
   holdForBudget(runId: string, from: Exclude<WaitingStatus, "WAITING_FOR_BUDGET">): Promise<boolean>;
   /** A run in any waiting status. */

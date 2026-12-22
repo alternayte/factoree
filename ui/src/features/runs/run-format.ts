@@ -58,6 +58,7 @@ export const STATUS_FILTERS = [
   "WAITING_FOR_BLOCKERS",
   "WAITING_FOR_UPDATE",
   "WAITING_FOR_BUDGET",
+  "WAITING_FOR_RECOVERY",
   "QUEUED",
   "IMPLEMENTING",
   "REPAIRING",
@@ -65,10 +66,16 @@ export const STATUS_FILTERS = [
 
 /**
  * A run with a row and no workflow yet: it waits for blockers, for the update of drain mode, or for
- * the monthly budget of its product (docs/specs/cost-limits.md).
+ * the monthly budget of its product (docs/specs/cost-limits.md), or it is a recovery run before its start
+ * (docs/specs/unattended-runs.md).
  */
 export function waitsWithoutWorkflow(status: string): boolean {
-  return status === "WAITING_FOR_BLOCKERS" || status === "WAITING_FOR_UPDATE" || status === "WAITING_FOR_BUDGET";
+  return (
+    status === "WAITING_FOR_BLOCKERS" ||
+    status === "WAITING_FOR_UPDATE" ||
+    status === "WAITING_FOR_BUDGET" ||
+    status === "WAITING_FOR_RECOVERY"
+  );
 }
 
 /** docs/specs/cost-limits.md. An amount in USD as the cost limits show it. */
