@@ -199,12 +199,17 @@ export class E2BSandbox implements Sandbox {
     await this.keepAlive(ref);
     const startedAt = Date.now();
     const envs = this.environmentFor(ref, command.env, command.isolated);
-    const result = await this.options.gateway.run(ref.id, commandLine([command.file, ...command.args], envs), {
-      cwd: this.resolveCwd(ref, command.cwd),
-      envs,
-      user: SANDBOX_USER,
-      timeoutMs: command.timeoutMs ?? 0,
-    });
+    // DI-21.563. A command can run longer than the idle time, and E2B would pause the sandbox under it.
+    // A failed keep-alive ends no command: the next one tries again, and the command reports its own fault.
+    const alive = setInterval(() => void this.keepAlive(ref).catch(() => undefined), KEEP_ALIVE_EVERY_MS);
+    const result = await this.options.gateway
+      .run(ref.id, commandLine([command.file, ...command.args], envs), {
+        cwd: this.resolveCwd(ref, command.cwd),
+        envs,
+        user: SANDBOX_USER,
+        timeoutMs: command.timeoutMs ?? 0,
+      })
+      .finally(() => clearInterval(alive));
     const durationMs = Date.now() - startedAt;
     if (result.timedOut) {
       return { exitCode: 124, stdout: result.stdout, stderr: "the command reached its timeout", timedOut: true, durationMs };
