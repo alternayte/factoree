@@ -128,6 +128,22 @@ Spec: [`docs/specs/check-faults.md`](../specs/check-faults.md).
 | 3 | A criterion that names a click freezes as `browser`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
 | 4 | A run where VAL-UI-002 passes in attempt 1 and fails twice in attempt 2, with no blocking finding, shows VAL-UI-002 as UNSTABLE, spends no repair on it, and publishes a draft pull request that lists it first. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | d5a47563afe2c93a90e10534300f514eb4ef9fc1 |
 
+## check-file-policy
+
+Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | not run | by hand |  |  |  |  |  |
+| 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | not run | by hand |  |  |  |  |  |
+| 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | not run | by hand |  |  |  |  |  |
+| 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | not run | by hand |  |  |  |  |  |
+| 6 | A patch that only reformats a test file is not marked. | not run | by hand |  |  |  |  |  |
+| 7 | A patch that deletes a test file that still passes is marked. | not run | by hand |  |  |  |  |  |
+| 8 | A patch that adds a new test file has no `original_tests` row. | not run | by hand |  |  |  |  |  |
+
 ## check-isolation
 
 Spec: [`docs/specs/check-isolation.md`](../specs/check-isolation.md).
@@ -925,6 +941,23 @@ Spec: [`docs/specs/sandbox-url.md`](../specs/sandbox-url.md).
 | 3 | `FACTOREE_SANDBOX_URL` set to a host the sandbox cannot resolve: the run shows a `context_gateway_unreachable` event, the "Context search" section shows "Gateway unreachable", the context contract holds the keyword suggestions, and the run continues. | not run | by hand |  |  |  |  |  |
 | 4 | The same URL on a retro with web search: the retro page lists the `gateway_unreachable` fault, and the retro ends with findings from the run data. | not run | by hand |  |  |  |  |  |
 
+## sayso-early-review
+
+Spec: [`docs/specs/sayso-early-review.md`](../specs/sayso-early-review.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | "Test connection" in Install settings shows the Sayso version. | not run | by hand |  |  |  |  |  |
+| 2 | A run whose first patch has a Sayso blocker shows one repair on its run page, and its pull request opens with that finding marked fixed. | not run | by hand |  |  |  |  |  |
+| 3 | The pull request shows the Sayso check complete within a minute of opening, and the Sayso review page lists one round for that head. | not run | by hand |  |  |  |  |  |
+| 4 | A draft pull request with a finished early review shows the Sayso check. | not run | by hand |  |  |  |  |  |
+| 5 | A pull request whose only open finding is a minor starts no PR follow-up run. | not run | by hand |  |  |  |  |  |
+| 6 | With Sayso stopped, a good run still opens its pull request, and the proof pack says that the early review is missing. | not run | by hand |  |  |  |  |  |
+| 7 | At L4, auto-merge stays off until Sayso finishes the head, on a repository whose ruleset does not name the Sayso check. | not run | by hand |  |  |  |  |  |
+| 8 | After a push to a Factoree pull request, the follow-up run starts within a minute of the last review app check. | not run | by hand |  |  |  |  |  |
+
 ## secret-in-patch
 
 Spec: [`docs/specs/secret-in-patch.md`](../specs/secret-in-patch.md).
@@ -1003,6 +1036,38 @@ Spec: [`docs/specs/system-packages.md`](../specs/system-packages.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 3 | A Kiln run and an E2B run of a repository with `bootstrap.systemPackages` load the installed library in their verify commands, and their check sprites start sealed. | not run | by hand |  |  |  |  |  |
+
+## test-review
+
+Spec: [`docs/specs/test-review.md`](../specs/test-review.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | With the switch on, a retro over a repository whose `test` command takes 8 minutes starts one test review. The next retro in the same month starts none. | not run | by hand |  |  |  |  |  |
+| 2 | The review page lists the slowest tests and the time that no test explains. | not run | by hand |  |  |  |  |  |
+| 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | not run | by hand |  |  |  |  |  |
+| 4 | A repository with a copied test gets a removal finding with its count of caught faults. | not run | by hand |  |  |  |  |  |
+| 5 | A test that alone catches a fault gets no removal finding, and the review names the fault. | not run | by hand |  |  |  |  |  |
+| 6 | A Go repository and a .NET repository both get a fault check, with no mutation tool installed. | not run | by hand |  |  |  |  |  |
+| 7 | A test review never holds a sandbox slot that a waiting run needs to start. | not run | by hand |  |  |  |  |  |
+| 8 | "Create issue" on a removal finding opens a pull request that stays open for a person under `hold`. | not run | by hand |  |  |  |  |  |
+
+## unattended-runs
+
+Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run whose worker raises an internal error ends FAILED, and its agent session shows one line and a new run. No reply is needed. | not run | by hand |  |  |  |  |  |
+| 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | not run | by hand |  |  |  |  |  |
+| 3 | A run stopped by a person, or ended by its cost cap, starts no recovery run. | not run | by hand |  |  |  |  |  |
+| 4 | An answer given 3 hours after the question continues the run on a product with a 90 minute limit. | not run | by hand |  |  |  |  |  |
+| 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | not run | by hand |  |  |  |  |  |
+| 6 | Turning on "Allow auto-merge" in the repository turns on auto-merge for an open L4 pull request within 6 hours. | not run | by hand |  |  |  |  |  |
 
 ## validator-prompt-facts
 

@@ -151,3 +151,9 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - spec delta: the requirements that one run adds, modifies or removes per OpenSpec capability, proposed by the refiner and frozen with the validation contract. Avoid: spec diff, spec patch, spec update.
 - Factoree schema: the OpenSpec schema in openspec/schemas/factoree/ that Factoree owns, with proposal.md and spec deltas only. Avoid: lean schema, Factoree template.
 - design record: the design.md that Factoree renders from frozen data into an OpenSpec change, under the spec-driven section names. Avoid: design doc, rendered design, decision log.
+- early review: a Sayso review of a captured patch before its pull request opens. Avoid: pre-review, pre-PR review.
+- recovery run: the one new run that Factoree starts by itself after a fault outside the ticket, the configuration and the change. Avoid: auto-retry, restart, rerun.
+- check file policy: the product setting that decides what a change to a check-defining file or a weakened test does: hold, draft or allow. Avoid: draft rule, safety toggle.
+- original tests run: the run of the base version of edited test files against the new code. Avoid: old tests check, test replay.
+- test review: the background workflow that measures the tests of one repository and proposes speed-ups and removals. Avoid: test diet, test audit, test cleanup.
+- fault check: the proof that the remaining tests still catch each small fault put into the code that the candidate tests cover. Avoid: mutation test, mutation run.
