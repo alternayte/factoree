@@ -6,6 +6,7 @@ import type { ServicesConfig, TestReportConfig, VerificationCommand } from "~/do
 import type { ValidationContractStore } from "~/domain/validation/validation-contract-store.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { attachRunnerEnvironment } from "~/domain/products/runner-credentials.js";
 import { rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
@@ -13,8 +14,9 @@ import { TRUSTED_ENVIRONMENT, trustedGit } from "~/domain/publishing/trusted-git
 import { guardAgainstForbiddenMaterial } from "~/domain/runs/implementer-input.js";
 import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
 import { pauseServices, startServices } from "~/domain/runs/services.js";
+import { readSandboxFault, readSandboxPeak, reportSandboxFault, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import { runVerification, type VerificationCheckResult } from "~/domain/runs/verification.js";
-import { DELETED_TESTS_REASON, missingTests, testPathsIn, type TestFileChange, type WeakenedTests } from "~/domain/validation/original-tests.js";
+import { DELETED_TESTS_REASON, missingTests, testPathsIn, type TestFileChanges, type WeakenedTests } from "~/domain/validation/original-tests.js";
 import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import { parseTestReport, type TestReport } from "~/domain/validation/test-report.js";
 import { testSecretsOf } from "./base-run.activities.js";
@@ -29,6 +31,10 @@ export interface OriginalTestsActivityDependencies {
   registryMappings?: RegistryMappingSource | undefined;
   logger: Logger;
   stages?: RunStageStore | undefined;
+  /** docs/specs/run-diagnostics.md. A sandbox fault writes a run event. */
+  events?: RunEventRecorder | undefined;
+  /** docs/specs/sandbox-memory-and-size.md. Starts the setup run after a sandbox fault. */
+  onSandboxFault?: SandboxFaultSink | undefined;
 }
 
 /** One target of the check sprite, with what its own config says about its tests. */
@@ -99,37 +105,80 @@ const putFiles = async (
   }
 };
 
-/** Puts the base version of each changed test file back. The new path of a renamed file goes. */
-const putOriginals = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, changes: readonly TestFileChange[]) =>
+/**
+ * Puts the base version of each changed test file back. The new path of a renamed file goes, and so
+ * does each test file the patch adds: it can need a helper that has its base version now.
+ */
+const putOriginals = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, { changes, added }: TestFileChanges) =>
   putFiles(dependencies, ref, target.path, target.baseSha, {
     put: changes.map((change) => change.path),
-    remove: changes.flatMap((change) => (change.renamedTo === undefined ? [] : [change.renamedTo])),
+    remove: [...changes.flatMap((change) => (change.renamedTo === undefined ? [] : [change.renamedTo])), ...added],
   });
 
 /** Puts the version of the patch back, from the tree Factoree captured. */
-const putPatch = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, changes: readonly TestFileChange[]) =>
+const putPatch = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, { changes, added }: TestFileChanges) =>
   putFiles(dependencies, ref, target.path, target.treeSha, {
-    put: changes.flatMap((change) => (change.change === "deleted" ? [] : [change.renamedTo ?? change.path])),
+    put: [...changes.flatMap((change) => (change.change === "deleted" ? [] : [change.renamedTo ?? change.path])), ...added],
     remove: changes.flatMap((change) => (change.change === "deleted" || change.renamedTo !== undefined ? [change.path] : [])),
   });
 
-const failureReason = (name: string, check: VerificationCheckResult): string =>
-  check.timedOut
-    ? `the original test files do not pass on this change: the verify command ${name} ran out of time`
-    : `the original test files do not pass on this change: the verify command ${name} failed with exit code ${String(check.exitCode)}`;
+/** The exit codes of a command that a signal stopped: an abort, a kill, a segmentation fault and a stop. */
+const SIGNAL_EXITS = new Set([134, 137, 139, 143]);
+
+/** What the check of each target needs from the activity. */
+interface CheckContext {
+  input: RunOriginalTestsInput;
+  environment: Record<string, string>;
+  mappings: readonly RegistryMapping[];
+  deadline: number;
+  log: Record<string, unknown>;
+}
 
 export const createOriginalTestsActivities = (dependencies: OriginalTestsActivityDependencies) => {
+  /** Why a command did not run to its end, so its result says nothing about a test. Null when it did. */
+  const cutShort = async (ref: SandboxRef, context: CheckContext, repository: string | null, name: string, check: VerificationCheckResult): Promise<string | null> => {
+    if (check.passed) return null;
+    if (check.timedOut) return `${name} ran out of time`;
+    const { fault } = await readSandboxFault(dependencies.sandbox, ref, { exitCode: check.exitCode, stoppedByFactoree: false, output: check.log ?? "" });
+    if (fault !== null) {
+      const { tenantId, productId, runId, attempt } = context.input;
+      await reportSandboxFault({
+        recorder: dependencies.events,
+        sink: dependencies.onSandboxFault,
+        tenantId,
+        productId,
+        repositoryFullName: repository,
+        subject: { runId },
+        stage: "REVIEWING",
+        attempt,
+        step: "original_tests",
+        checkName: name,
+        command: check.command,
+        exitCode: check.exitCode,
+        log: check.log,
+        fault,
+        peak: await readSandboxPeak(dependencies.sandbox, ref),
+        idempotencyKey: `run:${runId}:original_tests:${String(attempt)}:${check.name}:event`,
+      });
+    }
+    if (fault?.kind === "sandbox_out_of_memory") return `the kernel stopped ${name} out of memory: it killed ${fault.killed.join(", ")}`;
+    if (fault?.kind === "sandbox_disk_full") return `${name} hit a full disk`;
+    return SIGNAL_EXITS.has(check.exitCode) ? `${name} was stopped with exit code ${String(check.exitCode)}` : null;
+  };
+
   /** The marks of one target whose patch edits or deletes a test file. */
   const checkTarget = async (
     ref: SandboxRef,
     target: OriginalTestsTarget,
-    changes: readonly TestFileChange[],
-    context: { environment: Record<string, string>; mappings: readonly RegistryMapping[]; deadline: number; log: Record<string, unknown> },
+    testFiles: TestFileChanges,
+    context: CheckContext,
   ): Promise<WeakenedTests[]> => {
+    const { changes } = testFiles;
     const named = (path: string): string => (target.repository === null ? path : `${target.repository}/${path}`);
     const files = changes.map((change) => named(change.path));
     const deleted = changes.filter((change) => change.change === "deleted").map((change) => named(change.path));
     const weakened: WeakenedTests[] = deleted.length === 0 ? [] : [{ files: deleted, reason: DELETED_TESTS_REASON, output: null }];
+    const mark = (reason: string, check: VerificationCheckResult | null): WeakenedTests => ({ files, reason, output: check?.log == null ? null : check.log.slice(-OUTPUT_LIMIT) });
 
     const nameOf = (command: VerificationCommand): string =>
       target.repository !== null && command.name.startsWith(`${target.repository}: `) ? command.name.slice(target.repository.length + 2) : command.name;
@@ -148,6 +197,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
       });
       const check = outcome.checks[0];
       if (check === undefined) throw new Error(`the verify command ${command.name} gave no result`);
+      // The sandbox call itself failed, so no command ran. The activity retry runs it again.
+      if (check.exitCode === -1 && !check.timedOut) throw new Error(`the sandbox did not run the verify command ${command.name}: ${check.log?.trim() ?? "no cause was given"}`);
       return check;
     };
 
@@ -163,48 +214,69 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
       return read.exitCode === 0 ? parseTestReport(read.stdout) : null;
     };
     const mapSources = () => rewriteRegistrySources(dependencies.sandbox, ref, target.path, context.mappings, "forward");
-
-    await putOriginals(dependencies, ref, target, changes);
-    await mapSources();
-    await dropReport();
-    for (const command of testCommand === undefined ? target.commands : [testCommand]) {
-      const check = await run(command);
-      if (!check.passed) {
-        return [...weakened, { files, reason: failureReason(nameOf(command), check), output: check.log === null ? null : check.log.slice(-OUTPUT_LIMIT) }];
-      }
-    }
-
-    // docs/specs/check-file-policy.md. The original files pass, so only a missing test can still weaken them.
     const reportCommand: VerificationCommand | undefined =
       report === null
         ? undefined
         : report.run === null
           ? testCommand
           : { name: "test report", run: report.run, workingDirectory: target.path, env: target.environment };
-    if (report === null || reportCommand === undefined) return weakened;
-    if (report.run !== null) {
-      await dropReport();
-      await run(reportCommand);
-    }
-    const original = await readReport();
-    let patch: TestReport | null = null;
-    if (original !== null) {
-      await putPatch(dependencies, ref, target, changes);
+    const reportName = report?.run === null ? `the verify command ${TEST_COMMAND}` : "the test report command";
+
+    /** The mark of the original files, or null when they pass, with their report when there is one. */
+    const runOriginals = async (): Promise<{ mark: WeakenedTests | null; report: TestReport | null }> => {
+      await putOriginals(dependencies, ref, target, testFiles);
       await mapSources();
       await dropReport();
-      await run(reportCommand);
-      patch = await readReport();
+      for (const command of testCommand === undefined ? target.commands : [testCommand]) {
+        const check = await run(command);
+        if (check.passed) continue;
+        const name = `the verify command ${nameOf(command)}`;
+        const cut = await cutShort(ref, context, target.repository, name, check);
+        const reason =
+          cut === null
+            ? `the original test files do not pass on this change: ${name} failed with exit code ${String(check.exitCode)}`
+            : `the original test files did not run to the end on this change: ${cut}`;
+        return { mark: mark(reason, check), report: null };
+      }
+      // docs/specs/check-file-policy.md. The original files pass, so only a missing test can still weaken them.
+      if (report === null || reportCommand === undefined) return { mark: null, report: null };
+      if (report.run !== null) {
+        await dropReport();
+        const check = await run(reportCommand);
+        const cut = await cutShort(ref, context, target.repository, reportName, check);
+        if (cut !== null) return { mark: mark(`the original test files did not run to the end on this change: ${cut}`, check), report: null };
+      }
+      const original = await readReport();
+      if (original === null) {
+        dependencies.logger.warn("a test report was not readable, so the original tests run compared no tests", {
+          ...context.log,
+          repository: target.repository,
+          report: report.report,
+        });
+      }
+      return { mark: null, report: original };
+    };
+
+    const { mark: originalMark, report: original } = await runOriginals();
+    try {
+      // The next target of a change set can read this checkout, so the patch comes back in each case.
+      await putPatch(dependencies, ref, target, testFiles);
+      await mapSources();
+    } catch (error) {
+      if (originalMark === null) throw error;
+      dependencies.logger.warn("the test files of the patch were not put back", { ...context.log, repository: target.repository, error: String(error) });
     }
-    if (original === null || patch === null) {
-      dependencies.logger.warn("a test report was not readable, so the original tests run compared no tests", {
-        ...context.log,
-        repository: target.repository,
-        report: report.report,
-        side: original === null ? "original" : "patch",
-      });
-      return weakened;
+    if (originalMark !== null) return [...weakened, originalMark];
+    if (original === null || reportCommand === undefined) return weakened;
+
+    await dropReport();
+    const check = await run(reportCommand);
+    const cut = await cutShort(ref, context, target.repository, reportName, check);
+    const patch = cut === null ? await readReport() : null;
+    if (patch === null) {
+      return [...weakened, mark(`Factoree could not compare the tests of this change with the original ones: ${cut ?? `${reportName} left no report that Factoree can read`}`, check)];
     }
-    const missing = missingTests(original, patch, changes);
+    const missing = missingTests(original, patch, testFiles);
     if (missing.length === 0) return weakened;
     const more = missing.length - MISSING_TESTS_SHOWN;
     return [
@@ -225,16 +297,16 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     const ref: SandboxRef = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
     const contract = await dependencies.contracts.findByRun(input.tenantId, input.runId);
     const testPaths = (contract?.assertions ?? []).flatMap((assertion) => (assertion.testPath === undefined ? [] : [assertion.testPath]));
-    const work: Array<{ target: OriginalTestsTarget; changes: TestFileChange[] }> = [];
+    const work: Array<{ target: OriginalTestsTarget; testFiles: TestFileChanges }> = [];
     for (const target of input.targets) {
-      const changes = await readTestFileChanges(dependencies, {
+      const testFiles = await readTestFileChanges(dependencies, {
         ref,
         path: target.path,
         baseSha: target.baseSha,
         tree: target.treeSha,
         testPaths: target.repository === null ? testPaths : testPathsIn(testPaths, target.repository),
       });
-      if (changes.length > 0) work.push({ target, changes });
+      if (testFiles.changes.length > 0) work.push({ target, testFiles });
     }
     if (work.length === 0) return { weakened: [] };
 
@@ -250,11 +322,11 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
       { tenantId: input.tenantId, runId: input.runId, stage: "original_tests", attempt: input.attempt, sandboxId: input.spriteId },
       async () => {
         const found: WeakenedTests[] = [];
-        for (const { target, changes } of work) {
+        for (const { target, testFiles } of work) {
           // DI-21.146. Each target of a change set runs with its own stack alone.
           if (target.services !== null) await startServices(dependencies.sandbox, ref, target.path, target.services);
           try {
-            found.push(...(await checkTarget(ref, target, changes, { environment, mappings, deadline, log })));
+            found.push(...(await checkTarget(ref, target, testFiles, { input, environment, mappings, deadline, log })));
           } finally {
             if (target.services !== null) await pauseServices(dependencies.sandbox, ref, target.path, target.services);
           }
@@ -262,7 +334,7 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
         return found;
       },
     );
-    dependencies.logger.info("original tests run finished", { ...log, files: work.reduce((total, item) => total + item.changes.length, 0), weakened: weakened.length });
+    dependencies.logger.info("original tests run finished", { ...log, files: work.reduce((total, item) => total + item.testFiles.changes.length, 0), weakened: weakened.length });
     return { weakened };
   };
 

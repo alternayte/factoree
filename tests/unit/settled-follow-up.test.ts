@@ -256,6 +256,7 @@ const build = (
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),

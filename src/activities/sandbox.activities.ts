@@ -1,3 +1,5 @@
+import { testPathsIn } from "~/domain/validation/original-tests.js";
+import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import { captureWithOpenSpec, openSpecChangeOf, validateOpenSpecInCheckSprite, type OpenSpecCaptureContext } from "./openspec-capture.js";
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
@@ -353,6 +355,12 @@ export interface PrepareCheckSandboxActivityOutput extends PrepareSandboxActivit
    * for a run with one target.
    */
   checkedTargets?: CheckedTarget[];
+  /**
+   * docs/specs/check-file-policy.md. The test files of the base that the merge of a bring-current run
+   * edits or deletes, as `<owner/repo>/<path>` in a change set. A run with a reviewer reads them from
+   * the review. Absent in an older history.
+   */
+  testFiles?: string[];
 }
 
 const MILLISECONDS_PER_HOUR = 3_600_000;
@@ -1044,7 +1052,7 @@ const prepareSetCheckSandbox = async (
  */
 const prepareSetBringCurrentSandbox = async (
   dependencies: SandboxActivityDependencies,
-  input: PrepareSandboxActivityInput & { patchSha256: string; mergeRepository: string },
+  input: PrepareSandboxActivityInput & { patchSha256: string; mergeRepository: string; testPaths?: string[] },
 ): Promise<PrepareCheckSandboxActivityOutput> => {
   const patchDependencies = await patchDependenciesOf(dependencies, input);
   const merged = (input.targets ?? []).find((target) => target.repository.toLowerCase() === input.mergeRepository.toLowerCase());
@@ -1055,6 +1063,7 @@ const prepareSetBringCurrentSandbox = async (
   delete checkInput.pullRequestHead;
   delete checkInput.pullRequestMerge;
   const captured = new Map<string, VerifiedPatch>();
+  const testFiles: string[] = [];
   const prepared = await build(dependencies, checkInput, async (ref, _primaryPath, targets) => {
     for (const target of targets) {
       const spec = (input.targets ?? []).find((candidate) => candidate.repository === target.repository);
@@ -1072,6 +1081,14 @@ const prepareSetBringCurrentSandbox = async (
       } else {
         captured.set(target.repository, await capturePatch(patchDependencies, { ref, primaryPath: target.path, baseSha: spec.ref }));
       }
+      const read = await readTestFileChanges(patchDependencies, {
+        ref,
+        path: target.path,
+        baseSha: spec.ref,
+        tree: captured.get(target.repository)?.treeSha ?? null,
+        testPaths: testPathsIn(input.testPaths ?? [], target.repository),
+      });
+      testFiles.push(...read.changes.map((change) => `${target.repository}/${change.path}`));
     }
   });
   const sameBases = (input.targets ?? []).every(
@@ -1119,6 +1136,7 @@ const prepareSetBringCurrentSandbox = async (
     changedFiles,
     checkDefiningFiles: checkedTargets.flatMap((target) => checkDefiningFilesOf(target.changedFiles).map((file) => `${target.repository}/${file}`)),
     checkedTargets,
+    testFiles,
   };
 };
 
@@ -1462,6 +1480,8 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
        * merged target stays at its merge commit.
        */
       mergeRepository?: string;
+      /** docs/specs/check-file-policy.md. The frozen test paths of the contract. Absent in an older history. */
+      testPaths?: string[];
     },
   ): Promise<PrepareCheckSandboxActivityOutput> {
     await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
@@ -1479,6 +1499,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
           const patchBase64 = await dependencies.runs.lastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.primary.url));
           if (patchBase64 === null) throw new PatchError("the run holds no patch of the merge of the base, so Factoree checks nothing.");
           let applied: VerifiedPatch | null = null;
+          let testFiles: string[] = [];
           const checkInput: PrepareSandboxActivityInput = { ...input };
           delete checkInput.pullRequestHead;
           delete checkInput.pullRequestMerge;
@@ -1491,6 +1512,8 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
                   "Factoree checks only the merge it computed.",
               );
             }
+            const read = await readTestFileChanges(patchDependencies, { ref, path: primaryPath, baseSha, tree: applied.treeSha, testPaths: input.testPaths ?? [] });
+            testFiles = read.changes.map((change) => change.path);
           });
           const recaptured = applied as VerifiedPatch | null;
           if (recaptured === null || prepared.checkout.primary.baseSha !== baseSha) {
@@ -1514,6 +1537,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
             treeSha: recaptured.treeSha,
             changedFiles: recaptured.changedFiles,
             checkDefiningFiles: checkDefiningFilesOf(recaptured.changedFiles),
+            testFiles,
           };
         },
         (output) => output.spriteId,

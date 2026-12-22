@@ -44,6 +44,8 @@ import {
   ReviewReportInvalidError,
   type ReviewFinding,
   type ReviewGuideEntry,
+  type ReviewTestEdit,
+  testEditsOf,
 } from "~/domain/review/review-report.js";
 import { decideReview, failureLine } from "~/domain/review/blocking.js";
 import { testPathsIn } from "~/domain/validation/original-tests.js";
@@ -163,6 +165,8 @@ export interface ReviewActivityOutput {
    * starts from them. Absent in a history from before it existed, and when the change has none.
    */
   testFiles?: string[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves, as the reviewer says. Absent with `testFiles`. */
+  testEdits?: ReviewTestEdit[];
   /**
    * The git tree object of the primary worktree, taken after the Reviewer session returned. It
    * is the identity of the content the independent review examined. The publication compares it
@@ -504,7 +508,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       const frozenTestPaths = storedContract.assertions.flatMap((assertion) => (assertion.testPath === undefined ? [] : [assertion.testPath]));
       const testFiles: Array<{ path: string; change: "edited" | "deleted" }> = [];
       for (const target of setTargets ?? [{ repository: null, path: input.primaryPath, baseSha: input.baseSha }]) {
-        const changes = await readTestFileChanges(dependencies, {
+        const { changes } = await readTestFileChanges(dependencies, {
           ref,
           path: target.path,
           baseSha: target.baseSha,
@@ -821,7 +825,15 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         reportUsable: true,
         reportProblem: null,
         changedFiles: diff.changedFiles,
-        ...(testFiles.length === 0 ? {} : { testFiles: testFiles.map((file) => file.path) }),
+        ...(testFiles.length === 0
+          ? {}
+          : {
+              testFiles: testFiles.map((file) => file.path),
+              testEdits: testEditsOf(
+                report.testEdits,
+                testFiles.map((file) => file.path),
+              ).map((edit) => ({ path: edit.path, reason: dependencies.redactor.redactText(edit.reason) })),
+            }),
         // The identity of the reviewed content. The publication refuses a tree that differs.
         worktreeSha: afterFingerprint,
         hang: null,

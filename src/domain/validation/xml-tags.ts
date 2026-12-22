@@ -30,9 +30,8 @@ const TAG = /<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*')
  */
 export const xmlTags = function* (content: string): Generator<XmlTag> {
   const stripped = content
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
-    .replace(/<\?[\s\S]*?\?>/g, "")
+    // One pass: the construct that starts first wins, so `<!--` in the CDATA of a log starts no comment.
+    .replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>/g, "")
     .replace(/<!DOCTYPE[^>[]*(?:\[[\s\S]*?\])?\s*>/gi, "");
   for (const match of stripped.matchAll(TAG)) {
     const attributes = new Map<string, string>();

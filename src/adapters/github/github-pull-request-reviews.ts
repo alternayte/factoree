@@ -67,6 +67,8 @@ const restLogin = (author: unknown): string => {
 
 /** The most pages Factoree reads of one list, at 100 entries a page. */
 const MAX_PAGES = 10;
+/** GitHub lists at most 3,000 files of a pull request. */
+const MAX_FILE_PAGES = 30;
 
 const WRITE_PERMISSIONS = new Set(["admin", "maintain", "write"]);
 
@@ -383,15 +385,20 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
     return findings;
   }
 
-  async changedFiles(slug: string, number: number, installationId: string): Promise<PullRequestFileOnGitHub[]> {
-    return (await this.list(slug, `/pulls/${String(number)}/files`, installationId)).flatMap((file) =>
-      typeof file.filename === "string" ? [{ path: file.filename, status: text(file.status) ?? "modified", previousPath: text(file.previous_filename) }] : [],
-    );
+  async changedFiles(slug: string, number: number, installationId: string): Promise<{ files: PullRequestFileOnGitHub[]; cut: boolean }> {
+    const entries = await this.list(slug, `/pulls/${String(number)}/files`, installationId, MAX_FILE_PAGES);
+    return {
+      files: entries.flatMap((file) =>
+        typeof file.filename === "string" ? [{ path: file.filename, status: text(file.status) ?? "modified", previousPath: text(file.previous_filename) }] : [],
+      ),
+      // GitHub gives no sign of a cut list, so a full one counts as cut.
+      cut: entries.length >= MAX_FILE_PAGES * 100,
+    };
   }
 
-  private async list(slug: string, path: string, installationId: string): Promise<Array<Record<string, unknown>>> {
+  private async list(slug: string, path: string, installationId: string, pages = MAX_PAGES): Promise<Array<Record<string, unknown>>> {
     const entries: Array<Record<string, unknown>> = [];
-    for (let page = 1; page <= MAX_PAGES; page += 1) {
+    for (let page = 1; page <= pages; page += 1) {
       const body = await this.http.repository(slug, `${path}?per_page=100&page=${String(page)}`, { method: "GET" }, installationId, READ_SCOPE);
       const items = Array.isArray(body) ? body : [];
       for (const item of items) if (isRecord(item)) entries.push(item);

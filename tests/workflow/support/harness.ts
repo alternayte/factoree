@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/require-await -- test activity doubles intentionally return immediately */
 import type { RunOriginalTestsInput, RunOriginalTestsOutput } from "~/activities/original-tests.activities.js";
 import type { SkillOutcomeInput, SubmitSkillProposalsInput } from "~/activities/skill-registry.activities.js";
+import type { Activities } from "~/activities/index.js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Context } from "@temporalio/activity";
@@ -27,6 +28,7 @@ import type {
 } from "~/activities/refinement.activities.js";
 import type {
   PrepareCheckSandboxActivityInput,
+  PrepareCheckSandboxActivityOutput,
   PrepareSandboxActivityInput,
   PrepareSandboxActivityOutput,
 } from "~/activities/sandbox.activities.js";
@@ -374,6 +376,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const publishCalls: PublishActivityInput[] = [];
   /** docs/specs/check-file-policy.md. The check-defining files of the check sprite, by run id. */
   const checkDefiningFiles = new Map<string, string[]>();
+  /** docs/specs/check-file-policy.md. What the check sprite of a bring-current run gives beside the defaults, per run id. */
+  const bringCurrentSprites = new Map<string, Partial<PrepareCheckSandboxActivityOutput>>();
+  const bringCurrentPrepared: Parameters<Activities["prepareBringCurrentSandbox"]>[0][] = [];
+  const recordCheckFilesCalls: Array<{ tenantId: string; pullRequestId: string; headSha: string; checkFiles: string[] }> = [];
   const originalTestsCalls: RunOriginalTestsInput[] = [];
   const originalTestsOutcomes = new Map<string, (attempt: number) => RunOriginalTestsOutput | Promise<RunOriginalTestsOutput>>();
   /** Every recorded `publishProofPack` call, in order. */
@@ -761,6 +767,39 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         checkDefiningFiles: checkDefiningFiles.get(activityInput.runId) ?? [],
       };
     },
+    // docs/specs/pr-review-merge-and-deploy.md, D1. A clean merge of the base, its sprite and its push.
+    mergeBaseIntoPullRequest: async () => ({ kind: "merged" as const, baseSha: "c".repeat(40), patchSha256: "d".repeat(64), changedFiles: ["src/a.ts"], byteLength: 10 }),
+    adoptValidationContract: async () => ({ sha256: "e".repeat(64), goal: "The goal.", hasPlan: true, automatedAssertions: 1, testPaths: ["checks/total.sh"] }),
+    prepareBringCurrentSandbox: async (activityInput: Parameters<Activities["prepareBringCurrentSandbox"]>[0]): Promise<PrepareCheckSandboxActivityOutput> => {
+      activityOrder.push("prepareBringCurrentSandbox");
+      bringCurrentPrepared.push(activityInput);
+      return {
+        spriteId: `check-${activityInput.runId}`,
+        adapter: "fake",
+        workspacePath: "/workspace",
+        primaryPath: "/workspace/primary",
+        baseSha: "c".repeat(40),
+        referencePaths: [],
+        referenceBaseShas: [],
+        baselineCheckpointId: null,
+        runtime: DEFAULT_PROJECT_RUNTIME_CONFIG,
+        verifyCommands: DEFAULT_VERIFY_COMMANDS,
+        preview: null,
+        repositoryInstructions: "Use the existing test idiom.",
+        skills: [],
+        patchSha256: activityInput.patchSha256,
+        treeSha: "b".repeat(40),
+        changedFiles: ["src/a.ts"],
+        checkDefiningFiles: checkDefiningFiles.get(activityInput.runId) ?? [],
+        ...bringCurrentSprites.get(activityInput.runId),
+      };
+    },
+    pushBringCurrentMerge: async () => ({ kind: "pushed" as const, commitSha: "f".repeat(40), patchSha256: "d".repeat(64) }),
+    recordCheckFiles: async (activityInput: { tenantId: string; pullRequestId: string; headSha: string; checkFiles: string[] }) => {
+      recordCheckFilesCalls.push(activityInput);
+      return { recorded: true };
+    },
+    setChangeSetStatuses: async () => ({ set: [], failed: [] }),
     // docs/specs/refiner-agent.md. The default refiner proposes nothing, so the Run keeps the
     // criteria the Work Item states. A test sets its own proposal per Run.
     proposeRefinement: async (activityInput: ProposeRefinementActivityInput) => {
@@ -1448,6 +1487,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     recordRunTargetEdgesCalls,
     recordPullRequestCalls,
     checkDefiningFiles,
+    bringCurrentSprites,
+    bringCurrentPrepared,
+    recordCheckFilesCalls,
     originalTestsCalls,
     originalTestsOutcomes,
     pullRequestWorkflowRuns,

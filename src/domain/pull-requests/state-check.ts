@@ -4,7 +4,7 @@
  * in place, and its conclusion is `success` or `neutral`, never `failure`, so it never gates a merge.
  */
 import type { BringCurrentInput } from "./bring-current.js";
-import { checkFileHoldLine } from "./auto-merge.js";
+import { checkFileHoldLine, NO_CHECK_FILE_HOLD, type CheckFileHold } from "./auto-merge.js";
 import { followUpParts, type PrFollowUpInput } from "./pr-follow-up.js";
 
 export const STATE_CHECK_NAME = "Factoree";
@@ -107,17 +107,18 @@ const summaryOf = (paragraphs: ReadonlyArray<string | readonly string[]>): strin
     .join("\n\n");
 
 /**
- * The check run of one state, with the links of its summary. `heldFiles` are the files that hold an L4
+ * The check run of one state, with the links of its summary. `held` is what holds an L4
  * merge of this head back (docs/specs/check-file-policy.md): each completed state of the head names them.
  */
-export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, heldFiles: readonly string[] = []): StateCheckView => {
-  const hold = heldFiles.length === 0 ? "" : `Auto-merge stays off. ${checkFileHoldLine(heldFiles)}`;
+export const stateCheckView = (state: StateCheckState, links: StateCheckLinks, held: CheckFileHold = NO_CHECK_FILE_HOLD): StateCheckView => {
+  const holdLine = checkFileHoldLine(held);
+  const hold = holdLine === null ? "" : `Auto-merge stays off. ${holdLine}`;
   switch (state.kind) {
     case "waiting":
       return {
         status: "completed",
         conclusion: "success",
-        title: title(heldFiles.length === 0 ? NEXT_EVENT : `Auto-merge stays off for a human: ${heldFiles.join(", ")}`),
+        title: title(holdLine === null ? NEXT_EVENT : `Auto-merge stays off for a human: ${held.files.length === 0 ? "GitHub lists only a part of the changed files" : held.files.join(", ")}`),
         summary: summaryOf(["Factoree does nothing on this head now.", hold, `${NEXT_EVENT}.`, linkLines(links)]),
       };
     case "settling": {

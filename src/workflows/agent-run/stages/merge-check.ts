@@ -66,7 +66,11 @@ export const checkMerge = async (
     );
   }
 
-  const checkInput = { ...oneOffSpriteInput(run, repository, merged.baseSha), patchSha256: merged.patchSha256 };
+  const checkInput = {
+    ...oneOffSpriteInput(run, repository, merged.baseSha),
+    patchSha256: merged.patchSha256,
+    ...(adopted.testPaths === undefined ? {} : { testPaths: adopted.testPaths }),
+  };
   const setTargets =
     set === null
       ? null
@@ -125,5 +129,5 @@ export const checkMerge = async (
       [replayed.summary, ...replayed.failures].join("\n"),
     );
   }
-  return { adopted, sprite, verification, replayed, weakenedTests: await checkMergedTests(run, sprite, adopted.testPaths ?? []) };
+  return { adopted, sprite, verification, replayed, weakenedTests: await checkMergedTests(run, sprite) };
 };

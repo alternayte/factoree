@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Every existing product takes `hold`.** A change to a file that defines a check no longer opens a draft. Select `draft` on the product page to keep the draft.
-- Prompt `reviewer@10` lists each edited or deleted test file. Migration `20261231171100_check_file_policy` adds `Product.check_file_policy`, `pull_request.check_files` and `pull_request.check_files_head_sha`.
+- Prompt `reviewer@10` lists each edited or deleted test file, and the pull request body says which criterion each edit serves. Migration `20261231171100_check_file_policy` adds `Product.check_file_policy`, `pull_request.check_files` and `pull_request.check_files_head_sha`.
 - "Changes to checks" is in Preview until its live lines pass.
 
 ## [0.43.0] - 2026-12-19

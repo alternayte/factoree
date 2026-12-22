@@ -313,6 +313,8 @@ export interface ProofPackInput {
    * of the run, so a later preview rewrites each body from this input. The proof pack shows neither.
    */
   whereToLook?: Array<{ path: string; startLine: number | null; endLine: number | null; reason: string }>;
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves, as the reviewer says. */
+  testEdits?: Array<{ path: string; reason: string }>;
   bodyTargets?: Array<{
     repositorySlug: string;
     pullRequestNumber: number;
@@ -447,6 +449,8 @@ export interface ProofPackDocument {
     checkDefiningFiles: string[];
     /** docs/specs/check-file-policy.md. The test files the change weakens, each with its reason and output tail. */
     weakenedTests: WeakenedTests[];
+    /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves, as the reviewer says. */
+    testEdits: Array<{ path: string; reason: string }>;
   };
   routing: ProofPackRouting | null;
   /** DI-21.154. Each target of a change set, or empty for one target. */
@@ -598,6 +602,7 @@ export const buildProofPackDocument = (input: ProofPackInput): ProofPackDocument
     patchByteLength: input.patchByteLength,
     checkDefiningFiles: input.checkDefiningFiles ?? [],
     weakenedTests: input.weakenedTests ?? [],
+    testEdits: input.testEdits ?? [],
   },
   routing: input.routing ?? null,
   targetResults: input.targetResults ?? [],

@@ -2,10 +2,10 @@ import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { PATCH_GIT_OPTIONS } from "~/domain/publishing/patch.js";
 import { trustedGit } from "~/domain/publishing/trusted-git.js";
-import { testFileChangesOf, type TestFileChange } from "./original-tests.js";
+import { testFileChangesOf, type TestFileChanges } from "./original-tests.js";
 
 /**
- * docs/specs/check-file-policy.md. Reads the test files of the base that a patch edits or deletes,
+ * docs/specs/check-file-policy.md. Reads the test files that a patch edits, deletes or adds,
  * from the tree Factoree captured in the check sprite, or from the staged worktree when `tree` is
  * null. The rename detection is on, because an unchanged renamed file is no edit. The patch itself
  * names both paths (DI-9.3).
@@ -13,7 +13,7 @@ import { testFileChangesOf, type TestFileChange } from "./original-tests.js";
 export const readTestFileChanges = async (
   dependencies: { sandbox: Sandbox; redactor: Redactor },
   input: { ref: SandboxRef; path: string; baseSha: string; tree: string | null; testPaths: readonly string[] },
-): Promise<TestFileChange[]> => {
+): Promise<TestFileChanges> => {
   const result = await trustedGit(dependencies.sandbox, input.ref, [
     ...PATCH_GIT_OPTIONS, "-C", input.path, "diff", "-M", "--no-ext-diff", "--name-status", "-z",
     ...(input.tree === null ? ["--cached", input.baseSha] : [input.baseSha, input.tree]),

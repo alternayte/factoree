@@ -57,7 +57,18 @@ export interface ReviewReport {
    * commit subject, and it never decides the review.
    */
   breaking: ReviewGuideEntry[];
+  /**
+   * docs/specs/check-file-policy.md. For each edited or deleted test file, the criterion the edit
+   * serves. A human reads it, and it gates nothing, so no entry can reject the report.
+   */
+  testEdits: ReviewTestEdit[];
   findings: ReviewFinding[];
+}
+
+/** The reviewer's answer for one edited or deleted test file. */
+export interface ReviewTestEdit {
+  path: string;
+  reason: string;
 }
 
 /** One entry of the reviewer's reading guide. */
@@ -70,6 +81,9 @@ export interface ReviewGuideEntry {
 
 /** The most entries the guide holds. */
 export const MAX_GUIDE_ENTRIES = 8;
+
+/** The most test edits a report keeps. The rest is cut after the parse. */
+export const MAX_TEST_EDITS = 50;
 
 export class ReviewReportInvalidError extends Error {
   constructor(message: string) {
@@ -93,6 +107,8 @@ const findingSchema = z
     description: nonBlank,
   })
   .strict();
+
+const testEditSchema = z.object({ path: nonBlank, reason: nonBlank });
 
 const reportSchema = z
   .object({
@@ -127,6 +143,8 @@ const reportSchema = z
       )
       .max(MAX_GUIDE_ENTRIES)
       .default([]),
+    // docs/specs/check-file-policy.md. No limit and no rejection here: display text must never cost the verdict.
+    testEdits: z.array(z.unknown()).catch([]).default([]),
     findings: z.array(findingSchema),
   })
   .strict();
@@ -143,7 +161,7 @@ const fail = (message: string): never => {
 
 /** The prompt text that describes the shape above. SDD section 41 fixes it. */
 export const REVIEW_REPORT_SCHEMA_TEXT = [
-  'The document is one JSON object: { "version": 1, "verdict": "pass" | "fail", "changeDescription": string, "whereToLook": [...], "breaking": [...], "findings": [...] }.',
+  'The document is one JSON object: { "version": 1, "verdict": "pass" | "fail", "changeDescription": string, "whereToLook": [...], "breaking": [...], "testEdits": [...], "findings": [...] }.',
   `changeDescription says what the change does for a user and why, in two or three plain sentences and at most ${MAX_CHANGE_DESCRIPTION_CHARACTERS} characters. Name no hash and no file list. A human reviewer reads it first.`,
   `whereToLook is the reading guide for a human reviewer, at most ${String(MAX_GUIDE_ENTRIES)} entries, in the order the human should read them: the core change first, then the code that calls it, and glue code, configuration and tests last.`,
   'Each whereToLook entry holds exactly: path (one changed file), startLine and endLine (the lines that matter in the new file, or null for the whole file), and reason (one plain sentence: what to check there and why).',
@@ -151,6 +169,7 @@ export const REVIEW_REPORT_SCHEMA_TEXT = [
   "breaking lists each change that breaks an existing caller of a public interface: a removed or renamed export, endpoint, command, flag or config key, a changed signature, a changed response shape, or a changed default that callers rely on. " +
     "Each entry holds exactly path (the changed file), startLine and endLine (the lines in the new file, or null), and reason (one plain sentence: what breaks for a caller). " +
     "Leave breaking empty when no caller outside the change must change. An addition, an internal change and a fix that keeps the interface are not breaking.",
+  "testEdits answers for each edited or deleted test file that Factoree lists above, one entry per file. Each entry holds exactly path and reason (one plain sentence: the criterion the edit serves, or that it serves none). Leave it empty when Factoree lists no such file.",
   "Each finding holds exactly these fields: id, severity, category, requirement, evidence, description.",
   `severity is one of: ${REVIEW_SEVERITIES.join(", ")}.`,
   `category is one of: ${REVIEW_CATEGORIES.join(", ")}.`,
@@ -214,6 +233,10 @@ export const parseReviewReport = (text: string): ParsedReviewReport => {
   const description = trimChangeDescription(report.changeDescription);
   return {
     ...report,
+    testEdits: report.testEdits.flatMap((entry) => {
+      const edit = testEditSchema.safeParse(entry);
+      return edit.success ? [edit.data] : [];
+    }),
     changeDescription: description,
     changeDescriptionTrimmedFrom: description === report.changeDescription ? null : report.changeDescription.length,
   };
@@ -238,4 +261,15 @@ export const guideOfChangedFiles = (guide: readonly ReviewGuideEntry[], changedF
     kept.push({ path, startLine: entry.startLine, endLine: entry.startLine === null ? null : endLine, reason: entry.reason });
   }
   return kept.slice(0, MAX_GUIDE_ENTRIES);
+};
+
+/** docs/specs/check-file-policy.md. One answer per test file that Factoree listed, in the order of the list. */
+export const testEditsOf = (edits: readonly ReviewTestEdit[], testFiles: readonly string[]): ReviewTestEdit[] => {
+  const answers = new Map(edits.map((edit) => [edit.path.trim().replace(/^\.\//, ""), edit.reason.trim()]));
+  return testFiles
+    .flatMap((path) => {
+      const reason = answers.get(path);
+      return reason === undefined ? [] : [{ path, reason }];
+    })
+    .slice(0, MAX_TEST_EDITS);
 };

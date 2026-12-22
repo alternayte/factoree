@@ -12,7 +12,7 @@ import {
   type PullRequestBodyTarget,
 } from "~/domain/publishing/pull-request-body.js";
 import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
-import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
+import type { ReviewGuideEntry, ReviewTestEdit } from "~/domain/review/review-report.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import { NOT_CHECKED_REASON } from "~/domain/runs/run-draft.js";
 import { ApplicationFailure } from "@temporalio/activity";
@@ -350,6 +350,8 @@ export interface PublishProofPackActivityInput {
    */
   pullRequestBodies?: PullRequestBodyTarget[];
   whereToLook?: ReviewGuideEntry[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves. */
+  testEdits?: ReviewTestEdit[];
   /**
    * docs/specs/proof-without-a-page.md. Why the run has no base run: a change set, or the product
    * setting. Absent when it ran one, and in a history recorded before the base run.
@@ -816,6 +818,7 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       ...(input.pullRequestFollowUp === undefined ? {} : { pullRequestFollowUp: input.pullRequestFollowUp }),
       // DI-21.220. A preview after the proof pack rewrites the body from this stored input.
       ...(input.whereToLook === undefined ? {} : { whereToLook: input.whereToLook }),
+      ...(input.testEdits === undefined ? {} : { testEdits: input.testEdits }),
       ...(input.pullRequestBodies === undefined ? {} : { bodyTargets: input.pullRequestBodies }),
     };
 

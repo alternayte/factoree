@@ -115,6 +115,7 @@ export const publishProofPack = async (
       ...(facts.pullRequest === null ? {} : { pullRequestFollowUp: facts.pullRequest }),
       // docs/specs/pr-body-for-humans.md, DI-21.217. The proof pack step writes each pull request body.
       whereToLook: verified.whereToLook,
+      ...(verified.testEdits === undefined ? {} : { testEdits: verified.testEdits }),
       pullRequestBodies: published.map((target) => ({
         repositorySlug: target.slug,
         pullRequestNumber: target.publication.pullRequestNumber,

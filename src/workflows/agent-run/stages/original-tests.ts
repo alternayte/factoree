@@ -1,8 +1,8 @@
 import { CancellationScope, patched } from "@temporalio/workflow";
 import type { OriginalTestsTarget } from "~/activities/original-tests.activities.js";
 import type { PrepareCheckSandboxActivityOutput } from "~/activities/sandbox.activities.js";
+import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
-import { isTestFile, testPathsIn, type WeakenedTests } from "../../../domain/validation/original-tests.js";
 import { buildBaseRunActivities } from "../activities.js";
 import { causeOf } from "../failures.js";
 import { PATCH } from "../patches.js";
@@ -128,17 +128,11 @@ export const awaitOriginalTests = async (run: Run, live: LiveOriginalTests, file
 
 /**
  * docs/specs/check-file-policy.md. The same run on a merge that Factoree checked with no agent, in its
- * one check sprite: the push comes from a trusted checkout, so that sprite publishes nothing. No
- * reviewer named the edited files, so the activity tells them from the new ones.
+ * one check sprite: the push comes from a trusted checkout, so that sprite publishes nothing. The
+ * sandbox step names the edited and deleted test files. An older history names none and runs nothing.
  */
-export const checkMergedTests = async (run: Run, sprite: PrepareCheckSandboxActivityOutput, testPaths: readonly string[]): Promise<WeakenedTests[]> => {
-  const files =
-    sprite.checkedTargets === undefined
-      ? sprite.changedFiles.filter((file) => isTestFile(file, testPaths))
-      : sprite.checkedTargets.flatMap((target) => {
-          const paths = testPathsIn(testPaths, target.repository);
-          return target.changedFiles.filter((file) => isTestFile(file, paths)).map((file) => `${target.repository}/${file}`);
-        });
+export const checkMergedTests = async (run: Run, sprite: PrepareCheckSandboxActivityOutput): Promise<WeakenedTests[]> => {
+  const files = sprite.testFiles ?? [];
   if (files.length === 0 || !patched(PATCH.mergedOriginalTests)) return [];
   const weakened = await runOriginalTests(run, sprite, 1, files);
   if (run.stopped) await run.cancel();

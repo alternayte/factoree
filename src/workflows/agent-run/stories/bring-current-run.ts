@@ -1,9 +1,10 @@
-import { isCancellation } from "@temporalio/workflow";
+import { isCancellation, patched } from "@temporalio/workflow";
 import type { BringCurrentMergeActivityOutput, PushBringCurrentMergeActivityOutput } from "~/activities/publishing.activities.js";
 import type { BringCurrentInput, BringCurrentOutcome } from "~/domain/pull-requests/bring-current.js";
 import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repository.js";
 import { activities, bringCurrentActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, withCause } from "../failures.js";
+import { PATCH } from "../patches.js";
 import { RunEnded, type Run, type RunEnding } from "../run.js";
 import { checkMerge } from "../stages/merge-check.js";
 import { checkFileLines } from "../../../domain/evidence/check-file-lines.js";
@@ -196,6 +197,14 @@ const bringCurrent = async (run: Run, update: BringCurrentInput): Promise<never>
     contractRevision: update.contractRevision,
     checkFiles,
   });
+  // docs/specs/check-file-policy.md. The check covered the whole set, so each other open pull request
+  // takes the new list too. Otherwise its hold keeps the files of the head that the merge replaced.
+  const others = (members ?? []).filter((member) => member.state === "open" && member.pullRequestId !== update.pullRequestId);
+  if (others.length > 0 && patched(PATCH.memberCheckFiles)) {
+    for (const member of others) {
+      await notify(() => activities.recordCheckFiles({ tenantId: input.tenantId, pullRequestId: member.pullRequestId, headSha: member.headSha, checkFiles }));
+    }
+  }
   // docs/specs/change-sets.md, slice 9. The merge commit is a head Factoree pushed after a set check,
   // so each consumer status of the set is set again from it.
   if (members !== null) await notify(() => activities.setChangeSetStatuses({ tenantId: input.tenantId, pullRequestId: update.pullRequestId }));

@@ -1,4 +1,4 @@
-import type { ReviewGuideEntry } from "~/domain/review/review-report.js";
+import type { ReviewGuideEntry, ReviewTestEdit } from "~/domain/review/review-report.js";
 import { ActivityFailure, ApplicationFailure, deprecatePatch, isCancellation, patched } from "@temporalio/workflow";
 import type { PrepareCheckSandboxActivityOutput } from "~/activities/sandbox.activities.js";
 import type { UserValidateActivityOutput } from "~/activities/validation.activities.js";
@@ -88,6 +88,8 @@ export interface Verified {
   whereToLook: ReviewGuideEntry[];
   /** docs/specs/commit-format.md. The breaking changes the reviewer cited. Absent in an older history. */
   breaking?: ReviewGuideEntry[];
+  /** docs/specs/check-file-policy.md. The criterion each edit of a test file serves. Absent when none was edited. */
+  testEdits?: ReviewTestEdit[];
   repairCount: number;
   repairLimit: number;
   /** SDD sections 24 and 68. The moment the first Implementer attempt started. */
@@ -619,6 +621,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         changeDescription: passed.changeDescription,
         whereToLook: passed.whereToLook ?? [],
         breaking: passed.breaking ?? [],
+        ...((passed.testEdits ?? []).length === 0 ? {} : { testEdits: passed.testEdits }),
         repairCount: state.repairCount,
         repairLimit: state.limit,
         implementationStartedAt: state.implementationStartedAt,

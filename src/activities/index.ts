@@ -402,6 +402,7 @@ const NO_CHANGE_SETS: ChangeSetStore = {
   acquireChangeSetLock: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
   releaseChangeSetLock: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
   recordCheckedHead: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
+  recordCheckFiles: () => Promise.reject(new Error(NO_CHANGE_SETS_REASON)),
 };
 
 /** A worker built without the commit status port sets no `factoree/change-set` status. */
@@ -605,6 +606,8 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     }),
   }),
   ...createOriginalTestsActivities({
+    events: dependencies.events,
+    onSandboxFault: dependencies.onSandboxFault,
     contracts: dependencies.validationContracts,
     sandbox: dependencies.sandbox,
     redactor: dependencies.redactor,

@@ -221,6 +221,11 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
     return updated.count > 0;
   }
 
+  async recordCheckFiles(tenantId: string, pullRequestId: string, head: { headSha: string; checkFiles: string[] }): Promise<boolean> {
+    const updated = await this.prisma.pullRequest.updateMany({ where: { id: pullRequestId, tenantId, headSha: head.headSha, state: "open" }, data: checkFileColumns(head) });
+    return updated.count > 0;
+  }
+
   async releaseChangeSetLock(tenantId: string, originRunId: string, holder: string): Promise<void> {
     await this.prisma.run.updateMany({
       where: { id: originRunId, tenantId, changeSetLockHolder: holder },

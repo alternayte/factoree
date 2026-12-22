@@ -38,6 +38,7 @@ const report = (findings: ReviewFinding[], verdict: "pass" | "fail" = "fail"): R
   changeDescription: "The handler checks the token expiry.",
   breaking: [],
   whereToLook: [],
+  testEdits: [],
   findings,
 });
 

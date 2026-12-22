@@ -54,7 +54,7 @@ const selfImprovementSection = (unbumped: string[]): string =>
 
 /**
  * docs/specs/check-file-policy.md. The edited and deleted test files. The answer reaches the human in
- * the reading guide and gates nothing: Factoree runs the original files itself.
+ * the pull request body and gates nothing: Factoree runs the original files itself.
  */
 const testFilesSection = (files: NonNullable<ReviewerPromptFields["testFiles"]>): string =>
   section(
@@ -62,7 +62,7 @@ const testFilesSection = (files: NonNullable<ReviewerPromptFields["testFiles"]>)
     [
       "The change edits or deletes these test files, which the baseline holds:",
       files.map((file) => `- ${file.path} (${file.change})`).join("\n"),
-      "Which criterion of the Validation Contract does each edit serve? Answer with one whereToLook entry per file whose reason names the criterion, or says that the edit serves none.",
+      "Which criterion of the Validation Contract does each edit serve? Answer in testEdits, with one entry per file whose reason names the criterion, or says that the edit serves none.",
       "An edit that serves no criterion is no finding by itself. Factoree runs the original files against the change and decides.",
     ].join("\n\n"),
   );

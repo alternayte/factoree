@@ -139,4 +139,9 @@ export const PATCH = {
    * on the merge before it pushes. Only a merge whose patch touches a test file reaches it.
    */
   mergedOriginalTests: "check-file-policy-merged-tests",
+  /**
+   * docs/specs/check-file-policy.md. A `patched` gate: a bring-current run of a change set writes the
+   * files of the whole set to each other open pull request whose head did not move.
+   */
+  memberCheckFiles: "check-file-policy-member-files",
 } as const;

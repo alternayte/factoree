@@ -24,6 +24,8 @@ const build = (
     checkFiles?: string[];
     /** The files GitHub lists for the pull request. Absent rejects the read. */
     gitHubFiles?: Array<{ path: string; status: string; previousPath: string | null }>;
+    /** GitHub returned only a part of the files. */
+    gitHubListCut?: boolean;
   } = {},
 ) => {
   const record: PublishedPullRequest = {
@@ -217,7 +219,7 @@ const build = (
       lineComment: reject,
       lineComments: reject,
       commentBodies: reject,
-      changedFiles: () => (options.gitHubFiles === undefined ? reject() : Promise.resolve(options.gitHubFiles)),
+      changedFiles: () => (options.gitHubFiles === undefined ? reject() : Promise.resolve({ files: options.gitHubFiles, cut: options.gitHubListCut ?? false })),
     },
     repositories: { listByProduct: reject },
     workItems: { facts: reject },
@@ -231,6 +233,7 @@ const build = (
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
@@ -280,6 +283,13 @@ describe("steerAutoMerge", () => {
     files.push({ path: "vitest.config.ts", status: "modified", previousPath: null });
     expect(await steer("event")).toEqual({ state: "off" });
     expect(record.autoMergeReason).toContain("vitest.config.ts");
+  });
+
+  it("holds a head whose file list GitHub cut, and says why", async () => {
+    const { steer, record } = build({ gitHubFiles: [{ path: "src/a.ts", status: "modified", previousPath: null }], gitHubListCut: true });
+    record.checkFilesHeadSha = null;
+    expect(await steer("event")).toEqual({ state: "off" });
+    expect(record.autoMergeReason).toContain("GitHub lists only a part of the changed files");
   });
 
   it("keeps the pull request as L3 and posts Needs your attention once when the gate fails", async () => {

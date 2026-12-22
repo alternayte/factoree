@@ -175,16 +175,26 @@ export interface AutoMergeConditionInput {
   /** docs/specs/pr-feedback-loop.md, DI-21.212. The review apps that hold back the merge of the verified head. */
   reviewAppHolds: readonly ReviewAppHold[];
   changeRequests: readonly string[];
-  /** docs/specs/check-file-policy.md. The files that hold the head back for a human. Absent holds none. */
-  checkFileHold?: readonly string[];
+  /** docs/specs/check-file-policy.md. What holds the head back for a human. Absent holds nothing. */
+  checkFileHold?: CheckFileHold;
 }
+
+/** docs/specs/check-file-policy.md. The check-defining files and the weakened test files of a head. */
+export interface CheckFileHold {
+  files: readonly string[];
+  /** True when GitHub listed only a part of the changed files, so a check file can be among the others. */
+  listCut: boolean;
+}
+
+export const NO_CHECK_FILE_HOLD: CheckFileHold = { files: [], listCut: false };
 
 /** The most files one hold line names. */
 const HELD_FILES_SHOWN = 10;
 
-/** docs/specs/check-file-policy.md. Why the check files of a head hold an L4 merge back. */
-export const checkFileHoldLine = (files: readonly string[]): string => {
+/** docs/specs/check-file-policy.md. Why the check files of a head hold an L4 merge back, or null when nothing does. */
+export const checkFileHoldLine = ({ files, listCut }: CheckFileHold): string | null => {
   const more = files.length - HELD_FILES_SHOWN;
+  if (files.length === 0) return listCut ? "GitHub lists only a part of the changed files, so Factoree cannot see each file that defines a check, and a human merges it." : null;
   return `The change edits files that define a check, or weakens a test, so a human merges it: ${files.slice(0, HELD_FILES_SHOWN).join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}.`;
 };
 
@@ -201,7 +211,8 @@ export const unmetConditions = (input: AutoMergeConditionInput): string[] => {
     unmet.push(`Factoree did not verify the head commit ${input.pullRequest.headSha.slice(0, 12)}.`);
   }
   unmet.push(...input.reviewAppHolds.map(reviewAppHoldLine));
-  if ((input.checkFileHold ?? []).length > 0) unmet.push(checkFileHoldLine(input.checkFileHold ?? []));
+  const hold = checkFileHoldLine(input.checkFileHold ?? NO_CHECK_FILE_HOLD);
+  if (hold !== null) unmet.push(hold);
   if (input.changeRequests.length > 0) {
     unmet.push(`A "request changes" review is open from ${input.changeRequests.join(", ")}.`);
   }

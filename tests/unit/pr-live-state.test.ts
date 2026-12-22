@@ -73,10 +73,10 @@ describe("the state check of each state", () => {
   });
 
   it("names the files that hold an L4 merge back in the state that ends on a head", () => {
-    const view = stateCheckView({ kind: "waiting" }, links, ["package.json"]);
+    const view = stateCheckView({ kind: "waiting" }, links, { files: ["package.json"], listCut: false });
     expect(view.title).toContain("package.json");
     expect(view.summary).toContain("Auto-merge stays off.");
-    expect(stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, ["package.json"]).summary).toContain("package.json");
+    expect(stateCheckView({ kind: "no_commit", reason: "nothing changed" }, links, { files: ["package.json"], listCut: false }).summary).toContain("package.json");
   });
 });
 
@@ -221,6 +221,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
       acquireChangeSetLock: reject,
       releaseChangeSetLock: reject,
       recordCheckedHead: reject,
+      recordCheckFiles: reject,
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),

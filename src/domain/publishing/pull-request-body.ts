@@ -90,6 +90,8 @@ export interface PullRequestBodyFacts {
    * body then says that Factoree adds them, and the proof pack step writes the whole block.
    */
   proof: {
+    /** docs/specs/check-file-policy.md. The reviewer's answer for each edited or deleted test file. */
+    testEdits?: Array<{ path: string; reason: string }>;
     criteria: BodyCriterion[];
     implied: Array<{ statement: string; quote: string }>;
     notBuilt: string[];
@@ -188,6 +190,11 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
   if (proof === null) {
     lines.push("Factoree adds what was asked, the evidence and what it did not prove when it posts the proof pack in Linear.", "");
   } else {
+    const edits = proof.testEdits ?? [];
+    if (edits.length > 0) {
+      lines.push("### Edited and deleted tests", "", "The independent reviewer says which criterion each edit serves. It is a guide, not evidence.", "");
+      lines.push(...edits.map((edit) => `- \`${oneLine(edit.path, 200)}\`: ${oneLine(edit.reason, 300)}`), "");
+    }
     if (proof.sinceLastCommit !== null) lines.push(...sinceLines(proof.sinceLastCommit));
     if (proof.criteria.length + proof.implied.length + proof.notBuilt.length > 0) {
       lines.push("### What was asked", "");
@@ -357,6 +364,7 @@ export const bodyFactsOfProofPack = (
     whereToLook: extras.whereToLook,
     linkTarget: extras.linkTarget,
     proof: {
+      testEdits: input.testEdits ?? [],
       criteria: input.assertions.map((assertion) => ({
         statement: assertion.statement,
         impliedBy: impliedOf(assertion.statement),
