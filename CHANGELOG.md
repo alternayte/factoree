@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.45.1] - 2026-12-23
+
+### Added
+
+- Request headers on a signal source, up to 10, in place of one bearer token. A value names a product secret as `{secret:NAME}`, so a New Relic, Sentry or Datadog key can work without OAuth. An existing source shows its bearer secret as an `Authorization` header and needs no edit. Migration `20261231171700_signal_source_headers` adds one column (docs/specs/signal-source-headers.md, DI-21.597 to DI-21.599, #217).
+- `{until}`, `{since_epoch_s}`, `{since_epoch_ms}`, `{until_epoch_s}` and `{until_epoch_ms}` in the arguments of a signal query. The connection test shows the arguments that each query sent (DI-21.600, #218).
+
+### Changed
+
+- The admin API of a signal source takes `headers` and refuses `secretName` with a 400 (DI-21.598).
+
+### Security
+
+- A signal source with a header other than `Authorization` follows no redirect, so its key reaches no other host (DI-21.599).
+
 ## [0.45.0] - 2026-12-23
 
 ### Added
