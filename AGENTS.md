@@ -157,3 +157,7 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - original tests run: the run of the base version of edited test files against the new code. Avoid: old tests check, test replay.
 - test review: the background workflow that measures the tests of one repository and proposes speed-ups and removals. Avoid: test diet, test audit, test cleanup.
 - fault check: the proof that the remaining tests still catch each small fault put into the code that the candidate tests cover. Avoid: mutation test, mutation run.
+- error watch: the scheduled workflow per product that reads production errors, finds the cause and creates the issue. Avoid: error monitor, alert retro, error retro.
+- error source: a product's read-only connection to New Relic, Sentry or Datadog, which only error watch reads. Avoid: signal source, monitoring integration.
+- investigator: the fresh agent role that reads the code at the deployed commit and names the root cause of one error. Avoid: RCA agent, triage agent, debugger.
+- reproduction: a check that Factoree itself ran and saw fail with the same error class. Avoid: repro, proof of bug, failing example.
