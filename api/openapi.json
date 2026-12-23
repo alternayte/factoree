@@ -31694,11 +31694,23 @@
                           "endpoint": {
                             "type": "string"
                           },
-                          "secretName": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
+                          "headers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "value"
+                              ]
+                            }
                           },
                           "enabled": {
                             "type": "boolean"
@@ -31752,7 +31764,7 @@
                           "name",
                           "kind",
                           "endpoint",
-                          "secretName",
+                          "headers",
                           "enabled",
                           "queries",
                           "tickedTools",
@@ -31814,16 +31826,30 @@
                     "type": "string",
                     "format": "uri"
                   },
-                  "secretName": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1
+                  "headers": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "pattern": "^[\\x20-\\x7e]+$"
+                        }
                       },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "enabled": {
                     "default": true,
@@ -31884,7 +31910,6 @@
                   "name",
                   "kind",
                   "endpoint",
-                  "secretName",
                   "queries",
                   "linearWorkspaceId"
                 ],
@@ -31938,11 +31963,23 @@
                     "endpoint": {
                       "type": "string"
                     },
-                    "secretName": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
                     },
                     "enabled": {
                       "type": "boolean"
@@ -31996,7 +32033,7 @@
                     "name",
                     "kind",
                     "endpoint",
-                    "secretName",
+                    "headers",
                     "enabled",
                     "queries",
                     "tickedTools",
@@ -32086,16 +32123,30 @@
                     "type": "string",
                     "format": "uri"
                   },
-                  "secretName": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1
+                  "headers": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "pattern": "^[\\x20-\\x7e]+$"
+                        }
                       },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "enabled": {
                     "default": true,
@@ -32156,7 +32207,6 @@
                   "name",
                   "kind",
                   "endpoint",
-                  "secretName",
                   "queries",
                   "linearWorkspaceId"
                 ],
@@ -32218,11 +32268,23 @@
                     "endpoint": {
                       "type": "string"
                     },
-                    "secretName": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "value"
+                        ]
+                      }
                     },
                     "enabled": {
                       "type": "boolean"
@@ -32276,7 +32338,7 @@
                     "name",
                     "kind",
                     "endpoint",
-                    "secretName",
+                    "headers",
                     "enabled",
                     "queries",
                     "tickedTools",
@@ -32429,16 +32491,30 @@
                     "type": "string",
                     "format": "uri"
                   },
-                  "secretName": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1
+                  "headers": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200,
+                          "pattern": "^[A-Za-z0-9!#$%&'*+.^_`|~-]+$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 2000,
+                          "pattern": "^[\\x20-\\x7e]+$"
+                        }
                       },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                      "required": [
+                        "name",
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
                   },
                   "enabled": {
                     "default": true,
@@ -32499,7 +32575,6 @@
                   "name",
                   "kind",
                   "endpoint",
-                  "secretName",
                   "queries",
                   "linearWorkspaceId"
                 ],
@@ -32545,6 +32620,13 @@
                           "ok": {
                             "type": "boolean"
                           },
+                          "arguments": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
                           "bytes": {
                             "type": [
                               "number",
@@ -32567,6 +32649,7 @@
                         "required": [
                           "queryName",
                           "ok",
+                          "arguments",
                           "bytes",
                           "preview",
                           "reason"

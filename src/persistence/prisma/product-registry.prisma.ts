@@ -283,7 +283,7 @@ export class PrismaProductRegistry implements ProductRegistry {
       });
       // docs/specs/retro-agent.md. A signal source is product configuration, as a context source is.
       await tx.signalSource.createMany({
-        data: signalSources.map((signal) => ({ ...omitColumns(signal, owned), queries: signal.queries as Prisma.InputJsonValue, productId: row.id })),
+        data: signalSources.map((signal) => ({ ...omitColumns(signal, owned), headers: signal.headers as Prisma.InputJsonValue, queries: signal.queries as Prisma.InputJsonValue, productId: row.id })),
       });
       await tx.productPolicyChange.create({
         data: {

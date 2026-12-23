@@ -11,7 +11,8 @@ import { testFindingIssueText } from "~/domain/test-review/proposal-text.js";
 import { FIRST_RETRO_WINDOW_MS, FIRST_VERSIONED_RELEASE } from "~/domain/retro/retro-export.js";
 import { RETRO_SCHEDULES, retroSettingsInputSchema, retroSettingsProblems, type RetroSettings } from "~/domain/retro/retro-settings.js";
 import { fetchSignals } from "~/domain/retro/signal-fetch.js";
-import { SIGNAL_SOURCE_KINDS, signalSourceInputSchema, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
+import { resolveSignalHeaders } from "~/domain/retro/signal-headers.js";
+import { renderSignalArguments, SIGNAL_SOURCE_KINDS, signalSourceInputSchema, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
 import type { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore, RetroRecord } from "~/persistence/prisma/retro.prisma.js";
 import type { RetroScheduler } from "~/temporal/retro-schedule.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -191,7 +192,7 @@ const signalSourceSchema = z.object({
   name: z.string(),
   kind: z.enum(SIGNAL_SOURCE_KINDS),
   endpoint: z.string(),
-  secretName: z.string().nullable(),
+  headers: z.array(z.object({ name: z.string(), value: z.string() })),
   enabled: z.boolean(),
   queries: z.array(z.object({ name: z.string(), tool: z.string(), arguments: z.record(z.string(), z.unknown()), maxBytes: z.number() })),
   tickedTools: z.array(z.string()),
@@ -200,7 +201,17 @@ const signalSourceSchema = z.object({
 });
 
 const signalTestSchema = z.object({
-  results: z.array(z.object({ queryName: z.string(), ok: z.boolean(), bytes: z.number().nullable(), preview: z.string().nullable(), reason: z.string().nullable() })),
+  results: z.array(
+    z.object({
+      queryName: z.string(),
+      ok: z.boolean(),
+      /** docs/specs/signal-source-headers.md. The arguments that the tool received, with the times filled in. */
+      arguments: z.record(z.string(), z.unknown()),
+      bytes: z.number().nullable(),
+      preview: z.string().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
   /** docs/specs/retro-web-research.md. The tools the server lists, or null when the list failed. readOnly is the server's hint. */
   tools: z.array(z.object({ name: z.string(), description: z.string().nullable(), readOnly: z.boolean() })).nullable(),
   toolsError: z.string().nullable(),
@@ -235,7 +246,7 @@ const toSignalSource = (source: SignalSourceRecord) => ({
   name: source.name,
   kind: source.kind,
   endpoint: source.endpoint,
-  secretName: source.secretName,
+  headers: source.headers,
   enabled: source.enabled,
   queries: source.queries,
   tickedTools: source.tickedTools,
@@ -256,7 +267,7 @@ export interface RetroRouteDependencies {
   /** Null on a server with no Temporal client: the schedule and Run now answer 503. */
   scheduler: RetroScheduler | null;
   linearIssues: (tenantId: string) => Promise<Pick<LinearIssueCreator, "createIssue">>;
-  mcpTools: (endpoint: string, token: string | null) => McpToolPort;
+  mcpTools: (endpoint: string, headers: Record<string, string>) => McpToolPort;
   redactor: Pick<Redactor, "redactText">;
   publicUrl: string;
   userName: (userId: string) => Promise<string | null>;
@@ -696,24 +707,25 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       const now = new Date();
       const source: SignalSourceRecord = { ...input, enabled: true, id: "test", tenantId: found.tenant.id, productId: found.product.id, createdAt: now, updatedAt: now };
       const since = (await dependencies.retros.lastSuccessful(found.tenant.id))?.windowEnd ?? new Date(now.getTime() - FIRST_RETRO_WINDOW_MS);
-      // The token never reaches the answer, even when the server echoes it.
+      const window = { since, until: now };
+      // A secret never reaches the answer, even when the server echoes it.
       const local = new Redactor([]);
-      const fetched = await fetchSignals([source], since, {
+      const readSecret = async (name: string) => {
+        const value = await dependencies.secrets.get(found.tenant.id, found.product.id, name);
+        if (value !== null) local.addSecret(value);
+        return value;
+      };
+      const fetched = await fetchSignals([source], window, {
         tools: dependencies.mcpTools,
-        token: async (name) => {
-          const value = await dependencies.secrets.get(found.tenant.id, found.product.id, name);
-          if (value !== null) local.addSecret(value);
-          return value;
-        },
+        secret: readSecret,
         redactor: { redactText: (text) => dependencies.redactor.redactText(local.redactText(text)) },
       });
       // docs/specs/retro-web-research.md. The tool list, so the operator can tick tools.
       let tools: Array<{ name: string; description: string | null; readOnly: boolean }> | null = null;
       let toolsError: string | null = null;
       try {
-        const token = input.secretName === null ? null : await dependencies.secrets.get(found.tenant.id, found.product.id, input.secretName);
-        if (token !== null) local.addSecret(token);
-        const listed = await dependencies.mcpTools(input.endpoint, token).listTools?.();
+        const { headers } = await resolveSignalHeaders(input.headers, readSecret);
+        const listed = await dependencies.mcpTools(input.endpoint, headers).listTools?.();
         tools = listed === undefined ? null : listed.map((tool) => ({ name: tool.name, description: tool.description === null ? null : tool.description.slice(0, 500), readOnly: tool.readOnly }));
         if (listed === undefined) toolsError = "this server lists no tools";
       } catch (error) {
@@ -723,10 +735,11 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
         tools,
         toolsError,
         results: input.queries.map((query) => {
+          const args = renderSignalArguments(query.arguments, window) as Record<string, unknown>;
           const result = fetched.results.find((entry) => entry.queryName === query.name);
-          if (result !== undefined) return { queryName: query.name, ok: true, bytes: result.bytes, preview: result.content.slice(0, 500), reason: null };
+          if (result !== undefined) return { queryName: query.name, ok: true, arguments: args, bytes: result.bytes, preview: result.content.slice(0, 500), reason: null };
           const skipped = fetched.skipped.find((entry) => entry.queryName === query.name);
-          return { queryName: query.name, ok: false, bytes: null, preview: null, reason: skipped?.reason ?? "no result" };
+          return { queryName: query.name, ok: false, arguments: args, bytes: null, preview: null, reason: skipped?.reason ?? "no result" };
         }),
       });
     },

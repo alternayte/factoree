@@ -722,7 +722,7 @@ const worker = await Worker.create({
       sandbox,
       providerSelector,
       runners,
-      mcpTools: (endpoint, token) => new McpJsonRpcClient({ endpoint, token, fetch }),
+      mcpTools: (endpoint, headers) => new McpJsonRpcClient({ endpoint, token: null, headers, fetch }),
       redactor,
       logger,
       // docs/specs/cost-limits.md. A scheduled retro skips a product that spent its monthly budget.

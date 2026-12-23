@@ -1762,7 +1762,10 @@ model SignalSource {
   // errors or analytics.
   kind        String
   endpoint    String
-  // The product secret that holds the bearer token, or null for none.
+  // docs/specs/signal-source-headers.md. The request headers: name and value. A value names a product
+  // secret as {secret:NAME} and never holds one.
+  headers     Json     @default("[]")
+  // The bearer secret for the pods of the release before 0.45.1. A row with no headers falls back to it.
   secretName  String?  @map("secret_name")
   // Each query: name, tool, arguments, maxBytes.
   queries     Json     @default("[]")

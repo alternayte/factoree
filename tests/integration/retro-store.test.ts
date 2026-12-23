@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
-import { PrismaRetroGatewayStore, PrismaRetroStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
+import { PrismaRetroGatewayStore, PrismaRetroStore, PrismaSignalSourceStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { withDatabase, seedTenantProjectAndRun } from "./support/database.js";
 import { retroReadStartOf } from "~/domain/retro/retro-export.js";
 
 /** docs/specs/retro-agent.md. The retro store: the run window, title dedupe and retention. */
 describe("retro store", () => {
+  it("reads the bearer secret of an earlier release as a header, and keeps it for its pods (DI-21.597)", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId } = await seedTenantProjectAndRun(prisma);
+      const store = new PrismaSignalSourceStore(prisma);
+      const row = await prisma.signalSource.create({ data: { tenantId, productId, name: "sentry", kind: "errors", endpoint: "https://mcp.test/mcp", secretName: "SENTRY_TOKEN" } });
+      const [source] = await store.list(tenantId, productId);
+      expect(source!.headers).toEqual([{ name: "Authorization", value: "Bearer {secret:SENTRY_TOKEN}" }]);
+
+      const input = { name: "sentry", kind: "errors" as const, endpoint: "https://mcp.test/mcp", enabled: true, queries: [], tickedTools: [] };
+      await store.update(tenantId, productId, row.id, { ...input, headers: source!.headers });
+      expect((await prisma.signalSource.findUniqueOrThrow({ where: { id: row.id } })).secretName).toBe("SENTRY_TOKEN");
+      // No header left means no credential: the old column must not bring the bearer back.
+      expect((await store.update(tenantId, productId, row.id, { ...input, headers: [] }))!.headers).toEqual([]);
+    });
+  });
+
   it("exports only the ended runs of the product inside the window", async () => {
     await withDatabase(async (prisma) => {
       const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);

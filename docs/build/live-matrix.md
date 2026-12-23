@@ -1050,6 +1050,19 @@ Spec: [`docs/specs/setup-speed-and-history.md`](../specs/setup-speed-and-history
 | 5 | Open "History" on the anthology row: every setup since 0.6.0 is listed, and each setup from this release on has a Temporal link that opens its own workflow run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
 | 6 | Open one setup: its report, app changes and FAC links show. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
 
+## signal-source-headers
+
+Spec: [`docs/specs/signal-source-headers.md`](../specs/signal-source-headers.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A New Relic source with `Api-Key: {secret:...}` passes the connection test and lists its tools. | not run | by hand |  |  |  |  |  |
+| 2 | A Sentry source with `Authorization: Sentry-Bearer {secret:...}` passes the connection test. | not run | by hand |  |  |  |  |  |
+| 3 | A Datadog source with two key headers passes the connection test. | not run | by hand |  |  |  |  |  |
+| 4 | A bearer source from 0.45.0 works after the upgrade with no edit, and its form shows the `Authorization` header. | not run | by hand |  |  |  |  |  |
+| 5 | A query with `{since_epoch_ms}` and `{until_epoch_ms}` shows both as numbers in the connection test. | not run | by hand |  |  |  |  |  |
+| 6 | The secret value appears in no retro event, no worker log line, no API answer and no file of the sandbox. | not run | by hand |  |  |  |  |  |
+
 ## skill-registry
 
 Spec: [`docs/specs/skill-registry.md`](../specs/skill-registry.md).

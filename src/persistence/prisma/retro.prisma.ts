@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import { isAgentRunnerName } from "~/domain/products/agent-settings.js";
 import { defaultRetroSettings, RETRO_SCHEDULES, type RetroSchedule, type RetroSettings, type RetroSettingsInput } from "~/domain/retro/retro-settings.js";
+import { bearerSecretOf, signalHeadersOfRow } from "~/domain/retro/signal-headers.js";
 import { signalQuerySchema, type SignalSourceInput, type SignalSourceKind, type SignalSourceRecord } from "~/domain/retro/signal-source.js";
 import type { CheckedFinding, RetroFindingKind, RetroFindingStatus } from "~/domain/retro/retro-finding.js";
 import { titleKeyOf } from "~/domain/retro/retro-finding.js";
@@ -71,7 +72,7 @@ const toSignalSource = (row: Prisma.SignalSourceGetPayload<object>): SignalSourc
   name: row.name,
   kind: row.kind === "analytics" ? "analytics" : "errors",
   endpoint: row.endpoint,
-  secretName: row.secretName,
+  headers: signalHeadersOfRow(row),
   enabled: row.enabled,
   tickedTools: row.tickedTools,
   // A stored query that no longer parses is left out: it cannot run.
@@ -81,6 +82,14 @@ const toSignalSource = (row: Prisma.SignalSourceGetPayload<object>): SignalSourc
   }),
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
+});
+
+/** The column secret_name keeps the bearer secret for the pods of the previous release during an upgrade. */
+const signalSourceData = (input: SignalSourceInput) => ({
+  ...input,
+  headers: input.headers as unknown as Prisma.InputJsonValue,
+  secretName: bearerSecretOf(input.headers),
+  queries: input.queries as Prisma.InputJsonValue,
 });
 
 /** docs/specs/retro-agent.md. The signal sources of a product. */
@@ -94,7 +103,7 @@ export class PrismaSignalSourceStore {
 
   async create(tenantId: string, productId: string, input: SignalSourceInput): Promise<SignalSourceRecord> {
     const row = await this.prisma.signalSource.create({
-      data: { tenantId, productId, ...input, queries: input.queries as Prisma.InputJsonValue },
+      data: { tenantId, productId, ...signalSourceData(input) },
     });
     return toSignalSource(row);
   }
@@ -102,7 +111,7 @@ export class PrismaSignalSourceStore {
   async update(tenantId: string, productId: string, id: string, input: SignalSourceInput): Promise<SignalSourceRecord | null> {
     const updated = await this.prisma.signalSource.updateMany({
       where: { id, tenantId, productId },
-      data: { ...input, queries: input.queries as Prisma.InputJsonValue },
+      data: signalSourceData(input),
     });
     if (updated.count === 0) return null;
     return toSignalSource(await this.prisma.signalSource.findUniqueOrThrow({ where: { id } }));

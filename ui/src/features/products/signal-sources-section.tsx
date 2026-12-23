@@ -22,6 +22,7 @@ type Tool = NonNullable<TestSignalSourceResponse["tools"]>[number];
 
 /** docs/specs/retro-agent.md, the same limits as src/domain/retro/signal-source.ts. */
 const MAX_QUERIES = 10;
+const MAX_HEADERS = 10;
 const DEFAULT_MAX_BYTES = 256 * 1024;
 const MAX_BYTES = 1024 * 1024;
 const NAME_PATTERN = "[a-z0-9][a-z0-9\\-]{0,62}";
@@ -30,18 +31,19 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const KIND_LABEL: Record<Kind, string> = { errors: "errors", analytics: "analytics" };
 
 type QueryForm = { name: string; tool: string; arguments: string; maxBytes: string };
-type SourceForm = { name: string; kind: Kind; endpoint: string; secretName: string; enabled: boolean; queries: QueryForm[] };
+type HeaderForm = { name: string; value: string };
+type SourceForm = { name: string; kind: Kind; endpoint: string; headers: HeaderForm[]; enabled: boolean; queries: QueryForm[] };
 
 const emptyQuery = (): QueryForm => ({ name: "", tool: "", arguments: "{}", maxBytes: String(DEFAULT_MAX_BYTES) });
 
 const formOf = (source: Source | null): SourceForm =>
   source === null
-    ? { name: "", kind: "errors", endpoint: "", secretName: "", enabled: true, queries: [emptyQuery()] }
+    ? { name: "", kind: "errors", endpoint: "", headers: [], enabled: true, queries: [emptyQuery()] }
     : {
         name: source.name,
         kind: source.kind,
         endpoint: source.endpoint,
-        secretName: source.secretName ?? "",
+        headers: source.headers.map((header) => ({ ...header })),
         enabled: source.enabled,
         queries: source.queries.map((query) => ({
           name: query.name,
@@ -51,11 +53,20 @@ const formOf = (source: Source | null): SourceForm =>
         })),
       };
 
+/** docs/specs/signal-source-headers.md. The product secrets that the headers name, each once. */
+const secretsOf = (headers: HeaderForm[]): string[] => [
+  ...new Set(headers.flatMap((header) => [...header.value.matchAll(/\{secret:([^{}]+)\}/g)].map((match) => match[1]!))),
+];
+
 /** bodyOf reads the form, or names what stops a save. */
 function bodyOf(form: SourceForm): { body: Body } | { problems: string[] } {
   const problems: string[] = [];
   if (!NAME.test(form.name.trim())) problems.push("The source name takes lower case letters, digits and dashes.");
   if (!/^https?:\/\/\S+$/.test(form.endpoint.trim())) problems.push("The MCP endpoint must start with http:// or https://.");
+  const headers = form.headers.map((header) => ({ name: header.name.trim(), value: header.value.trim() }));
+  headers.forEach((header, index) => {
+    if (!header.name || !header.value) problems.push(`Header ${header.name || index + 1}: give a name and a value.`);
+  });
   if (form.queries.length === 0) problems.push("Add at least one query.");
   const names = new Set<string>();
   const queries = form.queries.map((query, index) => {
@@ -83,7 +94,7 @@ function bodyOf(form: SourceForm): { body: Body } | { problems: string[] } {
       name: form.name.trim(),
       kind: form.kind,
       endpoint: form.endpoint.trim(),
-      secretName: form.secretName || null,
+      headers,
       enabled: form.enabled,
       queries,
     },
@@ -123,7 +134,7 @@ export function SignalSourcesSection({
   const list = sources.data?.sources ?? [];
   return (
     <Section
-      title={<PreviewTitle features={["retro-agent", "retro-web-research"]}>Signal sources</PreviewTitle>}
+      title={<PreviewTitle features={["retro-agent", "retro-web-research", "signal-source-headers"]}>Signal sources</PreviewTitle>}
       description="MCP servers for production errors or product analytics. Before each retro, Factoree runs the queries and gives the results to the retro agent as files. The agent may also call the ticked tools live."
       actions={
         canEdit && editing === null ? (
@@ -173,9 +184,17 @@ export function SignalSourcesSection({
               </div>
               <p className="t-value break-all text-body">{source.endpoint}</p>
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                <dt className="t-label text-mute">Credential</dt>
+                <dt className="t-label text-mute">Headers</dt>
                 <dd className="t-value min-w-0 break-all text-body">
-                  {source.secretName ?? <span className="font-sans text-mute">none</span>}
+                  {source.headers.length === 0 ? (
+                    <span className="font-sans text-mute">none</span>
+                  ) : (
+                    source.headers.map((header) => (
+                      <span key={header.name} className="block">
+                        {header.name}: {header.value}
+                      </span>
+                    ))
+                  )}
                 </dd>
                 <dt className="t-label text-mute">Queries</dt>
                 <dd className="t-value min-w-0 break-all text-body">
@@ -207,7 +226,9 @@ export function SignalSourcesSection({
         onConfirm={() => deleting && remove.mutate(deleting.id)}
       >
         Retros that start after this do not read it. Stored signal results stay until the retro data retention ends.
-        {deleting?.secretName ? ` The secret ${deleting.secretName} stays. Delete it under Secrets.` : null}
+        {deleting && secretsOf(deleting.headers).length > 0
+          ? ` The product keeps ${secretsOf(deleting.headers).join(" and ")}. Delete it under Secrets.`
+          : null}
       </Confirm>
     </Section>
   );
@@ -269,7 +290,7 @@ function SignalSourceForm({
     setForm((f) => ({ ...f, ...patch }));
     if (test.data || test.error) test.reset();
     // Another server or credential may list other tools.
-    if (patch.endpoint !== undefined || patch.secretName !== undefined) {
+    if (patch.endpoint !== undefined || patch.headers !== undefined) {
       setTools(null);
       setToolsError(null);
     }
@@ -291,7 +312,9 @@ function SignalSourceForm({
     return result.body;
   };
 
-  const storedMissing = form.secretName !== "" && secrets.data !== undefined && !secretNames.includes(form.secretName);
+  const updateHeader = (index: number, patch: Partial<HeaderForm>) =>
+    update({ headers: form.headers.map((header, i) => (i === index ? { ...header, ...patch } : header)) });
+  const missing = secrets.data === undefined ? [] : secretsOf(form.headers).filter((name) => !secretNames.includes(name));
 
   return (
     <form
@@ -352,27 +375,6 @@ function SignalSourceForm({
             />
           )}
         </Field>
-        <Field
-          label="Credential"
-          hint={
-            storedMissing
-              ? `The product holds no secret ${form.secretName}. Add it under Secrets.`
-              : "A product secret. Factoree sends it as a bearer token from the worker. It never enters the sandbox."
-          }
-          errors={fieldErrors.secretName}
-        >
-          {(props) => (
-            <Select {...props} mono value={form.secretName} onChange={(e) => update({ secretName: e.target.value })}>
-              <option value="">No credential</option>
-              {storedMissing ? <option value={form.secretName}>{form.secretName}</option> : null}
-              {secretNames.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
         <div className="flex items-end pb-2">
           <Switch checked={form.enabled} onCheckedChange={(enabled) => update({ enabled })} label="Enabled" />
         </div>
@@ -380,10 +382,80 @@ function SignalSourceForm({
 
       <div className="flex flex-col gap-3">
         <div>
+          <p className="t-label">Request headers</p>
+          <p className="t-hint mt-1">
+            Write a product secret as <code className="font-mono">{"{secret:NAME}"}</code>, for example{" "}
+            <code className="font-mono">{"Bearer {secret:SENTRY_TOKEN}"}</code>. Factoree puts the value in outside the sandbox. At
+            most {MAX_HEADERS} headers.
+          </p>
+        </div>
+        {form.headers.map((header, index) => (
+          <div key={index} className="grid grid-cols-1 items-end gap-x-4 gap-y-3 sm:grid-cols-[1fr_1.5fr_auto]">
+            <Field label="Header name">
+              {(props) => (
+                <Input
+                  {...props}
+                  mono
+                  required
+                  autoComplete="off"
+                  placeholder="Authorization"
+                  value={header.name}
+                  onChange={(e) => updateHeader(index, { name: e.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Header value">
+              {(props) => (
+                <Input
+                  {...props}
+                  mono
+                  required
+                  autoComplete="off"
+                  placeholder="Bearer {secret:NAME}"
+                  value={header.value}
+                  onChange={(e) => updateHeader(index, { value: e.target.value })}
+                />
+              )}
+            </Field>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Remove header ${header.name || index + 1}`}
+              onClick={() => update({ headers: form.headers.filter((_, i) => i !== index) })}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              Remove
+            </Button>
+          </div>
+        ))}
+        {missing.length > 0 ? (
+          <p className="text-xs text-danger">The product holds no secret {missing.join(", ")}. Add it under Secrets.</p>
+        ) : null}
+        {(fieldErrors.headers ?? []).map((error) => (
+          <p key={error} className="text-xs text-danger">
+            {error}
+          </p>
+        ))}
+        <Button
+          size="sm"
+          className="self-start"
+          disabled={form.headers.length >= MAX_HEADERS}
+          onClick={() => update({ headers: [...form.headers, { name: "", value: "" }] })}
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+          Add header
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div>
           <p className="t-label">Queries</p>
           <p className="t-hint mt-1">
-            Factoree calls each MCP tool with its arguments before the session. The text <code className="font-mono">{"{since}"}</code>{" "}
-            in an argument becomes the end time of the last successful retro, in ISO 8601. At most {MAX_QUERIES} queries.
+            Factoree calls each MCP tool with its arguments before the session. <code className="font-mono">{"{since}"}</code> becomes
+            the end time of the last successful retro, and <code className="font-mono">{"{until}"}</code> the start time of this one,
+            both in ISO 8601. Add <code className="font-mono">_epoch_s</code> or <code className="font-mono">_epoch_ms</code> to
+            either name for epoch seconds or milliseconds, for example <code className="font-mono">{"{since_epoch_ms}"}</code>.{" "}
+            At most {MAX_QUERIES} queries.
           </p>
         </div>
         {form.queries.map((query, index) => (
@@ -518,7 +590,7 @@ function SignalSourceForm({
 function TestResult({
   result,
 }: {
-  result: { ok: boolean; bytes: number | null; preview: string | null; reason: string | null } | undefined;
+  result: { ok: boolean; arguments: Record<string, unknown>; bytes: number | null; preview: string | null; reason: string | null } | undefined;
 }) {
   if (result === undefined) return null;
   return (
@@ -528,6 +600,9 @@ function TestResult({
         {result.bytes !== null ? <span className="t-value text-body">{result.bytes} bytes</span> : null}
       </div>
       {result.reason ? <p className="text-xs text-danger">{result.reason}</p> : null}
+      <p className="text-xs break-all text-mute">
+        Sent: <code className="font-mono">{JSON.stringify(result.arguments)}</code>
+      </p>
       {result.preview ? (
         <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-control border border-hairline bg-canvas p-2 font-mono text-xs text-body">
           {result.preview.slice(0, 500)}
