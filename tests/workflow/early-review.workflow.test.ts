@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import type { ReadEarlyReviewOutput } from "~/activities/sayso.activities.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
@@ -104,15 +105,23 @@ describe("the early Sayso review of a run", () => {
   });
 
   it("publishes without the review 30 minutes after the request, and at once after a refusal", async () => {
-    harness.earlyReviewOutcomes.set("run-early-slow", { read: () => ({ kind: "pending" }) });
-    harness.earlyReviewOutcomes.set("run-early-refused", { request: () => ({ kind: "missing", reason: "Sayso refused the service key" }), read: () => done() });
-    const { slow, waited } = await harness.runWorker(async () => {
-      const before = await environment.currentTimeMs();
-      const result = await (await harness.start("early-slow")).result();
-      return { slow: result, waited: (await environment.currentTimeMs()) - before };
+    // The time that Temporal gives the request and each read, so no clock skip outside the wait counts.
+    const at = () => Context.current().info.scheduledTimestampMs;
+    let requestedAt = 0;
+    const readAt: number[] = [];
+    harness.earlyReviewOutcomes.set("run-early-slow", {
+      request: () => {
+        requestedAt = at();
+        return { kind: "requested", id: "run-early-slow#1" };
+      },
+      read: () => {
+        readAt.push(at());
+        return { kind: "pending" };
+      },
     });
-    expect(slow.status).toBe("READY_FOR_HUMAN");
-    expect(Math.round(waited / 60_000)).toBe(30);
+    harness.earlyReviewOutcomes.set("run-early-refused", { request: () => ({ kind: "missing", reason: "Sayso refused the service key" }), read: () => done() });
+    expect((await run("early-slow")).status).toBe("READY_FOR_HUMAN");
+    expect(Math.round(((readAt.at(-1) ?? 0) - requestedAt) / 60_000)).toBe(30);
     expect(ofRun(harness.missingEarlyReviews, "early-slow")).toEqual([
       { runId: "run-early-slow", attempt: 1, missing: [{ repository: "acme/primary", reason: "Sayso gave no verdict within 30 minutes of the request" }] },
     ]);
@@ -164,7 +173,9 @@ describe("the early Sayso review of a run", () => {
       read: (id) => (id === `run-${session}#1#acme/web` ? done(finding({ repository: "acme/web" })) : done()),
     });
     await run(session);
-    const requests = ofRun(harness.earlyReviewRequests, session);
+    // The targets of one attempt are asked at the same time, so their order is free.
+    const order = (entry: { attempt: number; target: { repository: string } }) => `${String(entry.attempt)} ${entry.target.repository}`;
+    const requests = ofRun(harness.earlyReviewRequests, session).sort((a, b) => order(a).localeCompare(order(b)));
     expect(requests.map((entry) => [entry.attempt, entry.target.repository, entry.target.patchSha256.slice(0, 1), entry.changeSet, entry.previousId])).toEqual([
       [1, "acme/primary", "1", true, null],
       [1, "acme/web", "2", true, null],
