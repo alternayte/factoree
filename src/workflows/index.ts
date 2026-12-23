@@ -11,4 +11,5 @@ export * from "./retro.workflow.js";
 export * from "./self-retro.workflow.js";
 export * from "./test-review.workflow.js";
 export * from "./github-redelivery.workflow.js";
+export * from "./host-credential-test.workflow.js";
 export * from "./pr-ended-mention.workflow.js";

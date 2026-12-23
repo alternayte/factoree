@@ -27,7 +27,9 @@ import { capReached } from "../../domain/runs/cost-limits.js";
 import { recoversFrom } from "../../domain/runs/recovery-run.js";
 import { activities, cancelActivities, legacyCancelActivities } from "./activities.js";
 import {
+  causeOf,
   isConfigurationFault,
+  isHostCredentialRefusal,
   costCapInSession,
   isCostCapFailure,
   isSandboxFault,
@@ -264,11 +266,18 @@ export class Run {
 
   /**
    * The common end of a failed step: a configuration fault ends FAILED_CONFIGURATION with the
-   * sentence and the cause, a spent budget ends RUN_TIMEOUT, and any other error stays an error.
+   * sentence and the cause, a refused host credential ends HOST_CREDENTIAL_REFUSED, a spent budget ends
+   * RUN_TIMEOUT, and any other error stays an error.
    */
   async failFrom(error: unknown, configurationSentence: string): Promise<never> {
     if (error instanceof CostCapReached) return await this.failCostCap(error);
     rethrowControl(error);
+    // docs/specs/host-credential-health.md, DI-21.581. A refused host credential names the host and the
+    // secret to replace. No history from before the mark holds such a message, so no patch gates it.
+    if (isHostCredentialRefusal(error)) {
+      const page = this.input.product.productPageUrl ?? null;
+      return await this.fail("HOST_CREDENTIAL_REFUSED", page === null ? causeOf(error) : `${causeOf(error)} Product page: ${page}`);
+    }
     // docs/specs/sandbox-memory-and-size.md. A sandbox fault names itself, not the step's configuration.
     if (isConfigurationFault(error)) {
       return await this.fail("CONFIGURATION_INVALID", withCause(isSandboxFault(error) ? SANDBOX_FAULT_SENTENCE : configurationSentence, error));
@@ -387,11 +396,13 @@ export class Run {
         ? null
         : failureReason === "COST_CAP_REACHED"
           ? "cost"
-          : status === "FAILED" || status === "FAILED_REVIEW"
-            ? "run"
-            : status === "FAILED_CONFIGURATION"
-              ? "configuration"
-              : null;
+          : failureReason === "HOST_CREDENTIAL_REFUSED"
+            ? "credential"
+            : status === "FAILED" || status === "FAILED_REVIEW"
+              ? "run"
+              : status === "FAILED_CONFIGURATION"
+                ? "configuration"
+                : null;
     if (kind === "run") deprecatePatch(PATCH.failurePost);
     if (kind === "configuration") deprecatePatch(PATCH.configurationFailurePost);
     if (kind !== null) {

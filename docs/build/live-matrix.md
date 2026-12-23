@@ -373,6 +373,19 @@ Spec: [`docs/specs/github-repository-context-source.md`](../specs/github-reposit
 | 5 | A Superseded ADR in that repository is not in the context contract. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
 | 6 | A product secret list shows no new secret after the source is added. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3fffc864f063fa7f4dd2b37489cea64688e89c3b |
 
+## host-credential-health
+
+Spec: [`docs/specs/host-credential-health.md`](../specs/host-credential-health.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A `header` credential for `nuget.pkg.github.com/<org>/` with an expired token answers 422 on save, and the product keeps its old list. | not run | by hand |  |  |  |  |  |
+| 2 | On Kiln, a run whose stored NuGet token expired ends as a credential fault, and the Linear post names `nuget.pkg.github.com` and links the product page. No recovery run and no setup run starts. | not run | by hand |  |  |  |  |  |
+| 3 | The same run on E2B ends the same way. | not run | by hand |  |  |  |  |  |
+| 4 | A PR follow-up run and a bring-current run with that token end the same way. | not run | by hand |  |  |  |  |  |
+| 5 | A setup run with that token fails, names the host, and opens no pull request. | not run | by hand |  |  |  |  |  |
+| 6 | At most 6 hours after a token is revoked, the product page and Install settings show the credential as refused. A new secret clears both. | not run | by hand |  |  |  |  |  |
+
 ## host-credentials
 
 Spec: [`docs/specs/host-credentials.md`](../specs/host-credentials.md).

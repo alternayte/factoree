@@ -70,6 +70,7 @@ import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from 
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
+import { credentialRefusalMessage, hostCredentialRefusalOf, refusalReasonOf, type HostCredentialRefusal } from "~/domain/products/host-credential-refusal.js";
 import { NO_HOST_CREDENTIALS, type HostCredentialAccess } from "~/domain/products/host-credentials.js";
 import { applyEgress, assertBindable, probeCredentialHosts, probeHosts, type CredentialBindingStore, type CredentialEgress } from "~/domain/runs/credential-egress.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -473,16 +474,24 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       // kernel kill lines already given to a part, so a later part gets only its own.
       let proofPeak: SandboxPeak | null = null;
       const seenKernelLines = new Set<string>();
-      const record = (part: SetupPartResult): void => {
+      /** docs/specs/host-credential-health.md. The failed parts whose log shows a refused host credential. */
+      const refusals = new Map<SetupPartResult, HostCredentialRefusal>();
+      /** `log` is the full output of the part. Its tail can miss the line that names the refusal. */
+      const record = (part: SetupPartResult, log: string | undefined = part.logTail): void => {
         const kept = { ...part, ...(part.logTail === undefined ? {} : { logTail: dependencies.redactor.redactText(withoutUrlCredentials(part.logTail)) }) };
+        const refusal = kept.passed || log === undefined ? null : hostCredentialRefusalOf(dependencies.redactor.redactText(withoutUrlCredentials(log)), egress.access.credentials);
+        if (refusal !== null) {
+          kept.reason = `${kept.reason ?? "it did not pass"}, and ${refusalReasonOf(refusal)}`;
+          refusals.set(kept, refusal);
+        }
         parts.push(kept);
         if (!kept.passed && kept.kind !== "account") failedParts.push({ part: kept, allowList: phaseAllowList });
       };
       /** docs/specs/private-stack-onboarding.md. The warm proof replaces the cold result of a part. */
-      const replace = (part: SetupPartResult): void => {
+      const replace = (part: SetupPartResult, log?: string): void => {
         const index = parts.findIndex((entry) => entry.kind === part.kind && entry.name === part.name);
         if (index >= 0) parts.splice(index, 1);
-        record(part);
+        record(part, log);
       };
       // The egress log goes with each sandbox, so its faults are written before it is destroyed.
       const recordProofFaults = async (): Promise<void> => {
@@ -516,6 +525,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               idempotencyKey: `setup:${setup.id}:proof:${String(index)}`,
             });
             part.reason = `${part.reason ?? "it did not pass"}. ${message}`;
+            // A sandbox fault goes first, as in a run.
+            refusals.delete(part);
             continue;
           }
           const facts = await faultEgressFacts({ sandbox: dependencies.sandbox, ref, allowList }, part.logTail ?? null);
@@ -555,17 +566,21 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
        * docs/specs/private-stack-onboarding.md, GitHub issue 59. The bootstrap runs as a run runs it:
        * the same script, the same environment, the same phase egress and the same timeout.
        */
-      const runBootstrap = async (path: string, afterRestore: boolean): Promise<SetupPartResult> => {
-        if (runtime.bootstrapCommand === null) return { kind: "bootstrap", name: "bootstrap", passed: true, reason: null };
+      const runBootstrap = async (path: string, afterRestore: boolean): Promise<{ part: SetupPartResult; log?: string }> => {
+        if (runtime.bootstrapCommand === null) return { part: { kind: "bootstrap", name: "bootstrap", passed: true, reason: null } };
         const result = await dependencies.sandbox.exec(ref, { file: "sh", args: ["-c", bootstrapScript(runtime.bootstrapCommand)], cwd: path, timeoutMs: BOOTSTRAP_TIMEOUT_MS });
-        if (!result.timedOut && result.exitCode === 0) return { kind: "bootstrap", name: "bootstrap", passed: true, reason: null };
+        if (!result.timedOut && result.exitCode === 0) return { part: { kind: "bootstrap", name: "bootstrap", passed: true, reason: null } };
         const failure = result.timedOut ? `ran longer than ${String(BOOTSTRAP_TIMEOUT_MS / 60_000)} minutes` : `exited with code ${String(result.exitCode)}`;
+        const log = `${result.stdout}\n${result.stderr}`;
         return {
-          kind: "bootstrap",
-          name: "bootstrap",
-          passed: false,
-          reason: withMappingsInUse(afterRestore ? `The bootstrap failed after a warm restore: it ${failure}` : `the bootstrap ${failure}`, mappings),
-          logTail: failureExcerpt(`${result.stdout}\n${result.stderr}`),
+          part: {
+            kind: "bootstrap",
+            name: "bootstrap",
+            passed: false,
+            reason: withMappingsInUse(afterRestore ? `The bootstrap failed after a warm restore: it ${failure}` : `the bootstrap ${failure}`, mappings),
+            logTail: failureExcerpt(log),
+          },
+          log,
         };
       };
       /**
@@ -695,7 +710,10 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             record({ kind: "services", name: "services", passed: false, reason: "the stack did not start", logTail: String(error) });
           }
         }
-        if (packagesInstalled && submodulesSynced) record(await runBootstrap(primary.path, false));
+        if (packagesInstalled && submodulesSynced) {
+          const cold = await runBootstrap(primary.path, false);
+          record(cold.part, cold.log);
+        }
         const coldBootstrapPassed = parts.some((part) => part.kind === "bootstrap" && part.passed);
         if (coldBootstrapPassed && servicesPassed && services !== null) {
           try {
@@ -749,8 +767,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             }
           }
           const warmBootstrap = warmPackagesInstalled && warmSubmodulesSynced ? await runBootstrap(primary.path, true) : null;
-          if (warmBootstrap !== null && !warmBootstrap.passed) replace(warmBootstrap);
-          warmProof = warmBootstrap !== null && warmBootstrap.passed && warmServicesPassed ? "passed" : "failed";
+          if (warmBootstrap !== null && !warmBootstrap.part.passed) replace(warmBootstrap.part, warmBootstrap.log);
+          warmProof = warmBootstrap !== null && warmBootstrap.part.passed && warmServicesPassed ? "passed" : "failed";
           warmProofMs = Date.now() - warmStarted;
         }
 
@@ -802,6 +820,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                     reason: `it exited with code ${check.exitCode}${pullNote === "" ? "" : ", and Docker could not pull an image"}`,
                     logTail: `${pullNote}${failureExcerpt(check.log ?? "")}`,
                   },
+              `${pullNote}${check.log ?? ""}`,
             );
           }
           // docs/specs/test-review.md, DI-21.561. The proof reads the test report before the coverage
@@ -1035,6 +1054,18 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           status: "failed",
           pullRequestUrl: null,
           failureMessage: `The setup patch holds a secret, so Factoree opened no pull request. ${secretHits.map(describeHit).join("; ")}.`,
+        };
+      }
+      // docs/specs/host-credential-health.md, DI-21.583. A proof with a refused credential proves nothing about
+      // its part, so no pull request leaves that part out of the config.
+      const refused = parts.find((part) => refusals.has(part));
+      const refusal = refused === undefined ? undefined : refusals.get(refused);
+      if (refused !== undefined && refusal !== undefined) {
+        const page = dependencies.productPageUrl?.(setup.productId);
+        return {
+          status: "failed",
+          pullRequestUrl: null,
+          failureMessage: `${credentialRefusalMessage(refusal, `the setup could not prove ${refused.name}`)}${page === undefined ? "" : ` Product page: ${page}`}`,
         };
       }
       if (finalPatch === null) {

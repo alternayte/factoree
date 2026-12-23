@@ -100,6 +100,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 <!-- preview-features:start -->
 - `check-file-policy`: [Check file policy](docs/specs/check-file-policy.md)
 - `commit-format`: [Commit format](docs/specs/commit-format.md)
+- `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
 - `openspec`: [OpenSpec](docs/specs/openspec.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)

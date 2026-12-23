@@ -2,19 +2,23 @@ import Fastify from "fastify";
 import { describe, expect, it } from "vitest";
 import { registerHostCredentialRoutes } from "~/http/admin/host-credentials.routes.js";
 import type { HostCredential, HostCredentialStore } from "~/domain/products/host-credentials.js";
+import { HostCredentialTestError, type HostCredentialHealthStore, type HostCredentialTest, type HostCredentialTestState } from "~/domain/products/host-credential-health.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import type { PutSecretOptions, SecretStore } from "~/domain/products/secret-store.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 
 const TENANT = { id: "t1", linearWorkspaceId: "ws-1", name: "Acme" };
 
-const setup = (options: { registry?: (host: string) => Promise<{ realmHost: string | null; realmPath: string | null }>; installed?: string[] } = {}) => {
+const setup = (options: { registry?: (host: string) => Promise<{ realmHost: string | null; realmPath: string | null }>; installed?: string[]; header?: (credential: HostCredential, secret: string) => HostCredentialTest } = {}) => {
   let rows: HostCredential[] = [];
+  let states = new Map<string, HostCredentialTestState>();
   const secrets = new Map<string, { value: string; kind: string }>();
-  const store: HostCredentialStore = {
+  const store: HostCredentialStore & Pick<HostCredentialHealthStore, "states"> = {
+    states: () => Promise.resolve(states),
     list: () => Promise.resolve(rows),
-    replace: (_tenant, _product, next) => {
+    replace: (_tenant, _product, next, tests) => {
       rows = [...next];
+      states = new Map(tests);
       return Promise.resolve();
     },
   };
@@ -36,6 +40,7 @@ const setup = (options: { registry?: (host: string) => Promise<{ realmHost: stri
     secrets: secretStore,
     credentials: store,
     checkRegistryLogin: options.registry ?? (() => Promise.resolve({ realmHost: "ghcr.io", realmPath: "/token" })),
+    testHeaderCredential: (credential, secret) => Promise.resolve(options.header?.(credential, secret) ?? { result: "accepted", answer: "answered 200" }),
     installations: () => Promise.resolve(["9"]),
     listInstallationRepositories: () => Promise.resolve((options.installed ?? ["acme/app", "acme/lib"]).map((fullName) => ({ fullName }))),
     buildAhead: {
@@ -94,5 +99,38 @@ describe("host credential routes (docs/specs/host-credentials.md)", () => {
     expect(secrets.get("host:npm.pkg.github.com")?.value).toBe("Bearer a");
     expect((await put([])).statusCode).toBe(200);
     expect(secrets.has("host:npm.pkg.github.com")).toBe(false);
+  });
+
+  it("refuses a header secret that the host refuses, and saves one that the host cannot decide", async () => {
+    const { put, secrets, rows } = setup({
+      header: (_credential, secret) => (secret === "Basic old" ? { result: "refused", answer: "answered 401" } : { result: "undecided", answer: "answered 503" }),
+    });
+    const nuget = { kind: "header", host: "nuget.pkg.github.com", headerName: "Authorization", pathPrefix: "/acme/" };
+    const refused = await put([{ ...nuget, secret: "Basic old" }]);
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json<{ error: string }>().error).toBe("nuget.pkg.github.com refused the header credential: it answered 401. Enter a secret that the host accepts.");
+    expect(rows()).toEqual([]);
+    expect(secrets.size).toBe(0);
+    const undecided = await put([{ ...nuget, secret: "Basic new" }]);
+    expect(undecided.json()).toMatchObject({ credentials: [{ test: { result: "undecided", refusedAt: null } }] });
+  });
+
+  it("replaces the secrets of one expired token host by host (DI-21.587)", async () => {
+    let expired = "";
+    const { put, rows } = setup({
+      header: (_credential, secret) => (secret === expired ? { result: "refused", answer: "answered 401" } : { result: "accepted", answer: "answered 200" }),
+      registry: () => (expired === "old" ? Promise.reject(new HostCredentialTestError("ghcr.io answered 403", true)) : Promise.resolve({ realmHost: "ghcr.io", realmPath: "/token" })),
+    });
+    const nuget = { kind: "header", host: "nuget.pkg.github.com", headerName: "Authorization", pathPrefix: "/acme/" };
+    const npm = { kind: "header", host: "npm.pkg.github.com", headerName: "Authorization" };
+    const ghcr = { kind: "registry", host: "ghcr.io", username: "bot" };
+    await put([{ ...nuget, secret: "old" }, { ...npm, secret: "old" }, { ...ghcr, secret: "old" }]);
+    expired = "old";
+    const response = await put([{ ...nuget, secret: "new" }, npm, ghcr]);
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ credentials: { test: { refusedAt: string | null } }[] }>().credentials.map((entry) => entry.test.refusedAt !== null)).toEqual([false, true, true]);
+    // The stored token service stays, so the binding of the login does not change.
+    expect(rows()[2]).toMatchObject({ realmHost: "ghcr.io", realmPath: "/token" });
+    expect((await put([nuget, { ...npm, pathPrefix: "/@acme/" }, ghcr])).statusCode).toBe(422);
   });
 });

@@ -238,6 +238,22 @@ describe("SandboxManager with host credentials", () => {
     );
   });
 
+  it("names the refused credential when the bootstrap log shows it, and keeps any other failure (GitHub issue 238)", async () => {
+    const failing = (stderr: string) => {
+      const sandbox = configured();
+      const exec = sandbox.onExec;
+      sandbox.onExec = (command) =>
+        command.file === "sh" && (command.args.at(-1) ?? "").endsWith("npm ci") ? { exitCode: 1, stdout: "", stderr } : (exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" });
+      return new SandboxManager({ sandbox, hostCredentials: () => Promise.resolve(access) }).prepare(prepareInput);
+    };
+    const refused = failing("npm error code E401\nnpm error 401 Unauthorized - GET https://npm.pkg.github.com/@acme%2fui - token expired");
+    await expect(refused).rejects.toThrow(RunConfigurationError);
+    await expect(refused).rejects.toThrow(
+      /^Host credential refused: npm\.pkg\.github\.com refused the host credential of this product, so the bootstrap command failed with exit code 1\. Replace the secret/,
+    );
+    await expect(failing("npm error 401 Unauthorized - GET https://npm.acme.dev/ui")).rejects.toThrow(/^the bootstrap command failed with exit code 1/);
+  });
+
   it("records a refreshing binding with the egress it applied, and clears one that no longer refreshes", async () => {
     const records: unknown[] = [];
     const store = { record: (_adapter: string, _id: string, binding: unknown) => (records.push(binding), Promise.resolve()), due: () => Promise.resolve([]) };

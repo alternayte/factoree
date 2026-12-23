@@ -29,6 +29,8 @@ import { registerHostCredentialRoutes } from "./admin/host-credentials.routes.js
 import { registerRegistryMappingRoutes } from "./admin/registry-mappings.routes.js";
 import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mapping.prisma.js";
 import { checkRegistryLogin } from "~/adapters/registry/registry-login-check.js";
+import { testHeaderCredential } from "~/adapters/registry/host-credential-tester.js";
+import { registerHostCredentialHealthRoutes } from "./admin/host-credential-health.routes.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { registerRunRoutes } from "./admin/runs.routes.js";
 import { registerFloorRoutes } from "./admin/floor.routes.js";
@@ -372,6 +374,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         secrets: dependencies.secrets,
         credentials: new PrismaHostCredentialStore(dependencies.prisma),
         checkRegistryLogin: (host, username, secret) => checkRegistryLogin(host, username, secret),
+        testHeaderCredential: (credential, secret) => testHeaderCredential(credential, secret),
         installations: async (tenantId) =>
           (await dependencies.prisma.gitHubInstallation.findMany({ where: { tenantId } })).map((row) => row.githubInstallationId),
         listInstallationRepositories:
@@ -569,6 +572,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       });
       registerDrainRoutes(admin, dependencies.drain ?? NO_DRAIN);
       registerWebhookHealthRoutes(admin, { store: webhookHealthStore });
+      registerHostCredentialHealthRoutes(admin, { store: new PrismaHostCredentialStore(dependencies.prisma) });
       registerMetricsRoute(admin);
     });
   });

@@ -6,7 +6,7 @@ import type { ListHostCredentialsResponse, PutHostCredentialsData } from "@/api/
 import { Button } from "@/components/button";
 import { Confirm } from "@/components/confirm";
 import { Field, Input, Select, Textarea } from "@/components/form";
-import { Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
+import { Alert, Badge, Empty, ErrorAlert, Section, SkeletonRows } from "@/components/layout";
 import type { CredentialPrefill } from "./derived-hosts";
 import { PreviewTitle } from "@/components/preview-badge";
 
@@ -23,7 +23,7 @@ const KINDS: { value: Kind; label: string; hint: string }[] = [
   {
     value: "header",
     label: "Header",
-    hint: "One header for a package feed, such as npm.pkg.github.com or nuget.pkg.github.com. Factoree sends the secret as you enter it.",
+    hint: "One header for a package feed, such as npm.pkg.github.com or nuget.pkg.github.com. Factoree sends the secret as you enter it, and tests it on save.",
   },
   {
     value: "github",
@@ -50,6 +50,23 @@ const inputOf = (credential: Credential): CredentialInput => ({
   redirectHosts: credential.redirectHosts,
   repositories: credential.repositories,
 });
+
+const time = (value: string): string => new Date(value).toLocaleString();
+
+/** docs/specs/host-credential-health.md. The top of the product page names each refused credential. */
+export function RefusedCredentialsNotice({ productId, linearWorkspaceId }: { productId: string; linearWorkspaceId: string }) {
+  const list = useQuery(listHostCredentialsOptions({ path: { id: productId }, query: { linearWorkspaceId } }));
+  const refused = (list.data?.credentials ?? []).filter((credential) => credential.test?.refusedAt);
+  if (refused.length === 0) return null;
+  return (
+    <Alert tone="danger" title="A host refuses a host credential of this product" className="mb-4">
+      <p>
+        Refused: <span className="font-mono text-body">{refused.map((credential) => credential.host).join(", ")}</span>. Runs that need{" "}
+        {refused.length === 1 ? "this host" : "these hosts"} fail. Replace the secret under Host credentials.
+      </p>
+    </Alert>
+  );
+}
 
 /** docs/specs/host-credentials.md. The private hosts that every sandbox of the product reaches. */
 export function HostCredentialsSection({
@@ -101,7 +118,7 @@ export function HostCredentialsSection({
   return (
     <div ref={sectionRef}>
     <Section
-      title={<PreviewTitle features={["host-credentials", "private-stack-onboarding"]}>Host credentials</PreviewTitle>}
+      title={<PreviewTitle features={["host-credentials", "private-stack-onboarding", "host-credential-health"]}>Host credentials</PreviewTitle>}
       description="Private registries, package feeds and git repositories. The sandbox provider adds each credential outside the sandbox, so no agent, script or file holds it."
       actions={
         canEdit && editing === null && credentials.length < 8 ? (
@@ -152,6 +169,7 @@ export function HostCredentialsSection({
                 ) : (
                   <Badge tone="warning">no secret</Badge>
                 )}
+                {credential.test?.refusedAt ? <Badge tone="danger">refused</Badge> : null}
                 {canEdit ? (
                   <span className="flex gap-1">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(credential)}>
@@ -164,6 +182,13 @@ export function HostCredentialsSection({
                 ) : null}
               </div>
               <CredentialDetail credential={credential} />
+              {credential.test ? (
+                <span className="t-hint break-words">
+                  {credential.test.refusedAt ? `Refused since ${time(credential.test.refusedAt)}. ` : ""}
+                  Last test {time(credential.test.testedAt)}: {credential.test.answer}
+                  {credential.test.result === "undecided" ? ". This answer does not say whether the secret works." : "."}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

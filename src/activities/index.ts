@@ -78,6 +78,8 @@ import { createRetroActivities, type RetroActivities, type RetroActivityDependen
 import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActivityDependencies } from "./self-retro.activities.js";
 import { createTestReviewActivities, type TestReviewActivities, type TestReviewActivityDependencies } from "./test-review.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
+import { createHostCredentialTestActivities } from "./host-credential-test.activities.js";
+import type { HostCredentialTestPassDependencies } from "~/domain/products/host-credential-health.js";
 import { createWebhookRedeliveryActivities, type WebhookRedeliveryActivityDependencies } from "./webhook-redelivery.activities.js";
 import { createAppChangeActivities } from "./app-change.activities.js";
 import type { AppChangeIssuePort, AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
@@ -143,6 +145,8 @@ export interface ActivityDependencies {
   testReview?: TestReviewActivityDependencies | undefined;
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
+  /** docs/specs/host-credential-health.md. The scheduled test of the host credentials. Absent in a test that runs no pass. */
+  hostCredentialTests?: HostCredentialTestPassDependencies | undefined;
   /** docs/specs/retro-agent.md. The stores and ports of the retro activities. Absent in a test that runs no retro. */
   retro?: RetroActivityDependencies | undefined;
   /**
@@ -865,6 +869,9 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...(dependencies.webhookRedelivery === undefined
     ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }
     : createWebhookRedeliveryActivities(dependencies.webhookRedelivery)),
+  ...(dependencies.hostCredentialTests === undefined
+    ? { testHostCredentials: () => Promise.reject(new Error("this worker tests no host credential")) }
+    : createHostCredentialTestActivities(dependencies.hostCredentialTests)),
   /**
    * docs/specs/drain-mode.md. A PR workflow waits before it starts a run while drain mode is on: the
    * answer is true. docs/specs/cost-limits.md: it also waits while the product of the run spent its

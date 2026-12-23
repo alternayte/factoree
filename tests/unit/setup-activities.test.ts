@@ -1,6 +1,7 @@
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { describe, expect, it } from "vitest";
 import { createSetupActivities, type SetupActivityDependencies } from "~/activities/setup.activities.js";
+import type { HostCredential } from "~/domain/products/host-credentials.js";
 import type { RepositorySetupRecord, RepositorySetupStore } from "~/domain/setup/repository-setup.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -39,6 +40,7 @@ interface World {
   testSecrets?: string[];
   /** Product secrets with their values, for the secret scan of the setup patch. */
   secretValues?: Record<string, string>;
+  hostCredentials?: HostCredential[];
   /** The session result over a finished session. */
   result?: { completed: boolean; outcome: string; summary: string };
 }
@@ -92,6 +94,7 @@ const build = (status: string, world: World = {}) => {
       headSha: () => Promise.resolve("b".repeat(40)),
       readFile: (_fullName: string, path: string) => Promise.resolve(world.files?.[path] ?? null),
     },
+    hostCredentials: () => Promise.resolve({ credentials: world.hostCredentials ?? [], hosts: [], bindings: [], refreshes: false }),
     browser: { name: "unused" },
     previewProbe: () => Promise.resolve(null),
     pullRequests: () => ({}),
@@ -252,6 +255,53 @@ describe("proveAndPublishSetup (DI-21.20)", () => {
     expect(proof.failureMessage).toContain("The bootstrap failed after a warm restore");
     expect(removed).toEqual(["snap-1"]);
     expect(updates.some((update) => typeof update.warmProofMs === "number")).toBe(true);
+  });
+});
+
+describe("proveAndPublishSetup with a refused host credential (docs/specs/host-credential-health.md)", () => {
+  it.each(["func bundles download", "dotnet build"])("fails the setup and names the credential when `%s` meets the refusal", async (failing) => {
+    const { activities, sandbox, updates } = build("", {
+      hostCredentials: [
+        {
+          kind: "header",
+          host: "nuget.pkg.github.com",
+          username: null,
+          headerName: "Authorization",
+          pathPrefix: "/acme/",
+          realmHost: null,
+          realmPath: null,
+          redirectHosts: [],
+          repositories: [],
+          githubInstallationId: null,
+        },
+      ],
+    });
+    const exec = sandbox.onExec;
+    // The refusal stands before 60 lines of output, so the excerpt of the report misses it.
+    const log = `note: Unauthorized https://nuget.pkg.github.com/acme/index.json\n${"building\n".repeat(60)}`;
+    sandbox.onExec = (command) =>
+      command.file === "sh" && (command.args.at(-1) ?? "").includes(failing) ? { exitCode: 1, stdout: log, stderr: "" } : (exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" });
+    const proof = await activities.proveAndPublishSetup({
+      setupId: "setup-1",
+      session: {
+        kind: "proposed",
+        defaultBranch: "main",
+        baseSha: "a".repeat(40),
+        patchBase64: "",
+        proposal:
+          "version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nbootstrap:\n  command: func bundles download\nverify:\n  commands:\n    - name: test\n      run: dotnet test\n    - name: build\n      run: dotnet build\n",
+        observedHosts: [],
+        deniedHosts: [],
+        egressRecorded: true,
+        appChanges: [],
+        warm: false,
+      },
+    });
+    expect(proof).toMatchObject({ status: "failed", pullRequestUrl: null });
+    expect(proof.failureMessage).toContain("nuget.pkg.github.com refused the host credential of this product");
+    expect(proof.failureMessage).toContain("Replace the secret");
+    const parts = updates.flatMap((update) => update.report?.parts ?? []).filter((part) => !part.passed);
+    expect(parts.map((part) => part.reason)).toEqual([expect.stringContaining("refused the host credential")]);
   });
 });
 

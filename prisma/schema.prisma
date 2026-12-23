@@ -925,7 +925,13 @@ model HostCredential {
   repositories         String[] @default([])
   githubInstallationId String?  @map("github_installation_id")
   secretName           String?  @map("secret_name")
-  createdAt            DateTime @default(now()) @map("created_at")
+  // docs/specs/host-credential-health.md. The last test: accepted, refused or undecided, the answer of
+  // the host, and the first refusal since the credential last worked.
+  testResult           String?   @map("test_result")
+  testAnswer           String?   @map("test_answer")
+  testedAt             DateTime? @map("tested_at")
+  refusedAt            DateTime? @map("refused_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
 
   @@unique([productId, host])
   @@index([tenantId])
