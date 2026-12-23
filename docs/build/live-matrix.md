@@ -1050,6 +1050,12 @@ Spec: [`docs/specs/setup-speed-and-history.md`](../specs/setup-speed-and-history
 | 5 | Open "History" on the anthology row: every setup since 0.6.0 is listed, and each setup from this release on has a Temporal link that opens its own workflow run. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
 | 6 | Open one setup: its report, app changes and FAC links show. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 5ed7ebed896391a6ac037978420900b6089e5540 |
 
+## surrogate-credential-gateway
+
+Spec: [`docs/specs/surrogate-credential-gateway.md`](../specs/surrogate-credential-gateway.md).
+
+No live line.
+
 ## skill-registry
 
 Spec: [`docs/specs/skill-registry.md`](../specs/skill-registry.md).
