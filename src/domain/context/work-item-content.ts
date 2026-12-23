@@ -493,8 +493,11 @@ export interface WorkItemLinkReaders {
 export const readLinkTarget = async (
   target: LinkTarget,
   readers: WorkItemLinkReaders,
+  /** False for a link that a run froze before Factoree removed hidden text: its hash is of the raw text. */
+  visibleOnly = true,
 ): Promise<{ title: string; content: string; hidden?: HiddenText }> => {
   const visible = (origin: string, read: { title: string; content: string }) => {
+    if (!visibleOnly) return read;
     const { text, hidden } = removeHiddenText(origin, read.content);
     return { title: removeHiddenText(origin, read.title, "plain").text, content: text, ...(hidden === null ? {} : { hidden }) };
   };
@@ -524,6 +527,8 @@ export interface WorkItemLink {
   sizeBytes: number;
   title: string;
   target: LinkTarget;
+  /** docs/specs/hidden-ticket-text.md. The hash is of the text without its hidden text. Absent in an older history. */
+  visibleOnly?: true;
 }
 
 export interface LinkNotRead {
@@ -582,6 +587,7 @@ export const readLinks = async (
       sizeBytes,
       title: oneLine(read.title, 200),
       target,
+      visibleOnly: true,
     });
   }
   return { links, notRead, hidden };

@@ -604,6 +604,8 @@ const runStartOf = async (
       dependencies.logger.warn("the issue text of the run was not read", { ...input.log, error: String(error) });
     }
   }
+  // docs/specs/hidden-ticket-text.md. The posts of the run name what Factoree removed from a Linear reply too.
+  hiddenText.push(...(input.extra.prFollowUp?.decisions ?? []).flatMap((decision) => decision.hiddenText ?? []));
   const defaultAutonomy = product.status === "pending" ? "L0" : product.defaultAutonomy;
   const key = createHash("sha256").update(input.key).digest("hex").slice(0, 32);
   return {
@@ -2464,7 +2466,7 @@ const takeDecisions = async (
     if (event.kind === "linear_reply") {
       // DI-21.463. A Linear reply holds no marker, so only the PR workflow that holds it takes it.
       if (!target.own) continue;
-      add({ key: `linear-${event.replyId}`, source: "linear", author: event.authorName ?? "A human", body: event.body, path: null, line: null, commentId: null, url: event.url });
+      add({ key: `linear-${event.replyId}`, source: "linear", author: event.authorName ?? "A human", body: event.body, path: null, line: null, commentId: null, url: event.url, ...(event.hiddenText === undefined ? {} : { hiddenText: event.hiddenText }) });
     } else if (event.kind === "comment") {
       // DI-21.459. The comment as GitHub holds it now: a deleted one starts nothing, an edited one counts with its new text.
       const live = await dependencies.reviews.conversationComment(slug, event.commentId, installationId);

@@ -50,7 +50,7 @@ const toApplicationFailure = (error: unknown, logger: Logger): unknown => {
       message: error.message,
       type: "GITHUB_RATE_LIMITED",
       nonRetryable: false,
-      nextRetryDelay: Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? `${String(retryAfterSeconds)} seconds` : undefined,
+      ...(Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0 ? { nextRetryDelay: retryAfterSeconds * 1_000 } : {}),
     });
   }
   if (error.deterministic) {

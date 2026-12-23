@@ -1,3 +1,4 @@
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 /**
  * docs/specs/pr-review-merge-and-deploy.md. The GitHub events the PR workflow takes for one
  * published pull request. The webhook route turns each delivery into one of these, so the workflow
@@ -218,6 +219,8 @@ export interface PullRequestLinearReplyEvent {
   replyId: string;
   authorName: string | null;
   body: string;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the reply. Absent when nothing. */
+  hiddenText?: HiddenText;
   /** The Linear URL of the reply, or null when Linear names none. */
   url: string | null;
 }

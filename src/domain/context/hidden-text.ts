@@ -1,8 +1,10 @@
+import { parse, postprocess, preprocess } from "micromark";
+
 /**
  * docs/specs/hidden-ticket-text.md. A person who reads a ticket in Linear or on GitHub does not see
  * an HTML comment or an invisible character, and an agent does. Factoree removes both before any
- * agent reads the text, and it tells the human what it removed. This module is pure, so the
- * workflow bundle may import it.
+ * agent reads the text, and it tells the human what it removed. A CommonMark parser decides what is
+ * hidden, because the rules for code, lists and blocks decide it.
  */
 
 /** What Factoree removed from one text. `origin` names the text, such as "the description". */
@@ -19,13 +21,18 @@ const MAX_SHOWN_COMMENTS = 5;
 const MAX_SHOWN_CHARACTERS = 200;
 
 /**
- * The marks that Factoree itself writes into an issue or a pull request body, and reads back. Each
- * one is a fixed text, so none of them can carry an instruction.
+ * The marks that Factoree itself writes into an issue or a pull request body. Each one is a fixed
+ * text, so none of them can carry an instruction.
  */
-const OWN_MARK = /^<!-- (?:\/?factoree(?::body|:self-improvement|-self-prediction)|factoree-self-retro fingerprint=[0-9a-f]+ version=[0-9A-Za-z.+-]+) -->$/;
-/** A link reference definition that leads nowhere, which markdown writers use as a comment. */
-const REFERENCE_COMMENT = /^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*(?:#|<#?>)[ \t]+(?:"[^\n]*"|'[^\n]*'|\([^\n]*\))$/;
-const FENCE = /^[ \t]{0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const OWN_MARKS = new Set(
+  ["factoree:body", "factoree:self-improvement", "factoree-self-prediction"].flatMap((name) => [`<!-- ${name} -->`, `<!-- /${name} -->`]),
+);
+/**
+ * The most work the parser gets, as the marks that can open a comment times the length. It reads to
+ * the end of the paragraph for each mark that never closes, so a hostile text of 60 KB costs it 10
+ * seconds. A text over the limit loses every comment, also one in code.
+ */
+const MAX_PARSE_WORK = 50_000_000;
 
 /** The three flags that Unicode spells with tag characters: England, Scotland and Wales. */
 const TAG_FLAGS = ["gbeng", "gbsct", "gbwls"].map(
@@ -81,101 +88,101 @@ const shown = (comment: string): string => {
   return flat.length <= MAX_SHOWN_CHARACTERS ? flat : `${flat.slice(0, MAX_SHOWN_CHARACTERS)}…`;
 };
 
-/** The first value of the ascending list that is `from` or more, or null. */
-const nextFrom = (positions: readonly number[], from: number): number | null => {
-  let low = 0;
-  let high = positions.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if ((positions[middle] ?? 0) < from) low = middle + 1;
-    else high = middle;
-  }
-  return positions[low] ?? null;
-};
+/** The HTML forms that a page never shows: a comment, a processing instruction, CDATA and a declaration. */
+const UNSEEN = /<!--|<\?|<!\[CDATA\[|<![A-Za-z]/g;
+const closeOf = (open: string): string => (open === "<!--" ? "-->" : open === "<?" ? "?>" : open === "<![CDATA[" ? "]]>" : ">");
+
+interface Range {
+  start: number;
+  end: number;
+}
 
 /**
- * Takes the comments out of a markdown text. A reader sees a comment inside a fenced block or a code
- * span, so it stays there. A comment that starts a line and never closes hides the rest of the text,
- * as CommonMark says. One pass with an index per mark, so a hostile text of many marks costs no more
- * than a long one.
+ * Where the unseen forms of the given raw HTML pieces stand. One that does not close in its piece runs
+ * to the next piece that closes it, or to the end of the text, as a browser reads it. A piece that
+ * starts with the form is the exception: the markdown block ends there.
  */
-const withoutComments = (text: string): { text: string; comments: string[] } => {
-  if (!text.includes("<!--") && !text.includes("]:")) return { text, comments: [] };
-  const ticks = new Map<number, number[]>();
-  for (const run of text.matchAll(/`+/g)) {
-    const positions = ticks.get(run[0].length);
-    if (positions === undefined) ticks.set(run[0].length, [run.index]);
-    else positions.push(run.index);
-  }
-  const blankLines = [...text.matchAll(/\n(?=[ \t\r]*\n)/g)].map((match) => match.index);
-  const comments: string[] = [];
-  let kept = "";
-  let index = 0;
-  /** Where the text that is not copied yet starts. */
-  let from = 0;
-  const drop = (end: number, comment: string): void => {
-    kept += text.slice(from, index);
-    comments.push(shown(comment));
-    index = end;
-    from = end;
-  };
-  const special = /`+|<!--|\n/g;
-  let lineStart = true;
-  /** Where the current line starts. */
-  let lineAt = 0;
-  let unclosed = false;
-  while (index < text.length) {
-    if (lineStart) {
-      lineStart = false;
-      lineAt = index;
-      const newline = text.indexOf("\n", index);
-      const end = newline === -1 ? text.length : newline;
-      const line = text.slice(index, end);
-      const fence = FENCE.exec(line)?.[1];
-      if (fence !== undefined) {
-        // The block ends at a line of the same mark, at least as long, or at the end of the text.
-        let at = end;
-        while (at < text.length) {
-          const next = text.indexOf("\n", at + 1);
-          const stop = next === -1 ? text.length : next;
-          const candidate = text.slice(at + 1, stop).trim();
-          at = stop;
-          if (candidate.length >= fence.length && candidate === (fence[0] ?? "").repeat(candidate.length)) break;
-        }
-        index = at;
-        continue;
-      }
-      if (REFERENCE_COMMENT.test(line.trimEnd())) {
-        drop(end, line);
-        continue;
-      }
+const unseenIn = (text: string, pieces: Range[]): Range[] => {
+  const ranges: Range[] = [];
+  let open: { start: number; close: string } | null = null;
+  for (const piece of pieces) {
+    let at = piece.start;
+    if (open !== null) {
+      const close = text.indexOf(open.close, at);
+      if (close === -1 || close + open.close.length > piece.end) continue;
+      at = close + open.close.length;
+      ranges.push({ start: open.start, end: at });
+      open = null;
     }
-    special.lastIndex = index;
-    const mark = special.exec(text);
-    if (mark === null) break;
-    index = mark.index;
-    if (mark[0] === "\n") {
-      index += 1;
-      lineStart = true;
-    } else if (mark[0] === "<!--") {
+    const html = text.slice(piece.start, piece.end);
+    UNSEEN.lastIndex = at - piece.start;
+    for (let mark = UNSEEN.exec(html); mark !== null; mark = UNSEEN.exec(html)) {
+      const start = piece.start + mark.index;
+      const close = closeOf(mark[0]);
       // `<!-->` and `<!--->` are whole comments, so the search starts inside the mark.
-      const close = unclosed ? -1 : text.indexOf("-->", index + 2);
-      if (close !== -1) {
-        const comment = text.slice(index, close + 3);
-        if (OWN_MARK.test(comment)) index = close + 3;
-        else drop(close + 3, comment);
-      } else {
-        // No later comment closes either.
-        unclosed = true;
-        if (index - lineAt <= 3 && text.slice(lineAt, index).trim() === "") drop(text.length, text.slice(index));
-        else index += 4;
+      const found = html.indexOf(close, mark.index + 2);
+      if (found === -1) {
+        if (html.slice(0, mark.index).trim() === "") ranges.push({ start, end: piece.end });
+        else open = { start, close };
+        break;
       }
-    } else {
-      const length = mark[0].length;
-      const close = nextFrom(ticks.get(length) ?? [], index + length);
-      const blank = nextFrom(blankLines, index);
-      index = close !== null && (blank === null || close < blank) ? close + length : index + length;
+      UNSEEN.lastIndex = found + close.length;
+      ranges.push({ start, end: piece.start + found + close.length });
     }
+  }
+  if (open !== null) ranges.push({ start: open.start, end: text.length });
+  return ranges.filter((range) => !OWN_MARKS.has(text.slice(range.start, range.end)));
+};
+
+/** The label and the target of a link reference definition. */
+const DEFINITION = /^\[((?:\\.|[^\]\\])+)\]:\s*(<[^>\n]*>|\S+)/;
+
+/**
+ * The definitions that a reader does not see: one that leads nowhere, which markdown writers use as a
+ * comment, and one whose label no link of the text names.
+ */
+const unseenDefinitions = (text: string, definitions: Range[]): Range[] => {
+  if (definitions.length === 0) return [];
+  const labelOf = (label: string): string => label.trim().replace(/\s+/g, " ").toLowerCase();
+  const named = new Map<string, number>();
+  for (const match of text.matchAll(/\[((?:\\.|[^[\]\\])+)\]/g)) {
+    const label = labelOf(match[1] ?? "");
+    named.set(label, (named.get(label) ?? 0) + 1);
+  }
+  return definitions.filter((range) => {
+    const match = DEFINITION.exec(text.slice(range.start, range.end));
+    if (match === null) return false;
+    return ["#", "<>", "<#>"].includes(match[2] ?? "") || (named.get(labelOf(match[1] ?? "")) ?? 0) <= 1;
+  });
+};
+
+/** Takes the text that markdown hides out of a markdown text. A comment in code stays, because it shows. */
+const withoutComments = (text: string): { text: string; comments: string[] } => {
+  const marks = text.match(/<[!?]/g)?.length ?? 0;
+  if (marks === 0 && !text.includes("]:")) return { text, comments: [] };
+  let hidden: Range[];
+  if (marks * text.length > MAX_PARSE_WORK) {
+    hidden = unseenIn(text, [{ start: 0, end: text.length }]);
+  } else {
+    const events = postprocess(parse().document().write(preprocess()(text, undefined, true)));
+    const pieces = { html: [] as Range[], definitions: [] as Range[] };
+    for (const [kind, token] of events) {
+      if (kind !== "enter") continue;
+      const range = { start: token.start.offset, end: token.end.offset };
+      if (token.type === "htmlFlow" || token.type === "htmlText") pieces.html.push(range);
+      else if (token.type === "definition") pieces.definitions.push(range);
+    }
+    hidden = [...unseenIn(text, pieces.html), ...unseenDefinitions(text, pieces.definitions)].sort((one, other) => one.start - other.start);
+  }
+  let kept = "";
+  let from = 0;
+  const comments: string[] = [];
+  for (const range of hidden) {
+    // A comment that runs over several blocks can hold a definition.
+    if (range.start < from) continue;
+    kept += text.slice(from, range.start);
+    comments.push(shown(text.slice(range.start, range.end)));
+    from = range.end;
   }
   return { text: kept + text.slice(from), comments };
 };

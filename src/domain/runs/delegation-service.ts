@@ -33,6 +33,9 @@ import {
  * Linear, not only Linear's delivery log. The workspace id resolves the token, because no Run
  * row exists yet to resolve it from.
  */
+/** docs/specs/hidden-ticket-text.md. The answer to a reply that holds nothing a reader sees. */
+const HIDDEN_REPLY_LINE = "Factoree did not use this reply, because it holds only a hidden comment or invisible characters. Write it again as visible text.";
+
 export interface RefusalNotifier {
   postFailure(workspaceId: string, sessionId: string, message: string): Promise<void>;
   /** docs/specs/run-recovery.md. A plain answer on the agent session, not a failure. */
@@ -222,6 +225,12 @@ export class DelegationService {
       });
     }
 
+    // An empty text would count as the answer of an open question, so the person writes it again.
+    if (reply?.hidden && reply.text.trim() === "") {
+      await this.dependencies.refusalNotifier.postResponse(event.organizationId, event.agentSession.id, HIDDEN_REPLY_LINE);
+      return { kind: "ignored", reason: "the reply holds hidden text only" };
+    }
+
     if (command.kind === "ignore") return { kind: "ignored", reason: command.reason };
     // docs/specs/run-recovery.md. A follow-up run shares the session, so the newest run of the
     // session owns its workflow.
@@ -270,6 +279,7 @@ export class DelegationService {
           replyId: event.agentActivity?.id ?? deliveryId,
           authorName: command.author,
           body: command.body,
+          ...(reply?.hidden ? { hiddenText: reply.hidden } : {}),
           url: event.agentSession.url ?? null,
         });
         if (routed !== null) {

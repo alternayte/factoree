@@ -5,6 +5,7 @@
  *
  * The agent-run workflow imports this module, so it imports nothing at run time.
  */
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 import type { PullRequestEvent } from "./pull-request-event.js";
 import type { DecisionCriterion } from "../refinement/refiner-proposal.js";
 import type {
@@ -135,6 +136,8 @@ export interface HumanDecision {
   source: "github" | "linear";
   author: string;
   body: string;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from a Linear reply. Absent when nothing. */
+  hiddenText?: HiddenText;
   /** The file and the line a review comment sits on, or null. */
   path: string | null;
   line: number | null;

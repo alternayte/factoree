@@ -1,4 +1,5 @@
 import { ActivityCancellationType, proxyActivities } from "@temporalio/workflow";
+import type { Duration } from "@temporalio/common";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
@@ -9,7 +10,7 @@ import { OPENSPEC_DEFECT_TYPE, OPENSPEC_EDIT_TYPE } from "../../domain/openspec/
 
 /** The activity options of the run workflow. Each proxy names the steps it serves. */
 
-const retry = (maximumAttempts: number, initialInterval: string, nonRetryableErrorTypes?: string[]) => ({
+const retry = (maximumAttempts: number, initialInterval: Duration, nonRetryableErrorTypes?: string[]) => ({
   maximumAttempts,
   initialInterval,
   backoffCoefficient: 2,

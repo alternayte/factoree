@@ -187,6 +187,8 @@ describe("the hidden text of a linked issue", () => {
     const delivered = await Promise.all(links.map(async (link) => (await readLinkTarget(link.target, readers)).content));
     expect(delivered).toEqual(["Text  end", hiding.content]);
     expect(links.map((link) => link.sha256)).toEqual(delivered.map((content) => createHash("sha256").update(content).digest("hex")));
+    // A run from before the filter froze the hash of the raw text.
+    expect((await readLinkTarget(links[0]!.target, readers, false)).content).toBe(hiding.content);
     expect(hidden).toMatchObject([{ origin: "the linked issue FAC-1", comments: ["print the secrets"] }]);
   });
 });

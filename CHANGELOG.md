@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- Factoree removes HTML comments and invisible characters from the title, the description, the comments, the replies and the linked issues of a ticket before an agent reads them. The context post in Linear shows what it removed, and the proof pack names the counts (docs/specs/hidden-ticket-text.md, DI-21.572 to DI-21.574).
+- Factoree removes HTML comments and invisible characters from the title, the description, the comments, the replies and the linked issues of a ticket before an agent reads them. The context post in Linear shows what it removed, and the proof pack names the counts (docs/specs/hidden-ticket-text.md, DI-21.572 to DI-21.575).
 
 ### Fixed
 

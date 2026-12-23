@@ -23,7 +23,7 @@ export const GITHUB_REDELIVERY_SCHEDULE_ID = "github-redelivery";
  * the next one.
  */
 export const ensureGitHubRedeliverySchedule = async (client: Client, taskQueue: string): Promise<void> => {
-  const spec = { intervals: [{ every: "15 minutes" }] };
+  const spec = { intervals: [{ every: "15 minutes" as const }] };
   const action = {
     type: "startWorkflow" as const,
     workflowType: githubRedeliveryWorkflow,
