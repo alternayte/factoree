@@ -144,7 +144,7 @@ const viewOf = (state: StateCheckState, links: StateCheckLinks, held: CheckFileH
         conclusion: null,
         title: title(`Waits for the reviews of ${short(state.headSha)} to settle: ${pending}, until ${utcTime(state.until)} UTC at the latest`),
         summary: summaryOf([
-          "Factoree waits until no review app check on this head is pending and no new review arrives for 2 minutes, at most 30 minutes from the first review event.",
+          "Factoree waits until each review app completed its check on this head, or until no check is pending and no new review arrives for 2 minutes. It waits at most 30 minutes from the first review event.",
           "Next: Factoree plans one PR follow-up run from every review app finding, failed check and human decision of this head, or does nothing when nothing needs a change.",
           linkLines(links),
         ]),

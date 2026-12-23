@@ -943,8 +943,6 @@ Spec: [`docs/specs/sandbox-url.md`](../specs/sandbox-url.md).
 
 Spec: [`docs/specs/sayso-early-review.md`](../specs/sayso-early-review.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | "Test connection" in Install settings shows the Sayso version. | not run | by hand |  |  |  |  |  |

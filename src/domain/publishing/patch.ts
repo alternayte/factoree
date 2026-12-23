@@ -265,6 +265,50 @@ const captureWorktree = async (
 };
 
 /**
+ * docs/specs/sayso-early-review.md. Reads the patch of an attempt again from the tree its capture
+ * wrote, with the diff options of that capture. It touches no index and no worktree file, so it is
+ * safe beside the validator session of the same check sprite. The answer is null for a patch over
+ * `maxBytes`. The bytes must have the SHA-256 the capture recorded: only that patch passed the secret
+ * scan, and only that patch is published.
+ */
+export const readCapturedPatch = async (
+  dependencies: Pick<PatchDependencies, "sandbox" | "redactor">,
+  input: PatchInput & { treeSha: string; patchSha256: string; maxBytes: number },
+): Promise<Buffer | null> => {
+  if (!SHA.test(input.baseSha) || !SHA.test(input.treeSha)) throw new PatchError("the base SHA or the tree SHA is not forty hexadecimal characters");
+  const path = `${input.ref.workspacePath}/early-review-${input.treeSha}.diff`;
+  const run = async (what: string, args: string[]): Promise<string> => {
+    const result = await dependencies.sandbox.exec(input.ref, { file: "/bin/sh", args, env: TRUSTED_ENVIRONMENT, isolated: true });
+    if (result.exitCode !== 0) {
+      throw new PatchError(`${what} failed with exit code ${String(result.exitCode)}: ${dependencies.redactor.redactText(result.stderr.trim())}`);
+    }
+    return result.stdout;
+  };
+  try {
+    const size = await run("the read of the captured patch", [
+      "-c",
+      `${TRUSTED_GIT} "$@" > "$0" && wc -c < "$0"`,
+      path,
+      ...TRUSTED_GIT_OPTIONS,
+      "-C",
+      input.primaryPath,
+      ...PATCH_GIT_OPTIONS,
+      ...PATCH_DIFF_ARGS.filter((argument) => argument !== "--cached"),
+      input.baseSha,
+      input.treeSha,
+    ]);
+    if (Number(size.trim()) > input.maxBytes) return null;
+    // DI-9.4. `Sandbox.exec` decodes stdout as UTF-8, so base64 carries a binary hunk intact.
+    const patch = Buffer.from((await run("the copy of the captured patch", ["-c", 'base64 < "$0"', path])).replace(/\s+/g, ""), "base64");
+    const sha256 = createHash("sha256").update(patch).digest("hex");
+    if (sha256 !== input.patchSha256) throw new PatchError(`the tree ${input.treeSha} gives patch ${sha256}, and this attempt verified patch ${input.patchSha256}`);
+    return patch;
+  } finally {
+    await dependencies.sandbox.exec(input.ref, { file: "/bin/rm", args: ["-f", path], env: TRUSTED_ENVIRONMENT, isolated: true }).catch(() => undefined);
+  }
+};
+
+/**
  * docs/specs/secret-in-patch.md. Scans a patch just captured in the sandbox that holds it. The scan
  * runs on the worker over the patch bytes, so no known value enters the sandbox. The sandbox answers
  * two things only: the new bytes of a binary file, read from the index as base64 as DI-9.4 carries

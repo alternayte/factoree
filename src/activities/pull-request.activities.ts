@@ -116,6 +116,17 @@ import {
   type ReviewThreadOnGitHub,
 } from "~/domain/pull-requests/review-apps.js";
 import { CHECK_START_GRACE_MS, headCheckHolds, type HeadCheckHold } from "~/domain/pull-requests/head-checks.js";
+import {
+  provenSaysoFindings,
+  reviewsComplete,
+  saysoHoldLine,
+  saysoRecheckAt,
+  saysoSlugOf,
+  saysoStillReviews,
+  type SaysoHead,
+} from "~/domain/pull-requests/sayso-head.js";
+import type { SaysoClient } from "~/domain/review/sayso.js";
+import { readSaysoHead, readSettledSaysoHead } from "./sayso-head.js";
 
 import { heldFilesOfPullRequest } from "~/domain/validation/original-tests.js";
 
@@ -169,6 +180,8 @@ export interface PullRequestActivityDependencies {
    * a change set holds, from its state query. Absent takes none.
    */
   heldDecisionsOf?: ((workflowId: string) => Promise<DecisionEvent[]>) | undefined;
+  /** docs/specs/sayso-early-review.md. The Sayso of the install, or null with no connection. Absent means none. */
+  sayso?: (() => Promise<SaysoClient | null>) | undefined;
 }
 
 /**
@@ -258,17 +271,29 @@ const answerEndedMention = async (dependencies: PullRequestActivityDependencies,
 /**
  * docs/specs/pr-feedback-loop.md, DI-21.209. The review apps whose check on the head still runs. A
  * pull request with no review app has none. Factoree is no review app, so its own state check never
- * counts (docs/specs/pr-live-state.md).
+ * counts (docs/specs/pr-live-state.md). docs/specs/sayso-early-review.md: Sayso counts while its API
+ * says that it still reviews the head, before its first review too. `complete` is true when no review
+ * app of the head can still say something, so the plan needs no quiet window.
  */
-const pendingReviewApps = async (dependencies: PullRequestActivityDependencies, record: PublishedPullRequest, origin: PullRequestOriginFacts): Promise<string[]> => {
+const reviewStateOf = async (
+  dependencies: PullRequestActivityDependencies,
+  record: PublishedPullRequest,
+  origin: PullRequestOriginFacts,
+): Promise<{ pending: string[]; complete: boolean }> => {
   const product = await dependencies.products.findById(record.tenantId, origin.productId);
   const self = (await dependencies.factoreeAppSlug?.()) ?? null;
   const installationId = origin.githubInstallationId;
   const reviews = await dependencies.reviews.reviews(record.repositoryFullName, record.number, installationId);
-  const apps = reviewAppsOf(reviews, self, product?.reviewAppDenyList ?? []);
-  if (apps.length === 0) return [];
+  const denyList = product?.reviewAppDenyList ?? [];
+  const apps = reviewAppsOf(reviews, self, denyList);
+  const connected = ((await dependencies.sayso?.().catch(() => null)) ?? null) !== null;
+  if (apps.length === 0 && !connected) return { pending: [], complete: false };
   const checks = await dependencies.reviews.checksOnCommit(record.repositoryFullName, record.headSha, installationId);
-  return apps.filter((app) => reviewAppVerdict(checks, app) === "pending");
+  const sayso = await readSettledSaysoHead(dependencies, { repository: record.repositoryFullName, number: record.number, headSha: record.headSha, checks, denyList });
+  const saysoSlug = saysoSlugOf(sayso);
+  const pending = apps.filter((app) => app !== saysoSlug && reviewAppVerdict(checks, app) === "pending");
+  if (saysoStillReviews(sayso)) pending.push(saysoSlug ?? "sayso");
+  return { pending, complete: reviewsComplete(apps, checks, sayso) };
 };
 
 /**
@@ -335,19 +360,24 @@ const holdsOnHead = async (
   headSha: string,
   installationId: string,
   inGrace: boolean,
-): Promise<{ reviewAppHolds: ReviewAppHold[]; headCheckHolds: HeadCheckHold[] }> => {
+): Promise<{ reviewAppHolds: ReviewAppHold[]; headCheckHolds: HeadCheckHold[]; saysoHead: SaysoHead }> => {
   const product = await dependencies.products.findById(record.tenantId, productId);
   const self = (await dependencies.factoreeAppSlug?.()) ?? null;
   const reviews = await dependencies.reviews.reviews(record.repositoryFullName, record.number, installationId);
-  const apps = reviewAppsOf(reviews, self, product?.reviewAppDenyList ?? []);
+  const denyList = product?.reviewAppDenyList ?? [];
   const checks = await dependencies.reviews.checksOnCommit(record.repositoryFullName, headSha, installationId);
+  // docs/specs/sayso-early-review.md. The Sayso API decides for Sayso, so its check decides nothing here.
+  const saysoHead = await readSaysoHead(dependencies, { repository: record.repositoryFullName, number: record.number, headSha, checks, denyList });
+  const saysoSlug = saysoSlugOf(saysoHead);
+  const apps = reviewAppsOf(reviews, self, denyList).filter((app) => app !== saysoSlug);
   const base = record.verifiedBaseSha === null ? [] : await dependencies.reviews.checksOnCommit(record.repositoryFullName, record.verifiedBaseSha, installationId);
   const threads = apps.some((app) => reviewAppVerdict(checks, app) === "none")
     ? await dependencies.reviews.reviewThreads(record.repositoryFullName, record.number, installationId)
     : [];
   return {
     reviewAppHolds: reviewAppHolds({ apps, checks, threads, factoreeSlug: self }),
-    headCheckHolds: headCheckHolds({ head: checks, base, reviewApps: apps, factoreeSlug: self, inGrace }),
+    headCheckHolds: headCheckHolds({ head: checks, base, reviewApps: saysoSlug === null ? apps : [...apps, saysoSlug], factoreeSlug: self, inGrace }),
+    saysoHead,
   };
 };
 
@@ -1030,13 +1060,15 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
   /**
    * docs/specs/pr-feedback-loop.md, DI-21.209. Whether a review app check on the head still runs. The
    * PR workflow waits while one does, up to the upper wait. A pull request with no review app has
-   * nothing pending.
+   * nothing pending. docs/specs/sayso-early-review.md: `complete` ends the settle without the quiet
+   * window. Absent in a history from before it.
    */
-  async readReviewSettle(input: { tenantId: string; pullRequestId: string }): Promise<{ pending: boolean }> {
+  async readReviewSettle(input: { tenantId: string; pullRequestId: string }): Promise<{ pending: boolean; complete?: boolean }> {
     const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
     if (record === null || record.state !== "open") return { pending: false };
     const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    return { pending: (await pendingReviewApps(dependencies, record, origin)).length > 0 };
+    const { pending, complete } = await reviewStateOf(dependencies, record, origin);
+    return { pending: pending.length > 0, complete };
   },
 
   /**
@@ -1099,7 +1131,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       case "settling":
         writes.push({
           headSha: record.headSha,
-          state: { kind: "settling", headSha: record.headSha, pendingApps: await pendingReviewApps(dependencies, record, origin), until: intent.until },
+          state: { kind: "settling", headSha: record.headSha, pendingApps: (await reviewStateOf(dependencies, record, origin)).pending, until: intent.until },
           when: "always",
         });
         break;
@@ -1878,13 +1910,18 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const verified = pullRequest.headSha === record.verifiedHeadSha;
     // docs/specs/pr-feedback-loop.md, DI-21.212. At L4 every review app must pass the verified head.
     // docs/specs/unattended-runs.md, DI-21.518. Every other check of the head must pass too.
-    const { reviewAppHolds, headCheckHolds } = verified
+    const { reviewAppHolds, headCheckHolds, saysoHead } = verified
       ? await holdsOnHead(dependencies, record, facts.productId, pullRequest.headSha, installationId, Date.now() < graceEndsAt)
-      : { reviewAppHolds: [], headCheckHolds: [] };
+      : { reviewAppHolds: [], headCheckHolds: [], saysoHead: { kind: "absent" } as SaysoHead };
+    // DI-21.536. An override of Sayso can send no GitHub event, so a head that Sayso holds is steered again.
+    const rechecks = [
+      ...(headCheckHolds.some((hold) => hold.reason === "not_started") ? [graceEndsAt] : []),
+      ...(saysoHoldLine(saysoHead) === null ? [] : [saysoRecheckAt(Date.now(), seenHead.at)]),
+    ];
     const steered = (output: SteerAutoMergeOutput): SteerAutoMergeOutput => ({
       ...output,
       seenHead,
-      ...(headCheckHolds.some((hold) => hold.reason === "not_started") ? { recheckAt: graceEndsAt } : {}),
+      ...(rechecks.length === 0 ? {} : { recheckAt: Math.min(...rechecks) }),
     });
     const changeRequests = verified ? openChangeRequests(await port.reviews(slug, record.number, installationId)) : [];
     const unmet = unmetConditions({
@@ -1894,6 +1931,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       reviewAppHolds,
       changeRequests,
       headCheckHolds,
+      saysoHead,
       checkFileHold: await checkFileHoldOn(dependencies, record, facts.productId, pullRequest.headSha, installationId).catch((error: unknown) => {
         // A head Factoree did not verify never merges, so a failed read must not keep auto-merge on.
         if (pullRequest.headSha === record.verifiedHeadSha) throw error;
@@ -2104,13 +2142,17 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
      * DI-21.212. A settled L4 head that review apps hold back, and that leaves Factoree nothing to act
      * on, needs a human: the post names each app once per head and set of apps.
      */
-    const holdNotice = async (apps: readonly string[], checks: readonly CheckOnCommit[], threads: readonly ReviewThreadOnGitHub[]) => {
+    const holdNotice = async (apps: readonly string[], checks: readonly CheckOnCommit[], threads: readonly ReviewThreadOnGitHub[], sayso: SaysoHead) => {
       if (record.autonomyLevel !== "L4" || record.verifiedHeadSha !== record.headSha) return;
-      const holds = reviewAppHolds({ apps, checks, threads, factoreeSlug: self });
-      if (holds.length === 0) return;
-      const key = `${record.headSha}:${holds.map((hold) => `${hold.appSlug}=${hold.reason}`).join(",")}`;
+      const holds = reviewAppHolds({ apps: apps.filter((app) => app !== saysoSlugOf(sayso)), checks, threads, factoreeSlug: self });
+      // docs/specs/sayso-early-review.md. A review that did not start or end yet needs no human.
+      const waits = sayso.kind === "read" && (sayso.review.status === "none" || saysoStillReviews(sayso));
+      const saysoHold = waits ? null : saysoHoldLine(sayso);
+      if (holds.length === 0 && saysoHold === null) return;
+      const saysoKey = saysoHold === null ? [] : [`sayso=${sayso.kind === "read" ? sayso.review.status : sayso.kind}`];
+      const key = `${record.headSha}:${[...holds.map((hold) => `${hold.appSlug}=${hold.reason}`), ...saysoKey].join(",")}`;
       if (record.reviewAppNoticeKey === key || !(await store.markReviewAppNotice(input.tenantId, record.id, key))) return;
-      const notice = reviewAppHoldNotice(record.url, holds);
+      const notice = reviewAppHoldNotice(record.url, holds, saysoHold);
       await say(notice);
       try {
         await dependencies.reviews.comment(slug, record.number, notice, installationId);
@@ -2140,8 +2182,12 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
 
     // DI-21.206, DI-21.207. The review apps and the findings of each one that acts.
     const reviews = await dependencies.reviews.reviews(slug, record.number, installationId);
-    const apps = reviewAppsOf(reviews, self, product.reviewAppDenyList);
+    const reviewers = reviewAppsOf(reviews, self, product.reviewAppDenyList);
     const checks = await dependencies.reviews.checksOnCommit(slug, record.headSha, installationId);
+    // docs/specs/sayso-early-review.md. The Sayso API gives the verdict, the severities and the override.
+    const sayso = await readSettledSaysoHead(dependencies, { repository: slug, number: record.number, headSha: record.headSha, checks, denyList: product.reviewAppDenyList });
+    const saysoSlug = saysoSlugOf(sayso);
+    const apps = saysoSlug === null || reviewers.includes(saysoSlug) ? reviewers : [...reviewers, saysoSlug];
     const threads = apps.length === 0 ? [] : await dependencies.reviews.reviewThreads(slug, record.number, installationId);
     const reviewAppFindings: ReviewAppFinding[] = [];
     const actingApps: string[] = [];
@@ -2153,6 +2199,13 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       reviewAppFindings.push({ ...finding, fingerprint });
     };
     for (const app of apps) {
+      if (app === saysoSlug) {
+        // Only a blocker or a confirmed major starts a run. An override and a minor start nothing.
+        const proven = provenSaysoFindings(sayso, threads, self, dependencies.redactText ?? ((text: string) => text));
+        if (proven.length > 0) actingApps.push(app);
+        for (const finding of proven) if (finding.commentId === null) unthreaded(finding); else reviewAppFindings.push(finding);
+        continue;
+      }
       const verdict = reviewAppVerdict(checks, app);
       const unanswered = unansweredThreadsOf(threads, app, self);
       if (!(verdict === "acts" || (verdict === "none" && unanswered.length > 0))) continue;
@@ -2226,7 +2279,7 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
     const automatic = reviewAppFindings.length + ciFindings.length;
     if (decisions.length === 0) {
       if (automatic === 0) {
-        await holdNotice(apps, checks, threads);
+        await holdNotice(apps, checks, threads, sayso);
         return { kind: "none", reason: "nothing to act on" };
       }
       // DI-21.210. The product limit counts the automatic runs, per set in a change set (DI-21.160).

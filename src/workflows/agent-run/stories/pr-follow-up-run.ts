@@ -13,7 +13,9 @@ import {
   decisionPlace,
   findingPlace,
   followUpParts,
+  isProven,
   keptFindingLines,
+  keptProvenFinding,
   namedFindingLines,
   renderPrFollowUpDescription,
 } from "../../../domain/pull-requests/pr-follow-up.js";
@@ -152,8 +154,11 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     ...deployFailureFindings(input),
     ...ciFindingLines(parts.ciFindings),
   ];
+  // docs/specs/sayso-early-review.md. A finding that Sayso proved skips the triage.
+  const proven = parts.reviewAppFindings.filter(isProven).map(keptProvenFinding);
+  const toTriage = parts.reviewAppFindings.filter((finding) => !isProven(finding));
   // A reviewer run of an open history triages always, as it did before the review apps.
-  if (followUp.trigger === "reviewer" || parts.reviewAppFindings.length > 0) {
+  if (followUp.trigger === "reviewer" || toTriage.length > 0) {
     // docs/specs/pr-feedback-loop.md, DI-21.210. A run with failed CI checks or human decisions goes
     // on when the triage keeps nothing. Only an automatic run counts toward the limit.
     const legacy = followUp.trigger === "reviewer";
@@ -166,17 +171,20 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
         repositoryFullName: followUp.repositoryFullName,
         baseSha: followUp.baseSha,
         headSha: followUp.headSha,
-        reviewerName: legacy ? reviewerName(followUp) : [...new Set(parts.reviewAppFindings.map((finding) => finding.appSlug))].join(", "),
-        findings: legacy ? (followUp.findings ?? []) : parts.reviewAppFindings,
+        reviewerName: legacy ? reviewerName(followUp) : [...new Set(toTriage.map((finding) => finding.appSlug))].join(", "),
+        findings: legacy ? (followUp.findings ?? []) : toTriage,
       },
-      legacy ? undefined : { endWhenNothingKept: followUp.trigger === "automatic" && parts.ciFindings.length === 0, count: followUp.trigger === "automatic" },
+      legacy ? undefined : { endWhenNothingKept: followUp.trigger === "automatic" && parts.ciFindings.length === 0 && proven.length === 0, count: followUp.trigger === "automatic" },
     );
+  }
+  triaged = [...proven, ...triaged];
+  if (followUp.trigger === "reviewer" || parts.reviewAppFindings.length > 0) {
     const kept = triaged.filter((finding) => finding.kept);
     description = renderPrFollowUpDescription({ description: input.workItem.description, followUp, kept });
     initialFindings = [...initialFindings, ...keptFindingLines(kept, parts.reviewAppFindings)];
   }
-  // DI-21.210. An automatic run with failed CI checks counts once, by its run id, whatever the triage kept.
-  if (followUp.trigger === "automatic" && parts.ciFindings.length > 0) {
+  // DI-21.210. An automatic run with failed CI checks, or with a proven finding, counts once, by its run id, whatever the triage kept.
+  if (followUp.trigger === "automatic" && parts.ciFindings.length + proven.length > 0) {
     await activities.countReviewerFollowUp({ tenantId: input.tenantId, pullRequestId: followUp.pullRequestId, runId: run.id });
   }
   // docs/specs/pr-feedback-loop.md, DI-21.216. The threads the run handles: each kept review app

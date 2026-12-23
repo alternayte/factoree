@@ -107,6 +107,7 @@ import {
   stopRun,
   testContextSource,
   testObjectStore,
+  testSaysoConnection,
   testSignalSource,
   updateInstallSettings,
   updateProduct,
@@ -394,6 +395,9 @@ import type {
   TestObjectStoreData,
   TestObjectStoreError,
   TestObjectStoreResponse,
+  TestSaysoConnectionData,
+  TestSaysoConnectionError,
+  TestSaysoConnectionResponse,
   TestSignalSourceData,
   TestSignalSourceError,
   TestSignalSourceResponse,
@@ -1930,6 +1934,26 @@ export const testObjectStoreMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await testObjectStore({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const testSaysoConnectionMutation = (
+  options?: Partial<Options<TestSaysoConnectionData>>,
+): UseMutationOptions<TestSaysoConnectionResponse, TestSaysoConnectionError, Options<TestSaysoConnectionData>> => {
+  const mutationOptions: UseMutationOptions<
+    TestSaysoConnectionResponse,
+    TestSaysoConnectionError,
+    Options<TestSaysoConnectionData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await testSaysoConnection({
         ...options,
         ...fnOptions,
         throwOnError: true,

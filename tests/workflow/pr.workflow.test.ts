@@ -348,7 +348,7 @@ describe("pullRequestWorkflow", () => {
   });
 
   // docs/specs/pr-feedback-loop.md, DI-21.209. The reviews of a head settle before the workflow plans.
-  const settleWorker = async (pendingReads: number) => {
+  const settleWorker = async (pendingReads: number, complete = false) => {
     const taskQueue = `pr-${randomUUID()}`;
     const times: Record<string, number[]> = { take: [], settle: [], plan: [] };
     const planned: unknown[][] = [];
@@ -372,7 +372,7 @@ describe("pullRequestWorkflow", () => {
         readReviewSettle: async () => {
           times.settle?.push(now());
           reads += 1;
-          return { pending: reads <= pendingReads };
+          return { pending: reads <= pendingReads, complete: complete && reads > pendingReads };
         },
         planSettledFollowUp: async (input: { decisions: unknown[] }) => {
           times.plan?.push(now());
@@ -385,7 +385,8 @@ describe("pullRequestWorkflow", () => {
   };
 
   it("plans once after the quiet window, and waits another window while a review app check runs", async () => {
-    const { worker, taskQueue, times, planned } = await settleWorker(1);
+    // docs/specs/sayso-early-review.md. The first read comes with the event, and the next ones after each window.
+    const { worker, taskQueue, times, planned } = await settleWorker(2);
     const botReview: PullRequestEvent = { ...review, deliveryId: "github:review-bot", reviewerLogin: "sayso[bot]", reviewerType: "Bot", body: "" };
     await worker.runUntil(async () => {
       const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
@@ -402,9 +403,39 @@ describe("pullRequestWorkflow", () => {
       await handle.terminate("test done");
     });
     const start = times.take?.[0] ?? 0;
-    expect(times.settle?.map((at) => Math.round((at - start) / 60_000))).toEqual([2, 4]);
+    expect(times.settle?.map((at) => Math.round((at - start) / 60_000))).toEqual([0, 2, 4]);
     expect(Math.round(((times.plan?.[0] ?? 0) - start) / 60_000)).toBe(4);
     expect(planned).toEqual([[]]);
+  });
+
+  // docs/specs/sayso-early-review.md, DI-21.537. The last review app check ends the settle.
+  it("plans at the event after which each review app completed its check, and keeps the window for a human", async () => {
+    const { worker, taskQueue, times, planned } = await settleWorker(1, true);
+    const bot: PullRequestEvent = { ...review, deliveryId: "github:review-bot-2", reviewerLogin: "sayso[bot]", reviewerType: "Bot", body: "" };
+    const mention: PullRequestEvent = { kind: "comment", deliveryId: "github:comment-2", commentId: 51, authorLogin: "dana", authorType: "User", body: "@factoreetemp rename it", mentions: true, url: null };
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-settle-3" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [bot],
+      });
+      await waitFor(() => times.settle?.length === 1, "the read after the first check");
+      await handle.signal(pullRequestEventSignal, { ...bot, deliveryId: "github:review-bot-3" });
+      await waitFor(() => planned.length === 1, "the plan at the event");
+      await handle.signal(pullRequestEventSignal, mention);
+      await waitFor(() => (times.take?.length ?? 0) === 3, "the mention");
+      await waitForIdle(handle);
+      expect(planned).toHaveLength(1);
+      await environment.sleep("3 minutes");
+      await waitFor(() => planned.length === 2, "the plan of the mention");
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
+    expect((times.plan?.[0] ?? 0) - (times.take?.[1] ?? 0)).toBeLessThan(60_000);
+    expect((times.plan?.[1] ?? 0) - (times.take?.[2] ?? 0)).toBeGreaterThanOrEqual(2 * 60_000);
+    expect(planned).toEqual([[], [mention]]);
   });
 
   it("holds a human decision for the plan, and plans at the upper wait while a check never finishes", async () => {

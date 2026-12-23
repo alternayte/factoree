@@ -17,6 +17,7 @@ import type { Activities } from "~/activities/index.js";
 import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
 import { holdWriter, stateCheckWriter, type ShownState } from "./pr-state-check.js";
 import { keepHeadChecks, rereadWait, type HeadCheckWait } from "./pr-head-checks.js";
+import { reviewsAreComplete } from "./pr-settle.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -550,14 +551,14 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   /**
    * DI-21.209. The quiet window ended. While a review app check on the head still runs, the workflow
    * waits another window, up to the upper wait from the first event. Then it plans once, with the
-   * decisions it held, and runs the plan.
+   * decisions it held, and runs the plan. `complete`: each review app ended, so it plans now (DI-21.537).
    */
-  const settle = async (): Promise<void> => {
+  const settle = async (complete = false): Promise<void> => {
     const current = attention;
     if (current === null) return;
     let pending = false;
     try {
-      ({ pending } = await followUpActivities.readReviewSettle({ tenantId: input.tenantId, pullRequestId: input.pullRequestId }));
+      if (!complete) ({ pending } = await followUpActivities.readReviewSettle({ tenantId: input.tenantId, pullRequestId: input.pullRequestId }));
     } catch (error) {
       if (isCancellation(error)) throw error;
       log.warn("the review state of the head was not read, so the workflow plans now", { error: String(error) });
@@ -777,6 +778,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (mayAmend(event) && patched(DEPLOYS_PATCH) && !patched(NO_COMMENT_AMENDMENTS_PATCH)) {
         await amend(event);
       }
+      if (attention !== null && decisions.length === 0 && queue.length === 0 && (await reviewsAreComplete(input.tenantId, input.pullRequestId))) await settle(true);
       // DI-21.520. While the reviews settle, the check run shows the settle, and its end names the hold.
       if (attention === null && stateCheck.holdChanged()) await stateCheck.refresh();
     }

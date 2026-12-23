@@ -22,6 +22,7 @@ export const CIPHER_COLUMNS = {
     "transcriptS3SecretKeyCipher",
     "exaApiKeyCipher",
     "selfRetroCredentialCipher",
+    "saysoServiceKeyCipher",
   ],
 } as const satisfies Record<string, readonly string[]>;
 

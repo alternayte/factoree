@@ -133,6 +133,11 @@ export const runEventDetailSchemas = {
    */
   state_check_refused: z.object({ pullRequest: z.string(), headSha: z.string(), status: z.number(), reason: z.string() }),
   /**
+   * docs/specs/sayso-early-review.md. An attempt got no early Sayso review of one target, and why. The
+   * run goes on without it.
+   */
+  early_review_missing: z.object({ repository: z.string(), reason: z.string() }),
+  /**
    * docs/specs/openspec.md. The repository holds a changed Factoree schema, so the run only reads its
    * OpenSpec specs and writes no change.
    */

@@ -253,7 +253,7 @@ const write = (activities: ReturnType<typeof build>["activities"], intent: State
 describe("readReviewSettle", () => {
   it("ignores Factoree's own queued state check", async () => {
     const { activities } = build({ write: reject, commitMessage: reject });
-    expect(await activities.readReviewSettle({ tenantId: "tenant-1", pullRequestId: "pr-1" })).toEqual({ pending: false });
+    expect(await activities.readReviewSettle({ tenantId: "tenant-1", pullRequestId: "pr-1" })).toMatchObject({ pending: false });
   });
 });
 

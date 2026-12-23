@@ -283,6 +283,9 @@ import type {
   TestObjectStoreData,
   TestObjectStoreErrors,
   TestObjectStoreResponses,
+  TestSaysoConnectionData,
+  TestSaysoConnectionErrors,
+  TestSaysoConnectionResponses,
   TestSignalSourceData,
   TestSignalSourceErrors,
   TestSignalSourceResponses,
@@ -1611,6 +1614,26 @@ export const testObjectStore = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/install-settings/object-store/test",
+    ...options,
+  });
+
+export const testSaysoConnection = <ThrowOnError extends boolean = false>(
+  options?: Options<TestSaysoConnectionData, ThrowOnError>,
+): RequestResult<TestSaysoConnectionResponses, TestSaysoConnectionErrors, ThrowOnError> =>
+  (options?.client ?? client).post<TestSaysoConnectionResponses, TestSaysoConnectionErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/install-settings/sayso/test",
     ...options,
   });
 

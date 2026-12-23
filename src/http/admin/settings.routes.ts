@@ -2,10 +2,12 @@ import type { FastifyInstance } from "fastify";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
 import { z } from "zod";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
-import { applyPatch, type InstallSettingsStore, type SandboxSettings } from "~/domain/settings/install-settings.js";
+import { applyPatch, saysoConnectionOf, type InstallSettingsStore, type SandboxSettings, type SaysoConnection } from "~/domain/settings/install-settings.js";
 import { completeBucket, effectiveBucket, lockedBucketFields, objectStoreFingerprint, objectStoreTested } from "~/domain/retro/transcript.js";
 import { S3ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { randomUUID } from "node:crypto";
+import { HttpSaysoClient } from "~/adapters/sayso/sayso-client.js";
+import { SaysoError, type SaysoClient } from "~/domain/review/sayso.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import { linearInstallUrl } from "~/adapters/linear/linear-app-flows.js";
 import { missingGitHubAccess, type GitHubAppInstallation } from "~/adapters/github/app-manifest.js";
@@ -53,6 +55,8 @@ export interface SettingsRouteDependencies {
   readGitHubAccess?: (installationId: string) => Promise<GitHubAppInstallation | null>;
   /** The object store client of a test. A unit test passes a fake. */
   objectStoreFor?: (location: { endpoint: string; bucket: string; region: string; accessKey: string; secretKey: string }) => Pick<S3ObjectStore, "put" | "get" | "delete">;
+  /** docs/specs/sayso-early-review.md. The Sayso client of a test. */
+  saysoFor?: (connection: SaysoConnection) => Pick<SaysoClient, "connection">;
 }
 
 /**
@@ -192,6 +196,11 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       if (dependencies.objectStoreEnv?.FACTOREE_WEB_SEARCH_EXA_API_KEY !== undefined && body.data.webSearch?.exaApiKey !== undefined) {
         return reply.code(422).send({ error: "FACTOREE_WEB_SEARCH_EXA_API_KEY sets the Exa key, so it is locked" });
       }
+      // docs/specs/sayso-early-review.md, DI-21.531. The stored key goes to no other host, so a new URL needs its key.
+      const saysoUrl = body.data.sayso?.url;
+      if (saysoUrl !== undefined && saysoUrl !== null && saysoUrl !== current.sayso.url && current.sayso.serviceKey !== null && body.data.sayso?.serviceKey === undefined) {
+        return reply.code(422).send({ error: "a new Sayso URL needs its service key: enter the service key too" });
+      }
       const updated = await dependencies.settings.update(body.data);
       if (templateOf(current.sandbox) !== templateOf(updated.sandbox)) await dependencies.buildAhead?.afterTemplateChange();
       return viewInstallSettings(updated, dependencies.publicUrl, dependencies.localSandboxAllowed, dependencies.objectStoreEnv, dependencies.sandboxUrl);
@@ -233,6 +242,33 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       }
       await dependencies.settings.update({ objectStoreTestedSha256: objectStoreFingerprint(effective) });
       return { ok: true, error: null };
+    },
+  );
+
+  // docs/specs/sayso-early-review.md. Reads the version of the stored Sayso with the stored service key.
+  app.post(
+    "/admin/install-settings/sayso/test",
+    {
+      schema: {
+        tags: ["install"],
+        operationId: "testSaysoConnection",
+        security: SESSION_SECURITY,
+        response: { 200: schemaOf(z.object({ ok: z.boolean(), version: z.string().nullable(), error: z.string().nullable() })), 403: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      if (!principalOf(request).operatorAdmin) {
+        return reply.code(403).send({ error: "only a Linear admin of the setup workspace changes the install settings" });
+      }
+      const connection = saysoConnectionOf((await dependencies.settings.read()).sayso);
+      if (connection === null) return { ok: false, version: null, error: "the Sayso connection needs a URL and a service key" };
+      try {
+        const { version } = await (dependencies.saysoFor ?? ((stored) => new HttpSaysoClient(stored)))(connection).connection();
+        return { ok: true, version: version.slice(0, 100), error: null };
+      } catch (error) {
+        if (!(error instanceof SaysoError)) throw error;
+        return { ok: false, version: null, error: error.message };
+      }
     },
   );
 

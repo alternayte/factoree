@@ -50,6 +50,8 @@ describe("the redactor of the API and the worker", () => {
       transcriptS3AccessKey: "AKIAEXAMPLE",
       transcriptS3SecretKeyCipher: encryptSecret("transcript-secret-value", KEY),
       exaApiKeyCipher: encryptSecret("exa-key-value", KEY),
+      saysoUrl: "https://sayso.example.com",
+      saysoServiceKeyCipher: encryptSecret("sayso-key-value", KEY),
       setupTokenHash: null,
       operatorTenantId: null,
       setupCompletedAt: null,
@@ -69,6 +71,7 @@ describe("the redactor of the API and the worker", () => {
         "registry-token-value",
         "transcript-secret-value",
         "exa-key-value",
+        "sayso-key-value",
       ].sort(),
     );
     expect(settings.sandbox.registryToken).toBe("registry-token-value");

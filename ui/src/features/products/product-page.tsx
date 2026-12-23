@@ -159,6 +159,7 @@ function ProductEditor({
   // docs/specs/retro-web-research.md. Web research needs the install's Exa key. Any member reads the settings.
   const install = useQuery(getInstallSettingsOptions());
   const exaKeyMissing = install.data !== undefined && !install.data.webSearch.exaKeySet;
+  const saysoMissing = install.data !== undefined && (install.data.sayso.url === null || !install.data.sayso.serviceKeySet);
 
   const save = useMutation({
     mutationFn: async () => {
@@ -444,7 +445,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title={<PreviewTitle features={["pr-feedback-loop", "pr-review-merge-and-deploy"]}>Review apps</PreviewTitle>}
+            title={<PreviewTitle features={["pr-feedback-loop", "pr-review-merge-and-deploy", "sayso-early-review"]}>Review apps</PreviewTitle>}
             description="Factoree acts on the findings of every GitHub App that reviews its pull requests, after triage. Name an app here to mute it. The automatic follow-up limit in Limits counts the runs that review apps and failed CI checks start on one pull request."
           >
             <Field label="Muted review apps" hint="One GitHub App slug per line, as in the app URL on GitHub.">
@@ -460,6 +461,27 @@ function ProductEditor({
                 />
               )}
             </Field>
+            <div className="mt-4 flex flex-col gap-1">
+              <Switch
+                checked={form.earlySaysoReview}
+                disabled={disabled}
+                label="Early Sayso review"
+                onCheckedChange={(on) => set("earlySaysoReview", on)}
+              />
+              <p className="t-hint">
+                Sayso reviews each verified patch before the pull request opens, and the run repairs its blockers and confirmed majors.
+                It applies to a repository whose Sayso mode is comment or gate. A run waits for it at most 30 minutes.
+              </p>
+              {saysoMissing ? (
+                <p className="t-hint">
+                  It does nothing until you{" "}
+                  <Link to="/settings/install" className="link">
+                    connect Sayso in Install settings
+                  </Link>
+                  .
+                </p>
+              ) : null}
+            </div>
           </Section>
 
           <Section

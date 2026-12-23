@@ -829,6 +829,8 @@ model Product {
   // hold keeps auto-merge off, draft opens a draft, allow only lists the files. Only the product
   // sets it, never .factoree/config.yaml.
   checkFilePolicy              String                       @default("hold") @map("check_file_policy")
+  // docs/specs/sayso-early-review.md. "Early Sayso review". It counts only with a Sayso connection.
+  earlySaysoReview             Boolean                      @default(true) @map("early_sayso_review")
   createdAt                    DateTime                     @default(now())
   updatedAt                    DateTime                     @updatedAt
   repositories                 Repository[]
@@ -1109,6 +1111,9 @@ model InstallSettings {
   selfRetroSavedAt            DateTime? @map("self_retro_saved_at")
   // docs/specs/self-retro.md. "Allow reports to the Factoree upstream". On by default.
   upstreamReports             Boolean   @default(true) @map("upstream_reports")
+  // docs/specs/sayso-early-review.md. The Sayso of the install and its service key.
+  saysoUrl                    String?   @map("sayso_url")
+  saysoServiceKeyCipher       String?   @map("sayso_service_key_cipher")
   updatedAt                   DateTime  @updatedAt
 }
 

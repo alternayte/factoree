@@ -40,6 +40,7 @@ class MemorySettings implements InstallSettingsStore {
       gitAuthor: { name: "Factoree", email: "factoree@users.noreply.github.com" },
       objectStore: { endpoint: null, bucket: null, region: null, accessKey: null, secretKey: null },
       webSearch: { exaApiKey: null },
+      sayso: { url: null, serviceKey: null },
       evidenceStorage: "linear" as const,
       objectStoreTestedSha256: null,
       operatorTenantId: null,

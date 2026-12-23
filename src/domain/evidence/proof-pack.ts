@@ -10,6 +10,7 @@ import type { AssertionResult } from "~/domain/validation/validation-result.js";
 import type { ReviewCategory, ReviewSeverity } from "~/domain/review/review-report.js";
 import type { EvidenceKind } from "~/domain/evidence/evidence.js";
 import type { AgentSessionOutcome, AgentUsageTotals } from "~/domain/runs/agent-session.js";
+import { listedSaysoLines, missingEarlyReviewLines, openMajorLines, type EarlyReviewFacts } from "~/domain/review/sayso.js";
 
 /**
  * SDD section 47, amended by docs/specs/proof-pack-and-visual-evidence.md. The Proof Pack has a
@@ -244,6 +245,8 @@ export interface ProofPackInput {
   checkDefiningFiles?: string[];
   /** docs/specs/check-file-policy.md. Why the change weakens test files of the base. */
   weakenedTests?: WeakenedTests[];
+  /** docs/specs/sayso-early-review.md. The open Sayso findings of the patch, and each missing early review. */
+  earlyReview?: EarlyReviewFacts;
   /** docs/specs/check-file-policy.md. The policy the run read at its start. Absent opens a draft. */
   checkFilePolicy?: CheckFilePolicy;
   /** The visual evidence gap Factoree accepted at refinement, or null. */
@@ -437,6 +440,8 @@ export interface ProofPackDocument {
   /** docs/specs/proof-without-a-page.md. The coverage line of the added lines, or null. */
   coverage: string | null;
   review: { verdict: "pass" | "fail"; passes: number; findings: ProofPackFinding[] };
+  /** docs/specs/sayso-early-review.md. The open Sayso findings and each missing early review, or null. */
+  earlyReview: EarlyReviewFacts | null;
   context: {
     items: ProofPackContextItem[];
     discoverableItemCount: number;
@@ -492,13 +497,17 @@ const openable = (ref: string | null): ref is string => ref !== null && /^https:
  */
 export const needsAttention = (input: ProofPackInput): string[] => {
   const draft = input.draft;
-  // docs/specs/check-file-policy.md. A change that can weaken its own checks comes first.
-  const items: string[] = checkFileItems({
-    policy: input.checkFilePolicy,
-    onOpenPullRequest: input.pullRequestFollowUp !== undefined,
-    checkDefiningFiles: input.checkDefiningFiles ?? [],
-    weakenedTests: input.weakenedTests ?? [],
-  });
+  // docs/specs/sayso-early-review.md. An open confirmed major is a known defect, so it comes first.
+  // docs/specs/check-file-policy.md. A change that can weaken its own checks comes next.
+  const items: string[] = [
+    ...openMajorLines(input.earlyReview),
+    ...checkFileItems({
+      policy: input.checkFilePolicy,
+      onOpenPullRequest: input.pullRequestFollowUp !== undefined,
+      checkDefiningFiles: input.checkDefiningFiles ?? [],
+      weakenedTests: input.weakenedTests ?? [],
+    }),
+  ];
   // docs/specs/proof-without-a-page.md. A check no change depends on needs a human, so it comes before the rest.
   for (const assertion of input.assertions) {
     if (labelOf(input, assertion) !== "Not proven" || assertion.onBase === undefined || assertion.base === undefined) continue;
@@ -523,6 +532,7 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   if (input.modelWarning !== undefined && input.modelWarning !== null) items.push(input.modelWarning);
   // docs/specs/change-sets.md, DI-21.148. A slow or tight host tests a wired pair alone, and says so.
   items.push(...(input.setCheckNotes ?? []));
+  items.push(...missingEarlyReviewLines(input.earlyReview));
   // docs/specs/own-proposals-and-parallel-runs.md. A conflict with the moved branch comes first,
   // because the pull request cannot merge until a human resolves it.
   const move = input.baseMove ?? null;
@@ -556,6 +566,7 @@ export const needsAttention = (input: ProofPackInput): string[] => {
         `${finding.description} It did not block, because ${finding.decisionReason}`,
     );
   }
+  items.push(...listedSaysoLines(input.earlyReview));
   for (const assertion of input.assertions.filter((candidate) => candidate.result !== "PASS" && (draft !== undefined || candidate.result !== "UNSTABLE"))) {
     items.push(
       draft === undefined
@@ -591,6 +602,7 @@ export const buildProofPackDocument = (input: ProofPackInput): ProofPackDocument
   baseRunNote: input.baseRunNote ?? null,
   coverage: input.coverage ?? null,
   review: { verdict: input.reviewVerdict, passes: input.reviewPasses, findings: input.findings },
+  earlyReview: input.earlyReview ?? null,
   context: {
     items: input.contextItems,
     discoverableItemCount: input.discoverableItemCount,

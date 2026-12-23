@@ -1,6 +1,7 @@
 import { headCheckHoldLine, type HeadCheckHold } from "./head-checks.js";
 import type { AutoMergeState } from "./pull-request-store.js";
 import type { ReviewAppHold } from "./review-apps.js";
+import { saysoHoldLine, type SaysoHead } from "./sayso-head.js";
 
 /**
  * docs/specs/pr-review-merge-and-deploy.md. The L4 merge: Factoree turns on GitHub auto-merge when
@@ -64,12 +65,13 @@ export interface ReviewOnGitHub {
  * docs/specs/pr-feedback-loop.md, DI-21.212. The "Needs your attention" post for an L4 head that review
  * apps hold back once Factoree has nothing left to act on.
  */
-export const reviewAppHoldNotice = (url: string, holds: readonly ReviewAppHold[]): string =>
+export const reviewAppHoldNotice = (url: string, holds: readonly ReviewAppHold[], saysoHold: string | null = null): string =>
   [
     "### Needs your attention",
     "",
     `Factoree did not turn on auto-merge for ${url}, so it stays open as at L3:`,
     ...holds.map((hold) => `- ${reviewAppHoldLine(hold)}`),
+    ...(saysoHold === null ? [] : [`- ${saysoHold}`]),
     "",
     "Factoree has nothing left to act on for this head. A human decides now: mention Factoree with what to change, " +
       "override or re-run the review app, merge the pull request, or close it.",
@@ -180,6 +182,8 @@ export interface AutoMergeConditionInput {
   headCheckHolds?: readonly HeadCheckHold[];
   /** docs/specs/check-file-policy.md. What holds the head back for a human. Absent holds nothing. */
   checkFileHold?: CheckFileHold;
+  /** docs/specs/sayso-early-review.md. What the Sayso API says about the verified head. Absent holds nothing. */
+  saysoHead?: SaysoHead;
 }
 
 /** docs/specs/check-file-policy.md. The check-defining files and the weakened test files of a head. */
@@ -214,6 +218,8 @@ export const unmetConditions = (input: AutoMergeConditionInput): string[] => {
     unmet.push(`Factoree did not verify the head commit ${input.pullRequest.headSha.slice(0, 12)}.`);
   }
   unmet.push(...input.reviewAppHolds.map(reviewAppHoldLine));
+  const saysoHold = saysoHoldLine(input.saysoHead ?? { kind: "absent" });
+  if (saysoHold !== null) unmet.push(saysoHold);
   const hold = checkFileHoldLine(input.checkFileHold ?? NO_CHECK_FILE_HOLD);
   if (hold !== null) unmet.push(hold);
   if (input.changeRequests.length > 0) {

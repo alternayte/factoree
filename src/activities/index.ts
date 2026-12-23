@@ -89,6 +89,8 @@ import { createDraftActivities } from "./draft.activities.js";
 import type { RunDraftStore } from "~/domain/runs/run-draft.js";
 import { createIssueStatusActivities } from "./issue-status.activities.js";
 import type { IssueStatusPort } from "~/domain/runs/issue-status.js";
+import { createSaysoActivities } from "./sayso.activities.js";
+import type { SaysoClient } from "~/domain/review/sayso.js";
 import { createPullRequestActivities, type PullRequestActivityDependencies } from "./pull-request.activities.js";
 import type { DeployPort } from "~/domain/pull-requests/deploys.js";
 import type { ChangeSetStore, CommitStatusPort } from "~/domain/pull-requests/change-set-status.js";
@@ -290,6 +292,8 @@ export interface ActivityDependencies {
   pullRequestReviews?: PullRequestReviewPort | undefined;
   /** docs/specs/pr-feedback-loop.md. The slug of Factoree's own GitHub App, from the install settings. */
   factoreeAppSlug?: (() => Promise<string | null>) | undefined;
+  /** docs/specs/sayso-early-review.md. The Sayso of the install, or null with no connection. Absent means none. */
+  sayso?: (() => Promise<SaysoClient | null>) | undefined;
   /** docs/specs/self-retro.md, DI-21.434. Keeps the dropped review app findings. Absent in a test. */
   triageDrops?: PullRequestActivityDependencies["triageDrops"];
   /** docs/specs/pr-comments.md, DI-21.463. The decisions the PR workflow of another member of a change set holds. */
@@ -833,6 +837,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     ...(dependencies.heldDecisionsOf === undefined ? {} : { heldDecisionsOf: dependencies.heldDecisionsOf }),
     redactText: (text: string) => dependencies.redactor.redactText(text),
     stateChecks: dependencies.stateChecks,
+    sayso: dependencies.sayso,
     runPageUrl: dependencies.runPageUrl,
     runIdOfWorkflow: (tenantId: string, workflowId: string) => dependencies.runs.findIdByWorkflowId(tenantId, workflowId),
     // docs/specs/pr-comments.md, DI-21.454. The run of a PR follow-up workflow, for its diagnosis.
@@ -842,6 +847,16 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
       return run === null ? null : { id: run.id, status: run.status, failureReason: run.failureReason, failureMessage: run.failureMessage ?? null };
     },
     events: dependencies.events,
+  }),
+  ...createSaysoActivities({
+    sayso: dependencies.sayso ?? (() => Promise.resolve(null)),
+    products: dependencies.products,
+    sandbox: dependencies.sandbox,
+    secrets: dependencies.secrets,
+    redactor: dependencies.redactor,
+    logger: dependencies.logger,
+    events: dependencies.events,
+    runPageUrl: dependencies.runPageUrl,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),

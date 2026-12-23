@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The early Sayso review. With a Sayso connection in Install settings, Factoree sends each verified patch to Sayso before the pull request opens, beside its own reviewer. A blocker or a confirmed major starts a repair, which it shares with failed user validation and reviewer blockers. When the repair budget ends, an open blocker fails the run, and an open major is published, listed first under "Needs your attention", and holds L4. With no verdict after 30 minutes or on a Sayso error, the run publishes, and the proof pack and a run event say that the review is missing. It needs Sayso 0.5.0 or later. The product switch "Early Sayso review" is on by default (docs/specs/sayso-early-review.md, DI-21.530 to DI-21.539). Migration `20261231171300_sayso_early_review`.
+- "Test connection" for Sayso in Install settings, which shows the Sayso version.
 - The product setting "Changes to checks", for a change to a file that defines a check and for a change that weakens a test. `hold`, the default, opens the pull request ready for review, lists the files first and keeps auto-merge off. `draft` opens a draft, as before. `allow` only lists the files. `.factoree/config.yaml` cannot set it, and each change of it writes a policy history row (docs/specs/check-file-policy.md, DI-21.495 to DI-21.508).
 - The original tests run. When a change edits or deletes an existing test file, Factoree runs the original files against the new code in the reviewer's check sprite. A failure, a timeout, a deleted test file or a missing test marks the change, and the policy applies. The proof pack names the files and shows the output.
 - `verify.testReport` in `.factoree/config.yaml` names the test report of the repository, in JUnit XML, TRX or `go test -json`. The original tests run reads it to find a test that no longer runs (DI-21.494).
@@ -20,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- With a Sayso connection, L4 waits for a finished Sayso review of the head from the moment the pull request opens, and reads the verdict, the severities and the override from the Sayso API. A Sayso finding that is not a blocker or a confirmed major starts no PR follow-up run (DI-21.536, DI-21.538).
+- The PR workflow plans as soon as each review app with a check on the head has completed it. The 2 minute quiet window stays for an app with no check and for a human decision (DI-21.537).
 - **Every existing product takes `hold`.** A change to a file that defines a check no longer opens a draft. Select `draft` on the product page to keep the draft.
 - Prompt `reviewer@10` lists each edited or deleted test file, and the pull request body says which criterion each edit serves. Migration `20261231171100_check_file_policy` adds `Product.check_file_policy`, `pull_request.check_files` and `pull_request.check_files_head_sha`.
 - "Changes to checks" is in Preview until its live lines pass.

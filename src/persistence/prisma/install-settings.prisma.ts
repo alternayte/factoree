@@ -68,6 +68,7 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
         secretKey: this.open(row.transcriptS3SecretKeyCipher),
       },
       webSearch: { exaApiKey: this.open(row.exaApiKeyCipher) },
+      sayso: { url: row.saysoUrl, serviceKey: this.open(row.saysoServiceKeyCipher) },
       evidenceStorage: (EVIDENCE_STORES as readonly string[]).includes(row.evidenceStorage) ? (row.evidenceStorage as EvidenceStoreName) : "linear",
       objectStoreTestedSha256: row.objectStoreTestedSha256,
       operatorTenantId: row.operatorTenantId,
@@ -80,7 +81,7 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
   }
 
   async update(patch: InstallSettingsPatch): Promise<InstallSettings> {
-    const { github = {}, linear = {}, sandbox = {}, gitAuthor = {}, objectStore = {}, webSearch = {} } = patch;
+    const { github = {}, linear = {}, sandbox = {}, gitAuthor = {}, objectStore = {}, webSearch = {}, sayso = {} } = patch;
     const data = {
       githubAppId: github.appId,
       githubAppSlug: github.appSlug,
@@ -104,6 +105,8 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
       transcriptS3AccessKey: objectStore.accessKey,
       transcriptS3SecretKeyCipher: this.seal(objectStore.secretKey),
       exaApiKeyCipher: this.seal(webSearch.exaApiKey),
+      saysoUrl: sayso.url,
+      saysoServiceKeyCipher: this.seal(sayso.serviceKey),
       evidenceStorage: patch.evidenceStorage,
       objectStoreTestedSha256: patch.objectStoreTestedSha256,
       operatorTenantId: patch.operatorTenantId,
