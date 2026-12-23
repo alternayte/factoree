@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-23
+
 ### Added
 
-- Kept transcripts on the run page. The page lists each kept agent session with its role, attempt, size and time, and opens it as a timeline of messages, tool calls with their input, tool results, and the recorded time of each tool call. A run with no transcript says why and names "Keep transcripts" (docs/specs/read-transcripts.md, DI-21.590 to DI-21.596, #241).
+- Kept transcripts on the run page. The page lists each kept agent session with its role, attempt, size and time, and opens it as a timeline of messages, tool calls with their input, tool results, and the recorded time of each tool call. A run with no transcript says why and names "Keep transcripts" (docs/specs/read-transcripts.md, DI-21.590 to DI-21.596, #241). Migration `20261231171600_run_transcript_numbers` adds one column to `Run`.
 - `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`, with `format=text` for the whole redacted text.
 - A progress line in Linear every 15 minutes while an agent session works, with the role, the time and what the session does now. Linear no longer marks a long session as stopped (docs/specs/session-progress.md, DI-21.571, #242).
 - Host credential health. Factoree tests each header credential and registry login of each product every 6 hours. A refused one shows at the top of the product page, in its Host credentials list and in the new section "Host credential health" of Install settings. It clears when a later test or a new secret succeeds. Migration `20261231171500_host_credential_health` adds 4 nullable columns to `host_credential` (docs/specs/host-credential-health.md, DI-21.584 to DI-21.589, GitHub issue 238).
