@@ -128,7 +128,7 @@ export const exampleReplies = (all: Pick<RunDetail, "assertions" | "findings">):
 export const renderFailurePost = (
   message: string,
   run: Pick<RunDetail, "assertions" | "findings">,
-  kind: "run" | "configuration" | "cost" = "run",
+  kind: "run" | "configuration" | "cost" | "credential" = "run",
 ): string => {
   // docs/specs/cost-limits.md. The next human action is to raise the cap or split the issue.
   if (kind === "cost") {
@@ -137,6 +137,15 @@ export const renderFailurePost = (
       "",
       "**Raise the cost cap on the product page, or split the issue, then reply here to start a follow-up run.** " +
         "A follow-up run has its own cost cap.",
+    ].join("\n");
+  }
+  // docs/specs/host-credential-health.md. A new run meets the same refusal until the secret changes.
+  if (kind === "credential") {
+    return [
+      message,
+      "",
+      "**Replace the secret of the host credential on the product page, then reply here to start a follow-up run.** " +
+        "The follow-up run starts a new sandbox and refines the issue again with your reply as a decision.",
     ].join("\n");
   }
   if (kind === "configuration") {

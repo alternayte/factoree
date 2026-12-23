@@ -62,7 +62,7 @@ import {
 import { SignalSourcesSection } from "./signal-sources-section";
 import { cn } from "@/lib/utils";
 import { SecretsSection, type KeyRequest } from "./secrets-section";
-import { HostCredentialsSection } from "./host-credentials-section";
+import { HostCredentialsSection, RefusedCredentialsNotice } from "./host-credentials-section";
 import { RegistryMappingsSection } from "./registry-mappings-section";
 import { AgentsSection } from "./model-picker";
 import { CopyProduct } from "./copy-product";
@@ -262,6 +262,7 @@ function ProductEditor({
       ) : null}
       <ProductBudgetBanner productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       <GitHubAccessNotice productId={product.id} linearWorkspaceId={linearWorkspaceId} />
+      <RefusedCredentialsNotice productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       <AutoMergeNotice productId={product.id} linearWorkspaceId={linearWorkspaceId} />
       {/* docs/specs/run-visibility.md. On a desktop the sections sit in two columns. */}
       <form

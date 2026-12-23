@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
-import { MERGE_PREPARATION_MARK, RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import { HOST_CREDENTIAL_REFUSED_MARK, MERGE_PREPARATION_MARK, RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { createWorkflowHarness } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
@@ -78,6 +78,25 @@ describe("a bring-current conflict follow-up", () => {
     const completion = harness.completions.filter((entry) => entry.runId === runId).at(-1);
     expect(completion?.failureReason).toBe("CONFIGURATION_INVALID");
     expect(completion?.failureMessage).toContain("Repair the repository reference");
+  });
+
+  it("ends HOST_CREDENTIAL_REFUSED, for a follow-up and a new run, with no recovery run (GitHub issue 238)", async () => {
+    const refusal = `${HOST_CREDENTIAL_REFUSED_MARK} nuget.pkg.github.com refused the host credential of this product, so the bootstrap command failed with exit code 1.`;
+    for (const [name, input] of [["credential-follow-up", { prFollowUp: conflictFollowUp }], ["credential-new-run", {}]] as const) {
+      const runId = `run-${name}`;
+      harness.prepareFailures.set(runId, () => new RunConfigurationError(refusal));
+      harness.recoveryPlans.add(runId);
+
+      const result = await harness.runWorker(async () => (await harness.start(name, input)).result());
+
+      expect(result.status).toBe("FAILED");
+      const completion = harness.completions.filter((entry) => entry.runId === runId).at(-1);
+      expect(completion?.failureReason).toBe("HOST_CREDENTIAL_REFUSED");
+      expect(completion?.failureMessage).toContain(refusal);
+      expect(completion?.failureMessage).not.toContain("Run configuration is invalid");
+      expect(harness.recoveryPlanCalls.filter((entry) => entry.runId === runId)).toEqual([]);
+      expect(harness.prepared.filter((entry) => entry.runId === runId)).toHaveLength(1);
+    }
   });
 
   it("gives the merge conflicts to the first implementer attempt only (DI-21.309)", async () => {

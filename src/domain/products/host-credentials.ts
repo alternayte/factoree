@@ -1,4 +1,5 @@
 import type { CredentialBinding } from "~/domain/runs/sandbox.js";
+import type { HostCredentialTestState } from "./host-credential-health.js";
 import type { ProjectSecretKind, SecretStore } from "./secret-store.js";
 
 /**
@@ -65,7 +66,13 @@ export interface HostCredentialInput {
 export interface HostCredentialStore {
   list(tenantId: string, productId: string): Promise<HostCredential[]>;
   /** Replaces the whole list of the product. The caller writes and drops the secrets. */
-  replace(tenantId: string, productId: string, credentials: readonly HostCredential[]): Promise<void>;
+  replace(
+    tenantId: string,
+    productId: string,
+    credentials: readonly HostCredential[],
+    /** docs/specs/host-credential-health.md. The test of each credential on this save, by host. */
+    tests: ReadonlyMap<string, HostCredentialTestState>,
+  ): Promise<void>;
 }
 
 /** An exact host name with at least two labels and no wildcard. */
