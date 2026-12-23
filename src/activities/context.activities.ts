@@ -12,7 +12,9 @@ import type { AuthorityDomain } from "~/domain/context/authority.js";
 import { conflictQuestion, pairKey, type ConflictReport } from "~/domain/context/conflicts.js";
 import { requiredContextLines } from "~/domain/context/context-contract.js";
 import { deliverableItems } from "~/domain/context/context-delivery.js";
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 import {
+  hiddenContentLines,
   unreadContentLines,
   type LinkNotRead,
   type SkippedImage,
@@ -63,6 +65,8 @@ export interface ResolveContextActivityInput {
   freezeSuggestions?: boolean;
   /** The GitHub App installation that grants the primary repository. Empty when it holds none. */
   githubInstallationId: string;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the ticket. Absent when nothing, and in an older history. */
+  hiddenText?: HiddenText[];
   /**
    * docs/specs/work-item-images-and-links.md. What Factoree read of the issue besides its
    * description. Absent in an older history and when the read failed.
@@ -352,7 +356,7 @@ export const createContextActivities = (dependencies: ContextActivityDependencie
               question: dependencies.redactor.redactText(conflictQuestion(resolved.unresolvedConflict)),
             },
       conflictCount: resolved.contract.conflicts.length,
-      summary: [summary, ...unread].join("\n"),
+      summary: dependencies.redactor.redactText([summary, ...unread, ...hiddenContentLines(input.hiddenText ?? [])].join("\n")),
     };
   },
 

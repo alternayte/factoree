@@ -85,6 +85,7 @@ export const publishProofPack = async (
       visualEvidenceGap: facts.visualEvidenceGap,
       ...(facts.forYourEye.length === 0 ? {} : { forYourEye: facts.forYourEye }),
       decisions: run.factoreeDecisions,
+      ...(run.hiddenText.length === 0 ? {} : { hiddenText: run.hiddenText }),
       baseMove: set !== null || first.baseMove === null ? null : { baseBranch: facts.baseBranch, ...first.baseMove },
       ...(set === null
         ? {}

@@ -24,6 +24,7 @@ const nuget = credential({});
 const npm = credential({ host: "npm.pkg.github.com", pathPrefix: null });
 const maven = credential({ host: "maven.pkg.github.com", pathPrefix: null });
 const ghcr = credential({ kind: "registry", host: "ghcr.io", username: "bot", headerName: null, pathPrefix: null, realmHost: "ghcr.io", realmPath: "/token" });
+const pypi = credential({ host: "pypi.acme.dev", pathPrefix: "/simple/" });
 const hostsIn = (log: string, credentials: HostCredential[]): string[] => hostCredentialRefusalOf(log, credentials)?.hosts ?? [];
 
 const GITHUB_TEXT =
@@ -56,6 +57,9 @@ describe("a refused host credential in a log", () => {
       'failed to resolve reference "ghcr.io/acme/app:1": failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://ghcr.io/token?scope=x: 403 Forbidden',
       ghcr,
     ],
+    ["pip", "WARNING: 401 Error, Credentials not correct for https://pypi.acme.dev/simple/core/", pypi],
+    ["Yarn Berry, the request on the next lines", "➤ YN0041: │ Invalid authentication (as an unknown user)\n➤ YN0041: │   Request URL: https://npm.pkg.github.com/@acme%2fui", npm],
+    ["Docker, the short form", 'Error response from daemon: Head "https://ghcr.io/v2/acme/app/manifests/1": unauthorized', ghcr],
   ])("ties %s to its credential", (_name, log, refused) => {
     expect(hostsIn(log, [refused])).toEqual([refused.host]);
   });
@@ -67,9 +71,41 @@ describe("a refused host credential in a log", () => {
     ["a path outside the prefix", "error: 'https://nuget.pkg.github.com/other/index.json' 401 (Unauthorized)"],
     ["a failure that is no refusal", "npm error 404 Not Found - GET https://npm.pkg.github.com/@acme%2fui - npm package \"ui\" does not exist"],
     ["the GitHub text of an uncovered GitHub host", `${GITHUB_TEXT}\nerror NU1301: remote source 'https://nuget.pkg.github.com/other/download/x/index.json'.`],
+    ["the word unauthorized in a path", "npm error 404 Not Found - GET https://npm.pkg.github.com/@acme/unauthorized/-/unauthorized-2.0.0.tgz"],
+    ["the word unauthorized in a package name", "npm error notarget No matching version found for @acme/unauthorized-page@2.0.0 from https://npm.pkg.github.com/"],
+    ["the word unauthorized in a sentence", "error CS0103: the page for unauthorized users, see https://npm.pkg.github.com/@acme/docs"],
+    ["a Yarn refusal with no host near it", `Invalid authentication (as an unknown user)\n${"done\n".repeat(5)}GET https://npm.pkg.github.com/@acme%2fui 200`],
+    ["a Yarn refusal beside another host", "Invalid authentication (as an unknown user)\nRequest URL: https://npm.acme.dev/ui\nRequest URL: https://npm.pkg.github.com/@acme%2fui"],
+    ["an npm publish", "npm error 401 Unauthorized - PUT https://npm.pkg.github.com/@acme%2fui - unauthenticated"],
+    [
+      "a NuGet push",
+      "  PUT https://nuget.pkg.github.com/acme/\n  Unauthorized https://nuget.pkg.github.com/acme/ 120ms\nerror: Response status code does not indicate success: 401 (Unauthorized).",
+    ],
     ["a longer host name", "401 Unauthorized: npm.pkg.github.com.evil.dev"],
   ])("leaves a 401 that names %s", (_name, log) => {
     expect(hostCredentialRefusalOf(log, [nuget, npm])).toBeNull();
+  });
+});
+
+describe("credentials that share one token service host", () => {
+  const login = (host: string, realmPath: string) => credential({ kind: "registry", host, username: "bot", headerName: null, pathPrefix: null, realmHost: "art.acme.dev", realmPath });
+  const first = login("a.acme.dev", "/a/token");
+  const second = login("b.acme.dev", "/b/token");
+  const refused = (rest: string) => `failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://art.acme.dev${rest}: 401 Unauthorized`;
+
+  it("takes the login whose token service path answered", () => {
+    expect(hostsIn(refused("/b/token?scope=x"), [first, second])).toEqual(["b.acme.dev"]);
+    expect(hostsIn(refused("/c/token"), [first, second])).toEqual([]);
+  });
+
+  it("takes the registry that the line names, and else each login of the token service", () => {
+    const [one, two] = [login("a.acme.dev", "/token"), login("b.acme.dev", "/token")];
+    expect(hostsIn(`failed to resolve reference "b.acme.dev/app:1": ${refused("/token")}`, [one, two])).toEqual(["b.acme.dev"]);
+    expect(hostsIn(refused("/token"), [one, two])).toEqual(["a.acme.dev", "b.acme.dev"]);
+  });
+
+  it("looks past a header credential of the host whose prefix does not cover the token service", () => {
+    expect(hostsIn(refused("/b/token"), [credential({ host: "art.acme.dev", pathPrefix: "/npm/" }), second])).toEqual(["b.acme.dev"]);
   });
 });
 
@@ -84,6 +120,8 @@ describe("the test of a host credential", () => {
     for (const entry of [
       nuget,
       npm,
+      // npm.pkg.github.com answers 404 to any token on a bare scope, which reads as accepted.
+      credential({ host: "npm.pkg.github.com", pathPrefix: "/@acme/" }),
       credential({ host: "maven.pkg.github.com", pathPrefix: "/acme" }),
       credential({ host: "rubygems.pkg.github.com" }),
       credential({ host: "feed.acme.dev", pathPrefix: "/npm/" }),
@@ -93,6 +131,7 @@ describe("the test of a host credential", () => {
     }
     expect(asked).toEqual([
       "https://nuget.pkg.github.com/acme/query?q=factoree&take=1",
+      "https://npm.pkg.github.com/@github%2fcatalyst",
       "https://npm.pkg.github.com/@github%2fcatalyst",
       "https://maven.pkg.github.com/acme/factoree/credential/test/maven-metadata.xml",
       "https://rubygems.pkg.github.com/acme/specs.4.8.gz",
@@ -107,6 +146,16 @@ describe("the test of a host credential", () => {
     expect(results).toEqual(["accepted", "accepted", "refused", "undecided", "undecided", "undecided", "undecided"]);
     const failed = await testHeaderCredential(nuget, "Basic c2VjcmV0", () => Promise.reject(new TypeError('Headers.append: "Basic c2VjcmV0" is invalid')));
     expect(failed).toEqual({ result: "undecided", answer: "the request failed" });
+  });
+
+  it("does not blame the secret for a 401 at the root of a host it does not know", async () => {
+    const root = credential({ host: "feed.acme.dev", pathPrefix: null });
+    expect(await testHeaderCredential(root, "Basic x", answering(401))).toEqual({
+      result: "undecided",
+      answer: "answered 401. A path prefix lets Factoree test this credential",
+    });
+    expect((await testHeaderCredential({ ...root, pathPrefix: "/npm/" }, "Basic x", answering(401))).result).toBe("refused");
+    expect((await testHeaderCredential(npm, "Bearer x", answering(401))).result).toBe("refused");
   });
 
   it("does not read a limited registry as a refused login", async () => {
@@ -131,11 +180,13 @@ describe("the test of a host credential", () => {
 
 describe("publicGet", () => {
   it("refuses every address that is not public", async () => {
-    for (const address of ["127.0.0.1", "10.0.0.5", "169.254.169.254", "172.20.0.1", "192.168.1.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.5", "2002:a00:5::1"]) {
+    for (const address of ["127.0.0.1", "10.0.0.5", "169.254.169.254", "172.20.0.1", "192.168.1.1", "100.64.0.1", "::1", "fd00::1", "fe80::1", "::ffff:10.0.0.5", "2002:a00:5::1", "64:ff9b::10.0.0.5", "64:ff9b::7f00:1", "64:ff9b::", "64:ff9b:1::8c52:7021"]) {
       expect(isPublicAddress(address), address).toBe(false);
     }
     expect(isPublicAddress("140.82.112.33")).toBe(true);
     expect(isPublicAddress("2606:50c0:8000::153")).toBe(true);
+    // DNS64 gives this form of 140.82.112.33.
+    expect(isPublicAddress("64:ff9b::8c52:7021")).toBe(true);
     const init = { headers: {}, redirect: "manual" as const, signal: AbortSignal.timeout(5_000) };
     // An address in the URL skips the DNS lookup, and a name takes it.
     await expect(publicGet("https://0x7f.1/", init)).rejects.toThrow("does not resolve to a public address");

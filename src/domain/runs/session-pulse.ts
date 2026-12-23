@@ -1,4 +1,4 @@
-import type { AgentSessionRole } from "./agent-session.js";
+import { describeAgentRole, type AgentSessionRole } from "./agent-session.js";
 
 /**
  * docs/specs/factory-floor.md. What a running agent session does now, as the factory floor draws
@@ -23,6 +23,37 @@ export interface SessionPulse {
   lastOutputAt: Date;
   at: Date;
 }
+
+/** Issue 242. The newest pulse of one role of a run, for the progress post of a long session. */
+export interface SessionPulseReader {
+  newest(tenantId: string, runId: string, role: AgentSessionRole): Promise<Pick<SessionPulse, "toolKind" | "lastOutputAt" | "at"> | null>;
+}
+
+/** An older pulse is of a session that ended: the step then runs a check of Factoree, or starts. */
+export const PULSE_FRESH_MS = 60_000;
+
+const NOW: Record<ToolKind, string> = {
+  read: "It reads files now.",
+  edit: "It edits files now.",
+  shell: "It runs a shell command now.",
+  browser: "It uses the browser now.",
+  think: "It thinks now.",
+};
+
+/** Issue 242, DI-21.571. The progress post of a long session: the role, the time and what it does now. */
+export const sessionProgressLine = (input: {
+  role: AgentSessionRole;
+  minutes: number;
+  pulse: Pick<SessionPulse, "toolKind" | "lastOutputAt" | "at"> | null;
+  now: Date;
+}): string => {
+  const role = describeAgentRole(input.role);
+  const worked = `The ${role} step has run for ${input.minutes} minutes.`;
+  const pulse = input.pulse;
+  if (pulse === null || input.now.getTime() - pulse.at.getTime() > PULSE_FRESH_MS) return worked;
+  const silent = Math.floor((input.now.getTime() - pulse.lastOutputAt.getTime()) / 60_000);
+  return `${worked} ${NOW[pulse.toolKind]}${silent < 2 ? "" : ` Its last output came ${silent} minutes ago.`}`;
+};
 
 export interface SessionPulseRecorder {
   record(pulse: SessionPulse): Promise<void>;

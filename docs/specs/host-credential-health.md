@@ -7,12 +7,16 @@ A host that refuses a host credential is named as the cause. A run or a setup wh
 
 ## Decisions
 - A refusal in the log of a bootstrap, a compose stack or a setup proof ends the run with the reason `HOST_CREDENTIAL_REFUSED` and the category `CREDENTIAL`, not with `CONFIGURATION_INVALID` — the repository configuration is correct, and a setup run cannot fix an expired token.
-- A refusal counts only when its line names a host and a path that a credential of the product covers. A line that also names another host does not count. Two texts count without a host in the line: the GitHub Packages text and the NuGet status 401 line, each with the host from the lines next to it — a 401 from another host is a different fault.
+- A refusal counts only when its line names a host and a path that a credential of the product covers. A line that also names another host does not count. Three texts count without a host in the line: the GitHub Packages text, the NuGet status 401 line and the Yarn text "Invalid authentication", each with the host from the lines next to it — a 401 from another host is a different fault.
+- A line needs a 401 or the error form of a client. The word "unauthorized" in a URL, a path or a package name does not count — a page can have that name.
+- A refused PUT, POST, PATCH or DELETE does not count — the sandbox provider adds these credentials to GET and HEAD only.
+- Factoree reads the refusal from the full output of the command. The run event keeps the output, redacted — the message quotes one line only, and a person must see the rest.
 - The rule covers new runs, follow-up runs, PR follow-up runs, bring-current runs and setups, on each sandbox provider — all of them prepare a sandbox through one path.
 - Such a fault starts no recovery run and no setup run — a second try meets the same refusal.
 - A setup with a refused proof part fails, and opens no pull request — a proposal that lacks a part because of a token is wrong after the token is replaced.
 - On save, Factoree sends one GET with the header to the credential host. A 401 refuses the save. Each other answer, a network fault and a timeout do not refuse it — only a 401 says that the host read the credential and refused it.
-- The GET goes to the path prefix. On a GitHub Packages host it goes to a known path below the prefix — the prefix alone answers the same to a good and a bad token there.
+- The GET goes to the path prefix. On a GitHub Packages host it goes to a path that Factoree knows — the prefix alone answers the same to a good and a bad token there.
+- On every other host with no path prefix, a 401 is undecided, on save and in the scheduled test. The page says that a path prefix lets Factoree test the credential — a host can answer 401 at `/` to every request.
 - The GET follows no redirect, and connects only to a public address that Factoree checked — the header must reach no other host, and an operator must not reach the network of the install through a test.
 - A save tests each credential. A credential that the save does not change never blocks the save — one expired token often serves two hosts, and the operator replaces its secrets one after the other.
 - A Temporal schedule tests each header credential and registry login every 6 hours — a token expires with no event.

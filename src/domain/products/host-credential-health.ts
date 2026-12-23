@@ -35,7 +35,7 @@ export class HostCredentialTestError extends Error {
 }
 
 /** DI-21.586. Six hours, so a refused login reaches a registry that locks accounts only 4 times a day. */
-export const HOST_CREDENTIAL_TEST_INTERVAL = "6 hours";
+export const HOST_CREDENTIAL_TEST_INTERVAL = "6 hours" as const;
 const TESTS_AT_ONCE = 5;
 
 /** The state after one test. An undecided test keeps the refusal it cannot disprove. */
@@ -47,6 +47,15 @@ export const testStateOf = (previous: HostCredentialTestState | null, test: Host
   refusedAt: test.result === "accepted" ? null : test.result === "refused" ? (previous?.refusedAt ?? now) : (previous?.refusedAt ?? null),
 });
 
+const GITHUB_NPM_HOST = "npm.pkg.github.com";
+
+/**
+ * DI-21.584. False when a 401 can have nothing to do with the secret: Factoree knows no path of the host
+ * that needs the login, and with no path prefix it asks for `/`, which a host can keep closed to everyone.
+ */
+export const hostCredentialTestDecides = (credential: Pick<HostCredential, "host" | "pathPrefix">): boolean =>
+  credential.host === GITHUB_NPM_HOST || !["", "/", null].includes(credential.pathPrefix);
+
 /**
  * DI-21.584. The path of the test request. GitHub Packages answers 401 to a refused token only on a
  * path that serves packages: `GET /<org>/` gives 405 on NuGet, and the NuGet service index gives 200
@@ -54,8 +63,8 @@ export const testStateOf = (previous: HostCredentialTestState | null, test: Host
  */
 export const hostCredentialTestPath = (credential: Pick<HostCredential, "host" | "pathPrefix">): string => {
   const prefix = credential.pathPrefix === null || credential.pathPrefix === "" ? "/" : credential.pathPrefix;
-  // The npm registry of GitHub has no owner in its path, and it answers 401 only for a package that exists.
-  if (credential.host === "npm.pkg.github.com") return prefix === "/" ? "/@github%2fcatalyst" : prefix;
+  // It answers 401 only for a package that exists, and 404 to any token on a bare scope such as `/@acme/`.
+  if (credential.host === GITHUB_NPM_HOST) return "/@github%2fcatalyst";
   // Without an owner in the prefix, no path of these hosts tells a refused token from a good one.
   if (prefix === "/") return prefix;
   const base = prefix.endsWith("/") ? prefix : `${prefix}/`;

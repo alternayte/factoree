@@ -61,6 +61,7 @@ export const readWorkItem = async (run: Run, description: string): Promise<WorkI
         githubInstallationId: repository.githubInstallationId,
       })),
     });
+    run.hiddenText.push(...(facts.content.hiddenText ?? []));
   } catch (error) {
     if (isCancellation(error)) throw error;
     // DI-21.45. The human must see what the Run lost.

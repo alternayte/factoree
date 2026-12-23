@@ -414,8 +414,8 @@ host gets no credential.
 Factoree tests each registry login and each header credential on save. It
 refuses a registry login that the registry does not accept, and a header
 credential that the host answers with 401. It tests all of them again every 6
-hours. Without the path `/<org>/`, it cannot test the NuGet, Maven and RubyGems
-hosts of GitHub Packages.
+hours. It can test a header credential only with a path prefix, such as
+`/<org>/`. `npm.pkg.github.com` needs none.
 
 A credential that its host refuses shows on the Product page and under Host
 credential health in Install settings. A run or a setup that meets the refusal

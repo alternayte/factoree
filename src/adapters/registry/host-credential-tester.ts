@@ -1,4 +1,4 @@
-import { hostCredentialTestPath, HostCredentialTestError, type HostCredentialTest, type HostCredentialTester } from "~/domain/products/host-credential-health.js";
+import { hostCredentialTestDecides, hostCredentialTestPath, HostCredentialTestError, type HostCredentialTest, type HostCredentialTester } from "~/domain/products/host-credential-health.js";
 import type { HostCredential } from "~/domain/products/host-credentials.js";
 import { publicGet, type HttpGet } from "~/adapters/http/public-get.js";
 import { checkRegistryLogin } from "./registry-login-check.js";
@@ -16,8 +16,9 @@ const faultOf = (error: unknown): string => {
 
 /**
  * docs/specs/host-credential-health.md, DI-21.584. Sends one GET with the header under the path prefix of
- * the credential. A 401 is a refusal. A 2xx or a 404 is an answer behind the login. Every other answer,
- * a 403 and a redirect included, says nothing certain about the secret.
+ * the credential. A 401 is a refusal, but not at `/` of a host whose paths Factoree does not know. A 2xx or
+ * a 404 is an answer behind the login. Every other answer, a 403 and a redirect included, says nothing
+ * certain about the secret.
  */
 export const testHeaderCredential = async (credential: HostCredential, secret: string, get: HttpGet = publicGet): Promise<HostCredentialTest> => {
   let status: number;
@@ -33,8 +34,9 @@ export const testHeaderCredential = async (credential: HostCredential, secret: s
     return { result: "undecided", answer: faultOf(error) };
   }
   const answer = `answered ${String(status)}`;
-  if (status === 401) return { result: "refused", answer };
-  return { result: (status >= 200 && status < 300) || status === 404 ? "accepted" : "undecided", answer };
+  if ((status >= 200 && status < 300) || status === 404) return { result: "accepted", answer };
+  if (!hostCredentialTestDecides(credential)) return { result: "undecided", answer: `${answer}. A path prefix lets Factoree test this credential` };
+  return { result: status === 401 ? "refused" : "undecided", answer };
 };
 
 /** The scheduled test of a registry login: the check of a save, to public addresses only. */

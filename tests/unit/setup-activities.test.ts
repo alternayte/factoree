@@ -259,7 +259,7 @@ describe("proveAndPublishSetup (DI-21.20)", () => {
 });
 
 describe("proveAndPublishSetup with a refused host credential (docs/specs/host-credential-health.md)", () => {
-  it.each(["func bundles download", "dotnet build"])("fails the setup and names the credential when `%s` meets the refusal", async (failing) => {
+  it.each(["func bundles download", "docker up", "dotnet build", "dotnet report", "dotnet cover", "npm start"])("fails the setup and names the credential when `%s` meets the refusal", async (failing) => {
     const { activities, sandbox, updates } = build("", {
       hostCredentials: [
         {
@@ -277,10 +277,22 @@ describe("proveAndPublishSetup with a refused host credential (docs/specs/host-c
       ],
     });
     const exec = sandbox.onExec;
-    // The refusal stands before 60 lines of output, so the excerpt of the report misses it.
-    const log = `note: Unauthorized https://nuget.pkg.github.com/acme/index.json\n${"building\n".repeat(60)}`;
+    Object.assign(sandbox, { capabilities: { ...sandbox.capabilities, supportsDocker: true } });
+    // The refusal stands before 60 KB of output, so the excerpt and the retained log both miss it.
+    const log = `note: 401 Unauthorized https://nuget.pkg.github.com/acme/index.json\n${"building the project\n".repeat(3000)}`;
     sandbox.onExec = (command) =>
-      command.file === "sh" && (command.args.at(-1) ?? "").includes(failing) ? { exitCode: 1, stdout: log, stderr: "" } : (exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" });
+      (command.file === "sh" && (command.args.at(-1) ?? "").includes(failing)) || (failing === "docker up" && command.file === "docker" && command.args.includes("up"))
+        ? { exitCode: 1, stdout: log, stderr: "" }
+        : command.file === "/bin/sh" && /(?:report|cover)\.xml$/.test(command.args[2] ?? "")
+          ? sandboxFile("<none/>")
+          : (exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" });
+    const start = sandbox.startProcess.bind(sandbox);
+    // The preview command always exits, so only its own case holds the refusal.
+    sandbox.startProcess = async (ref, command) => {
+      const process = await start(ref, command);
+      if (command.args.at(-1) === "npm start") sandbox.finishProcess(process.id, { exitCode: 1, stdout: failing === "npm start" ? log : "" });
+      return process;
+    };
     const proof = await activities.proveAndPublishSetup({
       setupId: "setup-1",
       session: {
@@ -289,7 +301,7 @@ describe("proveAndPublishSetup with a refused host credential (docs/specs/host-c
         baseSha: "a".repeat(40),
         patchBase64: "",
         proposal:
-          "version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nbootstrap:\n  command: func bundles download\nverify:\n  commands:\n    - name: test\n      run: dotnet test\n    - name: build\n      run: dotnet build\n",
+          "version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nbootstrap:\n  command: func bundles download\nverify:\n  commands:\n    - name: test\n      run: dotnet test\n    - name: build\n      run: dotnet build\n  testReport:\n    run: dotnet report\n    report: report.xml\n  coverage:\n    run: dotnet cover\n    report: cover.xml\nservices:\n  compose: compose.yaml\npreview:\n  enabled: true\n  command: npm start\n  readyUrl: http://localhost:3000/\n  timeoutSeconds: 1\n",
         observedHosts: [],
         deniedHosts: [],
         egressRecorded: true,
@@ -300,8 +312,8 @@ describe("proveAndPublishSetup with a refused host credential (docs/specs/host-c
     expect(proof).toMatchObject({ status: "failed", pullRequestUrl: null });
     expect(proof.failureMessage).toContain("nuget.pkg.github.com refused the host credential of this product");
     expect(proof.failureMessage).toContain("Replace the secret");
-    const parts = updates.flatMap((update) => update.report?.parts ?? []).filter((part) => !part.passed);
-    expect(parts.map((part) => part.reason)).toEqual([expect.stringContaining("refused the host credential")]);
+    const parts = updates.flatMap((update) => update.report?.parts ?? []).filter((part) => part.reason?.includes("refused the host credential"));
+    expect(parts).toHaveLength(1);
   });
 });
 

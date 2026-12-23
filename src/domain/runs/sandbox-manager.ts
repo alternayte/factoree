@@ -66,6 +66,7 @@ import { readSandboxFault, readSandboxPeak, reportSandboxFault, startResourceSam
 import type { Redactor } from "~/telemetry/redaction.js";
 import { recordStage, type RunStageStore } from "./run-stage.js";
 import type { Logger } from "~/telemetry/logger.js";
+import { commandOutputOf } from "./command-output.js";
 import { credentialRefusalMessage, hostCredentialRefusalOf } from "~/domain/products/host-credential-refusal.js";
 import { credentialKeyOf, NO_HOST_CREDENTIALS, type HostCredentialAccess } from "~/domain/products/host-credentials.js";
 import {
@@ -463,10 +464,14 @@ const bootstrapFailureDetail = (stdout: string, stderr: string): string => {
  * credential of the product is a credential fault. The configuration of the run is correct. The log is
  * redacted first, because the message quotes one cut line of it, and a cut secret matches no redactor.
  */
-const throwOnCredentialRefusal = (log: string, access: HostCredentialAccess, what: string, redactor: Redactor | undefined): void => {
-  const text = withoutUrlCredentials(log);
-  const refusal = hostCredentialRefusalOf(redactor?.redactText(text) ?? text, access.credentials);
-  if (refusal !== null) throw new RunConfigurationError(credentialRefusalMessage(refusal, what));
+const throwOnCredentialRefusal = (log: string, access: HostCredentialAccess, what: string, options: Pick<SandboxManagerOptions, "redactor" | "logger">): void => {
+  const plain = withoutUrlCredentials(log);
+  const text = options.redactor?.redactText(plain) ?? plain;
+  const refusal = hostCredentialRefusalOf(text, access.credentials);
+  if (refusal === null) return;
+  // The message quotes one line. The run event holds the output of a run, and a build-ahead has none.
+  options.logger?.warn("a host refused a host credential in a preparation", { hosts: refusal.hosts.join(", "), output: text.slice(-4000) });
+  throw new RunConfigurationError(credentialRefusalMessage(refusal, what));
 };
 
 /** docs/specs/change-sets.md. True when the sandbox checks out two or more targets. */
@@ -953,13 +958,15 @@ export class SandboxManager {
       // The credential hosts join every phase, so a host hint never names one.
       const phaseTwoHosts = [...bootstrapAllowList, ...egress.access.hosts];
       const stackFailed = async (error: unknown, ordinal: string): Promise<never> => {
+        const message = error instanceof Error ? error.message : String(error);
+        const output = commandOutputOf(error);
         const sandboxFault = await this.recordCommandFailure(input, sandbox, ref, {
           step: "services",
           command: "docker compose",
           exitCode: null,
           timedOut: false,
           durationMs: null,
-          log: error instanceof Error ? error.message : String(error),
+          log: output ?? message,
           allowList: phaseTwoHosts,
           sentence: "The compose stack or its seed did not start.",
           ordinal,
@@ -967,7 +974,7 @@ export class SandboxManager {
           checkName: "the compose stack or its seed",
         });
         if (sandboxFault !== null) throw new RunConfigurationError(sandboxFault);
-        throwOnCredentialRefusal(error instanceof Error ? error.message : String(error), egress.access, "the compose stack or its seed did not start", this.options.redactor);
+        throwOnCredentialRefusal(output ?? message, egress.access, "the compose stack or its seed did not start", this.options);
         throw error;
       };
       const install = browserTools
@@ -1442,7 +1449,7 @@ export class SandboxManager {
         checkName: subject,
       });
       if (sandboxFault !== null) throw new RunConfigurationError(sandboxFault);
-      throwOnCredentialRefusal(`${result.stderr}\n${result.stdout}`, access, `${subject} ${failure}`, this.options.redactor);
+      throwOnCredentialRefusal(`${result.stderr}\n${result.stdout}`, access, `${subject} ${failure}`, this.options);
       // The bootstrap command comes from the repository configuration, so a failure of it is
       // a configuration fault. A retry runs the same command and fails again.
       throw new RunConfigurationError(`${subject} ${failure}: ${withoutUrlCredentials(bootstrapFailureDetail(result.stdout, result.stderr))}`);

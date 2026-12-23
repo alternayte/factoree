@@ -1,3 +1,4 @@
+import { removeHiddenText, visibleIssueText } from "~/domain/context/hidden-text.js";
 import { metrics } from "~/telemetry/metrics.js";
 import { buildDraftWorkflowId, buildFollowUpWorkflowId, buildWorkflowId, isPrFollowUpWorkflowId } from "~/temporal/workflow-id.js";
 import { isTerminalRunStatus, type RunStatus } from "~/domain/runs/run-status.js";
@@ -32,6 +33,9 @@ import {
  * Linear, not only Linear's delivery log. The workspace id resolves the token, because no Run
  * row exists yet to resolve it from.
  */
+/** docs/specs/hidden-ticket-text.md. The answer to a reply that holds nothing a reader sees. */
+const HIDDEN_REPLY_LINE = "Factoree did not use this reply, because it holds only a hidden comment or invisible characters. Write it again as visible text.";
+
 export interface RefusalNotifier {
   postFailure(workspaceId: string, sessionId: string, message: string): Promise<void>;
   /** docs/specs/run-recovery.md. A plain answer on the agent session, not a failure. */
@@ -209,7 +213,23 @@ export class DelegationService {
     deliveryId: string,
   ): Promise<DelegationOutcome> {
     const workflowId = buildWorkflowId(event.organizationId, event.agentSession.id);
-    const command = classifyAgentSessionEvent(event);
+    const received = classifyAgentSessionEvent(event);
+    // docs/specs/hidden-ticket-text.md. No agent reads what a reader of the reply does not see.
+    const reply = received.kind === "prompt" ? removeHiddenText("the reply", received.body) : null;
+    const command = received.kind === "prompt" && reply !== null ? { ...received, body: reply.text } : received;
+    if (reply?.hidden) {
+      this.dependencies.logger.warn("hidden text removed from a reply", {
+        tenant_id: tenantId,
+        comments: reply.hidden.commentCount,
+        characters: reply.hidden.characterCount,
+      });
+    }
+
+    // An empty text would count as the answer of an open question, so the person writes it again.
+    if (reply?.hidden && reply.text.trim() === "") {
+      await this.dependencies.refusalNotifier.postResponse(event.organizationId, event.agentSession.id, HIDDEN_REPLY_LINE);
+      return { kind: "ignored", reason: "the reply holds hidden text only" };
+    }
 
     if (command.kind === "ignore") return { kind: "ignored", reason: command.reason };
     // docs/specs/run-recovery.md. A follow-up run shares the session, so the newest run of the
@@ -259,6 +279,7 @@ export class DelegationService {
           replyId: event.agentActivity?.id ?? deliveryId,
           authorName: command.author,
           body: command.body,
+          ...(reply?.hidden ? { hiddenText: reply.hidden } : {}),
           url: event.agentSession.url ?? null,
         });
         if (routed !== null) {
@@ -353,18 +374,22 @@ export class DelegationService {
       return { kind: "blocked_routing", reason };
     }
 
-    // SDD section 7 and SDD section 8. The Work Item text travels as the author wrote it. The
-    // workflow refines it, resolves the context, and derives the sandbox from the pinned SHAs.
-    const description = event.agentSession.issue?.description ?? "";
+    // SDD section 7 and SDD section 8. The Work Item text travels as a reader of the issue sees it
+    // (docs/specs/hidden-ticket-text.md). The workflow refines it, resolves the context, and derives
+    // the sandbox from the pinned SHAs.
+    const issueText = visibleIssueText(event.agentSession.issue?.title ?? "", event.agentSession.issue?.description ?? "");
+    const description = issueText.description;
+    const hiddenText = [...issueText.hidden, ...(followUp === null || !reply?.hidden ? [] : [reply.hidden])];
     const workItem: AgentRunWorkItemInput = {
       issueId: event.agentSession.issueId ?? event.agentSession.issue?.id ?? null,
-      title: event.agentSession.issue?.title ?? "",
+      title: issueText.title,
       description:
         followUp === null
           ? description
           : await this.followUpDescription(tenantId, description, followUp.failedRunId, followUp.reply, followUp.deploy),
       url: event.agentSession.issue?.url ?? null,
       labels: [],
+      ...(hiddenText.length === 0 ? {} : { hiddenText }),
     };
 
     // SDD section 15 and section 16. The Product owns the default autonomy level and the

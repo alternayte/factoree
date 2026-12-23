@@ -305,7 +305,7 @@ function CredentialForm({
                 <Input {...props} mono required autoComplete="off" value={headerName} onChange={(e) => setHeaderName(e.target.value)} />
               )}
             </Field>
-            <Field label="Path prefix" hint="Optional. For example /acme/ for nuget.pkg.github.com/acme. Leave it empty for npm.">
+            <Field label="Path prefix" hint="Optional. For example /acme/ for nuget.pkg.github.com/acme. Leave it empty for npm.pkg.github.com. For every other host, Factoree needs it to test the secret.">
               {(props) => (
                 <Input {...props} mono autoComplete="off" value={pathPrefix} onChange={(e) => setPathPrefix(e.target.value)} />
               )}

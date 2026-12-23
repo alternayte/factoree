@@ -1,3 +1,4 @@
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 import {
   ApplicationFailure,
   CancellationScope,
@@ -39,6 +40,7 @@ import {
   withCause,
 } from "./failures.js";
 import { PATCH } from "./patches.js";
+import { postSessionProgress } from "./session-progress.js";
 import type { AgentRunWorkflowInput, AgentRunWorkflowResult, RunSnapshot } from "./types.js";
 
 /**
@@ -184,6 +186,8 @@ export class Run {
   liveOriginalTests: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
   /** docs/specs/sayso-early-review.md. The early reviews of the current attempt, until the run read them. */
   liveEarlyReview: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the ticket, for the context post and the proof pack. */
+  readonly hiddenText: HiddenText[];
   skillSources: SkillSources | null = null;
   skillProposalsSent = false;
   repairs = 0;
@@ -204,6 +208,7 @@ export class Run {
     // `maxRunMinutes` can be a fraction. A whole number of milliseconds, with a floor of one
     // second, keeps every derived Temporal duration valid.
     this.deadline = Date.now() + Math.max(1_000, Math.round(input.maxRunMinutes * 60_000));
+    this.hiddenText = [...(input.workItem.hiddenText ?? [])];
     this.carried = [...(input.carriedDecisions ?? [])];
   }
 
@@ -688,6 +693,7 @@ export class Run {
       .run(() => condition(() => this.stopped))
       .then(() => scope.cancel())
       .catch(() => undefined);
+    const posting = owner !== undefined && patched(PATCH.sessionProgress) ? scope.run(() => postSessionProgress(this, owner.role)).catch(() => undefined) : null;
     try {
       return await running;
     } catch (error) {
@@ -702,6 +708,8 @@ export class Run {
       // command, because the SDK cancels only a pending activity.
       scope.cancel();
       await watching;
+      // Issue 242. The same cancel ends the timer of the progress posts.
+      if (posting !== null) await posting;
     }
   }
 

@@ -18,6 +18,9 @@ import { SandboxManager } from "~/domain/runs/sandbox-manager.js";
 import { DEFAULT_PROJECT_DEFAULTS } from "~/domain/runs/project-runtime-config.js";
 import { bootstrapKeyOf } from "~/domain/runs/warm-snapshot.js";
 import { renderSetupPrompt } from "~/prompts/setup.js";
+import type { NewRunEvent, RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { createLogger } from "~/telemetry/logger.js";
+import { Redactor } from "~/telemetry/redaction.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 
 const IMAGE = `ghcr.io/alternayte/factoree-sandbox@sha256:${"c".repeat(64)}`;
@@ -167,6 +170,8 @@ const CONFIG =
   "version: 1\nidentity:\n  product: shop\n  linear:\n    teamKey: SHOP\nbootstrap:\n  command: npm ci\nverify:\n  commands:\n    - name: test\n      run: npm test\n" +
   "sandbox:\n  allowedDomains:\n    - registry.npmjs.org\n";
 
+const STACK_CONFIG = `${CONFIG}services:\n  compose: compose.yaml\n`;
+
 const configured = (curlExit = 0): FakeSandbox => {
   const sandbox = new FakeSandbox();
   sandbox.onExec = (command) => {
@@ -252,6 +257,27 @@ describe("SandboxManager with host credentials", () => {
       /^Host credential refused: npm\.pkg\.github\.com refused the host credential of this product, so the bootstrap command failed with exit code 1\. Replace the secret/,
     );
     await expect(failing("npm error 401 Unauthorized - GET https://npm.acme.dev/ui")).rejects.toThrow(/^the bootstrap command failed with exit code 1/);
+  });
+
+  it("reads a refused image pull from the full output of the compose stack, and keeps that output on the run event", async () => {
+    const sandbox = configured();
+    const exec = sandbox.onExec;
+    Object.assign(sandbox, { capabilities: { ...sandbox.capabilities, supportsDocker: true } });
+    const pull = 'app Error Head "https://ghcr.io/v2/acme/app/manifests/1": denied: denied';
+    sandbox.onExec = (command) => {
+      if (command.file === "cat" && (command.args.at(-1) ?? "").endsWith(".factoree/config.yaml")) return { exitCode: 0, stdout: STACK_CONFIG, stderr: "" };
+      if (command.file === "docker" && command.args.includes("up")) return { exitCode: 1, stdout: `token s3cret-value\n${pull}\n${"db Pulling\n".repeat(200)}`, stderr: "" };
+      return exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" };
+    };
+    const events: NewRunEvent[] = [];
+    const redactor = new Redactor(["s3cret-value"]);
+    const recorder = { store: { record: (event: NewRunEvent) => Promise.resolve(void events.push(event)) }, redactor, logger: createLogger({ level: "error", redactor }) } as unknown as RunEventRecorder;
+    const ghcr = credential({ kind: "registry", host: "ghcr.io", username: "bot", headerName: null, realmHost: "ghcr.io", realmPath: "/token" });
+    const prepared = new SandboxManager({ sandbox, hostCredentials: () => Promise.resolve({ ...access, credentials: [ghcr] }), events: recorder, redactor }).prepare(prepareInput);
+    await expect(prepared).rejects.toThrow(/^Host credential refused: ghcr\.io refused/);
+    const detail = events.find((event) => event.kind === "command_failed")?.detail as { log: string };
+    expect(detail.log).toContain(pull);
+    expect(detail.log).not.toContain("s3cret-value");
   });
 
   it("records a refreshing binding with the egress it applied, and clears one that no longer refreshes", async () => {

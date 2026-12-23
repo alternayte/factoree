@@ -41,10 +41,22 @@ reserved.addSubnet("2002::", 16, "ipv6");
 const global = new BlockList();
 global.addSubnet("2000::", 3, "ipv6");
 
-/** True for an address on the public internet. Every IPv6 address outside 2000::/3 is refused. */
+// RFC 6052. DNS64 puts the IPv4 address of a host in the last 32 bits, and NAT64 connects to that address.
+const nat64 = new BlockList();
+nat64.addSubnet("64:ff9b::", 96, "ipv6");
+
+/** The IPv4 address inside a NAT64 address. `URL` writes each form of the address as `64:ff9b::<hex>:<hex>`. */
+const embeddedIpv4 = (address: string): string => {
+  const groups = new URL(`http://[${address}]`).hostname.slice(1, -1).split("::")[1]!.split(":");
+  const [high, low] = [groups.at(-2), groups.at(-1)].map((group) => Number.parseInt(group === undefined || group === "" ? "0" : group, 16));
+  return [high! >> 8, high! & 255, low! >> 8, low! & 255].join(".");
+};
+
+/** True for an address on the public internet. A NAT64 address counts as the IPv4 address inside it. Every IPv6 address outside 2000::/3 is refused. */
 export const isPublicAddress = (address: string): boolean => {
   const family = isIP(address);
   if (family === 4) return !reserved.check(address, "ipv4");
+  if (family === 6 && nat64.check(address, "ipv6")) return !reserved.check(embeddedIpv4(address), "ipv4");
   return family === 6 && global.check(address, "ipv6") && !reserved.check(address, "ipv6");
 };
 
