@@ -108,6 +108,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
 - `session-progress`: [Session progress](docs/specs/session-progress.md)
+- `signal-source-headers`: [Signal source headers](docs/specs/signal-source-headers.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)
 - `test-review`: [Test review](docs/specs/test-review.md)
 - `unattended-runs`: [Unattended runs](docs/specs/unattended-runs.md)

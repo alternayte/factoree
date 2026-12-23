@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { signalHeadersSchema } from "./signal-headers.js";
 
 /** docs/specs/retro-agent.md. A product's MCP server for production errors or for analytics. */
 export const SIGNAL_SOURCE_KINDS = ["errors", "analytics"] as const;
@@ -26,7 +27,7 @@ export const signalSourceInputSchema = z
     name: z.string().regex(NAME, "use lower case letters, digits and dashes"),
     kind: z.enum(SIGNAL_SOURCE_KINDS),
     endpoint: z.string().url(),
-    secretName: z.string().min(1).nullable(),
+    headers: signalHeadersSchema.default([]),
     enabled: z.boolean().default(true),
     queries: z
       .array(signalQuerySchema)
@@ -46,18 +47,33 @@ export interface SignalSourceRecord extends SignalSourceInput {
   updatedAt: Date;
 }
 
-/** The text an operator writes in an argument to mean the end time of the last successful retro. */
-export const SINCE_PLACEHOLDER = "{since}";
+/** What one retro reads: from the end of the last successful retro to its own start. */
+export interface SignalWindow {
+  since: Date;
+  until: Date;
+}
+
+const PLACEHOLDER = /\{(since|until)(_epoch_s|_epoch_ms)?\}/g;
+const ONLY_EPOCH = /^\{(since|until)(_epoch_s|_epoch_ms)\}$/;
+
+const epochOf = (time: Date, unit: string): number => (unit === "_epoch_s" ? Math.floor(time.getTime() / 1000) : time.getTime());
 
 /**
- * Replaces `{since}` in every string of the arguments with the ISO 8601 time. A retro with no
- * earlier successful retro reads from `fallback`, so the first retro reads a bounded window.
+ * docs/specs/signal-source-headers.md. Replaces the time placeholders in every string of the
+ * arguments. `{since}` and `{until}` become ISO 8601 times. A string that holds only an epoch
+ * placeholder becomes a number, because a tool with a number argument refuses a string.
  */
-export const renderSignalArguments = (value: unknown, since: Date): unknown => {
-  if (typeof value === "string") return value.split(SINCE_PLACEHOLDER).join(since.toISOString());
-  if (Array.isArray(value)) return value.map((entry) => renderSignalArguments(entry, since));
+export const renderSignalArguments = (value: unknown, window: SignalWindow): unknown => {
+  if (typeof value === "string") {
+    const only = ONLY_EPOCH.exec(value);
+    if (only !== null) return epochOf(window[only[1] as keyof SignalWindow], only[2]!);
+    return value.replace(PLACEHOLDER, (_match, name: keyof SignalWindow, unit: string | undefined) =>
+      unit === undefined ? window[name].toISOString() : String(epochOf(window[name], unit)),
+    );
+  }
+  if (Array.isArray(value)) return value.map((entry) => renderSignalArguments(entry, window));
   if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, renderSignalArguments(entry, since)]));
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, renderSignalArguments(entry, window)]));
   }
   return value;
 };

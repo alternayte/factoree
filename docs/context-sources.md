@@ -133,3 +133,27 @@ Do not set a class higher than the content deserves. If you set a draft wiki to 
 ## Not a context source
 
 A signal source is an MCP server for production errors or analytics. Only the retro agent uses it. It never feeds a run.
+
+## Signal source sign-in
+
+A signal source sends the request headers that you set on the product page. Write a product secret as `{secret:NAME}`. Factoree puts the value in on the worker.
+
+| Tool | Header |
+|---|---|
+| New Relic | `Api-Key: {secret:NEW_RELIC_KEY}` |
+| Sentry | `Authorization: Sentry-Bearer {secret:SENTRY_TOKEN}` |
+| Datadog | `dd-api-key: {secret:DD_API_KEY}` and `dd-application-key: {secret:DD_APP_KEY}` |
+
+New Relic turns API keys for its MCP server off by default. An administrator turns them on in New Relic.
+
+Some servers speak only stdio, such as the MCP server for a self-hosted Sentry. Run such a server behind a bridge that offers streamable HTTP on your own network, and use the URL of the bridge as the endpoint. Factoree starts no MCP server itself.
+
+A query argument can name the window of the retro:
+
+| Text | Value |
+|---|---|
+| `{since}`, `{until}` | ISO 8601 |
+| `{since_epoch_s}`, `{until_epoch_s}` | epoch seconds |
+| `{since_epoch_ms}`, `{until_epoch_ms}` | epoch milliseconds |
+
+`since` is the end of the last successful retro, and `until` is the start of this one.

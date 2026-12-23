@@ -352,7 +352,7 @@ const app = buildServer({
   retro: {
     scheduler: createRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
     linearIssues: async (tenantId) => createLinearIssues(await linearTokenOfTenant(tenantId)),
-    mcpTools: (endpoint, token) => new McpJsonRpcClient({ endpoint, token, fetch }),
+    mcpTools: (endpoint, headers) => new McpJsonRpcClient({ endpoint, token: null, headers, fetch }),
     redactor,
   },
   // docs/specs/test-review.md. "Start test review" on a repository.

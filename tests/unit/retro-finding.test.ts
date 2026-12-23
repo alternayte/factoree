@@ -75,12 +75,27 @@ describe("the web result citations", () => {
 });
 
 describe("the signal query arguments", () => {
+  const since = new Date("2026-11-18T09:00:00Z");
+  const until = new Date("2026-11-25T09:00:00.500Z");
+
   it("replace {since} in every string, nested too", () => {
-    const since = new Date("2026-11-18T09:00:00Z");
-    expect(renderSignalArguments({ query: "is:unresolved firstSeen:>{since}", filters: [{ after: "{since}" }], limit: 20 }, since)).toEqual({
+    expect(renderSignalArguments({ query: "is:unresolved firstSeen:>{since}", filters: [{ after: "{since}" }], limit: 20 }, { since, until })).toEqual({
       query: "is:unresolved firstSeen:>2026-11-18T09:00:00.000Z",
       filters: [{ after: "2026-11-18T09:00:00.000Z" }],
       limit: 20,
+    });
+  });
+
+  // docs/specs/signal-source-headers.md. A tool with a number argument refuses a string.
+  it("give an epoch placeholder alone as a number, and one inside a text as digits", () => {
+    expect(
+      renderSignalArguments({ from: "{since_epoch_ms}", to: "{until_epoch_ms}", seconds: "{until_epoch_s}", nrql: "SINCE {since_epoch_ms} UNTIL {until_epoch_ms}", iso: "{until}" }, { since, until }),
+    ).toEqual({
+      from: 1_794_992_400_000,
+      to: 1_795_597_200_500,
+      seconds: 1_795_597_200,
+      nrql: "SINCE 1794992400000 UNTIL 1795597200500",
+      iso: "2026-11-25T09:00:00.500Z",
     });
   });
 });

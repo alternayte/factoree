@@ -72,6 +72,8 @@ export interface McpJsonRpcClientOptions {
   endpoint: string;
   /** The bearer token, or null when the MCP server needs none. */
   token: string | null;
+  /** docs/specs/signal-source-headers.md. More request headers. The headers of the protocol win. */
+  headers?: Readonly<Record<string, string>>;
   fetch: typeof fetch;
 }
 
@@ -86,6 +88,8 @@ export class McpJsonRpcClient implements McpToolPort {
   /** The endpoint as a message may name it. SDD section 60 keeps a credential out of a message. */
   private readonly safeEndpoint: string;
   private readonly token: string | null;
+  private readonly headers: Readonly<Record<string, string>>;
+  private readonly redirect: "follow" | "manual";
   private readonly fetchImpl: typeof fetch;
   private nextId = 1;
   private sessionId: string | null = null;
@@ -95,6 +99,10 @@ export class McpJsonRpcClient implements McpToolPort {
     this.endpoint = options.endpoint;
     this.safeEndpoint = safeUrlForMessage(options.endpoint);
     this.token = options.token;
+    this.headers = options.headers ?? {};
+    // fetch drops only Authorization on a redirect to another host, so a key in any other header
+    // would reach that host.
+    this.redirect = Object.keys(this.headers).every((name) => name.toLowerCase() === "authorization") ? "follow" : "manual";
     this.fetchImpl = options.fetch;
   }
 
@@ -189,6 +197,7 @@ export class McpJsonRpcClient implements McpToolPort {
 
   private buildHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
+      ...this.headers,
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
     };
@@ -206,6 +215,7 @@ export class McpJsonRpcClient implements McpToolPort {
       response = await this.fetchImpl(this.endpoint, {
         method: "POST",
         headers: this.buildHeaders(),
+        redirect: this.redirect,
         body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
         signal: AbortSignal.timeout(MCP_TIMEOUT_MS),
       });
@@ -213,6 +223,9 @@ export class McpJsonRpcClient implements McpToolPort {
       throw new McpError(`The MCP request "${method}" failed before it received a response.`, { cause });
     }
 
+    if (this.redirect === "manual" && response.status >= 300 && response.status < 400) {
+      throw new McpError(`The MCP server answered "${method}" with a redirect. Set the endpoint to the final URL, because Factoree sends no key to another address.`);
+    }
     if (!response.ok) {
       throw new McpError(`The MCP request "${method}" received an unexpected status ${response.status}.`);
     }
@@ -272,6 +285,7 @@ export class McpJsonRpcClient implements McpToolPort {
       const response = await this.fetchImpl(this.endpoint, {
         method: "POST",
         headers: this.buildHeaders(),
+        redirect: this.redirect,
         body: JSON.stringify({ jsonrpc: "2.0", method, params }),
         signal: AbortSignal.timeout(MCP_TIMEOUT_MS),
       });

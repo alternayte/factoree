@@ -37,8 +37,8 @@ export interface RetroActivityDependencies {
   sandbox: Sandbox;
   providerSelector?: SandboxProviderSelector | undefined;
   runners: AgentRunnerRegistry;
-  /** The MCP client of one signal source endpoint with its bearer token. */
-  mcpTools: (endpoint: string, token: string | null) => McpToolPort;
+  /** The MCP client of one signal source endpoint with its request headers. */
+  mcpTools: (endpoint: string, headers: Record<string, string>) => McpToolPort;
   redactor: Redactor;
   logger: Logger;
   clock?: () => Date;
@@ -163,9 +163,9 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
 
       // The signal results. A query fault is a retro event, never a failed retro.
       const sources = await dependencies.signalSources.list(input.tenantId, input.productId);
-      const fetched = await fetchSignals(sources, since, {
+      const fetched = await fetchSignals(sources, { since, until: retro.windowEnd }, {
         tools: dependencies.mcpTools,
-        token: async (name) => {
+        secret: async (name) => {
           const value = await dependencies.secrets.get(input.tenantId, input.productId, name);
           if (value !== null) dependencies.redactor.addSecret(value);
           return value;

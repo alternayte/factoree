@@ -30,7 +30,7 @@ const source: SignalSourceRecord = {
   name: "sentry",
   kind: "errors",
   endpoint: "https://mcp.sentry.example/mcp",
-  secretName: null,
+  headers: [],
   enabled: true,
   queries: [],
   tickedTools: ["search_issues"],

@@ -4,6 +4,7 @@ import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { GatewaySessionRecord, PrismaRetroGatewayStore, PrismaRetroStore, PrismaSignalSourceStore } from "~/persistence/prisma/retro.prisma.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import { resolveSignalHeaders } from "./signal-headers.js";
 import { sha256Of, type SignalSourceRecord } from "./signal-source.js";
 import { capText, gatewayToolNameOf, EXA_PAGE_USD, EXA_SEARCH_USD, GATEWAY_LIMITS, gatewayTokenSha256, normalizeUrl, type WebSearchPort } from "./web-research.js";
 
@@ -24,7 +25,7 @@ export interface RetroGatewayDependencies {
   retros: Pick<PrismaRetroStore, "addEvents">;
   signalSources: Pick<PrismaSignalSourceStore, "list">;
   secrets: Pick<SecretStore, "get">;
-  mcpTools: (endpoint: string, token: string | null) => McpToolPort;
+  mcpTools: (endpoint: string, headers: Record<string, string>) => McpToolPort;
   /** The search service, or null when the install holds no Exa key. */
   webSearch: () => Promise<WebSearchPort | null>;
   /** A redactor that holds the product's secrets and the extra values. */
@@ -144,7 +145,7 @@ export class RetroGateway {
       let described: McpToolDescription[] = [];
       if (describe) {
         try {
-          const client = this.dependencies.mcpTools(source.endpoint, await this.tokenOf(session, source));
+          const client = this.dependencies.mcpTools(source.endpoint, (await this.headersOf(session, source)).headers);
           described = (await client.listTools?.()) ?? [];
         } catch {
           // A server that does not list still offers its ticked tools, with an open schema.
@@ -168,11 +169,8 @@ export class RetroGateway {
     return [...web, ...signals];
   }
 
-  private async tokenOf(session: GatewaySessionRecord, source: SignalSourceRecord): Promise<string | null> {
-    if (source.secretName === null) return null;
-    const token = await this.dependencies.secrets.get(session.tenantId, session.productId, source.secretName);
-    if (token === null) throw new Error(`the product secret ${source.secretName} is missing`);
-    return token;
+  private headersOf(session: GatewaySessionRecord, source: SignalSourceRecord) {
+    return resolveSignalHeaders(source.headers, (name) => this.dependencies.secrets.get(session.tenantId, session.productId, name));
   }
 
   private async refuse(session: GatewaySessionRecord, message: string) {
@@ -253,16 +251,16 @@ export class RetroGateway {
     if (!(await this.dependencies.store.reserve(session.id, "signalCalls", GATEWAY_LIMITS.signalCalls, 0, this.now()))) {
       return this.refuse(session, `The gateway refused ${tool.name}: the session used its ${GATEWAY_LIMITS.signalCalls} signal calls or ended.`);
     }
-    let token: string | null;
+    let resolved: Awaited<ReturnType<typeof resolveSignalHeaders>>;
     try {
-      token = await this.tokenOf(session, tool.source);
+      resolved = await this.headersOf(session, tool.source);
     } catch (error) {
       return this.refuse(session, messageOf(error));
     }
-    const redactor = await this.dependencies.redactorFor(session.tenantId, session.productId, token === null ? [] : [token]);
+    const redactor = await this.dependencies.redactorFor(session.tenantId, session.productId, resolved.secrets);
     let output: string;
     try {
-      output = await this.dependencies.mcpTools(tool.source.endpoint, token).callTool(tool.tool, args);
+      output = await this.dependencies.mcpTools(tool.source.endpoint, resolved.headers).callTool(tool.tool, args);
     } catch (error) {
       return text(`The tool ${tool.tool} failed: ${redactor.redactText(messageOf(error)).slice(0, 500)}`, true);
     }

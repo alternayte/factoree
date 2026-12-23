@@ -7895,7 +7895,10 @@ export type ListSignalSourcesResponses = {
       name: string;
       kind: "errors" | "analytics";
       endpoint: string;
-      secretName: string | null;
+      headers: Array<{
+        name: string;
+        value: string;
+      }>;
       enabled: boolean;
       queries: Array<{
         name: string;
@@ -7919,7 +7922,10 @@ export type CreateSignalSourceData = {
     name: string;
     kind: "errors" | "analytics";
     endpoint: string;
-    secretName: string | null;
+    headers?: Array<{
+      name: string;
+      value: string;
+    }>;
     enabled?: boolean;
     queries: Array<{
       name: string;
@@ -7972,7 +7978,10 @@ export type CreateSignalSourceResponses = {
     name: string;
     kind: "errors" | "analytics";
     endpoint: string;
-    secretName: string | null;
+    headers: Array<{
+      name: string;
+      value: string;
+    }>;
     enabled: boolean;
     queries: Array<{
       name: string;
@@ -8027,7 +8036,10 @@ export type UpdateSignalSourceData = {
     name: string;
     kind: "errors" | "analytics";
     endpoint: string;
-    secretName: string | null;
+    headers?: Array<{
+      name: string;
+      value: string;
+    }>;
     enabled?: boolean;
     queries: Array<{
       name: string;
@@ -8081,7 +8093,10 @@ export type UpdateSignalSourceResponses = {
     name: string;
     kind: "errors" | "analytics";
     endpoint: string;
-    secretName: string | null;
+    headers: Array<{
+      name: string;
+      value: string;
+    }>;
     enabled: boolean;
     queries: Array<{
       name: string;
@@ -8104,7 +8119,10 @@ export type TestSignalSourceData = {
     name: string;
     kind: "errors" | "analytics";
     endpoint: string;
-    secretName: string | null;
+    headers?: Array<{
+      name: string;
+      value: string;
+    }>;
     enabled?: boolean;
     queries: Array<{
       name: string;
@@ -8149,6 +8167,9 @@ export type TestSignalSourceResponses = {
     results: Array<{
       queryName: string;
       ok: boolean;
+      arguments: {
+        [key: string]: unknown;
+      };
       bytes: number | null;
       preview: string | null;
       reason: string | null;
