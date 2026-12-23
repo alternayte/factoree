@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The tokens and the turns of a Claude Code session are the totals of the session. When background work ended after the final turn, Factoree showed those of the last turn only (DI-21.570, #240).
 - The redactor also removes the JSON-escaped form of a secret, so a secret with a quote, a backslash or a line break no longer stays in a kept transcript (DI-21.594).
 - Two kept transcripts of one role in one run no longer take the same number, and the retro export no longer drops one of them (DI-21.591).
+- The redactor reads a long word without a break in linear time. 100,000 letters took it many seconds (DI-21.592).
 
 ## [0.44.1] - 2026-12-23
 

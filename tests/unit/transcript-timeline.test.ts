@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TRANSCRIPT_EVENT_READERS } from "~/adapters/runners/transcript-readers.js";
-import { numberTranscripts, nextTranscriptAttempt, transcriptTextOf } from "~/domain/retro/transcript.js";
+import { assignTranscriptNumbers, transcriptTextOf } from "~/domain/retro/transcript.js";
 import { MAX_ENTRY_CHARS, transcriptEntry, transcriptPage, transcriptTimeline } from "~/domain/retro/transcript-timeline.js";
 
 const timeline = (lines: string[], toolInputs: string[] = []) => transcriptTimeline(transcriptTextOf(lines.join("\n"), toolInputs), TRANSCRIPT_EVENT_READERS);
@@ -21,8 +21,8 @@ const OPENCODE = [
 ];
 
 describe("docs/specs/read-transcripts.md, the timeline of a kept transcript", () => {
-  it("reads the Claude Code stream with the recorded time of each tool call", () => {
-    expect(timeline(CLAUDE, [CLAUDE_INPUT])).toEqual([
+  it("reads the Claude Code stream with the recorded time of each tool call", async () => {
+    expect(await timeline(CLAUDE, [CLAUDE_INPUT])).toEqual([
       transcriptEntry({ kind: "session", text: "The session started with the model claude-opus-5-5." }),
       transcriptEntry({ kind: "message", at: "2026-12-23T16:19:00.713Z", text: "I run a command." }),
       transcriptEntry({
@@ -34,12 +34,12 @@ describe("docs/specs/read-transcripts.md, the timeline of a kept transcript", ()
         text: "command: sleep 2; echo hello\ndescription: Say hello",
       }),
       transcriptEntry({ kind: "tool_result", at: "2026-12-23T16:19:02.797Z", tool: "Bash", callId: "toolu_1", text: "hello" }),
-      transcriptEntry({ kind: "session", text: "The session ended: success (2 turns, 2.2 s, 0.0003 USD)." }),
+      transcriptEntry({ kind: "session", text: "The session reported a result: success (2 turns, 2.2 s, 0.0003 USD)." }),
     ]);
   });
 
-  it("reads the opencode stream, and lists a call that never ended without a time", () => {
-    const entries = timeline(OPENCODE, ['{"name":"bash","input":{"command":"sleep 2; echo hello"}}', '{"name":"bash","input":{"command":"npm test"}}']);
+  it("reads the opencode stream, and lists a call that never ended without a time", async () => {
+    const entries = await timeline(OPENCODE, ['{"name":"bash","input":{"command":"sleep 2; echo hello"}}', '{"name":"bash","input":{"command":"npm test"}}']);
     expect(entries).toEqual([
       transcriptEntry({ kind: "message", at: "2026-12-23T16:19:12.773Z", text: "I run a command." }),
       transcriptEntry({ kind: "tool_call", at: "2026-12-23T16:19:12.778Z", tool: "bash", callId: "call_1", durationMs: 2447, text: "command: sleep 2; echo hello" }),
@@ -48,33 +48,47 @@ describe("docs/specs/read-transcripts.md, the timeline of a kept transcript", ()
     ]);
   });
 
-  it("invents no time, and keeps each line that no runner knows", () => {
+  it("invents no time, and keeps each line that no runner knows", async () => {
     const untimed = CLAUDE.map((line) => line.replace(/,"timestamp":"[^"]+"/, ""));
-    expect(timeline(untimed).every((entry) => entry.at === null && entry.durationMs === null)).toBe(true);
+    expect((await timeline(untimed)).every((entry) => entry.at === null && entry.durationMs === null)).toBe(true);
     const unknown = ['{"type":"rate_limit_event","session_id":"s"}', "half a line\"}", "## Tool inputs", "<script>alert(1)</script>"];
-    expect(timeline(unknown)).toEqual([transcriptEntry({ kind: "output", text: unknown.join("\n") })]);
+    expect(await timeline(unknown)).toEqual([transcriptEntry({ kind: "output", text: unknown.join("\n") })]);
   });
 
-  it("redacts the whole text before the cut, and bounds a page", () => {
+  it("redacts the whole text before the cut, and bounds a page", async () => {
     const secret = "s3cr3t-value";
     const long = `${"a".repeat(MAX_ENTRY_CHARS - 5)}${secret}`;
     const entries = [long, "two", "three"].map((text) => transcriptEntry({ kind: "message", text }));
-    const page = transcriptPage(entries, { cursor: 0, limit: 2, redact: (text) => text.replaceAll(secret, "[REDACTED]") });
+    const page = await transcriptPage(entries, { cursor: 0, limit: 2, redact: (text) => Promise.resolve(text.replaceAll(secret, "[REDACTED]")) });
     expect(page.items[0]!.text.endsWith("a[REDA")).toBe(true);
     expect(page.items[0]!.cutFromChars).toBe(MAX_ENTRY_CHARS + 5);
     expect(page.nextCursor).toBe(2);
-    expect(transcriptPage(entries, { cursor: 2, limit: 2, redact: (text) => text })).toMatchObject({ items: [{ index: 2, text: "three" }], nextCursor: null });
+    expect(await transcriptPage(entries, { cursor: 2, limit: 2, redact: (text) => Promise.resolve(text) })).toMatchObject({ items: [{ index: 2, text: "three" }], nextCursor: null });
   });
 
-  it("gives two rows with the same role and number their own numbers (DI-21.591)", () => {
+  // The trim was quadratic on white space inside a text: 50,000 spaces took seconds.
+  it("trims plain lines in linear time", async () => {
+    const inner = `  x${" ".repeat(400_000)}y`;
+    const start = performance.now();
+    // An event comes first, so the store does not trim the line breaks before the text.
+    const entries = await timeline([CLAUDE[0]!, "", "", inner, "  ", CLAUDE[1]!]);
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(entries.map((entry) => entry.kind)).toEqual(["session", "output", "message"]);
+    // A diff of two texts of this size takes minutes, so the test compares them itself.
+    expect(entries[1]!.text === inner).toBe(true);
+  });
+
+  it("gives each row a number that no row of its role has or had (DI-21.591)", () => {
     const rows = [
       { role: "reviewer", attempt: 2, id: "a" },
       { role: "reviewer", attempt: 2, id: "b" },
       { role: "implementer", attempt: 2, id: "c" },
       { role: "reviewer", attempt: 3, id: "d" },
+      { role: "implementer", attempt: 0, id: "e" },
     ];
-    expect(numberTranscripts(rows).map((row) => [row.id, row.attempt])).toEqual([["a", 2], ["b", 4], ["c", 2], ["d", 3]]);
-    expect(nextTranscriptAttempt(rows, "reviewer")).toBe(5);
-    expect(nextTranscriptAttempt([], "reviewer")).toBe(1);
+    const first = assignTranscriptNumbers(rows, { implementer: 6 });
+    expect(first.rows.map((row) => [row.id, row.attempt])).toEqual([["a", 2], ["b", 4], ["c", 2], ["d", 3], ["e", 7]]);
+    expect(first).toMatchObject({ highest: { reviewer: 4, implementer: 7 }, settled: false });
+    expect(assignTranscriptNumbers(first.rows, first.highest)).toEqual({ rows: first.rows, highest: first.highest, settled: true });
   });
 });

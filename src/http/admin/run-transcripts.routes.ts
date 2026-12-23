@@ -175,9 +175,9 @@ export const registerRunTranscriptRoutes = (
         return reply
           .type("text/plain; charset=utf-8")
           .header("content-disposition", `attachment; filename="${name}"`)
-          .send(redactor.redactText(read.text) + end);
+          .send((await redactor.redactLargeText(read.text)) + end);
       }
-      const entries = transcriptTimeline(read.text, TRANSCRIPT_EVENT_READERS);
+      const entries = await transcriptTimeline(read.text, TRANSCRIPT_EVENT_READERS);
       const calls = entries.filter((entry) => entry.kind === "tool_call");
       return {
         ...toSummaryJson(read.transcript),
@@ -185,7 +185,7 @@ export const registerRunTranscriptRoutes = (
         entryCount: entries.length,
         toolCalls: calls.length,
         timedToolCalls: calls.filter((entry) => entry.at !== null).length,
-        ...transcriptPage(entries, { cursor: query.data.cursor, limit: query.data.limit, redact: (text) => redactor.redactText(text) }),
+        ...(await transcriptPage(entries, { cursor: query.data.cursor, limit: query.data.limit, redact: (text) => redactor.redactLargeText(text) })),
       };
     },
   );

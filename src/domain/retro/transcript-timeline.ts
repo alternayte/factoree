@@ -1,3 +1,4 @@
+import { EventLoopPause } from "~/telemetry/event-loop.js";
 import { splitTranscriptText } from "./transcript.js";
 
 /**
@@ -88,6 +89,16 @@ const jsonOf = (line: string): unknown => {
   }
 };
 
+/** The lines of a text, one at a time, so a text of line breaks makes no large array. */
+function* linesOf(text: string): Generator<string> {
+  let from = 0;
+  for (const end of text.matchAll(/\r\n|\r|\n/g)) {
+    yield text.slice(from, end.index);
+    from = end.index + end[0].length;
+  }
+  yield text.slice(from);
+}
+
 /** The time from each call to its result, and the tool of each result, which Claude Code does not repeat. */
 const linkCalls = (entries: TranscriptEntry[]): void => {
   const calls = new Map<string, TranscriptEntry>();
@@ -109,22 +120,24 @@ const linkCalls = (entries: TranscriptEntry[]): void => {
 /**
  * docs/specs/read-transcripts.md. The entries of a transcript, in the order the session wrote them.
  * A tool input that the event stream does not show, such as a call that opencode never finished,
- * comes last and has no time.
+ * comes last and has no time. The event loop runs between the lines (DI-21.592).
  */
-export const transcriptTimeline = (text: string, readers: readonly TranscriptEventReader[]): TranscriptEntry[] => {
+export const transcriptTimeline = async (text: string, readers: readonly TranscriptEventReader[]): Promise<TranscriptEntry[]> => {
+  const pause = new EventLoopPause();
   const { output, toolInputs } = splitTranscriptText(text);
   const entries: TranscriptEntry[] = [];
   let plain: string[] = [];
   let plainChars = 0;
   const flush = (): void => {
-    const joined = plain.join("\n").replace(/^\n+|\s+$/g, "");
+    const joined = plain.join("\n").replace(/^\n+/, "").trimEnd();
     if (joined.length > 0) entries.push(transcriptEntry({ kind: "output", text: joined }));
     plain = [];
     plainChars = 0;
   };
   // The calls the stream shows, as the runner writes them in the tool input list.
   const shown = new Map<string, number>();
-  for (const line of output.split(/\r\n|\r|\n/)) {
+  for (const line of linesOf(output)) {
+    if (pause.due()) await pause.rest();
     const event = jsonOf(line.trim());
     let read: TranscriptEntry[] | null = null;
     if (isRecord(event)) {
@@ -149,7 +162,9 @@ export const transcriptTimeline = (text: string, readers: readonly TranscriptEve
   }
   flush();
   linkCalls(entries);
-  for (const line of toolInputs) {
+  for (const line of linesOf(toolInputs)) {
+    if (pause.due()) await pause.rest();
+    if (line.trim().length === 0) continue;
     const call = jsonOf(line);
     const tool = isRecord(call) && typeof call["name"] === "string" ? call["name"] : null;
     const input = isRecord(call) ? toolInputText(call["input"]) : line;
@@ -174,16 +189,16 @@ export interface TranscriptPageEntry extends TranscriptEntry {
 }
 
 /** One page of a timeline, bounded in entries and in text. `redact` sees each whole text before the cut. */
-export const transcriptPage = (
+export const transcriptPage = async (
   entries: readonly TranscriptEntry[],
-  options: { cursor: number; limit: number; redact: (text: string) => string },
-): { items: TranscriptPageEntry[]; nextCursor: number | null } => {
+  options: { cursor: number; limit: number; redact: (text: string) => Promise<string> },
+): Promise<{ items: TranscriptPageEntry[]; nextCursor: number | null }> => {
   const items: TranscriptPageEntry[] = [];
   let chars = 0;
   let index = options.cursor;
   for (; index < entries.length && items.length < options.limit; index += 1) {
     const entry = entries[index]!;
-    const whole = options.redact(entry.text);
+    const whole = await options.redact(entry.text);
     const text = whole.slice(0, MAX_ENTRY_CHARS);
     if (items.length > 0 && chars + text.length > MAX_PAGE_CHARS) break;
     chars += text.length;

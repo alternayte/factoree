@@ -140,6 +140,9 @@ model Run {
   // docs/specs/commit-format.md. The change type the refiner froze for the commit subject, or null
   // when the repository asks for none.
   commitType                String?                     @map("commit_type")
+  // docs/specs/read-transcripts.md, DI-21.591. The highest transcript number that each role ever had,
+  // by role. It stays when retention deletes a transcript, so no later one takes its address.
+  transcriptNumbers         Json                        @default("{}") @map("transcript_numbers")
   contextContractVersion    String?
   validationContractVersion String?
   proofPackSha256           String?

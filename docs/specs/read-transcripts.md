@@ -20,8 +20,10 @@ The run page lists each kept transcript of the run. A link opens one transcript 
 
 ### Address
 - A transcript has the address role and attempt. The attempt counts the kept transcripts of the role in the run, so a continued session has more than one. — The stored rows already count this way.
-- Factoree gives the number under a lock, one above the highest number of the role. The same invocation keeps its number. — Two sessions can end together, and a count falls when retention deletes a row.
-- Two older rows can hold the same pair. The oldest row keeps the number, and each other row gets the next number above the highest one, when Factoree reads them. No migration changes them. — Each stored transcript stays readable, and the retro export writes each one to its own file.
+- The address of a listed transcript never moves, and no later transcript gets it. — A link in an issue or a message must open the same transcript, or none.
+- Factoree gives the number under a lock, one above the highest number that the role ever had in the run. The run stores that highest number. The same invocation keeps its number. — Two sessions can end together, and retention can delete the row with the highest number.
+- Factoree stores the transcript first, and gives the number after it. When the worker stops between the two, the next read gives the number. — The write of a large transcript must not wait for the lock or fail on a transaction limit.
+- Two older rows can hold the same pair. The first read stores a number of its own for each row: the oldest row keeps the number, and each other row gets the next one. No migration changes the rows. — Each stored transcript stays readable, and the retro export writes each one to its own file.
 
 ### Access
 - `GET /admin/runs/:id/transcripts` lists the transcripts. `GET /admin/runs/:id/transcripts/:role/:attempt` returns one. Every member of the workspace can read them. — The same check as `GET /admin/runs/:id`.
@@ -33,7 +35,8 @@ The run page lists each kept transcript of the run. A link opens one transcript 
 ### Size
 - The second route returns one page of the timeline: at most 200 entries by default and 500 at most, 1 MiB of text, and 32 KiB for one entry. The page has "Show more". — A transcript can hold many MB.
 - With `format=text`, the route returns the whole redacted text as a file. The page has "Download text". — A person can search it with their own tools.
-- Factoree unpacks at most 64 MiB of one transcript, and says so when it cut one. — A small gzip can hold a very large text.
+- Factoree unpacks at most 32 MiB of one transcript, and says so when it cut one. — A small gzip can hold a very large text.
+- Factoree reads and redacts a transcript in steps, and other requests run between them. Each redaction rule reads the whole text. — A large transcript must not block a webhook or a health probe, and no secret may cross a border unseen.
 - A long text shows its first lines and a button for the rest. — A tool result is often long and seldom read.
 
 ### The text is untrusted

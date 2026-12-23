@@ -11,11 +11,12 @@ import { titleKeyOf } from "~/domain/retro/retro-finding.js";
 import { runVersionRangeOf, type RetroMetrics, type RetroRunExport, type RunVersionRange } from "~/domain/retro/retro-export.js";
 import type { FetchedSignal } from "~/domain/retro/signal-fetch.js";
 import {
+  assignTranscriptNumbers,
   MAX_READ_TRANSCRIPT_BYTES,
-  nextTranscriptAttempt,
-  numberTranscripts,
   transcriptObjectKey,
+  UNNUMBERED_TRANSCRIPT,
   type KeptTranscript,
+  type TranscriptNumbers,
   type TranscriptRead,
   type TranscriptStore,
   type TranscriptSummary,
@@ -595,18 +596,38 @@ export class PrismaTranscriptStore implements TranscriptStore {
     private readonly bucket: () => Promise<ObjectStore | null>,
   ) {}
 
-  /** The rows of one run without their bytes, oldest first, each with its own number (DI-21.591). */
+  /**
+   * The rows of one run without their bytes, oldest first, each with a number of its own. A row with
+   * no number, or with the number of another row, gets one here for good, so an address that
+   * Factoree listed once never moves and never names another transcript (DI-21.591).
+   */
   private async rows(tenantId: string, runId: string) {
-    const rows = await this.prisma.agentTranscript.findMany({
-      where: { tenantId, runId },
-      select: { id: true, productId: true, role: true, attempt: true, bytes: true, objectKey: true, createdAt: true },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    const read = async (client: Pick<FactoreePrismaClient, "run" | "agentTranscript">) => {
+      const run = await client.run.findFirst({ where: { tenantId, id: runId }, select: { transcriptNumbers: true } });
+      const rows = await client.agentTranscript.findMany({
+        where: { tenantId, runId },
+        select: { id: true, productId: true, role: true, attempt: true, bytes: true, objectKey: true, createdAt: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      return { stored: rows, ...assignTranscriptNumbers(rows, (run?.transcriptNumbers ?? {}) as TranscriptNumbers) };
+    };
+    const seen = await read(this.prisma);
+    if (seen.settled) return seen.rows;
+    return await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-transcript:${runId}`}))::text AS "locked"`;
+      const locked = await read(tx);
+      if (locked.settled) return locked.rows;
+      for (const [index, row] of locked.rows.entries()) {
+        if (row === locked.stored[index]) continue;
+        await tx.agentTranscript.updateMany({ where: { id: row.id }, data: { attempt: row.attempt } });
+      }
+      await tx.run.updateMany({ where: { tenantId, id: runId }, data: { transcriptNumbers: { ...locked.highest } } });
+      return locked.rows;
     });
-    return numberTranscripts(rows);
   }
 
   async keep(transcript: KeptTranscript): Promise<void> {
-    const { tenantId, runId, role, idempotencyKey } = transcript;
+    const { tenantId, productId, runId, role, idempotencyKey } = transcript;
     const where = { tenantId_idempotencyKey: { tenantId, idempotencyKey } };
     const gzip = gzipSync(Buffer.from(transcript.text, "utf8"));
     // The same invocation keeps its row, so its object is written over and none is left behind.
@@ -615,30 +636,25 @@ export class PrismaTranscriptStore implements TranscriptStore {
     const objectKey = bucket === null ? null : transcriptObjectKey(tenantId, runId, id);
     if (bucket !== null && objectKey !== null) await bucket.put(objectKey, gzip, "application/gzip");
     const data = { bytes: gzip.byteLength, gzip: objectKey === null ? new Uint8Array(gzip) : null, objectKey };
-    await this.prisma.$transaction(async (tx) => {
-      // DI-21.591. Two sessions of one role can end at the same time, and each needs its own number.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-transcript:${runId}`}))::text AS "locked"`;
-      const kept = await tx.agentTranscript.findMany({
-        where: { tenantId, runId },
-        select: { role: true, attempt: true },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      });
-      await tx.agentTranscript.upsert({
-        where,
-        create: { id, tenantId, productId: transcript.productId, runId, role, attempt: nextTranscriptAttempt(kept, role), idempotencyKey, ...data },
-        update: data,
-      });
+    // The bytes go in first, in one statement with no lock and no transaction limit. The number
+    // follows under the lock, which then holds for a few small rows only.
+    await this.prisma.agentTranscript.upsert({
+      where,
+      create: { id, tenantId, productId, runId, role, attempt: UNNUMBERED_TRANSCRIPT, idempotencyKey, ...data },
+      update: data,
     });
+    // The transcript is stored whole by now. After a crash or an error here, the next read gives the number.
+    await this.rows(tenantId, runId).catch(() => undefined);
   }
 
   async forRun(tenantId: string, runId: string): Promise<Array<{ role: string; attempt: number; text: string }>> {
-    const rows = numberTranscripts(
-      await this.prisma.agentTranscript.findMany({ where: { tenantId, runId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    );
+    const rows = await this.rows(tenantId, runId);
+    const stored = new Map((await this.prisma.agentTranscript.findMany({ where: { tenantId, runId }, select: { id: true, gzip: true } })).map((row) => [row.id, row.gzip]));
     const bucket = rows.some((row) => row.objectKey !== null) ? await this.bucket() : null;
     const texts: Array<{ role: string; attempt: number; text: string }> = [];
     for (const row of rows) {
-      const bytes = row.gzip !== null ? Buffer.from(row.gzip) : row.objectKey !== null && bucket !== null ? await bucket.get(row.objectKey).catch(() => null) : null;
+      const gzip = stored.get(row.id) ?? null;
+      const bytes = gzip !== null ? Buffer.from(gzip) : row.objectKey !== null && bucket !== null ? await bucket.get(row.objectKey).catch(() => null) : null;
       if (bytes === null) continue;
       texts.push({ role: row.role, attempt: row.attempt, text: gunzipSync(bytes).toString("utf8") });
     }

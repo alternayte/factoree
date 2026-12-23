@@ -165,7 +165,7 @@ function TimelineEntry({ entry }: { entry: Entry }) {
 /** The text of an entry. It is untrusted agent output, so it is only ever a text node. */
 function EntryText({ entry }: { entry: Entry }) {
   const [open, setOpen] = useState(false);
-  const text = entry.text.replace(/\s+$/, "");
+  const text = entry.text.trimEnd();
   if (text === "") {
     return <p className="mt-1 text-mute">{entry.kind === "thinking" ? "The model provider hides this text." : "No text."}</p>;
   }
