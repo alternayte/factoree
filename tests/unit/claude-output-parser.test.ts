@@ -75,6 +75,41 @@ describe("parseClaudeOutput", () => {
     });
   });
 
+  // Issue 240, DI-21.570. Background work that ends after the final turn adds a second result event.
+  describe("with a second result event of one small turn", () => {
+    const result = (turns: number, output: number, cost: number, modelUsage?: object): string =>
+      JSON.stringify({
+        type: "result",
+        subtype: "success",
+        result: "done",
+        num_turns: turns,
+        total_cost_usd: cost,
+        usage: { input_tokens: 10, output_tokens: output, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 },
+        ...(modelUsage === undefined ? {} : { modelUsage }),
+      });
+    const model = (output: number) => ({ inputTokens: 5, outputTokens: output, cacheReadInputTokens: 700, cacheCreationInputTokens: 30, costUSD: 1 });
+
+    it("takes the tokens from the last modelUsage, and sums the turns", () => {
+      const text = [
+        result(80, 4000, 16.5, { "claude-opus-5": model(4000), "claude-haiku-4-5": model(100) }),
+        result(1, 158, 16.99, { "claude-opus-5": model(4158), "claude-haiku-4-5": model(100) }),
+      ].join("\n");
+      expect(parseClaudeOutput(text).usage).toMatchObject({
+        inputTokens: 10,
+        outputTokens: 4258,
+        cacheReadTokens: 1400,
+        cacheWriteTokens: 60,
+        costUsd: 16.99,
+        turns: 81,
+      });
+    });
+
+    it("sums the usage of each event when none has a modelUsage, and keeps the last cost over 0", () => {
+      const text = [result(80, 4000, 16.5), result(1, 158, 0)].join("\n");
+      expect(parseClaudeOutput(text).usage).toMatchObject({ inputTokens: 20, outputTokens: 4158, cacheReadTokens: 200, cacheWriteTokens: 40, costUsd: 16.5, turns: 81 });
+    });
+  });
+
   it("reports no usage for a session that wrote no result event", () => {
     const text = '{"type":"assistant","message":{"content":[{"type":"text","text":"thinking"}]}}';
     expect(parseClaudeOutput(text).usage).toBeNull();

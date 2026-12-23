@@ -38,7 +38,7 @@ export const createRetroScheduler = (client: Client, taskQueue: string): RetroSc
       args: [{ tenantId: settings.tenantId, trigger: "schedule" as const }] as [Parameters<typeof retroWorkflow>[0]],
     };
     // SKIP: two retros never read the same runs. One hour of catch-up: an outage starts at most one missed retro.
-    const policies = { overlap: ScheduleOverlapPolicy.SKIP, catchupWindow: "1 hour" };
+    const policies = { overlap: ScheduleOverlapPolicy.SKIP, catchupWindow: "1 hour" as const };
     try {
       await handle.describe();
     } catch (error) {

@@ -10,9 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Kept transcripts on the run page. The page lists each kept agent session with its role, attempt, size and time, and opens it as a timeline of messages, tool calls with their input, tool results, and the recorded time of each tool call. A run with no transcript says why and names "Keep transcripts" (docs/specs/read-transcripts.md, DI-21.590 to DI-21.596, #241).
 - `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`, with `format=text` for the whole redacted text.
+- A progress line in Linear every 15 minutes while an agent session works, with the role, the time and what the session does now. Linear no longer marks a long session as stopped (docs/specs/session-progress.md, DI-21.571, #242).
+
+### Security
+
+- Factoree removes HTML comments and invisible characters from the title, the description, the comments, the replies and the linked issues of a ticket before an agent reads them. The context post in Linear shows what it removed, and the proof pack names the counts (docs/specs/hidden-ticket-text.md, DI-21.572 to DI-21.575).
 
 ### Fixed
 
+- The tokens and the turns of a Claude Code session are the totals of the session. When background work ended after the final turn, Factoree showed those of the last turn only (DI-21.570, #240).
 - The redactor also removes the JSON-escaped form of a secret, so a secret with a quote, a backslash or a line break no longer stays in a kept transcript (DI-21.594).
 - Two kept transcripts of one role in one run no longer take the same number, and the retro export no longer drops one of them (DI-21.591).
 

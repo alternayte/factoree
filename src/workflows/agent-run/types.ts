@@ -1,3 +1,4 @@
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { RunStatus } from "~/domain/runs/run-status.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
@@ -52,13 +53,15 @@ export interface AgentRunProductInput {
   checkFilePolicy?: CheckFilePolicy;
 }
 
-/** SDD section 7. The Work Item text, exactly as the author wrote it. */
+/** SDD section 7. The Work Item text, as a reader of the issue sees it (docs/specs/hidden-ticket-text.md). */
 export interface AgentRunWorkItemInput {
   issueId: string | null;
   title: string;
   description: string;
   url: string | null;
   labels: string[];
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the title, the description and the reply. Absent when nothing. */
+  hiddenText?: HiddenText[];
 }
 
 export interface AgentRunWorkflowInput {

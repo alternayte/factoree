@@ -357,7 +357,8 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
 // SDD section 33 names two required adapters. docs/specs/claude-code-runner.md: the Product
 // selects one of them for each role.
 // docs/specs/factory-floor.md. Each running session writes a pulse for the factory floor.
-const runners = buildAgentRunnerRegistry(redactor, {}, { settingsFor: sessionSettings, pulses: new PrismaSessionPulseStore(prisma), transcripts: transcriptSink });
+const pulses = new PrismaSessionPulseStore(prisma);
+const runners = buildAgentRunnerRegistry(redactor, {}, { settingsFor: sessionSettings, pulses, transcripts: transcriptSink });
 const reaper = new SpriteReaper({
   // docs/specs/sandbox-provider-spillover.md. The view of the provider each ref names.
   sandboxes: (providerId) => sandbox.forProvider(providerId),
@@ -662,6 +663,7 @@ const worker = await Worker.create({
     products,
     repositories,
     agentSession,
+    pulses,
     workItems,
     sandboxManager,
     sandbox,

@@ -160,4 +160,9 @@ export const PATCH = {
    * A history from before it adds no activity, no timer and no await.
    */
   earlyReview: "sayso-early-review",
+  /**
+   * Issue 242, DI-21.571. A `patched` gate: while an agent session runs, the run posts one progress
+   * line every 15 minutes, so Linear does not mark the agent session as stale.
+   */
+  sessionProgress: "session-progress",
 } as const;

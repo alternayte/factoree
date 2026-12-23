@@ -552,6 +552,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     postProgress: async (input: { message: string }) => {
       postedProgress.push(input.message);
     },
+    // Issue 242. The interval of the workflow, not the words of the activity.
+    postSessionProgress: async (input: { role: string; minutes: number }) => {
+      postedProgress.push(`${input.role} ${input.minutes} minutes`);
+    },
     postElicitation: async (input: { question: string }) => {
       elicitations.push(input.question);
     },

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
-import type { SessionPulse, SessionPulseRecorder } from "~/domain/runs/session-pulse.js";
+import type { AgentSessionRole } from "~/domain/runs/agent-session.js";
+import { TOOL_KINDS, type SessionPulse, type SessionPulseReader, type SessionPulseRecorder, type ToolKind } from "~/domain/runs/session-pulse.js";
 import { parseRetroSessionRunId } from "~/domain/retro/retro-settings.js";
 import { isTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 
@@ -10,8 +11,15 @@ const SELF_RETRO_OWNER = "self-retro:";
  * docs/specs/factory-floor.md. The `session_pulse` table. A setup session runs under the run id
  * `setup:<setupId>`, so the owner names the setup there and the run everywhere else.
  */
-export class PrismaSessionPulseStore implements SessionPulseRecorder {
+export class PrismaSessionPulseStore implements SessionPulseRecorder, SessionPulseReader {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async newest(tenantId: string, runId: string, role: AgentSessionRole): ReturnType<SessionPulseReader["newest"]> {
+    const row = await this.prisma.sessionPulse.findFirst({ where: { tenantId, runId, role }, orderBy: { createdAt: "desc" } });
+    if (row === null) return null;
+    const toolKind: ToolKind = TOOL_KINDS.find((kind) => kind === row.toolKind) ?? "think";
+    return { toolKind, lastOutputAt: row.lastOutputAt, at: row.createdAt };
+  }
 
   async record(pulse: SessionPulse): Promise<void> {
     // docs/specs/self-retro.md. A self retro session has no figure on the factory floor.

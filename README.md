@@ -100,11 +100,13 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 <!-- preview-features:start -->
 - `check-file-policy`: [Check file policy](docs/specs/check-file-policy.md)
 - `commit-format`: [Commit format](docs/specs/commit-format.md)
+- `hidden-ticket-text`: [Hidden ticket text](docs/specs/hidden-ticket-text.md)
 - `openspec`: [OpenSpec](docs/specs/openspec.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
+- `session-progress`: [Session progress](docs/specs/session-progress.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)
 - `test-review`: [Test review](docs/specs/test-review.md)
 - `unattended-runs`: [Unattended runs](docs/specs/unattended-runs.md)
