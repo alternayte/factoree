@@ -22,6 +22,7 @@ const ROLE_LABEL: Record<Cost["roles"][number]["role"], string> = {
   validator: "Validator",
   reviewer: "Reviewer",
   setup: "Setup",
+  investigator: "Investigator",
 };
 
 const RUNNER_LABEL: Record<string, string> = { opencode: "opencode", claude: "Claude Code" };

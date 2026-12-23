@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Error watch. A product can have error sources: New Relic, Sentry or Datadog, each with a read-only key. Every 15 minutes Factoree reads the production errors, chooses the new, returning, spiking and frequent ones, and finds the repository of each. An investigator reads the code at the deployed commit and names the root cause. Factoree checks each cited line, runs the proposed reproduction itself, and creates one Linear issue per error. It delegates the issue only when it reproduced the error (docs/specs/error-watch.md, DI-21.601 to DI-21.614). Migration `20261231171800_error_watch` adds four tables and seven columns.
+- After the production deploy of a fix, Factoree compares the events of the 24 hours before and after it, and comments on the issue. An error that continues starts one follow-up run.
+- The page "Errors", with each chosen error, its state, cost, issue and result after the deploy. A person can choose a repository, create the issue of an inconclusive error, or dismiss an error there.
+- The section "Error sources" on the product page, with a connection test, service rules, an optional alert URL, and the limits per day.
+- The agent role "Investigator" in the agent settings and in the cost of a product. The factory floor shows an investigator at the intake of its line.
+
+### Changed
+
+- The retro proposes no error finding for a product with an error source.
+- The first error source of a product adds the risk cap `production-error: L3`.
+
+### Security
+
+- An investigator session holds no product secret except its runner credential, and it reaches the host of its model only (DI-21.603). A run reads the issue of a production error without the text that came from the tool (DI-21.601).
+
 ## [0.45.1] - 2026-12-23
 
 ### Added

@@ -37,6 +37,8 @@ export interface RetroSessionInput {
   /** docs/specs/retro-web-research.md. The web results the session received through the retro gateway. */
   webResults: ReadonlySet<string>;
   repositories: ReadonlySet<string>;
+  /** docs/specs/error-watch.md. True when error watch reads the errors of the product. */
+  errorWatch?: boolean;
 }
 
 export interface CheckedFinding {
@@ -80,6 +82,7 @@ export const checkFinding = (raw: unknown, input: RetroSessionInput): { kept: Ch
   const webResultIds = unique(finding.webResultIds);
   const foreignWeb = webResultIds.find((id) => !input.webResults.has(id));
   if (foreignWeb !== undefined) return drop(`it cites the web result ${foreignWeb}, which this session did not receive`);
+  if (finding.kind === "error" && input.errorWatch) return drop("error watch reads the production errors of this product, so a retro proposes none");
   const cites = (kind: SignalSourceKind) => signalResultIds.some((id) => input.signalResults.get(id) === kind);
   if (finding.kind === "factory" && runIds.length === 0) return drop("a factory finding cites no run");
   if (finding.kind === "error" && !cites("errors")) return drop("an error finding cites no result from an errors source");

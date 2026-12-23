@@ -9,7 +9,11 @@ export interface LinearIssueCreator extends AppChangeIssuePort {
     delegate: boolean;
     /** docs/specs/self-retro.md. Label names. A name the team does not hold yet is created in the team. */
     labels?: readonly string[];
+    /** docs/specs/error-watch.md. A UUID that names the issue, so a second call finds the first issue. */
+    id?: string;
   }): Promise<{ id: string; identifier: string; url: string }>;
+  /** docs/specs/error-watch.md. A comment with an own UUID, so a second call writes no second comment. */
+  comment(input: { id: string; issueId: string; body: string }): Promise<void>;
 }
 
 const GRAPHQL_URL = "https://api.linear.app/graphql";
@@ -55,7 +59,27 @@ export const createLinearIssues = (accessToken: string, call: typeof fetch = fet
     return created.issueLabelCreate.issueLabel.id;
   };
 
-  const createIssue = async (input: { teamId: string; title: string; description: string; delegate: boolean; labels?: readonly string[] }) => {
+  /** Linear answers an unknown id with an error, not with null. */
+  const find = async <T>(query: string, id: string): Promise<T | null> => {
+    try {
+      return await graphql<T>(accessToken, query, { id }, call);
+    } catch (error) {
+      if (/entity not found|could not find/i.test(String(error))) return null;
+      throw error;
+    }
+  };
+
+  const comment = async (input: { id: string; issueId: string; body: string }): Promise<void> => {
+    if ((await find<{ comment: { id: string } | null }>("query($id: String!) { comment(id: $id) { id } }", input.id))?.comment != null) return;
+    const created = await graphql<{ commentCreate: { success: boolean } }>(accessToken, "mutation($input: CommentCreateInput!) { commentCreate(input: $input) { success } }", { input }, call);
+    if (!created.commentCreate.success) throw new Error("Linear did not create the comment");
+  };
+
+  const createIssue = async (input: { teamId: string; title: string; description: string; delegate: boolean; labels?: readonly string[]; id?: string }) => {
+    if (input.id !== undefined) {
+      const known = await find<{ issue: { id: string; identifier: string; url: string } | null }>("query($id: String!) { issue(id: $id) { id identifier url } }", input.id);
+      if (known?.issue != null) return known.issue;
+    }
     const labelIds = [];
     for (const name of input.labels ?? []) labelIds.push(await labelId(input.teamId, name));
     const delegateId = input.delegate ? (await graphql<{ viewer: { id: string } }>(accessToken, "{ viewer { id } }", {}, call)).viewer.id : undefined;
@@ -64,6 +88,7 @@ export const createLinearIssues = (accessToken: string, call: typeof fetch = fet
       "mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id identifier url } } }",
       {
         input: {
+          ...(input.id === undefined ? {} : { id: input.id }),
           teamId: input.teamId,
           title: input.title,
           description: input.description,
@@ -78,6 +103,7 @@ export const createLinearIssues = (accessToken: string, call: typeof fetch = fet
   };
   return {
     createIssue,
+    comment,
     createDelegatedIssue: (input) => createIssue({ ...input, delegate: true }),
   };
 };

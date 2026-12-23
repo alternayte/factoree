@@ -72,7 +72,8 @@ const copySchema = z
 // L4. `autonomyLevel` in ./schemas.ts holds L0 to L4.
 
 /** The user id, or `api-key:<id>`, that made a change, as the drain setting records it. */
-const actorOf = (request: { principal?: { userId: string; apiKeyId: string | null } | undefined }): string | null =>
+/** Who changed a policy, as the policy history shows it. */
+export const actorOf = (request: { principal?: { userId: string; apiKeyId: string | null } | undefined }): string | null =>
   request.principal === undefined ? null : request.principal.apiKeyId === null ? request.principal.userId : `api-key:${request.principal.apiKeyId}`;
 
 const updateSchema = z

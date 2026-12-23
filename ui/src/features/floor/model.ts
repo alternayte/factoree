@@ -110,12 +110,20 @@ export interface RetroState {
   lastOutputAt: number | null;
 }
 
+/** docs/specs/error-watch.md. An investigation that runs at the moment. */
+export interface InvestigationState {
+  investigation: FloorJson["investigations"][number];
+  toolKind: ToolKind | null;
+  lastOutputAt: number | null;
+}
+
 export interface FloorMoment {
   at: number;
   crates: CrateState[];
   operators: OperatorState[];
   setups: SetupState[];
   retros: RetroState[];
+  investigations: InvestigationState[];
   /** The machines whose check failed within ALERT_MS, by product id and station. */
   alerts: Array<{ productId: string; station: StationKey }>;
   human: CrateState[];
@@ -290,10 +298,16 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
   const productOfRun = new Map(floor.runs.map((run) => [run.id, run.productId]));
   const productOfSetup = new Map(floor.setups.map((setup) => [setup.id, setup.productId]));
   const newest = new Map<string, FloorJson["pulses"][number]>();
+  const investigationPulses = new Map<string, FloorJson["pulses"][number]>();
   const retroPulses = new Map<string, FloorJson["pulses"][number]>();
   for (const pulse of floor.pulses) {
     const when = time(pulse.at);
     if (!live && (when > at || at - when > REPLAY_PULSE_MS)) continue;
+    if (pulse.investigationId !== null) {
+      const known = investigationPulses.get(pulse.investigationId);
+      if (known === undefined || time(known.at) < when) investigationPulses.set(pulse.investigationId, pulse);
+      continue;
+    }
     if (pulse.retroId !== null) {
       const known = retroPulses.get(pulse.retroId);
       if (known === undefined || time(known.at) < when) retroPulses.set(pulse.retroId, pulse);
@@ -338,9 +352,15 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
       },
     ];
   });
+  const investigations = floor.investigations.flatMap((investigation): InvestigationState[] => {
+    if (time(investigation.startedAt) > at) return [];
+    if (investigation.endedAt === null ? investigation.status !== "running" : time(investigation.endedAt) <= at) return [];
+    const pulse = investigationPulses.get(investigation.id);
+    return [{ investigation, toolKind: pulse?.toolKind ?? null, lastOutputAt: pulse === undefined ? null : time(pulse.lastOutputAt) }];
+  });
   const human = crates.filter((crate) => crate.human);
   const running = crates.filter((crate) => !crate.human && !isEnded(crate) && crate.place !== "intake").length;
-  return { at, crates, operators, setups, retros, alerts: alertsAt(floor.runs, at, time), human, running };
+  return { at, crates, operators, setups, retros, investigations, alerts: alertsAt(floor.runs, at, time), human, running };
 };
 
 /**
@@ -393,6 +413,10 @@ export const changeTimes = (floor: FloorJson, live: boolean, time: TimeOf = ms):
   for (const retro of floor.retros) {
     times.push(time(retro.startedAt));
     if (retro.endedAt !== null) times.push(time(retro.endedAt));
+  }
+  for (const investigation of floor.investigations) {
+    times.push(time(investigation.startedAt));
+    if (investigation.endedAt !== null) times.push(time(investigation.endedAt));
   }
   return times.sort((a, b) => a - b);
 };

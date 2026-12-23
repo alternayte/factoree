@@ -165,7 +165,8 @@ export type Pick =
   | { kind: "station"; productId: string; station: StationKey }
   | { kind: "line"; productId: string }
   | { kind: "setup"; id: string }
-  | { kind: "retro"; id: string };
+  | { kind: "retro"; id: string }
+  | { kind: "investigation"; id: string; errorId: string };
 
 export interface SceneLine {
   productId: string;
@@ -471,6 +472,7 @@ export class FloorScene {
   private figures = new Map<string, Figure>();
   private crews = new Map<string, { group: THREE.Group; pill: HTMLDivElement }>();
   private consultants = new Map<string, Consultant>();
+  private investigators = new Map<string, { group: THREE.Group; head: THREE.MeshBasicMaterial; pill: HTMLDivElement }>();
   private badges: HTMLDivElement[] = [];
   private stationCrew = new Map<string, Crew>();
   private silos = new Map<string, { cap: THREE.MeshBasicMaterial; label: HTMLDivElement; point: THREE.Vector3 }>();
@@ -624,6 +626,8 @@ export class FloorScene {
     this.crews.clear();
     this.consultants.forEach((consultant) => consultant.pill.remove());
     this.consultants.clear();
+    this.investigators.forEach((investigator) => investigator.pill.remove());
+    this.investigators.clear();
 
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x171c1e, roughness: 1 }));
     floor.rotation.x = -Math.PI / 2;
@@ -1041,6 +1045,7 @@ export class FloorScene {
       moment.operators.map((operator) => `${operator.owner}:${operator.role}:${operator.toolKind}`).join(","),
       moment.setups.map((setup) => `${setup.setup.id}:${setup.status}`).join(","),
       moment.retros.map((retro) => `${retro.retro.id}:${retro.productId ?? ""}:${retro.toolKind ?? ""}`).join(","),
+      moment.investigations.map((entry) => `${entry.investigation.id}:${entry.toolKind ?? ""}`).join(","),
       moment.alerts.map((alert) => `${alert.productId}:${alert.station}`).join(","),
     ].join("|");
   }
@@ -1287,6 +1292,51 @@ export class FloorScene {
         this.crews.delete(id);
       }
 
+      // docs/specs/error-watch.md. A running investigation: one investigator with a lamp, in front of
+      // the intake of the line of its product.
+      const investigatorsSeen = new Set<string>();
+      const investigatorsPerLine = new Map<string, number>();
+      for (const { investigation, toolKind, lastOutputAt } of moment.investigations) {
+        if (!this.lines.some((line) => line.productId === investigation.productId)) continue;
+        investigatorsSeen.add(investigation.id);
+        let investigator = this.investigators.get(investigation.id);
+        if (investigator === undefined) {
+          const figure = crewFigure(this.props, "agent");
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), this.props.steel);
+          arm.position.set(0.32, 0.95, 0.3);
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.14), new THREE.MeshBasicMaterial({ color: TOKENS.danger }));
+          lamp.position.set(0.32, 0.95, 0.6);
+          figure.group.add(arm, lamp);
+          figure.group.scale.setScalar(1.45);
+          const pick: Pick = { kind: "investigation", id: investigation.id, errorId: investigation.errorId };
+          figure.group.traverse((node) => (node.userData.pick = pick));
+          this.world.add(figure.group);
+          const pill = this.label("", "floor-pill");
+          pill.style.pointerEvents = "auto";
+          pill.style.cursor = "pointer";
+          pill.addEventListener("click", () => this.options.onPick(pick));
+          investigator = { group: figure.group, head: figure.head, pill };
+          this.investigators.set(investigation.id, investigator);
+        }
+        const count = investigatorsPerLine.get(investigation.productId) ?? 0;
+        investigatorsPerLine.set(investigation.productId, count + 1);
+        investigator.group.position.set(this.x(0) - 3 - count * 2, 0, this.lineZ(investigation.productId) + CONSULTANT_Z);
+        investigator.group.rotation.y = motion ? Math.sin(now / 900) * 0.5 : 0;
+        const silent = lastOutputAt === null ? 0 : clock.at - lastOutputAt;
+        investigator.head.color.setHex(silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
+        const doing = toolKind === null ? "" : ` · ${silent > SILENT_MS ? formatSilence(silent) : toolKind}`;
+        investigator.pill.textContent = `investigator · ${investigation.errorClass.split(/[.:\\/]+/).at(-1) ?? investigation.errorClass}${doing}`;
+        investigator.pill.dataset.tone = silent > SILENT_MS ? "warn" : "accent";
+        this.place(investigator.pill, investigator.group.position.clone().setY(3));
+      }
+      for (const [id, investigator] of this.investigators) {
+        if (investigatorsSeen.has(id)) continue;
+        this.world.remove(investigator.group);
+        disposeTree(investigator.group);
+        investigator.pill.remove();
+        this.investigators.delete(id);
+      }
+
       // docs/specs/retro-agent.md. A running retro: one consultant who walks the lines it reads.
       const consultantsSeen = new Set<string>();
       for (const retro of moment.retros) {
@@ -1488,6 +1538,10 @@ export class FloorScene {
     if (pick.kind === "retro") {
       const consultant = this.consultants.get(pick.id);
       return consultant === undefined ? null : this.toScreen(consultant.group.position.clone().setY(3.2));
+    }
+    if (pick.kind === "investigation") {
+      const investigator = this.investigators.get(pick.id);
+      return investigator === undefined ? null : this.toScreen(investigator.group.position.clone().setY(3.2));
     }
     return this.toScreen(new THREE.Vector3(this.x(0) - 5, 0, this.lineZ(pick.productId) + 11.5));
   }

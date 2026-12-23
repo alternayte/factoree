@@ -62,7 +62,7 @@ export interface UserValidatorInput {
  * `{ "type": "goto", "url": "/" }`, and the parser refused every step. The example parses with
  * `parseValidationPlan`, and a unit test holds that.
  */
-const PLAN_SCHEMA = [
+export const PLAN_SCHEMA = [
   'The document is one JSON object: { "version": 1, "entries": [...] }.',
   "Each entry names the assertionId of one Validation Contract assertion, and one kind.",
   'An "http" entry: { "assertionId": string, "kind": "http", "requests": [request, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Each request is { "method": "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD", "path": string, "headers": { string: string }, "body": string | null, "expectStatus": number, "expectBodyContains": string | null }.',

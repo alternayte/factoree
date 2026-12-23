@@ -12,7 +12,10 @@ export const CONTEXT_SOURCE_KINDS = ["backstage", "mcp", "llms_txt", "github_rep
 export type ContextSourceKind = (typeof CONTEXT_SOURCE_KINDS)[number];
 
 /** The identifiers the built-in sources own. A configuration must not shadow one. */
-export const RESERVED_CONTEXT_SOURCE_IDS = ["linear", "repository"] as const;
+/** docs/specs/error-watch.md. The production error behind the issue of a run. */
+export const PRODUCTION_ERROR_SOURCE_ID = "production-error";
+
+export const RESERVED_CONTEXT_SOURCE_IDS = ["linear", "repository", PRODUCTION_ERROR_SOURCE_ID] as const;
 
 const SOURCE_ID = /^[a-z0-9][a-z0-9._:-]*$/;
 

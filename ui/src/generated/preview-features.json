@@ -1,6 +1,7 @@
 {
   "check-file-policy": "Check file policy",
   "commit-format": "Commit format",
+  "error-watch": "Error watch",
   "hidden-ticket-text": "Hidden ticket text",
   "host-credential-health": "Host credential health",
   "openspec": "OpenSpec",

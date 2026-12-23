@@ -1,4 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
+import { isBackgroundSandboxRunId } from "~/domain/runs/background-sandbox.js";
 import type { SandboxRef } from "./sandbox.js";
 import { SandboxSlotUnavailableError } from "./sandbox-slot-error.js";
 
@@ -142,7 +143,7 @@ export class SandboxSlots {
     }
     await this.options.store.evicted(victim);
     this.options.onEvicted?.(victim);
-    this.options.logger?.info(`${victim.runId.startsWith("test-review:") ? "a sandbox of a test review" : "the oldest retained sandbox"} is deleted to free a slot of the provider limit`, {
+    this.options.logger?.info(`${isBackgroundSandboxRunId(victim.runId) ? "a sandbox of a test review or an error investigation" : "the oldest retained sandbox"} is deleted to free a slot of the provider limit`, {
       sprite_id: victim.sandboxId,
       adapter: victim.adapter,
       retained_run_id: victim.runId,

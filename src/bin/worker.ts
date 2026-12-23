@@ -8,7 +8,13 @@ import { PrismaCredentialBindingStore } from "~/persistence/prisma/sandbox-lease
 import { GITHUB_REBIND_INTERVAL_MS } from "~/domain/products/host-credentials.js";
 import { PrismaRepositorySetupStore } from "~/persistence/prisma/repository-setup.prisma.js";
 import { PrismaAppChangeIssueStore } from "~/persistence/prisma/app-change-issue.prisma.js";
-import { createLinearIssues } from "~/adapters/linear/linear-issues.js";
+import { openErrorTool } from "~/adapters/error-tools/index.js";
+import { ProductionErrorContextSource } from "~/domain/error-watch/error-context-source.js";
+import { parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
+import { DelegationService } from "~/domain/runs/delegation-service.js";
+import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
+import { createErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
+import { createLinearIssues, type LinearIssueCreator } from "~/adapters/linear/linear-issues.js";
 import { createLinearIssueStatus } from "~/adapters/linear/linear-issue-status.js";
 import type { IssueStatusPort } from "~/domain/runs/issue-status.js";
 import { PrismaRunSkillStore } from "~/persistence/prisma/run-skill.prisma.js";
@@ -324,8 +330,12 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
   const retroSession = parseRetroSessionRunId(input.runId);
   // docs/specs/test-review.md. A session of a test review runs under its sandbox id, with the retro settings.
   const testReview = parseTestReviewSandboxRunId(input.runId);
+  // docs/specs/error-watch.md. An investigator session runs under the sandbox id of its investigation.
+  const investigation = parseErrorSandboxRunId(input.runId);
   const product =
-    testReview !== null
+    investigation !== null
+      ? (await prisma.errorInvestigation.findUniqueOrThrow({ where: { id: investigation.investigationId }, include: { product: true } })).product
+      : testReview !== null
       ? (await prisma.testReview.findUniqueOrThrow({ where: { id: testReview.reviewId }, include: { product: true } })).product
       : retroSession !== null
       ? await prisma.product.findUniqueOrThrow({ where: { id: retroSession.productId } })
@@ -475,6 +485,7 @@ const githubRepositoryAccess = new GitHubRepositoryInstallations({
     ),
 });
 
+const errorWatchStore = new PrismaErrorWatchStore(prisma);
 // DI-5.1. The Backstage and MCP sources are built per Run from the Product configuration.
 const contextConfigurations = new PrismaContextSourceConfigurationStore(prisma);
 const contextSources = new ConfiguredContextSourceProvider({
@@ -482,6 +493,7 @@ const contextSources = new ConfiguredContextSourceProvider({
   secrets: contextSecrets,
   fixedSources: () => [new LinearContextSource(), new RepositoryContextSource({ reader: repositoryReader })],
   factories: contextSourceFactories({ repositoryReader, githubRepositoryAccess }),
+  productionError: () => new ProductionErrorContextSource(errorWatchStore),
 });
 
 // docs/specs/work-item-images-and-links.md. The comments, the images and the linked issues are read
@@ -613,6 +625,30 @@ const pullRequestClose = new PullRequestCloseHandler({
   },
 });
 
+// docs/specs/error-watch.md. The worker starts the one follow-up run of an error that its fix did not
+// stop, through the same holds as a delegation.
+const errorFollowUps = new DelegationService({
+  tenants,
+  products,
+  repositories,
+  webhookLog: new PrismaWebhookLog(prisma),
+  starter: createTemporalWorkflowStarter(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE),
+  refusalNotifier: {
+    postFailure: (_workspaceId, sessionId, message) => agentSession.fail(sessionId, message),
+    postResponse: (_workspaceId, sessionId, message) => agentSession.respond(sessionId, message),
+  },
+  sessionRuns: runs,
+  runViews: new PrismaRunViewReader(prisma),
+  logger,
+  repositoryBaseUrl: githubBaseUrl(settings),
+  productPageUrl: (productId) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/products/${productId}`,
+  drainMode,
+  monthlyBudget,
+  productionErrors: errorWatchStore,
+});
+
+const linearIssuesOf = async (tenantId: string): Promise<LinearIssueCreator> => createLinearIssues(await linearTokens.tokenFor(await linearWorkspaceOf(tenantId)));
+
 const validationContracts = new PrismaValidationContractStore(prisma, logger);
 const testReviews = new PrismaTestReviewStore(prisma);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
@@ -691,6 +727,49 @@ const worker = await Worker.create({
       credentialEnv: { value: env.FACTOREE_SELF_RETRO_CREDENTIAL, name: env.FACTOREE_SELF_RETRO_CREDENTIAL_NAME },
       readFile: (path) => readFile(path),
     },
+    productionErrors: errorWatchStore,
+    // docs/specs/error-watch.md.
+    errorWatch: {
+      errors: errorWatchStore,
+      openTool: openErrorTool,
+      products,
+      repositories,
+      repositoryReader,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      tokens: githubTokens,
+      secrets,
+      registryMappings,
+      sandboxManager,
+      sandbox,
+      providerSelector,
+      runners,
+      modelCatalog,
+      browser: new PlaywrightBrowserDriver(),
+      fetchImpl: httpValidationFetch,
+      probe: previewProbe,
+      budget: monthlyBudget,
+      drainMode,
+      issueStatus: issueStatusFor,
+      linearIssues: linearIssuesOf,
+      startFollowUp: async ({ tenantId, linearIssueId, agentSessionId, runId, key, reply, teamId }) => {
+        const facts = await workItems.facts(agentSessionId, linearIssueId);
+        const outcome = await errorFollowUps.startErrorFollowUp({
+          tenantId,
+          workspaceId: await linearWorkspaceOf(tenantId),
+          agentSessionId,
+          issue: { id: linearIssueId, title: facts.title ?? "", description: facts.description ?? "", url: facts.url ?? null, teamId },
+          runId,
+          key,
+          reply,
+        });
+        if (outcome.kind === "started" || outcome.kind === "held_for_update" || outcome.kind === "held_for_budget") return outcome.workflowId;
+        // The refusal is on the agent session already, with what an operator must repair.
+        logger.warn("the follow-up run of a production error was refused", { tenant_id: tenantId, run_id: runId, outcome: outcome.kind, step: "error_watch" });
+        return null;
+      },
+      redactor,
+      logger,
+    },
     // docs/specs/test-review.md.
     testReview: {
       reviews: testReviews,
@@ -715,6 +794,7 @@ const worker = await Worker.create({
       retroSettings: retroSettingsStore,
       retros: retroStore,
       signalSources: new PrismaSignalSourceStore(prisma),
+      errorSources: errorWatchStore,
       transcripts: transcriptStore,
       products,
       repositories,
@@ -903,9 +983,9 @@ const retroRetentionTimer = setInterval(() => {
   if (retroCleaning) return;
   retroCleaning = true;
   void objectStore()
-    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket) }))
+    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket), productionErrors: await errorWatchStore.deleteExpired(new Date()) }))
     .then((deleted) => {
-      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
+      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence + deleted.productionErrors.details + deleted.productionErrors.counts > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
     })
     .catch((error: unknown) => logger.error("the retro data retention pass failed", { error: String(error), step: "retention" }))
     .finally(() => {
@@ -1071,6 +1151,18 @@ try {
   }
 } catch (error) {
   logger.warn("the worker did not reconcile the retro schedules", { step: "boot", error: String(error) });
+}
+
+// docs/specs/error-watch.md. The stored error sources are the truth, and each schedule follows them.
+try {
+  const scheduler = createErrorWatchScheduler(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE);
+  for (const { productId, watched } of await errorWatchStore.productsWithSources()) {
+    await scheduler.reconcile(productId, watched).catch((error: unknown) =>
+      logger.warn("the error watch schedule of a product was not reconciled", { step: "boot", product_id: productId, error: String(error) }),
+    );
+  }
+} catch (error) {
+  logger.warn("the worker did not reconcile the error watch schedules", { step: "boot", error: String(error) });
 }
 
 // docs/specs/self-retro.md. The self retro schedule follows its stored settings, as the tenant retro's does.

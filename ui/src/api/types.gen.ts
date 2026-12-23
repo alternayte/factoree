@@ -753,6 +753,7 @@ export type CreateSetupProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -760,6 +761,7 @@ export type CreateSetupProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -767,6 +769,7 @@ export type CreateSetupProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -937,6 +940,7 @@ export type ListProductsResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -944,6 +948,7 @@ export type ListProductsResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -951,6 +956,7 @@ export type ListProductsResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1051,6 +1057,7 @@ export type CreateProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1058,6 +1065,7 @@ export type CreateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1065,6 +1073,7 @@ export type CreateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1165,6 +1174,7 @@ export type CopyProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1172,6 +1182,7 @@ export type CopyProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1179,6 +1190,7 @@ export type CopyProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1312,6 +1324,7 @@ export type GetProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1319,6 +1332,7 @@ export type GetProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1326,6 +1340,7 @@ export type GetProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1381,6 +1396,7 @@ export type UpdateProductData = {
       validator?: "opencode" | "claude" | null;
       reviewer?: "opencode" | "claude" | null;
       setup?: "opencode" | "claude" | null;
+      investigator?: "opencode" | "claude" | null;
     };
     models?: {
       implementer?: string | null;
@@ -1388,6 +1404,7 @@ export type UpdateProductData = {
       validator?: string | null;
       reviewer?: string | null;
       setup?: string | null;
+      investigator?: string | null;
     };
     effort?: {
       implementer?: string | null;
@@ -1395,6 +1412,7 @@ export type UpdateProductData = {
       validator?: string | null;
       reviewer?: string | null;
       setup?: string | null;
+      investigator?: string | null;
     };
     silenceMinutes?: number;
     refinerCriteriaLimit?: number;
@@ -1485,6 +1503,7 @@ export type UpdateProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1492,6 +1511,7 @@ export type UpdateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1499,6 +1519,7 @@ export type UpdateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1597,6 +1618,7 @@ export type ActivateProductResponses = {
       validator: "opencode" | "claude" | null;
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
+      investigator: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1604,6 +1626,7 @@ export type ActivateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1611,6 +1634,7 @@ export type ActivateProductResponses = {
       validator: string | null;
       reviewer: string | null;
       setup: string | null;
+      investigator: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -2224,10 +2248,20 @@ export type GetFloorResponses = {
       startedAt: string;
       endedAt: string | null;
     }>;
+    investigations: Array<{
+      id: string;
+      errorId: string;
+      productId: string;
+      errorClass: string;
+      status: "running" | "finished" | "failed";
+      startedAt: string;
+      endedAt: string | null;
+    }>;
     pulses: Array<{
       runId: string | null;
       setupId: string | null;
       retroId: string | null;
+      investigationId: string | null;
       productId: string | null;
       role: string;
       toolKind: "read" | "edit" | "shell" | "browser" | "think";
@@ -2333,10 +2367,20 @@ export type GetFloorReplayResponses = {
       startedAt: string;
       endedAt: string | null;
     }>;
+    investigations: Array<{
+      id: string;
+      errorId: string;
+      productId: string;
+      errorClass: string;
+      status: "running" | "finished" | "failed";
+      startedAt: string;
+      endedAt: string | null;
+    }>;
     pulses: Array<{
       runId: string | null;
       setupId: string | null;
       retroId: string | null;
+      investigationId: string | null;
       productId: string | null;
       role: string;
       toolKind: "read" | "edit" | "shell" | "browser" | "think";
@@ -4795,7 +4839,7 @@ export type GetProductCostResponses = {
     warning: boolean;
     spent: boolean;
     roles: Array<{
-      role: "refiner" | "implementer" | "validator" | "reviewer" | "setup";
+      role: "refiner" | "implementer" | "validator" | "reviewer" | "setup" | "investigator";
       runner: string;
       model: string | null;
       enforcement: "in_session" | "between_sessions" | null;
@@ -8393,6 +8437,1203 @@ export type GetTestReviewResponses = {
 };
 
 export type GetTestReviewResponse = GetTestReviewResponses[keyof GetTestReviewResponses];
+
+export type ReadErrorWatchData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/error-watch";
+};
+
+export type ReadErrorWatchErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadErrorWatchError = ReadErrorWatchErrors[keyof ReadErrorWatchErrors];
+
+export type ReadErrorWatchResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    settings: {
+      minEvents: number;
+      dailyIssueCap: number;
+      dailyCostCapUsd: number;
+    };
+    sources: Array<{
+      id: string;
+      productId: string;
+      name: string;
+      tool: "newrelic" | "sentry" | "datadog";
+      settings: {
+        [key: string]: string | number;
+      };
+      secrets: {
+        [key: string]: string;
+      };
+      environments: Array<string>;
+      serviceRules: Array<{
+        service: string;
+        repository: string;
+      }>;
+      enabled: boolean;
+      connectedAt: string;
+      lastCheckAt: string | null;
+      lastError: string | null;
+      hasAlertUrl: boolean;
+    }>;
+  };
+};
+
+export type ReadErrorWatchResponse = ReadErrorWatchResponses[keyof ReadErrorWatchResponses];
+
+export type UpdateErrorWatchData = {
+  body: {
+    minEvents: number;
+    dailyIssueCap: number;
+    dailyCostCapUsd: number;
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/error-watch";
+};
+
+export type UpdateErrorWatchErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type UpdateErrorWatchError = UpdateErrorWatchErrors[keyof UpdateErrorWatchErrors];
+
+export type UpdateErrorWatchResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    minEvents: number;
+    dailyIssueCap: number;
+    dailyCostCapUsd: number;
+  };
+};
+
+export type UpdateErrorWatchResponse = UpdateErrorWatchResponses[keyof UpdateErrorWatchResponses];
+
+export type CreateErrorSourceData = {
+  body: {
+    linearWorkspaceId: string;
+    source:
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "newrelic";
+          settings: {
+            region: "us" | "eu";
+            accountId: number;
+            environmentAttribute?: string;
+          };
+          secrets: {
+            apiKey: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "sentry";
+          settings: {
+            url: string;
+            organization: string;
+          };
+          secrets: {
+            token: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "datadog";
+          settings: {
+            site:
+              | "datadoghq.com"
+              | "us3.datadoghq.com"
+              | "us5.datadoghq.com"
+              | "datadoghq.eu"
+              | "ap1.datadoghq.com"
+              | "ap2.datadoghq.com"
+              | "ddog-gov.com";
+          };
+          secrets: {
+            apiKey: string;
+            applicationKey: string;
+          };
+        };
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/error-sources";
+};
+
+export type CreateErrorSourceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type CreateErrorSourceError = CreateErrorSourceErrors[keyof CreateErrorSourceErrors];
+
+export type CreateErrorSourceResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    source: {
+      id: string;
+      productId: string;
+      name: string;
+      tool: "newrelic" | "sentry" | "datadog";
+      settings: {
+        [key: string]: string | number;
+      };
+      secrets: {
+        [key: string]: string;
+      };
+      environments: Array<string>;
+      serviceRules: Array<{
+        service: string;
+        repository: string;
+      }>;
+      enabled: boolean;
+      connectedAt: string;
+      lastCheckAt: string | null;
+      lastError: string | null;
+      hasAlertUrl: boolean;
+    };
+    scheduleError: string | null;
+  };
+};
+
+export type CreateErrorSourceResponse = CreateErrorSourceResponses[keyof CreateErrorSourceResponses];
+
+export type TestErrorSourceData = {
+  body: {
+    linearWorkspaceId: string;
+    source:
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "newrelic";
+          settings: {
+            region: "us" | "eu";
+            accountId: number;
+            environmentAttribute?: string;
+          };
+          secrets: {
+            apiKey: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "sentry";
+          settings: {
+            url: string;
+            organization: string;
+          };
+          secrets: {
+            token: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "datadog";
+          settings: {
+            site:
+              | "datadoghq.com"
+              | "us3.datadoghq.com"
+              | "us5.datadoghq.com"
+              | "datadoghq.eu"
+              | "ap1.datadoghq.com"
+              | "ap2.datadoghq.com"
+              | "ddog-gov.com";
+          };
+          secrets: {
+            apiKey: string;
+            applicationKey: string;
+          };
+        };
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/error-sources/test";
+};
+
+export type TestErrorSourceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type TestErrorSourceError = TestErrorSourceErrors[keyof TestErrorSourceErrors];
+
+export type TestErrorSourceResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    ok: boolean;
+    reason: string | null;
+    missing: string | null;
+    services: Array<{
+      name: string;
+      repository: string | null;
+      match: "link" | "rule" | null;
+    }>;
+    notes: Array<string>;
+  };
+};
+
+export type TestErrorSourceResponse = TestErrorSourceResponses[keyof TestErrorSourceResponses];
+
+export type DeleteErrorSourceData = {
+  body?: never;
+  path: {
+    id: string;
+    sourceId: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/error-sources/{sourceId}";
+};
+
+export type DeleteErrorSourceErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type DeleteErrorSourceError = DeleteErrorSourceErrors[keyof DeleteErrorSourceErrors];
+
+export type DeleteErrorSourceResponses = {
+  /**
+   * Default Response
+   */
+  204: void;
+};
+
+export type DeleteErrorSourceResponse = DeleteErrorSourceResponses[keyof DeleteErrorSourceResponses];
+
+export type UpdateErrorSourceData = {
+  body: {
+    linearWorkspaceId: string;
+    source:
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "newrelic";
+          settings: {
+            region: "us" | "eu";
+            accountId: number;
+            environmentAttribute?: string;
+          };
+          secrets: {
+            apiKey: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "sentry";
+          settings: {
+            url: string;
+            organization: string;
+          };
+          secrets: {
+            token: string;
+          };
+        }
+      | {
+          name: string;
+          environments?: Array<string>;
+          serviceRules?: Array<{
+            service: string;
+            repository: string;
+          }>;
+          enabled?: boolean;
+          tool: "datadog";
+          settings: {
+            site:
+              | "datadoghq.com"
+              | "us3.datadoghq.com"
+              | "us5.datadoghq.com"
+              | "datadoghq.eu"
+              | "ap1.datadoghq.com"
+              | "ap2.datadoghq.com"
+              | "ddog-gov.com";
+          };
+          secrets: {
+            apiKey: string;
+            applicationKey: string;
+          };
+        };
+  };
+  path: {
+    id: string;
+    sourceId: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/error-sources/{sourceId}";
+};
+
+export type UpdateErrorSourceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type UpdateErrorSourceError = UpdateErrorSourceErrors[keyof UpdateErrorSourceErrors];
+
+export type UpdateErrorSourceResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    source: {
+      id: string;
+      productId: string;
+      name: string;
+      tool: "newrelic" | "sentry" | "datadog";
+      settings: {
+        [key: string]: string | number;
+      };
+      secrets: {
+        [key: string]: string;
+      };
+      environments: Array<string>;
+      serviceRules: Array<{
+        service: string;
+        repository: string;
+      }>;
+      enabled: boolean;
+      connectedAt: string;
+      lastCheckAt: string | null;
+      lastError: string | null;
+      hasAlertUrl: boolean;
+    };
+    scheduleError: string | null;
+  };
+};
+
+export type UpdateErrorSourceResponse = UpdateErrorSourceResponses[keyof UpdateErrorSourceResponses];
+
+export type DeleteErrorAlertUrlData = {
+  body?: never;
+  path: {
+    id: string;
+    sourceId: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/error-sources/{sourceId}/alert-url";
+};
+
+export type DeleteErrorAlertUrlErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type DeleteErrorAlertUrlError = DeleteErrorAlertUrlErrors[keyof DeleteErrorAlertUrlErrors];
+
+export type DeleteErrorAlertUrlResponses = {
+  /**
+   * Default Response
+   */
+  204: void;
+};
+
+export type DeleteErrorAlertUrlResponse = DeleteErrorAlertUrlResponses[keyof DeleteErrorAlertUrlResponses];
+
+export type CreateErrorAlertUrlData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+    sourceId: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/error-sources/{sourceId}/alert-url";
+};
+
+export type CreateErrorAlertUrlErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type CreateErrorAlertUrlError = CreateErrorAlertUrlErrors[keyof CreateErrorAlertUrlErrors];
+
+export type CreateErrorAlertUrlResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    url: string;
+  };
+};
+
+export type CreateErrorAlertUrlResponse = CreateErrorAlertUrlResponses[keyof CreateErrorAlertUrlResponses];
+
+export type ListProductionErrorsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+    state?:
+      | "seen"
+      | "waiting"
+      | "choose_repository"
+      | "investigating"
+      | "inconclusive"
+      | "issue"
+      | "fixed_on_default_branch"
+      | "dismissed"
+      | "all";
+    offset?: number;
+  };
+  url: "/admin/errors";
+};
+
+export type ListProductionErrorsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListProductionErrorsError = ListProductionErrorsErrors[keyof ListProductionErrorsErrors];
+
+export type ListProductionErrorsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    errors: Array<{
+      id: string;
+      productId: string;
+      productName: string;
+      sourceName: string | null;
+      tool: "newrelic" | "sentry" | "datadog";
+      errorClass: string;
+      message: string | null;
+      service: string | null;
+      url: string | null;
+      state:
+        | "seen"
+        | "waiting"
+        | "choose_repository"
+        | "investigating"
+        | "inconclusive"
+        | "issue"
+        | "fixed_on_default_branch"
+        | "dismissed";
+      stateAt: string;
+      chosenAs: "new" | "returning" | "spiking" | "old" | null;
+      waitReason: string | null;
+      repositoryFullName: string | null;
+      repositoryMatch: "link" | "rule" | "stack" | "person" | null;
+      events: number;
+      users: number;
+      firstSeenAt: string;
+      lastSeenAt: string;
+      costUsd: number;
+      issue: {
+        identifier: string;
+        url: string;
+      } | null;
+      deployResult: "stopped" | "continues" | "not_enough_data" | "not_checked" | null;
+    }>;
+    total: number;
+    pageSize: number;
+  };
+};
+
+export type ListProductionErrorsResponse = ListProductionErrorsResponses[keyof ListProductionErrorsResponses];
+
+export type ReadProductionErrorData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/errors/{id}";
+};
+
+export type ReadProductionErrorErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadProductionErrorError = ReadProductionErrorErrors[keyof ReadProductionErrorErrors];
+
+export type ReadProductionErrorResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    sourceName: string | null;
+    tool: "newrelic" | "sentry" | "datadog";
+    errorClass: string;
+    message: string | null;
+    service: string | null;
+    url: string | null;
+    state:
+      | "seen"
+      | "waiting"
+      | "choose_repository"
+      | "investigating"
+      | "inconclusive"
+      | "issue"
+      | "fixed_on_default_branch"
+      | "dismissed";
+    stateAt: string;
+    chosenAs: "new" | "returning" | "spiking" | "old" | null;
+    waitReason: string | null;
+    repositoryFullName: string | null;
+    repositoryMatch: "link" | "rule" | "stack" | "person" | null;
+    events: number;
+    users: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    costUsd: number;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    deployResult: "stopped" | "continues" | "not_enough_data" | "not_checked" | null;
+    details: {
+      occurredAt: string | null;
+      release: string | null;
+      stackTrace: string | null;
+      facts: string | null;
+      trace: string | null;
+      logs: string | null;
+    } | null;
+    investigations: Array<{
+      id: string;
+      status: "running" | "finished" | "failed";
+      outcome: "cause" | "inconclusive" | "fixed_on_default_branch" | null;
+      reason: string | null;
+      repositoryFullName: string;
+      baseSha: string | null;
+      headSha: string | null;
+      runner: string | null;
+      model: string | null;
+      effort: string | null;
+      costUsd: number | null;
+      cause: string | null;
+      citations: Array<{
+        file: string;
+        line: number;
+        text: string;
+      }>;
+      reproduced: boolean;
+      reproduction: {
+        entry: {
+          [key: string]: unknown;
+        };
+        testFile: {
+          path: string;
+          content: string;
+        } | null;
+        runs: Array<{
+          sha: string;
+          result: "failed" | "passed" | "blocked";
+          holdsClass: boolean;
+          reason: string;
+        }>;
+      } | null;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      issueCreatedAt: string | null;
+      issueCreatedBy: string | null;
+      delegated: boolean;
+      issueClosedAt: string | null;
+      measurements: Array<{
+        deployedAt: string | null;
+        before: number | null;
+        after: number | null;
+        result: "stopped" | "continues" | "not_enough_data" | "not_checked";
+        at: string;
+      }>;
+      followUpStarted: boolean;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    repositories: Array<string>;
+  };
+};
+
+export type ReadProductionErrorResponse = ReadProductionErrorResponses[keyof ReadProductionErrorResponses];
+
+export type ChooseErrorRepositoryData = {
+  body: {
+    linearWorkspaceId: string;
+    repository: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/errors/{id}/repository";
+};
+
+export type ChooseErrorRepositoryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type ChooseErrorRepositoryError = ChooseErrorRepositoryErrors[keyof ChooseErrorRepositoryErrors];
+
+export type ChooseErrorRepositoryResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    sourceName: string | null;
+    tool: "newrelic" | "sentry" | "datadog";
+    errorClass: string;
+    message: string | null;
+    service: string | null;
+    url: string | null;
+    state:
+      | "seen"
+      | "waiting"
+      | "choose_repository"
+      | "investigating"
+      | "inconclusive"
+      | "issue"
+      | "fixed_on_default_branch"
+      | "dismissed";
+    stateAt: string;
+    chosenAs: "new" | "returning" | "spiking" | "old" | null;
+    waitReason: string | null;
+    repositoryFullName: string | null;
+    repositoryMatch: "link" | "rule" | "stack" | "person" | null;
+    events: number;
+    users: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    costUsd: number;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    deployResult: "stopped" | "continues" | "not_enough_data" | "not_checked" | null;
+    details: {
+      occurredAt: string | null;
+      release: string | null;
+      stackTrace: string | null;
+      facts: string | null;
+      trace: string | null;
+      logs: string | null;
+    } | null;
+    investigations: Array<{
+      id: string;
+      status: "running" | "finished" | "failed";
+      outcome: "cause" | "inconclusive" | "fixed_on_default_branch" | null;
+      reason: string | null;
+      repositoryFullName: string;
+      baseSha: string | null;
+      headSha: string | null;
+      runner: string | null;
+      model: string | null;
+      effort: string | null;
+      costUsd: number | null;
+      cause: string | null;
+      citations: Array<{
+        file: string;
+        line: number;
+        text: string;
+      }>;
+      reproduced: boolean;
+      reproduction: {
+        entry: {
+          [key: string]: unknown;
+        };
+        testFile: {
+          path: string;
+          content: string;
+        } | null;
+        runs: Array<{
+          sha: string;
+          result: "failed" | "passed" | "blocked";
+          holdsClass: boolean;
+          reason: string;
+        }>;
+      } | null;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      issueCreatedAt: string | null;
+      issueCreatedBy: string | null;
+      delegated: boolean;
+      issueClosedAt: string | null;
+      measurements: Array<{
+        deployedAt: string | null;
+        before: number | null;
+        after: number | null;
+        result: "stopped" | "continues" | "not_enough_data" | "not_checked";
+        at: string;
+      }>;
+      followUpStarted: boolean;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    repositories: Array<string>;
+  };
+};
+
+export type ChooseErrorRepositoryResponse = ChooseErrorRepositoryResponses[keyof ChooseErrorRepositoryResponses];
+
+export type CreateErrorIssueData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/errors/{id}/issue";
+};
+
+export type CreateErrorIssueErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type CreateErrorIssueError = CreateErrorIssueErrors[keyof CreateErrorIssueErrors];
+
+export type CreateErrorIssueResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    sourceName: string | null;
+    tool: "newrelic" | "sentry" | "datadog";
+    errorClass: string;
+    message: string | null;
+    service: string | null;
+    url: string | null;
+    state:
+      | "seen"
+      | "waiting"
+      | "choose_repository"
+      | "investigating"
+      | "inconclusive"
+      | "issue"
+      | "fixed_on_default_branch"
+      | "dismissed";
+    stateAt: string;
+    chosenAs: "new" | "returning" | "spiking" | "old" | null;
+    waitReason: string | null;
+    repositoryFullName: string | null;
+    repositoryMatch: "link" | "rule" | "stack" | "person" | null;
+    events: number;
+    users: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    costUsd: number;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    deployResult: "stopped" | "continues" | "not_enough_data" | "not_checked" | null;
+    details: {
+      occurredAt: string | null;
+      release: string | null;
+      stackTrace: string | null;
+      facts: string | null;
+      trace: string | null;
+      logs: string | null;
+    } | null;
+    investigations: Array<{
+      id: string;
+      status: "running" | "finished" | "failed";
+      outcome: "cause" | "inconclusive" | "fixed_on_default_branch" | null;
+      reason: string | null;
+      repositoryFullName: string;
+      baseSha: string | null;
+      headSha: string | null;
+      runner: string | null;
+      model: string | null;
+      effort: string | null;
+      costUsd: number | null;
+      cause: string | null;
+      citations: Array<{
+        file: string;
+        line: number;
+        text: string;
+      }>;
+      reproduced: boolean;
+      reproduction: {
+        entry: {
+          [key: string]: unknown;
+        };
+        testFile: {
+          path: string;
+          content: string;
+        } | null;
+        runs: Array<{
+          sha: string;
+          result: "failed" | "passed" | "blocked";
+          holdsClass: boolean;
+          reason: string;
+        }>;
+      } | null;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      issueCreatedAt: string | null;
+      issueCreatedBy: string | null;
+      delegated: boolean;
+      issueClosedAt: string | null;
+      measurements: Array<{
+        deployedAt: string | null;
+        before: number | null;
+        after: number | null;
+        result: "stopped" | "continues" | "not_enough_data" | "not_checked";
+        at: string;
+      }>;
+      followUpStarted: boolean;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    repositories: Array<string>;
+  };
+};
+
+export type CreateErrorIssueResponse = CreateErrorIssueResponses[keyof CreateErrorIssueResponses];
+
+export type DismissProductionErrorData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/errors/{id}/dismiss";
+};
+
+export type DismissProductionErrorErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type DismissProductionErrorError = DismissProductionErrorErrors[keyof DismissProductionErrorErrors];
+
+export type DismissProductionErrorResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    sourceName: string | null;
+    tool: "newrelic" | "sentry" | "datadog";
+    errorClass: string;
+    message: string | null;
+    service: string | null;
+    url: string | null;
+    state:
+      | "seen"
+      | "waiting"
+      | "choose_repository"
+      | "investigating"
+      | "inconclusive"
+      | "issue"
+      | "fixed_on_default_branch"
+      | "dismissed";
+    stateAt: string;
+    chosenAs: "new" | "returning" | "spiking" | "old" | null;
+    waitReason: string | null;
+    repositoryFullName: string | null;
+    repositoryMatch: "link" | "rule" | "stack" | "person" | null;
+    events: number;
+    users: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+    costUsd: number;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    deployResult: "stopped" | "continues" | "not_enough_data" | "not_checked" | null;
+    details: {
+      occurredAt: string | null;
+      release: string | null;
+      stackTrace: string | null;
+      facts: string | null;
+      trace: string | null;
+      logs: string | null;
+    } | null;
+    investigations: Array<{
+      id: string;
+      status: "running" | "finished" | "failed";
+      outcome: "cause" | "inconclusive" | "fixed_on_default_branch" | null;
+      reason: string | null;
+      repositoryFullName: string;
+      baseSha: string | null;
+      headSha: string | null;
+      runner: string | null;
+      model: string | null;
+      effort: string | null;
+      costUsd: number | null;
+      cause: string | null;
+      citations: Array<{
+        file: string;
+        line: number;
+        text: string;
+      }>;
+      reproduced: boolean;
+      reproduction: {
+        entry: {
+          [key: string]: unknown;
+        };
+        testFile: {
+          path: string;
+          content: string;
+        } | null;
+        runs: Array<{
+          sha: string;
+          result: "failed" | "passed" | "blocked";
+          holdsClass: boolean;
+          reason: string;
+        }>;
+      } | null;
+      linearIssueIdentifier: string | null;
+      linearIssueUrl: string | null;
+      issueCreatedAt: string | null;
+      issueCreatedBy: string | null;
+      delegated: boolean;
+      issueClosedAt: string | null;
+      measurements: Array<{
+        deployedAt: string | null;
+        before: number | null;
+        after: number | null;
+        result: "stopped" | "continues" | "not_enough_data" | "not_checked";
+        at: string;
+      }>;
+      followUpStarted: boolean;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    repositories: Array<string>;
+  };
+};
+
+export type DismissProductionErrorResponse = DismissProductionErrorResponses[keyof DismissProductionErrorResponses];
 
 export type GetSelfRetroSettingsData = {
   body?: never;

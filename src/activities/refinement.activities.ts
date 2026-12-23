@@ -1,3 +1,5 @@
+import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
+import { withReproductionCriterion } from "~/domain/error-watch/investigation.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { CommitType } from "~/domain/publishing/commit-types.js";
 import type { CommitTypeStore } from "~/domain/publishing/commit-type-store.js";
@@ -137,6 +139,8 @@ export interface RefinementActivityDependencies {
   /** docs/specs/run-diagnostics.md. The writer of run events, absent in a test that records none. */
   events?: RunEventRecorder | undefined;
   refinement: RefinementEngine;
+  /** docs/specs/error-watch.md. Finds the production error of a run. Absent, no run has one. */
+  productionErrors?: Pick<RunErrors, "ofRun"> | undefined;
   logger: Logger;
   /** docs/specs/refiner-agent.md. The ports the refiner agent session needs. */
   agent?: {
@@ -893,6 +897,11 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         return { status: "unavailable", ...empty, reason: problem, message: problem };
       }
       return { status: "unavailable", ...empty, reason: problem };
+    }
+    // docs/specs/error-watch.md. The check that Factoree itself reproduced the error with is the acceptance check.
+    const productionError = (await dependencies.productionErrors?.ofRun(input.runId)) ?? null;
+    if (productionError !== null) {
+      gated = { ...gated, accepted: withReproductionCriterion(gated.accepted, parsed.criteria.map((criterion) => criterion.quote), productionError) };
     }
     // DI-21.48. A host the allow list already holds is a misread fault, not a missing host.
     const hosts = gateMissingHosts(gated.missingHosts, input.egress?.allowed ?? []);
