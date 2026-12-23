@@ -141,6 +141,7 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 | 6 | A patch that only reformats a test file is not marked. | not run | by hand |  |  |  |  |  |
 | 7 | A patch that deletes a test file that still passes is marked. | not run | by hand |  |  |  |  |  |
 | 8 | A patch that adds a new test file has no `original_tests` row. | not run | by hand |  |  |  |  |  |
+| 9 | A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command. | not run | by hand |  |  |  |  |  |
 
 ## check-isolation
 

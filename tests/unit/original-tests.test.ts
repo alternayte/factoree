@@ -216,6 +216,32 @@ describe("runOriginalTests", { timeout: 30_000 }, () => {
     expect(weakened[0]?.reason).toContain("the verify command slow ran out of time");
   });
 
+  // DI-21.569. `test` runs what `build` writes, so a build left from another version gives a wrong answer.
+  describe("with a test command that needs the output of the command before it", () => {
+    const build = { name: "build", run: "rm -rf out && mkdir out && cp -R tests value.txt out" };
+    const test = { name: "test", run: `[ -d out ] || { echo "no build" >&2; exit 1; }; cd out && { ${RUN_TESTS.replace("exit $out", "cp report.xml ..; exit $out")}; }` };
+    const after = { name: "after", run: "exit 1" };
+    const commands = [build, test, after];
+
+    it("marks nothing for a harmless edit, and runs no command after it", async () => {
+      expect((await check({ "tests/other.sh": "echo fine\n" }, { commands })).weakened).toEqual([]);
+    });
+
+    it("builds the files of the patch again before it compares the tests", async () => {
+      const gone = [{ files: ["tests/value.sh"], reason: "1 test that runs from the original test files does not run in this change", output: "tests/value.sh" }];
+      const patch = { "tests/value.sh": "echo SKIP\n" };
+      expect((await check(patch, { commands, testReport: REPORT })).weakened).toEqual(gone);
+      expect((await check(patch, { commands, testReport: { run: test.run, report: "report.xml" } })).weakened).toEqual(gone);
+    });
+
+    it("marks the files when the original ones do not build", async () => {
+      const { weakened } = await check({ "tests/other.sh": "echo fine\n" }, { commands: [{ name: "build", run: "echo broken >&2; exit 2" }, test] });
+      expect(weakened).toHaveLength(1);
+      expect(weakened[0]?.reason).toBe("the original test files do not pass on this change: the verify command build failed with exit code 2");
+      expect(weakened[0]?.output).toContain("broken");
+    });
+  });
+
   // The code review of PR 245, finding 7. The new test needs the new helper, and the original run holds the old one.
   it("keeps a test file the patch adds out of the original run, and puts it back", async () => {
     const base = { ...BASE, "tests/lib/helper": "old\n" };

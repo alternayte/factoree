@@ -186,7 +186,10 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
 
     const nameOf = (command: VerificationCommand): string =>
       target.repository !== null && command.name.startsWith(`${target.repository}: `) ? command.name.slice(target.repository.length + 2) : command.name;
-    const testCommand = target.commands.find((command) => nameOf(command) === TEST_COMMAND);
+    const testIndex = target.commands.findIndex((command) => nameOf(command) === TEST_COMMAND);
+    const testCommand = target.commands[testIndex];
+    // DI-21.569. A test can need the output of a command before it, such as a build.
+    const before = testIndex === -1 ? target.commands : target.commands.slice(0, testIndex);
     const run = async (command: VerificationCommand): Promise<VerificationCheckResult> => {
       // The run stopped it, for example after a failed user validation. The next step has no use.
       if (Context.current().cancellationSignal.aborted) throw new Error("the original tests run was cancelled");
@@ -232,8 +235,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     const runOriginals = async (): Promise<{ mark: WeakenedTests | null; report: TestReport | null }> => {
       await putOriginals(dependencies, ref, target, testFiles);
       await mapSources();
-      await dropReport();
-      for (const command of testCommand === undefined ? target.commands : [testCommand]) {
+      for (const command of testCommand === undefined ? before : [...before, testCommand]) {
+        await dropReport();
         const check = await run(command);
         if (check.passed) continue;
         const name = `the verify command ${nameOf(command)}`;
@@ -276,6 +279,17 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     if (originalMark !== null) return [...weakened, originalMark];
     if (original === null || reportCommand === undefined) return weakened;
 
+    // DI-21.569. The output of these commands still holds the original tests, so it is built again.
+    for (const command of before) {
+      const check = await run(command);
+      if (check.passed) continue;
+      const name = `the verify command ${nameOf(command)}`;
+      const cut = await cutShort(ref, context, target.repository, name, check);
+      return [
+        ...weakened,
+        mark(`Factoree could not compare the tests of this change with the original ones: ${cut ?? `${name} failed with exit code ${String(check.exitCode)}`}`, check),
+      ];
+    }
     await dropReport();
     const check = await run(reportCommand);
     const cut = await cutShort(ref, context, target.repository, reportName, check);
@@ -357,8 +371,8 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
      * docs/specs/check-file-policy.md. Runs the base version of each test file that the patch edits or
      * deletes against the new code, in the reviewer's check sprite of the attempt, after its session.
      * That sprite is no source of publication, and the reviewer guard has read its worktree already.
-     * It runs the verify command named `test`, or every verify command when none has that name. With
-     * `verify.testReport`, a second run with the files of the patch shows which tests are gone. In a
+     * It runs the verify commands up to the one named `test`, or every verify command when none has
+     * that name. With `verify.testReport`, a second run with the files of the patch shows which tests are gone. In a
      * run of a removal that a test review found, each edited or deleted test file gets a mark (DI-21.568). A
      * patch that edits and deletes no test file of the base runs nothing and writes no stage row.
      */
