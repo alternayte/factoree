@@ -63,14 +63,14 @@ export class DatadogTool implements ErrorTool {
 
   constructor(
     private readonly settings: DatadogSettings,
-    keys: { apiKey: string; applicationKey: string },
+    headers: Record<string, string>,
     private readonly environments: readonly string[],
     call: typeof fetch = fetch,
   ) {
     this.http = new ToolHttp({
       tool: "Datadog",
       baseUrl: `https://api.${settings.site}`,
-      headers: { "DD-API-KEY": keys.apiKey, "DD-APPLICATION-KEY": keys.applicationKey },
+      headers,
       nextRequestAt: datadogNextRequestAt,
       permissions: DATADOG_PERMISSIONS,
       call,

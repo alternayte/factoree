@@ -1,8 +1,9 @@
-import { ActivityFailure, ApplicationFailure, CancellationScope, isCancellation, log, ParentClosePolicy, proxyActivities, sleep, startChild } from "@temporalio/workflow";
+import { CancellationScope, isCancellation, log, ParentClosePolicy, proxyActivities, sleep, startChild } from "@temporalio/workflow";
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import { errorInvestigationWorkflowId, INVESTIGATION_DURATION_MS } from "../domain/error-watch/error-watch.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
+import { messageOf, SESSION_STARTS, SLOT_POLL_MS, withSandbox } from "./sandbox-slot.js";
 
 /** A read of a tool waits as its rate limit says, so it can take a while. */
 const reads = proxyActivities<HeartbeatActivities>({
@@ -32,35 +33,8 @@ const sessions = proxyActivities<HeartbeatActivities>({
 
 const record = proxyActivities<Activities>({ startToCloseTimeout: "2 minutes", retry: { maximumAttempts: 5 } });
 
-const SLOT_POLL_MS = 60_000;
-/** A session that a run ended spent money, so it starts at most twice. */
-const SESSION_STARTS = 2;
 /** The investigations of one workflow. The next check starts the rest, so no history grows without end. */
 const MAX_INVESTIGATIONS = 20;
-
-const isSlotUnavailable = (error: unknown): boolean => {
-  for (let current: unknown = error; current instanceof Error; current = current.cause) {
-    if (current instanceof ApplicationFailure && current.type === SANDBOX_SLOT_UNAVAILABLE_TYPE) return true;
-  }
-  return false;
-};
-
-const messageOf = (error: unknown): string => {
-  const cause = error instanceof ActivityFailure && error.cause !== undefined ? error.cause : error;
-  return cause instanceof Error ? cause.message : String(cause);
-};
-
-/** Waits while a run needs the slot. The duration of the investigation ends the wait. */
-const withSandbox = async <T>(work: () => Promise<T>): Promise<T> => {
-  for (;;) {
-    try {
-      return await work();
-    } catch (error) {
-      if (isCancellation(error) || !isSlotUnavailable(error)) throw error;
-      await sleep(SLOT_POLL_MS);
-    }
-  }
-};
 
 /**
  * docs/specs/error-watch.md. One check of the errors of a product, from its Temporal Schedule or its

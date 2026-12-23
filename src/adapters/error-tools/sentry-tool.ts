@@ -74,14 +74,14 @@ export class SentryTool implements ErrorTool {
 
   constructor(
     private readonly settings: SentrySettings,
-    token: string,
+    headers: Record<string, string>,
     private readonly environments: readonly string[],
     call: typeof fetch = fetch,
   ) {
     this.http = new ToolHttp({
       tool: "Sentry",
       baseUrl: `${settings.url.replace(/\/+$/, "")}/api/0`,
-      headers: { Authorization: `Bearer ${token}` },
+      headers,
       nextRequestAt: sentryNextRequestAt,
       permissions: SENTRY_PERMISSIONS,
       call,

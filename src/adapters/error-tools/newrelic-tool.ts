@@ -53,14 +53,14 @@ export class NewRelicTool implements ErrorTool {
 
   constructor(
     private readonly settings: NewRelicSettings,
-    apiKey: string,
+    headers: Record<string, string>,
     private readonly environments: readonly string[],
     call: typeof fetch = fetch,
   ) {
     this.http = new ToolHttp({
       tool: "New Relic",
       baseUrl: ENDPOINTS[settings.region],
-      headers: { "API-Key": apiKey },
+      headers,
       // New Relic documents no rate limit header. A 429 gives a growing wait.
       nextRequestAt: () => null,
       permissions: NEWRELIC_PERMISSIONS,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DatadogTool } from "~/adapters/error-tools/datadog-tool.js";
+import { openErrorTool } from "~/adapters/error-tools/index.js";
 import { NewRelicTool } from "~/adapters/error-tools/newrelic-tool.js";
 import { SentryTool } from "~/adapters/error-tools/sentry-tool.js";
 import { framesOfText } from "~/adapters/error-tools/stack-frames.js";
@@ -52,6 +53,17 @@ describe("the requests to an error tool", () => {
   });
 });
 
+describe("the sign-in of an error source", () => {
+  it("names a missing secret, and refuses one that no header can carry without its value", async () => {
+    const source = { name: "n", tool: "sentry" as const, settings: { url: "https://us.sentry.io", organization: "acme" }, secrets: { token: "SENTRY_TOKEN" }, environments: ["production"], serviceRules: [], enabled: true };
+    await expect(openErrorTool(source, () => Promise.resolve(null))).rejects.toMatchObject({ missing: "the product secret SENTRY_TOKEN" });
+    const refused = await openErrorTool(source, () => Promise.resolve("se\ncret")).catch((error: unknown) => String(error));
+    expect(refused).toContain("SENTRY_TOKEN");
+    expect(refused).not.toContain("se\ncret");
+    await expect(openErrorTool(source, () => Promise.resolve("token\n"))).resolves.toBeInstanceOf(SentryTool);
+  });
+});
+
 describe("SentryTool", () => {
   const settings = { url: "https://us.sentry.io", organization: "acme" };
 
@@ -62,7 +74,7 @@ describe("SentryTool", () => {
         ? json([issue("2")], { headers: { link: '<https://x>; rel="next"; results="false"; cursor="0:200:0"' } })
         : json([issue("1")], { headers: { link: '<https://x>; rel="previous"; results="false"; cursor="0:0:1", <https://x>; rel="next"; results="true"; cursor="0:100:0"' } }),
     );
-    const errors = await new SentryTool(settings, "t", ["production", "prod-eu"], call).errorsIn(RANGE);
+    const errors = await new SentryTool(settings, {}, ["production", "prod-eu"], call).errorsIn(RANGE);
     expect(errors.map((error) => error.id)).toEqual(["1", "2"]);
     expect(errors[0]).toMatchObject({ events: 12, users: 3, service: "web", firstSeenAt: new Date("2026-01-01T00:00:00Z") });
     expect(calls).toHaveLength(2);
@@ -81,7 +93,7 @@ describe("SentryTool", () => {
       ],
     };
     const { call } = answering(() => json(event));
-    const details = await new SentryTool(settings, "t", ["production"], call).details({ id: "1", errorClass: "TypeError", service: "web", firstSeenAt: RANGE.from, lastSeenAt: RANGE.to });
+    const details = await new SentryTool(settings, {}, ["production"], call).details({ id: "1", errorClass: "TypeError", service: "web", firstSeenAt: RANGE.from, lastSeenAt: RANGE.to });
     expect(details.frames.map((frame) => frame.file)).toEqual(["src/b.ts", "src/a.ts"]);
     expect(details).toMatchObject({ commit: "a".repeat(40), repository: "acme/shop" });
     expect(JSON.stringify(details)).not.toMatch(/jo@example|4111|token=abc|sid/);
@@ -108,7 +120,7 @@ describe("NewRelicTool", () => {
           : [{ facet: ["G1", "order 3 timed out"], events: 6 }, { facet: ["G1", "cart is gone"], events: 50 }],
       );
     });
-    const tool = new NewRelicTool({ region: "eu", accountId: 1, environmentAttribute: "tags.environment" }, "k", ["it's prod"], call);
+    const tool = new NewRelicTool({ region: "eu", accountId: 1, environmentAttribute: "tags.environment" }, {}, ["it's prod"], call);
     const errors = await tool.errorsIn(RANGE);
     expect(errors.map((error) => [error.message, error.events, error.users])).toEqual([["order 1 timed out", 9, 2], ["cart is gone", 7, 1]]);
     expect(await tool.countOf(errors[0]!, RANGE)).toBe(6);
@@ -124,7 +136,7 @@ describe("DatadogTool", () => {
       included: ids.map((id) => ({ id, type: "issue", attributes: { error_type: "KeyError", error_message: "'a'", service: "api", first_seen: 1, last_seen: Date.parse("2026-12-23T11:59:00Z") } })),
     });
     const key = { id: "z", errorClass: "KeyError", service: "api", firstSeenAt: RANGE.from, lastSeenAt: RANGE.to };
-    const tool = (ids: string[]) => new DatadogTool({ site: "datadoghq.eu" }, { apiKey: "a", applicationKey: "b" }, ["production"], answering(() => answer(ids)).call);
+    const tool = (ids: string[]) => new DatadogTool({ site: "datadoghq.eu" }, {}, ["production"], answering(() => answer(ids)).call);
     expect((await tool(["1"]).errorsIn(RANGE))[0]).toMatchObject({ id: "1", errorClass: "KeyError", events: 11, users: 2, url: "https://app.datadoghq.eu/error-tracking/issue/1" });
     expect(await tool(["1"]).countOf(key, RANGE)).toBe(0);
     await expect(tool(Array.from({ length: 100 }, (_, index) => String(index))).countOf(key, RANGE)).rejects.toThrow("100 most frequent");
