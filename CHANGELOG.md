@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-23
+
 ### Fixed
 
 - The original tests run takes the verify commands before `test` too, so a `test` command that needs the output of `build` no longer marks a harmless change. A command before `test` that fails with the original test files marks the change. With `verify.testReport`, these commands run again before the comparison, so an old build cannot hide a test that is gone (docs/specs/check-file-policy.md, DI-21.569).
