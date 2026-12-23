@@ -17,7 +17,7 @@ import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
 import { pauseServices, startServices } from "~/domain/runs/services.js";
 import { readSandboxFault, readSandboxPeak, reportSandboxFault, type SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import { runVerification, type VerificationCheckResult } from "~/domain/runs/verification.js";
-import { DELETED_TESTS_REASON, missingTests, REVIEWED_REMOVAL_REASON, testPathsIn, type TestFileChanges, type TestRemovalLookup, type WeakenedTests } from "~/domain/validation/original-tests.js";
+import { DELETED_TESTS_REASON, missingTests, oldOutputsOf, REVIEWED_REMOVAL_REASON, stemOf, testPathsIn, type TestFileChanges, type TestRemovalLookup, type WeakenedTests } from "~/domain/validation/original-tests.js";
 import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import { parseTestReport, type TestReport } from "~/domain/validation/test-report.js";
 import { testSecretsOf } from "./base-run.activities.js";
@@ -101,6 +101,8 @@ const putFiles = async (
   const removed = files.remove.filter((file) => !files.put.includes(file));
   for (const part of chunks(removed)) {
     await run("the removal of a test file", dependencies.sandbox.exec(ref, { file: "/bin/rm", args: ["-f", "--", ...part.map((file) => `${path}/${file}`)], env: TRUSTED_ENVIRONMENT, isolated: true }));
+    // The index follows, or a verify command that reads git, such as `git diff --exit-code`, sees a deletion.
+    await run("git rm of a test file", trustedGit(dependencies.sandbox, ref, ["--literal-pathspecs", "-C", path, "rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", ...part]));
   }
   for (const part of chunks(files.put)) {
     await run(`git checkout of the test files at ${from}`, trustedGit(dependencies.sandbox, ref, ["--literal-pathspecs", "-C", path, "checkout", "-f", from, "--", ...part]));
@@ -123,6 +125,40 @@ const putPatch = (dependencies: OriginalTestsActivityDependencies, ref: SandboxR
     put: [...changes.flatMap((change) => (change.change === "deleted" ? [] : [change.renamedTo ?? change.path])), ...added],
     remove: changes.flatMap((change) => (change.change === "deleted" || change.renamedTo !== undefined ? [change.path] : [])),
   });
+
+/** Its time tells which files the original run wrote. It is in the git directory, so no command sees it as a change. */
+const startMarker = (path: string): string => `${path}/.git/factoree-original-tests`;
+
+/**
+ * DI-21.569. Removes what the original run built from the old path of a renamed test file. A build
+ * such as `tsc` keeps the output of a source that is gone, and it would still run the original tests.
+ */
+const dropOldOutputs = async (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, { changes }: TestFileChanges): Promise<void> => {
+  const renamed = changes.flatMap((change) => (change.renamedTo === undefined ? [] : [change.path]));
+  if (renamed.length === 0) return;
+  const read = async (what: string, result: Promise<{ exitCode: number; stdout: string; stderr: string }>): Promise<string[]> => {
+    const { exitCode, stdout, stderr } = await result;
+    if (exitCode !== 0) throw new Error(`${what} failed with exit code ${String(exitCode)}: ${dependencies.redactor.redactText(stderr.trim())}`);
+    return stdout.split("\0").filter((path) => path !== "");
+  };
+  const tracked = await read("git ls-files", trustedGit(dependencies.sandbox, ref, ["-C", target.path, "ls-files", "-z"]));
+  for (const part of chunks([...new Set(renamed.map(stemOf))])) {
+    const names = part.flatMap((stem, index) => [...(index === 0 ? [] : ["-o"]), "-name", `${stem.replace(/[\\*?[\]]/g, "\\$&")}.*`]);
+    const written = await read(
+      "the search for old build output",
+      dependencies.sandbox.exec(ref, {
+        file: "find",
+        args: [target.path, "-name", ".git", "-prune", "-o", "-type", "f", "-newer", startMarker(target.path), "(", ...names, ")", "-print0"],
+        env: TRUSTED_ENVIRONMENT,
+        isolated: true,
+      }),
+    );
+    const old = oldOutputsOf(written.map((file) => file.slice(target.path.length + 1)), renamed, tracked);
+    for (const files of chunks(old)) {
+      await read("the removal of old build output", dependencies.sandbox.exec(ref, { file: "/bin/rm", args: ["-f", "--", ...files.map((file) => `${target.path}/${file}`)], env: TRUSTED_ENVIRONMENT, isolated: true }));
+    }
+  }
+};
 
 /** The exit codes of a command that a signal stopped: an abort, a kill, a segmentation fault and a stop. */
 const SIGNAL_EXITS = new Set([134, 137, 139, 143]);
@@ -189,7 +225,7 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     const testIndex = target.commands.findIndex((command) => nameOf(command) === TEST_COMMAND);
     const testCommand = target.commands[testIndex];
     // DI-21.569. A test can need the output of a command before it, such as a build.
-    const before = testIndex === -1 ? target.commands : target.commands.slice(0, testIndex);
+    const before = target.commands.slice(0, Math.max(0, testIndex));
     const run = async (command: VerificationCommand): Promise<VerificationCheckResult> => {
       // The run stopped it, for example after a failed user validation. The next step has no use.
       if (Context.current().cancellationSignal.aborted) throw new Error("the original tests run was cancelled");
@@ -235,7 +271,9 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     const runOriginals = async (): Promise<{ mark: WeakenedTests | null; report: TestReport | null }> => {
       await putOriginals(dependencies, ref, target, testFiles);
       await mapSources();
-      for (const command of testCommand === undefined ? before : [...before, testCommand]) {
+      const { exitCode } = await dependencies.sandbox.exec(ref, { file: "touch", args: [startMarker(target.path)], env: TRUSTED_ENVIRONMENT, isolated: true });
+      if (exitCode !== 0) throw new Error(`the start of the original tests run was not recorded: exit code ${String(exitCode)}`);
+      for (const command of testCommand === undefined ? target.commands : [...before, testCommand]) {
         await dropReport();
         const check = await run(command);
         if (check.passed) continue;
@@ -280,6 +318,7 @@ export const createOriginalTestsActivities = (dependencies: OriginalTestsActivit
     if (original === null || reportCommand === undefined) return weakened;
 
     // DI-21.569. The output of these commands still holds the original tests, so it is built again.
+    if (before.length > 0) await dropOldOutputs(dependencies, ref, target, testFiles);
     for (const command of before) {
       const check = await run(command);
       if (check.passed) continue;
