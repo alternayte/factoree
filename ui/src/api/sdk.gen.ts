@@ -111,6 +111,9 @@ import type {
   GetRunData,
   GetRunErrors,
   GetRunResponses,
+  GetRunTranscriptData,
+  GetRunTranscriptErrors,
+  GetRunTranscriptResponses,
   GetSelfFindingReportData,
   GetSelfFindingReportErrors,
   GetSelfFindingReportResponses,
@@ -192,6 +195,9 @@ import type {
   ListRunsData,
   ListRunsErrors,
   ListRunsResponses,
+  ListRunTranscriptsData,
+  ListRunTranscriptsErrors,
+  ListRunTranscriptsResponses,
   ListSandboxProvidersData,
   ListSandboxProvidersResponses,
   ListSelfRetrosData,
@@ -1141,6 +1147,52 @@ export const publishRunDraft = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * The kept transcripts of the agent sessions of a run
+ */
+export const listRunTranscripts = <ThrowOnError extends boolean = false>(
+  options: Options<ListRunTranscriptsData, ThrowOnError>,
+): RequestResult<ListRunTranscriptsResponses, ListRunTranscriptsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListRunTranscriptsResponses, ListRunTranscriptsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/runs/{id}/transcripts",
+    ...options,
+  });
+
+/**
+ * One kept transcript as a timeline, or with format=text as a text/plain file
+ */
+export const getRunTranscript = <ThrowOnError extends boolean = false>(
+  options: Options<GetRunTranscriptData, ThrowOnError>,
+): RequestResult<GetRunTranscriptResponses, GetRunTranscriptErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetRunTranscriptResponses, GetRunTranscriptErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/runs/{id}/transcripts/{role}/{attempt}",
+    ...options,
   });
 
 export const listProductAgentSessions = <ThrowOnError extends boolean = false>(

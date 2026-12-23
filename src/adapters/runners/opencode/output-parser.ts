@@ -29,7 +29,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * The message of one `error` event. The CLI nests it as `error.data.message`, and it also writes
  * a flat `error.message` in an older shape. A string error is taken as the message itself.
  */
-const errorMessageOf = (error: unknown): string | null => {
+export const errorMessageOf = (error: unknown): string | null => {
   if (typeof error === "string") return error.length > 0 ? error : null;
   if (!isRecord(error)) return null;
   const data = isRecord(error["data"]) ? error["data"] : undefined;

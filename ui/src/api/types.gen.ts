@@ -4563,6 +4563,129 @@ export type PublishRunDraftResponses = {
 
 export type PublishRunDraftResponse = PublishRunDraftResponses[keyof PublishRunDraftResponses];
 
+export type ListRunTranscriptsData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/runs/{id}/transcripts";
+};
+
+export type ListRunTranscriptsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListRunTranscriptsError = ListRunTranscriptsErrors[keyof ListRunTranscriptsErrors];
+
+export type ListRunTranscriptsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    items: Array<{
+      role: string;
+      attempt: number;
+      bytes: number;
+      createdAt: string;
+    }>;
+    keepTranscripts: boolean;
+    retentionDays: number;
+    pastRetention: boolean;
+  };
+};
+
+export type ListRunTranscriptsResponse = ListRunTranscriptsResponses[keyof ListRunTranscriptsResponses];
+
+export type GetRunTranscriptData = {
+  body?: never;
+  path: {
+    id: string;
+    role: string;
+    attempt: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+    format?: "timeline" | "text";
+    cursor?: number;
+    limit?: number;
+  };
+  url: "/admin/runs/{id}/transcripts/{role}/{attempt}";
+};
+
+export type GetRunTranscriptErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  410: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  503: {
+    error: unknown;
+  };
+};
+
+export type GetRunTranscriptError = GetRunTranscriptErrors[keyof GetRunTranscriptErrors];
+
+export type GetRunTranscriptResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    role: string;
+    attempt: number;
+    bytes: number;
+    createdAt: string;
+    cut: boolean;
+    entryCount: number;
+    toolCalls: number;
+    timedToolCalls: number;
+    items: Array<{
+      index: number;
+      kind: "message" | "thinking" | "input" | "tool_call" | "tool_result" | "session" | "output";
+      at: string | null;
+      tool: string | null;
+      callId: string | null;
+      parentCallId: string | null;
+      failed: boolean;
+      durationMs: number | null;
+      text: string;
+      cutFromChars: number | null;
+    }>;
+    nextCursor: number | null;
+  };
+};
+
+export type GetRunTranscriptResponse = GetRunTranscriptResponses[keyof GetRunTranscriptResponses];
+
 export type ListProductAgentSessionsData = {
   body?: never;
   path: {

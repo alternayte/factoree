@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Kept transcripts on the run page. The page lists each kept agent session with its role, attempt, size and time, and opens it as a timeline of messages, tool calls with their input, tool results, and the recorded time of each tool call. A run with no transcript says why and names "Keep transcripts" (docs/specs/read-transcripts.md, DI-21.590 to DI-21.596, #241).
+- `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`, with `format=text` for the whole redacted text.
+
+### Fixed
+
+- The redactor also removes the JSON-escaped form of a secret, so a secret with a quote, a backslash or a line break no longer stays in a kept transcript (DI-21.594).
+- Two kept transcripts of one role in one run no longer take the same number, and the retro export no longer drops one of them (DI-21.591).
+
 ## [0.44.1] - 2026-12-23
 
 ### Fixed

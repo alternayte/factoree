@@ -33,6 +33,7 @@ import { Route as AppRetroTestReviewsReviewIdRouteImport } from './routes/_app/r
 import { Route as AppRetroWebResultsResultIdRouteImport } from './routes/_app/retro/web-results/$resultId'
 import { Route as AppSettingsSelfRetroIndexRouteImport } from './routes/_app/settings/self-retro/index'
 import { Route as AppSettingsSelfRetroSelfRetroIdRouteImport } from './routes/_app/settings/self-retro/$selfRetroId'
+import { Route as AppRunsRunIdTranscriptsRoleAttemptRouteImport } from './routes/_app/runs/$runId_.transcripts.$role.$attempt'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -159,6 +160,12 @@ const AppSettingsSelfRetroSelfRetroIdRoute =
     path: '/settings/self-retro/$selfRetroId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppRunsRunIdTranscriptsRoleAttemptRoute =
+  AppRunsRunIdTranscriptsRoleAttemptRouteImport.update({
+    id: '/runs/$runId_/transcripts/$role/$attempt',
+    path: '/runs/$runId/transcripts/$role/$attempt',
+    getParentRoute: () => AppRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -184,6 +191,7 @@ export interface FileRoutesByFullPath {
   '/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
   '/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
   '/settings/self-retro/': typeof AppSettingsSelfRetroIndexRoute
+  '/runs/$runId/transcripts/$role/$attempt': typeof AppRunsRunIdTranscriptsRoleAttemptRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -209,6 +217,7 @@ export interface FileRoutesByTo {
   '/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
   '/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
   '/settings/self-retro': typeof AppSettingsSelfRetroIndexRoute
+  '/runs/$runId/transcripts/$role/$attempt': typeof AppRunsRunIdTranscriptsRoleAttemptRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -236,6 +245,7 @@ export interface FileRoutesById {
   '/_app/retro/web-results/$resultId': typeof AppRetroWebResultsResultIdRoute
   '/_app/settings/self-retro/$selfRetroId': typeof AppSettingsSelfRetroSelfRetroIdRoute
   '/_app/settings/self-retro/': typeof AppSettingsSelfRetroIndexRoute
+  '/_app/runs/$runId_/transcripts/$role/$attempt': typeof AppRunsRunIdTranscriptsRoleAttemptRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -263,6 +273,7 @@ export interface FileRouteTypes {
     | '/retro/web-results/$resultId'
     | '/settings/self-retro/$selfRetroId'
     | '/settings/self-retro/'
+    | '/runs/$runId/transcripts/$role/$attempt'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -288,6 +299,7 @@ export interface FileRouteTypes {
     | '/retro/web-results/$resultId'
     | '/settings/self-retro/$selfRetroId'
     | '/settings/self-retro'
+    | '/runs/$runId/transcripts/$role/$attempt'
   id:
     | '__root__'
     | '/'
@@ -314,6 +326,7 @@ export interface FileRouteTypes {
     | '/_app/retro/web-results/$resultId'
     | '/_app/settings/self-retro/$selfRetroId'
     | '/_app/settings/self-retro/'
+    | '/_app/runs/$runId_/transcripts/$role/$attempt'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -495,6 +508,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsSelfRetroSelfRetroIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/runs/$runId_/transcripts/$role/$attempt': {
+      id: '/_app/runs/$runId_/transcripts/$role/$attempt'
+      path: '/runs/$runId/transcripts/$role/$attempt'
+      fullPath: '/runs/$runId/transcripts/$role/$attempt'
+      preLoaderRoute: typeof AppRunsRunIdTranscriptsRoleAttemptRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -517,6 +537,7 @@ interface AppRouteChildren {
   AppRetroWebResultsResultIdRoute: typeof AppRetroWebResultsResultIdRoute
   AppSettingsSelfRetroSelfRetroIdRoute: typeof AppSettingsSelfRetroSelfRetroIdRoute
   AppSettingsSelfRetroIndexRoute: typeof AppSettingsSelfRetroIndexRoute
+  AppRunsRunIdTranscriptsRoleAttemptRoute: typeof AppRunsRunIdTranscriptsRoleAttemptRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -538,6 +559,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppRetroWebResultsResultIdRoute: AppRetroWebResultsResultIdRoute,
   AppSettingsSelfRetroSelfRetroIdRoute: AppSettingsSelfRetroSelfRetroIdRoute,
   AppSettingsSelfRetroIndexRoute: AppSettingsSelfRetroIndexRoute,
+  AppRunsRunIdTranscriptsRoleAttemptRoute:
+    AppRunsRunIdTranscriptsRoleAttemptRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

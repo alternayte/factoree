@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { Readable } from "node:stream";
+import { createGunzip, gunzipSync, gzipSync } from "node:zlib";
 import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import { isAgentRunnerName } from "~/domain/products/agent-settings.js";
@@ -9,7 +10,16 @@ import type { CheckedFinding, RetroFindingKind, RetroFindingStatus } from "~/dom
 import { titleKeyOf } from "~/domain/retro/retro-finding.js";
 import { runVersionRangeOf, type RetroMetrics, type RetroRunExport, type RunVersionRange } from "~/domain/retro/retro-export.js";
 import type { FetchedSignal } from "~/domain/retro/signal-fetch.js";
-import { transcriptObjectKey, type KeptTranscript, type TranscriptStore } from "~/domain/retro/transcript.js";
+import {
+  MAX_READ_TRANSCRIPT_BYTES,
+  nextTranscriptAttempt,
+  numberTranscripts,
+  transcriptObjectKey,
+  type KeptTranscript,
+  type TranscriptRead,
+  type TranscriptStore,
+  type TranscriptSummary,
+} from "~/domain/retro/transcript.js";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 
@@ -585,32 +595,46 @@ export class PrismaTranscriptStore implements TranscriptStore {
     private readonly bucket: () => Promise<ObjectStore | null>,
   ) {}
 
+  /** The rows of one run without their bytes, oldest first, each with its own number (DI-21.591). */
+  private async rows(tenantId: string, runId: string) {
+    const rows = await this.prisma.agentTranscript.findMany({
+      where: { tenantId, runId },
+      select: { id: true, productId: true, role: true, attempt: true, bytes: true, objectKey: true, createdAt: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    return numberTranscripts(rows);
+  }
+
   async keep(transcript: KeptTranscript): Promise<void> {
+    const { tenantId, runId, role, idempotencyKey } = transcript;
+    const where = { tenantId_idempotencyKey: { tenantId, idempotencyKey } };
     const gzip = gzipSync(Buffer.from(transcript.text, "utf8"));
-    const id = randomUUID();
+    // The same invocation keeps its row, so its object is written over and none is left behind.
+    const id = (await this.prisma.agentTranscript.findUnique({ where, select: { id: true } }))?.id ?? randomUUID();
     const bucket = await this.bucket();
-    const objectKey = bucket === null ? null : transcriptObjectKey(transcript.tenantId, transcript.runId, id);
+    const objectKey = bucket === null ? null : transcriptObjectKey(tenantId, runId, id);
     if (bucket !== null && objectKey !== null) await bucket.put(objectKey, gzip, "application/gzip");
-    const data = {
-      tenantId: transcript.tenantId,
-      productId: transcript.productId,
-      runId: transcript.runId,
-      role: transcript.role,
-      attempt: transcript.attempt,
-      bytes: gzip.byteLength,
-      gzip: objectKey === null ? new Uint8Array(gzip) : null,
-      objectKey,
-      idempotencyKey: transcript.idempotencyKey,
-    };
-    await this.prisma.agentTranscript.upsert({
-      where: { tenantId_idempotencyKey: { tenantId: transcript.tenantId, idempotencyKey: transcript.idempotencyKey } },
-      create: { id, ...data },
-      update: data,
+    const data = { bytes: gzip.byteLength, gzip: objectKey === null ? new Uint8Array(gzip) : null, objectKey };
+    await this.prisma.$transaction(async (tx) => {
+      // DI-21.591. Two sessions of one role can end at the same time, and each needs its own number.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-transcript:${runId}`}))::text AS "locked"`;
+      const kept = await tx.agentTranscript.findMany({
+        where: { tenantId, runId },
+        select: { role: true, attempt: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      await tx.agentTranscript.upsert({
+        where,
+        create: { id, tenantId, productId: transcript.productId, runId, role, attempt: nextTranscriptAttempt(kept, role), idempotencyKey, ...data },
+        update: data,
+      });
     });
   }
 
   async forRun(tenantId: string, runId: string): Promise<Array<{ role: string; attempt: number; text: string }>> {
-    const rows = await this.prisma.agentTranscript.findMany({ where: { tenantId, runId }, orderBy: { createdAt: "asc" } });
+    const rows = numberTranscripts(
+      await this.prisma.agentTranscript.findMany({ where: { tenantId, runId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
+    );
     const bucket = rows.some((row) => row.objectKey !== null) ? await this.bucket() : null;
     const texts: Array<{ role: string; attempt: number; text: string }> = [];
     for (const row of rows) {
@@ -620,8 +644,61 @@ export class PrismaTranscriptStore implements TranscriptStore {
     }
     return texts;
   }
+
+  /** docs/specs/read-transcripts.md. The kept transcripts of one run, oldest first. */
+  async list(tenantId: string, runId: string): Promise<TranscriptSummary[]> {
+    return (await this.rows(tenantId, runId)).map(({ role, attempt, bytes, createdAt }) => ({ role, attempt, bytes, createdAt }));
+  }
+
+  /** docs/specs/read-transcripts.md. The redacted text of one transcript, as the worker stored it. */
+  async read(tenantId: string, runId: string, role: string, attempt: number): Promise<TranscriptRead> {
+    const row = (await this.rows(tenantId, runId)).find((entry) => entry.role === role && entry.attempt === attempt);
+    if (row === undefined) return { status: "unknown" };
+    let bytes: Buffer | null = null;
+    if (row.objectKey === null) {
+      const stored = await this.prisma.agentTranscript.findUnique({ where: { id: row.id }, select: { gzip: true } });
+      // The retention pass can delete the row between the two reads.
+      if (stored === null) return { status: "unknown" };
+      bytes = stored.gzip === null ? null : Buffer.from(stored.gzip);
+    } else {
+      const bucket = await this.bucket();
+      if (bucket === null) return { status: "unavailable", reason: "the object store in Install settings is not complete" };
+      try {
+        bytes = await bucket.get(row.objectKey);
+      } catch (error) {
+        return { status: "unavailable", reason: error instanceof Error ? error.message : String(error) };
+      }
+    }
+    if (bytes === null) return { status: "gone" };
+    try {
+      const { text, cut } = await gunzipCapped(bytes, MAX_READ_TRANSCRIPT_BYTES);
+      return {
+        status: "read",
+        transcript: { role: row.role, attempt: row.attempt, bytes: row.bytes, createdAt: row.createdAt, productId: row.productId },
+        text,
+        cut,
+      };
+    } catch (error) {
+      return { status: "unavailable", reason: `the stored bytes did not unpack: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  }
 }
 
+/** Unpacks at most `limit` bytes. A cut text ends at its last complete line, when it has one. */
+const gunzipCapped = async (bytes: Buffer, limit: number): Promise<{ text: string; cut: boolean }> => {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of Readable.from([bytes]).pipe(createGunzip()) as AsyncIterable<Buffer>) {
+    chunks.push(chunk);
+    size += chunk.byteLength;
+    if (size > limit) {
+      const text = Buffer.concat(chunks).subarray(0, limit).toString("utf8");
+      const end = text.lastIndexOf("\n");
+      return { text: end < 0 ? text : text.slice(0, end), cut: true };
+    }
+  }
+  return { text: Buffer.concat(chunks).toString("utf8"), cut: false };
+};
 
 /** docs/specs/retro-web-research.md. The retro gateway access of one retro session. */
 export interface GatewaySessionRecord {

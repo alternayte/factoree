@@ -46,7 +46,14 @@ export class Redactor {
     // Four characters is the floor. A shorter value would redact ordinary words out of every
     // log line. A Project secret shorter than four characters is a configuration fault, not a
     // redaction fault.
-    if (value.length >= 4) this.secrets.add(value);
+    if (value.length < 4) return;
+    this.secrets.add(value);
+    // DI-21.594. An agent CLI writes JSON events, where a quote, a backslash or a line break of a
+    // secret is escaped, so the plain value never matches there. A JSON file that a tool printed
+    // is escaped twice.
+    const escaped = JSON.stringify(value).slice(1, -1);
+    this.secrets.add(escaped);
+    this.secrets.add(JSON.stringify(escaped).slice(1, -1));
   }
 
   /**

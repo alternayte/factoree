@@ -47,6 +47,7 @@ import {
   getRetro,
   getRetroSettings,
   getRun,
+  getRunTranscript,
   getSelfFindingReport,
   getSelfRetro,
   getSelfRetroSettings,
@@ -75,6 +76,7 @@ import {
   listRunContextSearch,
   listRunEvents,
   listRuns,
+  listRunTranscripts,
   listSandboxProviders,
   listSelfRetros,
   listSetupDerivedHosts,
@@ -223,6 +225,9 @@ import type {
   GetRunData,
   GetRunError,
   GetRunResponse,
+  GetRunTranscriptData,
+  GetRunTranscriptError,
+  GetRunTranscriptResponse,
   GetSelfFindingReportData,
   GetSelfFindingReportError,
   GetSelfFindingReportResponse,
@@ -304,6 +309,9 @@ import type {
   ListRunsData,
   ListRunsError,
   ListRunsResponse,
+  ListRunTranscriptsData,
+  ListRunTranscriptsError,
+  ListRunTranscriptsResponse,
   ListSandboxProvidersData,
   ListSandboxProvidersResponse,
   ListSelfRetrosData,
@@ -1412,6 +1420,98 @@ export const publishRunDraftMutation = (
     },
   };
   return mutationOptions;
+};
+
+export const listRunTranscriptsQueryKey = (options: Options<ListRunTranscriptsData>) =>
+  createQueryKey("listRunTranscripts", options);
+
+/**
+ * The kept transcripts of the agent sessions of a run
+ */
+export const listRunTranscriptsOptions = (options: Options<ListRunTranscriptsData>) =>
+  queryOptions<
+    ListRunTranscriptsResponse,
+    ListRunTranscriptsError,
+    ListRunTranscriptsResponse,
+    ReturnType<typeof listRunTranscriptsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listRunTranscripts({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listRunTranscriptsQueryKey(options),
+  });
+
+export const getRunTranscriptQueryKey = (options: Options<GetRunTranscriptData>) =>
+  createQueryKey("getRunTranscript", options);
+
+/**
+ * One kept transcript as a timeline, or with format=text as a text/plain file
+ */
+export const getRunTranscriptOptions = (options: Options<GetRunTranscriptData>) =>
+  queryOptions<
+    GetRunTranscriptResponse,
+    GetRunTranscriptError,
+    GetRunTranscriptResponse,
+    ReturnType<typeof getRunTranscriptQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getRunTranscript({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getRunTranscriptQueryKey(options),
+  });
+
+export const getRunTranscriptInfiniteQueryKey = (
+  options: Options<GetRunTranscriptData>,
+): QueryKey<Options<GetRunTranscriptData>> => createQueryKey("getRunTranscript", options, true);
+
+/**
+ * One kept transcript as a timeline, or with format=text as a text/plain file
+ */
+export const getRunTranscriptInfiniteOptions = (options: Options<GetRunTranscriptData>) => {
+  const opts = infiniteQueryOptions<
+    GetRunTranscriptResponse,
+    GetRunTranscriptError,
+    InfiniteData<GetRunTranscriptResponse>,
+    QueryKey<Options<GetRunTranscriptData>>,
+    number | Pick<QueryKey<Options<GetRunTranscriptData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<GetRunTranscriptData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  cursor: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await getRunTranscript({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: getRunTranscriptInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
 };
 
 export const listProductAgentSessionsQueryKey = (options: Options<ListProductAgentSessionsData>) =>

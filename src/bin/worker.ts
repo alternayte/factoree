@@ -288,9 +288,8 @@ const transcriptSink: TranscriptSink = {
     if (owner.includes(":")) return;
     const run = await prisma.run.findUnique({ where: { id: owner }, select: { productId: true, product: { select: { keepTranscripts: true } } } });
     if (run === null || !run.product.keepTranscripts) return;
-    const attempt = (await prisma.agentTranscript.count({ where: { runId: owner, role } })) + 1;
     await transcriptStore
-      .keep({ tenantId, productId: run.productId, runId: owner, role, attempt, text, idempotencyKey: `${owner}:${role}:${invocation}` })
+      .keep({ tenantId, productId: run.productId, runId: owner, role, text, idempotencyKey: `${owner}:${role}:${invocation}` })
       .catch((error: unknown) => logger.warn("the transcript was not kept", { run_id: owner, role, error: String(error) }));
   },
 };

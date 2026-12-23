@@ -9,6 +9,13 @@ describe("Redactor", () => {
     expect(JSON.stringify(result)).toContain("[REDACTED]");
   });
 
+  // DI-21.594. The agent CLIs write JSON events, and a tool can print a JSON file into one.
+  it("removes a secret with a line break or a quote from a JSON event, also from JSON inside it", () => {
+    const secret = 'first"half\nsecond-half';
+    const event = JSON.stringify({ output: secret, file: JSON.stringify({ key: secret }) });
+    expect(JSON.parse(new Redactor([secret]).redactText(event))).toEqual({ output: "[REDACTED]", file: '{"key":"[REDACTED]"}' });
+  });
+
   it("removes GitHub token patterns", () => {
     const redactor = new Redactor();
     const line = redactor.redact("token ghp_abcdefghijklmnopqrstuvwxyz0123456789");

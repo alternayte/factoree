@@ -14,6 +14,7 @@ import {
   PrismaSecretStore,
   PrismaTenantRegistry,
 } from "~/persistence/prisma/product-registry.prisma.js";
+import { PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { DelegationService } from "~/domain/runs/delegation-service.js";
 import { buildServer, type ServerDependencies } from "~/http/server.js";
 import { createLogger } from "~/telemetry/logger.js";
@@ -405,6 +406,69 @@ describe("administration API", () => {
       // docs/specs/results-page.md. A list without a metric has no total.
       total: null,
     });
+  });
+
+  // docs/specs/read-transcripts.md. The routes check the tenant as the run route does, and return only redacted text.
+  it("lists and reads the kept transcripts of a run, redacted, for its own tenant only", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/admin/products",
+      headers: auth,
+      payload: { linearWorkspaceId: "ws-run-sessions", slug: "run-transcripts", name: "Run transcripts", linearTeamKey: "RTR" },
+    });
+    const product = created.json<{ id: string; tenantId: string }>();
+    await tenants.ensureTenant("ws-other", "Other");
+    const run = await prisma.run.create({
+      data: {
+        tenantId: product.tenantId,
+        productId: product.id,
+        linearAgentSessionId: "session-run-transcripts",
+        temporalWorkflowId: "workflow-run-transcripts",
+        status: "FAILED",
+        autonomyLevel: "L2",
+        completedAt: new Date(Date.now() - 40 * 24 * 60 * 60_000),
+      },
+    });
+    const get = (path: string, workspace = "ws-run-sessions", query = "") =>
+      app.inject({ method: "GET", url: `/admin/runs/${path}?linearWorkspaceId=${workspace}${query}`, headers: auth });
+
+    expect((await get(`${run.id}/transcripts`)).json()).toEqual({ items: [], keepTranscripts: false, retentionDays: 30, pastRetention: true });
+
+    // A secret with a line break is escaped in the JSON events, so an older transcript can still hold it.
+    const secret = "first-half\nsecond-half";
+    await new PrismaSecretStore(prisma, TEST_MASTER_KEY).put(product.tenantId, product.id, "DEPLOY_KEY", secret);
+    const said = JSON.stringify({ type: "assistant", session_id: "s", timestamp: "2026-12-23T16:19:00.713Z", message: { content: [{ type: "text", text: `key ${secret}` }] } });
+    const store = new PrismaTranscriptStore(prisma, () => Promise.resolve(null));
+    const keep = (idempotencyKey: string, text: string) =>
+      store.keep({ tenantId: product.tenantId, productId: product.id, runId: run.id, role: "implementer", text, idempotencyKey });
+    await keep("first", said);
+    await keep("second", "two");
+    // The same invocation again keeps its number.
+    await keep("first", said);
+
+    const list = (await get(`${run.id}/transcripts`)).json<{ items: Array<{ role: string; attempt: number }> }>();
+    expect(list.items.map((item) => [item.role, item.attempt])).toEqual([["implementer", 1], ["implementer", 2]]);
+
+    const timeline = await get(`${run.id}/transcripts/implementer/1`);
+    expect(timeline.statusCode).toBe(200);
+    expect(timeline.json()).toMatchObject({ entryCount: 1, nextCursor: null, items: [{ kind: "message", at: "2026-12-23T16:19:00.713Z", text: "key [REDACTED]" }] });
+    const text = await get(`${run.id}/transcripts/implementer/1`, "ws-run-sessions", "&format=text");
+    expect(text.headers["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(text.headers["content-disposition"]).toContain("attachment");
+    expect(text.body).toBe(said.replace(JSON.stringify(secret).slice(1, -1), "[REDACTED]"));
+
+    // A run of another tenant answers as an unknown run.
+    for (const path of ["transcripts", "transcripts/implementer/1"]) {
+      const foreign = await get(`${run.id}/${path}`, "ws-other");
+      const unknown = await get(`no-such-run/${path}`, "ws-other");
+      expect([foreign.statusCode, foreign.json()]).toEqual([404, { error: "run not found" }]);
+      expect([unknown.statusCode, unknown.json()]).toEqual([404, { error: "run not found" }]);
+    }
+    expect((await get(`${run.id}/transcripts/implementer/3`)).json()).toEqual({ error: "transcript not found" });
+
+    // The object store of the test install is not set, so an object cannot be read.
+    await prisma.agentTranscript.updateMany({ where: { idempotencyKey: "second" }, data: { gzip: null, objectKey: "transcripts/x" } });
+    expect((await get(`${run.id}/transcripts/implementer/2`)).statusCode).toBe(503);
   });
 
   // docs/specs/run-visibility.md. A cursor page never repeats or skips a run.

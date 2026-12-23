@@ -8,6 +8,7 @@ import {
   listRunArtifactsOptions,
   listRunContextSearchOptions,
   listRunEventsOptions,
+  listRunTranscriptsOptions,
 } from "@/api/@tanstack/react-query.gen";
 import { Diagnosis, EventList } from "./run-events";
 import { publishRunDraft, stopRun } from "@/api/sdk.gen";
@@ -365,6 +366,13 @@ function RunDetail({
       <Section title={<PreviewTitle features={["agent-session-usage-and-hangs", "agent-reattach"]}>Agent sessions</PreviewTitle>} className="mt-4">
         <Sessions run={run} />
       </Section>
+      <Section
+        title={<PreviewTitle features={["read-transcripts"]}>Transcripts</PreviewTitle>}
+        description="Each kept agent session, redacted. The attempt counts the kept transcripts of the role, so a continued session has more than one."
+        className="mt-4"
+      >
+        <RunTranscripts runId={run.id} productId={run.productId} workspaceId={workspaceId} admin={admin} terminal={run.terminal} />
+      </Section>
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         <Section title={<PreviewTitle features={["check-faults", "proof-without-a-page"]}>Assertions</PreviewTitle>} description="The result of each frozen assertion in each attempt.">
           <Assertions run={run} />
@@ -525,6 +533,94 @@ function RunArtifacts({ runId, workspaceId }: { runId: string; workspaceId: stri
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * docs/specs/read-transcripts.md. The kept transcripts of the run, or why there is none. Retention
+ * deletes the whole record, so the page never claims that a deleted transcript existed (DI-21.595).
+ */
+function RunTranscripts({
+  runId,
+  productId,
+  workspaceId,
+  admin,
+  terminal,
+}: {
+  runId: string;
+  productId: string;
+  workspaceId: string;
+  admin: boolean;
+  terminal: boolean;
+}) {
+  const transcripts = useQuery(listRunTranscriptsOptions({ path: { id: runId }, query: { linearWorkspaceId: workspaceId } }));
+  if (transcripts.isPending) return <Skeleton className="h-16" />;
+  if (transcripts.isError) return <ErrorAlert error={transcripts.error} title="The transcripts could not be read" />;
+  const { items, keepTranscripts, retentionDays, pastRetention } = transcripts.data;
+  if (items.length === 0) {
+    const days = `${retentionDays} ${retentionDays === 1 ? "day" : "days"}`;
+    return (
+      <Empty>
+        {!keepTranscripts ? (
+          <>
+            No transcript is kept. “Keep transcripts” is off for this product.{" "}
+            {admin ? "Turn it on" : "A workspace admin can turn it on"} in Retro data on the{" "}
+            <Link to="/products/$productId" params={{ productId }} search={{ ws: workspaceId }} className="link">
+              product page
+            </Link>
+            .
+          </>
+        ) : pastRetention ? (
+          `No transcript is left. Factoree deletes a kept transcript after ${days}, and this run ended before that. Factoree cannot tell if one was kept.`
+        ) : terminal ? (
+          "No transcript is kept. Factoree stores one when an agent session ends while “Keep transcripts” is on."
+        ) : (
+          "No transcript is kept yet. Factoree stores one when an agent session ends."
+        )}
+      </Empty>
+    );
+  }
+  return (
+    <TableCard>
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">Role</th>
+            <th scope="col" className="text-right">
+              Attempt
+            </th>
+            <th scope="col" className="text-right">
+              Size
+            </th>
+            <th scope="col">Stored</th>
+            <th scope="col">Transcript</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={`${item.role}-${item.attempt}`}>
+              <td>{item.role}</td>
+              <td className="t-value text-right">{item.attempt}</td>
+              <td className="t-value text-right" title="Compressed">
+                {formatBytes(item.bytes)}
+              </td>
+              <td>{formatDate(item.createdAt)}</td>
+              <td>
+                <Link
+                  to="/runs/$runId/transcripts/$role/$attempt"
+                  params={{ runId, role: item.role, attempt: String(item.attempt) }}
+                  search={{ ws: workspaceId }}
+                  className="link"
+                  aria-label={`Open the transcript of ${item.role}, attempt ${item.attempt}`}
+                >
+                  Open
+                </Link>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableCard>
   );
 }
 

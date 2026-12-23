@@ -542,8 +542,8 @@ function ProductEditor({
           </Section>
 
           <Section
-            title={<PreviewTitle features={["retro-agent", "test-review"]}>Retro data</PreviewTitle>}
-            description="A kept transcript is the redacted, gzipped output and tool inputs of one agent session. The retro agent reads it. Factoree deletes kept transcripts, signal results and web results after the retention."
+            title={<PreviewTitle features={["retro-agent", "test-review", "read-transcripts"]}>Retro data</PreviewTitle>}
+            description="A kept transcript is the redacted, gzipped output and tool inputs of one agent session. The run page shows it to every member of the workspace, and the retro agent reads it. Factoree deletes kept transcripts, signal results and web results after the retention."
           >
             <div className="flex flex-col gap-4">
               <Switch

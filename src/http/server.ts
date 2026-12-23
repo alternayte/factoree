@@ -31,6 +31,7 @@ import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mappin
 import { checkRegistryLogin } from "~/adapters/registry/registry-login-check.js";
 import { PrismaHostCredentialStore } from "~/persistence/prisma/host-credential.prisma.js";
 import { registerRunRoutes } from "./admin/runs.routes.js";
+import { registerRunTranscriptRoutes } from "./admin/run-transcripts.routes.js";
 import { registerFloorRoutes } from "./admin/floor.routes.js";
 import { registerResultRoutes } from "./admin/results.routes.js";
 import { PrismaFloorReader } from "~/persistence/prisma/floor.prisma.js";
@@ -53,7 +54,7 @@ import { registerSelfRetroRoutes } from "./admin/self-retro.routes.js";
 import { PrismaSelfRetroSettingsStore, PrismaSelfRetroStore } from "~/persistence/prisma/self-retro.prisma.js";
 import type { SelfRetroScheduler } from "~/temporal/self-retro-schedule.js";
 import { buildInfo } from "~/config/build-info.js";
-import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore } from "~/persistence/prisma/retro.prisma.js";
+import { PrismaRetroGatewayStore, PrismaRetroSettingsStore, PrismaRetroStore, PrismaSignalSourceStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { RetroGateway } from "~/domain/retro/retro-gateway.js";
 import { registerRetroGatewayRoutes } from "./retro-gateway.routes.js";
 import { registerContextGatewayRoutes } from "./context-gateway.routes.js";
@@ -263,12 +264,13 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
     registerAuthRoutes(root, { auth: dependencies.auth, publicUrl });
 
     // docs/specs/s3-object-store.md. The stable links of object store evidence.
+    const objectStore = async () => {
+      const bucket = completeBucket(effectiveBucket((await dependencies.settings.read()).objectStore, dependencies.env));
+      return bucket === null ? null : new S3ObjectStore(bucket);
+    };
     registerArtifactRoutes(root, {
       artifacts: new PrismaStoredArtifactStore(dependencies.prisma),
-      objectStore: async () => {
-        const bucket = completeBucket(effectiveBucket((await dependencies.settings.read()).objectStore, dependencies.env));
-        return bucket === null ? null : new S3ObjectStore(bucket);
-      },
+      objectStore,
       principal: (request) =>
         resolvePrincipal({ auth: dependencies.auth, prisma: dependencies.prisma, settings: dependencies.settings, logger: dependencies.logger }, request),
       masterKeys,
@@ -409,6 +411,19 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
           return user === null ? null : user.name.trim() || user.email;
         },
+      });
+      // docs/specs/read-transcripts.md. The worker writes the kept transcripts, and the API reads them.
+      registerRunTranscriptRoutes(admin, {
+        tenants: dependencies.tenants,
+        products: dependencies.products,
+        runViews: new PrismaRunViewReader(dependencies.prisma),
+        transcripts: new PrismaTranscriptStore(dependencies.prisma, objectStore),
+        redactorFor: async (tenantId, productId) => {
+          const redactor = new Redactor([]);
+          await registerProjectSecrets(redactor, dependencies.secrets, tenantId, productId);
+          return redactor;
+        },
+        logger: dependencies.logger,
       });
       registerProductSessionRoutes(admin, {
         products: dependencies.products,

@@ -102,6 +102,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `commit-format`: [Commit format](docs/specs/commit-format.md)
 - `openspec`: [OpenSpec](docs/specs/openspec.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
+- `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)

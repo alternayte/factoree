@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { PrismaRetroGatewayStore, PrismaRetroStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { withDatabase, seedTenantProjectAndRun } from "./support/database.js";
 import { retroReadStartOf } from "~/domain/retro/retro-export.js";
@@ -156,8 +157,8 @@ describe("retro store", () => {
       const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
       await prisma.product.update({ where: { id: productId }, data: { retroRetentionDays: 7 } });
       const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(null));
-      await transcripts.keep({ tenantId, productId, runId, role: "implementer", attempt: 1, text: "old output", idempotencyKey: "old" });
-      await transcripts.keep({ tenantId, productId, runId, role: "implementer", attempt: 2, text: "new output", idempotencyKey: "new" });
+      await transcripts.keep({ tenantId, productId, runId, role: "implementer", text: "old output", idempotencyKey: "old" });
+      await transcripts.keep({ tenantId, productId, runId, role: "implementer", text: "new output", idempotencyKey: "new" });
       const now = new Date();
       await prisma.agentTranscript.updateMany({ where: { idempotencyKey: "old" }, data: { createdAt: new Date(now.getTime() - 8 * 24 * 60 * 60_000) } });
       const store = new PrismaRetroStore(prisma);
@@ -169,6 +170,32 @@ describe("retro store", () => {
 
       expect(await store.deleteExpired(now, null)).toEqual({ transcripts: 1, signalResults: 1, webResults: 0 });
       expect((await transcripts.forRun(tenantId, runId)).map((entry) => entry.text)).toEqual(["new output"]);
+    });
+  });
+
+  it("says that the object of a kept transcript is gone, and tells that from a store that does not answer", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const objects = new Map<string, Buffer>();
+      let down = false;
+      const bucket: ObjectStore = {
+        put: (key, body) => (objects.set(key, body), Promise.resolve()),
+        get: (key) => (down ? Promise.reject(new Error("503 SlowDown")) : Promise.resolve(objects.get(key) ?? null)),
+        delete: (key) => (objects.delete(key), Promise.resolve()),
+      };
+      const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(bucket));
+      const keep = () => transcripts.keep({ tenantId, productId, runId, role: "reviewer", text: "output", idempotencyKey: "one" });
+      await keep();
+      await keep();
+      // The second write of one invocation leaves no object behind.
+      expect(objects.size).toBe(1);
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toMatchObject({ status: "read", text: "output", cut: false });
+      expect(await transcripts.read("another-tenant", runId, "reviewer", 1)).toEqual({ status: "unknown" });
+      down = true;
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toEqual({ status: "unavailable", reason: "503 SlowDown" });
+      down = false;
+      objects.clear();
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toEqual({ status: "gone" });
     });
   });
 });

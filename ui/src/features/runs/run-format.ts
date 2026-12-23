@@ -17,6 +17,13 @@ export function formatDuration(ms: number | null): string {
   return `${seconds}s`;
 }
 
+/** The time a tool call ran: 340ms, 2.1s, or the form of formatDuration from a minute on. */
+export const formatCallTime = (ms: number): string =>
+  ms < 1_000 ? `${Math.round(ms)}ms` : ms < 60_000 ? `${(ms / 1_000).toFixed(1)}s` : formatDuration(ms);
+
+/** The clock time of an ISO timestamp with its seconds, in the browser locale. */
+export const formatClock = (iso: string): string => new Date(iso).toLocaleTimeString(undefined, { timeStyle: "medium" });
+
 /** A cost in US dollars. A small cost keeps four decimals, so it never reads as zero. */
 export function formatCost(usd: number | null): string {
   if (usd === null) return "—";

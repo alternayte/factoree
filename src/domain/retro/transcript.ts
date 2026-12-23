@@ -11,21 +11,89 @@ export interface KeptTranscript {
   productId: string;
   runId: string;
   role: string;
-  attempt: number;
   /** The redacted text. */
   text: string;
+  /** One key per invocation. Keeping the same invocation again replaces its transcript and keeps its number. */
   idempotencyKey: string;
 }
 
 export interface TranscriptStore {
+  /** Stores one transcript under the next free number of its role in the run (DI-21.591). */
   keep(transcript: KeptTranscript): Promise<void>;
   /** The text of each kept transcript of one run, oldest first. */
   forRun(tenantId: string, runId: string): Promise<Array<{ role: string; attempt: number; text: string }>>;
 }
 
+/** docs/specs/read-transcripts.md. One kept transcript in a list, without its text. */
+export interface TranscriptSummary {
+  role: string;
+  /** With the role, the address of the transcript in its run. */
+  attempt: number;
+  /** The stored size, gzipped. */
+  bytes: number;
+  /** When Factoree stored it, right after the session process ended. */
+  createdAt: Date;
+}
+
+/** docs/specs/read-transcripts.md. The answer to a read of one transcript. */
+export type TranscriptRead =
+  | { status: "read"; transcript: TranscriptSummary & { productId: string }; text: string; cut: boolean }
+  | { status: "unknown" }
+  /** The row exists and its object does not. */
+  | { status: "gone" }
+  /** The object store is not set, or it did not answer. */
+  | { status: "unavailable"; reason: string };
+
+/** The most text Factoree unpacks of one transcript for a reader. The rest is left out, and the reader says so. */
+export const MAX_READ_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+
+/**
+ * DI-21.591. Gives each transcript of a run a number that no other transcript of its role has. The
+ * rows come oldest first. An older release stored a count, so two rows can hold the same pair: the
+ * oldest row keeps the stored number, and each other row takes the next number after the
+ * highest one of the role.
+ */
+export const numberTranscripts = <Row extends { role: string; attempt: number }>(rows: readonly Row[]): Row[] => {
+  const highest = new Map<string, number>();
+  for (const row of rows) highest.set(row.role, Math.max(highest.get(row.role) ?? 0, row.attempt));
+  const taken = new Set<string>();
+  return rows.map((row) => {
+    const pair = `${String(row.attempt)}:${row.role}`;
+    if (!taken.has(pair)) {
+      taken.add(pair);
+      return row;
+    }
+    const attempt = highest.get(row.role)! + 1;
+    highest.set(row.role, attempt);
+    return { ...row, attempt };
+  });
+};
+
+/** DI-21.591. The number of the next transcript of a role, given the kept ones, oldest first. */
+export const nextTranscriptAttempt = (rows: ReadonlyArray<{ role: string; attempt: number }>, role: string): number =>
+  Math.max(0, ...numberTranscripts(rows).filter((row) => row.role === role).map((row) => row.attempt)) + 1;
+
+const TOOL_INPUTS_HEADING = "## Tool inputs";
+
 /** Joins the process output and the tool inputs into one transcript text. */
 export const transcriptTextOf = (output: string, toolInputs: readonly string[]): string =>
-  [output.trim(), "", "## Tool inputs", "", ...toolInputs.map((input) => input.trim())].join("\n");
+  [output.trim(), "", TOOL_INPUTS_HEADING, "", ...toolInputs.map((input) => input.trim())].join("\n");
+
+/**
+ * The two parts that `transcriptTextOf` joined. Each tool input is one line of JSON, so the last
+ * heading is always the one Factoree wrote. A cut transcript can hold no heading.
+ */
+export const splitTranscriptText = (text: string): { output: string; toolInputs: string[] } => {
+  const at = `\n${text}\n`.lastIndexOf(`\n${TOOL_INPUTS_HEADING}\n`);
+  if (at < 0) return { output: text, toolInputs: [] };
+  return {
+    output: text.slice(0, at),
+    toolInputs: text
+      .slice(at + TOOL_INPUTS_HEADING.length)
+      .split("\n")
+      .filter((line) => line.trim().length > 0),
+  };
+};
 
 /**
  * docs/specs/s3-object-store.md. The object store env vars. `FACTOREE_S3_*` wins, and the
