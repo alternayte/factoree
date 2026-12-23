@@ -312,7 +312,7 @@ export class PrismaErrorWatchStore {
       for (const count of counts) {
         await tx.productionErrorCount.upsert({
           where: { errorId_hour: { errorId: row.id, hour: count.hour } },
-          create: { errorId: row.id, ...count },
+          create: { tenantId: row.tenantId, errorId: row.id, ...count },
           update: { events: count.events },
         });
       }

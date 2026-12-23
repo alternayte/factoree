@@ -136,6 +136,12 @@ describe("AT-33 tenant isolation", () => {
         // docs/specs/kiln-sandbox-provider.md. A warm snapshot holds one tenant's checkout.
         "WarmSnapshot",
         "host_credential",
+        // docs/specs/error-watch.md. The error sources, the errors with their hourly counts, and the
+        // investigations of one tenant's product.
+        "error_source",
+        "production_error",
+        "production_error_count",
+        "error_investigation",
         // docs/specs/registry-mapping.md. The registry mappings of one product.
         "registry_mapping",
         // docs/specs/pr-review-merge-and-deploy.md, DI-21.99, DI-21.100. One row per published pull

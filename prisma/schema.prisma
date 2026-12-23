@@ -2224,6 +2224,7 @@ model ProductionError {
 
 // docs/specs/error-watch.md. The events of one error in one hour, so a spike is computed the same way for each tool.
 model ProductionErrorCount {
+  tenantId String         @map("tenant_id")
   errorId String          @map("error_id")
   error   ProductionError @relation(fields: [errorId], references: [id], onDelete: Cascade)
   hour    DateTime

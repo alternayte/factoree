@@ -70,6 +70,7 @@ CREATE TABLE "production_error" (
 
 -- CreateTable
 CREATE TABLE "production_error_count" (
+    "tenant_id" TEXT NOT NULL,
     "error_id" TEXT NOT NULL,
     "hour" TIMESTAMP(3) NOT NULL,
     "events" INTEGER NOT NULL,
