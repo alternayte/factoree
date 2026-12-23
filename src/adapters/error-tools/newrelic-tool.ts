@@ -14,6 +14,8 @@ import { ToolHttp } from "./tool-http.js";
 import { framesOfText } from "./stack-frames.js";
 
 export const NEWRELIC_PERMISSIONS = "a user key of a user that can read the account";
+/** New Relic answers 403 to a key of the other region, and refuses an account in the body of a 200. */
+const REFUSED = "a user key of a user that can read the account, in the region of the account";
 
 const ENDPOINTS: Record<NewRelicSettings["region"], string> = { us: "https://api.newrelic.com", eu: "https://api.eu.newrelic.com" };
 const NRQL_TIMEOUT_SECONDS = 60;
@@ -43,9 +45,10 @@ const number = (value: unknown): number => (typeof value === "number" && Number.
 const message = (value: unknown): string => string(value) ?? "";
 
 /**
- * docs/specs/error-watch.md, DI-21.604. New Relic documents no API for its error groups, so Factoree
- * groups the error events by entity, class and message without numbers, for each account. The event
- * counts are the ones that the agents report.
+ * docs/specs/error-watch.md, DI-21.604. Factoree groups the error events by entity, class and
+ * message without numbers, for each account. New Relic selects the events of its own error groups in
+ * the same way. Its group API is not documented, takes no environment and gives no users, so it
+ * cannot replace this read. The event counts are the ones that the agents report.
  */
 export class NewRelicTool implements ErrorTool {
   private readonly http: ToolHttp;
@@ -63,7 +66,7 @@ export class NewRelicTool implements ErrorTool {
       headers,
       // New Relic documents no rate limit header. A 429 gives a growing wait.
       nextRequestAt: () => null,
-      permissions: NEWRELIC_PERMISSIONS,
+      permissions: REFUSED,
       call,
     });
   }

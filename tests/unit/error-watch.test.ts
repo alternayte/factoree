@@ -71,6 +71,8 @@ describe("the choice of an error (docs/specs/error-watch.md)", () => {
   it("groups New Relic messages that differ only in their numbers and ids", () => {
     const id = (message: string) => groupedErrorId("api", "TimeoutError", message);
     expect(id("order 81 of 7f9c24e8-3b1a-4c7e-9a4f-0d2b6c1e5f30 timed out")).toBe(id("order 9 of 11111111-3b1a-4c7e-9a4f-0d2b6c1e5f30 timed out"));
+    // New Relic ignores email addresses too. One group per customer would be one issue per customer.
+    expect(id("no user jo.s+x@example.com")).toBe(id("no user kim@mail.example.co.uk"));
     expect(id("order 81 timed out")).not.toBe(id("cart 81 timed out"));
   });
 });

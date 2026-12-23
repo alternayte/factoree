@@ -88,9 +88,10 @@ export class ErrorToolError extends Error {
   }
 }
 
-/** The message with each number, hex id and UUID as `#`, so one error with many ids is one group. */
+/** The message with each number, hex id, UUID and email address as `#`, so one error with many ids is one group. */
 export const messageWithoutNumbers = (message: string): string =>
   message
+    .replace(/[^\s@<>"'(),;:=]{1,64}@[^\s@<>"'(),;:=]{1,255}\.[a-z]{2,}/gi, "#")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "#")
     .replace(/\b0x[0-9a-f]+\b/gi, "#")
     .replace(/\b(?=[0-9a-f]*\d)[0-9a-f]{12,}\b/gi, "#")

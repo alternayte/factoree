@@ -127,6 +127,11 @@ describe("NewRelicTool", () => {
     // A quote in a setting or in an error text cannot leave its string.
     expect(queries.every((query) => query.includes("IN ('it\\'s prod')"))).toBe(true);
   });
+
+  it("names the region when New Relic refuses a key of the other region", async () => {
+    const { call } = answering(() => json({ errors: [{ message: "not authorized for account region" }] }, { status: 403 }));
+    await expect(new NewRelicTool({ region: "eu", accountId: 1, environmentAttribute: "tags.environment" }, {}, ["production"], call).services()).rejects.toMatchObject({ missing: expect.stringContaining("region") as string });
+  });
 });
 
 describe("DatadogTool", () => {

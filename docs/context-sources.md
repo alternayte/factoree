@@ -149,6 +149,8 @@ An error source is a read-only connection to New Relic, Sentry or Datadog. Only 
 | Sentry | The token of an internal integration with the scopes `org:read`, `event:read` and `project:read`. An organization token does not work. |
 | Datadog | An API key, and an application key with `error_tracking_read`. Add `apm_service_catalog_read` so that Factoree reads the repository links. |
 
+Factoree reads New Relic errors of the APM and browser agents. It does not read the errors of a service that sends OpenTelemetry data to New Relic, and it does not skip an error group that is ignored there.
+
 A run for a production error gets the error as the context item `production-error`. It gives no instructions.
 
 ## Signal source sign-in
