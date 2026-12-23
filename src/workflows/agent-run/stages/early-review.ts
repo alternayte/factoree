@@ -9,7 +9,7 @@ import {
   type EarlyFinding,
   type EarlyReviewFacts,
 } from "../../../domain/review/sayso.js";
-import { activities, earlyReviewActivities } from "../activities.js";
+import { activities, earlyReviewActivities, earlyReviewReads } from "../activities.js";
 import { causeOf, notify } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { rethrowControl, type Run } from "../run.js";
@@ -112,7 +112,7 @@ const reviewTarget = async (
     if (await condition(() => run.stopped, Math.min(EARLY_REVIEW_POLL_MS, time, budget))) return null;
     let read: ReadEarlyReviewOutput;
     try {
-      read = await activities.readEarlyReview({
+      read = await earlyReviewReads.readEarlyReview({
         tenantId: run.input.tenantId,
         productId: run.input.productId,
         id: request.id,

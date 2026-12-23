@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import { agentRunWorkflow, stopSignal } from "~/workflows/agent-run.workflow.js";
+import { agentRunWorkflow } from "~/workflows/agent-run.workflow.js";
 import { buildWorkflowId } from "~/temporal/workflow-id.js";
-import { createWorkflowHarness, waitFor } from "./support/harness.js";
+import { createWorkflowHarness } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
 
@@ -69,13 +69,11 @@ describe("AT-22 — a blocking finding repairs the Run", () => {
     }));
 
     await runWorker(async () => {
-      const handle = await startRun("ses-at22");
-      // Waits for the second review, the one the repair triggers, so the repair's implement
-      // call is already recorded before the test inspects it.
-      await waitFor(() => reviewCalls.filter((c) => c.runId === runId).length === 2, "the second review of ses-at22");
-      await handle.signal(stopSignal);
-      await handle.result();
+      // The Run ends by itself: a stop while sibling activities complete can race the time-skipping
+      // test server into ACTIVITY_UNKNOWN, as in review.workflow.test.ts.
+      expect((await (await startRun("ses-at22")).result()).status).toBe("READY_FOR_HUMAN");
     });
+    expect(reviewCalls.filter((call) => call.runId === runId)).toHaveLength(2);
 
     const repairs = statusCalls.filter((entry) => entry.runId === runId && entry.status === "REPAIRING");
     expect(repairs).toHaveLength(1);
