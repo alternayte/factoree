@@ -136,6 +136,30 @@ const ranCounts = (report: TestReport): Map<string, number> => {
 const withoutExtension = (path: string): string => path.replace(/\.[^./]+$/, "");
 const lastSegment = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
+/** The file name without its last extension, which a build output keeps: `a.test.ts` gives `a.test.js` and `a.test.d.ts`. */
+export const stemOf = (path: string): string => withoutExtension(lastSegment(path));
+
+/**
+ * DI-21.569. Of the files that a run wrote, those built from the old path of a renamed test file. An
+ * output of a file that is still tracked stays: one with the same folder and name, or, when the folder
+ * says nothing, one with the same name.
+ */
+export const oldOutputsOf = (written: readonly string[], renamed: readonly string[], tracked: readonly string[]): string[] => {
+  const folderOf = (path: string): string => path.split("/").at(-2) ?? "";
+  const kept = new Set(tracked);
+  const keptStems = new Set(tracked.map(stemOf));
+  const keptNames = new Set(tracked.map((path) => `${folderOf(path)}/${stemOf(path)}`));
+  return written.filter(
+    (file) =>
+      !kept.has(file) &&
+      renamed.some((path) => {
+        const stem = stemOf(path);
+        if (!lastSegment(file).startsWith(`${stem}.`)) return false;
+        return folderOf(file) === folderOf(path) ? !keptNames.has(`${folderOf(path)}/${stem}`) : !keptStems.has(stem);
+      }),
+  );
+};
+
 /** The pairs of two paths, from the whole path down to what differs: a runner can start in a subfolder. */
 const suffixPairs = (from: string, to: string): Array<[string, string]> => {
   const [left, right] = [from.split("/"), to.split("/")];

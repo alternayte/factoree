@@ -12,7 +12,7 @@ import type { RunStageSpan } from "~/domain/runs/run-stage.js";
 import type { TestReportConfig } from "~/domain/runs/project-runtime-config.js";
 import { checkFileHoldLine } from "~/domain/pull-requests/auto-merge.js";
 import { changedFilesProblem } from "~/domain/test-review/proposal.js";
-import { heldFilesOf, heldFilesOfPullRequest, isTestFile, missingTests, testFileChangesOf } from "~/domain/validation/original-tests.js";
+import { heldFilesOf, heldFilesOfPullRequest, isTestFile, missingTests, oldOutputsOf, testFileChangesOf } from "~/domain/validation/original-tests.js";
 import type { TestCase, TestReport } from "~/domain/validation/test-report.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -216,6 +216,50 @@ describe("runOriginalTests", { timeout: 30_000 }, () => {
     expect(weakened[0]?.reason).toContain("the verify command slow ran out of time");
   });
 
+  // DI-21.569. `test` runs what `build` writes, so a build left from another version gives a wrong answer.
+  describe("with a test command that needs the output of the command before it", () => {
+    const build = { name: "build", run: "rm -rf out && mkdir out && cp -R tests value.txt out" };
+    const test = { name: "test", run: `[ -d out ] || { echo "no build" >&2; exit 1; }; cd out && { ${RUN_TESTS.replace("exit $out", "cp report.xml ..; exit $out")}; }` };
+    const after = { name: "after", run: "exit 1" };
+    const commands = [build, test, after];
+
+    it("marks nothing for a harmless edit, and runs no command after it", async () => {
+      expect((await check({ "tests/other.sh": "echo fine\n" }, { commands })).weakened).toEqual([]);
+    });
+
+    it("builds the files of the patch again before it compares the tests", async () => {
+      const gone = [{ files: ["tests/value.sh"], reason: "1 test that runs from the original test files does not run in this change", output: "tests/value.sh" }];
+      const patch = { "tests/value.sh": "echo SKIP\n" };
+      expect((await check(patch, { commands, testReport: REPORT })).weakened).toEqual(gone);
+      expect((await check(patch, { commands, testReport: { run: test.run, report: "report.xml" } })).weakened).toEqual(gone);
+    });
+
+    // The code review of PR 253. `tsc` keeps the output of a source that is gone.
+    it("finds a test that is gone from a renamed file, when the build keeps old output", async () => {
+      const keeps = { name: "build", run: "mkdir -p out && cp -R tests value.txt out" };
+      const text = "# the first line of a test\n# the second line of a test\necho ok\n";
+      const base = { ...BASE, "tests/pair.sh": text };
+      const options = { base, commands: [keeps, test], testReport: REPORT };
+      const { weakened } = await check({ "tests/pair.sh": null, "tests/both.sh": text.replace("ok", "SKIP") }, options);
+      expect(weakened.map((item) => item.output)).toEqual(["tests/pair.sh"]);
+      expect((await check({ "tests/pair.sh": null, "tests/both.sh": text.replace("ok", "fine") }, options)).weakened).toEqual([]);
+    });
+
+    it("shows a command that reads git the same clean tree as verify does", async () => {
+      const text = "# the first line of a test\n# the second line of a test\necho ok\n";
+      const patch = { "tests/pair.sh": null, "tests/both.sh": text.replace("ok", "fine"), "tests/added.sh": "echo new\n" };
+      const tree = { name: "tree", run: "git diff --exit-code" };
+      expect((await check(patch, { base: { ...BASE, "tests/pair.sh": text }, commands: [tree, build, test], testReport: REPORT })).weakened).toEqual([]);
+    });
+
+    it("marks the files when the original ones do not build", async () => {
+      const { weakened } = await check({ "tests/other.sh": "echo fine\n" }, { commands: [{ name: "build", run: "echo broken >&2; exit 2" }, test] });
+      expect(weakened).toHaveLength(1);
+      expect(weakened[0]?.reason).toBe("the original test files do not pass on this change: the verify command build failed with exit code 2");
+      expect(weakened[0]?.output).toContain("broken");
+    });
+  });
+
   // The code review of PR 245, finding 7. The new test needs the new helper, and the original run holds the old one.
   it("keeps a test file the patch adds out of the original run, and puts it back", async () => {
     const base = { ...BASE, "tests/lib/helper": "old\n" };
@@ -367,6 +411,17 @@ describe("the test files of a change", () => {
     expect(missingTests(report(["test_c.test_x", "passed"]), report(["test_d.test_x", "passed"]), renamed("a/test_c.py", "a/test_d.py", ["b/test_d.py"]))).toEqual(["test_c.test_x"]);
     // The name of the test equals the name of the file. Only the file part changes.
     expect(missingTests(report(["test_c.test_c", "passed"]), report(["test_d.test_d", "passed"]), renamed("test_c.py", "test_d.py"))).toEqual(["test_c.test_c"]);
+  });
+
+  it("takes only the output of a renamed test file for old output", () => {
+    const tracked = ["src/index.ts", "tests/b.test.ts", "src/test/java/com/shop/CartTest.java"];
+    const written = ["dist/a.test.js", "dist/a.test.d.ts", "dist/index.js", "dist/tests/index.js", "target/com/acme/CartTest.class", "target/com/shop/CartTest.class", "dist/b.test.js"];
+    expect(oldOutputsOf(written, ["tests/a.test.ts", "tests/index.ts", "src/test/java/com/acme/CartTest.java"], tracked)).toEqual([
+      "dist/a.test.js",
+      "dist/a.test.d.ts",
+      "dist/tests/index.js",
+      "target/com/acme/CartTest.class",
+    ]);
   });
 
   it("names the check-defining files and the removed test files of a head from GitHub", () => {

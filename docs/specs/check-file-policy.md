@@ -21,9 +21,10 @@ A product decides what Factoree does with a patch that changes a check-defining 
 - An existing test file is a file at the base SHA that matches Factoree's fixed list of test path patterns, or that a frozen `testPath` names. — The list covers the common stacks with no setup.
 - When the patch edits or deletes one, Factoree puts the original files back in the reviewer's check sprite of the attempt and runs the tests there. — That sprite is not the source of publication, so the verified patch stays untouched.
 - The run starts after the reviewer session ends with no blocker. It can overlap user validation. A failed user validation cancels it. — The check adds the least time on the critical path.
-- It runs the verify command named `test`, or every verify command when none has that name. — Factoree does not parse a test framework.
+- It runs the verify commands in their order, up to and including the one named `test`, or every verify command when none has that name. — Factoree does not parse a test framework, and `test` can need the output of a command before it, such as `build`.
+- A command before `test` that fails marks the patch, as a build error does. — `test` could then read an old build and pass.
 - A deleted test file marks the patch, also when the original files pass. — The change is correct today, and the protection is gone tomorrow.
-- With `verify.testReport` (`docs/specs/test-review.md`), a test that ran from the original files and is missing from the patch marks it too. — A test can leave a file that stays.
+- With `verify.testReport` (`docs/specs/test-review.md`), a test that ran from the original files and is missing from the patch marks it too. Factoree runs the commands before `test` again with the files of the patch before it compares. — A test can leave a file that stays, and the build still holds the original tests.
 - Any other pass marks nothing. — The old expectations still hold.
 - A failure, a build error or a timeout marks the patch, and the policy applies. The proof pack names the files and shows the output tail. — A requested behaviour change looks the same as a hidden break, and only a person can tell them apart.
 - A mark starts no repair and spends no budget. — An old test that must now fail is correct work.
@@ -47,3 +48,4 @@ A product decides what Factoree does with a patch that changes a check-defining 
 - A patch that only reformats a test file is not marked.
 - A patch that deletes a test file that still passes is marked.
 - A patch that adds a new test file has no `original_tests` row.
+- A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command.
