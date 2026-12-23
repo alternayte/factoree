@@ -165,6 +165,8 @@ const record: PublishedPullRequest = {
   previewHeadSha: null,
   checkFiles: [],
   checkFilesHeadSha: null,
+  openMajors: [],
+  openMajorsHeadSha: null,
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
 };
@@ -185,7 +187,7 @@ const checkRun = (appSlug: string, completed: boolean): CheckOnCommit => ({
   detailsUrl: null,
 });
 
-const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string } = {}) => {
+const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string; checks?: CheckOnCommit[] } = {}) => {
   const events: NewRunEvent[] = [];
   const store: RunEventStore = {
     record: (event) => {
@@ -199,7 +201,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
   const reviews = {
     reviews: () => Promise.resolve([{ reviewId: 1, authorLogin: "sayso[bot]", authorType: "Bot", state: "COMMENTED", commitSha: HEAD, body: "" }]),
     // Factoree's own state check is queued on the head while the review app finished.
-    checksOnCommit: () => Promise.resolve([checkRun("sayso", true), checkRun("factoreetemp", false)]),
+    checksOnCommit: () => Promise.resolve([checkRun("sayso", true), checkRun("factoreetemp", false), ...(options.checks ?? [])]),
   } as unknown as PullRequestReviewPort;
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const activities = createPullRequestActivities({
@@ -254,6 +256,17 @@ describe("readReviewSettle", () => {
   it("ignores Factoree's own queued state check", async () => {
     const { activities } = build({ write: reject, commitMessage: reject });
     expect(await activities.readReviewSettle({ tenantId: "tenant-1", pullRequestId: "pr-1" })).toMatchObject({ pending: false });
+  });
+
+  // docs/specs/sayso-early-review.md, DI-21.537. A CI failure keeps the window, so one run takes the failures that follow it.
+  it("ends the settle early only for a review app event with every other check passed", async () => {
+    const complete = async (openedBy: string, checks: CheckOnCommit[]) =>
+      (await build({ write: reject, commitMessage: reject }, { checks }).activities.readReviewSettle({ tenantId: "tenant-1", pullRequestId: "pr-1", openedBy })).complete;
+    const ci = checkRun("github-actions", true);
+    expect(await complete("sayso", [ci])).toBe(true);
+    expect(await complete("github-actions", [ci])).toBe(false);
+    expect(await complete("sayso", [{ ...ci, conclusion: "failure" }])).toBe(false);
+    expect(await complete("sayso", [checkRun("github-actions", false)])).toBe(false);
   });
 });
 

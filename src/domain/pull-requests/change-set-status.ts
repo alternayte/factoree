@@ -183,7 +183,7 @@ export interface ChangeSetStore {
   recordCheckedHead(
     tenantId: string,
     pullRequestId: string,
-    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[] },
+    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[]; openMajors?: string[] },
   ): Promise<boolean>;
   /**
    * docs/specs/check-file-policy.md. Writes the check files of an open pull request, only while the

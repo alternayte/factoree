@@ -39,7 +39,7 @@ describe("readSettledSaysoHead", () => {
     const statuses = ["publishing", "publishing", "done"] as const;
     let reads = 0;
     const client = { headReview: () => Promise.resolve(review({ status: statuses[reads++] ?? "done" })) } as unknown as SaysoClient;
-    const dependencies = { sayso: () => Promise.resolve(client), logger: createLogger({ level: "silent", redactor: new Redactor() }) };
+    const dependencies = { sayso: () => Promise.resolve({ client, appSlug: null, recordApp: () => Promise.resolve() }), logger: createLogger({ level: "silent", redactor: new Redactor() }) };
     const input = { repository: "acme/api", number: 1, headSha: "head-1", denyList: [] };
     const head = await readSettledSaysoHead(dependencies, { ...input, checks: [check("sayso", true, "round-1")] }, () => Promise.resolve());
     expect(head).toMatchObject({ kind: "read", review: { status: "done" } });

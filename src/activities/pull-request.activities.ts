@@ -119,13 +119,13 @@ import { CHECK_START_GRACE_MS, headCheckHolds, type HeadCheckHold } from "~/doma
 import {
   provenSaysoFindings,
   reviewsComplete,
-  saysoHoldLine,
+  saysoHoldsOf,
   saysoRecheckAt,
   saysoSlugOf,
   saysoStillReviews,
   type SaysoHead,
 } from "~/domain/pull-requests/sayso-head.js";
-import type { SaysoClient } from "~/domain/review/sayso.js";
+import type { InstallSayso } from "~/domain/review/sayso.js";
 import { readSaysoHead, readSettledSaysoHead } from "./sayso-head.js";
 
 import { heldFilesOfPullRequest } from "~/domain/validation/original-tests.js";
@@ -181,7 +181,7 @@ export interface PullRequestActivityDependencies {
    */
   heldDecisionsOf?: ((workflowId: string) => Promise<DecisionEvent[]>) | undefined;
   /** docs/specs/sayso-early-review.md. The Sayso of the install, or null with no connection. Absent means none. */
-  sayso?: (() => Promise<SaysoClient | null>) | undefined;
+  sayso?: (() => Promise<InstallSayso | null>) | undefined;
 }
 
 /**
@@ -272,13 +272,15 @@ const answerEndedMention = async (dependencies: PullRequestActivityDependencies,
  * docs/specs/pr-feedback-loop.md, DI-21.209. The review apps whose check on the head still runs. A
  * pull request with no review app has none. Factoree is no review app, so its own state check never
  * counts (docs/specs/pr-live-state.md). docs/specs/sayso-early-review.md: Sayso counts while its API
- * says that it still reviews the head, before its first review too. `complete` is true when no review
- * app of the head can still say something, so the plan needs no quiet window.
+ * says that it still reviews the head, before its first review too. `complete` is true when the plan
+ * needs no quiet window (DI-21.537): the app `openedBy`, whose event opened the settle, is a review app
+ * of the head, no review app can still say something, and no other check is pending or failed.
  */
 const reviewStateOf = async (
   dependencies: PullRequestActivityDependencies,
   record: PublishedPullRequest,
   origin: PullRequestOriginFacts,
+  openedBy: string | null = null,
 ): Promise<{ pending: string[]; complete: boolean }> => {
   const product = await dependencies.products.findById(record.tenantId, origin.productId);
   const self = (await dependencies.factoreeAppSlug?.()) ?? null;
@@ -293,7 +295,10 @@ const reviewStateOf = async (
   const saysoSlug = saysoSlugOf(sayso);
   const pending = apps.filter((app) => app !== saysoSlug && reviewAppVerdict(checks, app) === "pending");
   if (saysoStillReviews(sayso)) pending.push(saysoSlug ?? "sayso");
-  return { pending, complete: reviewsComplete(apps, checks, sayso) };
+  const known = saysoSlug === null || apps.includes(saysoSlug) ? apps : [...apps, saysoSlug];
+  // A failure on the base is no excuse here: it only keeps the window, and it starts no run.
+  const others = headCheckHolds({ head: checks, base: [], reviewApps: known, factoreeSlug: self, inGrace: false });
+  return { pending, complete: openedBy !== null && known.includes(openedBy) && others.length === 0 && reviewsComplete(apps, checks, sayso) };
 };
 
 /**
@@ -380,6 +385,9 @@ const holdsOnHead = async (
     saysoHead,
   };
 };
+
+/** DI-21.541. The open majors that Factoree published on the verified head, or none for another head. */
+const openMajorsOf = (record: PublishedPullRequest): string[] => (record.openMajorsHeadSha === record.verifiedHeadSha ? record.openMajors : []);
 
 /** DI-21.520. The intent of one state check write. A changed hold writes the resting state of the head again. */
 const restingIntentOf = (intent: StateCheckIntent, record: PublishedPullRequest | null): Exclude<StateCheckIntent, { kind: "hold_changed" }> => {
@@ -1061,13 +1069,13 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
    * docs/specs/pr-feedback-loop.md, DI-21.209. Whether a review app check on the head still runs. The
    * PR workflow waits while one does, up to the upper wait. A pull request with no review app has
    * nothing pending. docs/specs/sayso-early-review.md: `complete` ends the settle without the quiet
-   * window. Absent in a history from before it.
+   * window. Absent in a history from before it. `openedBy` is the app whose event opened the settle.
    */
-  async readReviewSettle(input: { tenantId: string; pullRequestId: string }): Promise<{ pending: boolean; complete?: boolean }> {
+  async readReviewSettle(input: { tenantId: string; pullRequestId: string; openedBy?: string }): Promise<{ pending: boolean; complete?: boolean }> {
     const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
     if (record === null || record.state !== "open") return { pending: false };
     const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
-    const { pending, complete } = await reviewStateOf(dependencies, record, origin);
+    const { pending, complete } = await reviewStateOf(dependencies, record, origin, input.openedBy ?? null);
     return { pending: pending.length > 0, complete };
   },
 
@@ -1771,6 +1779,8 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     autonomyLevel: string;
     /** docs/specs/check-file-policy.md. The files of the set for this head. Absent in an older history. */
     checkFiles?: string[];
+    /** DI-21.541. The open majors of this head. Absent in an older history. */
+    openMajors?: string[];
   }): Promise<{ recorded: boolean }> {
     const recorded = await dependencies.changeSets.recordCheckedHead(input.tenantId, input.pullRequestId, {
       headSha: input.headSha,
@@ -1778,6 +1788,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       runId: input.runId,
       autonomyLevel: input.autonomyLevel,
       ...(input.checkFiles === undefined ? {} : { checkFiles: input.checkFiles }),
+      ...(input.openMajors === undefined ? {} : { openMajors: input.openMajors }),
     });
     if (!recorded) dependencies.logger.info("the head moved after the set run checked it, so it stays unverified", { pull_request_id: input.pullRequestId, step: "pull_request_record" });
     return { recorded };
@@ -1913,10 +1924,11 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     const { reviewAppHolds, headCheckHolds, saysoHead } = verified
       ? await holdsOnHead(dependencies, record, facts.productId, pullRequest.headSha, installationId, Date.now() < graceEndsAt)
       : { reviewAppHolds: [], headCheckHolds: [], saysoHead: { kind: "absent" } as SaysoHead };
+    const openMajors = verified ? openMajorsOf(record) : [];
     // DI-21.536. An override of Sayso can send no GitHub event, so a head that Sayso holds is steered again.
     const rechecks = [
       ...(headCheckHolds.some((hold) => hold.reason === "not_started") ? [graceEndsAt] : []),
-      ...(saysoHoldLine(saysoHead) === null ? [] : [saysoRecheckAt(Date.now(), seenHead.at)]),
+      ...(saysoHoldsOf(saysoHead, openMajors).length === 0 ? [] : [saysoRecheckAt(Date.now(), seenHead.at)]),
     ];
     const steered = (output: SteerAutoMergeOutput): SteerAutoMergeOutput => ({
       ...output,
@@ -1932,6 +1944,7 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
       changeRequests,
       headCheckHolds,
       saysoHead,
+      openMajors,
       checkFileHold: await checkFileHoldOn(dependencies, record, facts.productId, pullRequest.headSha, installationId).catch((error: unknown) => {
         // A head Factoree did not verify never merges, so a failed read must not keep auto-merge on.
         if (pullRequest.headSha === record.verifiedHeadSha) throw error;
@@ -2147,12 +2160,12 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       const holds = reviewAppHolds({ apps: apps.filter((app) => app !== saysoSlugOf(sayso)), checks, threads, factoreeSlug: self });
       // docs/specs/sayso-early-review.md. A review that did not start or end yet needs no human.
       const waits = sayso.kind === "read" && (sayso.review.status === "none" || saysoStillReviews(sayso));
-      const saysoHold = waits ? null : saysoHoldLine(sayso);
-      if (holds.length === 0 && saysoHold === null) return;
-      const saysoKey = saysoHold === null ? [] : [`sayso=${sayso.kind === "read" ? sayso.review.status : sayso.kind}`];
+      const saysoHolds = waits ? [] : saysoHoldsOf(sayso, openMajorsOf(record));
+      if (holds.length === 0 && saysoHolds.length === 0) return;
+      const saysoKey = saysoHolds.length === 0 ? [] : [`sayso=${sayso.kind === "read" ? sayso.review.status : sayso.kind}`];
       const key = `${record.headSha}:${[...holds.map((hold) => `${hold.appSlug}=${hold.reason}`), ...saysoKey].join(",")}`;
       if (record.reviewAppNoticeKey === key || !(await store.markReviewAppNotice(input.tenantId, record.id, key))) return;
-      const notice = reviewAppHoldNotice(record.url, holds, saysoHold);
+      const notice = reviewAppHoldNotice(record.url, holds, saysoHolds);
       await say(notice);
       try {
         await dependencies.reviews.comment(slug, record.number, notice, installationId);

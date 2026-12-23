@@ -20,7 +20,7 @@ export interface EarlyOutcome {
   /** The open findings, the acting ones first per target. */
   findings: EarlyFinding[];
   /** Each target with no verdict, and why. */
-  missing: Array<{ repository: string; reason: string }>;
+  missing: Array<{ repository: string; reason: string; idUnknown?: boolean }>;
 }
 
 /** The early reviews of one attempt, beside the reviewer and user validation. */
@@ -63,7 +63,26 @@ const targetsOf = (checked: PrepareCheckSandboxActivityOutput, primary: string, 
 
 const shortCause = (error: unknown): string => causeOf(error).trim().replace(/[.\s]+$/, "").slice(0, 300) || "the step failed";
 
-type TargetResult = { findings: EarlyFinding[] } | { missing: string } | null;
+/** `idUnknown`: the request got no answer, and Sayso can hold it (DI-21.535). */
+type TargetResult = { findings: EarlyFinding[] } | { missing: string; idUnknown?: boolean } | null;
+
+/**
+ * Waits for one step of the early review, and ends at a stop. Null when the step did not end, at a stop
+ * or after `ms`. The step goes on (ABANDON), and its late answer still reaches `work`.
+ */
+const untilStop = async <T>(run: Run, work: Promise<T>, ms?: number): Promise<{ value: T } | null> => {
+  let ended: { value: T } | { error: unknown } | null = null;
+  void work.then(
+    (value) => (ended = { value }),
+    (error: unknown) => (ended = { error }),
+  );
+  const over = (): boolean => run.stopped || ended !== null;
+  if (ms === undefined) await condition(over);
+  else await condition(over, ms);
+  const result = ended as { value: T } | { error: unknown } | null;
+  if (result !== null && "error" in result) throw result.error;
+  return result;
+};
 
 /**
  * One target: the request, then one short read per timer until the review ends. The wait ends 30
@@ -77,11 +96,14 @@ const reviewTarget = async (
 ): Promise<TargetResult> => {
   const { checked, target } = input;
   const key = target.repository.toLowerCase();
+  if (run.stopped) return null;
+  const asked = stepBudget(run);
+  if (asked <= 0) return { missing: "the run deadline left no time to ask Sayso for it" };
   const until = Date.now() + EARLY_REVIEW_MAX_MS;
   let request: RequestEarlyReviewOutput;
   try {
     const { pullRequest, ...rest } = target;
-    request = await earlyReviewActivities.requestEarlyReview({
+    const answer = earlyReviewActivities.requestEarlyReview({
       tenantId: run.input.tenantId,
       productId: run.input.productId,
       runId: run.id,
@@ -95,13 +117,21 @@ const reviewTarget = async (
       previousId: input.previousIds.get(key) ?? null,
       pullRequest,
     });
+    // An answer that comes after the wait ended still names the ledger for the next attempt.
+    const sent = answer.then((value) => {
+      if (value.kind === "requested") input.previousIds.set(key, value.id);
+      return value;
+    });
+    const got = await untilStop(run, sent, asked);
+    if (run.stopped) return null;
+    if (got === null) return { missing: "the run deadline left no time to wait for the request", idUnknown: true };
+    request = got.value;
   } catch (error) {
     rethrowControl(error);
-    return { missing: shortCause(error) };
+    return { missing: shortCause(error), idUnknown: true };
   }
   if (request.kind === "off") return null;
   if (request.kind === "missing") return { missing: request.reason };
-  input.previousIds.set(key, request.id);
   live.requested = true;
   let fault: string | undefined;
   for (;;) {
@@ -112,13 +142,19 @@ const reviewTarget = async (
     if (await condition(() => run.stopped, Math.min(EARLY_REVIEW_POLL_MS, time, budget))) return null;
     let read: ReadEarlyReviewOutput;
     try {
-      read = await earlyReviewReads.readEarlyReview({
+      const answer = earlyReviewReads.readEarlyReview({
         tenantId: run.input.tenantId,
         productId: run.input.productId,
         id: request.id,
         repository: target.repository,
         changeSet: input.changeSet,
+        runId: run.id,
+        attempt: input.attempt,
       });
+      // Its own time out ends a read after 2 minutes, well inside the time that publication keeps.
+      const got = await untilStop(run, answer);
+      if (got === null || run.stopped) return null;
+      read = got.value;
     } catch (error) {
       rethrowControl(error);
       read = { kind: "pending", fault: shortCause(error) };
@@ -156,7 +192,7 @@ export const startEarlyReview = (
       );
       if (run.stopped) return null;
       const missing = results.flatMap((result, index) =>
-        result !== null && "missing" in result ? [{ repository: targets[index]?.repository ?? "", reason: result.missing }] : [],
+        result !== null && "missing" in result ? [{ repository: targets[index]?.repository ?? "", reason: result.missing, ...(result.idUnknown === true ? { idUnknown: true } : {}) }] : [],
       );
       if (missing.length > 0) {
         await notify(() => activities.recordMissingEarlyReview({ tenantId: run.input.tenantId, runId: run.id, stage: run.control.status, attempt, missing }));
@@ -204,11 +240,16 @@ export const earlyRepairLines = (outcome: EarlyOutcome): string[] => outcome.fin
 /** The findings that fail the run when the repair budget ends. */
 export const earlyBlockerCount = (outcome: EarlyOutcome): number => outcome.findings.filter((finding) => finding.rank === "blocker").length;
 
-/** What a published run says about its early review, or undefined when it has nothing to say. */
-export const earlyReviewFactsOf = (outcome: EarlyOutcome | null): EarlyReviewFacts | undefined => {
+/**
+ * What a published run says about its early review, or undefined when it has nothing to say.
+ * `budgetLeft` tells a run with no time for another attempt from a run with a spent repair budget.
+ */
+export const earlyReviewFactsOf = (outcome: EarlyOutcome | null, budgetLeft: boolean): EarlyReviewFacts | undefined => {
   if (outcome === null || (outcome.findings.length === 0 && outcome.missing.length === 0)) return undefined;
+  const openMajors = outcome.findings.filter(acting);
   return {
-    openMajors: outcome.findings.filter(acting),
+    openMajors,
+    ...(openMajors.length === 0 ? {} : { unrepaired: budgetLeft ? "time" : "budget" }),
     listed: outcome.findings.filter((finding) => !acting(finding)),
     missing: outcome.missing.map(({ repository, reason }) => `${repository}: ${reason}`),
   };

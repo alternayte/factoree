@@ -773,7 +773,7 @@ function Findings({ run }: { run: Run }) {
             </Badge>
             <span className="font-mono text-xs">{finding.key}</span>
             <span className="text-mute">
-              attempt {finding.attempt} · {finding.category}
+              {finding.source === "sayso" ? "Sayso · " : ""}attempt {finding.attempt} · {finding.category}
             </span>
           </div>
           <p className="mt-1">{finding.description}</p>

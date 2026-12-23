@@ -79,12 +79,16 @@ export interface SaysoClient {
 
 /**
  * Why Sayso gave no answer Factoree can use.
- * unavailable: no answer, a time out or a server fault, so a later call can pass.
+ * unavailable: no answer, a time out, a server fault or an answer that is not from the service API, as
+ * a proxy gives while Sayso is down. A later call can pass.
  * unauthorized: the service key is wrong or revoked. forbidden: the key does not cover the repository.
- * unknown_repository: Sayso does not know the repository. unsupported: a Sayso with no service API.
- * refused: Sayso read the request and refused it. unreadable: an answer Factoree cannot read.
+ * unknown_repository: Sayso says that it does not know the repository. refused: Sayso read the request
+ * and refused it. unreadable: JSON of a shape that Factoree cannot read.
  */
-export type SaysoFault = "unavailable" | "unauthorized" | "forbidden" | "unknown_repository" | "unsupported" | "refused" | "unreadable";
+export type SaysoFault = "unavailable" | "unauthorized" | "forbidden" | "unknown_repository" | "refused" | "unreadable";
+
+/** DI-21.532. True when a later call can give an answer, so an early review is asked or read again. */
+export const saysoMayAnswerLater = (fault: SaysoFault): boolean => fault === "unavailable" || fault === "unreadable";
 
 export class SaysoError extends Error {
   constructor(
@@ -95,6 +99,19 @@ export class SaysoError extends Error {
     this.name = "SaysoError";
   }
 }
+
+/** docs/specs/sayso-early-review.md, DI-21.540. The Sayso of the install settings, as one read of them gave it. */
+export interface InstallSayso {
+  client: SaysoClient;
+  /** The GitHub App of this Sayso, or null until Factoree saw a check of it. */
+  appSlug: string | null;
+  /** Stores the app, while the install still has this Sayso. */
+  recordApp(slug: string): Promise<void>;
+}
+
+/** True when the product mutes the Sayso app. An unknown app mutes nothing. */
+export const saysoMuted = (appSlug: string | null, denyList: readonly string[]): boolean =>
+  appSlug !== null && denyList.some((slug) => slug.toLowerCase() === appSlug.toLowerCase());
 
 /** The largest patch Sayso takes. */
 export const MAX_EARLY_PATCH_BYTES = 10 * 1024 * 1024;
@@ -202,8 +219,10 @@ export const earlyRepairLine = (finding: EarlyFinding): string =>
 
 /** docs/specs/sayso-early-review.md. What the pull request and the proof pack say about the early review. */
 export interface EarlyReviewFacts {
-  /** The confirmed majors that stay open because the repair budget ended. They come first and hold L4. */
+  /** The confirmed majors that stay open. They come first and hold L4. */
   openMajors: EarlyFinding[];
+  /** What ended before a repair of the open majors: the repair budget, or the time of the run. */
+  unrepaired?: "budget" | "time";
   /** The other open findings. They hold nothing. */
   listed: EarlyFinding[];
   /** Why a target has no early review, one sentence per target. */
@@ -212,14 +231,29 @@ export interface EarlyReviewFacts {
 
 const linked = (finding: EarlyFinding): string => (finding.roundUrl === null ? "" : ` (${finding.roundUrl})`);
 
-const describe = (finding: EarlyFinding): string =>
-  `(${finding.severity}, ${flat(finding.category)}) at ${finding.repository === undefined ? "" : `${finding.repository}: `}${flat(finding.place)}: ${flat(finding.title)}`;
+const describeIn = (repository: string | null, finding: EarlyFinding): string =>
+  `(${finding.severity}, ${flat(finding.category)}) at ${repository === null ? "" : `${repository}: `}${flat(finding.place)}: ${flat(finding.title)}`;
+
+const describe = (finding: EarlyFinding): string => describeIn(finding.repository ?? null, finding);
 
 /** The confirmed majors that stay open. They come first under "Needs your attention". */
 export const openMajorLines = (facts: EarlyReviewFacts | undefined): string[] =>
   (facts?.openMajors ?? []).map(
-    (finding) => `The repair budget ended with an open Sayso finding ${describe(finding)}${linked(finding)}. Auto-merge stays off while it is open.`,
+    (finding) =>
+      `${facts?.unrepaired === "time" ? "The run had no time to repair" : "The repair budget ended with"} an open Sayso finding ${describe(finding)}${linked(finding)}. ` +
+      `Auto-merge${finding.repository === undefined ? "" : ` in ${finding.repository}`} stays off while it is open.`,
   );
+
+/** The open majors one pull request record keeps, and the longest text of each. */
+const MAX_RECORDED_MAJORS = 10;
+const MAX_RECORDED_MAJOR_CHARACTERS = 300;
+
+/** DI-21.541. The open majors of the published patch of one repository, as its pull request records them. */
+export const recordedMajors = (facts: EarlyReviewFacts | undefined, repository: string): string[] =>
+  (facts?.openMajors ?? [])
+    .filter((finding) => finding.repository === undefined || finding.repository.toLowerCase() === repository.toLowerCase())
+    .slice(0, MAX_RECORDED_MAJORS)
+    .map((finding) => describeIn(null, finding).slice(0, MAX_RECORDED_MAJOR_CHARACTERS));
 
 /** One line per target with no early review. */
 export const missingEarlyReviewLines = (facts: EarlyReviewFacts | undefined): string[] =>

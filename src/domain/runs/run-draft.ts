@@ -1,3 +1,4 @@
+import type { ReviewFindingSource } from "~/domain/review/review-finding-store.js";
 import { takesFollowUp } from "./run-recovery.js";
 
 /**
@@ -37,8 +38,10 @@ export interface DraftAssertionFact {
   reason: string;
 }
 
-/** One finding of the review of the last patch. */
+/** One finding of the review of the last patch, from the reviewer session or from the early Sayso review. */
 export interface DraftFindingFact {
+  /** docs/specs/sayso-early-review.md, DI-21.543. */
+  source: ReviewFindingSource;
   key: string;
   severity: string;
   category: string;
@@ -82,9 +85,15 @@ const oneLine = (text: string, limit = 300): string => {
   return flat.length <= limit ? flat : `${flat.slice(0, limit)}…`;
 };
 
-/** The findings of the review of the last patch whose severity is blocker. */
+/**
+ * The blockers of the last patch: a reviewer finding whose severity is blocker, and a Sayso finding that
+ * Sayso marks as blocking (DI-21.543).
+ */
 export const blockerFindings = (facts: Pick<DraftFacts, "findings">): DraftFindingFact[] =>
-  facts.findings.filter((finding) => finding.severity === "blocker");
+  facts.findings.filter((finding) => (finding.source === "sayso" ? finding.blocking : finding.severity === "blocker"));
+
+/** The name of a finding in a post: its key, or its source, because Sayso can number a finding again (DI-21.533). */
+const nameOf = (finding: DraftFindingFact): string => (finding.source === "sayso" ? "Sayso" : finding.key);
 
 /**
  * Decides one draft request. A run that already published its draft answers with its pull
@@ -137,7 +146,7 @@ export const decideDraft = (facts: DraftFacts): DraftDecision => {
       kind: "refused",
       reason: [
         "The review of this patch found a blocker, so Factoree publishes no draft of it. Reply with guidance to start a follow-up run that fixes it.",
-        ...blockers.map((finding) => `- ${finding.key} at ${oneLine(finding.evidence, 120)}: ${oneLine(finding.description)}`),
+        ...blockers.map((finding) => `- ${nameOf(finding)} at ${oneLine(finding.evidence, 120)}: ${oneLine(finding.description)}`),
       ].join("\n"),
     };
   }
@@ -178,14 +187,11 @@ export const renderDraftWarning = (facts: Pick<DraftFacts, "failureMessage" | "a
       : unmet.map((assertion) => `- ${assertion.key} is ${assertion.result}: ${oneLine(assertion.statement, 200)} ${oneLine(assertion.reason)}`)),
     "",
     "Review of this patch:",
-    ...(!facts.reviewed
-      ? ["- This patch was not reviewed."]
-      : facts.findings.length === 0
-        ? ["- The review reported no finding."]
-        : facts.findings.map(
-            (finding) =>
-              `- ${finding.key} (${finding.severity}, ${finding.category}) at ${oneLine(finding.evidence, 120)}: ${oneLine(finding.description)}`,
-          )),
+    ...(!facts.reviewed ? ["- This patch was not reviewed."] : facts.findings.length === 0 ? ["- The review reported no finding."] : []),
+    ...facts.findings.map(
+      (finding) =>
+        `- ${nameOf(finding)} (${finding.severity}, ${oneLine(finding.category, 80)}) at ${oneLine(finding.evidence, 120)}: ${oneLine(finding.description)}`,
+    ),
   ];
   return ["> [!WARNING]", ...lines.map((line) => (line === "" ? ">" : `> ${line}`))].join("\n");
 };

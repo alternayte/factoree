@@ -77,15 +77,21 @@ const reviewOf = (answer: z.infer<typeof reviewSchema>): SaysoReview => ({
   })),
 });
 
-/** The `detail` of a problem document, or the first characters of any other body. */
-const detailOf = (text: string): string => {
+/** The `ErrorModel` of Sayso 0.5.0. */
+const problemSchema = z.object({ status: z.number().int(), detail: z.string().default("") });
+
+/**
+ * The detail of Sayso's problem document, or null for any other error answer. A proxy in front of a
+ * stopped Sayso answers 404, 502 or a page of its own, and that says nothing about a repository.
+ */
+const problemDetailOf = (response: { status: number; contentType: string; text: string }): string | null => {
+  if (!/^application\/problem\+json\b/i.test(response.contentType)) return null;
   try {
-    const parsed: unknown = JSON.parse(text);
-    if (parsed !== null && typeof parsed === "object" && "detail" in parsed && typeof parsed.detail === "string") return parsed.detail.slice(0, 500);
+    const parsed = problemSchema.safeParse(JSON.parse(response.text));
+    return parsed.success && parsed.data.status === response.status ? parsed.data.detail.slice(0, 500) : null;
   } catch {
-    // The body is no JSON.
+    return null;
   }
-  return "";
 };
 
 const suffix = (detail: string): string => (detail === "" ? "" : `: ${detail}`);
@@ -145,9 +151,10 @@ export class HttpSaysoClient implements SaysoClient {
   }
 
   /**
-   * One call. `repository` is the repository the call names, or null: a 404 then means that Sayso does
-   * not know it, or that this Sayso has no service API. The connection route with no repository tells
-   * the two apart.
+   * One call. `repository` is the repository the call names, or null. DI-21.532: only Sayso's own
+   * problem document says that Sayso refused something. Any other error answer, a redirect and an
+   * answer that is no JSON come from a proxy or from a Sayso with no service API, so Sayso is
+   * `unavailable`.
    */
   private async call<T>(
     method: "GET" | "POST",
@@ -157,6 +164,7 @@ export class HttpSaysoClient implements SaysoClient {
     options: { body?: unknown; headers?: Record<string, string>; timeoutMs?: number } = {},
   ): Promise<T> {
     let status: number;
+    let contentType: string;
     let text: string | null;
     try {
       const response = await this.fetchImpl(`${this.options.url.replace(/\/+$/, "")}/api/v1${path}`, {
@@ -174,27 +182,37 @@ export class HttpSaysoClient implements SaysoClient {
         ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       });
       status = response.status;
+      contentType = response.headers.get("content-type") ?? "";
       text = await readTextWithCap(response, MAX_ANSWER_BYTES);
     } catch (error) {
       const cause = error instanceof Error ? (error.cause instanceof Error ? error.cause.message : error.message) : String(error);
       throw new SaysoError("unavailable", `Sayso did not answer: ${this.clean(cause)}`);
     }
-    const detail = this.clean(detailOf(text ?? ""));
-    if (status === 401) throw new SaysoError("unauthorized", "Sayso refused the service key");
-    if (status === 403) throw new SaysoError("forbidden", `the Sayso service key does not allow this${suffix(detail)}`);
-    if (status === 404) {
-      if (repository !== null && (await this.hasServiceApi())) throw new SaysoError("unknown_repository", `Sayso does not know the repository ${repository}`);
-      if (repository === null && path.startsWith("/service/early-reviews/")) throw new SaysoError("refused", "Sayso no longer holds the early review");
-      throw new SaysoError("unsupported", "this Sayso has no service API. It needs version 0.5.0 or later");
+    if (status < 200 || status >= 300) {
+      const problem = problemDetailOf({ status, contentType, text: text ?? "" });
+      if (problem === null) {
+        throw new SaysoError("unavailable", `Sayso answered ${String(status)}, and the answer is not from the service API of Sayso 0.5.0 or later`);
+      }
+      const detail = this.clean(problem);
+      if (status === 401) throw new SaysoError("unauthorized", "Sayso refused the service key");
+      if (status === 403) throw new SaysoError("forbidden", `the Sayso service key does not allow this${suffix(detail)}`);
+      if (status === 404) {
+        // A Sayso that is not set up answers 404 on every route, so the connection route answers first.
+        if (repository !== null) {
+          await this.connection();
+          throw new SaysoError("unknown_repository", `Sayso does not know the repository ${repository}`);
+        }
+        if (path.startsWith("/service/early-reviews/")) throw new SaysoError("refused", "Sayso no longer holds the early review");
+        throw new SaysoError("unavailable", `Sayso answered 404${suffix(detail)}`);
+      }
+      throw new SaysoError(status === 408 || status === 429 || status >= 500 ? "unavailable" : "refused", `Sayso answered ${String(status)}${suffix(detail)}`);
     }
-    if (status === 408 || status === 429 || status >= 500) throw new SaysoError("unavailable", `Sayso answered ${String(status)}${suffix(detail)}`);
-    if (status < 200 || status >= 300) throw new SaysoError(status >= 400 ? "refused" : "unsupported", `Sayso answered ${String(status)}${suffix(detail)}`);
     if (text === null) throw new SaysoError("unreadable", "the answer of Sayso is too large");
     let json: unknown;
     try {
       json = JSON.parse(text);
     } catch {
-      throw new SaysoError("unsupported", "the answer of Sayso is not JSON");
+      throw new SaysoError("unavailable", "the answer is not from the service API of Sayso 0.5.0 or later");
     }
     const parsed = schema.safeParse(json);
     if (!parsed.success) {
@@ -202,17 +220,6 @@ export class HttpSaysoClient implements SaysoClient {
       throw new SaysoError("unreadable", `Factoree cannot read the answer of Sayso (${issue?.path.join(".") ?? ""}: ${issue?.message ?? "wrong shape"})`);
     }
     return parsed.data;
-  }
-
-  /** True when the connection route answers, so a 404 is about the repository. */
-  private async hasServiceApi(): Promise<boolean> {
-    return this.connection().then(
-      () => true,
-      (error: unknown) => {
-        if (error instanceof SaysoError && error.fault === "unsupported") return false;
-        throw error;
-      },
-    );
   }
 
   /** The key can come back in an error text, so it leaves every message. */

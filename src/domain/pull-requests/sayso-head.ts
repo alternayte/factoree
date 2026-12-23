@@ -1,30 +1,32 @@
-import { actingSaysoFindings, noVerdictReason, saysoActs, saysoPending, saysoPlace, type SaysoReview } from "../review/sayso.js";
+import { actingSaysoFindings, noVerdictReason, saysoActs, saysoMuted, saysoPending, saysoPlace, type SaysoReview } from "../review/sayso.js";
 import { findingLabelOf, reviewAppVerdict, type CheckOnCommit, type ReviewThreadOnGitHub } from "./review-apps.js";
 import { MAX_FINDING_BODY_CHARACTERS, MAX_FINDINGS, type ReviewAppFinding } from "./pr-follow-up.js";
 
 /**
  * docs/specs/sayso-early-review.md, "After publication". What the Sayso of the install says about one
  * pull request head.
- * absent: Sayso decides nothing here. The install has no connection, the Sayso has no service API, or
- * its mode for the repository is `off` or `shadow`. Its check then counts as before the spec.
- * unread: Sayso gave no answer. read: the result of the head.
+ * absent: Sayso decides nothing here. The install has no connection, Sayso does not know the
+ * repository, its mode there is `off` or `shadow`, or the product mutes its app. Its check then counts
+ * as before the spec. unread: Sayso gave no answer. read: the result of the head.
  */
 export type SaysoHead =
   | { kind: "absent" }
   | { kind: "unread"; reason: string }
-  /** `appSlug` is the GitHub App of Sayso, or null while the head has no Sayso check (DI-21.533). */
+  /** `appSlug` is the GitHub App of Sayso, or null while Factoree saw no check of it (DI-21.533). */
   | { kind: "read"; review: SaysoReview; appSlug: string | null };
 
 /** DI-21.533. The app whose check run on the head carries the id of the Sayso round. */
 export const saysoAppOf = (checks: readonly CheckOnCommit[], roundId: string | null): string | null =>
   roundId === null ? null : (checks.find((check) => check.kind === "check_run" && check.externalId === roundId)?.appSlug ?? null);
 
-/** The Sayso result of a head, or `absent` where Sayso must not act or the product ignores its app. */
-export const saysoHeadOf = (review: SaysoReview, checks: readonly CheckOnCommit[], denyList: readonly string[]): SaysoHead => {
+/**
+ * The Sayso result of a head, or `absent` where Sayso must not act or the product mutes its app.
+ * `storedSlug` is the app of the install settings, which names the app on a head with no Sayso check.
+ */
+export const saysoHeadOf = (review: SaysoReview, checks: readonly CheckOnCommit[], denyList: readonly string[], storedSlug: string | null = null): SaysoHead => {
   if (!saysoActs(review.mode)) return { kind: "absent" };
-  const appSlug = saysoAppOf(checks, review.roundId);
-  if (appSlug !== null && denyList.some((slug) => slug.toLowerCase() === appSlug)) return { kind: "absent" };
-  return { kind: "read", review, appSlug };
+  const appSlug = saysoAppOf(checks, review.roundId) ?? storedSlug;
+  return saysoMuted(appSlug, denyList) ? { kind: "absent" } : { kind: "read", review, appSlug };
 };
 
 /** The app slug of Sayso, when the API answered for this head. */
@@ -51,6 +53,21 @@ export const saysoHoldLine = (head: SaysoHead): string | null => {
   const more = acting.length - shown.length;
   return `Sayso has ${acting.length === 1 ? "an open finding" : "open findings"} on the head commit: ${shown.join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}.`;
 };
+
+/**
+ * DI-21.541. Why the open majors that Factoree published on the head hold back its L4 merge, or null.
+ * They hold by Factoree's own record, whatever the mode, the mute or the connection is now. A finished
+ * Sayso review of the head and an override on it decide instead.
+ */
+export const openMajorHoldLine = (openMajors: readonly string[], head: SaysoHead): string | null => {
+  if (openMajors.length === 0 || (head.kind === "read" && (head.review.override !== null || head.review.status === "done"))) return null;
+  const more = openMajors.length - 3;
+  return `Factoree published the head commit with ${openMajors.length === 1 ? "an open Sayso finding" : "open Sayso findings"}: ${openMajors.slice(0, 3).join("; ")}${more > 0 ? `; and ${String(more)} more` : ""}. Sayso gave no finished review of it since.`;
+};
+
+/** Each sentence of Sayso and of the recorded open majors that holds the L4 merge of the head back. */
+export const saysoHoldsOf = (head: SaysoHead, openMajors: readonly string[]): string[] =>
+  [saysoHoldLine(head), openMajorHoldLine(openMajors, head)].filter((line) => line !== null);
 
 /** The longest wait between two reads of a head that Sayso holds, and the shortest one. */
 const LONGEST_RECHECK_MS = 6 * 60 * 60_000;

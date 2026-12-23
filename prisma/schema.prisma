@@ -585,7 +585,10 @@ model ReviewFinding {
   attempt        Int
   // The agent claim of SDD section 41. It is recorded and it decides nothing.
   verdict        String
-  // The identifier the Reviewer gave the finding, for example RV-1.
+  // docs/specs/sayso-early-review.md, DI-21.543. `reviewer`: the reviewer session. `sayso`: the early
+  // Sayso review, whose verdict, severity, category and text come from Sayso.
+  source         String   @default("reviewer")
+  // The identifier the Reviewer gave the finding, for example RV-1. `sayso:<ledger id>` for Sayso.
   findingKey     String
   // blocker, high, medium, or low. SDD section 41.
   severity       String
@@ -1114,6 +1117,8 @@ model InstallSettings {
   // docs/specs/sayso-early-review.md. The Sayso of the install and its service key.
   saysoUrl                    String?   @map("sayso_url")
   saysoServiceKeyCipher       String?   @map("sayso_service_key_cipher")
+  // DI-21.540. The GitHub App of the Sayso, read from its first check. A new URL clears it.
+  saysoAppSlug                String?   @map("sayso_app_slug")
   updatedAt                   DateTime  @updatedAt
 }
 
@@ -1394,6 +1399,10 @@ model PullRequest {
   // against its base, and the head they belong to. A head that this names not is read from GitHub.
   checkFiles                  String[]            @default([]) @map("check_files")
   checkFilesHeadSha           String?             @map("check_files_head_sha")
+  // docs/specs/sayso-early-review.md, DI-21.541. The open confirmed majors of the published patch, and
+  // the head they belong to. They hold L4 until Sayso gives a finished review of that head.
+  openMajors                  String[]            @default([]) @map("open_majors")
+  openMajorsHeadSha           String?             @map("open_majors_head_sha")
   // docs/specs/change-sets.md, DI-21.155. The last factoree/change-set commit status Factoree set on
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?             @map("change_set_status_key")

@@ -12,6 +12,7 @@ import { errorSchema, schemaOf, SESSION_SECURITY, useSchemasAsDocumentation } fr
 import type { RunEventStore } from "~/domain/diagnostics/run-event.js";
 import { runDiagnosisOf } from "~/domain/diagnostics/diagnosis.js";
 import { RUN_METRICS } from "~/domain/results/results.js";
+import { REVIEW_FINDING_SOURCES } from "~/domain/review/review-finding-store.js";
 import type { PrismaResultsStore } from "~/persistence/prisma/results.prisma.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import { resultListQuerySchema, runIdsFor, windowOf } from "./results.routes.js";
@@ -168,6 +169,7 @@ export const runDetailSchema = runListItemSchema.extend({
   ),
   findings: z.array(
     z.object({
+      source: z.enum(REVIEW_FINDING_SOURCES),
       attempt: z.number(),
       key: z.string(),
       severity: z.string(),

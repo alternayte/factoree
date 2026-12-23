@@ -16246,6 +16246,13 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "reviewer",
+                              "sayso"
+                            ]
+                          },
                           "attempt": {
                             "type": "number"
                           },
@@ -16272,6 +16279,7 @@
                           }
                         },
                         "required": [
+                          "source",
                           "attempt",
                           "key",
                           "severity",

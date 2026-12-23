@@ -520,6 +520,7 @@ export class PrismaRetroStore {
       verifyCommands: run.evidence.flatMap(({ metadata }) => verifyCommandOf(metadata)),
       events: run.events.map((event) => ({ stage: event.stage, attempt: event.attempt, role: event.role, kind: event.kind, message: event.message, detail: event.detail })),
       reviewFindings: run.reviewFindings.map((finding) => ({
+        source: finding.source,
         attempt: finding.attempt,
         severity: finding.severity,
         category: finding.category,

@@ -31,7 +31,7 @@ import { dropReviewSpriteBuild, prepareCheckSprite, startReviewSpriteBuild } fro
 import type { ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
 import { awaitReview, startReview, type CheckBrief } from "./review.js";
-import { proveOnBase } from "./base-run.js";
+import { proveOnBase, stepBudget } from "./base-run.js";
 import { awaitOriginalTests, startOriginalTests } from "./original-tests.js";
 import { awaitEarlyReview, earlyBlockerCount, earlyRepairLines, earlyReviewFactsOf, startEarlyReview, type EarlyOutcome, type EarlyPullRequest } from "./early-review.js";
 import type { ValidationContract } from "./validation-contract.js";
@@ -149,6 +149,8 @@ class Attempts {
   readonly earlyReviewIds = new Map<string, string>();
   /** docs/specs/proof-without-a-page.md. One Not proven round per run. */
   notProvenRoundUsed = false;
+  /** DI-21.542. When the attempt that runs now started, in milliseconds since the epoch. */
+  attemptStartedAt = 0;
   readonly limit: number;
   /** Issue #43, DI-21.67. A spent budget names its size and where it comes from. */
   readonly spent: { clause: string; hint: string };
@@ -165,6 +167,14 @@ class Attempts {
   /** SDD section 42. False once the repair budget is spent: the next failed check ends the run. */
   get budgetLeft(): boolean {
     return this.repairCount < this.limit;
+  }
+
+  /**
+   * DI-21.542. True when the run can hold another attempt as long as this one, and still has the time
+   * that publication needs. Only a finding that may be published open asks for it.
+   */
+  get timeForAttempt(): boolean {
+    return stepBudget(this.run) >= Math.max(1, Date.now() - this.attemptStartedAt);
   }
 
   private count(): void {
@@ -304,6 +314,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
   for (;;) {
     if (run.remainingMs() === 0) await run.timeout();
     state.implementationStartedAt ??= new Date(Date.now()).toISOString();
+    state.attemptStartedAt = Date.now();
     await run.enter("IMPLEMENTING");
     const implementation = await runImplementer(run, {
       prepared: workspace.work,
@@ -600,13 +611,14 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       run.reviewVerdict = passed.verdict;
       // docs/specs/sayso-early-review.md. A Sayso blocker or a confirmed major starts a repair. With the
       // budget spent, a blocker ends the run and a major is published first under "Needs your attention".
+      // DI-21.542. A run with no time for another attempt publishes its proven work with the major too.
       let sayso: EarlyOutcome | null = null;
       if (early !== null) {
         sayso = await awaitEarlyReview(run, early);
         if (run.stopped) await run.cancel();
         const lines = earlyRepairLines(sayso);
         const blockers = earlyBlockerCount(sayso);
-        if (blockers > 0 || (lines.length > 0 && state.budgetLeft)) {
+        if (blockers > 0 || (lines.length > 0 && state.budgetLeft && state.timeForAttempt)) {
           if (run.liveOriginalTests !== null) await run.cancelOriginalTests();
           await state.repair(
             {
@@ -624,7 +636,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
           continue;
         }
       }
-      const earlyFacts = earlyReviewFactsOf(sayso);
+      const earlyFacts = earlyReviewFactsOf(sayso, state.budgetLeft);
       // docs/specs/check-file-policy.md. The original tests run uses the reviewer's check sprite, which
       // the base run releases, so it ends first. A mark starts no repair.
       const testFiles = passed.testFiles ?? [];

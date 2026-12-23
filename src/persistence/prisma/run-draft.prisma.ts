@@ -1,5 +1,6 @@
 import { isPrFollowUpWorkflowId } from "~/temporal/workflow-id.js";
 import type { FactoreePrismaClient } from "./client.js";
+import { reviewFindingSourceOf } from "~/domain/review/review-finding-store.js";
 import { FOLLOW_UP_STATUSES } from "~/domain/runs/run-recovery.js";
 import {
   NOT_CHECKED_REASON,
@@ -78,6 +79,7 @@ export class PrismaRunDraftStore implements RunDraftStore {
         };
       }),
       findings: ofPatch.map((finding) => ({
+        source: reviewFindingSourceOf(finding.source),
         key: finding.findingKey,
         severity: finding.severity,
         category: finding.category,
@@ -85,11 +87,11 @@ export class PrismaRunDraftStore implements RunDraftStore {
         description: finding.description,
         blocking: finding.blocking,
       })),
-      // DI-21.80. A finished reviewer session, or a finding, of that attempt. A review whose report
+      // DI-21.80. A finished reviewer session, or a finding of it, of that attempt. The early Sayso review is no review session. A review whose report
       // Factoree could not use proved nothing.
       reviewed:
         run.failureReason !== "REVIEW_UNAVAILABLE" &&
-        (ofPatch.length > 0 || reviewers.some((session) => session.attempt === patchAttempt && session.outcome === "finished")),
+        (ofPatch.some((finding) => finding.source === "reviewer") || reviewers.some((session) => session.attempt === patchAttempt && session.outcome === "finished")),
     };
   }
 

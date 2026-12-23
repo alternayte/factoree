@@ -301,6 +301,15 @@ describe("the Sayso connection", () => {
 
       expect((await call(operator.key, "PUT", "", { sayso: { url: "https://elsewhere.example" } })).statusCode).toBe(422);
       expect((await settings.read()).sayso.url).toBe(url);
+
+      // DI-21.540. The app belongs to one Sayso: a save of the same URL keeps it, and another URL clears it.
+      await settings.recordSaysoApp("https://elsewhere.example", "other-app");
+      expect((await settings.read()).sayso.appSlug).toBeNull();
+      await settings.recordSaysoApp(url, "sayso");
+      await settings.update({ sayso: { url } });
+      expect((await settings.read()).sayso.appSlug).toBe("sayso");
+      await settings.update({ sayso: { url: "https://elsewhere.example" } });
+      expect((await settings.read()).sayso.appSlug).toBeNull();
     } finally {
       sayso.close();
     }

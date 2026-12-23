@@ -390,8 +390,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const originalTestsCalls: RunOriginalTestsInput[] = [];
   /** docs/specs/sayso-early-review.md. What Sayso answers per run id. A run with none asks for no early review. */
   const earlyReviewRequests: RequestEarlyReviewInput[] = [];
-  const earlyReviewOutcomes = new Map<string, { request?: (input: RequestEarlyReviewInput) => RequestEarlyReviewOutput; read: (id: string) => ReadEarlyReviewOutput }>();
-  const missingEarlyReviews: Array<{ runId: string; attempt: number; missing: Array<{ repository: string; reason: string }> }> = [];
+  const earlyReviewOutcomes = new Map<string, { request?: (input: RequestEarlyReviewInput) => RequestEarlyReviewOutput | Promise<RequestEarlyReviewOutput>; read: (id: string) => ReadEarlyReviewOutput }>();
+  const missingEarlyReviews: Array<{ runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }> = [];
   /** The fields that the check sprite of one run id has beside the defaults. */
   const checkSprites = new Map<string, Partial<PrepareCheckSandboxActivityOutput>>();
   const originalTestsOutcomes = new Map<string, (attempt: number) => RunOriginalTestsOutput | Promise<RunOriginalTestsOutput>>();
@@ -883,7 +883,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     },
     readEarlyReview: async (activityInput: { id: string }): Promise<ReadEarlyReviewOutput> =>
       earlyReviewOutcomes.get(activityInput.id.split("#")[0] ?? "")?.read(activityInput.id) ?? { kind: "missing", reason: "the harness holds no review" },
-    recordMissingEarlyReview: async (activityInput: { runId: string; attempt: number; missing: Array<{ repository: string; reason: string }> }) => {
+    recordMissingEarlyReview: async (activityInput: { runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }) => {
       missingEarlyReviews.push({ runId: activityInput.runId, attempt: activityInput.attempt, missing: activityInput.missing });
     },
     // The default base run checks nothing, so it judges no check of a harness run.

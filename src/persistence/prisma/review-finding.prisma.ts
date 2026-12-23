@@ -2,9 +2,13 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import type { ReviewCategory, ReviewSeverity } from "~/domain/review/review-report.js";
 import type {
   RecordReviewFindingInput,
+  RecordSaysoFindingInput,
   ReviewFindingRecord,
   ReviewFindingStore,
 } from "~/domain/review/review-finding-store.js";
+
+const SAYSO_BLOCKER_REASON = "Sayso marks the finding as blocking.";
+const SAYSO_MAJOR_REASON = "Sayso confirmed the major with evidence, so it starts a repair and blocks no publication.";
 
 type Row = Prisma.ReviewFindingGetPayload<Record<string, never>>;
 
@@ -81,9 +85,17 @@ export class PrismaReviewFindingStore implements ReviewFindingStore {
     }
   }
 
+  /** DI-21.543. The key holds the attempt, so a second read of the same early review writes nothing new. */
+  async recordSayso(input: RecordSaysoFindingInput): Promise<void> {
+    await this.prisma.reviewFinding.createMany({
+      data: [{ ...input, source: "sayso", verdict: input.blocking ? "fail" : "pass", requirement: "", decisionReason: input.blocking ? SAYSO_BLOCKER_REASON : SAYSO_MAJOR_REASON }],
+      skipDuplicates: true,
+    });
+  }
+
   async listForRun(tenantId: string, runId: string): Promise<ReviewFindingRecord[]> {
     const rows = await this.prisma.reviewFinding.findMany({
-      where: { tenantId, runId },
+      where: { tenantId, runId, source: "reviewer" },
       orderBy: [{ attempt: "asc" }, { findingKey: "asc" }],
     });
     return rows.map(toRecord);

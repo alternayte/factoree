@@ -81,6 +81,8 @@ const build = (
     previewHeadSha: null,
     checkFiles: [],
     checkFilesHeadSha: null,
+    openMajors: [],
+    openMajorsHeadSha: null,
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -268,12 +270,12 @@ const build = (
       ? {}
       : {
           sayso: () =>
-            Promise.resolve({
+            Promise.resolve({ appSlug: null, recordApp: () => Promise.resolve(), client: {
               headReview: () =>
                 options.saysoApi instanceof SaysoError
                   ? Promise.reject(options.saysoApi)
                   : Promise.resolve({ status: "done", reason: "", mode: "gate", verdict: "blocking", override: null, roundId: "round-1", roundUrl: null, findings: [], ...options.saysoApi }),
-            } as unknown as SaysoClient),
+            } as unknown as SaysoClient }),
         }),
     heldDecisionsOf: (workflowId: string) => Promise.resolve(workflowId === sibling.workflowId ? (options.siblingHolds ?? []) : []),
   });

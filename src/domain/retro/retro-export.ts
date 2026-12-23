@@ -33,7 +33,7 @@ export interface RetroRunExport {
   verifyCommands: Array<{ name: string; attempt: number; durationMs: number; passed: boolean }>;
   /** The faults and decisions of the run, with their typed detail and retained logs. */
   events: Array<{ stage: string; attempt: number; role: string | null; kind: string; message: string; detail: unknown }>;
-  reviewFindings: Array<{ attempt: number; severity: string; category: string; description: string; blocking: boolean; decisionReason: string }>;
+  reviewFindings: Array<{ source: string; attempt: number; severity: string; category: string; description: string; blocking: boolean; decisionReason: string }>;
   sessions: Array<{ role: string; attempt: number; runner: string; model: string | null; outcome: string; costUsd: number | null; durationMs: number | null }>;
   /** The path of each kept transcript of the run in the sandbox, relative to the export directory. */
   transcripts: string[];

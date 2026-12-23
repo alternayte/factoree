@@ -46,6 +46,8 @@ const member = (repository: string, number: number, record: Partial<PublishedPul
             previewHeadSha: null,
             checkFiles: [],
             checkFilesHeadSha: null,
+            openMajors: [],
+            openMajorsHeadSha: null,
             bringCurrentHeadSha: null,
             workflowId: `pr:t:${repository}#${String(number)}`,
             ...record,

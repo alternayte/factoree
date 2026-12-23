@@ -149,6 +149,20 @@ describe("PrismaPullRequestStore", () => {
     });
   });
 
+  // docs/specs/sayso-early-review.md, DI-21.541. A merge of the base asks for no early review, and the major is still in the change.
+  it("keeps the open majors on the head of a clean merge, and drops them with a new verified patch", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const repository = await prisma.repository.create({ data: { tenantId, productId, fullName: "acme/api", configSha: "c", githubInstallationId: "42" } });
+      const store = new PrismaPullRequestStore(prisma);
+      const publication = { tenantId, runId, repositoryId: repository.id, number: 12, url: "u", headBranch: "b", headSha: "head-1", baseBranch: "main", autonomyLevel: "L4", baseSha: "base-1" };
+      const { id } = await store.recordPublished({ ...publication, openMajors: ["a major"] });
+      await store.recordEvent(tenantId, id, synchronize("github:m-1", "merge-1"));
+      expect(await store.recordPublished({ ...publication, headSha: "merge-1" })).toMatchObject({ verifiedHeadSha: "merge-1", openMajors: ["a major"], openMajorsHeadSha: "merge-1" });
+      expect(await store.recordPublished({ ...publication, headSha: "head-2", openMajors: [] })).toMatchObject({ openMajors: [], openMajorsHeadSha: "head-2" });
+    });
+  });
+
   it("keeps the preview of the head from its successful deployment, and a new head clears it (DI-21.220)", async () => {
     await withDatabase(async (prisma) => {
       const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);

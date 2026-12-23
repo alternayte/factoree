@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createSaysoActivities, type RequestEarlyReviewInput } from "~/activities/sayso.activities.js";
 import { LocalProcessSandbox } from "~/adapters/sandbox/local/local-process-sandbox.js";
+import type { RecordSaysoFindingInput } from "~/domain/review/review-finding-store.js";
 import type { ProductRecord } from "~/domain/products/product-registry.js";
 import { capturePatch } from "~/domain/publishing/patch.js";
 import { SaysoError, type SaysoClient, type SaysoEarlyRequest, type SaysoFault, type SaysoFinding, type SaysoReview } from "~/domain/review/sayso.js";
@@ -25,6 +26,9 @@ interface Options {
   switchOn?: boolean;
   fault?: SaysoFault;
   review?: Partial<SaysoReview>;
+  /** The Sayso app of the install settings, and the apps the product mutes. */
+  appSlug?: string;
+  denyList?: string[];
 }
 
 /** One checkout with a captured change, and a Sayso that records what it receives. */
@@ -50,8 +54,9 @@ const build = async (options: Options = {}) => {
   writeFileSync(join(path, "a.txt"), "three\n");
 
   const requests: SaysoEarlyRequest[] = [];
+  const stored: RecordSaysoFindingInput[] = [];
   const client: SaysoClient = {
-    connection: () => Promise.resolve({ version: "0.5.0", mode: options.mode ?? "gate" }),
+    connection: () => (options.appSlug === undefined ? Promise.resolve({ version: "0.5.0", mode: options.mode ?? "gate" }) : Promise.reject(new Error("no call was expected"))),
     requestEarlyReview: (request) => {
       requests.push(request);
       return options.fault === undefined ? Promise.resolve({ id: "early-1" }) : Promise.reject(new SaysoError(options.fault, `Sayso said no to ${SECRET}`));
@@ -63,12 +68,18 @@ const build = async (options: Options = {}) => {
     headReview: () => Promise.reject(new Error("not used")),
   };
   const activities = createSaysoActivities({
-    sayso: () => Promise.resolve(options.connected === false ? null : client),
-    products: { findById: () => Promise.resolve({ earlySaysoReview: options.switchOn ?? true } as unknown as ProductRecord) },
+    sayso: () => Promise.resolve(options.connected === false ? null : { client, appSlug: options.appSlug ?? null, recordApp: () => Promise.resolve() }),
+    products: { findById: () => Promise.resolve({ earlySaysoReview: options.switchOn ?? true, reviewAppDenyList: options.denyList ?? [] } as unknown as ProductRecord) },
     sandbox,
     secrets: new MemorySecretStore(),
     redactor,
     logger: createLogger({ level: "silent", redactor }),
+    reviewFindings: {
+      recordSayso: (finding) => {
+        stored.push(finding);
+        return Promise.resolve();
+      },
+    },
     runPageUrl: (runId) => `https://factoree.example/runs/${runId}`,
   });
   const input: RequestEarlyReviewInput = {
@@ -76,7 +87,7 @@ const build = async (options: Options = {}) => {
     target: { repository: "Acme/App", path, baseSha, treeSha: captured.treeSha, patchSha256: captured.patchSha256 },
     changeSet: false, title: `Name the state ${SECRET}`, previousId: "early-0", pullRequest: 7,
   };
-  return { activities, input, requests, captured, baseSha };
+  return { activities, input, requests, captured, baseSha, stored };
 };
 
 /** docs/specs/sayso-early-review.md, "The early review". */
@@ -113,7 +124,7 @@ describe("requestEarlyReview", { timeout: 30_000 }, () => {
     expect(requests).toEqual([]);
   });
 
-  it.each([[{ connected: false }], [{ switchOn: false }], [{ mode: "shadow" }], [{ mode: "off" }], [{ fault: "unknown_repository" }]] as Options[][])(
+  it.each([[{ connected: false }], [{ switchOn: false }], [{ mode: "shadow" }], [{ mode: "off" }], [{ fault: "unknown_repository" }], [{ appSlug: "sayso", denyList: ["Sayso"] }]] as Options[][])(
     "is off with %o",
     async (options) => {
       const { activities, input } = await build(options);
@@ -130,7 +141,7 @@ describe("requestEarlyReview", { timeout: 30_000 }, () => {
 });
 
 describe("readEarlyReview", { timeout: 30_000 }, () => {
-  const read = { tenantId: "tenant-1", productId: "product-1", id: "early-1", repository: "acme/app", changeSet: false };
+  const read = { tenantId: "tenant-1", productId: "product-1", runId: "run-1", attempt: 2, id: "early-1", repository: "acme/app", changeSet: false };
   const finding: SaysoFinding = {
     id: "S-1", status: "open", severity: "blocker", category: "security", blocking: true, preExisting: false, evidence: "test", challenge: "confirmed",
     path: "src/a.ts", startLine: 3, endLine: 4, title: "A key leaks", body: `The log prints ${SECRET}. ${"x".repeat(9_000)}`,
@@ -145,6 +156,18 @@ describe("readEarlyReview", { timeout: 30_000 }, () => {
     expect(answer.findings[0]?.body).toHaveLength(4_000);
     expect(JSON.stringify(answer)).not.toContain(SECRET);
     expect(JSON.stringify(answer)).not.toContain("S-1");
+  });
+
+  // DI-21.543. The draft rule and the follow-up run read the stored findings after a failed run.
+  it("stores each acting finding with the run and its attempt, redacted, and no listed one", async () => {
+    const minor = { ...finding, id: "S-3", severity: "minor", blocking: false };
+    const { activities, stored } = await build({ review: { findings: [finding, { ...finding, id: "S-2", severity: "major", blocking: false }, minor] } });
+    await activities.readEarlyReview(read);
+    expect(stored.map(({ runId, attempt, findingKey, severity, blocking, evidence }) => [runId, attempt, findingKey, severity, blocking, evidence])).toEqual([
+      ["run-1", 2, "sayso:S-1", "blocker", true, "src/a.ts:3-4"],
+      ["run-1", 2, "sayso:S-2", "major", false, "src/a.ts:3-4"],
+    ]);
+    expect(JSON.stringify(stored)).not.toContain(SECRET);
   });
 
   it("waits through an outage and ends without a verdict after a failed round", async () => {

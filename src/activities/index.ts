@@ -90,7 +90,7 @@ import type { RunDraftStore } from "~/domain/runs/run-draft.js";
 import { createIssueStatusActivities } from "./issue-status.activities.js";
 import type { IssueStatusPort } from "~/domain/runs/issue-status.js";
 import { createSaysoActivities } from "./sayso.activities.js";
-import type { SaysoClient } from "~/domain/review/sayso.js";
+import type { InstallSayso } from "~/domain/review/sayso.js";
 import { createPullRequestActivities, type PullRequestActivityDependencies } from "./pull-request.activities.js";
 import type { DeployPort } from "~/domain/pull-requests/deploys.js";
 import type { ChangeSetStore, CommitStatusPort } from "~/domain/pull-requests/change-set-status.js";
@@ -293,7 +293,7 @@ export interface ActivityDependencies {
   /** docs/specs/pr-feedback-loop.md. The slug of Factoree's own GitHub App, from the install settings. */
   factoreeAppSlug?: (() => Promise<string | null>) | undefined;
   /** docs/specs/sayso-early-review.md. The Sayso of the install, or null with no connection. Absent means none. */
-  sayso?: (() => Promise<SaysoClient | null>) | undefined;
+  sayso?: (() => Promise<InstallSayso | null>) | undefined;
   /** docs/specs/self-retro.md, DI-21.434. Keeps the dropped review app findings. Absent in a test. */
   triageDrops?: PullRequestActivityDependencies["triageDrops"];
   /** docs/specs/pr-comments.md, DI-21.463. The decisions the PR workflow of another member of a change set holds. */
@@ -856,6 +856,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     redactor: dependencies.redactor,
     logger: dependencies.logger,
     events: dependencies.events,
+    reviewFindings: dependencies.reviewFindings,
     runPageUrl: dependencies.runPageUrl,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),

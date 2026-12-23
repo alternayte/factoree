@@ -369,10 +369,10 @@ describe("pullRequestWorkflow", () => {
         readPullRequestMergeability: async () => ({ mergeability: "clean" }),
         planProofPackAmendment: async () => ({ amend: null }),
         acknowledgeHumanDecision: async () => ({ accepted: true }),
-        readReviewSettle: async () => {
+        readReviewSettle: async (input: { openedBy?: string }) => {
           times.settle?.push(now());
           reads += 1;
-          return { pending: reads <= pendingReads, complete: complete && reads > pendingReads };
+          return { pending: reads <= pendingReads, complete: complete && input.openedBy === "sayso" && reads > pendingReads };
         },
         planSettledFollowUp: async (input: { decisions: unknown[] }) => {
           times.plan?.push(now());
@@ -436,6 +436,33 @@ describe("pullRequestWorkflow", () => {
     expect((times.plan?.[0] ?? 0) - (times.take?.[1] ?? 0)).toBeLessThan(60_000);
     expect((times.plan?.[1] ?? 0) - (times.take?.[2] ?? 0)).toBeGreaterThanOrEqual(2 * 60_000);
     expect(planned).toEqual([[], [mention]]);
+  });
+
+  // DI-21.537. A second CI failure can follow the first one, and one run must take both.
+  it("keeps the quiet window of a settle that a failed CI check opened, although each review app completed its check", async () => {
+    const { worker, taskQueue, times, planned } = await settleWorker(0, true);
+    const failed: PullRequestEvent = {
+      kind: "check_run", deliveryId: "github:check-1", action: "completed", checkRunId: 7, name: "test", appSlug: "github-actions", headSha: "head-1", status: "completed", conclusion: "failure", detailsUrl: null,
+    };
+    const bot: PullRequestEvent = { ...review, deliveryId: "github:review-bot-4", reviewerLogin: "sayso[bot]", reviewerType: "Bot", body: "" };
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.signalWithStart(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-settle-4" }],
+        signal: pullRequestEventSignal,
+        signalArgs: [failed],
+      });
+      await waitFor(() => (times.take?.length ?? 0) === 1, "the failed check");
+      await handle.signal(pullRequestEventSignal, bot);
+      await waitFor(() => (times.take?.length ?? 0) === 2, "the review");
+      await environment.sleep("3 minutes");
+      await waitFor(() => planned.length === 1, "the plan");
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
+    expect((times.plan?.[0] ?? 0) - (times.take?.[1] ?? 0)).toBeGreaterThanOrEqual(2 * 60_000);
+    expect(planned).toEqual([[]]);
   });
 
   it("holds a human decision for the plan, and plans at the upper wait while a check never finishes", async () => {

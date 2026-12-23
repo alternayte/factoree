@@ -3889,6 +3889,7 @@ export type GetRunResponses = {
       reason: string;
     }>;
     findings: Array<{
+      source: "reviewer" | "sayso";
       attempt: number;
       key: string;
       severity: string;

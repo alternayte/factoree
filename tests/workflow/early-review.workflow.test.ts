@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Context } from "@temporalio/activity";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
-import type { ReadEarlyReviewOutput } from "~/activities/sayso.activities.js";
+import type { ReadEarlyReviewOutput, RequestEarlyReviewOutput } from "~/activities/sayso.activities.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
 import type { EarlyFinding } from "~/domain/review/sayso.js";
 import { stopSignal } from "~/workflows/agent-run.workflow.js";
@@ -137,6 +137,44 @@ describe("the early Sayso review of a run", () => {
     expect(ofRun(harness.missingEarlyReviews, "early-deadline")[0]?.missing[0]?.reason).toBe("the run deadline left no time to wait for Sayso");
   });
 
+  it("asks for no review that the run has no time to wait for", async () => {
+    harness.earlyReviewOutcomes.set("run-early-no-time", { read: () => done() });
+    expect((await run("early-no-time", { maxRunMinutes: 11 })).status).toBe("READY_FOR_HUMAN");
+    expect(ofRun(harness.earlyReviewRequests, "early-no-time")).toEqual([]);
+    expect(ofRun(harness.missingEarlyReviews, "early-no-time")[0]?.missing[0]?.reason).toBe("the run deadline left no time to ask Sayso for it");
+  });
+
+  // DI-21.542. Another attempt as long as this one does not fit, and the work of this one is proven.
+  it("publishes an open major when the run has no time for another attempt, and still repairs a blocker", async () => {
+    const after = (last: EarlyFinding) => {
+      let reads = 0;
+      return { read: () => ((reads += 1) < 20 ? { kind: "pending" as const } : done(...(reads === 20 ? [last] : []))) };
+    };
+    harness.earlyReviewOutcomes.set("run-early-late-major", after(finding({ rank: "major", severity: "major" })));
+    harness.earlyReviewOutcomes.set("run-early-late-blocker", after(finding()));
+    expect((await run("early-late-major", { maxRunMinutes: 25 })).status).toBe("READY_FOR_HUMAN");
+    expect(ofRun(harness.implementCalls, "early-late-major")).toHaveLength(1);
+    expect(ofRun(harness.proofPackCalls, "early-late-major")[0]?.earlyReview).toMatchObject({ unrepaired: "time", openMajors: [{ title: "The parser reads null" }] });
+    await run("early-late-blocker", { maxRunMinutes: 25 });
+    expect(ofRun(harness.implementCalls, "early-late-blocker")).toHaveLength(2);
+  });
+
+  // DI-21.535. The next request cannot name a review whose id never came, so the run event says it.
+  it("records that Sayso can hold a request that got no answer", async () => {
+    const session = "early-lost-id";
+    harness.earlyReviewOutcomes.set(`run-${session}`, {
+      request: (input) => {
+        if (input.attempt === 1) throw new Error("the socket closed");
+        return { kind: "requested", id: `run-${session}#2` };
+      },
+      read: () => done(),
+    });
+    harness.reviewOutcomes.set(`run-${session}`, (attempt) => (attempt > 1 ? {} : { passed: false, verdict: "fail", blockingCount: 1, summary: "One blocker.", failures: ["REV-001: the retry is gone."] }));
+    expect((await run(session)).status).toBe("READY_FOR_HUMAN");
+    expect(ofRun(harness.missingEarlyReviews, session)).toEqual([{ runId: `run-${session}`, attempt: 1, missing: [{ repository: "acme/primary", reason: "the socket closed", idUnknown: true }] }]);
+    expect(ofRun(harness.earlyReviewRequests, session).at(-1)).toMatchObject({ attempt: 2, previousId: null });
+  });
+
   it("ends the wait at a stop", async () => {
     let reads = 0;
     harness.earlyReviewOutcomes.set("run-early-stop", {
@@ -216,5 +254,29 @@ describe("the early Sayso review of a run", () => {
     expect(ofRun(harness.earlyReviewRequests, session).map((entry) => entry.pullRequest)).toEqual([7]);
     expect(ofRun(harness.implementCalls, session)[0]?.repairFindings[0]).toContain("Review app finding (sayso S-1, blocker, correctness) at src/a.ts:3.");
     expect(harness.handledThreadCalls.at(-1)?.kept).toMatchObject([{ defect: "The parser reads null" }]);
+  });
+
+  // The last test of the file: the test server skips no time while the activity it leaves behind is open.
+  it("ends at a stop while Sayso takes the request", async () => {
+    let answer: (output: RequestEarlyReviewOutput) => void = () => undefined;
+    let asked = false;
+    harness.earlyReviewOutcomes.set("run-early-stop-request", {
+      request: () => {
+        asked = true;
+        return new Promise((resolve) => (answer = resolve));
+      },
+      read: () => done(),
+    });
+    const result = await harness.runWorker(async () => {
+      const handle = await harness.start("early-stop-request");
+      await waitFor(() => asked, "the request");
+      await handle.signal(stopSignal);
+      const ended = await handle.result();
+      // Sayso takes the request after the run ended, and the late answer harms nothing.
+      answer({ kind: "requested", id: "run-early-stop-request#1" });
+      return ended;
+    });
+    expect(result.status).toBe("CANCELLED");
+    expect(ofRun(harness.publishCalls, "early-stop-request")).toEqual([]);
   });
 });

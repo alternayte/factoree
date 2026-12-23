@@ -98,14 +98,23 @@ describe("HttpSaysoClient (docs/specs/sayso-early-review.md)", () => {
     expect(review.findings[0]).toMatchObject({ id: "S-2", evidence: "trace", challenge: "downgraded", startLine: 4, preExisting: false });
   });
 
-  it("tells an unknown repository from a Sayso with no service API", async () => {
+  // DI-21.532. A proxy answers for a stopped Sayso, and that must never read as "Sayso has nothing to say".
+  it("takes a 404 as Sayso's own only from its problem document", async () => {
     const known = await serve(({ url }) => (url.includes("repository=") ? problem(404, "Sayso does not know the repository") : { status: 200, body: { version: "0.5.0" } }));
     await expect(known.client.connection("acme/app")).rejects.toMatchObject({ fault: "unknown_repository" });
     await new Promise<void>((resolve) => server?.close(() => resolve()));
 
-    const old = await serve(() => ({ status: 404, body: "404 page not found" }));
-    await expect(old.client.connection("acme/app")).rejects.toMatchObject({ fault: "unsupported" });
-    await expect(old.client.requestEarlyReview(request)).rejects.toMatchObject({ fault: "unsupported" });
+    for (const answer of [
+      { status: 404, body: "404 page not found", headers: { "content-type": "text/plain" } },
+      { status: 404, body: { status: 404, detail: "no app" }, headers: { "content-type": "application/json" } },
+      { status: 200, body: "<html>Parked</html>", headers: { "content-type": "text/html" } },
+      { status: 403, body: "<html>Denied</html>", headers: { "content-type": "text/html" } },
+    ]) {
+      const proxy = await serve(() => answer);
+      await expect(proxy.client.headReview("acme/app", 7, "d".repeat(40))).rejects.toMatchObject({ fault: "unavailable" });
+      await expect(proxy.client.requestEarlyReview(request)).rejects.toMatchObject({ fault: "unavailable" });
+      await new Promise<void>((resolve) => server?.close(() => resolve()));
+    }
   });
 
   it("names each fault, follows no redirect and never repeats the service key", async () => {
@@ -125,7 +134,7 @@ describe("HttpSaysoClient (docs/specs/sayso-early-review.md)", () => {
     expect((await fault(503)).fault).toBe("unavailable");
     expect((await fault(422, `bad key ${KEY}`)).message).not.toContain(KEY);
     const before = seen.length;
-    expect((await fault(307, "", { location: "/elsewhere" })).fault).toBe("unsupported");
+    expect((await fault(307, "", { location: "/elsewhere" })).fault).toBe("unavailable");
     expect(seen.length).toBe(before + 1);
     const closed = new HttpSaysoClient({ url: "http://127.0.0.1:1", serviceKey: KEY });
     await expect(closed.connection()).rejects.toMatchObject({ fault: "unavailable" });
