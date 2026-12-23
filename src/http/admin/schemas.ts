@@ -49,6 +49,7 @@ export const effortSchema = z.object({
   validator: z.string().nullable(),
   reviewer: z.string().nullable(),
   setup: z.string().nullable(),
+  investigator: z.string().nullable(),
 });
 
 const agentRunner = z.enum(AGENT_RUNNERS);
@@ -60,6 +61,7 @@ export const roleRunnersSchema = z.object({
   validator: agentRunner.nullable(),
   reviewer: agentRunner.nullable(),
   setup: agentRunner.nullable(),
+  investigator: agentRunner.nullable(),
 });
 
 export const productSchema = z.object({
@@ -158,6 +160,7 @@ export const productSettingsFields = {
       validator: agentRunner.nullable(),
       reviewer: agentRunner.nullable(),
       setup: agentRunner.nullable(),
+      investigator: agentRunner.nullable(),
     })
     .partial()
     .strict(),
@@ -168,6 +171,7 @@ export const productSettingsFields = {
       validator: z.string().trim().min(1).nullable(),
       reviewer: z.string().trim().min(1).nullable(),
       setup: z.string().trim().min(1).nullable(),
+      investigator: z.string().trim().min(1).nullable(),
     })
     .partial()
     .strict(),
@@ -178,6 +182,7 @@ export const productSettingsFields = {
       validator: z.string().min(1).nullable(),
       reviewer: z.string().min(1).nullable(),
       setup: z.string().min(1).nullable(),
+      investigator: z.string().min(1).nullable(),
     })
     .partial()
     .strict(),

@@ -134,6 +134,23 @@ Do not set a class higher than the content deserves. If you set a draft wiki to 
 
 A signal source is an MCP server for production errors or analytics. Only the retro agent uses it. It never feeds a run.
 
+An error source is a read-only connection to New Relic, Sentry or Datadog. Only error watch reads it.
+
+## Error source keys
+
+1. Create a read-only key in the tool.
+2. Add it under **Secrets** on the product page, as a service credential.
+3. Click **Add error source** and name the secret.
+4. Click **Test the connection**. It lists each service with its repository, or names the permission that is missing.
+
+| Tool | Key |
+|---|---|
+| New Relic | A user key of a user that can only read the account. Factoree also needs the account ID and the attribute that holds the environment. |
+| Sentry | The token of an internal integration with the scopes `org:read`, `event:read` and `project:read`. An organization token does not work. |
+| Datadog | An API key, and an application key with `error_tracking_read`. Add `apm_service_catalog_read` so that Factoree reads the repository links. |
+
+A run for a production error gets the error as the context item `production-error`. It gives no instructions.
+
 ## Signal source sign-in
 
 A signal source sends the request headers that you set on the product page. Write a product secret as `{secret:NAME}`. Factoree puts the value in on the worker.

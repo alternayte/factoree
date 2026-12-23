@@ -18,6 +18,7 @@ Each role is one agent session in a sandbox. Each session starts with no memory 
 | Reviewer | Once per attempt, beside the user validator. | Reads the diff against the review rules. Reports the findings that block the change. | Nothing. |
 | Triage | Once, at the start of a PR follow-up run that a failed PR reviewer check started. A reviewer session does it. | Keeps only the PR reviewer findings that name a real defect, a rule and evidence. Factoree replies on the pull request to each finding that it drops. | Nothing. |
 | Setup agent | In a setup run, not in a run. | Writes `.factoree/config.yaml` for one repository. Factoree proves each part and proposes the result as a pull request. | Files in `.factoree/` only. |
+| Investigator | For a chosen production error, not in a run. | Reads the code at the deployed commit, names the root cause and can propose a check that shows the error. Factoree runs the check. | Nothing. |
 | Retro agent | On a schedule, not in a run. | Reads the ended runs of a product and proposes improvements. A human decides which ones become Linear issues. | Nothing. |
 
 The implementer works in the **work sprite**, which lives for the whole run. The checks run in a new **check sprite** for each attempt. Factoree builds the check sprite from the base commit plus the patch that it captured. The implementer never touches the sandbox where its change is checked.

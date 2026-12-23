@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { SelectedContextItem } from "./conflicts.js";
 import type { ContextSourceKind } from "./context-source-configuration.js";
-import { RESERVED_CONTEXT_SOURCE_IDS } from "./context-source-configuration.js";
+import { PRODUCTION_ERROR_SOURCE_ID, RESERVED_CONTEXT_SOURCE_IDS } from "./context-source-configuration.js";
 import type { ContextSourceRegistry } from "./context-source-registry.js";
 import {
   imageFileName,
@@ -104,6 +104,7 @@ export const deliverableItems = (items: SelectedContextItem[]): SelectedContextI
     (item) =>
       (item.classification === "required" || item.classification === "reference") &&
       (isDeliveredLinearItem(item) ||
+        item.reference.sourceId === PRODUCTION_ERROR_SOURCE_ID ||
         !(RESERVED_CONTEXT_SOURCE_IDS as readonly string[]).includes(item.reference.sourceId)),
   );
 

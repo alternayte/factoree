@@ -782,6 +782,10 @@ model Product {
   effortReviewer               String?
   // docs/specs/repository-setup-and-services.md. Null means the implementer's effort.
   effortSetup                  String?                      @map("effort_setup")
+  // docs/specs/error-watch.md. The investigator role of error watch.
+  runnerInvestigator           String?                      @map("runner_investigator")
+  modelInvestigator            String?                      @map("model_investigator")
+  effortInvestigator           String?                      @map("effort_investigator")
   // The silence limit: an agent session that writes no output for this many minutes is hung.
   silenceMinutes               Int                          @default(10)
   // Issue #39, DI-21.66. The most criteria a refiner proposal may hold, 1 to 50.
@@ -825,6 +829,11 @@ model Product {
   // docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a
   // repository of the product with a slow test command. Off by default.
   automaticTestReviews         Boolean                      @default(false) @map("automatic_test_reviews")
+  // docs/specs/error-watch.md. The events in 14 days that a new or an old error needs, and the most
+  // issues and USD that error watch may spend on the product in one UTC day.
+  errorMinEvents               Int                          @default(10) @map("error_min_events")
+  errorDailyIssueCap           Int                          @default(5) @map("error_daily_issue_cap")
+  errorDailyCostCapUsd         Float                        @default(10) @map("error_daily_cost_cap_usd")
   // docs/specs/s3-object-store.md. Days after which video and traces leave the object store. Null keeps them.
   evidenceRetentionDays        Int?                         @map("evidence_retention_days")
   // docs/specs/cost-limits.md. The cost cap of one run and the budget of one UTC calendar month, in
@@ -856,6 +865,9 @@ model Product {
   retroGatewaySessions         RetroGatewaySession[]
   transcripts                  AgentTranscript[]
   testReviews                  TestReview[]
+  errorSources                 ErrorSource[]
+  productionErrors             ProductionError[]
+  errorInvestigations          ErrorInvestigation[]
 
   @@unique([tenantId, slug])
   // One Linear team maps to at most one Product. This constraint makes the routing rule of
@@ -1543,6 +1555,9 @@ model SessionPulse {
   retroId      String?          @map("retro_id")
   retro        Retro?           @relation(fields: [retroId], references: [id], onDelete: Cascade)
   productId    String?          @map("product_id")
+  // docs/specs/error-watch.md. The investigation of an investigator session.
+  investigationId String?             @map("investigation_id")
+  investigation   ErrorInvestigation? @relation(fields: [investigationId], references: [id], onDelete: Cascade)
   role         String
   // read, edit, shell, browser or think.
   toolKind     String           @map("tool_kind")
@@ -1552,6 +1567,7 @@ model SessionPulse {
   @@index([runId, createdAt])
   @@index([setupId, createdAt])
   @@index([retroId, createdAt])
+  @@index([investigationId, createdAt])
   @@index([tenantId, createdAt])
   @@map("session_pulse")
 }
@@ -2118,4 +2134,159 @@ model ContextGatewayCall {
   @@index([sessionId])
   @@index([runId, kind])
   @@map("context_gateway_call")
+}
+
+// docs/specs/error-watch.md. A product's read-only connection to New Relic, Sentry or Datadog.
+model ErrorSource {
+  id               String            @id @default(uuid())
+  tenantId         String            @map("tenant_id")
+  productId        String            @map("product_id")
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name             String
+  // newrelic, sentry or datadog.
+  tool             String
+  // The region or the URL of the tool and what it needs beside the key, by tool.
+  settings         Json
+  // The names of the product secrets that hold the keys, by key. Never a value.
+  secrets          Json
+  environments     String[]          @default(["production"])
+  // Each rule: service and repository.
+  serviceRules     Json              @default("[]") @map("service_rules")
+  enabled          Boolean           @default(true)
+  // An error first seen before this existed before the connection.
+  connectedAt      DateTime          @default(now()) @map("connected_at")
+  // The end of the last successful read. A failed read does not move it.
+  readPosition     DateTime?         @map("read_position")
+  lastCheckAt      DateTime?         @map("last_check_at")
+  lastError        String?           @map("last_error")
+  // The SHA-256 of the token of the alert URL. Null means the source has no alert URL.
+  alertTokenSha256 String?           @unique @map("alert_token_sha256")
+  // The last check that the alert URL started.
+  alertCheckAt     DateTime?         @map("alert_check_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  errors           ProductionError[]
+
+  @@unique([productId, name])
+  @@index([tenantId])
+  @@map("error_source")
+}
+
+// docs/specs/error-watch.md. One error of a tool, by the error ID of the tool. The row stays when its
+// source goes and when its details expire, so no later read creates a second issue for it.
+model ProductionError {
+  id                 String                 @id @default(uuid())
+  tenantId           String                 @map("tenant_id")
+  productId          String                 @map("product_id")
+  product            Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sourceId           String?                @map("source_id")
+  source             ErrorSource?           @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  tool               String
+  toolErrorId        String                 @map("tool_error_id")
+  service            String?
+  errorClass         String                 @map("error_class")
+  // Redacted error text. Null after the retention.
+  message            String?
+  url                String?
+  firstSeenAt        DateTime               @map("first_seen_at")
+  lastSeenAt         DateTime               @map("last_seen_at")
+  users              Int                    @default(0)
+  // The events of the last 14 days, from the stored counts.
+  events             Int                    @default(0)
+  // True for an error first seen before the source was connected.
+  existedBefore      Boolean                @map("existed_before")
+  // seen, waiting, choose_repository, investigating, inconclusive, issue, fixed_on_default_branch or dismissed.
+  state              String                 @default("seen")
+  stateAt            DateTime               @default(now()) @map("state_at")
+  // new, old, returning or spiking: why Factoree chose it.
+  chosenAs           String?                @map("chosen_as")
+  // Why a waiting error does not start yet.
+  waitReason         String?                @map("wait_reason")
+  repositoryFullName String?                @map("repository_full_name")
+  // link, rule, stack or person: how the repository matched.
+  repositoryMatch    String?                @map("repository_match")
+  // The redacted stack trace, trace and logs of the newest read. Null after the retention.
+  details            Json?
+  detailsAt          DateTime?              @map("details_at")
+  // The commit that ran when the error happened, as the tool names it.
+  deployedCommit     String?                @map("deployed_commit")
+  dismissedBy        String?                @map("dismissed_by")
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+  counts             ProductionErrorCount[]
+  investigations     ErrorInvestigation[]
+
+  @@unique([productId, tool, toolErrorId])
+  @@index([tenantId, state])
+  @@index([productId, state])
+  @@map("production_error")
+}
+
+// docs/specs/error-watch.md. The events of one error in one hour, so a spike is computed the same way for each tool.
+model ProductionErrorCount {
+  errorId String          @map("error_id")
+  error   ProductionError @relation(fields: [errorId], references: [id], onDelete: Cascade)
+  hour    DateTime
+  events  Int
+
+  @@id([errorId, hour])
+  @@index([hour])
+  @@map("production_error_count")
+}
+
+// docs/specs/error-watch.md. One investigation of one error: its session, its result, its issue and
+// what Factoree measured after the deploy of the fix.
+model ErrorInvestigation {
+  id                    String          @id @default(uuid())
+  tenantId              String          @map("tenant_id")
+  productId             String          @map("product_id")
+  product               Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  errorId               String          @map("error_id")
+  error                 ProductionError @relation(fields: [errorId], references: [id], onDelete: Cascade)
+  // running, finished or failed.
+  status                String
+  // cause, inconclusive or fixed_on_default_branch.
+  outcome               String?
+  // Why it ended with no cause, or what Factoree could not check.
+  reason                String?
+  repositoryFullName    String          @map("repository_full_name")
+  // The commit that the investigator read, and the head of the default branch at that time.
+  baseSha               String?         @map("base_sha")
+  headSha               String?         @map("head_sha")
+  promptVersion         String?         @map("prompt_version")
+  runner                String?
+  model                 String?
+  effort                String?
+  costUsd               Float?          @map("cost_usd")
+  // How many of its sandboxes a run took.
+  evictions             Int             @default(0)
+  cause                 String?
+  // Each cited line: repository, file, line and text.
+  citations             Json            @default("[]")
+  // The proposed reproduction and the result of each run of it.
+  reproduction          Json?
+  reproduced            Boolean         @default(false)
+  linearIssueId         String?         @map("linear_issue_id")
+  linearIssueIdentifier String?         @map("linear_issue_identifier")
+  linearIssueUrl        String?         @map("linear_issue_url")
+  issueCreatedAt        DateTime?       @map("issue_created_at")
+  // The person who created the issue of an inconclusive error. Null when Factoree created it.
+  issueCreatedBy        String?         @map("issue_created_by")
+  delegated             Boolean         @default(false)
+  // When Factoree saw the issue in a completed or canceled state.
+  issueClosedAt         DateTime?       @map("issue_closed_at")
+  // Each comparison after a deploy: the pull requests, the times, the counts and the result.
+  measurements          Json            @default("[]")
+  // stopped, continues, not_enough_data or not_checked: the result of the newest comparison.
+  deployResult          String?         @map("deploy_result")
+  followUpWorkflowId    String?         @map("follow_up_workflow_id")
+  startedAt             DateTime        @default(now()) @map("started_at")
+  endedAt               DateTime?       @map("ended_at")
+  pulses                SessionPulse[]
+
+  @@index([errorId, startedAt])
+  @@index([productId, startedAt])
+  @@index([tenantId, linearIssueId])
+  @@index([productId, issueCreatedAt])
+  @@map("error_investigation")
 }

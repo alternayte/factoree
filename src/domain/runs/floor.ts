@@ -15,6 +15,8 @@ export interface FloorData {
   setups: FloorSetup[];
   /** docs/specs/retro-agent.md. The retros of the window: a consultant walks the lines they read. */
   retros: FloorRetro[];
+  /** docs/specs/error-watch.md. The error investigations of the window, on the line of their product. */
+  investigations: FloorInvestigation[];
   pulses: FloorPulse[];
   throughput: FloorThroughputDay[];
 }
@@ -91,11 +93,24 @@ export interface FloorRetro {
   endedAt: Date | null;
 }
 
+/** docs/specs/error-watch.md. One investigation of a production error on the floor. */
+export interface FloorInvestigation {
+  id: string;
+  /** The error, whose page the floor links. */
+  errorId: string;
+  productId: string;
+  errorClass: string;
+  status: "running" | "finished" | "failed";
+  startedAt: Date;
+  endedAt: Date | null;
+}
+
 export interface FloorPulse {
   runId: string | null;
   setupId: string | null;
   /** docs/specs/retro-agent.md. The retro and the product of a retro session's pulse. */
   retroId: string | null;
+  investigationId: string | null;
   productId: string | null;
   role: string;
   toolKind: ToolKind;

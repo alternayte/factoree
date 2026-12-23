@@ -287,8 +287,6 @@ Spec: [`docs/specs/egress-honesty-and-issue-status.md`](../specs/egress-honesty-
 
 Spec: [`docs/specs/error-watch.md`](../specs/error-watch.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A Sentry, a Datadog and a New Relic source each pass the connection test, which lists their services with a repository. | not run | by hand |  |  |  |  |  |

@@ -1,3 +1,4 @@
+import { issueTaskText, type ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
 import { visibleIssueText, type HiddenText } from "~/domain/context/hidden-text.js";
 import { createHash } from "node:crypto";
 import type { Logger } from "~/telemetry/logger.js";
@@ -143,6 +144,8 @@ export interface PullRequestActivityDependencies {
   reviews: PullRequestReviewPort;
   repositories: Pick<RepositoryRegistry, "listByProduct">;
   workItems: WorkItemPort;
+  /** docs/specs/error-watch.md. Finds the production error of an issue. */
+  productionErrors?: ProductionErrorIssues | undefined;
   /** The GitHub web URL from the install settings. */
   repositoryBaseUrl: () => Promise<string>;
   productPageUrl?: ((productId: string) => string) | undefined;
@@ -594,7 +597,7 @@ const runStartOf = async (
   if (origin.linearIssueId !== null) {
     try {
       const facts = await dependencies.workItems.facts(origin.linearAgentSessionId, origin.linearIssueId);
-      const visible = visibleIssueText(facts.title ?? title, facts.description ?? "");
+      const visible = visibleIssueText(facts.title ?? title, await issueTaskText(dependencies.productionErrors, input.tenantId, origin.linearIssueId, facts.description ?? ""));
       title = visible.title;
       description = visible.description;
       hiddenText = visible.hidden;

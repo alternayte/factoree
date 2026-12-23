@@ -1,3 +1,4 @@
+import type { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import type { McpToolPort } from "~/adapters/mcp/mcp-json-rpc-client.js";
 import { sealSandbox } from "~/domain/runs/system-packages.js";
 import { CLAUDE_CREDENTIAL_NAMES, claudeApiHostOf, hasClaudeCredential } from "~/domain/products/agent-settings.js";
@@ -30,6 +31,8 @@ export interface RetroActivityDependencies {
   retroSettings: Pick<PrismaRetroSettingsStore, "read">;
   retros: PrismaRetroStore;
   signalSources: Pick<PrismaSignalSourceStore, "list">;
+  /** docs/specs/error-watch.md. The error sources of a product. Absent means none. */
+  errorSources?: Pick<PrismaErrorWatchStore, "sources"> | undefined;
   transcripts: Pick<TranscriptStore, "forRun">;
   products: Pick<ProductRegistry, "findById" | "list">;
   repositories: Pick<RepositoryRegistry, "listByProduct">;
@@ -179,6 +182,8 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
         fetched.skipped.map((skip) => event("signal_skipped", input.productId, `The query ${skip.sourceName}/${skip.queryName} gave no result: ${skip.reason}`)),
       );
 
+      const errorWatch = ((await dependencies.errorSources?.sources(input.tenantId, input.productId)) ?? []).some((source) => source.enabled);
+
       // docs/specs/retro-web-research.md. A session gets the gateway when it has a tool to offer.
       const tickedTools = sources.filter((source) => source.enabled).flatMap((source) => source.tickedTools.map((tool) => gatewayToolNameOf(source.name, tool)));
       const gateway = dependencies.gateway;
@@ -279,6 +284,7 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
           signals: promptSignals,
           skippedSignals: skippedLines,
           findingsPath,
+          errorWatch,
           gateway: withGateway ? { webResearch, signalTools: tickedTools } : null,
         });
 
@@ -359,6 +365,7 @@ export const createRetroActivities = (dependencies: RetroActivityDependencies) =
           signalResults: new Map([...signals.map((signal) => [signal.id, signal.sourceKind] as const), ...(evidence?.liveSignals ?? new Map())]),
           webResults: new Set(evidence?.webResultIds ?? []),
           repositories: new Set(repositories),
+          errorWatch,
         };
         const open = await dependencies.retros.openFindingsByTitle(input.tenantId, input.productId);
         const kept: Array<CheckedFinding & { duplicateOfId: string | null }> = [];

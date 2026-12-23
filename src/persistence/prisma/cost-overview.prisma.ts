@@ -29,6 +29,15 @@ export class PrismaCostOverview implements CostOverviewReader {
     return row === undefined ? null : { model: row.model, costUsd: row.costUsd, at: row.createdAt };
   }
 
+  async newestInvestigation(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null> {
+    const row = await this.prisma.errorInvestigation.findFirst({
+      where: { tenantId, productId, runner, status: "finished", ...(model === null ? {} : { model }) },
+      orderBy: { startedAt: "desc" },
+      select: { model: true, costUsd: true, startedAt: true },
+    });
+    return row === null ? null : { model: row.model, costUsd: row.costUsd, at: row.startedAt };
+  }
+
   async newestFinishedSetupSession(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null> {
     const rows = await this.prisma.repositorySetup.findMany({
       where: { tenantId, productId, sessionUsage: { not: Prisma.DbNull } },

@@ -51,6 +51,11 @@ import { registerContextSourceRoutes, type GitHubRepositoryContextDependencies }
 import { registerSettingsRoutes } from "./admin/settings.routes.js";
 import { registerRetroRoutes, type RetroRouteDependencies } from "./admin/retro.routes.js";
 import { registerTestReviewRoutes } from "./admin/test-review.routes.js";
+import { registerErrorWatchRoutes } from "./admin/error-watch.routes.js";
+import { registerErrorAlertRoutes } from "./error-alert.routes.js";
+import { openErrorTool } from "~/adapters/error-tools/index.js";
+import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
+import type { ErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import { PrismaTestReviewStore } from "~/persistence/prisma/test-review.prisma.js";
 import { registerSelfRetroRoutes } from "./admin/self-retro.routes.js";
 import { PrismaSelfRetroSettingsStore, PrismaSelfRetroStore } from "~/persistence/prisma/self-retro.prisma.js";
@@ -191,6 +196,8 @@ export interface ServerDependencies {
   retro?: Pick<RetroRouteDependencies, "scheduler" | "linearIssues" | "mcpTools" | "redactor">;
   /** docs/specs/test-review.md. Starts the workflow of a test review. Absent in a server that starts no workflow. */
   startTestReview?: (reviewId: string) => Promise<void>;
+  /** docs/specs/error-watch.md. The schedule of the checks. Absent in a server that starts no workflow. */
+  errorWatch?: { scheduler: ErrorWatchScheduler };
   /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
   selfRetro?: { scheduler: SelfRetroScheduler };
 }
@@ -262,6 +269,9 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       factoreeAppSlug: async () => (await dependencies.settings.read()).github.appSlug,
       webhookHealth,
     });
+
+    // docs/specs/error-watch.md. The alert URL of an error source, reached with the token in its path.
+    registerErrorAlertRoutes(root, { errors: new PrismaErrorWatchStore(dependencies.prisma), scheduler: dependencies.errorWatch?.scheduler ?? null, logger: dependencies.logger });
 
     registerAuthRoutes(root, { auth: dependencies.auth, publicUrl });
 
@@ -561,6 +571,23 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         repositories: dependencies.repositories,
         reviews: new PrismaTestReviewStore(dependencies.prisma),
         startReview: dependencies.startTestReview ?? null,
+        userName: async (userId) => {
+          const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+          return user === null ? null : user.name.trim() || user.email;
+        },
+        logger: dependencies.logger,
+      });
+      // docs/specs/error-watch.md.
+      registerErrorWatchRoutes(admin, {
+        tenants: dependencies.tenants,
+        products: dependencies.products,
+        repositories: dependencies.repositories,
+        secrets: dependencies.secrets,
+        errors: new PrismaErrorWatchStore(dependencies.prisma),
+        openTool: openErrorTool,
+        scheduler: dependencies.errorWatch?.scheduler ?? null,
+        linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
+        publicUrl,
         userName: async (userId) => {
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
           return user === null ? null : user.name.trim() || user.email;

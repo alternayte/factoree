@@ -12,6 +12,9 @@ import type {
   BindGitHubInstallationData,
   BindGitHubInstallationErrors,
   BindGitHubInstallationResponses,
+  ChooseErrorRepositoryData,
+  ChooseErrorRepositoryErrors,
+  ChooseErrorRepositoryResponses,
   CompleteSetupData,
   CompleteSetupErrors,
   CompleteSetupResponses,
@@ -24,6 +27,15 @@ import type {
   CreateApiKeyData,
   CreateApiKeyErrors,
   CreateApiKeyResponses,
+  CreateErrorAlertUrlData,
+  CreateErrorAlertUrlErrors,
+  CreateErrorAlertUrlResponses,
+  CreateErrorIssueData,
+  CreateErrorIssueErrors,
+  CreateErrorIssueResponses,
+  CreateErrorSourceData,
+  CreateErrorSourceErrors,
+  CreateErrorSourceResponses,
   CreateGitHubAppManifestData,
   CreateGitHubAppManifestErrors,
   CreateGitHubAppManifestResponses,
@@ -51,6 +63,12 @@ import type {
   DeleteContextSourceData,
   DeleteContextSourceErrors,
   DeleteContextSourceResponses,
+  DeleteErrorAlertUrlData,
+  DeleteErrorAlertUrlErrors,
+  DeleteErrorAlertUrlResponses,
+  DeleteErrorSourceData,
+  DeleteErrorSourceErrors,
+  DeleteErrorSourceResponses,
   DeleteProductData,
   DeleteProductErrors,
   DeleteProductResponses,
@@ -63,6 +81,9 @@ import type {
   DeleteSignalSourceData,
   DeleteSignalSourceErrors,
   DeleteSignalSourceResponses,
+  DismissProductionErrorData,
+  DismissProductionErrorErrors,
+  DismissProductionErrorResponses,
   DismissRetroFindingData,
   DismissRetroFindingErrors,
   DismissRetroFindingResponses,
@@ -161,6 +182,9 @@ import type {
   ListProductAgentSessionsData,
   ListProductAgentSessionsErrors,
   ListProductAgentSessionsResponses,
+  ListProductionErrorsData,
+  ListProductionErrorsErrors,
+  ListProductionErrorsResponses,
   ListProductsData,
   ListProductSecretsData,
   ListProductSecretsErrors,
@@ -252,6 +276,12 @@ import type {
   PutSelfRetroShareData,
   PutSelfRetroShareErrors,
   PutSelfRetroShareResponses,
+  ReadErrorWatchData,
+  ReadErrorWatchErrors,
+  ReadErrorWatchResponses,
+  ReadProductionErrorData,
+  ReadProductionErrorErrors,
+  ReadProductionErrorResponses,
   RetryRetroScheduleData,
   RetryRetroScheduleErrors,
   RetryRetroScheduleResponses,
@@ -288,6 +318,9 @@ import type {
   TestContextSourceData,
   TestContextSourceErrors,
   TestContextSourceResponses,
+  TestErrorSourceData,
+  TestErrorSourceErrors,
+  TestErrorSourceResponses,
   TestObjectStoreData,
   TestObjectStoreErrors,
   TestObjectStoreResponses,
@@ -297,6 +330,12 @@ import type {
   TestSignalSourceData,
   TestSignalSourceErrors,
   TestSignalSourceResponses,
+  UpdateErrorSourceData,
+  UpdateErrorSourceErrors,
+  UpdateErrorSourceResponses,
+  UpdateErrorWatchData,
+  UpdateErrorWatchErrors,
+  UpdateErrorWatchResponses,
   UpdateInstallSettingsData,
   UpdateInstallSettingsErrors,
   UpdateInstallSettingsResponses,
@@ -2221,6 +2260,307 @@ export const getTestReview = <ThrowOnError extends boolean = false>(
     ],
     url: "/admin/test-reviews/{id}",
     ...options,
+  });
+
+export const readErrorWatch = <ThrowOnError extends boolean = false>(
+  options: Options<ReadErrorWatchData, ThrowOnError>,
+): RequestResult<ReadErrorWatchResponses, ReadErrorWatchErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadErrorWatchResponses, ReadErrorWatchErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-watch",
+    ...options,
+  });
+
+export const updateErrorWatch = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateErrorWatchData, ThrowOnError>,
+): RequestResult<UpdateErrorWatchResponses, UpdateErrorWatchErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateErrorWatchResponses, UpdateErrorWatchErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-watch",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const createErrorSource = <ThrowOnError extends boolean = false>(
+  options: Options<CreateErrorSourceData, ThrowOnError>,
+): RequestResult<CreateErrorSourceResponses, CreateErrorSourceErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateErrorSourceResponses, CreateErrorSourceErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Reads the services of an unsaved error source, and the repository of each
+ */
+export const testErrorSource = <ThrowOnError extends boolean = false>(
+  options: Options<TestErrorSourceData, ThrowOnError>,
+): RequestResult<TestErrorSourceResponses, TestErrorSourceErrors, ThrowOnError> =>
+  (options.client ?? client).post<TestErrorSourceResponses, TestErrorSourceErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources/test",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const deleteErrorSource = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteErrorSourceData, ThrowOnError>,
+): RequestResult<DeleteErrorSourceResponses, DeleteErrorSourceErrors, ThrowOnError> =>
+  (options.client ?? client).delete<DeleteErrorSourceResponses, DeleteErrorSourceErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources/{sourceId}",
+    ...options,
+  });
+
+export const updateErrorSource = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateErrorSourceData, ThrowOnError>,
+): RequestResult<UpdateErrorSourceResponses, UpdateErrorSourceErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateErrorSourceResponses, UpdateErrorSourceErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources/{sourceId}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const deleteErrorAlertUrl = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteErrorAlertUrlData, ThrowOnError>,
+): RequestResult<DeleteErrorAlertUrlResponses, DeleteErrorAlertUrlErrors, ThrowOnError> =>
+  (options.client ?? client).delete<DeleteErrorAlertUrlResponses, DeleteErrorAlertUrlErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources/{sourceId}/alert-url",
+    ...options,
+  });
+
+/**
+ * Makes a new alert URL, which this answer shows once. The old one stops working
+ */
+export const createErrorAlertUrl = <ThrowOnError extends boolean = false>(
+  options: Options<CreateErrorAlertUrlData, ThrowOnError>,
+): RequestResult<CreateErrorAlertUrlResponses, CreateErrorAlertUrlErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateErrorAlertUrlResponses, CreateErrorAlertUrlErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/error-sources/{sourceId}/alert-url",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const listProductionErrors = <ThrowOnError extends boolean = false>(
+  options: Options<ListProductionErrorsData, ThrowOnError>,
+): RequestResult<ListProductionErrorsResponses, ListProductionErrorsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListProductionErrorsResponses, ListProductionErrorsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/errors",
+    ...options,
+  });
+
+export const readProductionError = <ThrowOnError extends boolean = false>(
+  options: Options<ReadProductionErrorData, ThrowOnError>,
+): RequestResult<ReadProductionErrorResponses, ReadProductionErrorErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadProductionErrorResponses, ReadProductionErrorErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/errors/{id}",
+    ...options,
+  });
+
+export const chooseErrorRepository = <ThrowOnError extends boolean = false>(
+  options: Options<ChooseErrorRepositoryData, ThrowOnError>,
+): RequestResult<ChooseErrorRepositoryResponses, ChooseErrorRepositoryErrors, ThrowOnError> =>
+  (options.client ?? client).post<ChooseErrorRepositoryResponses, ChooseErrorRepositoryErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/errors/{id}/repository",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Creates the Linear issue of an inconclusive error, and delegates nothing
+ */
+export const createErrorIssue = <ThrowOnError extends boolean = false>(
+  options: Options<CreateErrorIssueData, ThrowOnError>,
+): RequestResult<CreateErrorIssueResponses, CreateErrorIssueErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateErrorIssueResponses, CreateErrorIssueErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/errors/{id}/issue",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const dismissProductionError = <ThrowOnError extends boolean = false>(
+  options: Options<DismissProductionErrorData, ThrowOnError>,
+): RequestResult<DismissProductionErrorResponses, DismissProductionErrorErrors, ThrowOnError> =>
+  (options.client ?? client).post<DismissProductionErrorResponses, DismissProductionErrorErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/errors/{id}/dismiss",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 export const getSelfRetroSettings = <ThrowOnError extends boolean = false>(

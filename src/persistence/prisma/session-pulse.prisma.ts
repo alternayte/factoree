@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { AgentSessionRole } from "~/domain/runs/agent-session.js";
 import { TOOL_KINDS, type SessionPulse, type SessionPulseReader, type SessionPulseRecorder, type ToolKind } from "~/domain/runs/session-pulse.js";
 import { parseRetroSessionRunId } from "~/domain/retro/retro-settings.js";
+import { parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
 import { isTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 
 const SETUP_OWNER = "setup:";
@@ -28,13 +29,19 @@ export class PrismaSessionPulseStore implements SessionPulseRecorder, SessionPul
     const setup = pulse.owner.startsWith(SETUP_OWNER);
     // docs/specs/retro-agent.md. A retro session runs under `retro:<retroId>:<productId>`.
     const retro = parseRetroSessionRunId(pulse.owner);
+    // docs/specs/error-watch.md. An investigator session runs under `error-watch:<investigationId>:<part>`.
+    const investigationId = parseErrorSandboxRunId(pulse.owner)?.investigationId ?? null;
+    const investigation =
+      investigationId === null ? null : await this.prisma.errorInvestigation.findUnique({ where: { id: investigationId }, select: { productId: true } });
+    if (investigationId !== null && investigation === null) return;
     await this.prisma.sessionPulse.create({
       data: {
         tenantId: pulse.tenantId,
-        runId: setup || retro !== null ? null : pulse.owner,
+        runId: setup || retro !== null || investigationId !== null ? null : pulse.owner,
         setupId: setup ? pulse.owner.slice(SETUP_OWNER.length) : null,
         retroId: retro?.retroId ?? null,
-        productId: retro?.productId ?? null,
+        investigationId,
+        productId: retro?.productId ?? investigation?.productId ?? null,
         role: pulse.role,
         toolKind: pulse.toolKind,
         lastOutputAt: pulse.lastOutputAt,

@@ -69,16 +69,19 @@ type ProductRow = {
   runnerValidator: string | null;
   runnerReviewer: string | null;
   runnerSetup: string | null;
+  runnerInvestigator: string | null;
   modelImplementer: string | null;
   modelRefiner: string | null;
   modelValidator: string | null;
   modelReviewer: string | null;
   modelSetup: string | null;
+  modelInvestigator: string | null;
   effortImplementer: string | null;
   effortRefiner: string | null;
   effortValidator: string | null;
   effortReviewer: string | null;
   effortSetup: string | null;
+  effortInvestigator: string | null;
   silenceMinutes: number;
   refinerCriteriaLimit: number;
   baseRun: boolean;
@@ -130,16 +133,19 @@ const toProduct = (row: ProductRow): ProductRecord => {
     runnerValidator,
     runnerReviewer,
     runnerSetup,
+    runnerInvestigator,
     modelImplementer,
     modelRefiner,
     modelValidator,
     modelReviewer,
     modelSetup,
+    modelInvestigator,
     effortImplementer,
     effortRefiner,
     effortValidator,
     effortReviewer,
     effortSetup,
+    effortInvestigator,
     skillRegistryKind,
     skillRegistryUrl,
     skillRegistrySet,
@@ -159,6 +165,7 @@ const toProduct = (row: ProductRow): ProductRecord => {
       validator: toRunner(runnerValidator),
       reviewer: toRunner(runnerReviewer),
       setup: toRunner(runnerSetup),
+      investigator: toRunner(runnerInvestigator),
     },
     models: {
       implementer: modelImplementer,
@@ -166,6 +173,7 @@ const toProduct = (row: ProductRow): ProductRecord => {
       validator: modelValidator,
       reviewer: modelReviewer,
       setup: modelSetup,
+      investigator: modelInvestigator,
     },
     effort: {
       implementer: effortImplementer,
@@ -173,6 +181,7 @@ const toProduct = (row: ProductRow): ProductRecord => {
       validator: effortValidator,
       reviewer: effortReviewer,
       setup: effortSetup,
+      investigator: effortInvestigator,
     },
   };
 };
@@ -466,16 +475,19 @@ export class PrismaProductRegistry implements ProductRegistry {
         runnerValidator: settings.runners?.validator,
         runnerReviewer: settings.runners?.reviewer,
         runnerSetup: settings.runners?.setup,
+        runnerInvestigator: settings.runners?.investigator,
         modelImplementer: settings.models?.implementer,
         modelRefiner: settings.models?.refiner,
         modelValidator: settings.models?.validator,
         modelReviewer: settings.models?.reviewer,
         modelSetup: settings.models?.setup,
+        modelInvestigator: settings.models?.investigator,
         effortImplementer: settings.effort?.implementer,
         effortRefiner: settings.effort?.refiner,
         effortValidator: settings.effort?.validator,
         effortReviewer: settings.effort?.reviewer,
         effortSetup: settings.effort?.setup,
+        effortInvestigator: settings.effort?.investigator,
         silenceMinutes: settings.silenceMinutes,
         refinerCriteriaLimit: settings.refinerCriteriaLimit,
         baseRun: settings.baseRun,

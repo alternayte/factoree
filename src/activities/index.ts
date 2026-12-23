@@ -77,6 +77,9 @@ import { createBuildAheadActivities } from "./build-ahead.activities.js";
 import { createSetupActivities } from "./setup.activities.js";
 import { createRetroActivities, type RetroActivities, type RetroActivityDependencies } from "./retro.activities.js";
 import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActivityDependencies } from "./self-retro.activities.js";
+import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
+import type { ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
+import { createErrorWatchActivities, type ErrorWatchActivities, type ErrorWatchActivityDependencies } from "./error-watch.activities.js";
 import { createTestReviewActivities, type TestReviewActivities, type TestReviewActivityDependencies } from "./test-review.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
 import { createHostCredentialTestActivities } from "./host-credential-test.activities.js";
@@ -127,6 +130,20 @@ const NO_SELF_RETRO_ACTIVITIES: SelfRetroActivities = {
 };
 
 /** A worker with no test review wiring, as in a test, fails a test review activity with a clear message. */
+const noErrorWatch = (): Promise<never> => Promise.reject(new Error("this worker holds no error watch dependencies"));
+const NO_ERROR_WATCH_ACTIVITIES: ErrorWatchActivities = {
+  syncErrorIssues: noErrorWatch,
+  readErrorSources: noErrorWatch,
+  matchErrorRepositories: noErrorWatch,
+  measureErrorFixes: noErrorWatch,
+  claimErrorInvestigation: () => Promise.resolve(null),
+  prepareErrorInvestigation: noErrorWatch,
+  investigateError: noErrorWatch,
+  reproduceError: noErrorWatch,
+  createErrorIssue: noErrorWatch,
+  finishErrorInvestigation: noErrorWatch,
+};
+
 const noTestReview = (): Promise<never> => Promise.reject(new Error("this worker holds no test review dependencies"));
 const NO_TEST_REVIEW_ACTIVITIES: TestReviewActivities = {
   claimTestReviews: () => Promise.resolve([]),
@@ -144,6 +161,10 @@ const NO_TEST_REVIEW_ACTIVITIES: TestReviewActivities = {
 export interface ActivityDependencies {
   /** docs/specs/test-review.md. The stores and ports of the test reviews. Absent in a test that runs none. */
   testReview?: TestReviewActivityDependencies | undefined;
+  /** docs/specs/error-watch.md. Absent in a test that starts no error watch. */
+  errorWatch?: ErrorWatchActivityDependencies | undefined;
+  /** docs/specs/error-watch.md. Finds the production error of a run and of an issue. Absent, no issue has one. */
+  productionErrors?: (ProductionErrorIssues & Pick<RunErrors, "ofRun">) | undefined;
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/host-credential-health.md. The scheduled test of the host credentials. Absent in a test that runs no pass. */
@@ -486,6 +507,14 @@ export const HEARTBEAT_ACTIVITIES = [
   "runSetupSession",
   "proveAndPublishSetup",
   "runRetroSession",
+  // docs/specs/error-watch.md. A tool read waits for its rate limit, and the rest run in a sandbox.
+  "syncErrorIssues",
+  "readErrorSources",
+  "matchErrorRepositories",
+  "measureErrorFixes",
+  "prepareErrorInvestigation",
+  "investigateError",
+  "reproduceError",
   "runSelfRetroSession",
   // docs/specs/test-review.md. Each one holds a sandbox, and the fault check runs for hours.
   "proposeTestReport",
@@ -566,6 +595,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...createRefinementActivities({
     events: dependencies.events,
     refinement: dependencies.refinement,
+    productionErrors: dependencies.productionErrors,
     logger: dependencies.logger,
     agent: {
       sandbox: dependencies.sandbox,
@@ -834,6 +864,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     reviews: dependencies.pullRequestReviews ?? NO_REVIEWS,
     repositories: dependencies.repositories,
     workItems: dependencies.workItems,
+    productionErrors: dependencies.productionErrors,
     repositoryBaseUrl: dependencies.repositoryBaseUrl,
     productPageUrl: dependencies.productPageUrl,
     deploys: dependencies.deploys ?? NO_DEPLOYS,
@@ -867,6 +898,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     runPageUrl: dependencies.runPageUrl,
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
+  ...(dependencies.errorWatch === undefined ? NO_ERROR_WATCH_ACTIVITIES : createErrorWatchActivities(dependencies.errorWatch)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
   ...(dependencies.webhookRedelivery === undefined

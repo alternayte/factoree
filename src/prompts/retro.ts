@@ -2,7 +2,7 @@ import { FIRST_VERSIONED_RELEASE, isReleaseVersion, type RetroMetrics } from "~/
 import { MAX_FINDINGS } from "~/domain/retro/retro-finding.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const RETRO_PROMPT_VERSION = "retro@4";
+export const RETRO_PROMPT_VERSION = "retro@5";
 
 export interface RetroPromptSignal {
   id: string;
@@ -33,6 +33,8 @@ export interface RetroPromptFields {
   /** Why a query of a signal source gave no result, one line each. */
   skippedSignals: string[];
   findingsPath: string;
+  /** docs/specs/error-watch.md. True when error watch reads the errors of the product. */
+  errorWatch: boolean;
   /**
    * docs/specs/retro-web-research.md. The retro gateway of the session: whether web_search and
    * fetch_page are on, and the ticked signal tools by their gateway names. Null with no gateway.
@@ -145,7 +147,9 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
           "\"Create issue\" turns the finding into a Linear issue that a run on the product's repositories builds, so that run must be able to make the whole change. " +
           "Never propose a change to Factoree's own code, prompts or workflow. When the cause is in Factoree, write it in the evidence as \"Factoree side: ...\", and never as the proposed change. " +
           "When a finding has a product part and a Factoree part, keep only the product part as the proposed change. When no product change helps, write no finding.",
-        "- error: a production error of the product. It must cite at least one signal result id of an errors source. State the error and its effect. Never state that a run or a pull request caused it: Factoree cannot prove that.",
+        fields.errorWatch
+          ? "Error watch reads the production errors of this product and creates their issues. Never write a finding of the kind error: Factoree drops it. Where these instructions name error findings, skip that part."
+          : "- error: a production error of the product. It must cite at least one signal result id of an errors source. State the error and its effect. Never state that a run or a pull request caused it: Factoree cannot prove that.",
         "- idea: a product change that the analytics or the web support. It must cite at least one signal result id of an analytics source, or at least one web result id. A human decides whether to build it.",
         "",
         "Any finding may also cite web result ids as support. Factoree drops a finding that cites a run, a signal result or a web result that this session did not receive, or that lacks the evidence of its kind.",
@@ -162,7 +166,7 @@ export const renderRetroPrompt = (fields: RetroPromptFields): string =>
             findings: [
               {
                 product: fields.productSlug,
-                kind: "factory | error | idea",
+                kind: fields.errorWatch ? "factory | idea" : "factory | error | idea",
                 title: "one line, at most 200 characters",
                 description: "what you saw, the evidence with the version range of the cited runs, and the change you propose, in markdown",
                 runIds: ["run ids you cite"],

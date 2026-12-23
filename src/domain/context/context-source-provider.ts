@@ -52,6 +52,8 @@ export interface ConfiguredContextSourceProviderOptions {
   /** The sources every Run has: Linear and the GitHub repositories of SDD section 17. */
   fixedSources: () => ContextSource[];
   factories: Record<ContextSourceKind, ContextSourceFactory>;
+  /** docs/specs/error-watch.md. The source of the production error of a run, which a run also delivers. */
+  productionError?: (() => ContextSource) | undefined;
 }
 
 /**
@@ -62,7 +64,7 @@ export class ConfiguredContextSourceProvider implements ContextSourceProvider, C
   constructor(private readonly options: ConfiguredContextSourceProviderOptions) {}
 
   async sourcesFor(scope: ContextSourceScope): Promise<ContextSourceRegistry> {
-    const registry = new ContextSourceRegistry(this.options.fixedSources());
+    const registry = new ContextSourceRegistry([...this.options.fixedSources(), ...this.productionError()]);
     // SDD section 19. Backstage needs the administrator endpoint and the repository opt in.
     // See DI-5.4.
     await this.register(registry, new Map(), scope.tenantId, scope.productId, scope.contextConfiguration.backstageEnabled);
@@ -70,10 +72,14 @@ export class ConfiguredContextSourceProvider implements ContextSourceProvider, C
   }
 
   async configuredSourcesFor(tenantId: string, productId: string): Promise<ConfiguredContextSources> {
-    const sources = new ContextSourceRegistry();
+    const sources = new ContextSourceRegistry(this.productionError());
     const kinds = new Map<string, ContextSourceKind>();
     await this.register(sources, kinds, tenantId, productId, true);
     return { sources, kinds };
+  }
+
+  private productionError(): ContextSource[] {
+    return this.options.productionError === undefined ? [] : [this.options.productionError()];
   }
 
   private async register(

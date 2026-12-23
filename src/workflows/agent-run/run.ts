@@ -143,7 +143,7 @@ type FailureReason = Exclude<RunFailureReason, "STOPPED_BY_HUMAN" | "INTERNAL_ER
  * run can cancel the process an attempt left running when the activity fails for good.
  */
 export interface AgentActivityOwner {
-  role: Exclude<AgentSessionRole, "retro" | "setup">;
+  role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
   attempt: number;
   ref: SandboxRef;
 }

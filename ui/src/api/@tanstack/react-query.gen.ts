@@ -13,10 +13,14 @@ import {
   activateProduct,
   adoptSetupLinearInstall,
   bindGitHubInstallation,
+  chooseErrorRepository,
   completeSetup,
   convertGitHubAppManifest,
   copyProduct,
   createApiKey,
+  createErrorAlertUrl,
+  createErrorIssue,
+  createErrorSource,
   createGitHubAppManifest,
   createProduct,
   createRetroFindingIssue,
@@ -26,10 +30,13 @@ import {
   createSignalSource,
   decideRepositoryMembership,
   deleteContextSource,
+  deleteErrorAlertUrl,
+  deleteErrorSource,
   deleteProduct,
   deleteProductSecret,
   deleteSandboxProvider,
   deleteSignalSource,
+  dismissProductionError,
   dismissRetroFinding,
   dismissSelfFinding,
   getDrainMode,
@@ -65,6 +72,7 @@ import {
   listHostCredentials,
   listLinearTeams,
   listProductAgentSessions,
+  listProductionErrors,
   listProducts,
   listProductSecrets,
   listPullRequests,
@@ -97,6 +105,8 @@ import {
   putSandbox,
   putSelfRetroSettings,
   putSelfRetroShare,
+  readErrorWatch,
+  readProductionError,
   retryRetroSchedule,
   retrySelfRetroSchedule,
   revokeApiKey,
@@ -109,9 +119,12 @@ import {
   startTestReview,
   stopRun,
   testContextSource,
+  testErrorSource,
   testObjectStore,
   testSaysoConnection,
   testSignalSource,
+  updateErrorSource,
+  updateErrorWatch,
   updateInstallSettings,
   updateProduct,
   updateSandboxProvider,
@@ -127,6 +140,9 @@ import type {
   BindGitHubInstallationData,
   BindGitHubInstallationError,
   BindGitHubInstallationResponse,
+  ChooseErrorRepositoryData,
+  ChooseErrorRepositoryError,
+  ChooseErrorRepositoryResponse,
   CompleteSetupData,
   CompleteSetupError,
   CompleteSetupResponse,
@@ -139,6 +155,15 @@ import type {
   CreateApiKeyData,
   CreateApiKeyError,
   CreateApiKeyResponse,
+  CreateErrorAlertUrlData,
+  CreateErrorAlertUrlError,
+  CreateErrorAlertUrlResponse,
+  CreateErrorIssueData,
+  CreateErrorIssueError,
+  CreateErrorIssueResponse,
+  CreateErrorSourceData,
+  CreateErrorSourceError,
+  CreateErrorSourceResponse,
   CreateGitHubAppManifestData,
   CreateGitHubAppManifestError,
   CreateGitHubAppManifestResponse,
@@ -166,6 +191,12 @@ import type {
   DeleteContextSourceData,
   DeleteContextSourceError,
   DeleteContextSourceResponse,
+  DeleteErrorAlertUrlData,
+  DeleteErrorAlertUrlError,
+  DeleteErrorAlertUrlResponse,
+  DeleteErrorSourceData,
+  DeleteErrorSourceError,
+  DeleteErrorSourceResponse,
   DeleteProductData,
   DeleteProductError,
   DeleteProductResponse,
@@ -178,6 +209,9 @@ import type {
   DeleteSignalSourceData,
   DeleteSignalSourceError,
   DeleteSignalSourceResponse,
+  DismissProductionErrorData,
+  DismissProductionErrorError,
+  DismissProductionErrorResponse,
   DismissRetroFindingData,
   DismissRetroFindingError,
   DismissRetroFindingResponse,
@@ -276,6 +310,9 @@ import type {
   ListProductAgentSessionsData,
   ListProductAgentSessionsError,
   ListProductAgentSessionsResponse,
+  ListProductionErrorsData,
+  ListProductionErrorsError,
+  ListProductionErrorsResponse,
   ListProductsData,
   ListProductSecretsData,
   ListProductSecretsError,
@@ -367,6 +404,12 @@ import type {
   PutSelfRetroShareData,
   PutSelfRetroShareError,
   PutSelfRetroShareResponse,
+  ReadErrorWatchData,
+  ReadErrorWatchError,
+  ReadErrorWatchResponse,
+  ReadProductionErrorData,
+  ReadProductionErrorError,
+  ReadProductionErrorResponse,
   RetryRetroScheduleData,
   RetryRetroScheduleError,
   RetryRetroScheduleResponse,
@@ -403,6 +446,9 @@ import type {
   TestContextSourceData,
   TestContextSourceError,
   TestContextSourceResponse,
+  TestErrorSourceData,
+  TestErrorSourceError,
+  TestErrorSourceResponse,
   TestObjectStoreData,
   TestObjectStoreError,
   TestObjectStoreResponse,
@@ -412,6 +458,12 @@ import type {
   TestSignalSourceData,
   TestSignalSourceError,
   TestSignalSourceResponse,
+  UpdateErrorSourceData,
+  UpdateErrorSourceError,
+  UpdateErrorSourceResponse,
+  UpdateErrorWatchData,
+  UpdateErrorWatchError,
+  UpdateErrorWatchResponse,
   UpdateInstallSettingsData,
   UpdateInstallSettingsError,
   UpdateInstallSettingsResponse,
@@ -2621,6 +2673,328 @@ export const getTestReviewOptions = (options: Options<GetTestReviewData>) =>
     },
     queryKey: getTestReviewQueryKey(options),
   });
+
+export const readErrorWatchQueryKey = (options: Options<ReadErrorWatchData>) =>
+  createQueryKey("readErrorWatch", options);
+
+export const readErrorWatchOptions = (options: Options<ReadErrorWatchData>) =>
+  queryOptions<
+    ReadErrorWatchResponse,
+    ReadErrorWatchError,
+    ReadErrorWatchResponse,
+    ReturnType<typeof readErrorWatchQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readErrorWatch({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readErrorWatchQueryKey(options),
+  });
+
+export const updateErrorWatchMutation = (
+  options?: Partial<Options<UpdateErrorWatchData>>,
+): UseMutationOptions<UpdateErrorWatchResponse, UpdateErrorWatchError, Options<UpdateErrorWatchData>> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateErrorWatchResponse,
+    UpdateErrorWatchError,
+    Options<UpdateErrorWatchData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updateErrorWatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const createErrorSourceMutation = (
+  options?: Partial<Options<CreateErrorSourceData>>,
+): UseMutationOptions<CreateErrorSourceResponse, CreateErrorSourceError, Options<CreateErrorSourceData>> => {
+  const mutationOptions: UseMutationOptions<
+    CreateErrorSourceResponse,
+    CreateErrorSourceError,
+    Options<CreateErrorSourceData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createErrorSource({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Reads the services of an unsaved error source, and the repository of each
+ */
+export const testErrorSourceMutation = (
+  options?: Partial<Options<TestErrorSourceData>>,
+): UseMutationOptions<TestErrorSourceResponse, TestErrorSourceError, Options<TestErrorSourceData>> => {
+  const mutationOptions: UseMutationOptions<
+    TestErrorSourceResponse,
+    TestErrorSourceError,
+    Options<TestErrorSourceData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await testErrorSource({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const deleteErrorSourceMutation = (
+  options?: Partial<Options<DeleteErrorSourceData>>,
+): UseMutationOptions<DeleteErrorSourceResponse, DeleteErrorSourceError, Options<DeleteErrorSourceData>> => {
+  const mutationOptions: UseMutationOptions<
+    DeleteErrorSourceResponse,
+    DeleteErrorSourceError,
+    Options<DeleteErrorSourceData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await deleteErrorSource({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const updateErrorSourceMutation = (
+  options?: Partial<Options<UpdateErrorSourceData>>,
+): UseMutationOptions<UpdateErrorSourceResponse, UpdateErrorSourceError, Options<UpdateErrorSourceData>> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateErrorSourceResponse,
+    UpdateErrorSourceError,
+    Options<UpdateErrorSourceData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updateErrorSource({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const deleteErrorAlertUrlMutation = (
+  options?: Partial<Options<DeleteErrorAlertUrlData>>,
+): UseMutationOptions<DeleteErrorAlertUrlResponse, DeleteErrorAlertUrlError, Options<DeleteErrorAlertUrlData>> => {
+  const mutationOptions: UseMutationOptions<
+    DeleteErrorAlertUrlResponse,
+    DeleteErrorAlertUrlError,
+    Options<DeleteErrorAlertUrlData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await deleteErrorAlertUrl({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Makes a new alert URL, which this answer shows once. The old one stops working
+ */
+export const createErrorAlertUrlMutation = (
+  options?: Partial<Options<CreateErrorAlertUrlData>>,
+): UseMutationOptions<CreateErrorAlertUrlResponse, CreateErrorAlertUrlError, Options<CreateErrorAlertUrlData>> => {
+  const mutationOptions: UseMutationOptions<
+    CreateErrorAlertUrlResponse,
+    CreateErrorAlertUrlError,
+    Options<CreateErrorAlertUrlData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createErrorAlertUrl({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listProductionErrorsQueryKey = (options: Options<ListProductionErrorsData>) =>
+  createQueryKey("listProductionErrors", options);
+
+export const listProductionErrorsOptions = (options: Options<ListProductionErrorsData>) =>
+  queryOptions<
+    ListProductionErrorsResponse,
+    ListProductionErrorsError,
+    ListProductionErrorsResponse,
+    ReturnType<typeof listProductionErrorsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listProductionErrors({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listProductionErrorsQueryKey(options),
+  });
+
+export const listProductionErrorsInfiniteQueryKey = (
+  options: Options<ListProductionErrorsData>,
+): QueryKey<Options<ListProductionErrorsData>> => createQueryKey("listProductionErrors", options, true);
+
+export const listProductionErrorsInfiniteOptions = (options: Options<ListProductionErrorsData>) => {
+  const opts = infiniteQueryOptions<
+    ListProductionErrorsResponse,
+    ListProductionErrorsError,
+    InfiniteData<ListProductionErrorsResponse>,
+    QueryKey<Options<ListProductionErrorsData>>,
+    number | Pick<QueryKey<Options<ListProductionErrorsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListProductionErrorsData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  offset: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listProductionErrors({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listProductionErrorsInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+export const readProductionErrorQueryKey = (options: Options<ReadProductionErrorData>) =>
+  createQueryKey("readProductionError", options);
+
+export const readProductionErrorOptions = (options: Options<ReadProductionErrorData>) =>
+  queryOptions<
+    ReadProductionErrorResponse,
+    ReadProductionErrorError,
+    ReadProductionErrorResponse,
+    ReturnType<typeof readProductionErrorQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readProductionError({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readProductionErrorQueryKey(options),
+  });
+
+export const chooseErrorRepositoryMutation = (
+  options?: Partial<Options<ChooseErrorRepositoryData>>,
+): UseMutationOptions<
+  ChooseErrorRepositoryResponse,
+  ChooseErrorRepositoryError,
+  Options<ChooseErrorRepositoryData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ChooseErrorRepositoryResponse,
+    ChooseErrorRepositoryError,
+    Options<ChooseErrorRepositoryData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await chooseErrorRepository({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Creates the Linear issue of an inconclusive error, and delegates nothing
+ */
+export const createErrorIssueMutation = (
+  options?: Partial<Options<CreateErrorIssueData>>,
+): UseMutationOptions<CreateErrorIssueResponse, CreateErrorIssueError, Options<CreateErrorIssueData>> => {
+  const mutationOptions: UseMutationOptions<
+    CreateErrorIssueResponse,
+    CreateErrorIssueError,
+    Options<CreateErrorIssueData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createErrorIssue({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const dismissProductionErrorMutation = (
+  options?: Partial<Options<DismissProductionErrorData>>,
+): UseMutationOptions<
+  DismissProductionErrorResponse,
+  DismissProductionErrorError,
+  Options<DismissProductionErrorData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    DismissProductionErrorResponse,
+    DismissProductionErrorError,
+    Options<DismissProductionErrorData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await dismissProductionError({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
 
 export const getSelfRetroSettingsQueryKey = (options?: Options<GetSelfRetroSettingsData>) =>
   createQueryKey("getSelfRetroSettings", options);

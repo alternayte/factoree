@@ -34,6 +34,8 @@ export interface CostOverviewReader {
    */
   newestFinishedSession(tenantId: string, productId: string, role: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
   newestFinishedSetupSession(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
+  /** docs/specs/error-watch.md. The newest ended investigation of the product with this runner and model. */
+  newestInvestigation(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
   history(tenantId: string, productId: string, fields: readonly string[]): Promise<CostLimitChange[]>;
 }
 
@@ -45,7 +47,8 @@ export interface RoleCostView {
   model: string | null;
   /**
    * Where the run cap holds for the role: inside a session or only between sessions. Null for the
-   * setup role: a setup run has no cost cap, and its cost counts in the monthly budget.
+   * setup role and the investigator role: neither works in a run, and their cost counts in the
+   * monthly budget. Error watch has its own daily cost cap (docs/specs/error-watch.md).
    */
   enforcement: SpendEnforcement | null;
   /** True when the newest finished session of the role's runner and model recorded no cost. */
@@ -87,12 +90,14 @@ export const buildCostOverview = async (
       const sample =
         role === "setup"
           ? await reader.newestFinishedSetupSession(product.tenantId, product.id, resolved.runner, resolved.model)
-          : await reader.newestFinishedSession(product.tenantId, product.id, role, resolved.runner, resolved.model);
+          : role === "investigator"
+            ? await reader.newestInvestigation(product.tenantId, product.id, resolved.runner, resolved.model)
+            : await reader.newestFinishedSession(product.tenantId, product.id, role, resolved.runner, resolved.model);
       return {
         role,
         runner: resolved.runner,
         model: resolved.model,
-        enforcement: role === "setup" ? null : spendEnforcementOf(resolved.runner),
+        enforcement: role === "setup" || role === "investigator" ? null : spendEnforcementOf(resolved.runner),
         costUnknown: sample !== null && sample.costUsd === null,
       };
     }),

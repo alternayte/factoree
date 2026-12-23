@@ -10,7 +10,7 @@ import type { RunCost } from "./cost-limits.js";
 
 /** The roles of SDD section 33 and docs/specs/refiner-agent.md. */
 /** docs/specs/repository-setup-and-services.md adds `setup`, the agent of a setup run. */
-export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refiner" | "setup" | "retro";
+export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refiner" | "setup" | "retro" | "investigator";
 
 /**
  * How one session ended. `hung` means it wrote no output for the silence limit, and Factoree
@@ -304,7 +304,9 @@ export const describeAgentRole = (role: AgentSessionRole): string =>
         ? "Reviewer"
         : role === "setup"
           ? "setup agent"
-          : "refiner";
+          : role === "investigator"
+            ? "investigator"
+            : "refiner";
 
 /**
  * The idempotency key of one session. The first session of a step keeps the key the

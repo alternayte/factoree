@@ -65,6 +65,17 @@ const setupSelect = {
   statusChanges: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { fromStatus: true, toStatus: true, createdAt: true } },
 } satisfies Prisma.RepositorySetupSelect;
 
+const investigationSelect = {
+  id: true,
+  errorId: true,
+  productId: true,
+  status: true,
+  startedAt: true,
+  endedAt: true,
+  error: { select: { errorClass: true } },
+} satisfies Prisma.ErrorInvestigationSelect;
+type InvestigationRow = Prisma.ErrorInvestigationGetPayload<{ select: typeof investigationSelect }>;
+
 type SetupRow = Prisma.RepositorySetupGetPayload<{ select: typeof setupSelect }>;
 
 /**
@@ -119,7 +130,7 @@ export class PrismaFloorReader implements FloorReader {
     });
     const seen = new Set<string>();
     const pulses = pulseRows.filter((row) => {
-      const key = `${row.runId ?? ""}:${row.setupId ?? ""}:${row.retroId ?? ""}:${row.productId ?? ""}:${row.role}`;
+      const key = `${row.runId ?? ""}:${row.setupId ?? ""}:${row.retroId ?? ""}:${row.investigationId ?? ""}:${row.productId ?? ""}:${row.role}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -128,7 +139,8 @@ export class PrismaFloorReader implements FloorReader {
     const from = new Date(`${dayOf(new Date(now.getTime() - 6 * DAY_MS))}T00:00:00.000Z`);
     // docs/specs/retro-agent.md. A running retro walks the floor until it ends.
     const retros = await this.prisma.retro.findMany({ where: { tenantId, status: "running" }, orderBy: { startedAt: "asc" }, take: 5 });
-    return this.assemble(tenantId, now, from, now, runs, setups, pulses, retros);
+    const investigations = await this.prisma.errorInvestigation.findMany({ where: { tenantId, status: "running" }, orderBy: { startedAt: "asc" }, take: MAX_RUNS, select: investigationSelect });
+    return this.assemble(tenantId, now, from, now, runs, setups, pulses, retros, investigations);
   }
 
   async replay(tenantId: string, from: Date, to: Date): Promise<FloorData> {
@@ -168,7 +180,13 @@ export class PrismaFloorReader implements FloorReader {
       orderBy: { startedAt: "asc" },
       take: 50,
     });
-    return this.assemble(tenantId, new Date(), from, to, runs, setups, pulses, retros);
+    const investigations = await this.prisma.errorInvestigation.findMany({
+      where: { tenantId, startedAt: { lte: to }, OR: [{ endedAt: null }, { endedAt: { gte: from } }] },
+      orderBy: { startedAt: "asc" },
+      take: MAX_RUNS,
+      select: investigationSelect,
+    });
+    return this.assemble(tenantId, new Date(), from, to, runs, setups, pulses, retros, investigations);
   }
 
   private async assemble(
@@ -182,6 +200,7 @@ export class PrismaFloorReader implements FloorReader {
       runId: string | null;
       setupId: string | null;
       retroId: string | null;
+      investigationId: string | null;
       productId: string | null;
       role: string;
       toolKind: string;
@@ -189,6 +208,7 @@ export class PrismaFloorReader implements FloorReader {
       createdAt: Date;
     }>,
     retroRows: Array<{ id: string; status: string; productIds: string[]; startedAt: Date; endedAt: Date | null }>,
+    investigationRows: InvestigationRow[],
   ): Promise<FloorData> {
     const products = await this.prisma.product.findMany({
       where: { tenantId },
@@ -280,6 +300,7 @@ export class PrismaFloorReader implements FloorReader {
       runId: row.runId,
       setupId: row.setupId,
       retroId: row.retroId,
+      investigationId: row.investigationId,
       productId: row.productId,
       role: row.role,
       toolKind: toolKindOf(row.toolKind),
@@ -307,6 +328,11 @@ export class PrismaFloorReader implements FloorReader {
         productIds: retro.productIds,
         startedAt: retro.startedAt,
         endedAt: retro.endedAt,
+      })),
+      investigations: investigationRows.map(({ error, status, ...row }) => ({
+        ...row,
+        errorClass: error.errorClass,
+        status: status === "finished" || status === "failed" ? status : "running",
       })),
       pulses,
       throughput: await this.throughput(tenantId, from, to),

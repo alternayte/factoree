@@ -8,7 +8,7 @@
 export const AGENT_RUNNERS = ["opencode", "claude"] as const;
 export type AgentRunnerName = (typeof AGENT_RUNNERS)[number];
 
-export const PRODUCT_ROLES = ["refiner", "implementer", "validator", "reviewer", "setup"] as const;
+export const PRODUCT_ROLES = ["refiner", "implementer", "validator", "reviewer", "setup", "investigator"] as const;
 export type ProductRole = (typeof PRODUCT_ROLES)[number];
 
 /** One nullable value per role. */

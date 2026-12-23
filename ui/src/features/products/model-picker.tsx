@@ -36,6 +36,7 @@ const ROLE_LABEL: Record<Role, string> = {
   validator: "Validator",
   reviewer: "Reviewer",
   setup: "Setup",
+  investigator: "Investigator",
 };
 
 function useCatalog(runner: Runner) {

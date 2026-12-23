@@ -18,6 +18,8 @@ import { createLogger } from "~/telemetry/logger.js";
 import { createPrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
+import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
+import { createErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import {
   PrismaProductRegistry,
   PrismaRepositoryRegistry,
@@ -154,6 +156,8 @@ const delegation = new DelegationService({
   monthlyBudget,
   // docs/specs/pr-review-merge-and-deploy.md, slice 5. A reply after a failed deploy starts a follow-up run.
   deployFailures: new PrismaPullRequestStore(prisma),
+  // docs/specs/error-watch.md. A run reads the text of a production error as data, never as its task.
+  productionErrors: new PrismaErrorWatchStore(prisma),
   // docs/specs/pr-feedback-loop.md, DI-21.211. A reply while a pull request of the session is open goes to its PR workflow.
   pullRequestReplies: { byAgentSession: (tenantId, agentSessionId, event) => pullRequestEvents.byAgentSession(tenantId, agentSessionId, event) },
 });
@@ -357,6 +361,8 @@ const app = buildServer({
   },
   // docs/specs/test-review.md. "Start test review" on a repository.
   startTestReview: createTestReviewStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
+  // docs/specs/error-watch.md. The schedule follows each save of an error source, and an alert starts a check early.
+  errorWatch: { scheduler: createErrorWatchScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
   // docs/specs/self-retro.md. The self retro schedule follows each save of its settings.
   selfRetro: { scheduler: createSelfRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
   // dist/bin/api.js sits two levels below the repository root, beside ui/dist.

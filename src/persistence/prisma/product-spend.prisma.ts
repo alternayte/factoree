@@ -3,7 +3,8 @@ import type { MonthWindow, ProductMonthSpend, ProductSpendReader } from "~/domai
 
 /**
  * docs/specs/cost-limits.md. The spend of a product in one UTC calendar month: the agent sessions of
- * its runs, the setup sessions of its setup runs and the sessions of its retros, each by the time
+ * its runs, the setup sessions of its setup runs, and the sessions of its retros, test reviews and error
+ * investigations, each by the time
  * its row was written. A session with no recorded cost counts as 0 (DI-21.292).
  */
 export class PrismaProductSpend implements ProductSpendReader {
@@ -19,10 +20,13 @@ export class PrismaProductSpend implements ProductSpendReader {
           WHERE u."product_id" = ${productId} AND u."created_at" >= ${window.start} AND u."created_at" < ${window.end}
             AND jsonb_typeof(u."session_usage" -> 'costUsd') = 'number')::float8 AS "setups",
         -- docs/specs/test-review.md, DI-21.553. A test review counts with the retros.
+        -- docs/specs/error-watch.md, DI-21.607. An error investigation counts there too.
         ((SELECT COALESCE(SUM(t."cost_usd"), 0) FROM "retro_session" t
           WHERE t."product_id" = ${productId} AND t."created_at" >= ${window.start} AND t."created_at" < ${window.end})
         + (SELECT COALESCE(SUM(v."cost_usd"), 0) FROM "test_review" v
-          WHERE v."product_id" = ${productId} AND v."started_at" >= ${window.start} AND v."started_at" < ${window.end}))::float8 AS "retros"`;
+          WHERE v."product_id" = ${productId} AND v."started_at" >= ${window.start} AND v."started_at" < ${window.end})
+        + (SELECT COALESCE(SUM(e."cost_usd"), 0) FROM "error_investigation" e
+          WHERE e."product_id" = ${productId} AND e."started_at" >= ${window.start} AND e."started_at" < ${window.end}))::float8 AS "retros"`;
     const parts = { runs: row?.runs ?? 0, setups: row?.setups ?? 0, retros: row?.retros ?? 0 };
     return { budgetUsd: product?.monthlyBudgetUsd ?? null, spentUsd: parts.runs + parts.setups + parts.retros, parts };
   }

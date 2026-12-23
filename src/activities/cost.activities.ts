@@ -28,7 +28,7 @@ export const createCostActivities = (dependencies: CostActivityDependencies) => 
     tenantId: string;
     runId: string;
     stage: string;
-    role: Exclude<AgentSessionRole, "retro" | "setup">;
+    role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
     attempt: number;
     inSession: boolean;
   }): Promise<string> {

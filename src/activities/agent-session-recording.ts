@@ -24,7 +24,7 @@ export interface AgentSessionContext {
   tenantId: string;
   productId: string;
   runId: string;
-  role: Exclude<AgentSessionRole, "retro">;
+  role: Exclude<AgentSessionRole, "retro" | "investigator">;
   attempt: number;
   runner: string;
   idempotencyKey: string;

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile, spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -490,7 +491,58 @@ export class GitRepositoryReader implements RepositoryReader {
     return stdout;
   }
 
-  async readBlob(url: string, sha: string, path: string): Promise<string | null> {
+  /**
+   * docs/specs/error-watch.md. The full SHA of a commit, which can be short, or null when the
+   * repository holds no such commit. A commit newer than the mirror comes in with a fetch.
+   */
+  async commitOf(url: string, commit: string): Promise<string | null> {
+    if (!/^[0-9a-f]{7,40}$/.test(commit)) return null;
+    const mirror = await this.mirror(url);
+    const parse = async (): Promise<string | null> => {
+      const result = await this.gitResult(mirror, ["rev-parse", "--verify", "--quiet", "--end-of-options", `${commit}^{commit}`], url);
+      const sha = result.stdout.trim();
+      return result.exitCode === 0 && SHA.test(sha) ? sha : null;
+    };
+    const known = await parse();
+    if (known !== null) return known;
+    await this.git(
+      mirror,
+      ["fetch", "--filter=blob:none", "--no-tags", "--force", "origin", "+refs/heads/*:refs/heads/*"],
+      `the commits of ${withoutUrlCredentials(url)} could not be read`,
+      url,
+    );
+    return parse();
+  }
+
+  /** docs/specs/error-watch.md. Every file path at a commit that `commitOf` found. */
+  async paths(url: string, sha: string): Promise<string[]> {
+    const stdout = await this.git(await this.mirror(url), ["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha], `the files of ${withoutUrlCredentials(url)} at ${sha} could not be listed`, url);
+    return stdout.split("\0").filter((path) => path !== "");
+  }
+
+  /**
+   * docs/specs/error-watch.md. The files of one commit as a tar.gz, with no git history. The mirror
+   * holds no blobs and would fetch each one by itself, so one shallow fetch brings them all.
+   */
+  async archive(url: string, sha: string, maxBytes: number): Promise<Buffer> {
+    const directory = mkdtempSync(join(tmpdir(), "factoree-archive-"));
+    try {
+      const subject = `the files of ${withoutUrlCredentials(url)} at ${sha} could not be read`;
+      await this.git(directory, ["init", "--quiet", "--bare"], subject);
+      await this.git(directory, ["fetch", "--quiet", "--depth=1", "--no-tags", "--recurse-submodules=no", url, sha], subject, url);
+      const file = join(directory, "archive.tar.gz");
+      await this.git(directory, ["archive", "--format=tar.gz", "-o", file, sha], subject);
+      const { size } = await stat(file);
+      if (size > maxBytes) {
+        throw new RepositoryReadError(`the repository has ${String(Math.round(size / 1024 / 1024))} MB of files at this commit, more than the ${String(Math.round(maxBytes / 1024 / 1024))} MB that an investigation takes.`, { deterministic: true });
+      }
+      return await readFile(file);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+
+  async readBlob(url: string, sha: string, path: string, maxBytes: number = MAX_BLOB_BYTES): Promise<string | null> {
     const mirror = await this.mirror(url);
     const sizeResult = await this.gitResult(mirror, ["cat-file", "-s", `${sha}:${path}`], url);
     if (sizeResult.exitCode !== 0) {
@@ -506,7 +558,7 @@ export class GitRepositoryReader implements RepositoryReader {
     }
     const size = Number.parseInt(sizeResult.stdout.trim(), 10);
     // See AT-09. A large file stays tool-accessible in the sandbox and never enters a prompt.
-    if (!Number.isFinite(size) || size > MAX_BLOB_BYTES) return null;
+    if (!Number.isFinite(size) || size > maxBytes) return null;
     const stdout = await this.git(
       mirror,
       ["cat-file", "blob", `${sha}:${path}`],

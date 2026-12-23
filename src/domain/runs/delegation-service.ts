@@ -1,4 +1,5 @@
-import { removeHiddenText, visibleIssueText } from "~/domain/context/hidden-text.js";
+import { issueTaskText, type ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
+import { removeHiddenText, visibleIssueText, type HiddenText } from "~/domain/context/hidden-text.js";
 import { metrics } from "~/telemetry/metrics.js";
 import { buildDraftWorkflowId, buildFollowUpWorkflowId, buildWorkflowId, isPrFollowUpWorkflowId } from "~/temporal/workflow-id.js";
 import { isTerminalRunStatus, type RunStatus } from "~/domain/runs/run-status.js";
@@ -164,6 +165,38 @@ export interface DelegationDependencies {
    * request of the session. It answers the workflow id, or null when no pull request of the session is open.
    */
   pullRequestReplies?: { byAgentSession(tenantId: string, agentSessionId: string, event: PullRequestLinearReplyEvent): Promise<string | null> } | undefined;
+  /** docs/specs/error-watch.md. Finds the production error of an issue. */
+  productionErrors?: ProductionErrorIssues | undefined;
+}
+
+/** The issue of a run, as Linear gives it. */
+export interface RunStartIssue {
+  id: string | null;
+  title: string;
+  description: string;
+  url: string | null;
+  teamId: string | null;
+}
+
+interface FollowUpStart {
+  failedRunId: string;
+  reply: string;
+  browserAssertions: string[];
+  deploy?: OpenDeployFailure;
+  /** docs/specs/error-watch.md. Names the follow-up run of an error that continues after its fix. */
+  productionErrorKey?: string;
+}
+
+interface RunStart {
+  tenantId: string;
+  workspaceId: string;
+  agentSessionId: string;
+  issue: RunStartIssue;
+  followUp: FollowUpStart | null;
+  hiddenReply: HiddenText | null;
+  delegatedAt: Date;
+  /** Releases the marker of the webhook, so a redelivery works after an operator repaired the cause. */
+  releaseDelivery: () => Promise<void>;
 }
 
 export class DelegationService {
@@ -251,7 +284,7 @@ export class DelegationService {
       });
       return signalled ? { kind: "stopped", workflowId: target } : { kind: "not_running", workflowId: target };
     }
-    let followUp: { failedRunId: string; reply: string; browserAssertions: string[]; deploy?: OpenDeployFailure } | null = null;
+    let followUp: FollowUpStart | null = null;
     if (command.kind === "prompt") {
       // docs/specs/blocked-by-wait.md. No workflow exists yet to take the reply, so it gets one
       // fixed answer. A run that left the wait since the read takes the reply as before.
@@ -341,16 +374,63 @@ export class DelegationService {
       }
     }
 
-    const teamId = event.agentSession.issue?.teamId ?? null;
-    const outcome = resolveProduct(await this.dependencies.products.list(tenantId), teamId);
+    return this.startRun({
+      tenantId,
+      workspaceId: event.organizationId,
+      agentSessionId: event.agentSession.id,
+      issue: {
+        id: event.agentSession.issueId ?? event.agentSession.issue?.id ?? null,
+        title: event.agentSession.issue?.title ?? "",
+        description: event.agentSession.issue?.description ?? "",
+        url: event.agentSession.issue?.url ?? null,
+        teamId: event.agentSession.issue?.teamId ?? null,
+      },
+      followUp,
+      hiddenReply: reply?.hidden ?? null,
+      delegatedAt: new Date(event.webhookTimestamp ?? Date.now()),
+      releaseDelivery: () => this.dependencies.webhookLog.remove(deliveryId),
+    });
+  }
+
+  /**
+   * docs/specs/error-watch.md, "After the deploy". The one follow-up run of a production error that
+   * continues after its fix. It starts as the follow-up of a reply does, so the holds of drain mode and
+   * of the monthly budget apply. `key` names the workflow, so a second call starts no second run.
+   */
+  async startErrorFollowUp(input: {
+    tenantId: string;
+    workspaceId: string;
+    agentSessionId: string;
+    issue: RunStartIssue;
+    runId: string;
+    key: string;
+    reply: string;
+  }): Promise<DelegationOutcome> {
+    return this.startRun({
+      tenantId: input.tenantId,
+      workspaceId: input.workspaceId,
+      agentSessionId: input.agentSessionId,
+      issue: input.issue,
+      followUp: { failedRunId: input.runId, reply: input.reply, browserAssertions: [], productionErrorKey: input.key },
+      hiddenReply: null,
+      delegatedAt: new Date(),
+      releaseDelivery: () => Promise.resolve(),
+    });
+  }
+
+  /** Starts the run of a delegation or of a follow-up, or holds it as a row. */
+  private async startRun(start: RunStart): Promise<DelegationOutcome> {
+    const { tenantId, workspaceId, agentSessionId, issue, followUp } = start;
+    const workflowId = buildWorkflowId(workspaceId, agentSessionId);
+    const outcome = resolveProduct(await this.dependencies.products.list(tenantId), issue.teamId);
     if (outcome.kind === "refused") {
-      await this.dependencies.webhookLog.remove(deliveryId);
+      await start.releaseDelivery();
       // Specification section 9. A refusal never guesses, and it names what an operator must fix.
       // The reason must reach the human, not only Linear's delivery log, so Factoree posts it on
       // the agent session that raised it.
       await this.dependencies.refusalNotifier.postFailure(
-        event.organizationId,
-        event.agentSession.id,
+        workspaceId,
+        agentSessionId,
         outcome.reason,
       );
       return { kind: "blocked_routing", reason: outcome.reason };
@@ -361,7 +441,7 @@ export class DelegationService {
     // docs/specs/repository-setup-and-services.md. A product with no repository can change none,
     // so the reply links the page where an operator sets one up, instead of an empty question.
     if (!repositories.some(isMember) && this.dependencies.productPageUrl !== undefined) {
-      await this.dependencies.webhookLog.remove(deliveryId);
+      await start.releaseDelivery();
       // docs/specs/repository-membership.md. A claim no admin accepted is no member, and the reply says so.
       const waiting = repositories.filter(awaitsAcceptance).map((repository) => repository.fullName);
       const reason =
@@ -370,24 +450,24 @@ export class DelegationService {
             `${waiting.join(", ")} ${waiting.length === 1 ? "claims" : "claim"} it and ${waiting.length === 1 ? "waits" : "wait"} for a Linear workspace admin to accept ${waiting.length === 1 ? "it" : "them"} on ${this.dependencies.productPageUrl(product.id)}, under Repositories. Then delegate the issue again.`
           : `The product ${product.slug} has no repository yet, so Factoree can change nothing. ` +
             `Set one up on ${this.dependencies.productPageUrl(product.id)}, under Repositories, then delegate the issue again.`;
-      await this.dependencies.refusalNotifier.postFailure(event.organizationId, event.agentSession.id, reason);
+      await this.dependencies.refusalNotifier.postFailure(workspaceId, agentSessionId, reason);
       return { kind: "blocked_routing", reason };
     }
 
     // SDD section 7 and SDD section 8. The Work Item text travels as a reader of the issue sees it
     // (docs/specs/hidden-ticket-text.md). The workflow refines it, resolves the context, and derives
     // the sandbox from the pinned SHAs.
-    const issueText = visibleIssueText(event.agentSession.issue?.title ?? "", event.agentSession.issue?.description ?? "");
+    const issueText = visibleIssueText(issue.title, await issueTaskText(this.dependencies.productionErrors, tenantId, issue.id, issue.description));
     const description = issueText.description;
-    const hiddenText = [...issueText.hidden, ...(followUp === null || !reply?.hidden ? [] : [reply.hidden])];
+    const hiddenText = [...issueText.hidden, ...(followUp === null || start.hiddenReply === null ? [] : [start.hiddenReply])];
     const workItem: AgentRunWorkItemInput = {
-      issueId: event.agentSession.issueId ?? event.agentSession.issue?.id ?? null,
+      issueId: issue.id,
       title: issueText.title,
       description:
         followUp === null
           ? description
-          : await this.followUpDescription(tenantId, description, followUp.failedRunId, followUp.reply, followUp.deploy),
-      url: event.agentSession.issue?.url ?? null,
+          : await this.followUpDescription(tenantId, description, followUp),
+      url: issue.url,
       labels: [],
       ...(hiddenText.length === 0 ? {} : { hiddenText }),
     };
@@ -416,13 +496,13 @@ export class DelegationService {
         assertRepositorySlug(product.organizationSkillsRepository);
       }
     } catch (error) {
-      await this.dependencies.webhookLog.remove(deliveryId);
+      await start.releaseDelivery();
       const reason = `product ${product.slug} has an unusable repository: ${String(error)}`;
       // Specification section 9. This refusal must reach the human too, not only Linear's
       // delivery log.
       await this.dependencies.refusalNotifier.postFailure(
-        event.organizationId,
-        event.agentSession.id,
+        workspaceId,
+        agentSessionId,
         reason,
       );
       return { kind: "unconfigured", reason };
@@ -434,9 +514,9 @@ export class DelegationService {
       followUp === null
         ? workflowId
         : buildFollowUpWorkflowId(
-            event.organizationId,
-            event.agentSession.id,
-            followUp.deploy === undefined ? followUp.failedRunId : `deploy-${followUp.deploy.id}`,
+            workspaceId,
+            agentSessionId,
+            followUp.productionErrorKey ?? (followUp.deploy === undefined ? followUp.failedRunId : `deploy-${followUp.deploy.id}`),
           );
     // docs/specs/change-sets.md, DI-21.131. A follow-up run starts from the set of the run it follows.
     // The human reply refines the work, it does not re-route it.
@@ -446,10 +526,10 @@ export class DelegationService {
         : ((await this.dependencies.sessionRuns?.listRunTargets(tenantId, followUp.failedRunId)) ?? []).map((target) => target.repositoryId);
     const startInput: AgentRunWorkflowInput = {
       tenantId,
-      workspaceId: event.organizationId,
+      workspaceId: workspaceId,
       productId: product.id,
-      linearIssueId: event.agentSession.issueId ?? event.agentSession.issue?.id ?? null,
-      agentSessionId: event.agentSession.id,
+      linearIssueId: issue.id,
+      agentSessionId: agentSessionId,
       autonomyLevel: defaultAutonomy,
       maxRunMinutes: product.maxRunMinutes,
       workItem,
@@ -472,7 +552,7 @@ export class DelegationService {
       // docs/specs/work-item-images-and-links.md. The run reads the comments created up to this
       // delegation, or up to the reply of a follow-up run (DI-21.39). A reply "ignore the
       // images" skips the image check of the follow-up run.
-      delegatedAt: new Date(event.webhookTimestamp ?? Date.now()).toISOString(),
+      delegatedAt: start.delegatedAt.toISOString(),
       ...(followUp !== null && ignoresImages(followUp.reply) ? { ignoreImages: true } : {}),
     };
 
@@ -484,7 +564,7 @@ export class DelegationService {
         tenantId,
         productId: product.id,
         linearIssueId: startInput.linearIssueId,
-        linearAgentSessionId: event.agentSession.id,
+        linearAgentSessionId: agentSessionId,
         temporalWorkflowId: runWorkflowId,
         autonomyLevel: defaultAutonomy,
         workItemTitle: workItem.title,
@@ -500,7 +580,7 @@ export class DelegationService {
       tenantId,
       productId: product.id,
       linearIssueId: startInput.linearIssueId,
-      linearAgentSessionId: event.agentSession.id,
+      linearAgentSessionId: agentSessionId,
       temporalWorkflowId: runWorkflowId,
       autonomyLevel: defaultAutonomy,
       workItemTitle: workItem.title,
@@ -526,7 +606,7 @@ export class DelegationService {
 
     if (heldForUpdate) return { kind: "held_for_update", workflowId: runWorkflowId };
     if (heldForBudget) return { kind: "held_for_budget", workflowId: runWorkflowId };
-    return { kind: "started", agentSessionId: event.agentSession.id, workflowId: runWorkflowId };
+    return { kind: "started", agentSessionId: agentSessionId, workflowId: runWorkflowId };
   }
 
   /**
@@ -599,13 +679,11 @@ export class DelegationService {
   private async followUpDescription(
     tenantId: string,
     description: string,
-    failedRunId: string,
-    reply: string,
-    deploy?: OpenDeployFailure,
+    { failedRunId, reply, deploy, productionErrorKey }: FollowUpStart,
   ): Promise<string> {
     const detail = (await this.dependencies.runViews?.detail(tenantId, failedRunId)) ?? null;
-    // DI-21.124. The patch of a run whose deploy failed is merged into the base already.
-    const patches = deploy === undefined ? ((await this.dependencies.sessionRuns?.lastPatches(tenantId, failedRunId)) ?? []) : [];
+    // DI-21.124. The patch of a run whose deploy failed, or whose fix did not stop an error, is merged into the base already.
+    const patches = deploy === undefined && productionErrorKey === undefined ? ((await this.dependencies.sessionRuns?.lastPatches(tenantId, failedRunId)) ?? []) : [];
     return renderFollowUpDescription({
       description,
       reply,

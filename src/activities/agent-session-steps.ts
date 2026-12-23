@@ -97,7 +97,7 @@ export interface AgentSessionStepsDependencies {
 export interface AgentSessionSubject {
   tenantId: string;
   runId: string;
-  role: Exclude<AgentSessionRole, "retro" | "setup">;
+  role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
   /** The Implementer attempt the sessions belong to. Triage uses 0. */
   attempt: number;
   runner: string;

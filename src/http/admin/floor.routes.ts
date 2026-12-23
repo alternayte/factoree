@@ -65,11 +65,24 @@ export const floorSchema = z.object({
       endedAt: z.string().nullable(),
     }),
   ),
+  /** docs/specs/error-watch.md. The error investigations of the window. */
+  investigations: z.array(
+    z.object({
+      id: z.string(),
+      errorId: z.string(),
+      productId: z.string(),
+      errorClass: z.string(),
+      status: z.enum(["running", "finished", "failed"]),
+      startedAt: z.string(),
+      endedAt: z.string().nullable(),
+    }),
+  ),
   pulses: z.array(
     z.object({
       runId: z.string().nullable(),
       setupId: z.string().nullable(),
       retroId: z.string().nullable(),
+      investigationId: z.string().nullable(),
       productId: z.string().nullable(),
       role: z.string(),
       toolKind: z.enum(TOOL_KINDS),
@@ -98,6 +111,7 @@ const toJson = (floor: FloorData): FloorJson => ({
   })),
   setups: floor.setups.map((setup) => ({ ...setup, statuses: setup.statuses.map((change) => ({ status: change.status, at: iso(change.at) })) })),
   retros: floor.retros.map((retro) => ({ ...retro, startedAt: iso(retro.startedAt), endedAt: retro.endedAt === null ? null : iso(retro.endedAt) })),
+  investigations: floor.investigations.map((entry) => ({ ...entry, startedAt: iso(entry.startedAt), endedAt: entry.endedAt === null ? null : iso(entry.endedAt) })),
   pulses: floor.pulses.map((pulse) => ({ ...pulse, lastOutputAt: iso(pulse.lastOutputAt), at: iso(pulse.at) })),
   throughput: floor.throughput,
 });
