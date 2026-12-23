@@ -76,6 +76,7 @@ const resolveContext = async (run: Run, source: ContextSource, scope: ContextSco
         workItemReferences: source.refined.workItemReferences,
         decisions: run.decisions,
         githubInstallationId: source.installationId,
+        ...(run.hiddenText.length === 0 ? {} : { hiddenText: run.hiddenText }),
         ...(content === null
           ? {}
           : {

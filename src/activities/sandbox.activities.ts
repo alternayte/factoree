@@ -769,6 +769,7 @@ const workItemDeliverySource = (dependencies: SandboxActivityDependencies, input
     const read = await readLinkTarget(
       link.target,
       linkReadersFor({ content: dependencies.workItemContent, sources: dependencies.contextDelivery }, input.tenantId, input.productId),
+      link.visibleOnly === true,
     );
     return { reference, sourceVersion: createHash("sha256").update(read.content, "utf8").digest("hex"), content: read.content };
   },

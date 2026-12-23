@@ -40,6 +40,7 @@ import type { RepositoryDiscoveryClient, RepositoryFileReader } from "~/adapters
 import type { WarmSnapshotStore } from "~/domain/runs/warm-snapshot.js";
 import type { DiscoveryService } from "~/domain/products/discovery-service.js";
 import { createRunActivities } from "./run.activities.js";
+import type { SessionPulseReader } from "~/domain/runs/session-pulse.js";
 import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { createLinearActivities } from "./linear.activities.js";
 import { createSandboxActivities, type ProviderFailover } from "./sandbox.activities.js";
@@ -200,6 +201,8 @@ export interface ActivityDependencies {
   stages?: RunStageStore | undefined;
   /** docs/specs/run-diagnostics.md. The writer of run events. */
   events?: RunEventRecorder | undefined;
+  /** Issue 242. The session pulses, for the progress post of a long session. */
+  pulses?: SessionPulseReader | undefined;
   secrets: SecretStore;
   evidence: EvidenceStore;
   redactor: Redactor;
@@ -503,7 +506,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     agentSession: dependencies.agentSession,
     redactor: dependencies.redactor,
   }),
-  ...createLinearActivities({ agentSession: dependencies.agentSession, workItems: dependencies.workItems, redactor: dependencies.redactor }),
+  ...createLinearActivities({ agentSession: dependencies.agentSession, workItems: dependencies.workItems, redactor: dependencies.redactor, pulses: dependencies.pulses }),
   ...createSandboxActivities({
     sandboxManager: dependencies.sandboxManager,
     sandbox: dependencies.sandbox,

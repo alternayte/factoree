@@ -7,8 +7,8 @@ export interface ClaudeOutput {
   sessionId: string | null;
   summary: string;
   /**
-   * docs/specs/agent-session-usage-and-hangs.md. The `usage` and `total_cost_usd` of the result
-   * event, or null when the process wrote no result event, for example a hung session.
+   * docs/specs/agent-session-usage-and-hangs.md. The tokens, the turns and the cost of
+   * the whole call, or null when the process wrote no result event, for example a hung session.
    */
   usage: AgentSessionUsage | null;
   /** The model the init event names, or null. */
@@ -33,23 +33,38 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const numberOf = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 
+/** The sum of the numbers in `values`, or null when none of them is a number. */
+const sumOf = (values: unknown[]): number | null => {
+  const numbers = values.map(numberOf).filter((value): value is number => value !== null);
+  return numbers.length === 0 ? null : numbers.reduce((sum, value) => sum + value, 0);
+};
+
 /**
- * The usage of one result event. Claude Code reports the thinking tokens inside the output
- * tokens and no time per model call, so those two fields stay null. DI-14.43.
+ * DI-21.570. The usage of the whole call. Claude Code writes one more `result` event for each turn
+ * that background work wakes after the final turn. `usage` and `num_turns` cover only the turns of
+ * their own event, and `total_cost_usd` and `modelUsage` are running totals. So the tokens come
+ * from the last `modelUsage`, or from the sum of each `usage` when no event has one.
+ *
+ * Claude Code reports the thinking tokens inside the output tokens and no time per model call, so
+ * those two fields stay null. DI-14.43.
  */
-const resultUsage = (event: Record<string, unknown>): AgentSessionUsage | null => {
-  const usage = event["usage"];
-  const cost = numberOf(event["total_cost_usd"]);
-  if (!isRecord(usage) && cost === null) return null;
-  const tokens = isRecord(usage) ? usage : {};
+const callUsage = (results: Record<string, unknown>[]): AgentSessionUsage | null => {
+  const usages = results.map((event) => event["usage"]).filter(isRecord);
+  const models = results
+    .map((event) => (isRecord(event["modelUsage"]) ? Object.values(event["modelUsage"]).filter(isRecord) : []))
+    .findLast((entries) => entries.length > 0);
+  const costs = results.map((event) => numberOf(event["total_cost_usd"])).filter((cost): cost is number => cost !== null);
+  if (usages.length === 0 && models === undefined && costs.length === 0) return null;
+  const tokens = (modelKey: string, usageKey: string): number | null =>
+    models === undefined ? sumOf(usages.map((usage) => usage[usageKey])) : sumOf(models.map((model) => model[modelKey]));
   return {
-    inputTokens: numberOf(tokens["input_tokens"]),
-    outputTokens: numberOf(tokens["output_tokens"]),
+    inputTokens: tokens("inputTokens", "input_tokens"),
+    outputTokens: tokens("outputTokens", "output_tokens"),
     reasoningTokens: null,
-    cacheReadTokens: numberOf(tokens["cache_read_input_tokens"]),
-    cacheWriteTokens: numberOf(tokens["cache_creation_input_tokens"]),
-    costUsd: cost,
-    turns: numberOf(event["num_turns"]),
+    cacheReadTokens: tokens("cacheReadInputTokens", "cache_read_input_tokens"),
+    cacheWriteTokens: tokens("cacheCreationInputTokens", "cache_creation_input_tokens"),
+    costUsd: costs.findLast((cost) => cost > 0) ?? costs.at(-1) ?? null,
+    turns: sumOf(results.map((event) => event["num_turns"])),
     longestTurnMs: null,
   };
 };
@@ -81,7 +96,7 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
   let resultSummary: string | null = null;
   let lastAssistant: string | null = null;
   let lastPlainLine = "";
-  let usage: AgentSessionUsage | null = null;
+  const results: Record<string, unknown>[] = [];
   let model: string | null = null;
   let errorMessage: string | null = null;
   let lastUnreachableLine: string | null = null;
@@ -145,7 +160,7 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
         const named = Array.isArray(errors) ? errors.find((entry): entry is string => typeof entry === "string" && entry.length > 0) : undefined;
         errorMessage ??= named ?? "The session reached the spend limit of --max-budget-usd.";
       }
-      usage = resultUsage(parsed) ?? usage;
+      results.push(parsed);
       continue;
     }
 
@@ -158,7 +173,7 @@ export const parseClaudeOutput = (text: string): ClaudeOutput => {
 
   const summary = resultSummary ?? lastAssistant ?? lastPlainLine;
   const failure = errorMessage ?? lastUnreachableLine ?? apiRetry;
-  return { sessionId, summary, usage, model, toolInputs, ...(failure === null ? {} : { errorMessage: failure }), ...(costCap ? { costCap: true } : {}) };
+  return { sessionId, summary, usage: callUsage(results), model, toolInputs, ...(failure === null ? {} : { errorMessage: failure }), ...(costCap ? { costCap: true } : {}) };
 };
 
 /** The text of a tool input a hang report names: a shell command, or the input as JSON. */

@@ -35,7 +35,7 @@ export const createSelfRetroScheduler = (client: Client, taskQueue: string): Sel
       args: [{ trigger: "schedule" as const }] as [Parameters<typeof selfRetroWorkflow>[0]],
     };
     // SKIP: two self retros never read the same runs. One hour of catch-up after an outage.
-    const policies = { overlap: ScheduleOverlapPolicy.SKIP, catchupWindow: "1 hour" };
+    const policies = { overlap: ScheduleOverlapPolicy.SKIP, catchupWindow: "1 hour" as const };
     try {
       await handle.describe();
     } catch (error) {
