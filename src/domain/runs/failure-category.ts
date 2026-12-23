@@ -40,6 +40,11 @@ export const RUN_FAILURE_CATEGORIES = [
    * issue, which no other category asks.
    */
   "COST",
+  /**
+   * docs/specs/host-credential-health.md. A host refused a host credential of the product. An operator
+   * replaces its secret, which no other category asks.
+   */
+  "CREDENTIAL",
 ] as const;
 
 export type RunFailureCategory = (typeof RUN_FAILURE_CATEGORIES)[number];
@@ -73,6 +78,7 @@ const CATEGORY_BY_REASON: Record<RunFailureReason, RunFailureCategory> = {
   SECRET_IN_PATCH: "SECURITY",
   COMPLETION_INVARIANT_UNMET: "INTERNAL",
   COST_CAP_REACHED: "COST",
+  HOST_CREDENTIAL_REFUSED: "CREDENTIAL",
   INTERNAL_ERROR: "INTERNAL",
 };
 

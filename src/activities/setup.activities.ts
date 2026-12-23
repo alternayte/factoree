@@ -70,6 +70,8 @@ import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from 
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
+import { commandOutputOf } from "~/domain/runs/command-output.js";
+import { credentialRefusalMessage, hostCredentialRefusalOf, refusalReasonOf, type HostCredentialRefusal } from "~/domain/products/host-credential-refusal.js";
 import { NO_HOST_CREDENTIALS, type HostCredentialAccess } from "~/domain/products/host-credentials.js";
 import { applyEgress, assertBindable, probeCredentialHosts, probeHosts, type CredentialBindingStore, type CredentialEgress } from "~/domain/runs/credential-egress.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -467,28 +469,37 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
       const parts: SetupPartResult[] = [];
       // docs/specs/run-diagnostics.md. The allow list of the phase a part ran in, for its host hints.
       let phaseAllowList: string[] = repositoryHosts;
-      const failedParts: Array<{ part: SetupPartResult; allowList: string[] }> = [];
+      const failedParts: Array<{ part: SetupPartResult; allowList: string[]; log: string | undefined }> = [];
       let recordedFaults = 0;
       // docs/specs/sandbox-memory-and-size.md. The highest peaks of the proof sandboxes, and the
       // kernel kill lines already given to a part, so a later part gets only its own.
       let proofPeak: SandboxPeak | null = null;
       const seenKernelLines = new Set<string>();
-      const record = (part: SetupPartResult): void => {
+      /** docs/specs/host-credential-health.md. The failed parts whose log shows a refused host credential. */
+      const refusals = new Map<SetupPartResult, HostCredentialRefusal>();
+      /** `log` is the full output of the part. Its tail can miss the line that names the refusal. */
+      const record = (part: SetupPartResult, fullLog: string | undefined = part.logTail): void => {
+        const log = part.passed || fullLog === undefined ? undefined : dependencies.redactor.redactText(withoutUrlCredentials(fullLog));
         const kept = { ...part, ...(part.logTail === undefined ? {} : { logTail: dependencies.redactor.redactText(withoutUrlCredentials(part.logTail)) }) };
+        const refusal = log === undefined ? null : hostCredentialRefusalOf(log, egress.access.credentials);
+        if (refusal !== null) {
+          kept.reason = `${kept.reason ?? "it did not pass"}, and ${refusalReasonOf(refusal)}`;
+          refusals.set(kept, refusal);
+        }
         parts.push(kept);
-        if (!kept.passed && kept.kind !== "account") failedParts.push({ part: kept, allowList: phaseAllowList });
+        if (!kept.passed && kept.kind !== "account") failedParts.push({ part: kept, allowList: phaseAllowList, log });
       };
       /** docs/specs/private-stack-onboarding.md. The warm proof replaces the cold result of a part. */
-      const replace = (part: SetupPartResult): void => {
+      const replace = (part: SetupPartResult, log?: string): void => {
         const index = parts.findIndex((entry) => entry.kind === part.kind && entry.name === part.name);
         if (index >= 0) parts.splice(index, 1);
-        record(part);
+        record(part, log);
       };
       // The egress log goes with each sandbox, so its faults are written before it is destroyed.
       const recordProofFaults = async (): Promise<void> => {
         const peak = await readSandboxPeak(dependencies.sandbox, ref);
         if (peak !== null) proofPeak = higherPeak(proofPeak, peak);
-        for (const { part, allowList } of failedParts.splice(0)) {
+        for (const { part, allowList, log } of failedParts.splice(0)) {
           const index = recordedFaults;
           recordedFaults += 1;
           // docs/specs/sandbox-memory-and-size.md. A part the kernel killed, or that hit a full
@@ -516,6 +527,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               idempotencyKey: `setup:${setup.id}:proof:${String(index)}`,
             });
             part.reason = `${part.reason ?? "it did not pass"}. ${message}`;
+            // A sandbox fault goes first, as in a run.
+            refusals.delete(part);
             continue;
           }
           const facts = await faultEgressFacts({ sandbox: dependencies.sandbox, ref, allowList }, part.logTail ?? null);
@@ -532,7 +545,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               command: part.kind === "bootstrap" ? (runtime.bootstrapCommand ?? "") : part.name,
               exitCode: null,
               durationMs: null,
-              log: part.logTail ?? null,
+              // The report holds an excerpt. The event holds the output, also of a part that a refusal failed.
+              log: log ?? null,
               ...facts,
             },
             idempotencyKey: `setup:${setup.id}:proof:${String(index)}`,
@@ -555,17 +569,21 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
        * docs/specs/private-stack-onboarding.md, GitHub issue 59. The bootstrap runs as a run runs it:
        * the same script, the same environment, the same phase egress and the same timeout.
        */
-      const runBootstrap = async (path: string, afterRestore: boolean): Promise<SetupPartResult> => {
-        if (runtime.bootstrapCommand === null) return { kind: "bootstrap", name: "bootstrap", passed: true, reason: null };
+      const runBootstrap = async (path: string, afterRestore: boolean): Promise<{ part: SetupPartResult; log?: string }> => {
+        if (runtime.bootstrapCommand === null) return { part: { kind: "bootstrap", name: "bootstrap", passed: true, reason: null } };
         const result = await dependencies.sandbox.exec(ref, { file: "sh", args: ["-c", bootstrapScript(runtime.bootstrapCommand)], cwd: path, timeoutMs: BOOTSTRAP_TIMEOUT_MS });
-        if (!result.timedOut && result.exitCode === 0) return { kind: "bootstrap", name: "bootstrap", passed: true, reason: null };
+        if (!result.timedOut && result.exitCode === 0) return { part: { kind: "bootstrap", name: "bootstrap", passed: true, reason: null } };
         const failure = result.timedOut ? `ran longer than ${String(BOOTSTRAP_TIMEOUT_MS / 60_000)} minutes` : `exited with code ${String(result.exitCode)}`;
+        const log = `${result.stdout}\n${result.stderr}`;
         return {
-          kind: "bootstrap",
-          name: "bootstrap",
-          passed: false,
-          reason: withMappingsInUse(afterRestore ? `The bootstrap failed after a warm restore: it ${failure}` : `the bootstrap ${failure}`, mappings),
-          logTail: failureExcerpt(`${result.stdout}\n${result.stderr}`),
+          part: {
+            kind: "bootstrap",
+            name: "bootstrap",
+            passed: false,
+            reason: withMappingsInUse(afterRestore ? `The bootstrap failed after a warm restore: it ${failure}` : `the bootstrap ${failure}`, mappings),
+            logTail: failureExcerpt(log),
+          },
+          log,
         };
       };
       /**
@@ -692,17 +710,20 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
             if (services !== null) await startServices(dependencies.sandbox, ref, primary.path, services);
           } catch (error) {
             servicesPassed = false;
-            record({ kind: "services", name: "services", passed: false, reason: "the stack did not start", logTail: String(error) });
+            record({ kind: "services", name: "services", passed: false, reason: "the stack did not start", logTail: String(error) }, commandOutputOf(error));
           }
         }
-        if (packagesInstalled && submodulesSynced) record(await runBootstrap(primary.path, false));
+        if (packagesInstalled && submodulesSynced) {
+          const cold = await runBootstrap(primary.path, false);
+          record(cold.part, cold.log);
+        }
         const coldBootstrapPassed = parts.some((part) => part.kind === "bootstrap" && part.passed);
         if (coldBootstrapPassed && servicesPassed && services !== null) {
           try {
             await seedServices(dependencies.sandbox, ref, primary.path, services);
           } catch (error) {
             servicesPassed = false;
-            record({ kind: "services", name: "services", passed: false, reason: "the seed failed", logTail: String(error) });
+            record({ kind: "services", name: "services", passed: false, reason: "the seed failed", logTail: String(error) }, commandOutputOf(error));
           }
         }
         if (runtime.docker === true && servicesPassed) {
@@ -745,12 +766,12 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               if (services !== null) await startServices(dependencies.sandbox, ref, primary.path, services);
             } catch (error) {
               warmServicesPassed = false;
-              replace({ kind: "services", name: "services", passed: false, reason: "the stack did not start after a warm restore", logTail: String(error) });
+              replace({ kind: "services", name: "services", passed: false, reason: "the stack did not start after a warm restore", logTail: String(error) }, commandOutputOf(error));
             }
           }
           const warmBootstrap = warmPackagesInstalled && warmSubmodulesSynced ? await runBootstrap(primary.path, true) : null;
-          if (warmBootstrap !== null && !warmBootstrap.passed) replace(warmBootstrap);
-          warmProof = warmBootstrap !== null && warmBootstrap.passed && warmServicesPassed ? "passed" : "failed";
+          if (warmBootstrap !== null && !warmBootstrap.part.passed) replace(warmBootstrap.part, warmBootstrap.log);
+          warmProof = warmBootstrap !== null && warmBootstrap.part.passed && warmServicesPassed ? "passed" : "failed";
           warmProofMs = Date.now() - warmStarted;
         }
 
@@ -771,7 +792,11 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           if (testReport !== undefined) {
             await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", testReport.report], cwd: primary.path }).catch(() => undefined);
           }
+          /** The full output of each failed command of the proof, by name. The verify log keeps its end only. */
+          const outputs = new Map<string, string>();
+          const onFailedOutput = (name: string, output: string): void => void outputs.set(name, output);
           const verification = await runVerification({
+            onFailedOutput,
             sandbox: dependencies.sandbox,
             ref,
             workingDirectory: primary.path,
@@ -802,6 +827,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                     reason: `it exited with code ${check.exitCode}${pullNote === "" ? "" : ", and Docker could not pull an image"}`,
                     logTail: `${pullNote}${failureExcerpt(check.log ?? "")}`,
                   },
+              check.passed ? undefined : `${pullNote}${outputs.get(check.name) ?? ""}`,
             );
           }
           // docs/specs/test-review.md, DI-21.561. The proof reads the test report before the coverage
@@ -819,7 +845,9 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               failure = fail("too little time of the proof was left to run its command, after the bootstrap and the verify commands");
             } else {
               const timeoutMs = Math.min(PROOF_COMMAND_TIMEOUT_MS, leftMs);
+              outputs.delete("test-report");
               const run = await runVerification({
+                onFailedOutput,
                 sandbox: dependencies.sandbox,
                 ref,
                 workingDirectory: primary.path,
@@ -844,7 +872,8 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               else if (report === null) failure = fail(`test report format not supported: ${testReport.report} is not JUnit XML, TRX or \`go test -json\``);
               else if (report.tests.length === 0) failure = fail(`${testReport.report} names no test`);
             }
-            record(failure ?? { kind: "test-report", name: "test-report", passed: true, reason: null });
+            // A verify command can have the same name, so only the failure of the report command has its output.
+            record(failure ?? { kind: "test-report", name: "test-report", passed: true, reason: null }, failure?.logTail === undefined ? undefined : outputs.get("test-report"));
           }
           // docs/specs/proof-without-a-page.md. The coverage command must write a report in a
           // format Factoree reads. A stale report of the repository must not pass for a new one.
@@ -852,6 +881,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           if (coverage !== undefined) {
             await dependencies.sandbox.exec(ref, { file: "rm", args: ["-f", "--", coverage.report], cwd: primary.path }).catch(() => undefined);
             const run = await runVerification({
+              onFailedOutput,
               sandbox: dependencies.sandbox,
               ref,
               workingDirectory: primary.path,
@@ -886,6 +916,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
                         reason: `coverage format not supported: ${coverage.report} is not lcov, Cobertura XML, a Go coverprofile or JaCoCo XML`,
                       }
                     : { kind: "coverage", name: "coverage", passed: true, reason: null },
+              check.passed ? undefined : outputs.get("coverage"),
             );
           }
           // docs/specs/proof-without-a-page.md. Each probe runs once with the trivial input the
@@ -917,7 +948,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
               });
               record({ kind: "preview", name: "preview", passed: true, reason: null });
             } catch (error) {
-              record({ kind: "preview", name: "preview", passed: false, reason: "the preview did not become ready", logTail: error instanceof PreviewStartError && error.log.length > 0 ? `${String(error)}\n\n${failureExcerpt(error.log)}` : String(error) });
+              record({ kind: "preview", name: "preview", passed: false, reason: "the preview did not become ready", logTail: error instanceof PreviewStartError && error.log.length > 0 ? `${String(error)}\n\n${failureExcerpt(error.log)}` : String(error) }, error instanceof PreviewStartError && error.log.length > 0 ? `${String(error)}\n\n${error.log}` : undefined);
             }
           }
           for (const account of runtime.accounts ?? []) {
@@ -1035,6 +1066,18 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           status: "failed",
           pullRequestUrl: null,
           failureMessage: `The setup patch holds a secret, so Factoree opened no pull request. ${secretHits.map(describeHit).join("; ")}.`,
+        };
+      }
+      // docs/specs/host-credential-health.md, DI-21.583. A proof with a refused credential proves nothing about
+      // its part, so no pull request leaves that part out of the config.
+      const refused = parts.find((part) => refusals.has(part));
+      const refusal = refused === undefined ? undefined : refusals.get(refused);
+      if (refused !== undefined && refusal !== undefined) {
+        const page = dependencies.productPageUrl?.(setup.productId);
+        return {
+          status: "failed",
+          pullRequestUrl: null,
+          failureMessage: `${credentialRefusalMessage(refusal, `the setup could not prove ${refused.name}`)}${page === undefined ? "" : ` Product page: ${page}`}`,
         };
       }
       if (finalPatch === null) {

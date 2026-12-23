@@ -1,4 +1,4 @@
-import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import { HOST_CREDENTIAL_REFUSED_MARK, RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { RepositorySetupMarks } from "~/domain/setup/repository-setup.js";
 import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
@@ -200,7 +200,8 @@ export const createBuildAheadActivities = (dependencies: BuildAheadActivityDepen
         // docs/specs/repository-setup-and-services.md. A configuration fault is drift a setup can
         // repair, so the product page offers "Run setup again". An infrastructure fault is not.
         // DI-21.137. The build-ahead of each repository of a set marks its own drift.
-        if (error instanceof RunConfigurationError && !isSet) {
+        // docs/specs/host-credential-health.md. A setup cannot repair a refused host credential.
+        if (error instanceof RunConfigurationError && !isSet && !error.message.startsWith(HOST_CREDENTIAL_REFUSED_MARK)) {
           await dependencies.setupMarks
             ?.markNeedsSetup(request.tenantId, request.repositoryFullName, error.message, new Date())
             .catch(() => undefined);

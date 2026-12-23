@@ -124,6 +124,9 @@ export const RUN_FAILURE_REASONS = [
   // DI-21.303. A PR follow-up run of a bring-current conflict could not prepare its work sprite on the
   // conflicted merge. Nothing in the configuration is wrong, and a human resolves the conflict.
   "MERGE_CONFLICT_UNPREPARED",
+  // docs/specs/host-credential-health.md, DI-21.581. A host refused the host credential of the product
+  // while Factoree prepared a sandbox. The configuration is correct: an operator replaces the secret.
+  "HOST_CREDENTIAL_REFUSED",
   // SDD section 68. A clause of the completion invariant did not hold at the moment the Run was
   // ready to complete. Factoree must never report success it cannot prove, so the Run fails.
   "COMPLETION_INVARIANT_UNMET",

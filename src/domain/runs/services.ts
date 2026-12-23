@@ -1,4 +1,5 @@
 import { RunConfigurationError } from "./run-configuration-error.js";
+import { withCommandOutput } from "./command-output.js";
 import type { ServicesConfig } from "./project-runtime-config.js";
 import type { Sandbox, SandboxRef } from "./sandbox.js";
 import type { RepositoryFileEntry } from "./warm-snapshot.js";
@@ -203,9 +204,8 @@ export const startServices = async (
     timeoutMs: (services.waitTimeoutSeconds + 600) * 1000,
   });
   if (result.exitCode !== 0) {
-    throw new RunConfigurationError(
-      `the compose stack did not become healthy, exit code ${result.exitCode}: ${tail(result.stdout, result.stderr)}`,
-    );
+    const failure = `the compose stack did not become healthy, exit code ${result.exitCode}`;
+    throw withCommandOutput(new RunConfigurationError(`${failure}: ${tail(result.stdout, result.stderr)}`), failure, result);
   }
 };
 
@@ -256,7 +256,8 @@ export const seedServices = async (
   if (services.seed === null) return;
   const result = await sandbox.exec(ref, { file: "sh", args: ["-c", services.seed], cwd: primaryPath, ...(env === undefined ? {} : { env }) });
   if (result.exitCode !== 0) {
-    throw new RunConfigurationError(`the seed command failed with exit code ${result.exitCode}: ${tail(result.stdout, result.stderr)}`);
+    const failure = `the seed command failed with exit code ${result.exitCode}`;
+    throw withCommandOutput(new RunConfigurationError(`${failure}: ${tail(result.stdout, result.stderr)}`), failure, result);
   }
 };
 

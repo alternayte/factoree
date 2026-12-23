@@ -25,5 +25,12 @@ export class RunConfigurationError extends Error {
  */
 export const MERGE_PREPARATION_MARK = "Factoree could not prepare the merge of the pull request head:";
 
+/**
+ * docs/specs/host-credential-health.md, DI-21.581. The start of the message of a preparation that failed
+ * because a host refused a host credential of the product. The workflow reads the mark and ends the
+ * run HOST_CREDENTIAL_REFUSED, as it reads the merge preparation mark.
+ */
+export const HOST_CREDENTIAL_REFUSED_MARK = "Host credential refused:";
+
 /** The Temporal application failure type of `RunConfigurationError`. */
 export const RUN_CONFIGURATION_ERROR_TYPE = "RunConfigurationError";

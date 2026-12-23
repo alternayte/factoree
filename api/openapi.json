@@ -7541,6 +7541,44 @@
                           },
                           "hasSecret": {
                             "type": "boolean"
+                          },
+                          "test": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "enum": [
+                                      "accepted",
+                                      "refused",
+                                      "undecided"
+                                    ]
+                                  },
+                                  "answer": {
+                                    "type": "string"
+                                  },
+                                  "testedAt": {
+                                    "type": "string"
+                                  },
+                                  "refusedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "answer",
+                                  "testedAt",
+                                  "refusedAt"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -7552,7 +7590,8 @@
                           "realmHost",
                           "redirectHosts",
                           "repositories",
-                          "hasSecret"
+                          "hasSecret",
+                          "test"
                         ]
                       }
                     },
@@ -7782,6 +7821,44 @@
                           },
                           "hasSecret": {
                             "type": "boolean"
+                          },
+                          "test": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "result": {
+                                    "type": "string",
+                                    "enum": [
+                                      "accepted",
+                                      "refused",
+                                      "undecided"
+                                    ]
+                                  },
+                                  "answer": {
+                                    "type": "string"
+                                  },
+                                  "testedAt": {
+                                    "type": "string"
+                                  },
+                                  "refusedAt": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "result",
+                                  "answer",
+                                  "testedAt",
+                                  "refusedAt"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -7793,7 +7870,8 @@
                           "realmHost",
                           "redirectHosts",
                           "repositories",
-                          "hasSecret"
+                          "hasSecret",
+                          "test"
                         ]
                       }
                     },
@@ -37180,6 +37258,93 @@
                   "required": [
                     "github",
                     "linear"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/install/host-credential-health": {
+      "get": {
+        "operationId": "getHostCredentialHealth",
+        "tags": [
+          "install"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "lastTestAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "refused": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "linearWorkspaceId": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "registry",
+                              "header",
+                              "github"
+                            ]
+                          },
+                          "host": {
+                            "type": "string"
+                          },
+                          "answer": {
+                            "type": "string"
+                          },
+                          "testedAt": {
+                            "type": "string"
+                          },
+                          "refusedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "linearWorkspaceId",
+                          "productId",
+                          "productName",
+                          "kind",
+                          "host",
+                          "answer",
+                          "testedAt",
+                          "refusedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "lastTestAt",
+                    "refused"
                   ]
                 }
               }

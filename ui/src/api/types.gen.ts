@@ -1902,6 +1902,12 @@ export type ListHostCredentialsResponses = {
       redirectHosts: Array<string>;
       repositories: Array<string>;
       hasSecret: boolean;
+      test: {
+        result: "accepted" | "refused" | "undecided";
+        answer: string;
+        testedAt: string;
+        refusedAt: string | null;
+      } | null;
     }>;
     suggestedRedirectHosts: {
       [key: string]: Array<string>;
@@ -1971,6 +1977,12 @@ export type PutHostCredentialsResponses = {
       redirectHosts: Array<string>;
       repositories: Array<string>;
       hasSecret: boolean;
+      test: {
+        result: "accepted" | "refused" | "undecided";
+        answer: string;
+        testedAt: string;
+        refusedAt: string | null;
+      } | null;
     }>;
     suggestedRedirectHosts: {
       [key: string]: Array<string>;
@@ -9338,3 +9350,31 @@ export type GetWebhookHealthResponses = {
 };
 
 export type GetWebhookHealthResponse = GetWebhookHealthResponses[keyof GetWebhookHealthResponses];
+
+export type GetHostCredentialHealthData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/install/host-credential-health";
+};
+
+export type GetHostCredentialHealthResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    lastTestAt: string | null;
+    refused: Array<{
+      linearWorkspaceId: string;
+      productId: string;
+      productName: string;
+      kind: "registry" | "header" | "github";
+      host: string;
+      answer: string;
+      testedAt: string;
+      refusedAt: string;
+    }>;
+  };
+};
+
+export type GetHostCredentialHealthResponse = GetHostCredentialHealthResponses[keyof GetHostCredentialHealthResponses];

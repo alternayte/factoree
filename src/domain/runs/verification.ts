@@ -62,6 +62,11 @@ export interface RunVerificationOptions {
   timeoutMs: number;
   redactor: Redactor;
   now?: () => Date;
+  /**
+   * docs/specs/host-credential-health.md. Gets the full output of each failed command, which `log` cuts
+   * to its end. It is not redacted, so the caller redacts it before it stores or shows a part of it.
+   */
+  onFailedOutput?: (name: string, output: string) => void;
 }
 
 const sha256 = (value: string): string => createHash("sha256").update(value, "utf8").digest("hex");
@@ -105,6 +110,7 @@ export const runVerification = async (options: RunVerificationOptions): Promise<
     const endedAt = now();
     // SDD section 35. Only exit code 0 passes.
     const passed = exitCode === 0 && !timedOut;
+    if (!passed) options.onFailedOutput?.(command.name, `${stdout}\n${stderr}`);
     checks.push({
       name: command.name,
       command: command.run,

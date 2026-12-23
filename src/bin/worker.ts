@@ -1,6 +1,8 @@
 import { PrismaSessionPulseStore } from "~/persistence/prisma/session-pulse.prisma.js";
 import { readTextWithCap } from "~/adapters/http/capped-response-body.js";
 import { createHostCredentialWiring, rebindGitHubTokens } from "./host-credential-wiring.js";
+import { hostCredentialTester } from "~/adapters/registry/host-credential-tester.js";
+import { ensureHostCredentialTestSchedule } from "~/temporal/host-credential-test-schedule.js";
 import { PrismaRegistryMappingStore } from "~/persistence/prisma/registry-mapping.prisma.js";
 import { PrismaCredentialBindingStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { GITHUB_REBIND_INTERVAL_MS } from "~/domain/products/host-credentials.js";
@@ -654,6 +656,7 @@ const worker = await Worker.create({
       logger,
       rereadWake: { store: new PrismaRereadWakeStore(prisma), signal: createRereadWakeSender(blockerClient) },
     },
+    hostCredentialTests: { store: hostCredentials.store, secrets, tester: hostCredentialTester, logger },
     onSandboxFault,
     drainModeOn: () => drainMode.isOn(),
     budgetHeldLine: (productId) => monthlyBudget.heldLineOf(productId),
@@ -1083,6 +1086,13 @@ try {
   await ensureGitHubRedeliverySchedule(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE);
 } catch (error) {
   logger.warn("the worker did not create or update the github-redelivery schedule", { step: "boot", error: String(error) });
+}
+
+// docs/specs/host-credential-health.md. The host credential tests follow this release.
+try {
+  await ensureHostCredentialTestSchedule(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE);
+} catch (error) {
+  logger.warn("the worker did not create or update the host-credential-test schedule", { step: "boot", error: String(error) });
 }
 
 logger.info("worker started", {

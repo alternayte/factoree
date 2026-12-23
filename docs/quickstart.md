@@ -400,17 +400,27 @@ HEAD only, but E2B cannot narrow by method.
 | --- | --- | --- | --- |
 | `npm.pkg.github.com` | Header `Authorization`, no path | `Bearer <PAT>` | `pkg-npm.githubusercontent.com`, `npmregistryv2prod.blob.core.windows.net` |
 | `nuget.pkg.github.com` | Header `Authorization`, path `/<org>/` | `Basic <base64 of user:PAT>` | `nugetregistryv2prod.blob.core.windows.net`, `github-registry-files.githubusercontent.com` |
-| `maven.pkg.github.com` | Header `Authorization` | `Basic <base64 of user:PAT>` | `mavenregistryv2prod.blob.core.windows.net`, `github-registry-files.githubusercontent.com` |
-| `rubygems.pkg.github.com` | Header `Authorization` | `Basic <base64 of user:PAT>` | `rubygemsregistryv2prod.blob.core.windows.net` |
+| `maven.pkg.github.com` | Header `Authorization`, path `/<org>/` | `Basic <base64 of user:PAT>` | `mavenregistryv2prod.blob.core.windows.net`, `github-registry-files.githubusercontent.com` |
+| `rubygems.pkg.github.com` | Header `Authorization`, path `/<org>/` | `Basic <base64 of user:PAT>` | `rubygemsregistryv2prod.blob.core.windows.net` |
 | `ghcr.io` | Registry login | user and PAT | `pkg-containers.githubusercontent.com` |
 
 GitHub moves its download hosts. To find the current one, request one package
 file with the token and read the `Location` header of the 302 answer:
 `curl -sI -H "Authorization: Basic <...>" https://nuget.pkg.github.com/<org>/download/<id>/<version>/<id>.<version>.nupkg`.
 
-Factoree sends a header secret as entered, with no prefix added. It checks a
-registry login on save and refuses one that the registry does not accept. A
-redirect host gets no credential.
+Factoree sends a header secret as entered, with no prefix added. A redirect
+host gets no credential.
+
+Factoree tests each registry login and each header credential on save. It
+refuses a registry login that the registry does not accept, and a header
+credential that the host answers with 401. It tests all of them again every 6
+hours. It can test a header credential only with a path prefix, such as
+`/<org>/`. `npm.pkg.github.com` needs none.
+
+A credential that its host refuses shows on the Product page and under Host
+credential health in Install settings. A run or a setup that meets the refusal
+fails and names the host. Replace the secret on the Product page. Then start the
+run again (`docs/specs/host-credential-health.md`).
 
 A repository names the source in its `nuget.config` or `.npmrc` and holds no
 credential entry. An unset `${NODE_AUTH_TOKEN}` or `%NUGET_AUTH_TOKEN%` stays

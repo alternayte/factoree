@@ -77,6 +77,8 @@ import type {
   GetFloorReplayErrors,
   GetFloorReplayResponses,
   GetFloorResponses,
+  GetHostCredentialHealthData,
+  GetHostCredentialHealthResponses,
   GetInstallGitHubAccessData,
   GetInstallGitHubAccessErrors,
   GetInstallGitHubAccessResponses,
@@ -2498,5 +2500,25 @@ export const getWebhookHealth = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/install/webhook-health",
+    ...options,
+  });
+
+export const getHostCredentialHealth = <ThrowOnError extends boolean = false>(
+  options?: Options<GetHostCredentialHealthData, ThrowOnError>,
+): RequestResult<GetHostCredentialHealthResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<GetHostCredentialHealthResponses, unknown, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/install/host-credential-health",
     ...options,
   });

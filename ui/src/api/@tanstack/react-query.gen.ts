@@ -35,6 +35,7 @@ import {
   getDrainMode,
   getFloor,
   getFloorReplay,
+  getHostCredentialHealth,
   getInstallGitHubAccess,
   getInstallSettings,
   getMe,
@@ -189,6 +190,8 @@ import type {
   GetFloorReplayError,
   GetFloorReplayResponse,
   GetFloorResponse,
+  GetHostCredentialHealthData,
+  GetHostCredentialHealthResponse,
   GetInstallGitHubAccessData,
   GetInstallGitHubAccessError,
   GetInstallGitHubAccessResponse,
@@ -2878,4 +2881,26 @@ export const getWebhookHealthOptions = (options?: Options<GetWebhookHealthData>)
       return data;
     },
     queryKey: getWebhookHealthQueryKey(options),
+  });
+
+export const getHostCredentialHealthQueryKey = (options?: Options<GetHostCredentialHealthData>) =>
+  createQueryKey("getHostCredentialHealth", options);
+
+export const getHostCredentialHealthOptions = (options?: Options<GetHostCredentialHealthData>) =>
+  queryOptions<
+    GetHostCredentialHealthResponse,
+    DefaultError,
+    GetHostCredentialHealthResponse,
+    ReturnType<typeof getHostCredentialHealthQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getHostCredentialHealth({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getHostCredentialHealthQueryKey(options),
   });

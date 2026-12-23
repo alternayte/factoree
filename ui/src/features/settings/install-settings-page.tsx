@@ -14,6 +14,7 @@ import { emptySandboxForm, SandboxFields, type SandboxForm } from "./sandbox-fie
 import { SandboxProvidersSection } from "./sandbox-providers-section";
 import { DrainSection } from "./drain-section";
 import { WebhookHealthSection } from "./webhook-health-section";
+import { HostCredentialHealthSection } from "./host-credential-health-section";
 import { GitHubAccessSection } from "./github-access-section";
 import { PreviewTitle } from "@/components/preview-badge";
 
@@ -64,6 +65,7 @@ export function InstallSettingsPage() {
           />
           <DrainSection canEdit={canEdit} />
           <WebhookHealthSection />
+          <HostCredentialHealthSection />
         </Stack>
       ) : null}
     </>
