@@ -201,6 +201,7 @@ export class GitHubPullRequestReviews implements PullRequestReviewPort {
           summary: text(output.summary),
           text: text(output.text),
           detailsUrl: text(run.details_url) ?? text(run.html_url),
+          externalId: text(run.external_id),
         });
       }
       if (runs.length < 100) break;

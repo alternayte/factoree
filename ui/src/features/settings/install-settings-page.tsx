@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { getInstallSettingsOptions, getInstallSettingsQueryKey } from "@/api/@tanstack/react-query.gen";
-import { testObjectStore, updateInstallSettings } from "@/api/sdk.gen";
+import { testObjectStore, testSaysoConnection, updateInstallSettings } from "@/api/sdk.gen";
 import type { GetInstallSettingsResponse, UpdateInstallSettingsData } from "@/api/types.gen";
 import { Button } from "@/components/button";
 import { CopyValue } from "@/components/copy";
@@ -29,7 +29,7 @@ export function InstallSettingsPage() {
     <>
       <PageHeader
         title="Install settings"
-        description="Settings for the whole install: the GitHub App, the Linear app, the sandbox image and providers, the git author, the object store, the evidence store and web search."
+        description="Settings for the whole install: the GitHub App, the Linear app, the sandbox image and providers, the git author, the object store, the evidence store, web search and Sayso."
       />
       {!canEdit ? (
         <Alert tone="info" className="mb-4 max-w-[640px]">
@@ -53,6 +53,7 @@ export function InstallSettingsPage() {
           <ObjectStoreSection settings={settings.data} canEdit={canEdit} />
           <EvidenceStoreSection settings={settings.data} canEdit={canEdit} />
           <WebSearchSection settings={settings.data} canEdit={canEdit} />
+          <SaysoSection settings={settings.data} canEdit={canEdit} />
           <SelfRetroLinkSection canEdit={canEdit} />
           <SandboxProvidersSection
             canEdit={canEdit}
@@ -743,6 +744,102 @@ function WebSearchSection({ settings, canEdit }: { settings: Settings; canEdit: 
               </Button>
             ) : null}
             <SavedNote show={(save.isSuccess || clear.isSuccess) && !changed} />
+          </div>
+        ) : null}
+      </form>
+    </Section>
+  );
+}
+
+/**
+ * docs/specs/sayso-early-review.md. The one Sayso of the install. The API never returns the service key,
+ * and a new URL needs its key again. The test reads the version with the saved connection.
+ */
+function SaysoSection({ settings, canEdit }: { settings: Settings; canEdit: boolean }) {
+  const s = settings.sayso;
+  const [url, setUrl] = useState(s.url ?? "");
+  const [key, setKey] = useState("");
+  const save = useSave();
+  const clear = useSave();
+  const test = useMutation({ mutationFn: async () => (await testSaysoConnection({ throwOnError: true })).data });
+  const urlChanged = url.trim().replace(/\/+$/, "") !== (s.url ?? "");
+  const changed = urlChanged || key.trim() !== "";
+  const connected = s.url !== null && s.serviceKeySet;
+  const needsKey = urlChanged && url.trim() !== "" && s.serviceKeySet && key.trim() === "";
+  const afterSave = (next: Settings) => {
+    setUrl(next.sayso.url ?? "");
+    setKey("");
+    test.reset();
+  };
+  return (
+    <Section
+      title={<PreviewTitle features={["sayso-early-review"]}>Sayso</PreviewTitle>}
+      description="The Sayso that reviews the pull requests of this install. Factoree sends it each verified patch before the pull request opens, and reads its verdict from it. It needs Sayso 0.5.0 or later."
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(
+            {
+              sayso: {
+                ...(urlChanged ? { url: url.trim() === "" ? null : url.trim() } : {}),
+                ...(key.trim() === "" ? {} : { serviceKey: key.trim() }),
+              },
+            },
+            { onSuccess: afterSave },
+          );
+        }}
+      >
+        <FieldGrid>
+          <Field label="Sayso URL" hint="The address of the Sayso web page.">
+            {(props) => (
+              <Input
+                {...props}
+                mono
+                type="url"
+                autoComplete="off"
+                disabled={!canEdit}
+                placeholder="https://sayso.example.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
+            )}
+          </Field>
+          <SecretInput label="Service key" stored={s.serviceKeySet} value={key} onChange={setKey} disabled={!canEdit} />
+        </FieldGrid>
+        <ErrorAlert error={save.error} />
+        <ErrorAlert error={clear.error} />
+        <ErrorAlert error={test.error} title="The test did not run" />
+        {test.data?.ok ? <Alert tone="success" title="The connection works">Sayso {test.data.version}.</Alert> : null}
+        {test.data && !test.data.ok ? (
+          <Alert tone="danger" title="The connection test failed">
+            {test.data.error ?? "Sayso gave no reason."}
+          </Alert>
+        ) : null}
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" disabled={!changed || needsKey || clear.isPending || test.isPending} mutation={save}>
+              Save the connection
+            </Button>
+            {connected ? (
+              <Button variant="ghost" disabled={changed || save.isPending || clear.isPending} mutation={test} onClick={() => test.mutate()}>
+                Test connection
+              </Button>
+            ) : null}
+            {s.url !== null || s.serviceKeySet ? (
+              <Button
+                variant="ghost"
+                disabled={save.isPending || test.isPending}
+                mutation={clear}
+                onClick={() => clear.mutate({ sayso: { url: null, serviceKey: null } }, { onSuccess: afterSave })}
+              >
+                Remove the connection
+              </Button>
+            ) : null}
+            <SavedNote show={(save.isSuccess || clear.isSuccess) && !changed} />
+            {needsKey ? <span className="t-hint">A new URL needs its service key.</span> : null}
+            {changed && connected && !needsKey ? <span className="t-hint">Save before you test.</span> : null}
           </div>
         ) : null}
       </form>

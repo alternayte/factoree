@@ -5,7 +5,7 @@ import { prepareWorkspace, type StartPoint } from "../stages/preparation.js";
 import { publish, type ExistingPullRequest } from "../stages/publication.js";
 import { runRefiner } from "../stages/refiner.js";
 import type { DecisionAnswer, DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
-import type { MergeConflictFacts } from "~/domain/pull-requests/pr-follow-up.js";
+import type { MergeConflictFacts, PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 import { refine } from "../stages/refinement.js";
 import { reportL0 } from "../stages/reports.js";
@@ -48,6 +48,16 @@ export interface ChangePlan {
    */
   beforeRefiner?: () => Promise<string>;
 }
+
+/** docs/specs/sayso-early-review.md. The pull requests a PR follow-up run changes. Any other run opens new ones. */
+const changedPullRequestsOf = (followUp: PrFollowUpInput | undefined): Array<{ repository: string; number: number; merged: boolean }> =>
+  followUp === undefined
+    ? []
+    : (followUp.changeSet?.members ?? [{ ...followUp, state: "open" }]).map((member) => ({
+        repository: member.repositoryFullName,
+        number: member.number,
+        merged: member.state === "merged",
+      }));
 
 /**
  * The stages of a run that changes code, in order: read the issue, refine, select the targets,
@@ -95,6 +105,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
     validation,
     brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: refined.constraints, forYourEye: refiner.forYourEye, edges },
     initialFindings: plan.initialFindings,
+    earlyReview: refined.autonomyLevel === "L1" ? null : { pullRequests: changedPullRequestsOf(input.prFollowUp) },
   });
 
   // docs/specs/proof-pack-and-visual-evidence.md and run-recovery.md. The gap the human accepted at

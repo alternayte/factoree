@@ -74,7 +74,7 @@ class FakeProductRegistry implements ProductRegistry {
       repairMaxAttempts: 2,
       sandboxRetentionHours: 24,
       sandboxProviderIds: [],
-      maxConcurrentRuns: 2, appChangeIssues: "one_per_change", reviewAppDenyList: [], automaticFollowUpLimit: 3, productGoal: null, keepTranscripts: false, retroRetentionDays: 30, webResearch: false, automaticTestReviews: false, evidenceRetentionDays: null, maxRunCostUsd: null, monthlyBudgetUsd: null,
+      maxConcurrentRuns: 2, appChangeIssues: "one_per_change", reviewAppDenyList: [], automaticFollowUpLimit: 3, productGoal: null, keepTranscripts: false, retroRetentionDays: 30, webResearch: false, automaticTestReviews: false, earlySaysoReview: true, evidenceRetentionDays: null, maxRunCostUsd: null, monthlyBudgetUsd: null,
       createdAt: new Date(),
       updatedAt: new Date(),
     };

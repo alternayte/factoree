@@ -49,6 +49,8 @@ export type ProductForm = {
   /** docs/specs/retro-web-research.md. The retro agent may search the web through the retro gateway. */
   webResearch: boolean;
   automaticTestReviews: boolean;
+  /** docs/specs/sayso-early-review.md. It counts only while the install has a Sayso connection. */
+  earlySaysoReview: boolean;
   retroRetentionDays: string;
   /** docs/specs/s3-object-store.md. The days the object store keeps video and traces. Empty keeps them. */
   evidenceRetentionDays: string;
@@ -128,6 +130,7 @@ export function formOf(p: Product): ProductForm {
     keepTranscripts: p.keepTranscripts,
     webResearch: p.webResearch,
     automaticTestReviews: p.automaticTestReviews,
+    earlySaysoReview: p.earlySaysoReview,
     retroRetentionDays: String(p.retroRetentionDays),
     evidenceRetentionDays: p.evidenceRetentionDays === null ? "" : String(p.evidenceRetentionDays),
     maxRunCostUsd: p.maxRunCostUsd === null ? "" : String(p.maxRunCostUsd),
@@ -261,6 +264,7 @@ export function bodyOf(form: ProductForm): { body: UpdateProductData["body"] } |
       keepTranscripts: form.keepTranscripts,
       webResearch: form.webResearch,
       automaticTestReviews: form.automaticTestReviews,
+      earlySaysoReview: form.earlySaysoReview,
       retroRetentionDays: retention,
       evidenceRetentionDays: evidenceRetention,
       maxRunCostUsd,

@@ -88,7 +88,7 @@ import { BuildAheadTrigger, setBuildAheadRequest } from "~/domain/runs/build-ahe
 import { parseWorkflowId } from "~/temporal/workflow-id.js";
 import type { AgentSessionPort, WorkItemPort } from "~/domain/runs/ports.js";
 import { LinearTokenProvider } from "~/domain/products/linear-token-provider.js";
-import { githubApiBaseUrl, githubAppCredentials, githubBaseUrl, linearOAuthFromSettings } from "./install-wiring.js";
+import { githubApiBaseUrl, githubAppCredentials, githubBaseUrl, linearOAuthFromSettings, saysoFromSettings } from "./install-wiring.js";
 import { createRunWaits } from "./blocker-wait-wiring.js";
 import { createRecoverySweepPass } from "./recovery-sweep-wiring.js";
 import { PullRequestCloseHandler } from "~/domain/runs/pull-request-close.js";
@@ -765,6 +765,8 @@ const worker = await Worker.create({
     // docs/specs/pr-comments.md, DI-21.463. A set plan reads the decisions each member's PR workflow holds.
     heldDecisionsOf: createHeldDecisionsReader(blockerClient),
     factoreeAppSlug: async () => (await settings.read()).github.appSlug,
+    // docs/specs/sayso-early-review.md. A connection set in Install settings counts from the next call.
+    sayso: saysoFromSettings(settings),
     // docs/specs/self-retro.md, DI-21.434. The self retro reads the findings the triage dropped.
     triageDrops: new PrismaTriageDropStore(prisma),
     // Slice 5. The deploy report reads compares and deployments, and writes nothing on GitHub.

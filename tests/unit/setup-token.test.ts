@@ -40,6 +40,7 @@ class MemorySettings implements InstallSettingsStore {
       gitAuthor: { name: "Factoree", email: "factoree@users.noreply.github.com" },
       objectStore: { endpoint: null, bucket: null, region: null, accessKey: null, secretKey: null },
       webSearch: { exaApiKey: null },
+      sayso: { url: null, serviceKey: null, appSlug: null },
       evidenceStorage: "linear" as const,
       objectStoreTestedSha256: null,
       operatorTenantId: null,
@@ -48,6 +49,9 @@ class MemorySettings implements InstallSettingsStore {
   }
   update(): Promise<InstallSettings> {
     return this.read();
+  }
+  recordSaysoApp(): Promise<void> {
+    return Promise.resolve();
   }
   setupTokenHash(): Promise<string | null> {
     return Promise.resolve(this.hash);

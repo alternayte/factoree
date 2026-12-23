@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaReviewFindingStore } from "~/persistence/prisma/review-finding.prisma.js";
+import { PrismaRunDraftStore } from "~/persistence/prisma/run-draft.prisma.js";
 import { createPrismaClient, type FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { startDatabase, seedTenantProjectAndRun } from "./support/database.js";
 
@@ -66,6 +67,21 @@ describe("PrismaReviewFindingStore", () => {
     await store.record({ ...base, attempt: 2 });
     const rows = await store.listForRun(tenantId, runId);
     expect(rows.filter((row) => row.findingKey === "RV-2")).toHaveLength(2);
+  });
+
+  // docs/specs/sayso-early-review.md, DI-21.543. A failed run keeps what Sayso found, and the reviewer stays apart from it.
+  it("keeps a Sayso finding for the draft rule and the run page, and out of the reviewer's list", async () => {
+    const seeded = await seedTenantProjectAndRun(prisma);
+    const finding = { tenantId: seeded.tenantId, runId: seeded.runId, attempt: 1, findingKey: "sayso:S-1", severity: "blocker", category: "security", evidence: "src/a.ts:3", description: "A key leaks", blocking: true };
+    await store.recordSayso(finding);
+    await store.recordSayso(finding);
+    await prisma.run.update({ where: { id: seeded.runId }, data: { status: "FAILED_REVIEW", failureReason: "REVIEW_BLOCKING_FINDINGS" } });
+    const repository = await prisma.repository.create({ data: { tenantId: seeded.tenantId, productId: seeded.productId, fullName: "acme/sayso", configSha: "c", githubInstallationId: "42" } });
+    await prisma.runTarget.create({ data: { tenantId: seeded.tenantId, runId: seeded.runId, repositoryId: repository.id, selectionReason: "only", lastPatchBase64: "ZGlmZg==", lastPatchAttempt: 1 } });
+
+    expect(await store.listForRun(seeded.tenantId, seeded.runId)).toEqual([]);
+    const facts = await new PrismaRunDraftStore(prisma).facts(seeded.tenantId, seeded.runId);
+    expect(facts).toMatchObject({ findings: [{ source: "sayso", key: "sayso:S-1", blocking: true }], reviewed: false });
   });
 
   it("does not read a row of another tenant", async () => {

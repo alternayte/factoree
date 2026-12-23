@@ -1,5 +1,6 @@
 import { describeDecision } from "~/domain/runs/factoree-decision.js";
 import type { ProofPackInput } from "~/domain/evidence/proof-pack.js";
+import { listedSaysoLines, missingEarlyReviewLines, openMajorLines } from "~/domain/review/sayso.js";
 
 /**
  * docs/specs/pr-body-for-humans.md. The body of a Factoree pull request, written for the human who
@@ -326,6 +327,7 @@ export const bodyFactsOfProofPack = (
   const notBuilt = decisions.filter((decision) => decision.kind === "not_built").map((decision) => quoted(decision.statement, /^did not build /));
   const unproven = input.draft === undefined ? input.assertions.filter((assertion) => assertion.result !== "PASS") : [];
   const notProven = [
+    ...openMajorLines(input.earlyReview),
     ...(input.draft !== undefined && !input.draft.reviewed ? ["The independent reviewer did not review this patch."] : []),
     ...((input.checkDefiningFiles ?? []).length === 0
       ? []
@@ -341,6 +343,8 @@ export const bodyFactsOfProofPack = (
     ...(input.visualEvidenceGap === null ? [] : [`No screenshot proves the visible change: ${input.visualEvidenceGap}`]),
     ...decisions.filter((decision) => decision.kind === "dropped" || decision.kind === "visual_evidence").map(describeDecision),
     ...(input.setCheckNotes ?? []),
+    ...missingEarlyReviewLines(input.earlyReview),
+    ...listedSaysoLines(input.earlyReview),
     ...input.findings
       .filter((finding) => !finding.blocking)
       .map((finding) => `The reviewer noted ${finding.id} (${finding.severity}) at \`${finding.evidence}\`, which does not block: ${finding.description}`),

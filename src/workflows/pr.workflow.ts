@@ -17,6 +17,7 @@ import type { Activities } from "~/activities/index.js";
 import type { AutoMergeTrigger, PullRequestFollowUpPlan, TakeDeploymentOutput } from "~/activities/pull-request.activities.js";
 import { holdWriter, stateCheckWriter, type ShownState } from "./pr-state-check.js";
 import { keepHeadChecks, rereadWait, type HeadCheckWait } from "./pr-head-checks.js";
+import { openedSettle, settleIsComplete, type ReviewSettle } from "./pr-settle.js";
 import type { AgentRunWorkflowResult, agentRunWorkflow } from "./agent-run.workflow.js";
 import type { BringCurrentReason } from "~/domain/pull-requests/auto-merge.js";
 import type { StopRequest } from "~/domain/runs/run-stop.js";
@@ -93,19 +94,6 @@ export interface PullRequestWorkflowInput {
   /** docs/specs/unattended-runs.md, DI-21.520. What the state check showed before a continue-as-new. */
   shown?: ShownState;
   headChecks?: HeadCheckWait; // DI-21.521. The head of the last steer, and its grace period.
-}
-
-/**
- * docs/specs/pr-feedback-loop.md, DI-21.209. The reviews of the head settle: the time of the first
- * event that asked for attention, the time of the newest one, and the delivery of the newest one,
- * which keys the run that the settle plans. Times are milliseconds since the epoch.
- */
-export interface ReviewSettle {
-  since: number;
-  lastAt: number;
-  key: string;
-  /** True when the pull request belongs to a change set, so the plan takes the set. */
-  inSet: boolean;
 }
 
 /** Each activity reads or writes the database and Linear once. A retry repeats it safely. */
@@ -540,9 +528,8 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (accepted && !decisions.some((held) => held.deliveryId === event.deliveryId)) decisions.push(event as DecisionEvent);
       if (!accepted && event.kind !== "review") return;
     }
-    const now = Date.now();
     const fresh = attention === null;
-    attention = attention === null ? { since: now, lastAt: now, key: event.deliveryId, inSet } : { ...attention, lastAt: now, key: event.deliveryId, inSet };
+    attention = attention === null ? openedSettle(event, inSet) : { ...attention, lastAt: Date.now(), key: event.deliveryId, inSet };
     // docs/specs/pr-live-state.md, DI-21.404. The check run of the head shows the wait and its latest end.
     if (fresh) await showState({ kind: "settling", until: attention.since + SETTLE_MAX_MS });
   };
@@ -550,14 +537,14 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
   /**
    * DI-21.209. The quiet window ended. While a review app check on the head still runs, the workflow
    * waits another window, up to the upper wait from the first event. Then it plans once, with the
-   * decisions it held, and runs the plan.
+   * decisions it held, and runs the plan. `complete`: nothing more can come, so it plans now (DI-21.537).
    */
-  const settle = async (): Promise<void> => {
+  const settle = async (complete = false): Promise<void> => {
     const current = attention;
     if (current === null) return;
     let pending = false;
     try {
-      ({ pending } = await followUpActivities.readReviewSettle({ tenantId: input.tenantId, pullRequestId: input.pullRequestId }));
+      if (!complete) ({ pending } = await followUpActivities.readReviewSettle({ tenantId: input.tenantId, pullRequestId: input.pullRequestId }));
     } catch (error) {
       if (isCancellation(error)) throw error;
       log.warn("the review state of the head was not read, so the workflow plans now", { error: String(error) });
@@ -777,6 +764,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (mayAmend(event) && patched(DEPLOYS_PATCH) && !patched(NO_COMMENT_AMENDMENTS_PATCH)) {
         await amend(event);
       }
+      if (attention !== null && decisions.length === 0 && queue.length === 0 && (await settleIsComplete(input.tenantId, input.pullRequestId, attention))) await settle(true);
       // DI-21.520. While the reviews settle, the check run shows the settle, and its end names the hold.
       if (attention === null && stateCheck.holdChanged()) await stateCheck.refresh();
     }

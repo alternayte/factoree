@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/require-await -- test activity doubles intentionally return immediately */
 import type { RunOriginalTestsInput, RunOriginalTestsOutput } from "~/activities/original-tests.activities.js";
+import type { ReadEarlyReviewOutput, RequestEarlyReviewInput, RequestEarlyReviewOutput } from "~/activities/sayso.activities.js";
 import type { SkillOutcomeInput, SubmitSkillProposalsInput } from "~/activities/skill-registry.activities.js";
 import type { Activities } from "~/activities/index.js";
 import { createHash } from "node:crypto";
@@ -259,6 +260,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const triageOutcomes = new Map<string, (call: TriageActivityInput) => TriageActivityOutput["decisions"]>();
   /** The dropped findings each `answerDroppedFindings` call answers, by key. */
   const droppedReplyCalls: Array<{ pullRequestId: string; dropped: Array<{ key: string }> }> = [];
+  /** The runs that count toward the automatic follow-up limit, in order. */
+  const countedFollowUps: string[] = [];
   /** DI-21.370. Every `recordTriageSkipped` call, in order. */
   const triageSkippedCalls: Array<{ runId: string; findings: number; reason: string }> = [];
   // docs/specs/pr-feedback-loop.md, DI-21.215 and DI-21.216. The answers and the thread replies a PR follow-up run sends.
@@ -385,6 +388,12 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const bringCurrentPrepared: Parameters<Activities["prepareBringCurrentSandbox"]>[0][] = [];
   const recordCheckFilesCalls: Array<{ tenantId: string; pullRequestId: string; headSha: string; checkFiles: string[] }> = [];
   const originalTestsCalls: RunOriginalTestsInput[] = [];
+  /** docs/specs/sayso-early-review.md. What Sayso answers per run id. A run with none asks for no early review. */
+  const earlyReviewRequests: RequestEarlyReviewInput[] = [];
+  const earlyReviewOutcomes = new Map<string, { request?: (input: RequestEarlyReviewInput) => RequestEarlyReviewOutput | Promise<RequestEarlyReviewOutput>; read: (id: string) => ReadEarlyReviewOutput }>();
+  const missingEarlyReviews: Array<{ runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }> = [];
+  /** The fields that the check sprite of one run id has beside the defaults. */
+  const checkSprites = new Map<string, Partial<PrepareCheckSandboxActivityOutput>>();
   const originalTestsOutcomes = new Map<string, (attempt: number) => RunOriginalTestsOutput | Promise<RunOriginalTestsOutput>>();
   /** Every recorded `publishProofPack` call, in order. */
   const proofPackCalls: PublishProofPackActivityInput[] = [];
@@ -776,6 +785,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         treeSha: "b".repeat(40),
         changedFiles: ["src/a.ts"],
         checkDefiningFiles: checkDefiningFiles.get(activityInput.runId) ?? [],
+        ...(checkSprites.get(activityInput.runId) ?? {}),
       };
     },
     // docs/specs/pr-review-merge-and-deploy.md, D1. A clean merge of the base, its sprite and its push.
@@ -863,6 +873,18 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       activityOrder.push("runOriginalTests");
       originalTestsCalls.push(activityInput);
       return (await originalTestsOutcomes.get(activityInput.runId)?.(activityInput.attempt)) ?? { weakened: [] };
+    },
+    // docs/specs/sayso-early-review.md. The id names the run, so the read finds its outcome.
+    requestEarlyReview: async (activityInput: RequestEarlyReviewInput): Promise<RequestEarlyReviewOutput> => {
+      const outcome = earlyReviewOutcomes.get(activityInput.runId);
+      if (outcome === undefined) return { kind: "off" };
+      earlyReviewRequests.push(activityInput);
+      return outcome.request?.(activityInput) ?? { kind: "requested", id: `${activityInput.runId}#${String(activityInput.attempt)}` };
+    },
+    readEarlyReview: async (activityInput: { id: string }): Promise<ReadEarlyReviewOutput> =>
+      earlyReviewOutcomes.get(activityInput.id.split("#")[0] ?? "")?.read(activityInput.id) ?? { kind: "missing", reason: "the harness holds no review" },
+    recordMissingEarlyReview: async (activityInput: { runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }) => {
+      missingEarlyReviews.push({ runId: activityInput.runId, attempt: activityInput.attempt, missing: activityInput.missing });
     },
     // The default base run checks nothing, so it judges no check of a harness run.
     runBaseChecks: async () => {
@@ -1184,6 +1206,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       // The default triage keeps no finding, so the Run ends REPORTED with no change.
       return { decisions: triageOutcomes.get(activityInput.runId)?.(activityInput) ?? [], reportUsable: true, reportProblem: null, hang: null };
     },
+    countReviewerFollowUp: async (activityInput: { runId: string }) => {
+      countedFollowUps.push(activityInput.runId);
+    },
     recordTriageSkipped: async (activityInput: { runId: string; findings: number; reason: string }) => {
       activityOrder.push("recordTriageSkipped");
       triageSkippedCalls.push(activityInput);
@@ -1449,6 +1474,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     triageOutcomes,
     droppedReplyCalls,
     triageSkippedCalls,
+    countedFollowUps,
     heldPreparations,
     heldImplementations,
     heldVerifications,
@@ -1525,6 +1551,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     recordCheckFilesCalls,
     originalTestsCalls,
     originalTestsOutcomes,
+    earlyReviewRequests,
+    earlyReviewOutcomes,
+    missingEarlyReviews,
+    checkSprites,
     pullRequestWorkflowRuns,
     decisionCalls,
     targetIdentityOutcomes,

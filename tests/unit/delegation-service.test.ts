@@ -41,7 +41,7 @@ const productFor = (slug: string, organizationSkillsRepository: string | null = 
   repairMaxAttempts: 2,
   sandboxRetentionHours: 24,
   sandboxProviderIds: [],
-  maxConcurrentRuns: 2, appChangeIssues: "one_per_change", reviewAppDenyList: [], automaticFollowUpLimit: 3, productGoal: null, keepTranscripts: false, retroRetentionDays: 30, webResearch: false, automaticTestReviews: false, evidenceRetentionDays: null, maxRunCostUsd: null, monthlyBudgetUsd: null,
+  maxConcurrentRuns: 2, appChangeIssues: "one_per_change", reviewAppDenyList: [], automaticFollowUpLimit: 3, productGoal: null, keepTranscripts: false, retroRetentionDays: 30, webResearch: false, automaticTestReviews: false, earlySaysoReview: true, evidenceRetentionDays: null, maxRunCostUsd: null, monthlyBudgetUsd: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 });
@@ -631,7 +631,7 @@ describe("the delegation service and the organization skills repository", () => 
       const { service, starter, postedResponses } = build({
         latest: { id: "run-73", status: "FAILED", temporalWorkflowId: "w", pullRequestUrl: null },
         draftFacts: {
-          findings: [{ key: "RV-1", severity: "blocker", category: "security", evidence: "src/auth.ts:12", description: "The token reaches the log.", blocking: true }],
+          findings: [{ source: "reviewer", key: "RV-1", severity: "blocker", category: "security", evidence: "src/auth.ts:12", description: "The token reaches the log.", blocking: true }],
         },
       });
       const outcome = await service.handleAgentSessionEvent(reply("Publish as draft"), "delivery-draft-blocker");

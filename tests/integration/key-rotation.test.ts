@@ -113,6 +113,7 @@ const readAll = async (keys: MasterKeys) => {
     registryToken: settings.sandbox.registryToken,
     objectStoreSecret: settings.objectStore.secretKey,
     exa: settings.webSearch.exaApiKey,
+    sayso: settings.sayso.serviceKey,
     selfRetro: (await new PrismaSelfRetroSettingsStore(prisma, keys).read()).credential,
     provider: providers.map((provider) => provider.apiKey),
     installation: [installation?.accessToken, installation?.refreshToken],
@@ -148,6 +149,7 @@ describe("factoree rotate-key", () => {
         sandboxRegistryTokenCipher: encryptSecret("registry-token", OLD),
         transcriptS3SecretKeyCipher: encryptSecret("s3-secret", OLD),
         exaApiKeyCipher: v1("exa-key", OLD),
+        saysoServiceKeyCipher: encryptSecret("sayso-key", OLD),
         // docs/specs/self-retro.md, DI-21.431. The install's own self retro runner credential.
         selfRetroCredentialCipher: encryptSecret("self-retro-key", OLD),
       },
@@ -191,6 +193,7 @@ describe("factoree rotate-key", () => {
       "InstallSettings.sandboxRegistryTokenCipher": 1,
       "InstallSettings.transcriptS3SecretKeyCipher": 1,
       "InstallSettings.exaApiKeyCipher": 1,
+      "InstallSettings.saysoServiceKeyCipher": 1,
       "InstallSettings.selfRetroCredentialCipher": 1,
     });
     expect(report.openTokensFilled).toBe(2);
@@ -199,7 +202,7 @@ describe("factoree rotate-key", () => {
     expect(report.sessionsDeleted).toBe(1);
     expect(report.accountsCleared).toBe(1);
     const printed = formatRotationReport(report);
-    for (const value of ["gh-client-secret", "kiln-key", "linear-access", "product-secret", "exa-key", "self-retro-key"]) expect(printed).not.toContain(value);
+    for (const value of ["gh-client-secret", "kiln-key", "linear-access", "product-secret", "exa-key", "sayso-key", "self-retro-key"]) expect(printed).not.toContain(value);
 
     // Every credential reads the same under the new key alone.
     expect(await readAll(NEW)).toEqual(before);

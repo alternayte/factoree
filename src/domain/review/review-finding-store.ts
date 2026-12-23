@@ -1,5 +1,29 @@
 import type { ReviewCategory, ReviewSeverity } from "~/domain/review/review-report.js";
 
+/** docs/specs/sayso-early-review.md, DI-21.543. Who reported a stored finding. */
+export const REVIEW_FINDING_SOURCES = ["reviewer", "sayso"] as const;
+export type ReviewFindingSource = (typeof REVIEW_FINDING_SOURCES)[number];
+
+export const reviewFindingSourceOf = (value: string): ReviewFindingSource => (value === "sayso" ? "sayso" : "reviewer");
+
+/**
+ * DI-21.543. One acting finding of the early Sayso review of an attempt. Its severity, category and text
+ * come from Sayso, redacted and clipped, and they are untrusted data. `blocking` is false for a major.
+ */
+export interface RecordSaysoFindingInput {
+  tenantId: string;
+  runId: string;
+  attempt: number;
+  /** `sayso:<ledger id>`, with the repository before the id in a change set. */
+  findingKey: string;
+  severity: string;
+  category: string;
+  evidence: string;
+  description: string;
+  blocking: boolean;
+}
+
+/** A finding of the reviewer session. */
 export interface RecordReviewFindingInput {
   tenantId: string;
   runId: string;
@@ -30,5 +54,8 @@ export interface ReviewFindingRecord extends RecordReviewFindingInput {
  */
 export interface ReviewFindingStore {
   record(input: RecordReviewFindingInput): Promise<ReviewFindingRecord>;
+  /** DI-21.543. Idempotent on the same key as `record`. */
+  recordSayso(input: RecordSaysoFindingInput): Promise<void>;
+  /** The findings of the reviewer sessions. The proof pack lists the Sayso findings from the run (DI-21.543). */
   listForRun(tenantId: string, runId: string): Promise<ReviewFindingRecord[]>;
 }

@@ -67,6 +67,9 @@ export interface PublishedPullRequest {
    */
   checkFiles: string[];
   checkFilesHeadSha: string | null;
+  /** docs/specs/sayso-early-review.md, DI-21.541. The open majors of the published patch, and the head they belong to. */
+  openMajors: string[];
+  openMajorsHeadSha: string | null;
   workflowId: string;
 }
 
@@ -114,6 +117,8 @@ export interface RecordPublishedPullRequestInput {
   contractRevision?: number;
   /** docs/specs/check-file-policy.md. The files of `checkFiles` for this head. Absent in an older history. */
   checkFiles?: string[];
+  /** DI-21.541. The open majors of this head. Absent keeps those of the verified head before it, as a clean merge does. */
+  openMajors?: string[];
 }
 
 /** DI-21.308. The merge a conflict follow-up prepares: the new base and the pull request head. */

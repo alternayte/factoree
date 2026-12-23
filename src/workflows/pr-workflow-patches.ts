@@ -93,3 +93,9 @@ export const HEAD_CHECK_WAIT_PATCH = "pr-head-check-wait";
 
 /** DI-21.460. A history from before it answers no mention that waits in the queue of a merged or closed pull request. */
 export const ENDED_MENTION_PATCH = "pr-ended-mention";
+
+/**
+ * docs/specs/sayso-early-review.md, DI-21.537. A history from before it waits for the quiet window after
+ * each review event. After it, the workflow plans as soon as each review app completed its check on the head.
+ */
+export const SETTLE_COMPLETE_PATCH = "pr-settle-complete";

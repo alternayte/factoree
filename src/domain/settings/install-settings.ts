@@ -135,6 +135,34 @@ export interface WebSearchSettings {
 /** The effective Exa key: the env var wins over the stored key. */
 export const effectiveExaKey = (stored: WebSearchSettings, envKey: string | undefined): string | null => envKey ?? stored.exaApiKey;
 
+/**
+ * docs/specs/sayso-early-review.md. The one Sayso of the install, and the service key that requests
+ * early reviews and reads review results. Only an install admin sets them.
+ */
+export interface SaysoSettings {
+  url: string | null;
+  serviceKey: string | null;
+  /** DI-21.540. The GitHub App of this Sayso, read from its first check. A new URL clears it. */
+  appSlug: string | null;
+}
+
+/** A Sayso URL is http or https and carries no credential, query or fragment. */
+export const isSaysoUrl = (value: string): boolean => {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return (url.protocol === "https:" || url.protocol === "http:") && url.username === "" && url.password === "" && url.search === "" && url.hash === "";
+};
+
+/** What a Sayso call needs. */
+export interface SaysoConnection {
+  url: string;
+  serviceKey: string;
+}
+
+/** The Sayso connection, or null when the URL or the key is missing. */
+export const saysoConnectionOf = (stored: SaysoSettings): SaysoConnection | null =>
+  stored.url === null || stored.serviceKey === null ? null : { url: stored.url, serviceKey: stored.serviceKey };
+
 /** docs/specs/s3-object-store.md. Where new evidence goes. */
 export const EVIDENCE_STORES = ["linear", "s3", "filesystem"] as const;
 export type EvidenceStoreName = (typeof EVIDENCE_STORES)[number];
@@ -149,6 +177,7 @@ export interface InstallSettings {
   gitAuthor: GitAuthorSettings;
   objectStore: ObjectStoreSettings;
   webSearch: WebSearchSettings;
+  sayso: SaysoSettings;
   evidenceStorage: EvidenceStoreName;
   /** The fingerprint of the object store settings at the last passing test, or null. */
   objectStoreTestedSha256: string | null;
@@ -168,6 +197,7 @@ export interface InstallSettingsPatch {
   gitAuthor?: SettingsPatch<GitAuthorSettings> | undefined;
   objectStore?: SettingsPatch<ObjectStoreSettings> | undefined;
   webSearch?: SettingsPatch<WebSearchSettings> | undefined;
+  sayso?: SettingsPatch<Omit<SaysoSettings, "appSlug">> | undefined;
   evidenceStorage?: EvidenceStoreName | undefined;
   objectStoreTestedSha256?: string | null | undefined;
   operatorTenantId?: string | null | undefined;
@@ -182,6 +212,8 @@ export const applyPatch = <Section extends object>(section: Section, patch: Sett
 export interface InstallSettingsStore {
   read(): Promise<InstallSettings>;
   update(patch: InstallSettingsPatch): Promise<InstallSettings>;
+  /** DI-21.540. Stores the GitHub App of the Sayso at `url`, and does nothing once the install has another URL. */
+  recordSaysoApp(url: string, appSlug: string): Promise<void>;
   /** The SHA-256 of the setup token, or null when none was issued. */
   setupTokenHash(): Promise<string | null>;
   storeSetupTokenHash(hash: string): Promise<void>;

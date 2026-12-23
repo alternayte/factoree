@@ -151,6 +151,7 @@ const activities = {
     preview: null,
     baseFiles: [],
   }),
+  requestEarlyReview: async () => ({ kind: "off" as const }),
   runBaseChecks: async () => ({ ran: true, reason: null, results: [] }),
   recordBaseRun: async () => [],
   proposeRefinement: async () => ({ status: "proposed", accepted: [], decisions: [], visualEvidenceGap: null, reason: "", hang: null }),

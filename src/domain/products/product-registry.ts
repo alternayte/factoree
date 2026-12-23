@@ -67,6 +67,8 @@ export interface ProductRecord {
   webResearch: boolean;
   /** docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a slow repository. */
   automaticTestReviews: boolean;
+  /** docs/specs/sayso-early-review.md. "Early Sayso review". It counts only while the install has a Sayso connection. */
+  earlySaysoReview: boolean;
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: number | null;
   /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
@@ -126,6 +128,7 @@ export interface ProductSettingsUpdate {
   retroRetentionDays?: number;
   webResearch?: boolean;
   automaticTestReviews?: boolean;
+  earlySaysoReview?: boolean;
   evidenceRetentionDays?: number | null;
 }
 

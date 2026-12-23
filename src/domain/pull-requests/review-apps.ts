@@ -36,6 +36,8 @@ export interface CheckOnCommit {
   summary: string | null;
   text: string | null;
   detailsUrl: string | null;
+  /** The id the app gave a check run. Sayso writes the id of its round. Absent for a commit status. */
+  externalId?: string | null;
 }
 
 /** One comment of a review thread, oldest first. */

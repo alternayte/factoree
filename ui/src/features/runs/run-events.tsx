@@ -34,6 +34,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   openspec_edit: "OpenSpec edited by the implementer",
   openspec_failed: "OpenSpec change failed",
   state_check_refused: "state check refused",
+  early_review_missing: "early review missing",
   run_ended: "ended",
 };
 

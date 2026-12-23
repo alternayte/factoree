@@ -68,6 +68,7 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
         secretKey: this.open(row.transcriptS3SecretKeyCipher),
       },
       webSearch: { exaApiKey: this.open(row.exaApiKeyCipher) },
+      sayso: { url: row.saysoUrl, serviceKey: this.open(row.saysoServiceKeyCipher), appSlug: row.saysoAppSlug },
       evidenceStorage: (EVIDENCE_STORES as readonly string[]).includes(row.evidenceStorage) ? (row.evidenceStorage as EvidenceStoreName) : "linear",
       objectStoreTestedSha256: row.objectStoreTestedSha256,
       operatorTenantId: row.operatorTenantId,
@@ -80,7 +81,7 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
   }
 
   async update(patch: InstallSettingsPatch): Promise<InstallSettings> {
-    const { github = {}, linear = {}, sandbox = {}, gitAuthor = {}, objectStore = {}, webSearch = {} } = patch;
+    const { github = {}, linear = {}, sandbox = {}, gitAuthor = {}, objectStore = {}, webSearch = {}, sayso = {} } = patch;
     const data = {
       githubAppId: github.appId,
       githubAppSlug: github.appSlug,
@@ -104,17 +105,25 @@ export class PrismaInstallSettingsStore implements InstallSettingsStore {
       transcriptS3AccessKey: objectStore.accessKey,
       transcriptS3SecretKeyCipher: this.seal(objectStore.secretKey),
       exaApiKeyCipher: this.seal(webSearch.exaApiKey),
+      saysoUrl: sayso.url,
+      saysoServiceKeyCipher: this.seal(sayso.serviceKey),
       evidenceStorage: patch.evidenceStorage,
       objectStoreTestedSha256: patch.objectStoreTestedSha256,
       operatorTenantId: patch.operatorTenantId,
     };
     const defined = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
+    // DI-21.540. Another URL is another Sayso, so its app is not known.
+    const newSayso = sayso.url !== undefined && sayso.url !== (await this.row()).saysoUrl;
     const row = await this.prisma.installSettings.upsert({
       where: { id: ROW_ID },
       create: { id: ROW_ID, ...defined },
-      update: defined,
+      update: { ...defined, ...(newSayso ? { saysoAppSlug: null } : {}) },
     });
     return this.toSettings(row);
+  }
+
+  async recordSaysoApp(url: string, appSlug: string): Promise<void> {
+    await this.prisma.installSettings.updateMany({ where: { id: ROW_ID, saysoUrl: url }, data: { saysoAppSlug: appSlug } });
   }
 
   async setupTokenHash(): Promise<string | null> {

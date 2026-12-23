@@ -6,6 +6,7 @@ import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 import { heldFilesOf } from "../../../domain/validation/original-tests.js";
+import { recordedMajors } from "../../../domain/review/sayso.js";
 import { protectedPathsOf } from "../../../domain/self-retro/protected-paths.js";
 import { commitCauses } from "../../../domain/publishing/commit-trailers.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
@@ -241,6 +242,7 @@ const recordPullRequests = async (
           baseSha: target.baseSha,
           contractRevision: member.contractRevision + 1,
           checkFiles,
+          openMajors: recordedMajors(plan.verified.earlyReview, target.slug),
         }),
       );
     }
@@ -254,6 +256,7 @@ const recordPullRequests = async (
           runId: run.id,
           autonomyLevel: level,
           checkFiles,
+          openMajors: recordedMajors(plan.verified.earlyReview, checked.member.repositoryFullName),
         }),
       );
     }
@@ -278,6 +281,7 @@ const recordPullRequests = async (
         // D2. The next PR follow-up run starts from this base.
         baseSha: target.baseSha,
         checkFiles,
+        openMajors: recordedMajors(plan.verified.earlyReview, target.slug),
         ...(pullRequest === null ? {} : { contractRevision: pullRequest.contractRevision }),
       });
       if (pullRequest !== null) return;

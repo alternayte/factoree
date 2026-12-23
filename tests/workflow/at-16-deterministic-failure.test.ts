@@ -216,10 +216,10 @@ describe("AT-16 — a failing deterministic command blocks publication and trigg
       "setRunStatus",
       "verify",
     ]);
-    // docs/specs/run-speed.md. The review runs beside user validation, so their order is not
-    // fixed.
+    // docs/specs/run-speed.md, docs/specs/sayso-early-review.md. The review and the early review
+    // request run beside user validation, so their order is not fixed.
     expect(names.slice(secondVerify + 1, -3).sort()).toEqual(
-      ["readRunCost", "readRunCost", "review", "setRunStatus", "setRunStatus", "userValidate"].sort(),
+      ["readRunCost", "readRunCost", "requestEarlyReview", "review", "setRunStatus", "setRunStatus", "userValidate"].sort(),
     );
     // docs/specs/egress-honesty-and-issue-status.md. A run with no pull request moves its issue back.
     expect(names.slice(-3)).toEqual(["releaseCheckSandbox", "completeRun", "restoreIssueStatus"]);

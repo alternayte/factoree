@@ -783,6 +783,7 @@ export type CreateSetupProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -966,6 +967,7 @@ export type ListProductsResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1079,6 +1081,7 @@ export type CreateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1192,6 +1195,7 @@ export type CopyProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1338,6 +1342,7 @@ export type GetProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1406,6 +1411,7 @@ export type UpdateProductData = {
     retroRetentionDays?: number;
     webResearch?: boolean;
     automaticTestReviews?: boolean;
+    earlySaysoReview?: boolean;
     evidenceRetentionDays?: number | null;
   };
   path: {
@@ -1509,6 +1515,7 @@ export type UpdateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -1620,6 +1627,7 @@ export type ActivateProductResponses = {
     retroRetentionDays: number;
     webResearch: boolean;
     automaticTestReviews: boolean;
+    earlySaysoReview: boolean;
     evidenceRetentionDays: number | null;
     maxRunCostUsd: number | null;
     monthlyBudgetUsd: number | null;
@@ -3764,6 +3772,19 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "early_review_missing";
+            message: string;
+            detail: {
+              repository: string;
+              reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "openspec_schema_changed";
             message: string;
             detail: {
@@ -3868,6 +3889,7 @@ export type GetRunResponses = {
       reason: string;
     }>;
     findings: Array<{
+      source: "reviewer" | "sayso";
       attempt: number;
       key: string;
       severity: string;
@@ -4373,6 +4395,19 @@ export type ListRunEventsResponses = {
             pullRequest: string;
             headSha: string;
             status: number;
+            reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "early_review_missing";
+          message: string;
+          detail: {
+            repository: string;
             reason: string;
           };
           createdAt: string;
@@ -5232,6 +5267,19 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "early_review_missing";
+          message: string;
+          detail: {
+            repository: string;
+            reason: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "openspec_schema_changed";
           message: string;
           detail: {
@@ -5676,6 +5724,19 @@ export type ListRepositorySetupHistoryResponses = {
               pullRequest: string;
               headSha: string;
               status: number;
+              reason: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "early_review_missing";
+            message: string;
+            detail: {
+              repository: string;
               reason: string;
             };
             createdAt: string;
@@ -6608,6 +6669,10 @@ export type GetInstallSettingsResponses = {
       exaKeySet: boolean;
       locked: boolean;
     };
+    sayso: {
+      url: string | null;
+      serviceKeySet: boolean;
+    };
   };
 };
 
@@ -6642,6 +6707,10 @@ export type UpdateInstallSettingsData = {
     };
     webSearch?: {
       exaApiKey?: string | null;
+    };
+    sayso?: {
+      url?: string | null;
+      serviceKey?: string | null;
     };
     evidenceStorage?: "linear" | "s3" | "filesystem";
   };
@@ -6728,6 +6797,10 @@ export type UpdateInstallSettingsResponses = {
       exaKeySet: boolean;
       locked: boolean;
     };
+    sayso: {
+      url: string | null;
+      serviceKeySet: boolean;
+    };
   };
 };
 
@@ -6762,6 +6835,37 @@ export type TestObjectStoreResponses = {
 };
 
 export type TestObjectStoreResponse = TestObjectStoreResponses[keyof TestObjectStoreResponses];
+
+export type TestSaysoConnectionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/admin/install-settings/sayso/test";
+};
+
+export type TestSaysoConnectionErrors = {
+  /**
+   * Default Response
+   */
+  403: {
+    error: unknown;
+  };
+};
+
+export type TestSaysoConnectionError = TestSaysoConnectionErrors[keyof TestSaysoConnectionErrors];
+
+export type TestSaysoConnectionResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    ok: boolean;
+    version: string | null;
+    error: string | null;
+  };
+};
+
+export type TestSaysoConnectionResponse = TestSaysoConnectionResponses[keyof TestSaysoConnectionResponses];
 
 export type ListWorkspacesData = {
   body?: never;

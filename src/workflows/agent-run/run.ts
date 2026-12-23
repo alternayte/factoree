@@ -180,6 +180,8 @@ export class Run {
   liveReview: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
   /** docs/specs/check-file-policy.md. The original tests run in the reviewer's check sprite, once it started. */
   liveOriginalTests: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
+  /** docs/specs/sayso-early-review.md. The early reviews of the current attempt, until the run read them. */
+  liveEarlyReview: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
   skillSources: SkillSources | null = null;
   skillProposalsSent = false;
   repairs = 0;
@@ -236,6 +238,15 @@ export class Run {
     await tests.branch;
   }
 
+  /** docs/specs/sayso-early-review.md. Stops the wait for an early review whose run ends. */
+  async cancelEarlyReview(): Promise<void> {
+    const early = this.liveEarlyReview;
+    this.liveEarlyReview = null;
+    if (early === null) return;
+    early.scope.cancel();
+    await early.branch;
+  }
+
   /** Ends the Run on its deadline when no time remains. */
   async ensureTime(): Promise<void> {
     if (this.remainingMs() === 0) await this.timeout();
@@ -289,6 +300,7 @@ export class Run {
         await review.branch;
       }
       if (this.liveOriginalTests !== null) await this.cancelOriginalTests();
+      if (this.liveEarlyReview !== null) await this.cancelEarlyReview();
       // docs/specs/early-review-sprite.md. A reviewer's check sprite that still builds ends first.
       const pendingBuild = this.reviewBuild;
       this.reviewBuild = null;

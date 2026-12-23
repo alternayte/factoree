@@ -34,6 +34,10 @@ const checkFileColumns = (head: { headSha: string; checkFiles?: string[] }): { c
   checkFilesHeadSha: head.checkFiles === undefined ? null : head.headSha,
 });
 
+/** DI-21.541. The open majors of a head, or no column when the caller read none. */
+const openMajorColumns = (head: { headSha: string; openMajors?: string[] }): { openMajors?: string[]; openMajorsHeadSha?: string } =>
+  head.openMajors === undefined ? {} : { openMajors: head.openMajors, openMajorsHeadSha: head.headSha };
+
 const toRecord = (row: Row): PublishedPullRequest => ({
   id: row.id,
   tenantId: row.tenantId,
@@ -66,6 +70,8 @@ const toRecord = (row: Row): PublishedPullRequest => ({
   previewHeadSha: row.previewHeadSha,
   checkFiles: row.checkFiles,
   checkFilesHeadSha: row.checkFilesHeadSha,
+  openMajors: row.openMajors,
+  openMajorsHeadSha: row.openMajorsHeadSha,
   workflowId: row.workflowId,
 });
 
@@ -212,11 +218,11 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
   async recordCheckedHead(
     tenantId: string,
     pullRequestId: string,
-    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[] },
+    head: { headSha: string; baseSha: string; runId: string; autonomyLevel: string; checkFiles?: string[]; openMajors?: string[] },
   ): Promise<boolean> {
     const updated = await this.prisma.pullRequest.updateMany({
       where: { id: pullRequestId, tenantId, headSha: head.headSha, state: "open" },
-      data: { verifiedHeadSha: head.headSha, verifiedBaseSha: head.baseSha, verifiedRunId: head.runId, autonomyLevel: head.autonomyLevel, ...checkFileColumns(head) },
+      data: { verifiedHeadSha: head.headSha, verifiedBaseSha: head.baseSha, verifiedRunId: head.runId, autonomyLevel: head.autonomyLevel, ...checkFileColumns(head), ...openMajorColumns(head) },
     });
     return updated.count > 0;
   }
@@ -242,8 +248,14 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
     if (repository === null) {
       throw new Error(`no repository "${input.repositoryId}" of tenant "${input.tenantId}" holds the pull request`);
     }
+    const key = { tenantId: input.tenantId, repositoryId: input.repositoryId, number: input.number };
+    // DI-21.541. A bring-current merge asks for no early review, so the majors of the head it merged stay open.
+    if (input.openMajors === undefined) {
+      const before = await this.prisma.pullRequest.findUnique({ where: { tenantId_repositoryId_number: key }, select: { verifiedHeadSha: true, openMajors: true, openMajorsHeadSha: true } });
+      if (before !== null && before.openMajors.length > 0 && before.openMajorsHeadSha === before.verifiedHeadSha) input = { ...input, openMajors: before.openMajors };
+    }
     const row = await this.prisma.pullRequest.upsert({
-      where: { tenantId_repositoryId_number: { tenantId: input.tenantId, repositoryId: input.repositoryId, number: input.number } },
+      where: { tenantId_repositoryId_number: key },
       create: {
         tenantId: input.tenantId,
         repositoryId: input.repositoryId,
@@ -258,6 +270,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
         verifiedBaseSha: input.baseSha,
         verifiedRunId: input.runId,
         ...checkFileColumns(input),
+        ...openMajorColumns(input),
         workflowId: pullRequestWorkflowId(input.tenantId, repository.fullName, input.number),
       },
       // DI-9.8. The pull request existed. The origin run and the workflow id stay. The pushed head
@@ -271,6 +284,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
         verifiedBaseSha: input.baseSha,
         verifiedRunId: input.runId,
         ...checkFileColumns(input),
+        ...openMajorColumns(input),
         ...(input.contractRevision === undefined ? {} : { contractRevision: input.contractRevision }),
       },
       include,

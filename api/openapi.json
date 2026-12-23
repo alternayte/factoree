@@ -2771,6 +2771,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -2841,6 +2844,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -3623,6 +3627,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -3693,6 +3700,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -4122,6 +4130,9 @@
                       "automaticTestReviews": {
                         "type": "boolean"
                       },
+                      "earlySaysoReview": {
+                        "type": "boolean"
+                      },
                       "evidenceRetentionDays": {
                         "type": [
                           "number",
@@ -4192,6 +4203,7 @@
                       "retroRetentionDays",
                       "webResearch",
                       "automaticTestReviews",
+                      "earlySaysoReview",
                       "evidenceRetentionDays",
                       "maxRunCostUsd",
                       "monthlyBudgetUsd",
@@ -4644,6 +4656,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -4714,6 +4729,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -5151,6 +5167,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -5221,6 +5240,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -5706,6 +5726,9 @@
                   "automaticTestReviews": {
                     "type": "boolean"
                   },
+                  "earlySaysoReview": {
+                    "type": "boolean"
+                  },
                   "evidenceRetentionDays": {
                     "anyOf": [
                       {
@@ -6093,6 +6116,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -6163,6 +6189,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -6712,6 +6739,9 @@
                     "automaticTestReviews": {
                       "type": "boolean"
                     },
+                    "earlySaysoReview": {
+                      "type": "boolean"
+                    },
                     "evidenceRetentionDays": {
                       "type": [
                         "number",
@@ -6782,6 +6812,7 @@
                     "retroRetentionDays",
                     "webResearch",
                     "automaticTestReviews",
+                    "earlySaysoReview",
                     "evidenceRetentionDays",
                     "maxRunCostUsd",
                     "monthlyBudgetUsd",
@@ -15630,6 +15661,63 @@
                                         "kind": {
                                           "type": "string",
                                           "enum": [
+                                            "early_review_missing"
+                                          ]
+                                        },
+                                        "message": {
+                                          "type": "string"
+                                        },
+                                        "detail": {
+                                          "type": "object",
+                                          "properties": {
+                                            "repository": {
+                                              "type": "string"
+                                            },
+                                            "reason": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "repository",
+                                            "reason"
+                                          ]
+                                        },
+                                        "createdAt": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "stage",
+                                        "attempt",
+                                        "role",
+                                        "kind",
+                                        "message",
+                                        "detail",
+                                        "createdAt"
+                                      ]
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "stage": {
+                                          "type": "string"
+                                        },
+                                        "attempt": {
+                                          "type": "number"
+                                        },
+                                        "role": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        },
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
                                             "openspec_schema_changed"
                                           ]
                                         },
@@ -16158,6 +16246,13 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "reviewer",
+                              "sayso"
+                            ]
+                          },
                           "attempt": {
                             "type": "number"
                           },
@@ -16184,6 +16279,7 @@
                           }
                         },
                         "required": [
+                          "source",
                           "attempt",
                           "key",
                           "severity",
@@ -18344,6 +18440,63 @@
                                   "pullRequest",
                                   "headSha",
                                   "status",
+                                  "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "early_review_missing"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository",
                                   "reason"
                                 ]
                               },
@@ -21652,6 +21805,63 @@
                               "kind": {
                                 "type": "string",
                                 "enum": [
+                                  "early_review_missing"
+                                ]
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "detail": {
+                                "type": "object",
+                                "properties": {
+                                  "repository": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "repository",
+                                  "reason"
+                                ]
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "stage",
+                              "attempt",
+                              "role",
+                              "kind",
+                              "message",
+                              "detail",
+                              "createdAt"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "stage": {
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "type": "number"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
                                   "openspec_schema_changed"
                                 ]
                               },
@@ -23680,6 +23890,63 @@
                                               "pullRequest",
                                               "headSha",
                                               "status",
+                                              "reason"
+                                            ]
+                                          },
+                                          "createdAt": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "stage",
+                                          "attempt",
+                                          "role",
+                                          "kind",
+                                          "message",
+                                          "detail",
+                                          "createdAt"
+                                        ]
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "stage": {
+                                            "type": "string"
+                                          },
+                                          "attempt": {
+                                            "type": "number"
+                                          },
+                                          "role": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "kind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "early_review_missing"
+                                            ]
+                                          },
+                                          "message": {
+                                            "type": "string"
+                                          },
+                                          "detail": {
+                                            "type": "object",
+                                            "properties": {
+                                              "repository": {
+                                                "type": "string"
+                                              },
+                                              "reason": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "repository",
                                               "reason"
                                             ]
                                           },
@@ -27052,6 +27319,24 @@
                         "exaKeySet",
                         "locked"
                       ]
+                    },
+                    "sayso": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "serviceKeySet": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "serviceKeySet"
+                      ]
                     }
                   },
                   "required": [
@@ -27063,7 +27348,8 @@
                     "gitAuthor",
                     "objectStore",
                     "evidenceStorage",
-                    "webSearch"
+                    "webSearch",
+                    "sayso"
                   ]
                 }
               }
@@ -27234,6 +27520,29 @@
                     "type": "object",
                     "properties": {
                       "exaApiKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "sayso": {
+                    "type": "object",
+                    "properties": {
+                      "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "serviceKey": {
                         "anyOf": [
                           {
                             "type": "string",
@@ -27547,6 +27856,24 @@
                         "exaKeySet",
                         "locked"
                       ]
+                    },
+                    "sayso": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "serviceKeySet": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "serviceKeySet"
+                      ]
                     }
                   },
                   "required": [
@@ -27558,7 +27885,8 @@
                     "gitAuthor",
                     "objectStore",
                     "evidenceStorage",
-                    "webSearch"
+                    "webSearch",
+                    "sayso"
                   ]
                 }
               }
@@ -27633,6 +27961,72 @@
                   },
                   "required": [
                     "ok",
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/install-settings/sayso/test": {
+      "post": {
+        "operationId": "testSaysoConnection",
+        "tags": [
+          "install"
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "error": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "version",
                     "error"
                   ]
                 }

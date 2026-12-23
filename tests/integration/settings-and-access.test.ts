@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { startDatabase } from "./support/database.js";
@@ -263,5 +265,53 @@ describe("API keys", () => {
       headers: { authorization: `Bearer ${key}` },
     });
     expect(response.statusCode).toBe(401);
+  });
+});
+
+// docs/specs/sayso-early-review.md, DI-21.531.
+describe("the Sayso connection", () => {
+  it("is an install admin's alone, returns no key, and sends the stored key to no new URL", async () => {
+    const seen: Array<string | undefined> = [];
+    const sayso = createServer((request, response) => {
+      seen.push(request.headers.authorization);
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ version: "0.5.0" }));
+    });
+    await new Promise<void>((resolve) => sayso.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${String((sayso.address() as AddressInfo).port)}`;
+    try {
+      const operator = await seedAdminKey(prisma, auth, { workspaces: ["ws-operator"] });
+      const other = await seedAdminKey(prisma, auth, { workspaces: ["ws-other"] });
+      const tenant = await prisma.tenant.findUniqueOrThrow({ where: { linearWorkspaceId: "ws-operator" } });
+      // An earlier test leaves a registry token with no username, which the route refuses.
+      await settings.update({ operatorTenantId: tenant.id, sandbox: { registryToken: null } });
+      const call = (key: string, method: "PUT" | "POST", path: string, payload?: object) =>
+        app.inject({ method, url: `/admin/install-settings${path}`, headers: { authorization: `Bearer ${key}` }, ...(payload === undefined ? {} : { payload }) });
+
+      expect((await call(other.key, "PUT", "", { sayso: { url, serviceKey: "sayso-service-key" } })).statusCode).toBe(403);
+      expect((await call(other.key, "POST", "/sayso/test")).statusCode).toBe(403);
+      expect((await call(operator.key, "POST", "/sayso/test")).json()).toMatchObject({ ok: false, version: null });
+
+      const saved = await call(operator.key, "PUT", "", { sayso: { url: `${url}/`, serviceKey: "sayso-service-key" } });
+      expect(saved.json()).toMatchObject({ sayso: { url, serviceKeySet: true } });
+      expect(saved.body).not.toContain("sayso-service-key");
+      expect(JSON.stringify(await prisma.installSettings.findUniqueOrThrow({ where: { id: "install" } }))).not.toContain("sayso-service-key");
+
+      expect((await call(operator.key, "POST", "/sayso/test")).json()).toEqual({ ok: true, version: "0.5.0", error: null });
+      expect(seen).toEqual(["Bearer sayso-service-key"]);
+
+      expect((await call(operator.key, "PUT", "", { sayso: { url: "https://elsewhere.example" } })).statusCode).toBe(422);
+      expect((await settings.read()).sayso.url).toBe(url);
+
+      // DI-21.540. The app belongs to one Sayso: a save of the same URL keeps it, and another URL clears it.
+      await settings.recordSaysoApp("https://elsewhere.example", "other-app");
+      expect((await settings.read()).sayso.appSlug).toBeNull();
+      await settings.recordSaysoApp(url, "sayso");
+      await settings.update({ sayso: { url } });
+      expect((await settings.read()).sayso.appSlug).toBe("sayso");
+      await settings.update({ sayso: { url: "https://elsewhere.example" } });
+      expect((await settings.read()).sayso.appSlug).toBeNull();
+    } finally {
+      sayso.close();
+    }
   });
 });

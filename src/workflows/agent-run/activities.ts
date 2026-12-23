@@ -123,6 +123,24 @@ export const buildVerifyActivities = (budgetMs: number) =>
     retry: retry(3, "5 seconds", [RUN_CONFIGURATION_ERROR_TYPE]),
   });
 
+/**
+ * docs/specs/sayso-early-review.md. The request reads the patch from the check sprite and sends it to
+ * Sayso. A retry covers a short outage and repeats the same key. The caller waits 30 minutes at most.
+ * The request and the read send no heartbeat, so neither can see a cancel. A stop leaves them behind,
+ * and the end of the workflow drops them.
+ */
+export const earlyReviewActivities = proxyActivities<Activities>({
+  startToCloseTimeout: "3 minutes",
+  scheduleToCloseTimeout: "10 minutes",
+  retry: retry(5, "5 seconds"),
+  cancellationType: ActivityCancellationType.ABANDON,
+});
+export const earlyReviewReads = proxyActivities<Activities>({
+  startToCloseTimeout: "1 minute",
+  retry: retry(2, "5 seconds"),
+  cancellationType: ActivityCancellationType.ABANDON,
+});
+
 const PUBLICATION_FAILURE_TYPES = [RUN_CONFIGURATION_ERROR_TYPE, "PATCH_HASH_MISMATCH", "EMPTY_PATCH", "PUBLICATION_FAILED", SECRET_IN_PATCH_TYPE];
 
 /**

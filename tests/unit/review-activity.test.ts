@@ -76,6 +76,7 @@ const findingStore = (): ReviewFindingStore & { rows: RecordReviewFindingInput[]
       rows.push(input);
       return Promise.resolve({ ...input, id: `finding-${rows.length}`, createdAt: new Date() });
     },
+    recordSayso: () => Promise.reject(new Error("not used")),
     listForRun() {
       return Promise.resolve([]);
     },

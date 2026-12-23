@@ -535,6 +535,7 @@ export class PrismaSelfRetroStore {
         stages: run.stages.map((stage) => ({ stage: stage.stage, attempt: stage.attempt, durationMs: stage.endedAt.getTime() - stage.startedAt.getTime() })),
         events: run.events.map((event) => ({ stage: event.stage, attempt: event.attempt, role: event.role, kind: event.kind, message: event.message, detail: event.detail })),
         reviewFindings: run.reviewFindings.map((finding) => ({
+          source: finding.source,
           attempt: finding.attempt,
           severity: finding.severity,
           category: finding.category,

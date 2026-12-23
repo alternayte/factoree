@@ -7,6 +7,7 @@ import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import type { EarlyReviewFacts } from "~/domain/review/sayso.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
 import { targetResultsSentence } from "../../../domain/publishing/change-set.js";
@@ -30,8 +31,9 @@ import { dropReviewSpriteBuild, prepareCheckSprite, startReviewSpriteBuild } fro
 import type { ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
 import { awaitReview, startReview, type CheckBrief } from "./review.js";
-import { proveOnBase } from "./base-run.js";
+import { proveOnBase, stepBudget } from "./base-run.js";
 import { awaitOriginalTests, startOriginalTests } from "./original-tests.js";
+import { awaitEarlyReview, earlyBlockerCount, earlyRepairLines, earlyReviewFactsOf, startEarlyReview, type EarlyOutcome, type EarlyPullRequest } from "./early-review.js";
 import type { ValidationContract } from "./validation-contract.js";
 
 /**
@@ -101,6 +103,8 @@ export interface Verified {
   notProven?: boolean;
   /** docs/specs/check-file-policy.md. Why the change weakens test files of the base. Absent when it weakens none. */
   weakenedTests?: WeakenedTests[];
+  /** docs/specs/sayso-early-review.md. The open Sayso findings of the published patch, and each missing early review. */
+  earlyReview?: EarlyReviewFacts;
   /** docs/specs/proof-without-a-page.md. Why the run has no base run, for the proof pack. */
   baseRunNote?: string;
   /** docs/specs/proof-without-a-page.md. The coverage line of the added lines. */
@@ -114,6 +118,11 @@ export interface AttemptPlan {
   brief: Omit<CheckBrief, "attempt">;
   /** The findings the first attempt repairs: kept PR reviewer findings, a base update, a failed deploy. */
   initialFindings: string[];
+  /**
+   * docs/specs/sayso-early-review.md, DI-21.534. The open pull requests that the run changes, for the
+   * early reviews. Null asks for none: an L1 run opens no pull request.
+   */
+  earlyReview: { pullRequests: EarlyPullRequest[] } | null;
 }
 
 /**
@@ -136,8 +145,12 @@ class Attempts {
   unreachableRetries = 0;
   reviewPasses = 0;
   implementationStartedAt: string | null = null;
+  /** docs/specs/sayso-early-review.md. The last early review of each repository, which the next attempt names. */
+  readonly earlyReviewIds = new Map<string, string>();
   /** docs/specs/proof-without-a-page.md. One Not proven round per run. */
   notProvenRoundUsed = false;
+  /** DI-21.542. When the attempt that runs now started, in milliseconds since the epoch. */
+  attemptStartedAt = 0;
   readonly limit: number;
   /** Issue #43, DI-21.67. A spent budget names its size and where it comes from. */
   readonly spent: { clause: string; hint: string };
@@ -149,6 +162,19 @@ class Attempts {
     this.repairFindings = plan.initialFindings;
     this.limit = plan.workspace.work.runtime.repairMaxAttempts;
     this.spent = describeSpentRepairBudget(this.limit, plan.workspace.work.runtime.repairBudgetSource);
+  }
+
+  /** SDD section 42. False once the repair budget is spent: the next failed check ends the run. */
+  get budgetLeft(): boolean {
+    return this.repairCount < this.limit;
+  }
+
+  /**
+   * DI-21.542. True when the run can hold another attempt as long as this one, and still has the time
+   * that publication needs. Only a finding that may be published open asks for it.
+   */
+  get timeForAttempt(): boolean {
+    return stepBudget(this.run) >= Math.max(1, Date.now() - this.attemptStartedAt);
   }
 
   private count(): void {
@@ -288,6 +314,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
   for (;;) {
     if (run.remainingMs() === 0) await run.timeout();
     state.implementationStartedAt ??= new Date(Date.now()).toISOString();
+    state.attemptStartedAt = Date.now();
     await run.enter("IMPLEMENTING");
     const implementation = await runImplementer(run, {
       prepared: workspace.work,
@@ -420,6 +447,12 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     state.reviewPasses += 1;
     const review = startReview(run, brief, reviewSprite.build, verification.summary);
     const originalTests = startOriginalTests(run, review, state.attempt);
+    // docs/specs/sayso-early-review.md. Null in an older history, which then takes no other await below.
+    // A run that opens no pull request asks for none.
+    const early =
+      plan.earlyReview === null
+        ? null
+        : startEarlyReview(run, { checked, attempt: state.attempt, primary: context.primary.slug, pullRequests: plan.earlyReview.pullRequests, previousIds: state.earlyReviewIds });
     await run.enter("USER_VALIDATING");
     const validate = (afterHang: boolean, unreachableRetry: number) =>
       runUserValidate(run, { prepared: checked, goal: brief.goal, attempt: brief.attempt, forYourEye: brief.forYourEye, edges: brief.edges, afterHang, unreachableRetry });
@@ -482,7 +515,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
           }
         }
         const reviewFindings =
-          parallel.kind === "review" && hangOf(parallel.review) === null && parallel.review.reportUsable && !parallel.review.passed ? parallel.review.failures : [];
+          parallel.kind === "review" && hangOf(parallel.review) === null && parallel.review.reportUsable && !parallel.review.passed ? [...parallel.review.failures] : [];
         const inBetweenFailed = userValidation.inBetweenFailedConsumers;
         // docs/specs/check-faults.md, GitHub issue 49. Every failure is a check that passed in an
         // earlier attempt with the same plan entry, and the reviewer passed this change: no repair
@@ -501,6 +534,11 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         } else {
           // docs/specs/check-file-policy.md. The repair replaces the change the original tests run on.
           if (run.liveOriginalTests !== null) await run.cancelOriginalTests();
+          // docs/specs/sayso-early-review.md. A repair costs more than the wait, so the Sayso findings
+          // of the attempt join it. A spent budget starts no repair, so nothing waits.
+          const earlyLines = early === null || !state.budgetLeft ? [] : earlyRepairLines(await awaitEarlyReview(run, early));
+          reviewFindings.push(...earlyLines);
+          if (early !== null && run.stopped) await run.cancel();
           await state.repair(
             {
               reason: "VALIDATION_FAILED",
@@ -571,6 +609,34 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     }
     if (passed.passed) {
       run.reviewVerdict = passed.verdict;
+      // docs/specs/sayso-early-review.md. A Sayso blocker or a confirmed major starts a repair. With the
+      // budget spent, a blocker ends the run and a major is published first under "Needs your attention".
+      // DI-21.542. A run with no time for another attempt publishes its proven work with the major too.
+      let sayso: EarlyOutcome | null = null;
+      if (early !== null) {
+        sayso = await awaitEarlyReview(run, early);
+        if (run.stopped) await run.cancel();
+        const lines = earlyRepairLines(sayso);
+        const blockers = earlyBlockerCount(sayso);
+        if (blockers > 0 || (lines.length > 0 && state.budgetLeft && state.timeForAttempt)) {
+          if (run.liveOriginalTests !== null) await run.cancelOriginalTests();
+          await state.repair(
+            {
+              reason: "REVIEW_BLOCKING_FINDINGS",
+              sentence: `The Sayso review of this change has ${String(blockers)} open blocking ${blockers === 1 ? "finding" : "findings"}`,
+              detail: `${sayso.findings
+                .filter((finding) => finding.rank === "blocker")
+                .map((finding) => `${finding.place}: ${finding.title}${finding.roundUrl === null ? "" : ` (${finding.roundUrl})`}.`)
+                .join(" ")} `,
+            },
+            "REVIEW",
+            "the Sayso review found defects",
+            lines,
+          );
+          continue;
+        }
+      }
+      const earlyFacts = earlyReviewFactsOf(sayso, state.budgetLeft);
       // docs/specs/check-file-policy.md. The original tests run uses the reviewer's check sprite, which
       // the base run releases, so it ends first. A mark starts no repair.
       const testFiles = passed.testFiles ?? [];
@@ -604,6 +670,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       return {
         ...(proof.notProven ? { notProven: true } : {}),
         ...(weakenedTests.length === 0 ? {} : { weakenedTests }),
+        ...(earlyFacts === undefined ? {} : { earlyReview: earlyFacts }),
         ...(proof.baseRunNote === undefined ? {} : { baseRunNote: proof.baseRunNote }),
         checked,
         changedFiles: passed.changedFiles,
@@ -628,12 +695,15 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         implementationStartedAt: state.implementationStartedAt,
       };
     }
+    // docs/specs/sayso-early-review.md. The Sayso findings of the attempt join the repair that follows.
+    const earlyLines = early === null || !state.budgetLeft ? [] : earlyRepairLines(await awaitEarlyReview(run, early));
+    if (early !== null && run.stopped) await run.cancel();
     // SDD section 42. A blocking finding enters the same bounded repair loop.
     await state.repair(
       { reason: "REVIEW_BLOCKING_FINDINGS", sentence: "The independent review rejected this change", detail: `${passed.summary} ` },
       "REVIEW",
-      "the independent review found blocking findings",
-      passed.failures,
+      earlyLines.length === 0 ? "the independent review found blocking findings" : "the independent review and the Sayso review found blocking findings",
+      [...passed.failures, ...earlyLines],
     );
   }
 };

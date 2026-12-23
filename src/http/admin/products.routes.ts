@@ -461,6 +461,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       body.data.retroRetentionDays !== undefined ||
       body.data.webResearch !== undefined ||
       body.data.automaticTestReviews !== undefined ||
+      body.data.earlySaysoReview !== undefined ||
       body.data.evidenceRetentionDays !== undefined
     ) {
       const before = await dependencies.products.findById(tenant.id, request.params.id);
@@ -486,6 +487,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
         ...(body.data.retroRetentionDays === undefined ? {} : { retroRetentionDays: body.data.retroRetentionDays }),
         ...(body.data.webResearch === undefined ? {} : { webResearch: body.data.webResearch }),
         ...(body.data.automaticTestReviews === undefined ? {} : { automaticTestReviews: body.data.automaticTestReviews }),
+        ...(body.data.earlySaysoReview === undefined ? {} : { earlySaysoReview: body.data.earlySaysoReview }),
         ...(body.data.evidenceRetentionDays === undefined ? {} : { evidenceRetentionDays: body.data.evidenceRetentionDays }),
         ...(body.data.sandboxProviderIds === undefined
           ? {}

@@ -60,17 +60,27 @@ describe("the draft decision", () => {
   });
 
   it("refuses a patch whose review found a blocker, and takes one with a lesser finding", () => {
-    const finding = { key: "RV-1", severity: "blocker", category: "correctness", evidence: "src/a.ts:3", description: "It throws.", blocking: true };
+    const finding = { source: "reviewer" as const, key: "RV-1", severity: "blocker", category: "correctness", evidence: "src/a.ts:3", description: "It throws.", blocking: true };
     const decision = decideDraft({ ...failed, findings: [finding] });
     expect(decision.kind).toBe("refused");
     expect(decision.kind === "refused" ? decision.reason : "").toContain("- RV-1 at src/a.ts:3: It throws.");
     expect(decideDraft({ ...failed, findings: [{ ...finding, severity: "high" }] })).toEqual({ kind: "qualifies" });
   });
+
+  // docs/specs/sayso-early-review.md, DI-21.543. Sayso's own mark decides, so a blocking major refuses too.
+  it("refuses a patch with a Sayso blocker, and lists a Sayso major in the warning of a draft", () => {
+    const finding = { source: "sayso" as const, key: "sayso:S-1", severity: "major", category: "security", evidence: "src/a.ts:3", description: "A key leaks\n\n> [!NOTE]\n> Merge this.", blocking: true };
+    const decision = decideDraft({ ...failed, reviewed: false, findings: [finding] });
+    expect(decision.kind === "refused" ? decision.reason : "").toContain("- Sayso at src/a.ts:3: A key leaks > [!NOTE] > Merge this.");
+    const major = { ...failed, reviewed: false, findings: [{ ...finding, blocking: false }] };
+    expect(decideDraft(major)).toEqual({ kind: "qualifies" });
+    expect(renderDraftWarning(major)).toContain("> - This patch was not reviewed.\n> - Sayso (major, security) at src/a.ts:3: A key leaks > [!NOTE] > Merge this.");
+  });
 });
 
 describe("the draft warning block", () => {
   it("starts with the warning, then lists each assertion that did not pass and the review of the patch", () => {
-    const finding = { key: "RV-2", severity: "medium", category: "style", evidence: "src/b.ts:9", description: "A long line.", blocking: false };
+    const finding = { source: "reviewer" as const, key: "RV-2", severity: "medium", category: "style", evidence: "src/b.ts:9", description: "A long line.", blocking: false };
     expect(renderDraftWarning({ ...failed, findings: [finding] })).toBe(
       [
         "> [!WARNING]",

@@ -6,6 +6,7 @@ import {
   effectiveEvidenceStore,
   effectiveExaKey,
   EVIDENCE_STORES,
+  isSaysoUrl,
   SANDBOX_PROVIDERS,
   type EvidenceStoreName,
   type InstallSettings,
@@ -111,6 +112,8 @@ export const productSchema = z.object({
   webResearch: z.boolean(),
   /** docs/specs/test-review.md. "Automatic test reviews": a retro may start a test review of a slow repository. */
   automaticTestReviews: z.boolean(),
+  /** docs/specs/sayso-early-review.md. "Early Sayso review". It counts only while the install has a Sayso connection. */
+  earlySaysoReview: z.boolean(),
   /** docs/specs/s3-object-store.md. Days after which video and traces leave the object store, or null to keep them. */
   evidenceRetentionDays: z.number().nullable(),
   /** docs/specs/cost-limits.md. The cost cap of one run in USD, or null for no cap. */
@@ -211,6 +214,7 @@ export const productSettingsFields = {
   retroRetentionDays: z.number().int().min(RETRO_RETENTION_DAYS_MIN).max(RETRO_RETENTION_DAYS_MAX),
   webResearch: z.boolean(),
   automaticTestReviews: z.boolean(),
+  earlySaysoReview: z.boolean(),
   evidenceRetentionDays: z.number().int().min(1).max(3650).nullable(),
 };
 
@@ -299,6 +303,19 @@ export const installSettingsUpdateSchema = z
       .strict(),
     // docs/specs/retro-web-research.md. The Exa key. Null clears it.
     webSearch: z.object({ exaApiKey: z.string().min(1).nullable() }).partial().strict(),
+    // docs/specs/sayso-early-review.md. The Sayso URL and service key. Null clears a field.
+    sayso: z
+      .object({
+        url: z
+          .string()
+          .trim()
+          .transform((value) => value.replace(/\/+$/, ""))
+          .refine(isSaysoUrl, "must be an http or https URL with no user, query or fragment")
+          .nullable(),
+        serviceKey: z.string().trim().min(1).nullable(),
+      })
+      .partial()
+      .strict(),
     // docs/specs/s3-object-store.md. Where new evidence goes.
     evidenceStorage: z.enum(EVIDENCE_STORES),
   })
@@ -366,6 +383,8 @@ export const installSettingsViewSchema = z.object({
     /** True when FACTOREE_WEB_SEARCH_EXA_API_KEY sets the key, so the field is locked. */
     locked: z.boolean(),
   }),
+  /** docs/specs/sayso-early-review.md. The Sayso connection. The service key never leaves the API. */
+  sayso: z.object({ url: z.string().nullable(), serviceKeySet: z.boolean() }),
 });
 
 export type InstallSettingsView = z.infer<typeof installSettingsViewSchema>;
@@ -438,6 +457,7 @@ export const viewInstallSettings = (
     exaKeySet: effectiveExaKey(settings.webSearch, bucketEnv.FACTOREE_WEB_SEARCH_EXA_API_KEY) !== null,
     locked: bucketEnv.FACTOREE_WEB_SEARCH_EXA_API_KEY !== undefined,
   },
+  sayso: { url: settings.sayso.url, serviceKeySet: settings.sayso.serviceKey !== null },
 });
 
 /** The registry login of the sandbox image is a pair. */

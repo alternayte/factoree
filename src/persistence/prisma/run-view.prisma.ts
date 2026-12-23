@@ -11,6 +11,7 @@ import {
 } from "~/domain/runs/run-view.js";
 import { isTerminalRunStatus, type RunStatus } from "~/domain/runs/run-status.js";
 import { takesFollowUp } from "~/domain/runs/run-recovery.js";
+import { reviewFindingSourceOf } from "~/domain/review/review-finding-store.js";
 import { decideDraft } from "~/domain/runs/run-draft.js";
 import { PrismaRunDraftStore } from "./run-draft.prisma.js";
 import { blockersFromJson } from "./waiting-run.prisma.js";
@@ -265,6 +266,7 @@ export class PrismaRunViewReader implements RunViewReader {
         reason: result.reason,
       })),
       findings: findings.map((finding) => ({
+        source: reviewFindingSourceOf(finding.source),
         attempt: finding.attempt,
         key: finding.findingKey,
         severity: finding.severity,

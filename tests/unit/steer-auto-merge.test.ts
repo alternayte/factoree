@@ -3,11 +3,13 @@ import { createPullRequestActivities, type SteerAutoMergeOutput } from "~/activi
 import type { AutoMergeGate, AutoMergePort, MergeMethod, PullRequestOnGitHub } from "~/domain/pull-requests/auto-merge.js";
 import type { AutoMergeUpdate, PublishedPullRequest, PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { ProductRecord } from "~/domain/products/product-registry.js";
-import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
+import type { CheckOnCommit, ReviewThreadOnGitHub } from "~/domain/pull-requests/review-apps.js";
 import { headCheckHolds } from "~/domain/pull-requests/head-checks.js";
 import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { createLogger } from "~/telemetry/logger.js";
+import { HttpSaysoClient } from "~/adapters/sayso/sayso-client.js";
+import { SaysoError, type SaysoClient, type SaysoReview } from "~/domain/review/sayso.js";
 
 const reject = () => Promise.reject(new Error("not used"));
 
@@ -32,6 +34,14 @@ const build = (
     gitHubFiles?: Array<{ path: string; status: string; previousPath: string | null }>;
     /** GitHub returned only a part of the files. */
     gitHubListCut?: boolean;
+    /** docs/specs/sayso-early-review.md. What the Sayso API answers for the head. */
+    saysoApi?: () => Partial<SaysoReview> | SaysoError;
+    /** The Sayso client in place of `saysoApi`, the Sayso app of the install settings, and the apps the product mutes. */
+    saysoClient?: SaysoClient;
+    saysoApp?: string;
+    denyList?: string[];
+    /** The author of the one open review thread. */
+    threadBy?: string;
   } = {},
 ) => {
   const ciChecks = (sha: string): CheckOnCommit[] =>
@@ -79,6 +89,8 @@ const build = (
     previewHeadSha: null,
     checkFiles: options.checkFiles ?? [],
     checkFilesHeadSha: "head-1",
+    openMajors: [],
+    openMajorsHeadSha: null,
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -189,13 +201,14 @@ const build = (
           ],
           edges: [{ provider: "acme/core", consumer: "acme/api" }],
         };
+  let storedApp = options.saysoApp ?? null;
   const activities = createPullRequestActivities({
     pullRequests: store,
     close: { closeOfRecord: reject, afterFailedDeploy: reject },
     logger: createLogger({ level: "error", redactor: new Redactor() }),
     autoMerge: port,
     deploys: { contains: reject, previousSuccess: reject },
-    products: { findById: () => Promise.resolve({ reviewAppDenyList: [], automaticFollowUpLimit: 3, checkFilePolicy: options.checkFilePolicy ?? "hold" } as unknown as ProductRecord) },
+    products: { findById: () => Promise.resolve({ reviewAppDenyList: options.denyList ?? [], automaticFollowUpLimit: 3, checkFilePolicy: options.checkFilePolicy ?? "hold" } as unknown as ProductRecord) },
     agentSession: {
       respond: (_sessionId: string, body: string) => {
         said.push(body);
@@ -228,11 +241,17 @@ const build = (
                   summary: null,
                   text: null,
                   detailsUrl: null,
+                  externalId: "round-1",
                 },
               ],
         ),
       annotations: reject,
-      reviewThreads: () => Promise.resolve([]),
+      reviewThreads: () =>
+        Promise.resolve(
+          options.threadBy === undefined
+            ? []
+            : [{ id: "t-1", isResolved: false, path: "src/a.ts", line: 3, comments: [{ commentId: 1, authorLogin: options.threadBy, body: "**S-1 · minor** t", url: null }] } as unknown as ReviewThreadOnGitHub],
+        ),
       jobLog: reject,
       react: reject,
       unreact: reject,
@@ -258,6 +277,27 @@ const build = (
     },
     commitStatuses: { setStatus: reject },
     factoreeAppSlug: () => Promise.resolve("factoreetemp"),
+    ...(options.saysoApi === undefined && options.saysoClient === undefined
+      ? {}
+      : {
+          sayso: () =>
+            Promise.resolve({
+              appSlug: storedApp,
+              recordApp: (slug: string) => {
+                storedApp = slug;
+                return Promise.resolve();
+              },
+              client:
+                options.saysoClient ??
+                ({
+                  headReview: () => {
+                    const answer = options.saysoApi?.();
+                    if (answer instanceof SaysoError) return Promise.reject(answer);
+                    return Promise.resolve({ status: "done", reason: "", mode: "gate", verdict: "looks_good", override: null, roundId: "round-1", roundUrl: null, findings: [], ...answer });
+                  },
+                } as unknown as SaysoClient),
+            }),
+        }),
     redactText: (text: string) => text.replaceAll("s3cr3t-value", "[REDACTED]"),
   });
   // DI-21.521. The PR workflow keeps the head the last steer saw, and the time to steer again.
@@ -586,5 +626,89 @@ describe("headCheckHolds", () => {
   it("waits for the first check while only a review app wrote one", () => {
     expect(holds([run(1, "sayso", "success", "sayso")], [run(2, "test", "success")], true)).toEqual([{ reason: "not_started", names: [] }]);
     expect(holds([run(1, "sayso", "success", "sayso")], [run(2, "sayso", "success", "sayso")], true)).toEqual([]);
+  });
+});
+
+// docs/specs/sayso-early-review.md, "After publication". At L4 the merge waits for a finished Sayso review.
+describe("steerAutoMerge with a Sayso connection", () => {
+  const BLOCKER = {
+    id: "S-2", status: "open", severity: "blocker", category: "correctness", blocking: true, preExisting: false, evidence: "test", challenge: "confirmed",
+    path: "src/a.ts", startLine: 3, endLine: 3, title: "t", body: "b",
+  };
+
+  it("waits for the first review of a head that no Sayso check names, and steers again by itself", async () => {
+    let answer: Partial<SaysoReview> = { status: "none", roundId: null };
+    const { steer, record, calls, headChecks } = build({ saysoApi: () => answer });
+    expect(await steer("start")).toEqual({ state: "off" });
+    expect(record.autoMergeReason).toBe("Sayso did not finish its review of the head commit.");
+    expect(headChecks.recheckAt).toBeGreaterThan(Date.now());
+    answer = {};
+    expect(await steer("event")).toEqual({ state: "enabled" });
+    expect(calls).toEqual(["enable head-1 squash"]);
+    expect(headChecks.recheckAt).toBeUndefined();
+  });
+
+  it("reads the API and not the check: a minor and an override pass, an open blocker holds", async () => {
+    expect(await build({ sayso: "neutral", saysoApi: () => ({ findings: [{ ...BLOCKER, severity: "minor", blocking: false }] }) }).steer("start")).toEqual({ state: "enabled" });
+    expect(await build({ sayso: "failure", saysoApi: () => ({ findings: [BLOCKER], override: { login: "sam", reason: "known" } }) }).steer("start")).toEqual({ state: "enabled" });
+    const held = build({ sayso: "neutral", saysoApi: () => ({ findings: [BLOCKER] }) });
+    expect(await held.steer("start")).toEqual({ state: "off" });
+    expect(held.record.autoMergeReason).toBe("Sayso has an open finding on the head commit: S-2 (blocker) at src/a.ts:3.");
+  });
+
+  it("holds while Sayso does not answer, and holds nothing where Sayso must not act or does not know the repository", async () => {
+    const down = build({ saysoApi: () => new SaysoError("unavailable", "Sayso did not answer: s3cr3t-value") });
+    expect(await down.steer("start")).toEqual({ state: "off" });
+    expect(down.record.autoMergeReason).toBe("Factoree could not read the Sayso review of the head commit: Sayso did not answer: [REDACTED].");
+    expect(await build({ saysoApi: () => ({ status: "none", mode: "shadow" }) }).steer("start")).toEqual({ state: "enabled" });
+    expect(await build({ saysoApi: () => new SaysoError("unknown_repository", "Sayso does not know the repository") }).steer("start")).toEqual({ state: "enabled" });
+  });
+
+  // DI-21.536. A proxy that answers 404 for a stopped Sayso must not merge a head that nobody reviewed.
+  it("holds on the 404 of a proxy", async () => {
+    const saysoClient = new HttpSaysoClient({ url: "https://sayso.test", serviceKey: "k" }, () => Promise.resolve(new Response("404 page not found", { status: 404, headers: { "content-type": "text/plain" } })));
+    const held = build({ saysoClient });
+    expect(await held.steer("start")).toEqual({ state: "off" });
+    expect(held.record.autoMergeReason).toContain("Factoree could not read the Sayso review of the head commit: Sayso answered 404");
+  });
+
+  // DI-21.540. The stored app decides the mute, so an outage of a muted Sayso holds nothing.
+  it("stores the app of the first Sayso check, and then asks nothing of a muted Sayso", async () => {
+    let calls = 0;
+    const down = () => {
+      calls += 1;
+      return new SaysoError("unavailable", "Sayso did not answer");
+    };
+    expect(await build({ saysoApi: down, saysoApp: "sayso", denyList: ["Sayso"] }).steer("start")).toEqual({ state: "enabled" });
+    expect(calls).toBe(0);
+    expect(await build({ saysoApi: down, denyList: ["Sayso"] }).steer("start")).toEqual({ state: "off" });
+
+    let answer: Partial<SaysoReview> | SaysoError = {};
+    const learned = build({ sayso: "neutral", denyList: ["sayso"], saysoApi: () => answer });
+    expect(await learned.steer("start")).toEqual({ state: "enabled" });
+    answer = new SaysoError("unavailable", "Sayso did not answer");
+    expect(await learned.steer("event")).toEqual({ state: "enabled" });
+  });
+
+  it("reads an old Sayso thread on a head with no Sayso check as Sayso's own, once the app is stored", async () => {
+    const saysoApi = () => ({ findings: [{ ...BLOCKER, severity: "minor", blocking: false }] });
+    expect(await build({ sayso: null, threadBy: "sayso[bot]", saysoApi, saysoApp: "sayso" }).steer("start")).toEqual({ state: "enabled" });
+  });
+
+  // DI-21.541. The pull request says that auto-merge stays off while the major is open.
+  it("holds by the recorded major whatever the mode and the connection are now, until Sayso finished its review of the head", async () => {
+    const steerWith = async (options: Parameters<typeof build>[0], head = "head-1") => {
+      const built = build(options);
+      Object.assign(built.record, { openMajors: ["(major, correctness) at src/a.ts:3: The total is wrong"], openMajorsHeadSha: head });
+      return { ...(await built.steer("start")), reason: built.record.autoMergeReason, recheckAt: built.headChecks.recheckAt };
+    };
+    const held = await steerWith({});
+    expect(held).toMatchObject({ state: "off", reason: "Factoree published the head commit with an open Sayso finding: (major, correctness) at src/a.ts:3: The total is wrong. Sayso gave no finished review of it since." });
+    expect(held.recheckAt).toBeGreaterThan(Date.now());
+    expect((await steerWith({ saysoApi: () => ({ mode: "shadow" }) })).state).toBe("off");
+    expect((await steerWith({ saysoApi: () => ({}), saysoApp: "sayso", denyList: ["sayso"] })).state).toBe("off");
+    expect((await steerWith({ saysoApi: () => ({}) })).state).toBe("enabled");
+    expect((await steerWith({ saysoApi: () => ({ status: "failed", override: { login: "sam", reason: "known" } }) })).state).toBe("enabled");
+    expect((await steerWith({}, "head-0")).state).toBe("enabled");
   });
 });

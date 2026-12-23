@@ -2,7 +2,9 @@ import { createRequire } from "node:module";
 import type { GitHubAppCredentials } from "~/adapters/github/app-token-provider.js";
 import { createLinearOAuthClient } from "~/adapters/linear/linear-oauth.js";
 import type { LinearOAuthPort } from "~/domain/products/linear-token-provider.js";
-import { requireSetting, type InstallSettingsStore } from "~/domain/settings/install-settings.js";
+import { HttpSaysoClient } from "~/adapters/sayso/sayso-client.js";
+import type { InstallSayso } from "~/domain/review/sayso.js";
+import { requireSetting, saysoConnectionOf, type InstallSettingsStore } from "~/domain/settings/install-settings.js";
 
 /**
  * docs/specs/release-0-1-0.md. The composition of the API and the worker reads every install
@@ -36,6 +38,14 @@ export const linearOAuthFromSettings = (settings: InstallSettingsStore): LinearO
     }).refresh(refreshToken);
   },
 });
+
+/** docs/specs/sayso-early-review.md. The Sayso of the install, or null while the URL or the service key is missing. */
+export const saysoFromSettings = (settings: InstallSettingsStore) => async (): Promise<InstallSayso | null> => {
+  const { sayso } = await settings.read();
+  const connection = saysoConnectionOf(sayso);
+  if (connection === null) return null;
+  return { client: new HttpSaysoClient(connection), appSlug: sayso.appSlug, recordApp: (slug) => settings.recordSaysoApp(connection.url, slug) };
+};
 
 /** The release version from package.json. */
 export const releaseVersion = (): string =>

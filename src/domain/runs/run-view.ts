@@ -1,3 +1,5 @@
+import type { ReviewFindingSource } from "~/domain/review/review-finding-store.js";
+
 /**
  * docs/specs/run-visibility.md. The read model of the Runs pages. It reads what Factoree already
  * stores and changes nothing.
@@ -102,6 +104,8 @@ export interface RunAssertionView {
 }
 
 export interface RunFindingView {
+  /** docs/specs/sayso-early-review.md, DI-21.543. The reviewer session or the early Sayso review. */
+  source: ReviewFindingSource;
   attempt: number;
   key: string;
   severity: string;

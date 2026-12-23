@@ -154,4 +154,10 @@ export const PATCH = {
    * lasts at most 24 hours, and the work sprite is checked, or prepared again, after it.
    */
   humanWait: "human-wait",
+  /**
+   * docs/specs/sayso-early-review.md. A `patched` gate: after verification passes, the run asks Sayso
+   * for an early review of the patch beside its own reviewer, and the acting findings join the repair.
+   * A history from before it adds no activity, no timer and no await.
+   */
+  earlyReview: "sayso-early-review",
 } as const;
