@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-23
+
 ### Added
 
 - The early Sayso review. With a Sayso connection in Install settings, Factoree sends each verified patch to Sayso before the pull request opens, beside its own reviewer. A blocker or a confirmed major starts a repair, which it shares with failed user validation and reviewer blockers. When the repair budget ends, an open blocker fails the run, and an open major is published, listed first under "Needs your attention", and holds L4. An open major is published the same way when the run has no time for another attempt. A failed run keeps its Sayso findings: a Sayso blocker refuses the draft, and the follow-up run reads it. With no verdict after 30 minutes or on a Sayso error, the run publishes, and the proof pack and a run event say that the review is missing. It needs Sayso 0.5.0 or later. The product switch "Early Sayso review" is on by default (docs/specs/sayso-early-review.md, DI-21.530 to DI-21.543). Migration `20261231171300_sayso_early_review`.
