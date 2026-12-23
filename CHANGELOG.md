@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Kept transcripts on the run page. The page lists each kept agent session with its role, attempt, size and time, and opens it as a timeline of messages, tool calls with their input, tool results, and the recorded time of each tool call. A run with no transcript says why and names "Keep transcripts" (docs/specs/read-transcripts.md, DI-21.590 to DI-21.596, #241).
+- `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`, with `format=text` for the whole redacted text.
 - A progress line in Linear every 15 minutes while an agent session works, with the role, the time and what the session does now. Linear no longer marks a long session as stopped (docs/specs/session-progress.md, DI-21.571, #242).
 - Host credential health. Factoree tests each header credential and registry login of each product every 6 hours. A refused one shows at the top of the product page, in its Host credentials list and in the new section "Host credential health" of Install settings. It clears when a later test or a new secret succeeds. Migration `20261231171500_host_credential_health` adds 4 nullable columns to `host_credential` (docs/specs/host-credential-health.md, DI-21.584 to DI-21.589, GitHub issue 238).
 - `GET /admin/install/host-credential-health`, and `test` on each entry of the host credential list.
@@ -25,6 +27,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The tokens and the turns of a Claude Code session are the totals of the session. When background work ended after the final turn, Factoree showed those of the last turn only (DI-21.570, #240).
 - A run or a setup whose log shows that a host refused a host credential no longer ends as an invalid Run configuration. It ends with `HOST_CREDENTIAL_REFUSED`, names the host and asks for a new secret on the product page. It starts no recovery run and no setup run (DI-21.580 to DI-21.583).
+- The redactor also removes the JSON-escaped form of a secret, so a secret with a quote, a backslash or a line break no longer stays in a kept transcript (DI-21.594).
+- Two kept transcripts of one role in one run no longer take the same number, and the retro export no longer drops one of them (DI-21.591).
+- The redactor reads a long word without a break in linear time. 100,000 letters took it many seconds (DI-21.592).
 
 ## [0.44.1] - 2026-12-23
 

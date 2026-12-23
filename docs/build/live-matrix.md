@@ -693,6 +693,17 @@ Spec: [`docs/specs/provider-unreachable.md`](../specs/provider-unreachable.md).
 
 No live line.
 
+## read-transcripts
+
+Spec: [`docs/specs/read-transcripts.md`](../specs/read-transcripts.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A run of a product with "Keep transcripts" on lists one transcript for each session that ended, with its role, attempt, size and time. | not run | by hand |  |  |  |  |  |
+| 2 | A Claude Code transcript opens as a timeline, and each tool call shows its time and how long it ran. | not run | by hand |  |  |  |  |  |
+| 3 | An opencode transcript opens as a timeline, and each tool call shows its time and how long it ran. | not run | by hand |  |  |  |  |  |
+| 4 | A transcript in the object store opens. After its object is deleted by hand, the page says that the stored object is gone. | not run | by hand |  |  |  |  |  |
+
 ## refiner-agent
 
 Spec: [`docs/specs/refiner-agent.md`](../specs/refiner-agent.md).

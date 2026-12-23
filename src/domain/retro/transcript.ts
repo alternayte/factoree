@@ -11,21 +11,93 @@ export interface KeptTranscript {
   productId: string;
   runId: string;
   role: string;
-  attempt: number;
   /** The redacted text. */
   text: string;
+  /** One key per invocation. Keeping the same invocation again replaces its transcript and keeps its number. */
   idempotencyKey: string;
 }
 
 export interface TranscriptStore {
+  /** Stores one transcript under a number that no transcript of its role in the run ever had (DI-21.591). */
   keep(transcript: KeptTranscript): Promise<void>;
   /** The text of each kept transcript of one run, oldest first. */
   forRun(tenantId: string, runId: string): Promise<Array<{ role: string; attempt: number; text: string }>>;
 }
 
+/** docs/specs/read-transcripts.md. One kept transcript in a list, without its text. */
+export interface TranscriptSummary {
+  role: string;
+  /** With the role, the address of the transcript in its run. */
+  attempt: number;
+  /** The stored size, gzipped. */
+  bytes: number;
+  /** When Factoree stored it, right after the session process ended. */
+  createdAt: Date;
+}
+
+/** docs/specs/read-transcripts.md. The answer to a read of one transcript. */
+export type TranscriptRead =
+  | { status: "read"; transcript: TranscriptSummary & { productId: string }; text: string; cut: boolean }
+  | { status: "unknown" }
+  /** The row exists and its object does not. */
+  | { status: "gone" }
+  /** The object store is not set, or it did not answer. */
+  | { status: "unavailable"; reason: string };
+
+/** DI-21.592. The most text Factoree unpacks of one transcript for a reader. The rest is left out, and the reader says so. */
+export const MAX_READ_TRANSCRIPT_BYTES = 32 * 1024 * 1024;
+
+/** The attempt of a row that has no number yet: its bytes are stored, and the numbering did not run. */
+export const UNNUMBERED_TRANSCRIPT = 0;
+
+/** The highest number that each role of a run ever had, by role. */
+export type TranscriptNumbers = Readonly<Record<string, number>>;
+
+/**
+ * DI-21.591. Gives each transcript of a run a number that no other transcript of its role has or
+ * had. The rows come oldest first. A row with a number of its own keeps it. A row with no number
+ * takes the next one. An older release stored a count, so two rows can hold the same pair: the
+ * oldest one keeps the number, and each other row takes the next one. `settled` is true when
+ * `highest` and every row are already right, so there is nothing to store.
+ */
+export const assignTranscriptNumbers = <Row extends { role: string; attempt: number }>(
+  rows: readonly Row[],
+  stored: TranscriptNumbers,
+): { rows: Row[]; highest: TranscriptNumbers; settled: boolean } => {
+  const highest: Record<string, number> = { ...stored };
+  for (const row of rows) highest[row.role] = Math.max(highest[row.role] ?? 0, row.attempt);
+  const taken = new Set<string>();
+  const numbered = rows.map((row) => {
+    const pair = `${String(row.attempt)}:${row.role}`;
+    if (row.attempt !== UNNUMBERED_TRANSCRIPT && !taken.has(pair)) {
+      taken.add(pair);
+      return row;
+    }
+    const attempt = (highest[row.role] ?? 0) + 1;
+    highest[row.role] = attempt;
+    return { ...row, attempt };
+  });
+  const settled =
+    numbered.every((row, index) => row === rows[index]) && Object.entries(highest).every(([role, number]) => stored[role] === number);
+  return { rows: numbered, highest, settled };
+};
+
+const TOOL_INPUTS_HEADING = "## Tool inputs";
+
 /** Joins the process output and the tool inputs into one transcript text. */
 export const transcriptTextOf = (output: string, toolInputs: readonly string[]): string =>
-  [output.trim(), "", "## Tool inputs", "", ...toolInputs.map((input) => input.trim())].join("\n");
+  [output.trim(), "", TOOL_INPUTS_HEADING, "", ...toolInputs.map((input) => input.trim())].join("\n");
+
+/**
+ * The two parts that `transcriptTextOf` joined. Each tool input is one line of JSON, so the last
+ * heading is always the one Factoree wrote. The second part holds one input per line. A cut
+ * transcript can hold no heading.
+ */
+export const splitTranscriptText = (text: string): { output: string; toolInputs: string } => {
+  const at = `\n${text}\n`.lastIndexOf(`\n${TOOL_INPUTS_HEADING}\n`);
+  if (at < 0) return { output: text, toolInputs: "" };
+  return { output: text.slice(0, at), toolInputs: text.slice(at + TOOL_INPUTS_HEADING.length) };
+};
 
 /**
  * docs/specs/s3-object-store.md. The object store env vars. `FACTOREE_S3_*` wins, and the

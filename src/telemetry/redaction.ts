@@ -1,4 +1,5 @@
 import { globalCredentialValuePatterns } from "~/domain/security/credential-formats.js";
+import { EventLoopPause } from "./event-loop.js";
 
 const REDACTED = "[REDACTED]";
 
@@ -30,8 +31,11 @@ const PATTERNS: RegExp[] = [
  * Matches the userinfo of a URL. A clone URL of a private repository carries an access token
  * here, and that token is not a Project secret, so no secret list can catch it. The host stays
  * readable, because an operator needs it to understand the failure.
+ *
+ * The scheme is a lookbehind, so it is read only where `://` ends. With the scheme in front, each
+ * letter of a long word starts a new scan of the rest of the word, which is quadratic (DI-21.592).
  */
-const URL_USERINFO = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/\s@]+@/g;
+const URL_USERINFO = /(?<=[a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^/\s@]+@/g;
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -46,7 +50,14 @@ export class Redactor {
     // Four characters is the floor. A shorter value would redact ordinary words out of every
     // log line. A Project secret shorter than four characters is a configuration fault, not a
     // redaction fault.
-    if (value.length >= 4) this.secrets.add(value);
+    if (value.length < 4) return;
+    this.secrets.add(value);
+    // DI-21.594. An agent CLI writes JSON events, where a quote, a backslash or a line break of a
+    // secret is escaped, so the plain value never matches there. A JSON file that a tool printed
+    // is escaped twice.
+    const escaped = JSON.stringify(value).slice(1, -1);
+    this.secrets.add(escaped);
+    this.secrets.add(JSON.stringify(escaped).slice(1, -1));
   }
 
   /**
@@ -55,6 +66,28 @@ export class Redactor {
    */
   redactText(value: string): string {
     return this.redactString(value);
+  }
+
+  /**
+   * DI-21.592. `redactText` for a large text in the API, with the same result. Each rule reads the
+   * whole text, so no secret can cross a border. The event loop runs between the rules and
+   * between the matches of a rule.
+   */
+  async redactLargeText(value: string): Promise<string> {
+    const pause = new EventLoopPause();
+    let output = value;
+    for (const [pattern, replacement] of this.rules()) {
+      const parts: string[] = [];
+      let from = 0;
+      for (const match of output.matchAll(pattern)) {
+        parts.push(output.slice(from, match.index), replacement);
+        from = match.index + match[0].length;
+        if (pause.due()) await pause.rest();
+      }
+      if (from > 0) output = parts.join("") + output.slice(from);
+      if (pause.due()) await pause.rest();
+    }
+    return output;
   }
 
   redact<T>(value: T): T {
@@ -81,13 +114,15 @@ export class Redactor {
   }
 
   private redactString(value: string): string {
-    let output = value.replace(URL_USERINFO, `$1${REDACTED}@`);
-    for (const secret of this.secrets) {
-      output = output.replace(new RegExp(escapeRegExp(secret), "g"), REDACTED);
-    }
-    for (const pattern of PATTERNS) {
-      output = output.replace(pattern, REDACTED);
-    }
+    let output = value;
+    for (const [pattern, replacement] of this.rules()) output = output.replace(pattern, replacement);
     return output;
+  }
+
+  /** Every global pattern with its replacement, in order. No pattern matches an empty text. */
+  private *rules(): Generator<[RegExp, string]> {
+    yield [URL_USERINFO, `${REDACTED}@`];
+    for (const secret of this.secrets) yield [new RegExp(escapeRegExp(secret), "g"), REDACTED];
+    for (const pattern of PATTERNS) yield [pattern, REDACTED];
   }
 }

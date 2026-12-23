@@ -82,6 +82,18 @@ A stop from a human ends the run at once. The run also ends when it reaches its 
 - **PR follow-up run.** It keeps the repository of its pull request and starts from the pull request head. A failed PR reviewer check gets a triage first. If triage keeps no finding, the run changes nothing and ends. At the end, the run pushes one new commit and opens no new pull request.
 - **Bring-current run.** Factoree merges the base into the branch on its own checkout. It checks the merge with the stored validation plan and no agent. It pushes the merge commit only when the checks pass. A conflict or a failed check starts a PR follow-up run.
 
+## Read what a session did
+
+1. Turn on **Keep transcripts** in the "Retro data" section of the product page. It is off by default.
+2. Start a run. Factoree stores a redacted transcript when each agent session ends.
+3. Open the run page. The "Transcripts" section lists each kept transcript with its role, attempt, size and time.
+4. Open a transcript. The page shows each message, each tool call with its input, and each tool result. It shows the time that the agent CLI recorded for each tool call, and how long the call ran.
+5. Select "Download text" for the whole text.
+
+Factoree keeps a transcript for the days of **Retro data retention** on the product page. The default is 30 days. A session that ended before you turned on the setting has no transcript.
+
+The administration API gives the same data at `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`. Every member of the workspace can read a transcript.
+
 ## Where the code is
 
 | Part | Location |

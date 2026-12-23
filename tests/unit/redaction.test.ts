@@ -9,6 +9,13 @@ describe("Redactor", () => {
     expect(JSON.stringify(result)).toContain("[REDACTED]");
   });
 
+  // DI-21.594. The agent CLIs write JSON events, and a tool can print a JSON file into one.
+  it("removes a secret with a line break or a quote from a JSON event, also from JSON inside it", () => {
+    const secret = 'first"half\nsecond-half';
+    const event = JSON.stringify({ output: secret, file: JSON.stringify({ key: secret }) });
+    expect(JSON.parse(new Redactor([secret]).redactText(event))).toEqual({ output: "[REDACTED]", file: '{"key":"[REDACTED]"}' });
+  });
+
   it("removes GitHub token patterns", () => {
     const redactor = new Redactor();
     const line = redactor.redact("token ghp_abcdefghijklmnopqrstuvwxyz0123456789");
@@ -52,6 +59,27 @@ describe("Redactor", () => {
 });
 
 describe("Redactor URL and pattern anchoring", () => {
+  // DI-21.592. The scheme pattern was quadratic: 100,000 letters held the event loop for seconds.
+  it("reads a long unbroken word in linear time", () => {
+    const word = "a".repeat(200_000);
+    const start = performance.now();
+    expect(new Redactor().redactText(`${word} ${word}://user@host`)).toBe(`${word} ${word}://[REDACTED]@host`);
+    expect(performance.now() - start).toBeLessThan(1_000);
+  });
+
+  it("redacts a large text in steps with the result of one pass", async () => {
+    const redactor = new Redactor(["s3cr3t-value", 'line "one"\nline two']);
+    const line = `x s3cr3t-value https://user:s3cr3t-value@host/a git+ssh://git@host a://b@c://d@ Bearer abcdefghijklmnopqrstu sk-abcdefghijklmnopqrstuvwx ${JSON.stringify('line "one"\nline two')}`;
+    const text = Array.from({ length: 20_000 }, () => line).join("\n");
+    let turns = 0;
+    const timer = setInterval(() => (turns += 1), 1);
+    const output = await redactor.redactLargeText(text);
+    clearInterval(timer);
+    expect(output === redactor.redactText(text)).toBe(true);
+    expect(output).not.toContain("s3cr3t");
+    expect(turns).toBeGreaterThan(0);
+  });
+
   it("removes the userinfo of a URL, because a clone URL carries an access token there", () => {
     const redactor = new Redactor();
     const output = redactor.redact("clone https://x-access-token:secretvalue@github.com/acme/app.git failed");

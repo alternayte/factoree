@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { PrismaRetroGatewayStore, PrismaRetroStore, PrismaTranscriptStore } from "~/persistence/prisma/retro.prisma.js";
 import { withDatabase, seedTenantProjectAndRun } from "./support/database.js";
 import { retroReadStartOf } from "~/domain/retro/retro-export.js";
@@ -156,8 +157,8 @@ describe("retro store", () => {
       const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
       await prisma.product.update({ where: { id: productId }, data: { retroRetentionDays: 7 } });
       const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(null));
-      await transcripts.keep({ tenantId, productId, runId, role: "implementer", attempt: 1, text: "old output", idempotencyKey: "old" });
-      await transcripts.keep({ tenantId, productId, runId, role: "implementer", attempt: 2, text: "new output", idempotencyKey: "new" });
+      await transcripts.keep({ tenantId, productId, runId, role: "implementer", text: "old output", idempotencyKey: "old" });
+      await transcripts.keep({ tenantId, productId, runId, role: "implementer", text: "new output", idempotencyKey: "new" });
       const now = new Date();
       await prisma.agentTranscript.updateMany({ where: { idempotencyKey: "old" }, data: { createdAt: new Date(now.getTime() - 8 * 24 * 60 * 60_000) } });
       const store = new PrismaRetroStore(prisma);
@@ -169,6 +170,77 @@ describe("retro store", () => {
 
       expect(await store.deleteExpired(now, null)).toEqual({ transcripts: 1, signalResults: 1, webResults: 0 });
       expect((await transcripts.forRun(tenantId, runId)).map((entry) => entry.text)).toEqual(["new output"]);
+    });
+  });
+
+  // DI-21.591. An older release stored a count, so two rows can hold the same pair.
+  it("never moves the number of a kept transcript, and never gives it to a later one", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(null));
+      const keep = (text: string) => transcripts.keep({ tenantId, productId, runId, role: "reviewer", text, idempotencyKey: text });
+      const kept = async () => (await transcripts.forRun(tenantId, runId)).map((entry) => [entry.text, entry.attempt]);
+      await Promise.all(["a", "b", "c"].map(keep));
+      expect((await kept()).map(([, attempt]) => attempt).sort()).toEqual([1, 2, 3]);
+
+      await prisma.agentTranscript.deleteMany({ where: { idempotencyKey: "c" } });
+      await prisma.agentTranscript.updateMany({ data: { attempt: 1 } });
+      await prisma.agentTranscript.updateMany({ where: { idempotencyKey: "a" }, data: { createdAt: new Date(0) } });
+      await prisma.run.updateMany({ data: { transcriptNumbers: {} } });
+      expect(await kept()).toEqual([["a", 1], ["b", 2]]);
+      await prisma.agentTranscript.deleteMany({ where: { idempotencyKey: "a" } });
+      expect(await kept()).toEqual([["b", 2]]);
+      await prisma.agentTranscript.deleteMany({});
+      await keep("d");
+      expect(await kept()).toEqual([["d", 3]]);
+    });
+  });
+
+  // DI-21.591. The bytes of a large transcript must not depend on the lock or on a transaction limit.
+  it("stores the bytes while another session holds the number lock, and numbers the row later", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(null));
+      let keeping: Promise<void> = Promise.resolve();
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent-transcript:${runId}`}))::text AS "locked"`;
+          keeping = transcripts.keep({ tenantId, productId, runId, role: "reviewer", text: "output", idempotencyKey: "one" });
+          await expect.poll(() => tx.agentTranscript.count({ where: { attempt: 0, gzip: { not: null } } }), { timeout: 10_000 }).toBe(1);
+        },
+        { timeout: 20_000 },
+      );
+      await keeping;
+      // A worker that stops before the numbering leaves this row. The next read gives the number.
+      await prisma.agentTranscript.updateMany({ data: { attempt: 0 } });
+      expect((await transcripts.list(tenantId, runId)).map((entry) => entry.attempt)).toEqual([2]);
+      expect(await transcripts.read(tenantId, runId, "reviewer", 2)).toMatchObject({ status: "read", text: "output" });
+    });
+  });
+
+  it("says that the object of a kept transcript is gone, and tells that from a store that does not answer", async () => {
+    await withDatabase(async (prisma) => {
+      const { tenantId, productId, runId } = await seedTenantProjectAndRun(prisma);
+      const objects = new Map<string, Buffer>();
+      let down = false;
+      const bucket: ObjectStore = {
+        put: (key, body) => (objects.set(key, body), Promise.resolve()),
+        get: (key) => (down ? Promise.reject(new Error("503 SlowDown")) : Promise.resolve(objects.get(key) ?? null)),
+        delete: (key) => (objects.delete(key), Promise.resolve()),
+      };
+      const transcripts = new PrismaTranscriptStore(prisma, () => Promise.resolve(bucket));
+      const keep = () => transcripts.keep({ tenantId, productId, runId, role: "reviewer", text: "output", idempotencyKey: "one" });
+      await keep();
+      await keep();
+      // The second write of one invocation leaves no object behind.
+      expect(objects.size).toBe(1);
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toMatchObject({ status: "read", text: "output", cut: false });
+      expect(await transcripts.read("another-tenant", runId, "reviewer", 1)).toEqual({ status: "unknown" });
+      down = true;
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toEqual({ status: "unavailable", reason: "503 SlowDown" });
+      down = false;
+      objects.clear();
+      expect(await transcripts.read(tenantId, runId, "reviewer", 1)).toEqual({ status: "gone" });
     });
   });
 });
