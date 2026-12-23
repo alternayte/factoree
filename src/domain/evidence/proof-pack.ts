@@ -1,3 +1,4 @@
+import { hiddenTextLines, type HiddenText } from "~/domain/context/hidden-text.js";
 import { checkFileItems, originalTestOutputLines } from "~/domain/evidence/check-file-lines.js";
 import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { WeakenedTests } from "~/domain/validation/original-tests.js";
@@ -247,6 +248,8 @@ export interface ProofPackInput {
   weakenedTests?: WeakenedTests[];
   /** docs/specs/sayso-early-review.md. The open Sayso findings of the patch, and each missing early review. */
   earlyReview?: EarlyReviewFacts;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the ticket before an agent read it. */
+  hiddenText?: HiddenText[];
   /** docs/specs/check-file-policy.md. The policy the run read at its start. Absent opens a draft. */
   checkFilePolicy?: CheckFilePolicy;
   /** The visual evidence gap Factoree accepted at refinement, or null. */
@@ -533,6 +536,7 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   // docs/specs/change-sets.md, DI-21.148. A slow or tight host tests a wired pair alone, and says so.
   items.push(...(input.setCheckNotes ?? []));
   items.push(...missingEarlyReviewLines(input.earlyReview));
+  items.push(...hiddenTextLines(input.hiddenText ?? [], false));
   // docs/specs/own-proposals-and-parallel-runs.md. A conflict with the moved branch comes first,
   // because the pull request cannot merge until a human resolves it.
   const move = input.baseMove ?? null;

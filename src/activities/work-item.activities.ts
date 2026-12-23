@@ -4,6 +4,7 @@ import type { EvidenceStore } from "~/domain/evidence/evidence.js";
 import type { EvidenceStorage } from "~/domain/evidence/evidence-storage.js";
 import type { ContextSourceConfigurationStore } from "~/domain/context/context-source-configuration.js";
 import type { ContextDeliverySourceProvider } from "~/domain/context/context-source-provider.js";
+import { removeHiddenText, type HiddenText } from "~/domain/context/hidden-text.js";
 import {
   collectImages,
   commentOrigin,
@@ -48,6 +49,8 @@ export interface ReadWorkItemContentActivityOutput {
   links: WorkItemLink[];
   skippedImages: SkippedImage[];
   linksNotRead: LinkNotRead[];
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the comments and the linked issues. Absent in an older history. */
+  hiddenText?: HiddenText[];
   /**
    * The FAILED_CONFIGURATION message when the issue holds an image and a role model reads no
    * image, or null. The workflow decides whether a reply skips it.
@@ -123,7 +126,15 @@ export const linkReadersFor = (
  */
 export const createWorkItemActivities = (dependencies: WorkItemActivityDependencies) => ({
   async readWorkItemContent(input: ReadWorkItemContentActivityInput): Promise<ReadWorkItemContentActivityOutput> {
-    const comments = keptComments(await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt);
+    // docs/specs/hidden-ticket-text.md. No agent reads what a reader of the comment does not see.
+    const hiddenText: HiddenText[] = [];
+    const comments = keptComments(await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt)
+      .map((comment) => {
+        const { text, hidden } = removeHiddenText(commentOrigin(comment), comment.body);
+        if (hidden !== null) hiddenText.push(hidden);
+        return { ...comment, body: text };
+      })
+      .filter((comment) => comment.body.trim() !== "");
     const texts: WorkItemText[] = [
       { origin: "the description", text: input.description },
       ...comments.map((comment) => ({ origin: commentOrigin(comment), text: comment.body })),
@@ -180,6 +191,7 @@ export const createWorkItemActivities = (dependencies: WorkItemActivityDependenc
       images_skipped: collected.skipped.length,
       links: followed.links.length,
       links_not_read: followed.notRead.length,
+      hidden_texts: hiddenText.length + followed.hidden.length,
       step: "read_work_item",
     });
 
@@ -192,6 +204,7 @@ export const createWorkItemActivities = (dependencies: WorkItemActivityDependenc
       links: followed.links,
       skippedImages: collected.skipped.map((image) => ({ ...image, reason: redact(image.reason) })),
       linksNotRead: followed.notRead.map((link) => ({ ...link, reason: redact(link.reason) })),
+      hiddenText: [...hiddenText, ...followed.hidden].map((hidden) => ({ ...hidden, comments: hidden.comments.map(redact) })),
       visionFailure,
     };
   },

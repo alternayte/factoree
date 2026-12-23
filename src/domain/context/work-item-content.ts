@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { AuthorityClass } from "./authority.js";
 import { backstageEntityRef } from "./backstage-source.js";
 import type { ContextSourceKind } from "./context-source-configuration.js";
+import { hiddenTextLines, removeHiddenText, type HiddenText } from "./hidden-text.js";
 
 /**
  * docs/specs/work-item-images-and-links.md. The images, the links and the human comments of a
@@ -484,12 +485,25 @@ export interface WorkItemLinkReaders {
   source(target: Extract<LinkTarget, { kind: "source" }>): Promise<{ content: string }>;
 }
 
-export const readLinkTarget = async (target: LinkTarget, readers: WorkItemLinkReaders): Promise<{ title: string; content: string }> => {
+/**
+ * docs/specs/hidden-ticket-text.md. A linked issue or pull request loses its hidden text here, so the
+ * hash that the run freezes and the content that the sprite receives are of the same text. A file and
+ * a document of a source keep every character.
+ */
+export const readLinkTarget = async (
+  target: LinkTarget,
+  readers: WorkItemLinkReaders,
+): Promise<{ title: string; content: string; hidden?: HiddenText }> => {
+  const visible = (origin: string, read: { title: string; content: string }) => {
+    const { text, hidden } = removeHiddenText(origin, read.content);
+    return { title: removeHiddenText(origin, read.title, "plain").text, content: text, ...(hidden === null ? {} : { hidden }) };
+  };
   switch (target.kind) {
     case "linear_issue":
-      return await readers.linearIssue(target.identifier);
+      return visible(`the linked issue ${target.identifier}`, await readers.linearIssue(target.identifier));
     case "github_issue":
     case "github_pull":
+      return visible(`the linked ${target.kind === "github_pull" ? "pull request" : "issue"} ${target.repository}#${target.number}`, await readers.github(target));
     case "github_file":
       return await readers.github(target);
     case "source": {
@@ -526,8 +540,9 @@ export const readLinks = async (
   urls: string[],
   hosts: LinkHosts,
   readers: WorkItemLinkReaders,
-): Promise<{ links: WorkItemLink[]; notRead: LinkNotRead[] }> => {
+): Promise<{ links: WorkItemLink[]; notRead: LinkNotRead[]; hidden: HiddenText[] }> => {
   const links: WorkItemLink[] = [];
+  const hidden: HiddenText[] = [];
   const notRead: LinkNotRead[] = [];
   const refs = new Set<string>();
   for (const url of urls) {
@@ -544,7 +559,7 @@ export const readLinks = async (
       notRead.push({ url, host, reason: `Factoree follows at most ${WORK_ITEM_MAX_LINKS} links of an issue.` });
       continue;
     }
-    let read: { title: string; content: string };
+    let read: Awaited<ReturnType<typeof readLinkTarget>>;
     try {
       read = await readLinkTarget(target, readers);
     } catch (error) {
@@ -557,6 +572,7 @@ export const readLinks = async (
       continue;
     }
     refs.add(reference.ref);
+    if (read.hidden !== undefined) hidden.push(read.hidden);
     links.push({
       url,
       host,
@@ -568,7 +584,7 @@ export const readLinks = async (
       target,
     });
   }
-  return { links, notRead };
+  return { links, notRead, hidden };
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -582,6 +598,10 @@ export const unreadContentLines = (skipped: SkippedImage[], notRead: LinkNotRead
     ? []
     : ["", "Links not read:", ...notRead.map((link) => `- ${link.host === "" ? link.url : `${link.host}: ${link.url}`}. ${link.reason}`)]),
 ];
+
+/** docs/specs/hidden-ticket-text.md. The lines the context post adds for what Factoree removed from the ticket. */
+export const hiddenContentLines = (hidden: HiddenText[]): string[] =>
+  hidden.length === 0 ? [] : ["", "Hidden text removed:", ...hiddenTextLines(hidden, true).map((line) => `- ${line}`)];
 
 /**
  * docs/specs/work-item-images-and-links.md. The reads the control plane makes for one tenant. The

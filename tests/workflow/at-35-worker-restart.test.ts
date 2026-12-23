@@ -42,6 +42,7 @@ const activities = {
   },
   acknowledgeSession: async () => undefined,
   postProgress: async () => undefined,
+  postSessionProgress: async () => undefined,
   postElicitation: async () => undefined,
   postFinalResponse: async () => undefined,
   postError: async () => undefined,

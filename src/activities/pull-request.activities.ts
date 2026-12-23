@@ -1,3 +1,4 @@
+import { visibleIssueText, type HiddenText } from "~/domain/context/hidden-text.js";
 import { createHash } from "node:crypto";
 import type { Logger } from "~/telemetry/logger.js";
 import { mentionsApp, mentionsFactoree, type PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
@@ -589,11 +590,14 @@ const runStartOf = async (
   let title = origin.workItemTitle ?? "";
   let description = "";
   let url = origin.workItemUrl;
+  let hiddenText: HiddenText[] = [];
   if (origin.linearIssueId !== null) {
     try {
       const facts = await dependencies.workItems.facts(origin.linearAgentSessionId, origin.linearIssueId);
-      title = facts.title ?? title;
-      description = facts.description ?? "";
+      const visible = visibleIssueText(facts.title ?? title, facts.description ?? "");
+      title = visible.title;
+      description = visible.description;
+      hiddenText = visible.hidden;
       url = facts.url ?? url;
     } catch (error) {
       // The issue text is context. The review or the update is the change, so the run still starts.
@@ -612,7 +616,7 @@ const runStartOf = async (
       agentSessionId: origin.linearAgentSessionId,
       autonomyLevel: defaultAutonomy,
       maxRunMinutes: product.maxRunMinutes,
-      workItem: { issueId: origin.linearIssueId, title, description, url, labels: [] },
+      workItem: { issueId: origin.linearIssueId, title, description, url, labels: [], ...(hiddenText.length === 0 ? {} : { hiddenText }) },
       product: agentRunProductInput({
         product,
         defaultAutonomy,

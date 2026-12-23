@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A progress line in Linear every 15 minutes while an agent session works, with the role, the time and what the session does now. Linear no longer marks a long session as stopped (docs/specs/session-progress.md, DI-21.571, #242).
+
+### Security
+
+- Factoree removes HTML comments and invisible characters from the title, the description, the comments, the replies and the linked issues of a ticket before an agent reads them. The context post in Linear shows what it removed, and the proof pack names the counts (docs/specs/hidden-ticket-text.md, DI-21.572 to DI-21.574).
+
+### Fixed
+
+- The tokens and the turns of a Claude Code session are the totals of the session. When background work ended after the final turn, Factoree showed those of the last turn only (DI-21.570, #240).
+
 ## [0.44.1] - 2026-12-23
 
 ### Fixed

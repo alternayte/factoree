@@ -1,3 +1,4 @@
+import type { HiddenText } from "~/domain/context/hidden-text.js";
 import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
 import type { WeakenedTests } from "~/domain/validation/original-tests.js";
 import type { EarlyReviewFacts } from "~/domain/review/sayso.js";
@@ -338,6 +339,8 @@ export interface PublishProofPackActivityInput {
   checkFilePolicy?: CheckFilePolicy;
   /** docs/specs/sayso-early-review.md. The open Sayso findings of the patch, and each missing early review. */
   earlyReview?: EarlyReviewFacts;
+  /** docs/specs/hidden-ticket-text.md. What Factoree removed from the ticket. Absent when nothing, and in an older history. */
+  hiddenText?: HiddenText[];
   /**
    * docs/specs/draft-of-failed-run.md. The draft of a failed run: the attempt whose check sprite
    * received the published patch, and whether a review of it finished. Only the results, the
@@ -770,6 +773,7 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       ...(input.weakenedTests === undefined ? {} : { weakenedTests: input.weakenedTests }),
       ...(input.checkFilePolicy === undefined ? {} : { checkFilePolicy: input.checkFilePolicy }),
       ...(input.earlyReview === undefined ? {} : { earlyReview: input.earlyReview }),
+      ...(input.hiddenText === undefined ? {} : { hiddenText: input.hiddenText }),
       visualEvidenceGap: input.visualEvidenceGap ?? null,
       needsYourEye,
       fakes: (input.fakes ?? []).map((fake) => ({ service: fake.service, name: fake.name, ...(fake.target === undefined ? {} : { target: fake.target }) })),
