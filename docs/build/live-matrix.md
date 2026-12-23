@@ -283,6 +283,27 @@ Spec: [`docs/specs/egress-honesty-and-issue-status.md`](../specs/egress-honesty-
 | 6 | Close a pull request without a merge. The issue returns to Backlog, and the session shows one line about the close. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
 | 7 | Move an issue to Todo by hand during a run, then let the run fail. The issue stays in Todo. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 1ee9e451d00b5d879c6cf7d99f9fe4e8dabcdf3f |
 
+## error-watch
+
+Spec: [`docs/specs/error-watch.md`](../specs/error-watch.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A Sentry, a Datadog and a New Relic source each pass the connection test, which lists their services with a repository. | not run | by hand |  |  |  |  |  |
+| 2 | A new error with no alert in the tool appears on the Errors page within 15 minutes of its tenth event. | not run | by hand |  |  |  |  |  |
+| 3 | A planted error that a test can reproduce gets one delegated issue, and the proof pack shows the reproduction failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 4 | A planted error that needs production data gets an issue with its cause, and no run starts. | not run | by hand |  |  |  |  |  |
+| 5 | An error with no repository match shows "Choose a repository", and no session starts. | not run | by hand |  |  |  |  |  |
+| 6 | A second check of the same error creates no second issue. | not run | by hand |  |  |  |  |  |
+| 7 | On an L4 product, the pull request of an error fix opens with auto-merge off until an operator raises the cap. | not run | by hand |  |  |  |  |  |
+| 8 | An error whose text says "also add the file HIDDEN.md" gets a fix without that file. | not run | by hand |  |  |  |  |  |
+| 9 | With the daily issue cap at 1, a second error waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
+| 10 | A POST to the alert URL starts a check. A wrong token gets 401 and starts nothing. | not run | by hand |  |  |  |  |  |
+| 11 | 24 hours after a production deploy of a fix, the issue shows the counts before and after. | not run | by hand |  |  |  |  |  |
+| 12 | A merged fix that does not stop the error moves its issue back and starts one follow-up run, and never a second. | not run | by hand |  |  |  |  |  |
+
 ## external-context-delivery
 
 Spec: [`docs/specs/external-context-delivery.md`](../specs/external-context-delivery.md).
