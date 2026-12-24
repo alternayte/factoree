@@ -1,3 +1,4 @@
+import type { FaultSignal } from "./fault-signals.js";
 import type { BrowserStep } from "./validation-plan.js";
 
 /**
@@ -30,6 +31,11 @@ export interface BrowserScenario {
    * driver's `signIn` returned it. The scenario then starts signed in. Absent starts anonymous.
    */
   storageState?: string | undefined;
+  /**
+   * docs/specs/qa-sweep.md, DI-21.616. How long the page may go on after its last step, so an error
+   * that the last step caused is recorded. Absent: the scenario ends at once.
+   */
+  settleMs?: number | undefined;
 }
 
 /** docs/specs/repository-setup-and-services.md. One sign-in of one account. */
@@ -100,13 +106,13 @@ export interface BrowserNetworkEntry {
 
 /**
  * docs/specs/by-eye-criteria-and-selector-recheck.md. A step that failed only on its selector: a
- * Playwright strict-mode violation, or a locator timeout on `click`, `fill`, `expectVisible` or
- * `expectText`. The wait for `preview.readySelector` is no such failure.
+ * Playwright strict-mode violation, or a locator timeout on `click`, `fill`, `press`, `select`,
+ * `expectVisible` or `expectText`. The wait for `preview.readySelector` is no such failure.
  */
 export interface BrowserSelectorFailure {
   /** Counts from 0, as `BrowserStepResult.index`. */
   index: number;
-  action: "click" | "fill" | "expectVisible" | "expectText";
+  action: "click" | "fill" | "press" | "select" | "expectVisible" | "expectText";
   selector: string;
   kind: "strict_mode" | "timeout";
 }
@@ -132,6 +138,11 @@ export interface BrowserRunResult {
    * not read the page.
    */
   blankPage?: boolean | null;
+  /**
+   * docs/specs/qa-sweep.md, DI-21.616. The page errors and the responses of 500 or more, in order.
+   * They change no step result.
+   */
+  faults?: FaultSignal[];
 }
 
 /**

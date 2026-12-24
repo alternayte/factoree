@@ -429,7 +429,7 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
       redactor.addSecret(credential);
     }
     const blocked = (reason: string): ReproductionRun => ({ sha, result: "blocked", holdsClass: false, reason: redactor.redactText(reason).slice(0, 1_000) });
-    const { contract, planText } = reproductionPlan(reproduction, error.errorClass, runId);
+    const { contract, planText } = reproductionPlan(reproduction, error.errorClass, runId, repository.fullName);
     const evictions = await errors.evictions(investigation.id);
     const taken = async (): Promise<boolean> => (await errors.evictions(investigation.id)) !== evictions;
     let refused: string | null = null;

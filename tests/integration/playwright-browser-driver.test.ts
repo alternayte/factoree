@@ -121,6 +121,17 @@ const ACCOUNT_HTML = `<!doctype html><html><body><p id="who"></p>
   </script>
 </body></html>`;
 
+// qa-sweep.md. A page that breaks when a key is pressed or an option is selected.
+const BREAKS_HTML = `<!doctype html><html><body>
+  <input id="name" /><select id="plan"><option value="free">Free</option><option value="pro">Pro plan</option></select>
+  <script>
+    document.getElementById("name").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") setTimeout(function () { throw new TypeError("order 17 has no total"); }, 200);
+    });
+    document.getElementById("plan").addEventListener("change", function (event) { fetch("/api/broken?plan=" + event.target.value); });
+  </script>
+</body></html>`;
+
 const startFixtureServer = (): Promise<{ server: Server; baseUrl: string }> =>
   new Promise((resolve) => {
     const server = createServer((request, response) => {
@@ -128,6 +139,12 @@ const startFixtureServer = (): Promise<{ server: Server; baseUrl: string }> =>
         response.setHeader("Content-Type", "application/json");
         response.writeHead(200);
         response.end(JSON.stringify({ count: 2 }));
+        return;
+      }
+      if (request.url?.startsWith("/api/broken") === true || request.url === "/breaks") {
+        response.setHeader("Content-Type", "text/html");
+        response.writeHead(request.url === "/breaks" ? 200 : 500);
+        response.end(request.url === "/breaks" ? BREAKS_HTML : "");
         return;
       }
       if (request.url === "/login" || request.url === "/account") {
@@ -345,6 +362,28 @@ describe("PlaywrightBrowserDriver", () => {
   it("resolves an ordinary goto path onto the preview origin", () => {
     expect(resolveGotoUrl(baseUrl, "/projects/1")).toBe(`${baseUrl}/projects/1`);
     expect(new URL(resolveGotoUrl(baseUrl, "/")).origin).toBe(new URL(baseUrl).origin);
+  });
+
+  it("records a page error and a 500 of the preview as faults, and changes no step result", async () => {
+    const result = await driver.run({
+      ...scenario,
+      settleMs: 2_000,
+      steps: [
+        { action: "goto", path: "/breaks" },
+        { action: "select", selector: "#plan", value: "Pro plan" },
+        { action: "press", selector: "#name", key: "Enter" },
+      ],
+    });
+    expect(result.passed).toBe(true);
+    expect(result.faults).toEqual([
+      { kind: "server_error", route: "/api/broken", method: "GET", status: 500 },
+      { kind: "page_error", route: "/breaks", message: "TypeError: order 17 has no total" },
+    ]);
+  });
+
+  it("records no fault for a request that Factoree makes fail", async () => {
+    const result = await driver.run({ ...scenario, settleMs: 1_000, steps: [{ action: "failRequest", url: "**/api/configs", status: 500 }, { action: "goto", path: "/configs" }] });
+    expect(result.faults).toEqual([]);
   });
 
   describe("network control (browser-network-control.md)", () => {

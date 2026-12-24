@@ -27,6 +27,7 @@ const contractOf = (runId: string): ValidationContract => ({
       method: "http",
       evidence: ["request-response"],
       preconditions: ["a project the user cannot edit"],
+      check: { repository: "acme/api", entry: { kind: "http", failOnFault: true }, testFile: null },
     },
   ],
 });

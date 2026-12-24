@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withFrozenChecks } from "~/domain/validation/frozen-check.js";
 import { buildValidationContract, type ValidationCriterion } from "~/domain/validation/validation-contract-builder.js";
 import type { OnBase, ValidationContract, ValidationMethod } from "~/domain/validation/validation-contract.js";
 import { safeErrorClass, shortErrorClass, type ErrorInvestigationRecord, type ProductionErrorRecord } from "./error-watch.js";
@@ -96,13 +97,14 @@ const targetOf = (reproduction: Reproduction): string => {
 export const REPRODUCTION_STATEMENT = "The check that reproduced this production error passes with the change.";
 
 /** docs/specs/error-watch.md. The reproduction as an acceptance criterion with a base prediction. */
-export const reproductionCriterion = (reproduction: Reproduction, errorClass: string, onBase: OnBase): ValidationCriterion => ({
+export const reproductionCriterion = (reproduction: Reproduction, errorClass: string, onBase: OnBase, repository: string): ValidationCriterion => ({
   id: "AC-E1",
   statement: `The reproduction of the production error ${safeErrorClass(errorClass)} passes with the change.`,
   source: "production error: reproduced by Factoree",
   method: reproduction.testFile === null ? METHODS[reproduction.entry.kind] : "test",
   target: targetOf(reproduction),
   onBase,
+  check: { repository, entry: reproduction.entry, testFile: reproduction.testFile },
 });
 
 /**
@@ -121,15 +123,15 @@ export const withReproductionCriterion = (
   const fromLine = new Set(quotes.flatMap((quote, index) => (quote !== null && plain(quote) !== "" && (line.includes(plain(quote)) || plain(quote).includes(line)) ? [`AC-R${String(index + 1)}`] : [])));
   return [
     ...accepted.filter((criterion) => !fromLine.has(criterion.id) && plain(criterion.statement) !== line),
-    reproductionCriterion(investigation.reproduction as Reproduction, error.errorClass, investigation.measurements.length === 0 ? "fails" : "passes"),
+    reproductionCriterion(investigation.reproduction as Reproduction, error.errorClass, investigation.measurements.length === 0 ? "fails" : "passes", investigation.repositoryFullName),
   ];
 };
 
 /** The contract and the plan of one run of a reproduction. */
-export const reproductionPlan = (reproduction: Reproduction, errorClass: string, runId: string): { contract: ValidationContract; planText: string } => {
-  const criterion = reproductionCriterion(reproduction, errorClass, "fails");
+export const reproductionPlan = (reproduction: Reproduction, errorClass: string, runId: string, repository: string): { contract: ValidationContract; planText: string } => {
+  const criterion = reproductionCriterion(reproduction, errorClass, "fails", repository);
   const { contract } = buildValidationContract({ runId, workItem: "production error", goal: "Reproduce a production error.", acceptanceCriteria: [criterion], humanAssertions: [] });
-  return { contract, planText: JSON.stringify({ version: 1, entries: [{ ...reproduction.entry, assertionId: contract.assertions[0]!.id }] }) };
+  return { contract, planText: withFrozenChecks(JSON.stringify({ version: 1, entries: [] }), contract) };
 };
 
 const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

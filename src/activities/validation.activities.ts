@@ -71,6 +71,7 @@ import {
   buildSelectorRecheck,
   buildUserValidatorInput,
 } from "~/domain/validation/user-validator-input.js";
+import { withFrozenChecks } from "~/domain/validation/frozen-check.js";
 import { parseValidationPlan, ValidationPlanInvalidError } from "~/domain/validation/validation-plan.js";
 import { runUserValidation, type SelectorRecheck, type SelectorRecheckRequest } from "~/domain/validation/user-validator.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
@@ -1059,7 +1060,10 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         assertions: storedContract.assertions,
       };
 
-      let planText = replay ? replayText : planResult.exitCode === 0 ? planResult.stdout : null;
+      // docs/specs/qa-sweep.md, DI-21.615. A stored plan passed with its frozen checks, and can hold a
+      // corrected selector, so a replay takes it as it is.
+      const planOf = (result: CommandResult): string | null => (result.exitCode === 0 ? withFrozenChecks(result.stdout, frozenContract, planRules) : null);
+      let planText = replay ? replayText : planOf(planResult);
       let rejectedPlanReason: string | undefined;
       // The live CLI session of the pass, which a later round resumes.
       // A replay has no live session, so a selector re-check starts one fresh session.
@@ -1173,7 +1177,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
           };
         }
 
-        planText = correctedResult.exitCode === 0 ? correctedResult.stdout : null;
+        planText = planOf(correctedResult);
         const secondRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands, probeNames);
         liveSession = correctionInvocations.at(-1)?.session ?? liveSession;
         if (planText === null || secondRejection !== null) {

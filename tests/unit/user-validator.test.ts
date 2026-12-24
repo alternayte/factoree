@@ -741,3 +741,37 @@ describe("runUserValidation, accounts (repository-setup-and-services.md)", () =>
     expect(outcome.outcomes[0]!.reason).toContain('signs in as "admin", which is not an account. The accounts are: member.');
   });
 });
+
+describe("the check of a fault (qa-sweep.md)", () => {
+  const steps = [{ action: "goto", path: "/" }];
+  const check = { repository: "acme/web", entry: { kind: "browser", steps, failOnFault: true }, testFile: null };
+  const frozen: ValidationContract = { ...contract, assertions: [{ ...browserAssertion, check }] };
+  const planText = JSON.stringify({ version: 1, entries: [{ assertionId: browserAssertion.id, ...check.entry }] });
+  const faults = [{ kind: "page_error" as const, route: "/", message: "TypeError: x is undefined" }];
+
+  it("fails when the page breaks although each step passed, and runs once", async () => {
+    const browser = new FakeBrowserDriver();
+    browser.result = { ...passingBrowserResult, faults };
+    const outcome = await runUserValidation(buildDeps({ browser }), buildInput({ contract: frozen, planText }));
+    expect(outcome.outcomes[0]).toMatchObject({ result: "FAIL", faults });
+    expect(outcome.outcomes[0]!.reason).toContain("TypeError: x is undefined");
+    expect(browser.calls).toHaveLength(1);
+  });
+
+  it("leaves the result of a normal check as it is", async () => {
+    const browser = new FakeBrowserDriver();
+    browser.result = { ...passingBrowserResult, faults };
+    const outcome = await runUserValidation(buildDeps({ browser }), buildInput());
+    expect(outcome.outcomes[0]!.result).toBe("PASS");
+  });
+
+  it("takes each status below 500 of an http check, and fails on a 500", async () => {
+    const request = { method: "GET", path: "/orders/17", headers: {}, body: null, expectStatus: 200, expectBodyContains: "never" };
+    const http = { ...httpAssertion, check: { repository: "acme/web", entry: { kind: "http" }, testFile: null } };
+    const input = buildInput({ contract: { ...contract, assertions: [http] }, planText: JSON.stringify({ version: 1, entries: [{ assertionId: http.id, kind: "http", request, failOnFault: true }] }) });
+    const answer = async (status: number) =>
+      (await runUserValidation(buildDeps({ fetchImpl: () => Promise.resolve({ status, headers: {}, body: "" }) }), input)).outcomes[0]!;
+    expect((await answer(404)).result).toBe("PASS");
+    expect(await answer(500)).toMatchObject({ result: "FAIL", faults: [{ kind: "server_error", route: "/orders/17", status: 500 }] });
+  });
+});

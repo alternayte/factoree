@@ -32,6 +32,10 @@ export type BrowserStep =
   | { action: "goto"; path: string }
   | { action: "click"; selector: string }
   | { action: "fill"; selector: string; value: string }
+  /** docs/specs/qa-sweep.md. Presses a key, such as `Enter` or `Control+S`, on the element. */
+  | { action: "press"; selector: string; key: string }
+  /** docs/specs/qa-sweep.md. Selects the option of a select element with this value or this label. */
+  | { action: "select"; selector: string; value: string }
   | { action: "reload" }
   | { action: "expectText"; selector: string; text: string }
   | { action: "expectVisible"; selector: string }
@@ -69,10 +73,11 @@ export const requestGlobProblem = (url: string): string | null => {
 };
 
 /** The selector a browser step acts on, or null for a step with none. */
-export const stepSelectorOf = (step: BrowserStep): string | null =>
-  step.action === "click" || step.action === "fill" || step.action === "expectText" || step.action === "expectVisible"
-    ? step.selector
-    : null;
+export const stepSelectorOf = (step: BrowserStep): string | null => ("selector" in step ? step.selector : null);
+
+/** True for a step that acts on the page as a person does. */
+export const isInteraction = (step: BrowserStep): boolean =>
+  step.action === "click" || step.action === "fill" || step.action === "press" || step.action === "select";
 
 /** Skips a quoted string that starts at `start`, and returns the index after its closing quote. */
 const skipQuoted = (text: string, start: number): number => {
@@ -205,6 +210,13 @@ export const PROBE_INPUT_VARIABLE = "FACTOREE_PROBE_INPUT";
  */
 type EntryTarget = { target?: string | undefined };
 
+/**
+ * docs/specs/qa-sweep.md, DI-21.616. True for the check of a fault: a browser or http entry that
+ * fails when the app breaks, and an http entry that takes each status below 500. Only a frozen check
+ * holds it.
+ */
+type FaultEntry = { failOnFault?: true | undefined };
+
 export type ValidationPlanEntry =
   | ({
       assertionId: string;
@@ -214,14 +226,14 @@ export type ValidationPlanEntry =
       /** docs/specs/check-faults.md. The setup requests, in order, before the check. Absent when none. */
       setup?: HttpPlanRequest[] | undefined;
       poll?: HttpPoll | undefined;
-    } & EntryTarget)
+    } & EntryTarget & FaultEntry)
   | ({
       assertionId: string;
       kind: "browser";
       steps: BrowserStep[];
       /** docs/specs/repository-setup-and-services.md. The account the entry starts signed in as. */
       as?: string | undefined;
-    } & EntryTarget)
+    } & EntryTarget & FaultEntry)
   | ({
       assertionId: string;
       kind: "command";
@@ -336,6 +348,8 @@ const browserStepSchema = z.discriminatedUnion("action", [
   z
     .object({ action: z.literal("fill"), selector: z.string().min(1), value: z.string() })
     .strict(),
+  z.object({ action: z.literal("press"), selector: z.string().min(1), key: z.string().min(1).max(40) }).strict(),
+  z.object({ action: z.literal("select"), selector: z.string().min(1), value: z.string() }).strict(),
   z.object({ action: z.literal("reload") }).strict(),
   z
     .object({ action: z.literal("expectText"), selector: z.string().min(1), text: z.string() })
@@ -377,6 +391,7 @@ const httpPlanEntrySchema = z
     setup: z.array(httpRequestSchema).max(HTTP_ENTRY_MAX_REQUESTS - 1).optional(),
     poll: httpPollSchema.optional(),
     target: z.string().min(1).optional(),
+    failOnFault: z.literal(true).optional(),
   })
   .strict()
   .superRefine((entry, context) => {
@@ -412,6 +427,7 @@ const planEntrySchema = z.discriminatedUnion("kind", [
       steps: z.array(browserStepSchema),
       as: z.string().min(1).optional(),
       target: z.string().min(1).optional(),
+      failOnFault: z.literal(true).optional(),
     })
     .strict(),
   z
@@ -548,6 +564,11 @@ export const parseValidationPlan = (
       entryAccounts = rules.targets.find((target) => target.repository === served)?.accounts ?? [];
     }
 
+    // DI-21.616. A page error in another part of the page must not change the result of a normal check.
+    if ("failOnFault" in entry && entry.failOnFault === true && assertion.check === undefined) {
+      reasons.push(`The Validation Plan entry for "${entry.assertionId}" holds failOnFault, which only Factoree sets.`);
+    }
+
     if (entry.kind === "browser" && entry.as !== undefined && !entryAccounts.includes(entry.as)) {
       reasons.push(
         `The Validation Plan browser entry for "${entry.assertionId}" signs in as "${entry.as}", which ` +
@@ -570,7 +591,7 @@ export const parseValidationPlan = (
         );
       }
       const hasExpectation = entry.steps.some((step) => step.action.startsWith("expect"));
-      if (entry.steps.length > 0 && !hasExpectation) {
+      if (entry.steps.length > 0 && !hasExpectation && entry.failOnFault !== true) {
         reasons.push(
           `The Validation Plan browser entry for "${entry.assertionId}" asserts nothing. It ` +
             "must hold at least one step whose action begins with expect.",
@@ -656,6 +677,8 @@ export const parseValidationPlan = (
   if (rules === undefined) {
     for (const entry of plan.entries) {
       if (entry.kind !== "command") continue;
+      // DI-21.615. No agent wrote a frozen check, so none can correct it.
+      if (assertionsById.get(entry.assertionId)?.check !== undefined) continue;
       const problem = verifyEnvironmentProblem(entry.assertionId, entry.command.run, verifyCommands);
       if (problem !== null) reasons.push(problem);
     }

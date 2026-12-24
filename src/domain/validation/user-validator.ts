@@ -1,7 +1,7 @@
 import type { AccountConfig, PreviewConfig, ProbeConfig } from "~/domain/runs/project-runtime-config.js";
 import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { executeCommandCheck, pollClause, type CommandCheckResult } from "~/domain/validation/command-check.js";
-import { isCommandSetupStep, PROBE_INPUT_VARIABLE } from "~/domain/validation/validation-plan.js";
+import { isCommandSetupStep, isInteraction, PROBE_INPUT_VARIABLE } from "~/domain/validation/validation-plan.js";
 import type { VerifyCommandText } from "~/domain/validation/verify-command-rule.js";
 import {
   startPreview,
@@ -47,6 +47,8 @@ import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
 import { throwOnSandboxFault } from "~/domain/runs/sandbox-fault.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { Logger } from "~/telemetry/logger.js";
+import { withFrozenTestFile } from "~/domain/validation/frozen-check.js";
+import { describeSignal, type FaultSignal } from "~/domain/validation/fault-signals.js";
 
 /**
  * SDD section 36. The User Validator uses a fresh context. It takes a frozen Validation
@@ -484,6 +486,30 @@ const outputTail = (stdout: string, stderr: string): string => {
   return parts.length === 0 ? " The command wrote no output." : ` Last output, ${parts.join("; ")}`;
 };
 
+/** DI-21.616. How long the page of a fault check may go on after its last step. */
+const FAULT_SETTLE_MS = 3_000;
+/** DI-21.616. A server that a request kills can answer first and stop a moment later. */
+const CRASH_WAIT_MS = 500;
+
+const redactedFaults = (redactor: Redactor, faults: readonly FaultSignal[]): FaultSignal[] =>
+  faults.map((signal) =>
+    signal.kind === "crash"
+      ? { ...signal, message: redactor.redactText(signal.message) }
+      : signal.kind === "page_error"
+        ? { ...signal, route: redactor.redactText(signal.route), message: redactor.redactText(signal.message) }
+        : { ...signal, route: redactor.redactText(signal.route) },
+  );
+
+/** DI-21.616. The outcome of a fault check, failed when the check stopped the preview. */
+const withCrash = async (dependencies: UserValidatorDependencies, ref: SandboxRef, handle: PreviewHandle, outcome: AssertionOutcome): Promise<AssertionOutcome> => {
+  if (outcome.result === "BLOCKED" || outcome.result === "PASS") await new Promise((resolve) => setTimeout(resolve, CRASH_WAIT_MS));
+  const preview = await dependencies.sandbox.readProcess(ref, handle.process);
+  if (preview.running) return outcome;
+  const lastLine = [preview.stderr, preview.stdout].map((text) => text.trim().split("\n").at(-1) ?? "").find((line) => line !== "") ?? "it wrote no output";
+  const [crash] = redactedFaults(dependencies.redactor, [{ kind: "crash", message: lastLine }]);
+  return { ...outcome, result: "FAIL", reason: `${describeSignal(crash!)} ${outcome.reason}`, faults: [crash!, ...(outcome.faults ?? [])] };
+};
+
 /** Runs a `browser` assertion against the exposed preview. Rule 8. */
 export const executeBrowserAssertion = async (
   dependencies: UserValidatorDependencies,
@@ -527,7 +553,7 @@ const runBrowserAssertion = async (
 
   // docs/specs/proof-pack-and-visual-evidence.md. A plan with more than one interaction step
   // shows a flow, and a screenshot shows only its end, so the driver records a video too.
-  const interactionSteps = entry.steps.filter((step) => step.action === "click" || step.action === "fill").length;
+  const interactionSteps = entry.steps.filter(isInteraction).length;
   const captureVideo = assertion.evidence.includes("video") || interactionSteps > 1;
   const captureTrace = assertion.evidence.includes("trace");
   // Issue #44, DI-21.70. Each step reaches the worker log as it starts, and a timed-out step as a
@@ -545,9 +571,10 @@ const runBrowserAssertion = async (
     if (event.kind === "started") dependencies.logger.info("browser step started", fields);
     else dependencies.logger.warn("browser step timed out", fields);
   };
-  const run = await dependencies.browser.run({
+  const driven = await dependencies.browser.run({
     baseUrl: handle.baseUrl,
     steps: entry.steps,
+    ...(entry.failOnFault === true ? { settleMs: FAULT_SETTLE_MS } : {}),
     captureVideo,
     captureTrace,
     timeoutMs: options.limits.scenarioTimeoutMs,
@@ -557,6 +584,12 @@ const runBrowserAssertion = async (
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     ...(options.storageState === undefined ? {} : { storageState: options.storageState }),
   });
+  const faults = redactedFaults(dependencies.redactor, driven.faults ?? []);
+  // DI-21.616. The check of a fault fails when the app broke, and its selectors are then not at fault.
+  const run: BrowserRunResult =
+    entry.failOnFault === true && faults.length > 0
+      ? { ...driven, passed: false, failureReason: faults.map(describeSignal).join(" "), selectorFailure: null }
+      : driven;
 
   const artifacts: EvidenceArtifact[] = [];
   for (const artifact of run.artifacts) {
@@ -643,6 +676,7 @@ const runBrowserAssertion = async (
       result: run.passed ? "PASS" : "FAIL",
       reason,
       artifacts,
+      ...(faults.length === 0 ? {} : { faults }),
     },
     run,
   };
@@ -900,6 +934,7 @@ const validate = async (
           request: entry.request,
           setup: entry.setup,
           poll: entry.poll,
+          failOnFault: entry.failOnFault,
           baseUrl: handle!.baseUrl,
           fetchImpl: dependencies.fetchImpl,
           redactor: dependencies.redactor,
@@ -930,7 +965,9 @@ const validate = async (
         outcome = enforceRequiredEvidence(assertion, first.outcome);
         // docs/specs/run-recovery.md. A failed browser assertion runs once more in the same check
         // sprite. A different result makes it unstable: not proven, and not worth a repair.
-        if (outcome.result === "FAIL") {
+        // DI-21.616. A frozen check failed the same way in new sandboxes before the run, and its first
+        // try can change the data that its second try reads. Only a selector failure runs it again.
+        if (outcome.result === "FAIL" && (assertion.check === undefined || (first.run?.selectorFailure ?? null) !== null)) {
           input.signal?.throwIfAborted();
           const second = await runBrowserAssertion(dependencies, assertion, entry, handle!, browserRun());
           const rerun = enforceRequiredEvidence(assertion, second.outcome);
@@ -974,7 +1011,14 @@ const validate = async (
         outcome = await executeProbeAssertion(dependencies, input, assertion, entry, probe, handle);
       } else {
         // Rule 9.
-        outcome = await executeCommandAssertion(dependencies, input, assertion, entry, handle);
+        const frozen = await withFrozenTestFile(dependencies.sandbox, input.ref, input.primaryPath, assertion.check?.testFile ?? null, () =>
+          executeCommandAssertion(dependencies, input, assertion, entry, handle),
+        );
+        outcome = "ran" in frozen ? frozen.ran : blockedOutcome(assertion, frozen.problem);
+      }
+
+      if ((entry.kind === "browser" || entry.kind === "http") && entry.failOnFault === true) {
+        outcome = await withCrash(dependencies, input.ref, handle!, outcome);
       }
 
       // docs/specs/sandbox-memory-and-size.md. A browser or http check also fails when the kernel
