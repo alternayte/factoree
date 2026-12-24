@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-24
+
 ### Added
 
 - Benchmarks. An operator compares 2 to 4 implementer models on past runs of a product. Each model writes the change of a past run again from the original commit and the frozen contracts, and the checks that the past run passed judge it. A trial posts nothing to Linear and pushes nothing (docs/specs/benchmark.md, DI-21.625 to DI-21.634). Migration `20261231172100_benchmark` adds four tables and three nullable columns.
