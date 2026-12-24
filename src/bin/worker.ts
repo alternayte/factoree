@@ -12,6 +12,10 @@ import { openErrorTool } from "~/adapters/error-tools/index.js";
 import { ProductionErrorContextSource } from "~/domain/error-watch/error-context-source.js";
 import { parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
 import { DelegationService } from "~/domain/runs/delegation-service.js";
+import { LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage.js";
+import { parseQaSandboxRunId } from "~/domain/qa-sweep/qa-sweep.js";
+import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
+import { createQaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import { createErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import { createLinearIssues, type LinearIssueCreator } from "~/adapters/linear/linear-issues.js";
@@ -54,7 +58,7 @@ import type { ReadinessProbe } from "~/domain/runs/preview.js";
 import { KILN_RUNNER_BIN, templateServes } from "~/adapters/sandbox/kiln/kiln-sandbox.js";
 import { kilnSandboxSize } from "~/domain/settings/install-settings.js";
 import { SettingsSandbox } from "~/adapters/sandbox/settings-sandbox.js";
-import { PrismaSandboxLeaseStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
+import { PrismaBackgroundLeases, PrismaSandboxLeaseStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { PrismaSandboxProviderStore } from "~/persistence/prisma/sandbox-provider.prisma.js";
 import { PrismaBuildAheadFailureStore } from "~/persistence/prisma/build-ahead-failure.prisma.js";
 import { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
@@ -332,8 +336,13 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
   const testReview = parseTestReviewSandboxRunId(input.runId);
   // docs/specs/error-watch.md. An investigator session runs under the sandbox id of its investigation.
   const investigation = parseErrorSandboxRunId(input.runId);
+  // docs/specs/qa-sweep.md. A session of a QA sweep runs under its own id, and its row holds its settings.
+  const qaSessionId = parseQaSandboxRunId(input.runId)?.part ?? null;
+  const qaSession = qaSessionId === null ? null : await prisma.qaSession.findUniqueOrThrow({ where: { id: qaSessionId } });
   const product =
-    investigation !== null
+    qaSession !== null
+      ? await prisma.product.findUniqueOrThrow({ where: { id: qaSession.productId } })
+      : investigation !== null
       ? (await prisma.errorInvestigation.findUniqueOrThrow({ where: { id: investigation.investigationId }, include: { product: true } })).product
       : testReview !== null
       ? (await prisma.testReview.findUniqueOrThrow({ where: { id: testReview.reviewId }, include: { product: true } })).product
@@ -346,6 +355,8 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
   const resolved =
     record === null
       ? null
+      : qaSession !== null
+        ? { runner: qaSession.runner, model: qaSession.model, effort: qaSession.effort }
       : input.role === "retro"
         ? resolveRetroRole((await retroSettingsStore.read(product.tenantId)), record)
         : resolveRole(record, input.role);
@@ -486,6 +497,8 @@ const githubRepositoryAccess = new GitHubRepositoryInstallations({
 });
 
 const errorWatchStore = new PrismaErrorWatchStore(prisma);
+const qaSweepStore = new PrismaQaSweepStore(prisma);
+const backgroundLeases = new PrismaBackgroundLeases(prisma);
 // DI-5.1. The Backstage and MCP sources are built per Run from the Product configuration.
 const contextConfigurations = new PrismaContextSourceConfigurationStore(prisma);
 const contextSources = new ConfiguredContextSourceProvider({
@@ -731,6 +744,7 @@ const worker = await Worker.create({
     // docs/specs/error-watch.md.
     errorWatch: {
       errors: errorWatchStore,
+      leases: backgroundLeases,
       openTool: openErrorTool,
       products,
       repositories,
@@ -767,6 +781,43 @@ const worker = await Worker.create({
         logger.warn("the follow-up run of a production error was refused", { tenant_id: tenantId, run_id: runId, outcome: outcome.kind, step: "error_watch" });
         return null;
       },
+      redactor,
+      logger,
+    },
+    qaFindings: qaSweepStore,
+    // docs/specs/qa-sweep.md.
+    qaSweep: {
+      sweeps: qaSweepStore,
+      leases: backgroundLeases,
+      products,
+      repositories,
+      repositoryReader,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      tokens: githubTokens,
+      secrets,
+      registryMappings,
+      sandboxManager,
+      sandbox,
+      providerSelector,
+      runners,
+      modelCatalog,
+      browser: new PlaywrightBrowserDriver(),
+      fetchImpl: httpValidationFetch,
+      probe: previewProbe,
+      budget: monthlyBudget,
+      drainMode,
+      issueStatus: issueStatusFor,
+      issueText: async (tenantId, identifier) => {
+        try {
+          return (await createLinearWorkItemReader(await linearTokens.tokenFor(await linearWorkspaceOf(tenantId))).issue(identifier)).content;
+        } catch (error) {
+          logger.info("an explorer cited an issue that did not read", { tenant_id: tenantId, error: redactor.redactText(String(error)), step: "qa_sweep" });
+          return null;
+        }
+      },
+      linearIssues: linearIssuesOf,
+      uploadImage: async (tenantId, image) => (await new LinearEvidenceStorage(await linearFileUploadApiForTenant(tenantId)).put({ ...image, tenantId, runId: "qa-sweep", kind: "screenshot" })).storageRef,
+      publicUrl: env.FACTOREE_PUBLIC_URL,
       redactor,
       logger,
     },
@@ -983,9 +1034,9 @@ const retroRetentionTimer = setInterval(() => {
   if (retroCleaning) return;
   retroCleaning = true;
   void objectStore()
-    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket), productionErrors: await errorWatchStore.deleteExpired(new Date()) }))
+    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket), productionErrors: await errorWatchStore.deleteExpired(new Date()), qaImages: await qaSweepStore.deleteExpired(new Date()) }))
     .then((deleted) => {
-      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence + deleted.productionErrors.details + deleted.productionErrors.counts > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
+      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence + deleted.qaImages + deleted.productionErrors.details + deleted.productionErrors.counts > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
     })
     .catch((error: unknown) => logger.error("the retro data retention pass failed", { error: String(error), step: "retention" }))
     .finally(() => {
@@ -1163,6 +1214,18 @@ try {
   }
 } catch (error) {
   logger.warn("the worker did not reconcile the error watch schedules", { step: "boot", error: String(error) });
+}
+
+// docs/specs/qa-sweep.md. The stored settings are the truth, and each schedule follows them.
+try {
+  const scheduler = createQaSweepScheduler(blockerClient, env.FACTOREE_TEMPORAL_TASK_QUEUE);
+  for (const stored of await qaSweepStore.allSettings()) {
+    await scheduler.reconcile(stored).catch((error: unknown) =>
+      logger.warn("the QA sweep schedule of a product was not reconciled", { step: "boot", product_id: stored.productId, error: String(error) }),
+    );
+  }
+} catch (error) {
+  logger.warn("the worker did not reconcile the QA sweep schedules", { step: "boot", error: String(error) });
 }
 
 // docs/specs/self-retro.md. The self retro schedule follows its stored settings, as the tenant retro's does.

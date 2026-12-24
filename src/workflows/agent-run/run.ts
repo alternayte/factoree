@@ -15,7 +15,7 @@ import type { RunFailureReason, RunStatus } from "~/domain/runs/run-status.js";
 import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
-import type { AgentSessionRole } from "~/domain/runs/agent-session.js";
+import type { AgentSessionRole, BackgroundSessionRole } from "~/domain/runs/agent-session.js";
 import type { SandboxRef } from "~/domain/runs/sandbox.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
@@ -143,7 +143,7 @@ type FailureReason = Exclude<RunFailureReason, "STOPPED_BY_HUMAN" | "INTERNAL_ER
  * run can cancel the process an attempt left running when the activity fails for good.
  */
 export interface AgentActivityOwner {
-  role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
+  role: Exclude<AgentSessionRole, "retro" | "setup" | BackgroundSessionRole>;
   attempt: number;
   ref: SandboxRef;
 }

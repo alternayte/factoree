@@ -54,6 +54,9 @@ import { registerTestReviewRoutes } from "./admin/test-review.routes.js";
 import { registerErrorWatchRoutes } from "./admin/error-watch.routes.js";
 import { registerErrorAlertRoutes } from "./error-alert.routes.js";
 import { openErrorTool } from "~/adapters/error-tools/index.js";
+import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
+import type { QaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
+import { registerQaRoutes, type QaRouteDependencies } from "./admin/qa.routes.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import type { ErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import { PrismaTestReviewStore } from "~/persistence/prisma/test-review.prisma.js";
@@ -198,6 +201,8 @@ export interface ServerDependencies {
   startTestReview?: (reviewId: string) => Promise<void>;
   /** docs/specs/error-watch.md. The schedule of the checks. Absent in a server that starts no workflow. */
   errorWatch?: { scheduler: ErrorWatchScheduler };
+  /** docs/specs/qa-sweep.md. The schedule of the sweeps, and the upload of a screenshot to Linear. Absent in a server that starts no workflow. */
+  qaSweep?: { scheduler: QaSweepScheduler; uploadImage: QaRouteDependencies["uploadImage"] };
   /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
   selfRetro?: { scheduler: SelfRetroScheduler };
 }
@@ -587,6 +592,22 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         openTool: openErrorTool,
         scheduler: dependencies.errorWatch?.scheduler ?? null,
         linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
+        publicUrl,
+        userName: async (userId) => {
+          const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+          return user === null ? null : user.name.trim() || user.email;
+        },
+        logger: dependencies.logger,
+      });
+      // docs/specs/qa-sweep.md.
+      registerQaRoutes(admin, {
+        tenants: dependencies.tenants,
+        products: dependencies.products,
+        repositories: dependencies.repositories,
+        sweeps: new PrismaQaSweepStore(dependencies.prisma),
+        scheduler: dependencies.qaSweep?.scheduler ?? null,
+        linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
+        uploadImage: dependencies.qaSweep?.uploadImage ?? (() => Promise.reject(new Error("this server uploads no file"))),
         publicUrl,
         userName: async (userId) => {
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });

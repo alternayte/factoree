@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { mergeRepositoryNames, productInstallationRepositories, readCredential } from "~/activities/repository-credential.js";
+import { readCredential } from "~/activities/repository-credential.js";
+import { runFreshCheck } from "~/activities/fresh-check.js";
+import { destroySandboxes, MAX_ARCHIVE_BYTES, messageOf, MIN_SESSION_USD, runSourceSession, sessionSetupOf } from "~/activities/source-session.js";
 import type { OpenErrorTool } from "~/adapters/error-tools/index.js";
 import type { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
 import { removeHiddenText } from "~/domain/context/hidden-text.js";
@@ -29,38 +31,28 @@ import {
 } from "~/domain/error-watch/investigation.js";
 import { createProductionErrorIssue, type ErrorIssuePort } from "~/domain/error-watch/create-issue.js";
 import { measurementComment } from "~/domain/error-watch/issue-text.js";
-import { investigatorModelHost } from "~/domain/error-watch/model-host.js";
 import { indexPaths, repositoryOfService, repositoryOfStack } from "~/domain/error-watch/repository-match.js";
-import { buildActionPolicy } from "~/domain/policy/action-policy.js";
-import { CLAUDE_CREDENTIAL_NAMES, hasClaudeCredential, resolveRole } from "~/domain/products/agent-settings.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
 import { isMember } from "~/domain/products/membership.js";
 import type { ModelCatalogService } from "~/domain/products/model-catalog-service.js";
 import type { ProductRecord, ProductRegistry } from "~/domain/products/product-registry.js";
 import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
-import { goEnvironmentOf, type RegistryMappingReader } from "~/domain/products/registry-mappings.js";
+import type { RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import type { RepositoryRecord, RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
-import { loadRunnerEnvironment } from "~/domain/products/runner-credentials.js";
 import type { SecretStore } from "~/domain/products/secret-store.js";
-import type { AgentRunnerRegistry, AgentRunResult } from "~/domain/runs/agent-runner.js";
-import { projectDefaultsOf } from "~/domain/runs/build-ahead.js";
+import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import { firstStateOfType, type IssueStatusPort } from "~/domain/runs/issue-status.js";
+import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";
 import type { DrainMode } from "~/domain/runs/drain-mode.js";
 import type { MonthlyBudget } from "~/domain/runs/monthly-budget.js";
 import type { ReadinessProbe } from "~/domain/runs/preview.js";
 import type { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
-import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { isTerminalRunStatus } from "~/domain/runs/run-status.js";
-import { SandboxFaultError } from "~/domain/runs/sandbox-fault.js";
-import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-manager.js";
-import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
-import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
-import { DEFAULT_WORKSPACE_PATH } from "~/domain/runs/sprite-reaper.js";
-import { sealSandbox } from "~/domain/runs/system-packages.js";
+import type { SandboxManager } from "~/domain/runs/sandbox-manager.js";
+import type { Sandbox } from "~/domain/runs/sandbox.js";
 import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import type { HttpValidationFetch } from "~/domain/validation/http-validation.js";
-import { runUserValidation } from "~/domain/validation/user-validator.js";
 import type { AssertionOutcome } from "~/domain/validation/validation-result.js";
 import type { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import { INVESTIGATOR_PROMPT_VERSION, renderInvestigatorPrompt } from "~/prompts/error-investigation.js";
@@ -81,6 +73,7 @@ export interface ErrorFollowUpStart {
 
 export interface ErrorWatchActivityDependencies {
   errors: PrismaErrorWatchStore;
+  leases: BackgroundLeases;
   openTool: OpenErrorTool;
   products: Pick<ProductRegistry, "findById">;
   repositories: Pick<RepositoryRegistry, "findByFullName" | "listByProduct">;
@@ -112,13 +105,7 @@ export interface ErrorWatchActivityDependencies {
 export type InvestigationSessionEnd = { kind: "cause"; reproduction: boolean } | { kind: "ended"; reason: string } | "taken";
 
 const SESSION_TIMEOUT_MS = 45 * 60_000;
-const HANG_RETRY_MIN_MS = 5 * 60_000;
-/** Below this a session cannot start: the CLI refuses a smaller spend limit. */
-const MIN_SESSION_USD = 0.05;
 const REPRODUCTION_TIMEOUT_MS = 15 * 60_000;
-const MAX_ARCHIVE_BYTES = 200 * 1024 * 1024;
-const ARCHIVE_CHUNK = 512 * 1024;
-const MAX_RESULT_BYTES = 200_000;
 /** A cited file can be larger than a file that enters a prompt. */
 const MAX_CITED_FILE_BYTES = 4 * 1024 * 1024;
 const MAX_ERROR_TEXT = 60_000;
@@ -127,8 +114,6 @@ const MAX_MATCHES = 25;
 
 /** The investigation cannot go on, for a reason that a person must read. */
 class InvestigationEndedError extends Error {}
-
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /** A stable UUID of one text, so a repeated Linear call names the same comment. */
 const uuidOf = (text: string): string => {
@@ -207,13 +192,15 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
     return source;
   };
 
-  const destroyAll = async (sandboxes: ReadonlyArray<{ adapter: string; sandboxId: string }>): Promise<void> => {
-    for (const { adapter, sandboxId } of sandboxes) {
-      await dependencies.sandbox.destroy({ id: sandboxId, adapter, workspacePath: DEFAULT_WORKSPACE_PATH }).catch((error: unknown) => {
-        // The lease keeps the mark of the failed delete, and the reaper tries again.
-        logger.warn("a sandbox of an error investigation was not deleted", { sprite_id: sandboxId, adapter, error: messageOf(error) });
-      });
-    }
+  const background = {
+    leases: dependencies.leases,
+    sandbox: dependencies.sandbox,
+    providerSelector: dependencies.providerSelector,
+    runners: dependencies.runners,
+    modelCatalog: dependencies.modelCatalog,
+    secrets: dependencies.secrets,
+    redactor,
+    logger,
   };
 
   const load = async (investigationId: string) => {
@@ -234,26 +221,15 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
     return investigation.reproduction as ReproductionRecord;
   };
 
-  /**
-   * DI-21.603. The investigator session. Its sandbox holds the files of the commit and the error files,
-   * no bootstrap, no checkout credential and no product secret except the runner credential, and it
-   * reaches the host of the model only.
-   */
+  /** DI-21.603. The investigator session. */
   const runSession = async (context: Loaded): Promise<InvestigationSessionEnd> => {
     const { investigation, error, product, repository } = context;
     const { tenantId, productId } = investigation;
     if (investigation.baseSha === null || error.details === null) throw new Error(`the error investigation ${investigation.id} was not prepared`);
     const baseSha = investigation.baseSha;
-    const role = resolveRole(product, "investigator");
     await registerProjectSecrets(redactor, dependencies.secrets, tenantId, productId, logger);
-    const environment = await loadRunnerEnvironment(dependencies.secrets, tenantId, productId);
-    if (role.runner === "claude" && !hasClaudeCredential(environment)) {
-      return { kind: "ended", reason: `The investigator runs on Claude Code, and the product holds no Anthropic credential. Add ${CLAUDE_CREDENTIAL_NAMES.join(" or ")} as a runner credential on the product page.` };
-    }
-    const modelHost = investigatorModelHost(role, environment, role.runner === "opencode" ? ((await dependencies.modelCatalog.current())?.raw ?? null) : null);
-    if (modelHost === null) {
-      return { kind: "ended", reason: "Factoree does not know the host of the investigator's model, and the session may reach no other host. Set an investigator model on the product page." };
-    }
+    const setup = await sessionSetupOf(background, product, "investigator");
+    if ("problem" in setup) return { kind: "ended", reason: setup.problem };
     const settings = await errors.settings(productId);
     const month = (await dependencies.budget?.current(productId)) ?? null;
     const left = Math.min(
@@ -261,99 +237,36 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
       month === null || month.budgetUsd === null ? Number.POSITIVE_INFINITY : month.budgetUsd - month.spentUsd,
     );
     if (left < MIN_SESSION_USD) return { kind: "ended", reason: "The product has no budget left for an investigator session." };
-    await errors.update(investigation.id, { promptVersion: INVESTIGATOR_PROMPT_VERSION, runner: role.runner, model: role.model, effort: role.effort });
-
-    const archive = await reading(repository, (url) => repositoryReader.archive(url, baseSha, MAX_ARCHIVE_BYTES));
-    const runId = errorSandboxRunId(investigation.id, "session");
-    // A worker that stopped in an earlier attempt left its sandbox.
-    await destroyAll(await errors.sandboxesOf(runId));
-    let view = dependencies.sandbox;
-    if (dependencies.providerSelector !== undefined && dependencies.sandbox.forProvider !== undefined) {
-      const providerId = await dependencies.providerSelector.selectForSetup({ runId, tenantId, allowedProviderIds: product.sandboxProviderIds, repositoryUrl: null, needsDocker: false, minimum: null });
-      view = await dependencies.sandbox.forProvider(providerId);
-    }
-    const ref: SandboxRef = await view.create({ runId, tenantId, productId });
-    let started = false;
-    try {
-      await sealSandbox(view, ref);
-      dependencies.sandbox.attachEnvironment(ref, environment);
-      await dependencies.sandbox.applyNetworkPolicy(ref, { allowedDomains: [modelHost] });
-      const root = `${ref.workspacePath}/investigation`;
-      const sourceDirectory = `${root}/source`;
-      const errorDirectory = `${root}/error`;
-      const output = `${root}/output`;
-      const run = async (file: string, args: string[], what: string): Promise<void> => {
-        const answer = await dependencies.sandbox.exec(ref, { file, args, cwd: "/" });
-        if (answer.exitCode !== 0) throw new Error(`${what}: ${redactor.redactText(answer.stderr).slice(0, 300)}`);
-      };
-      await run("mkdir", ["-p", sourceDirectory, errorDirectory, output, `${root}/archive`], "the investigation folders were not created");
-      const encoded = archive.toString("base64");
-      for (let at = 0, part = 0; at < encoded.length; at += ARCHIVE_CHUNK, part += 1) {
-        await dependencies.sandbox.writeFile(ref, `${root}/archive/part-${String(part).padStart(5, "0")}`, encoded.slice(at, at + ARCHIVE_CHUNK));
-      }
-      await run(
-        "sh",
-        ["-c", `cat "${root}"/archive/part-* | base64 -d | tar -xz -C "${sourceDirectory}" && rm -rf "${root}/archive" && chmod -R a-w "${sourceDirectory}"`],
-        "the files of the repository did not unpack in the sandbox",
-      );
-      const files = errorFilesOf(error);
-      for (const file of files) await dependencies.sandbox.writeFile(ref, `${errorDirectory}/${file.name}`, file.text);
-      const resultPath = `${output}/result.json`;
-      const prompt = renderInvestigatorPrompt({
-        repository: investigation.repositoryFullName,
-        sourceDirectory,
-        sha: baseSha,
-        deployed: error.deployedCommit !== null && baseSha.startsWith(error.deployedCommit),
-        errorDirectory,
-        files,
-        resultPath,
-      });
-      const deadline = Math.min(Date.now() + SESSION_TIMEOUT_MS, investigation.startedAt.getTime() + INVESTIGATION_DURATION_MS);
-      started = true;
-      const session = async (maxBudgetUsd: number): Promise<AgentRunResult> => {
-        const result = await dependencies.runners.get(role.runner).run({
-          maxBudgetUsd,
-          runId,
-          tenantId,
-          role: "investigator",
-          sandbox: dependencies.sandbox,
-          ref,
-          workingDirectory: root,
-          prompt,
-          promptVersion: INVESTIGATOR_PROMPT_VERSION,
-          environment: {},
-          actionPolicy: buildActionPolicy({ role: "investigator" }),
-          deadline,
-        });
-        if (result.usage?.costUsd != null) await errors.addCost(investigation.id, result.usage.costUsd);
-        return result;
-      };
-      let result = await session(left);
-      const budgetLeft = left - (result.usage?.costUsd ?? 0);
-      if (result.outcome === "hung" && deadline - Date.now() >= HANG_RETRY_MIN_MS && budgetLeft >= MIN_SESSION_USD) {
-        logger.warn("the investigator session hung, so Factoree starts it once more", { investigation_id: investigation.id });
-        await run("sh", ["-c", 'rm -rf -- "$0" && mkdir -p -- "$0"', output], "the output folder was not cleared");
-        result = await session(budgetLeft);
-      }
-      if (!(await errors.holdsSandbox(ref.adapter, ref.id))) return "taken";
-      const read = await dependencies.sandbox.exec(ref, { file: "head", args: ["-c", String(MAX_RESULT_BYTES + 1), "--", resultPath], cwd: "/", isolated: true });
-      if (read.exitCode !== 0) {
-        const said = result.completed ? "" : ` The session ended as ${result.outcome}: ${redactor.redactText(result.summary.trim()).slice(0, 500)}`;
-        return { kind: "ended", reason: `The investigator wrote no result.${said}` };
-      }
-      if (read.stdout.length > MAX_RESULT_BYTES) return { kind: "ended", reason: "The result of the investigator is too large." };
-      const parsed = parseInvestigationResult(read.stdout);
-      if ("problem" in parsed) return { kind: "ended", reason: parsed.problem };
-      return await takeResult(context, baseSha, parsed.result);
-    } catch (failure) {
-      if (!(await errors.holdsSandbox(ref.adapter, ref.id))) {
-        if (started) return "taken";
-        throw new SandboxSlotUnavailableError("a run took the sandbox slot of the error investigation");
-      }
-      throw failure;
-    } finally {
-      await destroyAll([{ adapter: ref.adapter, sandboxId: ref.id }]);
-    }
+    await errors.update(investigation.id, { promptVersion: INVESTIGATOR_PROMPT_VERSION, runner: setup.role.runner, model: setup.role.model, effort: setup.role.effort });
+    const files = errorFilesOf(error);
+    const end = await runSourceSession(background, {
+      runId: errorSandboxRunId(investigation.id, "session"),
+      role: "investigator",
+      tenantId,
+      productId,
+      product,
+      setup,
+      archive: await reading(repository, (url) => repositoryReader.archive(url, baseSha, MAX_ARCHIVE_BYTES)),
+      folder: "error",
+      files,
+      prompt: ({ sourceDirectory, fileDirectory, resultPath }) =>
+        renderInvestigatorPrompt({
+          repository: investigation.repositoryFullName,
+          sourceDirectory,
+          sha: baseSha,
+          deployed: error.deployedCommit !== null && baseSha.startsWith(error.deployedCommit),
+          errorDirectory: fileDirectory,
+          files,
+          resultPath,
+        }),
+      promptVersion: INVESTIGATOR_PROMPT_VERSION,
+      maxBudgetUsd: left,
+      deadline: Math.min(Date.now() + SESSION_TIMEOUT_MS, investigation.startedAt.getTime() + INVESTIGATION_DURATION_MS),
+      addCost: (costUsd) => errors.addCost(investigation.id, costUsd),
+    });
+    if (end === "taken" || end.kind === "ended") return end;
+    const parsed = parseInvestigationResult(end.text);
+    return "problem" in parsed ? { kind: "ended", reason: parsed.problem } : await takeResult(context, baseSha, parsed.result);
   };
 
   /** The error files of the session. Each text left the tool with no secret and no hidden text. */
@@ -416,103 +329,35 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
   /** One run of the reproduction in a fresh check sprite at `sha`. */
   const runReproduction = async (context: Loaded, reproduction: ReproductionRecord, sha: string, part: string): Promise<ReproductionRun> => {
     const { investigation, error, product, repository } = context;
-    const { tenantId, productId } = investigation;
     const runId = errorSandboxRunId(investigation.id, part);
-    await destroyAll(await errors.sandboxesOf(runId));
-    await registerProjectSecrets(redactor, dependencies.secrets, tenantId, productId, logger);
-    const url = buildRepositoryUrl(await dependencies.repositoryBaseUrl(), repository.fullName);
-    const mappings = (await dependencies.registryMappings?.list(tenantId, productId)) ?? [];
-    let credential: string | null = null;
-    if (repository.githubInstallationId !== "") {
-      const own = await productInstallationRepositories(dependencies.repositories, tenantId, productId, repository.githubInstallationId);
-      credential = await dependencies.tokens.tokenForInstallation(repository.githubInstallationId, { contents: "read" }, mergeRepositoryNames([url], own));
-      redactor.addSecret(credential);
-    }
-    const blocked = (reason: string): ReproductionRun => ({ sha, result: "blocked", holdsClass: false, reason: redactor.redactText(reason).slice(0, 1_000) });
-    const { contract, planText } = reproductionPlan(reproduction, error.errorClass, runId, repository.fullName);
+    await registerProjectSecrets(redactor, dependencies.secrets, investigation.tenantId, investigation.productId, logger);
     const evictions = await errors.evictions(investigation.id);
-    const taken = async (): Promise<boolean> => (await errors.evictions(investigation.id)) !== evictions;
-    let refused: string | null = null;
-    let prepared: PreparedSandbox;
-    try {
-      prepared = await dependencies.sandboxManager.prepare(
-        {
-          runId,
-          tenantId,
-          productId,
-          primary: { url, ref: sha },
-          references: [],
-          defaults: projectDefaultsOf(product),
-          // DI-21.605. The check comes from a session that read text from outside, so it gets no secret.
-          environment: goEnvironmentOf(mappings, {}),
-          registryMappings: mappings,
-          ...(credential === null ? {} : { repositoryCredential: credential }),
-        },
-        async (ref, path) => {
-          if (reproduction.testFile === null) return;
-          const target = `${path}/${reproduction.testFile.path}`;
-          // The test file is new. A link in the repository must not lead the write to another place.
-          const free = await dependencies.sandbox.exec(ref, {
-            file: "sh",
-            args: ["-c", 'test ! -e "$1" && test ! -L "$1" && mkdir -p -- "$(dirname -- "$1")" && case "$(cd -- "$(dirname -- "$1")" && pwd -P)/" in "$(cd -- "$0" && pwd -P)"/*) exit 0;; *) exit 1;; esac', path, target],
-            cwd: "/",
-          });
-          if (free.exitCode !== 0) {
-            refused = `The test file ${reproduction.testFile.path} of the reproduction is not a new file of the repository.`;
-            throw new RunConfigurationError(refused);
-          }
-          await dependencies.sandbox.writeFile(ref, target, reproduction.testFile.content);
-        },
-      );
-    } catch (failure) {
-      if (failure instanceof SandboxSlotUnavailableError) throw failure;
-      if (await taken()) throw new SandboxSlotUnavailableError("a run took the sandbox slot of the error investigation while it started");
-      if (refused !== null) return blocked(refused);
-      if (failure instanceof RunConfigurationError && !failure.message.includes("failed with exit code -1")) return blocked(`The repository did not start in a sandbox: ${failure.message}`);
-      throw failure;
-    }
-    try {
-      const outcome = await runUserValidation(
-        {
-          sandbox: dependencies.sandbox,
-          browser: dependencies.browser,
-          fetchImpl: dependencies.fetchImpl,
-          probe: dependencies.probe,
-          redactor,
-          logger,
-          registryMappings: mappings,
-        },
-        {
-          runId,
-          tenantId,
-          ref: prepared.ref,
-          primaryPath: prepared.checkout.primary.path,
-          contract,
-          preview: prepared.preview,
-          planText,
-          environment: {},
-          timeoutMs: REPRODUCTION_TIMEOUT_MS,
-          accounts: prepared.runtime.accounts ?? [],
-          probes: prepared.runtime.probes ?? [],
-        },
-      );
-      if (await taken()) throw new SandboxSlotUnavailableError("a run took the sandbox slot of the error investigation");
-      const only = outcome.outcomes[0];
-      if (only === undefined || (only.result !== "PASS" && only.result !== "FAIL")) return blocked(only?.reason ?? "The reproduction gave no result.");
-      return {
+    const ran = await runFreshCheck(
+      dependencies,
+      {
+        runId,
+        product,
+        repository,
         sha,
-        result: only.result === "PASS" ? "passed" : "failed",
-        holdsClass: holdsErrorClass(outputOf(only), error.errorClass),
-        reason: redactor.redactText(only.reason).slice(0, 1_000),
-      };
-    } catch (failure) {
-      if (failure instanceof SandboxSlotUnavailableError) throw failure;
-      if (await taken()) throw new SandboxSlotUnavailableError("a run took the sandbox slot of the error investigation");
-      if (failure instanceof SandboxFaultError) return blocked(`The sandbox stopped: ${failure.message}`);
-      throw failure;
-    } finally {
-      await destroyAll([{ adapter: prepared.ref.adapter, sandboxId: prepared.ref.id }]);
-    }
+        testFile: reproduction.testFile,
+        // DI-21.605. The check comes from a session that read text from outside, so it gets no secret.
+        environment: {},
+        owner: "the error investigation",
+        taken: async () => (await errors.evictions(investigation.id)) !== evictions,
+        ...reproductionPlan(reproduction, error.errorClass, runId, repository.fullName),
+        timeoutMs: REPRODUCTION_TIMEOUT_MS,
+      },
+    );
+    const blocked = (reason: string): ReproductionRun => ({ sha, result: "blocked", holdsClass: false, reason: redactor.redactText(reason).slice(0, 1_000) });
+    if ("blocked" in ran) return blocked(ran.blocked);
+    const { outcome } = ran;
+    if (outcome.result !== "PASS" && outcome.result !== "FAIL") return blocked(outcome.reason);
+    return {
+      sha,
+      result: outcome.result === "PASS" ? "passed" : "failed",
+      holdsClass: holdsErrorClass(outputOf(outcome), error.errorClass),
+      reason: redactor.redactText(outcome.reason).slice(0, 1_000),
+    };
   };
 
   /**
@@ -778,7 +623,7 @@ export const createErrorWatchActivities = (dependencies: ErrorWatchActivityDepen
     },
 
     async finishErrorInvestigation(input: { investigationId: string; status: "finished" | "failed"; outcome: "cause" | "inconclusive" | "fixed_on_default_branch"; reason: string | null }): Promise<void> {
-      await destroyAll(await errors.sandboxesOf(errorSandboxPrefix(input.investigationId)));
+      await destroySandboxes(background, await dependencies.leases.sandboxesOf(errorSandboxPrefix(input.investigationId)));
       const { investigationId, ...end } = input;
       await errors.finish(investigationId, { ...end, reason: clean(end.reason, 4_000) }, now());
     },

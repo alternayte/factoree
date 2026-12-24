@@ -1,5 +1,5 @@
-import { claudeApiHostOf, type ResolvedRoleSettings } from "~/domain/products/agent-settings.js";
-import type { RawCatalog } from "~/domain/products/model-catalog.js";
+import { claudeApiHostOf, type ResolvedRoleSettings } from "./agent-settings.js";
+import type { RawCatalog } from "./model-catalog.js";
 
 /** The API host of the providers whose catalog entry names none. */
 const PROVIDER_HOSTS: Record<string, string> = {
@@ -26,11 +26,11 @@ const hostOf = (value: unknown): string | null => {
 };
 
 /**
- * docs/specs/error-watch.md, DI-21.603. The one host that an investigator session reaches, or null when
+ * DI-21.603. The one host that a session outside a run reaches for its model, or null when
  * Factoree does not know the host of the model. A session with no model has no known host on opencode,
  * because its CLI chooses the provider.
  */
-export const investigatorModelHost = (role: ResolvedRoleSettings, environment: Record<string, string>, catalog: RawCatalog | null): string | null => {
+export const sessionModelHost = (role: ResolvedRoleSettings, environment: Record<string, string>, catalog: RawCatalog | null): string | null => {
   if (role.runner === "claude") return claudeApiHostOf(environment);
   if (role.model === null) return null;
   const [providerId = "", ...rest] = role.model.split("/");

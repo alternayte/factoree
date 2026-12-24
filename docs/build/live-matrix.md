@@ -734,8 +734,6 @@ No live line.
 
 Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | not run | by hand |  |  |  |  |  |

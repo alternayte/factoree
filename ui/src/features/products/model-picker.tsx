@@ -37,6 +37,9 @@ const ROLE_LABEL: Record<Role, string> = {
   reviewer: "Reviewer",
   setup: "Setup",
   investigator: "Investigator",
+  mapper: "Mapper",
+  explorer: "Explorer",
+  refuter: "Refuter",
 };
 
 function useCatalog(runner: Runner) {
@@ -156,6 +159,7 @@ export function AgentsSection({
                     </>
                   )}
                 </p>
+                {row.key === "refuter" && row.inherits ? <p className="t-hint">A model of another family than the explorer's, when the product has a key for one.</p> : null}
                 {s.missing ? (
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-warning">
                     <TriangleAlert className="size-3.5" aria-hidden />

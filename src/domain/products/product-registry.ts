@@ -103,6 +103,10 @@ export interface ProductEffort {
   setup: string | null;
   /** docs/specs/error-watch.md. */
   investigator: string | null;
+  /** docs/specs/qa-sweep.md. */
+  mapper: string | null;
+  explorer: string | null;
+  refuter: string | null;
 }
 
 /** docs/specs/release-0-1-0.md. The Product settings an operator changes in the UI. */

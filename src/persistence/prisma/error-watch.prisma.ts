@@ -466,17 +466,6 @@ export class PrismaErrorWatchStore {
     return (await this.prisma.errorInvestigation.findUnique({ where: { id: investigationId }, select: { evictions: true } }))?.evictions ?? 0;
   }
 
-  /** The live sandboxes of one part of an investigation, or of all its parts. */
-  async sandboxesOf(prefix: string): Promise<Array<{ adapter: string; sandboxId: string }>> {
-    const rows = await this.prisma.sandboxLease.findMany({ where: { runId: { startsWith: prefix }, sandboxId: { not: null } }, select: { adapter: true, sandboxId: true } });
-    return rows.map((row) => ({ adapter: row.adapter, sandboxId: row.sandboxId! }));
-  }
-
-  /** False when a run took the sandbox. */
-  async holdsSandbox(adapter: string, sandboxId: string): Promise<boolean> {
-    return (await this.prisma.sandboxLease.count({ where: { adapter, sandboxId, evictingSince: null } })) > 0;
-  }
-
   /** The cost cap that is left today, for the budget of one session. */
   async leftToday(productId: string, capUsd: number, now: Date): Promise<number> {
     const cost = await this.prisma.errorInvestigation.aggregate({ where: { productId, startedAt: { gte: dayStart(now) } }, _sum: { costUsd: true } });

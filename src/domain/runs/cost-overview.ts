@@ -1,3 +1,4 @@
+import type { BackgroundSessionRole } from "./agent-session.js";
 import { PRODUCT_ROLES, resolveRole, type ProductAgentSettings, type ProductRole } from "~/domain/products/agent-settings.js";
 import {
   budgetSpent,
@@ -34,10 +35,13 @@ export interface CostOverviewReader {
    */
   newestFinishedSession(tenantId: string, productId: string, role: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
   newestFinishedSetupSession(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
-  /** docs/specs/error-watch.md. The newest ended investigation of the product with this runner and model. */
-  newestInvestigation(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null>;
+  /** docs/specs/error-watch.md and docs/specs/qa-sweep.md. The newest ended session of a role that works in no run, with this runner and model. */
+  newestBackgroundSession(tenantId: string, productId: string, role: BackgroundSessionRole, runner: string, model: string | null): Promise<SessionCostSample | null>;
   history(tenantId: string, productId: string, fields: readonly string[]): Promise<CostLimitChange[]>;
 }
+
+const BACKGROUND_ROLES: ReadonlySet<ProductRole> = new Set<BackgroundSessionRole>(["investigator", "mapper", "explorer", "refuter"]);
+const isBackgroundRole = (role: ProductRole): role is BackgroundSessionRole => BACKGROUND_ROLES.has(role);
 
 export const COST_LIMIT_FIELDS = ["maxRunCostUsd", "monthlyBudgetUsd"] as const;
 
@@ -47,8 +51,8 @@ export interface RoleCostView {
   model: string | null;
   /**
    * Where the run cap holds for the role: inside a session or only between sessions. Null for the
-   * setup role and the investigator role: neither works in a run, and their cost counts in the
-   * monthly budget. Error watch has its own daily cost cap (docs/specs/error-watch.md).
+   * roles that work in no run, whose cost counts in the monthly budget. Error watch has its own daily
+   * cost cap (docs/specs/error-watch.md), and a QA sweep its own cap (docs/specs/qa-sweep.md).
    */
   enforcement: SpendEnforcement | null;
   /** True when the newest finished session of the role's runner and model recorded no cost. */
@@ -90,14 +94,14 @@ export const buildCostOverview = async (
       const sample =
         role === "setup"
           ? await reader.newestFinishedSetupSession(product.tenantId, product.id, resolved.runner, resolved.model)
-          : role === "investigator"
-            ? await reader.newestInvestigation(product.tenantId, product.id, resolved.runner, resolved.model)
+          : isBackgroundRole(role)
+            ? await reader.newestBackgroundSession(product.tenantId, product.id, role, resolved.runner, resolved.model)
             : await reader.newestFinishedSession(product.tenantId, product.id, role, resolved.runner, resolved.model);
       return {
         role,
         runner: resolved.runner,
         model: resolved.model,
-        enforcement: role === "setup" || role === "investigator" ? null : spendEnforcementOf(resolved.runner),
+        enforcement: role === "setup" || isBackgroundRole(role) ? null : spendEnforcementOf(resolved.runner),
         costUnknown: sample !== null && sample.costUsd === null,
       };
     }),

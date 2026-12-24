@@ -2633,6 +2633,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -2641,7 +2683,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -2682,6 +2727,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -2690,7 +2753,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -2731,6 +2797,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -2739,7 +2823,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -3518,6 +3605,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -3526,7 +3655,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -3567,6 +3699,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -3575,7 +3725,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -3616,6 +3769,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -3624,7 +3795,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -4050,6 +4224,48 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "mapper": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "opencode",
+                                  "claude"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "explorer": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "opencode",
+                                  "claude"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "refuter": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "opencode",
+                                  "claude"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -4058,7 +4274,10 @@
                           "validator",
                           "reviewer",
                           "setup",
-                          "investigator"
+                          "investigator",
+                          "mapper",
+                          "explorer",
+                          "refuter"
                         ]
                       },
                       "models": {
@@ -4099,6 +4318,24 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "mapper": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "explorer": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "refuter": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -4107,7 +4344,10 @@
                           "validator",
                           "reviewer",
                           "setup",
-                          "investigator"
+                          "investigator",
+                          "mapper",
+                          "explorer",
+                          "refuter"
                         ]
                       },
                       "effort": {
@@ -4148,6 +4388,24 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "mapper": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "explorer": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "refuter": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -4156,7 +4414,10 @@
                           "validator",
                           "reviewer",
                           "setup",
-                          "investigator"
+                          "investigator",
+                          "mapper",
+                          "explorer",
+                          "refuter"
                         ]
                       },
                       "silenceMinutes": {
@@ -4605,6 +4866,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -4613,7 +4916,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -4654,6 +4960,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -4662,7 +4986,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -4703,6 +5030,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -4711,7 +5056,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -5145,6 +5493,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -5153,7 +5543,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -5194,6 +5587,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -5202,7 +5613,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -5243,6 +5657,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -5251,7 +5683,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -5683,6 +6118,48 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "mapper": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "opencode",
+                              "claude"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "explorer": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "opencode",
+                              "claude"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "refuter": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "opencode",
+                              "claude"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -5755,6 +6232,39 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "mapper": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "explorer": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "refuter": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "additionalProperties": false
@@ -5818,6 +6328,39 @@
                         ]
                       },
                       "investigator": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "mapper": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "explorer": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "refuter": {
                         "anyOf": [
                           {
                             "type": "string",
@@ -6159,6 +6702,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -6167,7 +6752,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -6208,6 +6796,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -6216,7 +6822,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -6257,6 +6866,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -6265,7 +6892,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -6811,6 +7441,48 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "mapper": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "explorer": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "refuter": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "opencode",
+                                "claude"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -6819,7 +7491,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "models": {
@@ -6860,6 +7535,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -6868,7 +7561,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "effort": {
@@ -6909,6 +7605,24 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "mapper": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "explorer": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "refuter": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         }
                       },
                       "required": [
@@ -6917,7 +7631,10 @@
                         "validator",
                         "reviewer",
                         "setup",
-                        "investigator"
+                        "investigator",
+                        "mapper",
+                        "explorer",
+                        "refuter"
                       ]
                     },
                     "silenceMinutes": {
@@ -8984,6 +9701,48 @@
                         ]
                       }
                     },
+                    "explorers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "areaName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "finished",
+                              "failed"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productId",
+                          "areaName",
+                          "status",
+                          "startedAt",
+                          "endedAt"
+                        ]
+                      }
+                    },
                     "pulses": {
                       "type": "array",
                       "items": {
@@ -9008,6 +9767,12 @@
                             ]
                           },
                           "investigationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "qaSessionId": {
                             "type": [
                               "string",
                               "null"
@@ -9044,6 +9809,7 @@
                           "setupId",
                           "retroId",
                           "investigationId",
+                          "qaSessionId",
                           "productId",
                           "role",
                           "toolKind",
@@ -9084,6 +9850,7 @@
                     "setups",
                     "retros",
                     "investigations",
+                    "explorers",
                     "pulses",
                     "throughput"
                   ]
@@ -9507,6 +10274,48 @@
                         ]
                       }
                     },
+                    "explorers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "areaName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "finished",
+                              "failed"
+                            ]
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productId",
+                          "areaName",
+                          "status",
+                          "startedAt",
+                          "endedAt"
+                        ]
+                      }
+                    },
                     "pulses": {
                       "type": "array",
                       "items": {
@@ -9531,6 +10340,12 @@
                             ]
                           },
                           "investigationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "qaSessionId": {
                             "type": [
                               "string",
                               "null"
@@ -9567,6 +10382,7 @@
                           "setupId",
                           "retroId",
                           "investigationId",
+                          "qaSessionId",
                           "productId",
                           "role",
                           "toolKind",
@@ -9607,6 +10423,7 @@
                     "setups",
                     "retros",
                     "investigations",
+                    "explorers",
                     "pulses",
                     "throughput"
                   ]
@@ -20151,7 +20968,10 @@
                               "validator",
                               "reviewer",
                               "setup",
-                              "investigator"
+                              "investigator",
+                              "mapper",
+                              "explorer",
+                              "refuter"
                             ]
                           },
                           "runner": {
@@ -38857,6 +39677,2348 @@
                     "details",
                     "investigations",
                     "repositories"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/qa-sweep": {
+      "get": {
+        "operationId": "readQaSettings",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schedule": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "daily",
+                        "weekly"
+                      ]
+                    },
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 7
+                    },
+                    "hour": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 23
+                    },
+                    "timeZone": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "costCapUsd": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 1000
+                    },
+                    "dailyIssueCap": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "excludedRepositories": {
+                      "maxItems": 200,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "nextRunAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "schedule",
+                    "weekday",
+                    "hour",
+                    "timeZone",
+                    "costCapUsd",
+                    "dailyIssueCap",
+                    "excludedRepositories",
+                    "nextRunAt",
+                    "repositories"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateQaSettings",
+        "tags": [
+          "qa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "schedule": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "daily",
+                      "weekly"
+                    ]
+                  },
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "hour": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  "timeZone": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "costCapUsd": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "dailyIssueCap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "excludedRepositories": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "schedule",
+                  "weekday",
+                  "hour",
+                  "timeZone",
+                  "costCapUsd",
+                  "dailyIssueCap",
+                  "excludedRepositories",
+                  "linearWorkspaceId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settings": {
+                      "type": "object",
+                      "properties": {
+                        "schedule": {
+                          "type": "string",
+                          "enum": [
+                            "off",
+                            "daily",
+                            "weekly"
+                          ]
+                        },
+                        "weekday": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "costCapUsd": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        "dailyIssueCap": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "excludedRepositories": {
+                          "maxItems": 200,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "nextRunAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "repositories": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "schedule",
+                        "weekday",
+                        "hour",
+                        "timeZone",
+                        "costCapUsd",
+                        "dailyIssueCap",
+                        "excludedRepositories",
+                        "nextRunAt",
+                        "repositories"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "scheduleError": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "settings",
+                    "scheduleError"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/products/{id}/qa-sweep/run": {
+      "post": {
+        "operationId": "startQaSweep",
+        "summary": "Starts a QA sweep now",
+        "tags": [
+          "qa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflowId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "workflowId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/sweeps": {
+      "get": {
+        "operationId": "listQaSweeps",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "productId",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sweeps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "finished",
+                              "failed"
+                            ]
+                          },
+                          "trigger": {
+                            "type": "string",
+                            "enum": [
+                              "schedule",
+                              "manual"
+                            ]
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "costUsd": {
+                            "type": "number"
+                          },
+                          "costCapUsd": {
+                            "type": "number"
+                          },
+                          "repositories": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "repositoryFullName": {
+                                  "type": "string"
+                                },
+                                "sha": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "repositoryFullName",
+                                "sha",
+                                "reason"
+                              ]
+                            }
+                          },
+                          "areas": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "findings": {
+                            "type": "number"
+                          },
+                          "startedAt": {
+                            "type": "string"
+                          },
+                          "endedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productId",
+                          "productName",
+                          "status",
+                          "trigger",
+                          "reason",
+                          "costUsd",
+                          "costCapUsd",
+                          "repositories",
+                          "areas",
+                          "findings",
+                          "startedAt",
+                          "endedAt"
+                        ]
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "open": {
+                          "type": "number"
+                        },
+                        "issue": {
+                          "type": "number"
+                        },
+                        "fixed": {
+                          "type": "number"
+                        },
+                        "dismissed": {
+                          "type": "number"
+                        },
+                        "flaky": {
+                          "type": "number"
+                        },
+                        "notReproduced": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "open",
+                        "issue",
+                        "fixed",
+                        "dismissed",
+                        "flaky",
+                        "notReproduced"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sweeps",
+                    "counts"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/areas": {
+      "get": {
+        "operationId": "listQaAreas",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "productId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "repositoryFullName": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "purpose": {
+                            "type": "string"
+                          },
+                          "rank": {
+                            "type": "number"
+                          },
+                          "routes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "sourcePaths": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "changed": {
+                            "type": "boolean"
+                          },
+                          "lastExploredSha": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastExploredAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "repositoryFullName",
+                          "name",
+                          "purpose",
+                          "rank",
+                          "routes",
+                          "sourcePaths",
+                          "changed",
+                          "lastExploredSha",
+                          "lastExploredAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "areas"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/findings": {
+      "get": {
+        "operationId": "listQaFindings",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "productId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "issue",
+                "fixed",
+                "dismissed",
+                "counted"
+              ]
+            },
+            "in": "query",
+            "name": "state",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "findings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "areaName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "repositoryFullName": {
+                            "type": "string"
+                          },
+                          "sha": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "fault",
+                              "expectation",
+                              "look"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "route": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "result": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "proven",
+                                  "flaky",
+                                  "not_reproduced",
+                                  "not_checked",
+                                  "shown"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "verdict": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "real",
+                                  "not_a_bug",
+                                  "unsure"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "issue",
+                              "fixed",
+                              "dismissed",
+                              "counted"
+                            ]
+                          },
+                          "seen": {
+                            "type": "number"
+                          },
+                          "lastSeenAt": {
+                            "type": "string"
+                          },
+                          "issue": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "identifier": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "identifier",
+                                  "url"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "productId",
+                          "productName",
+                          "areaName",
+                          "repositoryFullName",
+                          "sha",
+                          "kind",
+                          "title",
+                          "route",
+                          "result",
+                          "verdict",
+                          "state",
+                          "seen",
+                          "lastSeenAt",
+                          "issue",
+                          "createdAt"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "number"
+                    },
+                    "pageSize": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "findings",
+                    "total",
+                    "pageSize"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/findings/{id}": {
+      "get": {
+        "operationId": "readQaFinding",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string"
+                    },
+                    "productName": {
+                      "type": "string"
+                    },
+                    "areaName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositoryFullName": {
+                      "type": "string"
+                    },
+                    "sha": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "fault",
+                        "expectation",
+                        "look"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "route": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "proven",
+                            "flaky",
+                            "not_reproduced",
+                            "not_checked",
+                            "shown"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "verdict": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "not_a_bug",
+                            "unsure"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "issue",
+                        "fixed",
+                        "dismissed",
+                        "counted"
+                      ]
+                    },
+                    "seen": {
+                      "type": "number"
+                    },
+                    "lastSeenAt": {
+                      "type": "string"
+                    },
+                    "issue": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifier": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "identifier",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "goal",
+                                "doc",
+                                "issue"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "quote": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name",
+                            "quote"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "entry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "replays": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "failed",
+                              "passed",
+                              "other",
+                              "unstable",
+                              "blocked"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "result",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "verdictReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "citations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "line",
+                          "text"
+                        ]
+                      }
+                    },
+                    "stateAt": {
+                      "type": "string"
+                    },
+                    "dismissReason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_a_bug",
+                            "will_not_fix",
+                            "duplicate"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dismissedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delegated": {
+                      "type": "boolean"
+                    },
+                    "hasImage": {
+                      "type": "boolean"
+                    },
+                    "countedOnId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "productName",
+                    "areaName",
+                    "repositoryFullName",
+                    "sha",
+                    "kind",
+                    "title",
+                    "route",
+                    "result",
+                    "verdict",
+                    "state",
+                    "seen",
+                    "lastSeenAt",
+                    "issue",
+                    "createdAt",
+                    "description",
+                    "source",
+                    "entry",
+                    "replays",
+                    "verdictReason",
+                    "citations",
+                    "stateAt",
+                    "dismissReason",
+                    "dismissedBy",
+                    "issueCreatedBy",
+                    "issueCreatedAt",
+                    "delegated",
+                    "hasImage",
+                    "countedOnId"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/findings/{id}/image": {
+      "get": {
+        "operationId": "readQaFindingImage",
+        "summary": "The screenshot of a finding, as a PNG",
+        "tags": [
+          "qa"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/findings/{id}/issue": {
+      "post": {
+        "operationId": "createQaFindingIssue",
+        "summary": "Creates the Linear issue of a finding. A proven one starts a run",
+        "tags": [
+          "qa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string"
+                    },
+                    "productName": {
+                      "type": "string"
+                    },
+                    "areaName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositoryFullName": {
+                      "type": "string"
+                    },
+                    "sha": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "fault",
+                        "expectation",
+                        "look"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "route": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "proven",
+                            "flaky",
+                            "not_reproduced",
+                            "not_checked",
+                            "shown"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "verdict": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "not_a_bug",
+                            "unsure"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "issue",
+                        "fixed",
+                        "dismissed",
+                        "counted"
+                      ]
+                    },
+                    "seen": {
+                      "type": "number"
+                    },
+                    "lastSeenAt": {
+                      "type": "string"
+                    },
+                    "issue": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifier": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "identifier",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "goal",
+                                "doc",
+                                "issue"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "quote": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name",
+                            "quote"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "entry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "replays": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "failed",
+                              "passed",
+                              "other",
+                              "unstable",
+                              "blocked"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "result",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "verdictReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "citations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "line",
+                          "text"
+                        ]
+                      }
+                    },
+                    "stateAt": {
+                      "type": "string"
+                    },
+                    "dismissReason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_a_bug",
+                            "will_not_fix",
+                            "duplicate"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dismissedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delegated": {
+                      "type": "boolean"
+                    },
+                    "hasImage": {
+                      "type": "boolean"
+                    },
+                    "countedOnId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "productName",
+                    "areaName",
+                    "repositoryFullName",
+                    "sha",
+                    "kind",
+                    "title",
+                    "route",
+                    "result",
+                    "verdict",
+                    "state",
+                    "seen",
+                    "lastSeenAt",
+                    "issue",
+                    "createdAt",
+                    "description",
+                    "source",
+                    "entry",
+                    "replays",
+                    "verdictReason",
+                    "citations",
+                    "stateAt",
+                    "dismissReason",
+                    "dismissedBy",
+                    "issueCreatedBy",
+                    "issueCreatedAt",
+                    "delegated",
+                    "hasImage",
+                    "countedOnId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/qa/findings/{id}/dismiss": {
+      "post": {
+        "operationId": "dismissQaFinding",
+        "summary": "Dismisses a finding. A later sweep does not show it again",
+        "tags": [
+          "qa"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "not_a_bug",
+                      "will_not_fix",
+                      "duplicate"
+                    ]
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "type": "string"
+                    },
+                    "productName": {
+                      "type": "string"
+                    },
+                    "areaName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "repositoryFullName": {
+                      "type": "string"
+                    },
+                    "sha": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "fault",
+                        "expectation",
+                        "look"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "route": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "result": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "proven",
+                            "flaky",
+                            "not_reproduced",
+                            "not_checked",
+                            "shown"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "verdict": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "real",
+                            "not_a_bug",
+                            "unsure"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "issue",
+                        "fixed",
+                        "dismissed",
+                        "counted"
+                      ]
+                    },
+                    "seen": {
+                      "type": "number"
+                    },
+                    "lastSeenAt": {
+                      "type": "string"
+                    },
+                    "issue": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "identifier": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "identifier",
+                            "url"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "goal",
+                                "doc",
+                                "issue"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "quote": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name",
+                            "quote"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "entry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "replays": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "failed",
+                              "passed",
+                              "other",
+                              "unstable",
+                              "blocked"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "result",
+                          "reason"
+                        ]
+                      }
+                    },
+                    "verdictReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "citations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "file": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "number"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "file",
+                          "line",
+                          "text"
+                        ]
+                      }
+                    },
+                    "stateAt": {
+                      "type": "string"
+                    },
+                    "dismissReason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "not_a_bug",
+                            "will_not_fix",
+                            "duplicate"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "dismissedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "issueCreatedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "delegated": {
+                      "type": "boolean"
+                    },
+                    "hasImage": {
+                      "type": "boolean"
+                    },
+                    "countedOnId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "productName",
+                    "areaName",
+                    "repositoryFullName",
+                    "sha",
+                    "kind",
+                    "title",
+                    "route",
+                    "result",
+                    "verdict",
+                    "state",
+                    "seen",
+                    "lastSeenAt",
+                    "issue",
+                    "createdAt",
+                    "description",
+                    "source",
+                    "entry",
+                    "replays",
+                    "verdictReason",
+                    "citations",
+                    "stateAt",
+                    "dismissReason",
+                    "dismissedBy",
+                    "issueCreatedBy",
+                    "issueCreatedAt",
+                    "delegated",
+                    "hasImage",
+                    "countedOnId"
                   ]
                 }
               }

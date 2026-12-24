@@ -17,6 +17,8 @@ export interface FloorData {
   retros: FloorRetro[];
   /** docs/specs/error-watch.md. The error investigations of the window, on the line of their product. */
   investigations: FloorInvestigation[];
+  /** docs/specs/qa-sweep.md. The explorers of the window, on the line of their product. */
+  explorers: FloorExplorer[];
   pulses: FloorPulse[];
   throughput: FloorThroughputDay[];
 }
@@ -105,12 +107,23 @@ export interface FloorInvestigation {
   endedAt: Date | null;
 }
 
+/** docs/specs/qa-sweep.md. One explorer of a QA sweep on the floor. */
+export interface FloorExplorer {
+  id: string;
+  productId: string;
+  areaName: string;
+  status: "running" | "finished" | "failed";
+  startedAt: Date;
+  endedAt: Date | null;
+}
+
 export interface FloorPulse {
   runId: string | null;
   setupId: string | null;
   /** docs/specs/retro-agent.md. The retro and the product of a retro session's pulse. */
   retroId: string | null;
   investigationId: string | null;
+  qaSessionId: string | null;
   productId: string | null;
   role: string;
   toolKind: ToolKind;

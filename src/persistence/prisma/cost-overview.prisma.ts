@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import type { BackgroundSessionRole } from "~/domain/runs/agent-session.js";
 import type { FactoreePrismaClient } from "./client.js";
 import type { CostLimitChange, CostOverviewReader, SessionCostSample } from "~/domain/runs/cost-overview.js";
 
@@ -29,7 +30,15 @@ export class PrismaCostOverview implements CostOverviewReader {
     return row === undefined ? null : { model: row.model, costUsd: row.costUsd, at: row.createdAt };
   }
 
-  async newestInvestigation(tenantId: string, productId: string, runner: string, model: string | null): Promise<SessionCostSample | null> {
+  async newestBackgroundSession(tenantId: string, productId: string, role: BackgroundSessionRole, runner: string, model: string | null): Promise<SessionCostSample | null> {
+    if (role !== "investigator") {
+      const session = await this.prisma.qaSession.findFirst({
+        where: { tenantId, productId, role, runner, status: "finished", ...(model === null ? {} : { model }) },
+        orderBy: { startedAt: "desc" },
+        select: { model: true, costUsd: true, startedAt: true },
+      });
+      return session === null ? null : { model: session.model, costUsd: session.costUsd, at: session.startedAt };
+    }
     const row = await this.prisma.errorInvestigation.findFirst({
       where: { tenantId, productId, runner, status: "finished", ...(model === null ? {} : { model }) },
       orderBy: { startedAt: "desc" },

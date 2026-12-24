@@ -10,7 +10,10 @@ import type { RunCost } from "./cost-limits.js";
 
 /** The roles of SDD section 33 and docs/specs/refiner-agent.md. */
 /** docs/specs/repository-setup-and-services.md adds `setup`, the agent of a setup run. */
-export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refiner" | "setup" | "retro" | "investigator";
+export type AgentSessionRole = "implementer" | "validator" | "reviewer" | "refiner" | "setup" | "retro" | BackgroundSessionRole;
+
+/** docs/specs/error-watch.md and docs/specs/qa-sweep.md. The roles that work in no run and record their sessions themselves. */
+export type BackgroundSessionRole = "investigator" | "mapper" | "explorer" | "refuter";
 
 /**
  * How one session ended. `hung` means it wrote no output for the silence limit, and Factoree
@@ -304,8 +307,8 @@ export const describeAgentRole = (role: AgentSessionRole): string =>
         ? "Reviewer"
         : role === "setup"
           ? "setup agent"
-          : role === "investigator"
-            ? "investigator"
+          : role === "investigator" || role === "mapper" || role === "explorer" || role === "refuter"
+            ? role
             : "refiner";
 
 /**

@@ -19,6 +19,8 @@ import { createPrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.js";
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
+import { createLinearFileUploadApi, LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage.js";
+import { createQaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
 import { createErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import {
   PrismaProductRegistry,
@@ -363,6 +365,12 @@ const app = buildServer({
   startTestReview: createTestReviewStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
   // docs/specs/error-watch.md. The schedule follows each save of an error source, and an alert starts a check early.
   errorWatch: { scheduler: createErrorWatchScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
+  // docs/specs/qa-sweep.md. The schedule follows each save of the sweep settings.
+  qaSweep: {
+    scheduler: createQaSweepScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
+    uploadImage: async (tenantId, image) =>
+      (await new LinearEvidenceStorage(createLinearFileUploadApi(await linearTokenOfTenant(tenantId))).put({ ...image, tenantId, runId: "qa-sweep", kind: "screenshot" })).storageRef,
+  },
   // docs/specs/self-retro.md. The self retro schedule follows each save of its settings.
   selfRetro: { scheduler: createSelfRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
   // dist/bin/api.js sits two levels below the repository root, beside ui/dist.

@@ -142,6 +142,13 @@ describe("AT-33 tenant isolation", () => {
         "production_error",
         "production_error_count",
         "error_investigation",
+        // docs/specs/qa-sweep.md. The settings, sweeps, areas, sessions and findings of one tenant's product.
+        "qa_settings",
+        "qa_sweep",
+        "qa_area",
+        "qa_session",
+        "qa_finding",
+        "qa_finding_image",
         // docs/specs/registry-mapping.md. The registry mappings of one product.
         "registry_mapping",
         // docs/specs/pr-review-merge-and-deploy.md, DI-21.99, DI-21.100. One row per published pull

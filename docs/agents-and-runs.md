@@ -19,6 +19,9 @@ Each role is one agent session in a sandbox. Each session starts with no memory 
 | Triage | Once, at the start of a PR follow-up run that a failed PR reviewer check started. A reviewer session does it. | Keeps only the PR reviewer findings that name a real defect, a rule and evidence. Factoree replies on the pull request to each finding that it drops. | Nothing. |
 | Setup agent | In a setup run, not in a run. | Writes `.factoree/config.yaml` for one repository. Factoree proves each part and proposes the result as a pull request. | Files in `.factoree/` only. |
 | Investigator | For a chosen production error, not in a run. | Reads the code at the deployed commit, names the root cause and can propose a check that shows the error. Factoree runs the check. | Nothing. |
+| Mapper | In a QA sweep, when a repository has a new commit. | Reads the code, the docs and the product goal. Lists the areas of the repository and ranks them by how much a user depends on them. Factoree drops an area whose source paths do not exist. | Nothing. |
+| Explorer | In a QA sweep, once per area and commit. | Uses one area of the running app without its source code and reports the defects that it finds. Factoree repeats each one 3 times in new sandboxes. | Nothing. |
+| Refuter | In a QA sweep, for each finding that failed 3 of 3 times. | Reads the code and the evidence, and tries to disprove the finding. | Nothing. |
 | Retro agent | On a schedule, not in a run. | Reads the ended runs of a product and proposes improvements. A human decides which ones become Linear issues. | Nothing. |
 
 The implementer works in the **work sprite**, which lives for the whole run. The checks run in a new **check sprite** for each attempt. Factoree builds the check sprite from the base commit plus the patch that it captured. The implementer never touches the sandbox where its change is checked.

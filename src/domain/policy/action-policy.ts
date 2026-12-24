@@ -38,6 +38,14 @@ const DEFAULTS: Record<AgentAction, ActionDecision> = {
   merge: "deny",
 };
 
+const EXPLORER = {
+  readPrimaryRepository: "deny",
+  readReferenceRepository: "deny",
+  runProjectCommands: "deny",
+  installApprovedDependencies: "deny",
+  approvedRegistries: "deny",
+} as const satisfies Partial<Record<AgentAction, ActionDecision>>;
+
 const LABELS: Record<AgentAction, string> = {
   readPrimaryRepository: "read the primary repository",
   writePrimaryWorktree: "write the primary worktree",
@@ -116,7 +124,7 @@ export const decideSiblingAction = (input: SiblingActionInput): ActionDecision =
  * prompt instruction, and a prompt is not a security boundary (SDD section 29).
  */
 const MECHANISMS: Record<AgentAction, { allow: string; deny: string }> = {
-  readPrimaryRepository: { allow: "the work sprite holds the checkout", deny: "no checkout exists" },
+  readPrimaryRepository: { allow: "the work sprite holds the checkout", deny: "the session cannot open the checkout" },
   writePrimaryWorktree: {
     allow: "the captured patch is the only output of the work sprite",
     deny: "a worktree fingerprint and the publication hash gate refuse any change",
@@ -126,7 +134,7 @@ const MECHANISMS: Record<AgentAction, { allow: string; deny: string }> = {
     allow: "the checkout is writable",
     deny: "the check sprite checks out every reference again, so a write reaches no check and no patch",
   },
-  runProjectCommands: { allow: "inside the sandbox only", deny: "no shell runs" },
+  runProjectCommands: { allow: "inside the sandbox only", deny: "the session cannot open the checkout" },
   installApprovedDependencies: { allow: "through the Product network allow list", deny: "the network policy" },
   arbitraryOutboundNetwork: {
     allow: "the network policy",
@@ -186,6 +194,9 @@ export const buildActionPolicy = (overrides: ActionPolicyOverrides = {}): Action
     // reviewer session must not change a production source file. The setup agent writes
     // `.factoree/` only, and the setup run refuses any other change it makes.
     writePrimaryWorktree: role === "implementer" || role === "setup" ? "allow" : "deny",
+    // docs/specs/qa-sweep.md. The explorer uses the running app only. An agent that reads the code
+    // accepts it as correct.
+    ...(role === "explorer" ? EXPLORER : {}),
   };
   const mcpAllowedTools = overrides.mcpAllowedTools ?? [];
 

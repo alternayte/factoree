@@ -1,8 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 import { INVESTIGATION_DURATION_MS, parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
+import { parseQaSandboxRunId, SWEEP_DURATION_MS } from "~/domain/qa-sweep/qa-sweep.js";
 import { isBackgroundSandboxRunId } from "~/domain/runs/background-sandbox.js";
 import { parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
+import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";
 import { slotsFit, type RetainedSandbox, type SandboxLeaseStore, type SandboxReservation, type SlotLimits } from "~/domain/runs/sandbox-slots.js";
 import type { FactoreePrismaClient } from "./client.js";
 import type { CredentialBindingRecord, CredentialBindingStore } from "~/domain/runs/credential-egress.js";
@@ -17,6 +19,8 @@ const STALE_EVICTION_MS = 10 * 60_000;
 const TEST_REVIEW = "test-review:%";
 /** The first part of the run id of every sandbox of an error investigation. */
 const ERROR_WATCH = "error-watch:%";
+/** The first part of the run id of every sandbox of a QA sweep. */
+const QA_SWEEP = "qa-sweep:%";
 
 type Transaction = Prisma.TransactionClient;
 
@@ -63,17 +67,20 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   }
 
   /**
-   * docs/specs/test-review.md, DI-21.551. True when a test review or an error investigation may take one
+   * docs/specs/test-review.md, DI-21.551. True when a test review, an error investigation or a QA sweep may take one
    * more sandbox: it still runs, and no run waits for a slot. A run that waits for its provider is
    * PREPARING with no lease.
    */
   private async backgroundMayTake(tx: Transaction, runId: string): Promise<boolean> {
     const reviewId = parseTestReviewSandboxRunId(runId)?.reviewId ?? "";
     const investigationId = parseErrorSandboxRunId(runId)?.investigationId ?? "";
+    const sweepId = parseQaSandboxRunId(runId)?.sweepId ?? "";
     const rows = await tx.$queryRaw<Array<{ may: boolean }>>`
       SELECT (EXISTS (SELECT 1 FROM "test_review" t WHERE t."id" = ${reviewId} AND t."status" = 'running' AND t."deadline_at" > ${new Date()})
           OR EXISTS (SELECT 1 FROM "error_investigation" e WHERE e."id" = ${investigationId} AND e."status" = 'running'
-            AND e."started_at" > ${new Date(Date.now() - INVESTIGATION_DURATION_MS)}))
+            AND e."started_at" > ${new Date(Date.now() - INVESTIGATION_DURATION_MS)})
+          OR EXISTS (SELECT 1 FROM "qa_sweep" q WHERE q."id" = ${sweepId} AND q."status" = 'running'
+            AND q."started_at" > ${new Date(Date.now() - SWEEP_DURATION_MS)}))
         AND NOT EXISTS (
           SELECT 1 FROM "Run" r WHERE r."status" = 'PREPARING'
             AND NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id")
@@ -82,21 +89,22 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   }
 
   /**
-   * docs/specs/test-review.md, DI-21.551. Marks the newest sandbox of a test review or an error
-   * investigation for deletion, when all these sandboxes hold enough room for what the caller asks.
+   * docs/specs/test-review.md, DI-21.551. Marks the newest sandbox of a test review, an error
+   * investigation or a QA sweep for deletion, when all these sandboxes hold enough room for what the caller asks.
    * Else null: the work is then not lost for a caller that still does not fit.
    */
   private async backgroundVictim(tx: Transaction, limits: { adapter: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | null> {
     const [background] = await tx.$queryRaw<Array<{ live: bigint; memory: bigint | null }>>`
       SELECT count(*) AS "live", sum(coalesce("memory_mb", ${limits.fallbackMemoryMb})) AS "memory"
-      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND ("runId" LIKE ${TEST_REVIEW} OR "runId" LIKE ${ERROR_WATCH})`;
+      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND ("runId" LIKE ${TEST_REVIEW} OR "runId" LIKE ${ERROR_WATCH} OR "runId" LIKE ${QA_SWEEP})`;
     if (!slotsFit(limits, used.live - Number(background?.live ?? 0), used.memoryMb - Number(background?.memory ?? 0), count)) return null;
     const [victim] = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
-      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id") AS "tenantId"
+      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id", q."tenant_id") AS "tenantId"
       FROM "SandboxLease" l
       LEFT JOIN "test_review" t ON l."runId" LIKE ${TEST_REVIEW} AND t."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "error_investigation" e ON l."runId" LIKE ${ERROR_WATCH} AND e."id" = split_part(l."runId", ':', 2)
-      WHERE l."adapter" = ${limits.adapter} AND (t."id" IS NOT NULL OR e."id" IS NOT NULL) AND l."sandboxId" IS NOT NULL
+      LEFT JOIN "qa_sweep" q ON l."runId" LIKE ${QA_SWEEP} AND q."id" = split_part(l."runId", ':', 2)
+      WHERE l."adapter" = ${limits.adapter} AND (t."id" IS NOT NULL OR e."id" IS NOT NULL OR q."id" IS NOT NULL) AND l."sandboxId" IS NOT NULL
         AND (l."evictingSince" IS NULL OR l."evictingSince" < ${new Date(now - STALE_EVICTION_MS)})
       ORDER BY l."createdAt" DESC, l."id" DESC
       LIMIT 1`;
@@ -105,17 +113,18 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     // DI-21.566. The lease goes with the sandbox, and the count stays for the activity that loses it.
     await tx.testReview.updateMany({ where: { id: parseTestReviewSandboxRunId(victim.runId)?.reviewId ?? "" }, data: { evictions: { increment: 1 } } });
     await tx.errorInvestigation.updateMany({ where: { id: parseErrorSandboxRunId(victim.runId)?.investigationId ?? "" }, data: { evictions: { increment: 1 } } });
+    await tx.qaSweep.updateMany({ where: { id: parseQaSandboxRunId(victim.runId)?.sweepId ?? "" }, data: { evictions: { increment: 1 } } });
     return { kind: "evict", victim: { ...victim, adapter: limits.adapter } };
   }
 
   /**
    * Marks the oldest retained sandbox of the provider for deletion by this caller, then a sandbox of a
-   * test review or of an error investigation, or answers full.
+   * test review, of an error investigation or of a QA sweep, or answers full.
    */
   private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation> {
     const { adapter } = input;
     const full: SandboxReservation = { kind: "full", live: used.live, memoryMb: used.memoryMb };
-    // DI-21.551. A test review and an investigation delete no sandbox for their own room, a retained one of a run included.
+    // DI-21.551. Background work deletes no sandbox for their own room, a retained one of a run included.
     if (isBackgroundSandboxRunId(input.runId)) return full;
     const victims = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
       SELECT l."id" AS "leaseId", l."sandboxId", r."id" AS "runId", r."tenantId"
@@ -238,7 +247,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   }
 
   /**
-   * docs/specs/test-review.md, DI-21.551. A sandbox of a test review or an investigation that ended is
+   * docs/specs/test-review.md, DI-21.551. A sandbox of background work that ended is
    * one too: its worker stopped before the delete, and no run names it.
    */
   async failedDestroys(limit: number): Promise<Array<{ adapter: string; sandboxId: string }>> {
@@ -250,9 +259,25 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
           SELECT 1 FROM "test_review" t WHERE t."id" = split_part(l."runId", ':', 2) AND t."status" = 'running'))
         OR (l."runId" LIKE ${ERROR_WATCH} AND NOT EXISTS (
           SELECT 1 FROM "error_investigation" e WHERE e."id" = split_part(l."runId", ':', 2) AND e."status" = 'running'))
+        OR (l."runId" LIKE ${QA_SWEEP} AND NOT EXISTS (
+          SELECT 1 FROM "qa_sweep" q WHERE q."id" = split_part(l."runId", ':', 2) AND q."status" = 'running'))
       )
       ORDER BY l."destroy_failed_at" ASC NULLS LAST, l."createdAt" ASC
       LIMIT ${limit}`;
+  }
+}
+
+/** docs/specs/error-watch.md and docs/specs/qa-sweep.md. The live sandboxes of background work. */
+export class PrismaBackgroundLeases implements BackgroundLeases {
+  constructor(private readonly prisma: FactoreePrismaClient) {}
+
+  async sandboxesOf(prefix: string): Promise<Array<{ adapter: string; sandboxId: string }>> {
+    const rows = await this.prisma.sandboxLease.findMany({ where: { runId: { startsWith: prefix }, sandboxId: { not: null } }, select: { adapter: true, sandboxId: true } });
+    return rows.map((row) => ({ adapter: row.adapter, sandboxId: row.sandboxId! }));
+  }
+
+  async holdsSandbox(adapter: string, sandboxId: string): Promise<boolean> {
+    return (await this.prisma.sandboxLease.count({ where: { adapter, sandboxId, evictingSince: null } })) > 0;
   }
 }
 

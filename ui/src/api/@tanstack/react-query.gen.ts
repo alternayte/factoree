@@ -23,6 +23,7 @@ import {
   createErrorSource,
   createGitHubAppManifest,
   createProduct,
+  createQaFindingIssue,
   createRetroFindingIssue,
   createSandboxProvider,
   createSelfFindingIssue,
@@ -37,6 +38,7 @@ import {
   deleteSandboxProvider,
   deleteSignalSource,
   dismissProductionError,
+  dismissQaFinding,
   dismissRetroFinding,
   dismissSelfFinding,
   getDrainMode,
@@ -76,6 +78,9 @@ import {
   listProducts,
   listProductSecrets,
   listPullRequests,
+  listQaAreas,
+  listQaFindings,
+  listQaSweeps,
   listRegistryMappings,
   listRepositorySetupEvents,
   listRepositorySetupHistory,
@@ -107,6 +112,9 @@ import {
   putSelfRetroShare,
   readErrorWatch,
   readProductionError,
+  readQaFinding,
+  readQaFindingImage,
+  readQaSettings,
   retryRetroSchedule,
   retrySelfRetroSchedule,
   revokeApiKey,
@@ -114,6 +122,7 @@ import {
   runSelfRetroNow,
   setDrainMode,
   startLinearInstall,
+  startQaSweep,
   startRepositorySetups,
   startSetupLinearInstall,
   startTestReview,
@@ -127,6 +136,7 @@ import {
   updateErrorWatch,
   updateInstallSettings,
   updateProduct,
+  updateQaSettings,
   updateSandboxProvider,
   updateSignalSource,
 } from "../sdk.gen";
@@ -170,6 +180,9 @@ import type {
   CreateProductData,
   CreateProductError,
   CreateProductResponse,
+  CreateQaFindingIssueData,
+  CreateQaFindingIssueError,
+  CreateQaFindingIssueResponse,
   CreateRetroFindingIssueData,
   CreateRetroFindingIssueError,
   CreateRetroFindingIssueResponse,
@@ -212,6 +225,9 @@ import type {
   DismissProductionErrorData,
   DismissProductionErrorError,
   DismissProductionErrorResponse,
+  DismissQaFindingData,
+  DismissQaFindingError,
+  DismissQaFindingResponse,
   DismissRetroFindingData,
   DismissRetroFindingError,
   DismissRetroFindingResponse,
@@ -322,6 +338,15 @@ import type {
   ListPullRequestsData,
   ListPullRequestsError,
   ListPullRequestsResponse,
+  ListQaAreasData,
+  ListQaAreasError,
+  ListQaAreasResponse,
+  ListQaFindingsData,
+  ListQaFindingsError,
+  ListQaFindingsResponse,
+  ListQaSweepsData,
+  ListQaSweepsError,
+  ListQaSweepsResponse,
   ListRegistryMappingsData,
   ListRegistryMappingsError,
   ListRegistryMappingsResponse,
@@ -410,6 +435,14 @@ import type {
   ReadProductionErrorData,
   ReadProductionErrorError,
   ReadProductionErrorResponse,
+  ReadQaFindingData,
+  ReadQaFindingError,
+  ReadQaFindingImageData,
+  ReadQaFindingImageError,
+  ReadQaFindingResponse,
+  ReadQaSettingsData,
+  ReadQaSettingsError,
+  ReadQaSettingsResponse,
   RetryRetroScheduleData,
   RetryRetroScheduleError,
   RetryRetroScheduleResponse,
@@ -431,6 +464,9 @@ import type {
   StartLinearInstallData,
   StartLinearInstallError,
   StartLinearInstallResponse,
+  StartQaSweepData,
+  StartQaSweepError,
+  StartQaSweepResponse,
   StartRepositorySetupsData,
   StartRepositorySetupsError,
   StartRepositorySetupsResponse,
@@ -470,6 +506,9 @@ import type {
   UpdateProductData,
   UpdateProductError,
   UpdateProductResponse,
+  UpdateQaSettingsData,
+  UpdateQaSettingsError,
+  UpdateQaSettingsResponse,
   UpdateSandboxProviderData,
   UpdateSandboxProviderError,
   UpdateSandboxProviderResponse,
@@ -2986,6 +3025,247 @@ export const dismissProductionErrorMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await dismissProductionError({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const readQaSettingsQueryKey = (options: Options<ReadQaSettingsData>) =>
+  createQueryKey("readQaSettings", options);
+
+export const readQaSettingsOptions = (options: Options<ReadQaSettingsData>) =>
+  queryOptions<
+    ReadQaSettingsResponse,
+    ReadQaSettingsError,
+    ReadQaSettingsResponse,
+    ReturnType<typeof readQaSettingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readQaSettings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readQaSettingsQueryKey(options),
+  });
+
+export const updateQaSettingsMutation = (
+  options?: Partial<Options<UpdateQaSettingsData>>,
+): UseMutationOptions<UpdateQaSettingsResponse, UpdateQaSettingsError, Options<UpdateQaSettingsData>> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateQaSettingsResponse,
+    UpdateQaSettingsError,
+    Options<UpdateQaSettingsData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updateQaSettings({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Starts a QA sweep now
+ */
+export const startQaSweepMutation = (
+  options?: Partial<Options<StartQaSweepData>>,
+): UseMutationOptions<StartQaSweepResponse, StartQaSweepError, Options<StartQaSweepData>> => {
+  const mutationOptions: UseMutationOptions<StartQaSweepResponse, StartQaSweepError, Options<StartQaSweepData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await startQaSweep({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listQaSweepsQueryKey = (options: Options<ListQaSweepsData>) => createQueryKey("listQaSweeps", options);
+
+export const listQaSweepsOptions = (options: Options<ListQaSweepsData>) =>
+  queryOptions<ListQaSweepsResponse, ListQaSweepsError, ListQaSweepsResponse, ReturnType<typeof listQaSweepsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listQaSweeps({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listQaSweepsQueryKey(options),
+  });
+
+export const listQaAreasQueryKey = (options: Options<ListQaAreasData>) => createQueryKey("listQaAreas", options);
+
+export const listQaAreasOptions = (options: Options<ListQaAreasData>) =>
+  queryOptions<ListQaAreasResponse, ListQaAreasError, ListQaAreasResponse, ReturnType<typeof listQaAreasQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listQaAreas({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listQaAreasQueryKey(options),
+  });
+
+export const listQaFindingsQueryKey = (options: Options<ListQaFindingsData>) =>
+  createQueryKey("listQaFindings", options);
+
+export const listQaFindingsOptions = (options: Options<ListQaFindingsData>) =>
+  queryOptions<
+    ListQaFindingsResponse,
+    ListQaFindingsError,
+    ListQaFindingsResponse,
+    ReturnType<typeof listQaFindingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listQaFindings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listQaFindingsQueryKey(options),
+  });
+
+export const listQaFindingsInfiniteQueryKey = (
+  options: Options<ListQaFindingsData>,
+): QueryKey<Options<ListQaFindingsData>> => createQueryKey("listQaFindings", options, true);
+
+export const listQaFindingsInfiniteOptions = (options: Options<ListQaFindingsData>) => {
+  const opts = infiniteQueryOptions<
+    ListQaFindingsResponse,
+    ListQaFindingsError,
+    InfiniteData<ListQaFindingsResponse>,
+    QueryKey<Options<ListQaFindingsData>>,
+    number | Pick<QueryKey<Options<ListQaFindingsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListQaFindingsData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  offset: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listQaFindings({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listQaFindingsInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+export const readQaFindingQueryKey = (options: Options<ReadQaFindingData>) => createQueryKey("readQaFinding", options);
+
+export const readQaFindingOptions = (options: Options<ReadQaFindingData>) =>
+  queryOptions<
+    ReadQaFindingResponse,
+    ReadQaFindingError,
+    ReadQaFindingResponse,
+    ReturnType<typeof readQaFindingQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readQaFinding({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readQaFindingQueryKey(options),
+  });
+
+export const readQaFindingImageQueryKey = (options: Options<ReadQaFindingImageData>) =>
+  createQueryKey("readQaFindingImage", options);
+
+/**
+ * The screenshot of a finding, as a PNG
+ */
+export const readQaFindingImageOptions = (options: Options<ReadQaFindingImageData>) =>
+  queryOptions<unknown, ReadQaFindingImageError, unknown, ReturnType<typeof readQaFindingImageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readQaFindingImage({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readQaFindingImageQueryKey(options),
+  });
+
+/**
+ * Creates the Linear issue of a finding. A proven one starts a run
+ */
+export const createQaFindingIssueMutation = (
+  options?: Partial<Options<CreateQaFindingIssueData>>,
+): UseMutationOptions<CreateQaFindingIssueResponse, CreateQaFindingIssueError, Options<CreateQaFindingIssueData>> => {
+  const mutationOptions: UseMutationOptions<
+    CreateQaFindingIssueResponse,
+    CreateQaFindingIssueError,
+    Options<CreateQaFindingIssueData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await createQaFindingIssue({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Dismisses a finding. A later sweep does not show it again
+ */
+export const dismissQaFindingMutation = (
+  options?: Partial<Options<DismissQaFindingData>>,
+): UseMutationOptions<DismissQaFindingResponse, DismissQaFindingError, Options<DismissQaFindingData>> => {
+  const mutationOptions: UseMutationOptions<
+    DismissQaFindingResponse,
+    DismissQaFindingError,
+    Options<DismissQaFindingData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await dismissQaFinding({
         ...options,
         ...fnOptions,
         throwOnError: true,

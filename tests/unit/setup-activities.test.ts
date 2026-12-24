@@ -71,7 +71,7 @@ const build = (status: string, world: World = {}) => {
   const prompts: string[] = [];
   const dependencies = {
     setups,
-    products: { findById: () => Promise.resolve({ id: "product-1", slug: "anthology", linearTeamKey: "FAC", allowedDomains: ["api.deepseek.com"], sandboxRetentionHours: 24, defaultRunner: "opencode", model: null, runners: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null }, models: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null }, effort: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null } }) },
+    products: { findById: () => Promise.resolve({ id: "product-1", slug: "anthology", linearTeamKey: "FAC", allowedDomains: ["api.deepseek.com"], sandboxRetentionHours: 24, defaultRunner: "opencode", model: null, runners: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null, mapper: null, explorer: null, refuter: null }, models: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null, mapper: null, explorer: null, refuter: null }, effort: { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null, mapper: null, explorer: null, refuter: null } }) },
     sandbox,
     runners: {
       get: () => ({

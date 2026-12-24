@@ -514,6 +514,17 @@ export class GitRepositoryReader implements RepositoryReader {
     return parse();
   }
 
+  /**
+   * docs/specs/qa-sweep.md. The paths that differ between two commits, or null when the repository no
+   * longer holds one of them. It compares the trees, so it reads no file.
+   */
+  async changedPaths(url: string, from: string, to: string): Promise<string[] | null> {
+    const [older, newer] = [await this.commitOf(url, from), await this.commitOf(url, to)];
+    if (older === null || newer === null) return null;
+    const stdout = await this.git(await this.mirror(url), ["diff-tree", "-r", "-z", "--name-only", "--no-renames", older, newer], `the changed files of ${withoutUrlCredentials(url)} could not be listed`, url);
+    return stdout.split("\0").filter((path) => path !== "");
+  }
+
   /** docs/specs/error-watch.md. Every file path at a commit that `commitOf` found. */
   async paths(url: string, sha: string): Promise<string[]> {
     const stdout = await this.git(await this.mirror(url), ["ls-tree", "-r", "-z", "--name-only", "--full-tree", sha], `the files of ${withoutUrlCredentials(url)} at ${sha} could not be listed`, url);
@@ -534,7 +545,7 @@ export class GitRepositoryReader implements RepositoryReader {
       await this.git(directory, ["archive", "--format=tar.gz", "-o", file, sha], subject);
       const { size } = await stat(file);
       if (size > maxBytes) {
-        throw new RepositoryReadError(`the repository has ${String(Math.round(size / 1024 / 1024))} MB of files at this commit, more than the ${String(Math.round(maxBytes / 1024 / 1024))} MB that an investigation takes.`, { deterministic: true });
+        throw new RepositoryReadError(`the repository has ${String(Math.round(size / 1024 / 1024))} MB of files at this commit, more than the ${String(Math.round(maxBytes / 1024 / 1024))} MB that an agent session outside a run takes.`, { deterministic: true });
       }
       return await readFile(file);
     } finally {

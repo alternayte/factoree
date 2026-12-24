@@ -255,42 +255,42 @@ model AgentExecution {
 // agent CLI recorded. The columns are snake_case, so an operator queries cost per Run, role and
 // Product in plain SQL. DI-14.42. A usage field is null when the CLI left no record.
 model AgentSession {
-  id               String   @id @default(uuid())
-  tenantId         String   @map("tenant_id")
-  runId            String   @map("run_id")
-  run              Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  id               String    @id @default(uuid())
+  tenantId         String    @map("tenant_id")
+  runId            String    @map("run_id")
+  run              Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
   role             String
   attempt          Int
   runner           String
-  cliSessionId     String?  @map("cli_session_id")
+  cliSessionId     String?   @map("cli_session_id")
   model            String?
   effort           String?
-  inputTokens      Int?     @map("input_tokens")
-  outputTokens     Int?     @map("output_tokens")
-  reasoningTokens  Int?     @map("reasoning_tokens")
-  cacheReadTokens  Int?     @map("cache_read_tokens")
-  cacheWriteTokens Int?     @map("cache_write_tokens")
-  costUsd          Float?   @map("cost_usd")
+  inputTokens      Int?      @map("input_tokens")
+  outputTokens     Int?      @map("output_tokens")
+  reasoningTokens  Int?      @map("reasoning_tokens")
+  cacheReadTokens  Int?      @map("cache_read_tokens")
+  cacheWriteTokens Int?      @map("cache_write_tokens")
+  costUsd          Float?    @map("cost_usd")
   turns            Int?
   // docs/specs/agent-reattach.md. Null while the session runs.
-  durationMs       Int?     @map("duration_ms")
-  longestTurnMs    Int?     @map("longest_turn_ms")
+  durationMs       Int?      @map("duration_ms")
+  longestTurnMs    Int?      @map("longest_turn_ms")
   // docs/specs/run-speed.md. The time the session spent in model calls and in tool calls.
-  modelMs          Int?     @map("model_ms")
-  toolMs           Int?     @map("tool_ms")
+  modelMs          Int?      @map("model_ms")
+  toolMs           Int?      @map("tool_ms")
   // finished, hung, failed or unreachable (docs/specs/provider-unreachable.md), worker_stopped in
   // an older row (DI-21.241), or running while the process of the session runs
   // (docs/specs/agent-reattach.md), or cost_cap when the runner's own spend limit stopped it
   // (docs/specs/cost-limits.md).
   outcome          String
   // One key per session. A Temporal retry of the activity upserts the same row.
-  idempotencyKey   String   @map("idempotency_key")
+  idempotencyKey   String    @map("idempotency_key")
   // docs/specs/agent-reattach.md. The last process of the session and the sandbox it runs in.
-  processId        String?  @map("process_id")
-  sandboxId        String?  @map("sandbox_id")
+  processId        String?   @map("process_id")
+  sandboxId        String?   @map("sandbox_id")
   // DI-21.272. The start of the last process of the session. A takeover counts its duration from it.
   processStartedAt DateTime? @map("process_started_at")
-  createdAt        DateTime @default(now()) @map("created_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId])
@@ -789,6 +789,16 @@ model Product {
   runnerInvestigator           String?                      @map("runner_investigator")
   modelInvestigator            String?                      @map("model_investigator")
   effortInvestigator           String?                      @map("effort_investigator")
+  // docs/specs/qa-sweep.md. The three agent roles of a QA sweep.
+  runnerMapper                 String?                      @map("runner_mapper")
+  modelMapper                  String?                      @map("model_mapper")
+  effortMapper                 String?                      @map("effort_mapper")
+  runnerExplorer               String?                      @map("runner_explorer")
+  modelExplorer                String?                      @map("model_explorer")
+  effortExplorer               String?                      @map("effort_explorer")
+  runnerRefuter                String?                      @map("runner_refuter")
+  modelRefuter                 String?                      @map("model_refuter")
+  effortRefuter                String?                      @map("effort_refuter")
   // The silence limit: an agent session that writes no output for this many minutes is hung.
   silenceMinutes               Int                          @default(10)
   // Issue #39, DI-21.66. The most criteria a refiner proposal may hold, 1 to 50.
@@ -871,6 +881,10 @@ model Product {
   errorSources                 ErrorSource[]
   productionErrors             ProductionError[]
   errorInvestigations          ErrorInvestigation[]
+  qaSettings                   QaSettings?
+  qaSweeps                     QaSweep[]
+  qaAreas                      QaArea[]
+  qaFindings                   QaFinding[]
 
   @@unique([tenantId, slug])
   // One Linear team maps to at most one Product. This constraint makes the routing rule of
@@ -924,25 +938,25 @@ model Repository {
 // `header` credential is a product secret of kind `host_credential`, named by `secretName`. A
 // `github` credential holds no secret: Factoree mints a read-only installation token.
 model HostCredential {
-  id                   String   @id @default(uuid())
-  tenantId             String   @map("tenant_id")
-  productId            String   @map("product_id")
-  product              Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id                   String    @id @default(uuid())
+  tenantId             String    @map("tenant_id")
+  productId            String    @map("product_id")
+  product              Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
   position             Int
   // registry, header or github.
   kind                 String
   host                 String
   username             String?
-  headerName           String?  @map("header_name")
-  pathPrefix           String?  @map("path_prefix")
+  headerName           String?   @map("header_name")
+  pathPrefix           String?   @map("path_prefix")
   // The token service of a `registry` host, from the WWW-Authenticate header of GET /v2/.
-  realmHost            String?  @map("realm_host")
-  realmPath            String?  @map("realm_path")
-  redirectHosts        String[] @default([]) @map("redirect_hosts")
+  realmHost            String?   @map("realm_host")
+  realmPath            String?   @map("realm_path")
+  redirectHosts        String[]  @default([]) @map("redirect_hosts")
   // `owner/name` repositories that a `github` token reads, beside the product repositories.
-  repositories         String[] @default([])
-  githubInstallationId String?  @map("github_installation_id")
-  secretName           String?  @map("secret_name")
+  repositories         String[]  @default([])
+  githubInstallationId String?   @map("github_installation_id")
+  secretName           String?   @map("secret_name")
   // docs/specs/host-credential-health.md. The last test: accepted, refused or undecided, the answer of
   // the host, and the first refusal since the credential last worked.
   testResult           String?   @map("test_result")
@@ -1353,89 +1367,89 @@ model ModelCatalog {
 // docs/specs/pr-review-merge-and-deploy.md, DI-21.99. One pull request that a run published. The PR
 // workflow keyed `pr:<tenant>:<repository>#<number>` owns it after the run ends READY_FOR_HUMAN.
 model PullRequest {
-  id                          String              @id @default(uuid())
-  tenantId                    String              @map("tenant_id")
-  repositoryId                String              @map("repository_id")
-  repository                  Repository          @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  id                          String                  @id @default(uuid())
+  tenantId                    String                  @map("tenant_id")
+  repositoryId                String                  @map("repository_id")
+  repository                  Repository              @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   number                      Int
   url                         String
-  headBranch                  String              @map("head_branch")
+  headBranch                  String                  @map("head_branch")
   // The newest head commit GitHub reported: the published commit, then each synchronize.
-  headSha                     String              @map("head_sha")
-  baseBranch                  String              @map("base_branch")
+  headSha                     String                  @map("head_sha")
+  baseBranch                  String                  @map("base_branch")
   // The run that published the pull request. Issue completion on a merge reads its issue state,
   // because a later run on the same branch moved no issue.
-  originRunId                 String              @map("origin_run_id")
-  originRun                   Run                 @relation(fields: [originRunId], references: [id], onDelete: Cascade)
+  originRunId                 String                  @map("origin_run_id")
+  originRun                   Run                     @relation(fields: [originRunId], references: [id], onDelete: Cascade)
   // open, merged or closed.
-  state                       String              @default("open")
-  mergeCommitSha              String?             @map("merge_commit_sha")
-  closedAt                    DateTime?           @map("closed_at")
+  state                       String                  @default("open")
+  mergeCommitSha              String?                 @map("merge_commit_sha")
+  closedAt                    DateTime?               @map("closed_at")
   // The PR follow-up runs that a failed PR reviewer check started. The spec caps them at 3.
-  reviewerFollowUps           Int                 @default(0) @map("reviewer_follow_ups")
+  reviewerFollowUps           Int                     @default(0) @map("reviewer_follow_ups")
   // The contract revision of the head commit. It starts at 1 and each PR follow-up run adds one.
   // ValidationContract.version is the schema version, not this counter.
-  contractRevision            Int                 @default(1) @map("contract_revision")
+  contractRevision            Int                     @default(1) @map("contract_revision")
   // off, enabled, unavailable or stopped. Factoree turns on GitHub auto-merge only at L4. enabled
   // means Factoree turned it on. stopped means a human turned off what Factoree turned on (DI-21.105).
-  autoMerge                   String              @default("off") @map("auto_merge")
-  autoMergeReason             String?             @map("auto_merge_reason")
+  autoMerge                   String                  @default("off") @map("auto_merge")
+  autoMergeReason             String?                 @map("auto_merge_reason")
   // docs/specs/pr-review-merge-and-deploy.md, DI-21.104. The head commit whose every Factoree check
   // passed: the commit a publication pushed. Only this head can auto-merge.
-  verifiedHeadSha             String?             @map("verified_head_sha")
+  verifiedHeadSha             String?                 @map("verified_head_sha")
   // The autonomy level of the run that published the verified head. Null on a row from before it.
-  autonomyLevel               String?             @map("autonomy_level")
+  autonomyLevel               String?                 @map("autonomy_level")
   // DI-21.106. The base branch whose L4 gate Factoree read. Null until it reads one.
-  autoMergeGateBase           String?             @map("auto_merge_gate_base")
+  autoMergeGateBase           String?                 @map("auto_merge_gate_base")
   // D2. The base SHA of the verified head, and the run that published it. A PR follow-up run starts
   // its work sprite at this base with the pull request change applied.
-  verifiedBaseSha             String?             @map("verified_base_sha")
-  verifiedRunId               String?             @map("verified_run_id")
+  verifiedBaseSha             String?                 @map("verified_base_sha")
+  verifiedRunId               String?                 @map("verified_run_id")
   // DI-21.108. The failed PR reviewer check that last started a triage or a limit notice.
-  reviewerHandledKey          String?             @map("reviewer_handled_key")
+  reviewerHandledKey          String?                 @map("reviewer_handled_key")
   // DI-21.114. The PR follow-up runs that reviewerFollowUps counted, by run id, so a retry of the
   // count after a successful write counts nothing.
-  reviewerFollowUpKeys        String[]            @default([]) @map("reviewer_follow_up_keys")
+  reviewerFollowUpKeys        String[]                @default([]) @map("reviewer_follow_up_keys")
   // DI-21.118. The head commit of the last bring-current update that pushed nothing. Factoree
   // starts no other one on that head until the base branch moves.
-  bringCurrentHeadSha         String?             @map("bring_current_head_sha")
+  bringCurrentHeadSha         String?                 @map("bring_current_head_sha")
   // DI-21.304, DI-21.308. The new base and the head of the last PR follow-up run that a
   // bring-current conflict started, and the workflow id of that run. A later conflict of the same
   // base and head reads how that run ended.
-  baseFollowUpBaseSha         String?             @map("base_follow_up_base_sha")
-  baseFollowUpHeadSha         String?             @map("base_follow_up_head_sha")
-  baseFollowUpWorkflowId      String?             @map("base_follow_up_workflow_id")
+  baseFollowUpBaseSha         String?                 @map("base_follow_up_base_sha")
+  baseFollowUpHeadSha         String?                 @map("base_follow_up_head_sha")
+  baseFollowUpWorkflowId      String?                 @map("base_follow_up_workflow_id")
   // DI-21.304, DI-21.308. `<base> <head>` of the last "Needs your attention" post about a conflict
   // Factoree could not prepare, so one base and head post it once.
-  conflictNoticeKey           String?             @map("conflict_notice_key")
+  conflictNoticeKey           String?                 @map("conflict_notice_key")
   // docs/specs/pr-feedback-loop.md, DI-21.214. The SHA-256 fingerprints of the review app findings
   // with no thread (annotations and review bodies) that Factoree answered. A later plan skips them
   // until their text changes.
-  answeredFindingFingerprints String[]            @default([]) @map("answered_finding_fingerprints")
+  answeredFindingFingerprints String[]                @default([]) @map("answered_finding_fingerprints")
   // DI-21.212. The head and the review apps of the last "Needs your attention" post about review
   // apps that hold back an L4 merge, so one head posts it once.
-  reviewAppNoticeKey          String?             @map("review_app_notice_key")
+  reviewAppNoticeKey          String?                 @map("review_app_notice_key")
   // docs/specs/pr-body-for-humans.md, DI-21.220. The environment URL of the last successful
   // deployment on the head, and that head. A new head clears both until its own deployment.
-  previewUrl                  String?             @map("preview_url")
-  previewHeadSha              String?             @map("preview_head_sha")
+  previewUrl                  String?                 @map("preview_url")
+  previewHeadSha              String?                 @map("preview_head_sha")
   // docs/specs/check-file-policy.md. The check-defining files and the weakened test files of the change
   // against its base, and the head they belong to. A head that this names not is read from GitHub.
-  checkFiles                  String[]            @default([]) @map("check_files")
-  checkFilesHeadSha           String?             @map("check_files_head_sha")
+  checkFiles                  String[]                @default([]) @map("check_files")
+  checkFilesHeadSha           String?                 @map("check_files_head_sha")
   // docs/specs/sayso-early-review.md, DI-21.541. The open confirmed majors of the published patch, and
   // the head they belong to. They hold L4 until Sayso gives a finished review of that head.
-  openMajors                  String[]            @default([]) @map("open_majors")
-  openMajorsHeadSha           String?             @map("open_majors_head_sha")
+  openMajors                  String[]                @default([]) @map("open_majors")
+  openMajorsHeadSha           String?                 @map("open_majors_head_sha")
   // docs/specs/change-sets.md, DI-21.155. The last factoree/change-set commit status Factoree set on
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
-  changeSetStatusKey          String?             @map("change_set_status_key")
-  workflowId                  String              @map("workflow_id")
+  changeSetStatusKey          String?                 @map("change_set_status_key")
+  workflowId                  String                  @map("workflow_id")
   // docs/specs/webhook-recovery.md, DI-21.259. When the redelivery pass sent the one wake-up that
   // arms the re-read of a PR workflow from before `pr-reread`. Null until then.
-  rereadWokenAt               DateTime?           @map("reread_woken_at")
-  createdAt                   DateTime            @default(now()) @map("created_at")
-  updatedAt                   DateTime            @updatedAt @map("updated_at")
+  rereadWokenAt               DateTime?               @map("reread_woken_at")
+  createdAt                   DateTime                @default(now()) @map("created_at")
+  updatedAt                   DateTime                @updatedAt @map("updated_at")
   events                      PullRequestEvent[]
   deploys                     PullRequestDeploy[]
   triageDrops                 PullRequestTriageDrop[]
@@ -1548,29 +1562,33 @@ model SetupStatusChange {
 // kind of its newest tool call and the time of its newest output. It holds no tool input and no
 // text. A session of a run has the run id, a session of a setup run has the setup id.
 model SessionPulse {
-  id           String           @id @default(uuid())
-  tenantId     String           @map("tenant_id")
-  runId        String?          @map("run_id")
-  run          Run?             @relation(fields: [runId], references: [id], onDelete: Cascade)
-  setupId      String?          @map("setup_id")
-  setup        RepositorySetup? @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  id              String              @id @default(uuid())
+  tenantId        String              @map("tenant_id")
+  runId           String?             @map("run_id")
+  run             Run?                @relation(fields: [runId], references: [id], onDelete: Cascade)
+  setupId         String?             @map("setup_id")
+  setup           RepositorySetup?    @relation(fields: [setupId], references: [id], onDelete: Cascade)
   // docs/specs/retro-agent.md. The retro of a retro session, with the product it reads.
-  retroId      String?          @map("retro_id")
-  retro        Retro?           @relation(fields: [retroId], references: [id], onDelete: Cascade)
-  productId    String?          @map("product_id")
+  retroId         String?             @map("retro_id")
+  retro           Retro?              @relation(fields: [retroId], references: [id], onDelete: Cascade)
+  productId       String?             @map("product_id")
   // docs/specs/error-watch.md. The investigation of an investigator session.
   investigationId String?             @map("investigation_id")
   investigation   ErrorInvestigation? @relation(fields: [investigationId], references: [id], onDelete: Cascade)
-  role         String
+  // docs/specs/qa-sweep.md. The session of a QA sweep.
+  qaSessionId     String?             @map("qa_session_id")
+  qaSession       QaSession?          @relation(fields: [qaSessionId], references: [id], onDelete: Cascade)
+  role            String
   // read, edit, shell, browser or think.
-  toolKind     String           @map("tool_kind")
-  lastOutputAt DateTime         @map("last_output_at")
-  createdAt    DateTime         @default(now()) @map("created_at")
+  toolKind        String              @map("tool_kind")
+  lastOutputAt    DateTime            @map("last_output_at")
+  createdAt       DateTime            @default(now()) @map("created_at")
 
   @@index([runId, createdAt])
   @@index([setupId, createdAt])
   @@index([retroId, createdAt])
   @@index([investigationId, createdAt])
+  @@index([qaSessionId, createdAt])
   @@index([tenantId, createdAt])
   @@map("session_pulse")
 }
@@ -1578,25 +1596,25 @@ model SessionPulse {
 // docs/specs/retro-agent.md. The retro settings of one tenant. The Temporal Schedule
 // retro-<tenantId> follows them.
 model RetroSettings {
-  tenantId   String   @id @map("tenant_id")
-  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantId           String   @id @map("tenant_id")
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   // off, daily or weekly.
-  schedule   String   @default("off")
+  schedule           String   @default("off")
   // 1 (Monday) to 7 (Sunday). Only a weekly schedule reads it.
-  weekday    Int      @default(1)
-  hour       Int      @default(9)
+  weekday            Int      @default(1)
+  hour               Int      @default(9)
   // An IANA time zone.
-  timeZone   String   @default("UTC") @map("time_zone")
+  timeZone           String   @default("UTC") @map("time_zone")
   // The products a retro reads. Empty means every active product of the tenant.
-  productIds String[] @default([]) @map("product_ids")
+  productIds         String[] @default([]) @map("product_ids")
   // The runner, model and effort of the retro role. Null means the product's default.
-  runner     String?
-  model      String?
-  effort     String?
-  costCapUsd Float    @default(5) @map("cost_cap_usd")
+  runner             String?
+  model              String?
+  effort             String?
+  costCapUsd         Float    @default(5) @map("cost_cap_usd")
   // docs/specs/self-retro.md. "Share runs with the self retro", set by a tenant admin. Off by default.
-  shareWithSelfRetro Boolean @default(false) @map("share_with_self_retro")
-  updatedAt  DateTime @updatedAt @map("updated_at")
+  shareWithSelfRetro Boolean  @default(false) @map("share_with_self_retro")
+  updatedAt          DateTime @updatedAt @map("updated_at")
 
   @@map("retro_settings")
 }
@@ -2227,11 +2245,11 @@ model ProductionError {
 
 // docs/specs/error-watch.md. The events of one error in one hour, so a spike is computed the same way for each tool.
 model ProductionErrorCount {
-  tenantId String         @map("tenant_id")
-  errorId String          @map("error_id")
-  error   ProductionError @relation(fields: [errorId], references: [id], onDelete: Cascade)
-  hour    DateTime
-  events  Int
+  tenantId String          @map("tenant_id")
+  errorId  String          @map("error_id")
+  error    ProductionError @relation(fields: [errorId], references: [id], onDelete: Cascade)
+  hour     DateTime
+  events   Int
 
   @@id([errorId, hour])
   @@index([hour])
@@ -2293,4 +2311,201 @@ model ErrorInvestigation {
   @@index([tenantId, linearIssueId])
   @@index([productId, issueCreatedAt])
   @@map("error_investigation")
+}
+
+// docs/specs/qa-sweep.md. The QA sweep settings of one product. The Temporal Schedule qa-sweep-<productId>
+// follows them. No row means that the product has no schedule.
+model QaSettings {
+  productId            String   @id @map("product_id")
+  product              Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tenantId             String   @map("tenant_id")
+  // off, daily or weekly.
+  schedule             String   @default("off")
+  // 1 (Monday) to 7 (Sunday). Only a weekly schedule reads it.
+  weekday              Int      @default(1)
+  hour                 Int      @default(2)
+  // An IANA time zone.
+  timeZone             String   @default("UTC") @map("time_zone")
+  costCapUsd           Float    @default(10) @map("cost_cap_usd")
+  dailyIssueCap        Int      @default(5) @map("daily_issue_cap")
+  // The repositories that the operator leaves out, as owner/repo.
+  excludedRepositories String[] @default([]) @map("excluded_repositories")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@index([tenantId])
+  @@map("qa_settings")
+}
+
+// docs/specs/qa-sweep.md. One sweep of the repositories of one product.
+model QaSweep {
+  id           String      @id @default(uuid())
+  tenantId     String      @map("tenant_id")
+  productId    String      @map("product_id")
+  product      Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // running, finished or failed.
+  status       String
+  // schedule or manual.
+  trigger      String
+  // Why it ended early, or why it started no session.
+  reason       String?
+  costCapUsd   Float       @map("cost_cap_usd")
+  // Each repository: repositoryFullName, sha and the reason that Factoree did not sweep it, or null.
+  repositories Json        @default("[]")
+  // How many of its sandboxes a run took.
+  evictions    Int         @default(0)
+  startedAt    DateTime    @default(now()) @map("started_at")
+  endedAt      DateTime?   @map("ended_at")
+  sessions     QaSession[]
+  findings     QaFinding[]
+
+  @@index([productId, startedAt])
+  @@index([tenantId, startedAt])
+  @@map("qa_sweep")
+}
+
+// docs/specs/qa-sweep.md. One part of one repository that an explorer tests.
+model QaArea {
+  id                 String      @id @default(uuid())
+  tenantId           String      @map("tenant_id")
+  productId          String      @map("product_id")
+  product            Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  repositoryFullName String      @map("repository_full_name")
+  name               String
+  // What a user does there.
+  purpose            String
+  // 1 is the area that a user depends on most.
+  rank               Int
+  routes             String[]
+  sourcePaths        String[]    @map("source_paths")
+  // False when the newest list of the mapper does not hold it.
+  active             Boolean     @default(true)
+  // True when a file of the area changed since its last exploration.
+  changed            Boolean     @default(false)
+  lastExploredSha    String?     @map("last_explored_sha")
+  lastExploredAt     DateTime?   @map("last_explored_at")
+  createdAt          DateTime    @default(now()) @map("created_at")
+  sessions           QaSession[]
+  findings           QaFinding[]
+
+  @@unique([productId, repositoryFullName, name])
+  @@index([tenantId])
+  @@map("qa_area")
+}
+
+// docs/specs/qa-sweep.md. One agent session of a sweep. A session that a run ended starts once more as a new row.
+model QaSession {
+  id                 String         @id @default(uuid())
+  tenantId           String         @map("tenant_id")
+  productId          String         @map("product_id")
+  sweepId            String         @map("sweep_id")
+  sweep              QaSweep        @relation(fields: [sweepId], references: [id], onDelete: Cascade)
+  // mapper, explorer or refuter.
+  role               String
+  repositoryFullName String         @map("repository_full_name")
+  sha                String
+  areaId             String?        @map("area_id")
+  area               QaArea?        @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  // The finding of a refuter session.
+  findingId          String?        @map("finding_id")
+  finding            QaFinding?     @relation("refuted", fields: [findingId], references: [id], onDelete: Cascade)
+  // running, finished, failed or taken: a run took its sandbox.
+  status             String
+  reason             String?
+  // The part of the cost cap that the session holds while it runs, and its spend limit.
+  budgetUsd          Float          @map("budget_usd")
+  costUsd            Float?         @map("cost_usd")
+  runner             String?
+  model              String?
+  effort             String?
+  promptVersion      String?        @map("prompt_version")
+  startedAt          DateTime       @default(now()) @map("started_at")
+  endedAt            DateTime?      @map("ended_at")
+  findings           QaFinding[]    @relation("found")
+  pulses             SessionPulse[]
+
+  @@index([sweepId, role])
+  @@index([productId, startedAt])
+  @@index([tenantId, startedAt])
+  @@index([areaId, startedAt])
+  @@map("qa_session")
+}
+
+// docs/specs/qa-sweep.md. One finding of an explorer, with what Factoree showed about it.
+model QaFinding {
+  id                    String           @id @default(uuid())
+  tenantId              String           @map("tenant_id")
+  productId             String           @map("product_id")
+  product               Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sweepId               String           @map("sweep_id")
+  sweep                 QaSweep          @relation(fields: [sweepId], references: [id], onDelete: Cascade)
+  sessionId             String           @map("session_id")
+  session               QaSession        @relation("found", fields: [sessionId], references: [id], onDelete: Cascade)
+  areaId                String?          @map("area_id")
+  area                  QaArea?          @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  repositoryFullName    String           @map("repository_full_name")
+  sha                   String
+  // fault, expectation or look.
+  kind                  String
+  title                 String
+  description           String
+  // What an expectation cites: kind, name and quote.
+  source                Json?
+  // The validation plan entry of the reproduction, without its assertion id. Null for a look.
+  entry                 Json?
+  // The runs of the reproduction: result, signature and reason.
+  replays               Json             @default("[]")
+  // proven, flaky, not_reproduced, not_checked or shown (a look). Null while Factoree repeats it.
+  result                String?
+  signature             String?
+  // real, not_a_bug or unsure, from the refuter, with its reason and cited lines.
+  verdict               String?
+  verdictReason         String?          @map("verdict_reason")
+  citations             Json             @default("[]")
+  // open, issue, fixed, dismissed or counted: it counts on another finding.
+  state                 String           @default("open")
+  stateAt               DateTime         @default(now()) @map("state_at")
+  // The finding that this one counts on.
+  countedOnId           String?          @map("counted_on_id")
+  countedOn             QaFinding?       @relation("counted", fields: [countedOnId], references: [id], onDelete: SetNull)
+  counted               QaFinding[]      @relation("counted")
+  // How many findings it stands for, itself included.
+  seen                  Int              @default(1)
+  lastSeenAt            DateTime         @default(now()) @map("last_seen_at")
+  // not_a_bug, will_not_fix or duplicate.
+  dismissReason         String?          @map("dismiss_reason")
+  dismissedBy           String?          @map("dismissed_by")
+  linearIssueId         String?          @map("linear_issue_id")
+  linearIssueIdentifier String?          @map("linear_issue_identifier")
+  linearIssueUrl        String?          @map("linear_issue_url")
+  issueCreatedAt        DateTime?        @map("issue_created_at")
+  // The person who created the issue. Null when Factoree created it.
+  issueCreatedBy        String?          @map("issue_created_by")
+  delegated             Boolean          @default(false)
+  createdAt             DateTime         @default(now()) @map("created_at")
+  images                QaFindingImage[]
+  refutations           QaSession[]      @relation("refuted")
+
+  @@index([productId, state])
+  @@index([productId, repositoryFullName, kind, signature])
+  @@index([productId, issueCreatedAt])
+  @@index([tenantId, linearIssueId])
+  @@index([sweepId])
+  @@map("qa_finding")
+}
+
+// docs/specs/qa-sweep.md. A screenshot of a finding: from the explorer, or from the first run that showed it.
+model QaFindingImage {
+  id          String    @id @default(uuid())
+  tenantId    String    @map("tenant_id")
+  findingId   String    @map("finding_id")
+  finding     QaFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  // explorer or replay.
+  origin      String
+  contentType String    @map("content_type")
+  bytes       Bytes
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@unique([findingId, origin])
+  @@index([tenantId])
+  @@map("qa_finding_image")
 }

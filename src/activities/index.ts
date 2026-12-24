@@ -79,6 +79,8 @@ import { createRetroActivities, type RetroActivities, type RetroActivityDependen
 import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActivityDependencies } from "./self-retro.activities.js";
 import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
 import type { ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
+import type { RunFindings } from "~/domain/qa-sweep/replay.js";
+import { createQaSweepActivities, type QaSweepActivities, type QaSweepActivityDependencies } from "./qa-sweep.activities.js";
 import { createErrorWatchActivities, type ErrorWatchActivities, type ErrorWatchActivityDependencies } from "./error-watch.activities.js";
 import { createTestReviewActivities, type TestReviewActivities, type TestReviewActivityDependencies } from "./test-review.activities.js";
 import { withHeartbeats } from "./heartbeat.js";
@@ -129,7 +131,7 @@ const NO_SELF_RETRO_ACTIVITIES: SelfRetroActivities = {
   finishSelfRetro: noSelfRetro,
 };
 
-/** A worker with no test review wiring, as in a test, fails a test review activity with a clear message. */
+/** A worker with no wiring for a background workflow, as in a test, fails its activities with a clear message. */
 const noErrorWatch = (): Promise<never> => Promise.reject(new Error("this worker holds no error watch dependencies"));
 const NO_ERROR_WATCH_ACTIVITIES: ErrorWatchActivities = {
   syncErrorIssues: noErrorWatch,
@@ -142,6 +144,25 @@ const NO_ERROR_WATCH_ACTIVITIES: ErrorWatchActivities = {
   reproduceError: noErrorWatch,
   createErrorIssue: noErrorWatch,
   finishErrorInvestigation: noErrorWatch,
+};
+
+const noQaSweep = (): Promise<never> => Promise.reject(new Error("this worker holds no QA sweep dependencies"));
+const NO_QA_SWEEP_ACTIVITIES: QaSweepActivities = {
+  claimQaSweep: () => Promise.resolve(null),
+  syncQaIssues: noQaSweep,
+  prepareQaSweep: noQaSweep,
+  nextQaWork: noQaSweep,
+  startQaSessionAgain: noQaSweep,
+  mapQaAreas: noQaSweep,
+  exploreQaArea: noQaSweep,
+  replayQaFinding: noQaSweep,
+  failQaFinding: noQaSweep,
+  claimQaRefuter: noQaSweep,
+  refuteQaFinding: noQaSweep,
+  createQaIssue: noQaSweep,
+  waitingQaIssues: () => Promise.resolve([]),
+  failQaSession: noQaSweep,
+  finishQaSweep: noQaSweep,
 };
 
 const noTestReview = (): Promise<never> => Promise.reject(new Error("this worker holds no test review dependencies"));
@@ -163,6 +184,10 @@ export interface ActivityDependencies {
   testReview?: TestReviewActivityDependencies | undefined;
   /** docs/specs/error-watch.md. Absent in a test that starts no error watch. */
   errorWatch?: ErrorWatchActivityDependencies | undefined;
+  /** docs/specs/qa-sweep.md. Absent in a test that starts no QA sweep. */
+  qaSweep?: QaSweepActivityDependencies | undefined;
+  /** docs/specs/qa-sweep.md. Finds the QA finding of a run. Absent, no run has one. */
+  qaFindings?: RunFindings | undefined;
   /** docs/specs/error-watch.md. Finds the production error of a run and of an issue. Absent, no issue has one. */
   productionErrors?: (ProductionErrorIssues & Pick<RunErrors, "ofRun">) | undefined;
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
@@ -516,6 +541,13 @@ export const HEARTBEAT_ACTIVITIES = [
   "investigateError",
   "reproduceError",
   "runSelfRetroSession",
+  // docs/specs/qa-sweep.md. Linear is read once per issue, and the rest run in a sandbox.
+  "syncQaIssues",
+  "prepareQaSweep",
+  "mapQaAreas",
+  "exploreQaArea",
+  "replayQaFinding",
+  "refuteQaFinding",
   // docs/specs/test-review.md. Each one holds a sandbox, and the fault check runs for hours.
   "proposeTestReport",
   "measureTests",
@@ -596,6 +628,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     events: dependencies.events,
     refinement: dependencies.refinement,
     productionErrors: dependencies.productionErrors,
+    qaFindings: dependencies.qaFindings,
     logger: dependencies.logger,
     agent: {
       sandbox: dependencies.sandbox,
@@ -899,6 +932,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   }),
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
   ...(dependencies.errorWatch === undefined ? NO_ERROR_WATCH_ACTIVITIES : createErrorWatchActivities(dependencies.errorWatch)),
+  ...(dependencies.qaSweep === undefined ? NO_QA_SWEEP_ACTIVITIES : createQaSweepActivities(dependencies.qaSweep)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
   ...(dependencies.webhookRedelivery === undefined

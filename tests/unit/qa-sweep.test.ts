@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { chooseWork, type WorkInput, type WorkRepository } from "~/domain/qa-sweep/choose-work.js";
+import { localStorageState } from "~/domain/qa-sweep/local-storage-state.js";
+import type { QaAreaRecord } from "~/domain/qa-sweep/qa-sweep.js";
+import { judgeReplays, type ReplayRun } from "~/domain/qa-sweep/replay.js";
+
+const at = (day: number): Date => new Date(Date.UTC(2026, 0, day));
+const repository = (name: string, change: Partial<WorkRepository> = {}): WorkRepository => ({ repositoryFullName: name, sha: "new", mappedSha: "new", lastExplorerAt: null, ...change });
+const area = (repositoryFullName: string, name: string, change: Partial<QaAreaRecord> = {}): QaAreaRecord => ({
+  id: `${repositoryFullName}/${name}`,
+  repositoryFullName,
+  name,
+  purpose: "",
+  rank: 1,
+  routes: [],
+  sourcePaths: [],
+  active: true,
+  changed: false,
+  lastExploredSha: null,
+  lastExploredAt: null,
+  createdAt: at(1),
+  ...change,
+});
+const explored = (day: number, change: Partial<QaAreaRecord> = {}): Partial<QaAreaRecord> => ({ lastExploredSha: "old", lastExploredAt: at(day), ...change });
+const choose = (input: Partial<WorkInput>): string => {
+  const choice = chooseWork({ repositories: [repository("a")], areas: [], sessions: [], explorersBefore: 0, ...input });
+  return choice.kind === "explore" ? choice.area.id : choice.kind === "map" ? `map ${choice.repository.repositoryFullName}` : choice.kind;
+};
+
+describe("the next session of a QA sweep (docs/specs/qa-sweep.md, Areas)", () => {
+  it("takes areas never explored by rank, then changed ones, then the one explored longest ago", () => {
+    const areas = [area("a", "old", explored(2)), area("a", "changed", explored(9, { changed: true })), area("a", "second", { rank: 2 }), area("a", "first")];
+    const order: string[] = [];
+    for (let left = areas; left.length > 0; left = left.filter((entry) => entry.id !== order.at(-1))) order.push(choose({ areas: left }));
+    expect(order).toEqual(["a/first", "a/second", "a/changed", "a/old"]);
+  });
+
+  it("gives every third explorer the area that waited longest", () => {
+    const areas = [area("a", "new", { createdAt: at(20) }), area("a", "waits", explored(2))];
+    expect([0, 1, 2].map((explorersBefore) => choose({ areas, explorersBefore }))).toEqual(["a/new", "a/new", "a/waits"]);
+  });
+
+  it("lets the repositories take turns, and maps a repository with a new commit first", () => {
+    const repositories = [repository("a", { lastExplorerAt: at(5) }), repository("b", { lastExplorerAt: at(4) })];
+    expect(choose({ repositories, areas: [area("a", "x"), area("b", "y")] })).toBe("b/y");
+    expect(choose({ repositories: [repositories[0]!, repository("b", { mappedSha: "old" })], areas: [area("a", "x"), area("b", "y")] })).toBe("map b");
+  });
+
+  it("starts nothing when every area was explored at this commit, and waits for a mapper that still runs", () => {
+    expect(choose({ areas: [area("a", "x", { lastExploredSha: "new", lastExploredAt: at(3) })] })).toBe("none");
+    const mapper = { role: "mapper" as const, repositoryFullName: "a", areaId: null };
+    expect(choose({ repositories: [repository("a", { mappedSha: null })], sessions: [{ ...mapper, status: "running" }] })).toBe("wait");
+    // A mapper that failed does not start again in the same sweep.
+    expect(choose({ repositories: [repository("a", { mappedSha: null })], sessions: [{ ...mapper, status: "failed" }] })).toBe("none");
+  });
+});
+
+describe("the result of the runs of a reproduction", () => {
+  const entry = { kind: "http", requests: [{ method: "POST", path: "/api/teams/7?x=1" }] };
+  const run = (result: ReplayRun["result"], ...signatures: string[]): ReplayRun => ({ result, signatures, reason: "" });
+  const judge = (...runs: ReplayRun[]): string | undefined => judgeReplays(entry, runs)?.result;
+
+  it("proves a finding only when 3 runs fail with one signature that all share", () => {
+    expect(judge(run("failed", "s"), run("failed", "s"))).toBeUndefined();
+    expect(judge(run("failed", "s"), run("failed", "t", "s"), run("failed", "s"))).toBe("proven");
+    expect(judge(run("failed", "s"), run("failed", "t"), run("failed", "s"))).toBe("flaky");
+    expect(judge(run("passed"), run("failed", "s"), run("passed"))).toBe("flaky");
+    expect(judge(run("passed"), run("other"), run("passed"))).toBe("not_reproduced");
+    expect(judge(run("blocked"))).toBe("not_checked");
+  });
+});
+
+describe("the sign-in of an account for a browser inside the sandbox", () => {
+  it("moves the cookies and the storage of the public preview to localhost, and no other", () => {
+    const state = JSON.parse(
+      localStorageState(
+        JSON.stringify({
+          cookies: [
+            { name: "sid", domain: "4173-box.preview.test", secure: true, sameSite: "None" },
+            { name: "other", domain: "login.example.test", secure: true, sameSite: "None" },
+          ],
+          origins: [{ origin: "https://4173-box.preview.test", localStorage: [{ name: "token", value: "t" }] }],
+        }),
+        "https://4173-box.preview.test",
+        "http://localhost:4173",
+      ),
+    ) as unknown;
+    expect(state).toEqual({
+      cookies: [
+        { name: "sid", domain: "localhost", secure: false, sameSite: "Lax" },
+        { name: "other", domain: "login.example.test", secure: true, sameSite: "None" },
+      ],
+      origins: [{ origin: "http://localhost:4173", localStorage: [{ name: "token", value: "t" }] }],
+    });
+  });
+});

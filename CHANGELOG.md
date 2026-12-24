@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- QA sweeps. On a schedule or with "Run now", agents use the running product and look for defects. A mapper lists the areas of each repository, and an explorer uses one area at a time without its source code. Factoree repeats each finding 3 times in new sandboxes, and a refuter reads the code and tries to disprove it. When the app breaks each time and the refuter agrees, Factoree creates one Linear issue and delegates it. Sweeps are off by default (docs/specs/qa-sweep.md, DI-21.617 to DI-21.624, #127). Migration `20261231172000_qa_sweep` adds the tables.
+- The page "QA", with each sweep, its cost, the areas, and each finding with its runs, screenshot and refuter verdict. A person creates the issue of a finding that Factoree does not send itself, or dismisses it with a reason.
+- The section "QA sweeps" on the product page: schedule, cost cap, daily issue cap and repositories.
+- The agent roles "Mapper", "Explorer" and "Refuter" in the agent settings and in the cost of a product. The factory floor shows each explorer at the intake of its line.
+- The browser steps `press` and `select` in a validation plan.
+
+### Changed
+
+- The fix of a QA finding or of a reproduced production error runs the exact check that failed before it. A validator can no longer replace it (DI-21.615). Migration `20261231171900_frozen_check` adds one column.
+- The browser driver records page errors and responses of 500 or more. Only the check of a fault fails on them (DI-21.616).
+- The first QA sweep of a product adds the risk cap `qa-sweep: L3`.
+
+### Security
+
+- An explorer cannot open the source code in its sandbox, and no session of a sweep holds a product secret except its runner credential (DI-21.618).
+
 ## [0.46.0] - 2026-12-23
 
 ### Added

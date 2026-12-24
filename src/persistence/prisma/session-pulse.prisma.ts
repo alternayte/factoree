@@ -3,6 +3,7 @@ import type { AgentSessionRole } from "~/domain/runs/agent-session.js";
 import { TOOL_KINDS, type SessionPulse, type SessionPulseReader, type SessionPulseRecorder, type ToolKind } from "~/domain/runs/session-pulse.js";
 import { parseRetroSessionRunId } from "~/domain/retro/retro-settings.js";
 import { parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
+import { parseQaSandboxRunId } from "~/domain/qa-sweep/qa-sweep.js";
 import { isTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 
 const SETUP_OWNER = "setup:";
@@ -34,14 +35,19 @@ export class PrismaSessionPulseStore implements SessionPulseRecorder, SessionPul
     const investigation =
       investigationId === null ? null : await this.prisma.errorInvestigation.findUnique({ where: { id: investigationId }, select: { productId: true } });
     if (investigationId !== null && investigation === null) return;
+    // docs/specs/qa-sweep.md. A session of a sweep runs under `qa-sweep:<sweepId>:<sessionId>`.
+    const qaSessionId = parseQaSandboxRunId(pulse.owner)?.part ?? null;
+    const qaSession = qaSessionId === null ? null : await this.prisma.qaSession.findUnique({ where: { id: qaSessionId }, select: { productId: true } });
+    if (qaSessionId !== null && qaSession === null) return;
     await this.prisma.sessionPulse.create({
       data: {
         tenantId: pulse.tenantId,
-        runId: setup || retro !== null || investigationId !== null ? null : pulse.owner,
+        runId: setup || retro !== null || investigationId !== null || qaSessionId !== null ? null : pulse.owner,
         setupId: setup ? pulse.owner.slice(SETUP_OWNER.length) : null,
         retroId: retro?.retroId ?? null,
         investigationId,
-        productId: retro?.productId ?? investigation?.productId ?? null,
+        qaSessionId,
+        productId: retro?.productId ?? investigation?.productId ?? qaSession?.productId ?? null,
         role: pulse.role,
         toolKind: pulse.toolKind,
         lastOutputAt: pulse.lastOutputAt,
