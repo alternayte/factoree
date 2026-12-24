@@ -521,6 +521,9 @@ model ValidationAssertion {
   // docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions the assertion proves. Empty
   // for every other assertion and in an older contract.
   decisions            String[]                    @default([])
+  // docs/specs/qa-sweep.md, DI-21.615. The repository, plan entry and test file of the check that
+  // Factoree saw fail before the run. Null for every other assertion.
+  frozenCheck          Json?                       @map("frozen_check")
   evidenceRows         Evidence[]
   results              ValidationAssertionResult[]
   baseOutcomes         ValidationBaseOutcome[]

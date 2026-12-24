@@ -14,8 +14,10 @@ import type {
   BrowserSignInResult,
   BrowserStepResult,
 } from "../../../domain/validation/browser-driver.js";
+import { routeOf, type FaultSignal } from "../../../domain/validation/fault-signals.js";
 import {
   HOLD_LIMIT_MS,
+  isInteraction,
   stepSelectorOf,
   type BrowserStep,
   type FailRequestStatus,
@@ -26,6 +28,8 @@ import { describeLimit } from "../../../domain/validation/browser-limits.js";
 const MIN_STEP_TIMEOUT_MS = 1000;
 /** GitHub issue 47. The wait between two reads of an expectText step. */
 const EXPECT_TEXT_POLL_MS = 250;
+/** DI-21.616. The least time a settling page gets, because an idle network says nothing about its timers. */
+const SETTLE_FLOOR_MS = 500;
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -63,9 +67,7 @@ const isStrictModeViolation = (error: unknown): boolean =>
  * or null when the step failed for another reason.
  */
 const selectorFailureOf = (step: BrowserStep, index: number, error: unknown): BrowserSelectorFailure | null => {
-  if (step.action !== "click" && step.action !== "fill" && step.action !== "expectVisible" && step.action !== "expectText") {
-    return null;
-  }
+  if (!("selector" in step)) return null;
   if (isStrictModeViolation(error)) return { index, action: step.action, selector: step.selector, kind: "strict_mode" };
   if (error instanceof StepTimeoutError && error.locator) {
     return { index, action: step.action, selector: step.selector, kind: "timeout" };
@@ -138,6 +140,8 @@ class NetworkControl {
   constructor(
     private readonly page: Page,
     private readonly holdLimitMs: number,
+    /** Called with the method and the URL of each request before Factoree makes it fail. */
+    private readonly onFail: (request: string) => void,
   ) {}
 
   async hold(pattern: string): Promise<BrowserControlledRequest[]> {
@@ -196,6 +200,7 @@ class NetworkControl {
         autoReleased: false,
         failedWith: status,
       });
+      this.onFail(`${request.method()} ${request.url()}`);
       if (status === "network") {
         await route.abort("failed").catch(() => undefined);
       } else {
@@ -235,6 +240,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
 
     const consoleLines: string[] = [];
     const network: BrowserNetworkEntry[] = [];
+    const faults: FaultSignal[] = [];
     const artifacts: BrowserArtifact[] = [];
     const steps: BrowserStepResult[] = [];
     let failureReason: string | null = null;
@@ -262,19 +268,28 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       page.on("console", (message) => {
         consoleLines.push(`${message.type()}: ${message.text()}`);
       });
+      // DI-21.616. A step that Factoree makes fail, and a host other than the preview, say nothing
+      // about the app.
+      const previewOrigin = new URL(scenario.baseUrl).origin;
+      const injected = new Set<string>();
+      page.on("pageerror", (error) => {
+        faults.push({ kind: "page_error", route: routeOf(page.url()), message: `${error.name}: ${error.message}` });
+      });
       page.on("response", (response) => {
-        network.push({
-          method: response.request().method(),
-          url: response.url(),
-          status: response.status(),
-        });
+        const method = response.request().method();
+        const url = response.url();
+        const status = response.status();
+        network.push({ method, url, status });
+        if (status >= 500 && !injected.has(`${method} ${url}`) && url.startsWith(`${previewOrigin}/`)) {
+          faults.push({ kind: "server_error", route: routeOf(url), method, status });
+        }
       });
       // A request that fails as a network error has no response. A failRequest with `network`
       // makes one, and the network evidence must show it.
       page.on("requestfailed", (request) => {
         network.push({ method: request.method(), url: request.url(), status: null });
       });
-      control = new NetworkControl(page, this.holdLimitMs);
+      control = new NetworkControl(page, this.holdLimitMs, (request) => injected.add(request));
       const controlledSteps: Array<{ result: BrowserStepResult; url: string }> = [];
 
       // Issue #44, DI-21.68. Each step gets the fixed step limit, and no step runs past the
@@ -332,6 +347,10 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
             scenario.onStep?.({ kind: "timed_out", index, action: step.action, selector: error.selector, limitMs: error.limitMs });
           }
         }
+      }
+      if (scenario.settleMs !== undefined && !aborted()) {
+        await page.waitForLoadState("networkidle", { timeout: scenario.settleMs }).catch(() => undefined);
+        await page.waitForTimeout(SETTLE_FLOOR_MS).catch(() => undefined);
       }
       // Issue #44, DI-21.71. A stopped scenario proves nothing, so it returns no result.
       signal?.throwIfAborted();
@@ -425,6 +444,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         selectorFailure,
         pageHtml,
         blankPage,
+        faults,
       };
     } finally {
       signal?.removeEventListener("abort", onAbort);
@@ -509,7 +529,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
     /** The scenario deadline, or the sign-in deadline. No wait runs past it. */
     deadline: number,
   ): Promise<string> {
-    if ((step.action === "click" || step.action === "fill") && ready.pending) {
+    if (isInteraction(step) && ready.pending) {
       await this.waitUntilReady(page, ready, timeoutMs, deadline);
       ready.pending = false;
       // The click or fill takes its own step limit, inside what is left of the deadline.
@@ -549,6 +569,22 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
           step.selector,
         );
         return `Filled ${step.selector} with the given value.`;
+      }
+      case "press": {
+        await timed(
+          page.locator(step.selector).press(step.key, { timeout: timeoutMs }),
+          `The selector \`${step.selector}\` never matched an element that takes a key within ${limit}.`,
+          step.selector,
+        );
+        return `Pressed ${step.key} on ${step.selector}.`;
+      }
+      case "select": {
+        await timed(
+          page.locator(step.selector).selectOption(step.value, { timeout: timeoutMs }),
+          `The selector \`${step.selector}\` never matched a select element with the option "${step.value}" within ${limit}.`,
+          step.selector,
+        );
+        return `Selected "${step.value}" in ${step.selector}.`;
       }
       case "reload": {
         await timed(page.reload({ timeout: timeoutMs }), `The page did not reload within ${limit}.`, null);

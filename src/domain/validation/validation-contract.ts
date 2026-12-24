@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
+import type { FrozenCheck } from "./frozen-check.js";
 
 /** SDD section 24 fixes the document schema version. */
 export const VALIDATION_CONTRACT_VERSION = 1 as const;
@@ -64,6 +65,11 @@ export interface ValidationAssertion {
    * the assertion proves, as data. Absent when it proves none, and in an older contract.
    */
   decisions?: string[];
+  /**
+   * docs/specs/qa-sweep.md, DI-21.615. The check that Factoree saw fail before the run. Factoree puts
+   * it in each plan of the run itself. Absent for every other assertion.
+   */
+  check?: FrozenCheck;
 }
 
 /** docs/specs/proof-without-a-page.md. The predicted result of a check at the base SHA. */
@@ -178,6 +184,9 @@ const assertionBlock = (assertion: ValidationAssertion): string[] => [
   `- preconditions: ${assertion.preconditions.length === 0 ? "none" : assertion.preconditions.join("; ")}`,
   ...(assertion.testPath === undefined ? [] : [`- test path: ${assertion.testPath}`]),
   ...(assertion.onBase === undefined ? [] : [`- on base: ${assertion.onBase}`]),
+  ...(assertion.check === undefined
+    ? []
+    : ["- frozen check: Factoree runs the check that showed the defect. Write no plan entry for this assertion. Factoree ignores one, and replaces its test file."]),
   "",
 ];
 

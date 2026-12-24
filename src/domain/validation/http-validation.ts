@@ -2,6 +2,7 @@ import type { AssertionOutcome, EvidenceArtifact } from "~/domain/validation/val
 import type { ValidationAssertion } from "~/domain/validation/validation-contract.js";
 import type { HttpPlanRequest, HttpPoll } from "~/domain/validation/validation-plan.js";
 import type { Redactor } from "~/telemetry/redaction.js";
+import { describeSignal, routeOf, type FaultSignal } from "~/domain/validation/fault-signals.js";
 import { resolvePreviewUrl } from "~/domain/validation/preview-url.js";
 
 /** SDD section 38. What one HTTP transport call returned. */
@@ -28,6 +29,8 @@ export interface ExecuteHttpAssertionInput {
   setup?: readonly HttpPlanRequest[] | undefined;
   /** docs/specs/check-faults.md. Sends the check again until it matches or the timeout ends. */
   poll?: HttpPoll | undefined;
+  /** docs/specs/qa-sweep.md, DI-21.616. The check of a fault: each status below 500 passes. */
+  failOnFault?: boolean | undefined;
   /** A test passes a sleep that returns at once and a clock it moves. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -209,6 +212,14 @@ export const executeHttpAssertion = async (
 
   // docs/specs/check-faults.md. Each setup request must answer its own status before the check runs.
   const setupRecords: Array<{ method: string; path: string; expectStatus: number; status: number }> = [];
+  const faults: FaultSignal[] = [];
+  const faultOf = (sent: HttpPlanRequest, status: number): FaultSignal => ({
+    kind: "server_error",
+    route: redactor.redactText(routeOf(new URL(sent.path, baseUrl).href)),
+    method: sent.method,
+    status,
+  });
+  const withFaults = (outcome: AssertionOutcome): AssertionOutcome => (faults.length === 0 ? outcome : { ...outcome, faults });
   for (const [index, setup] of setupRequests.entries()) {
     const label = `The setup request ${String(index + 1)}, ${setup.method} ${redactor.redactText(setup.path)},`;
     const sent = await send(setup, baseUrl, fetchImpl, redactor);
@@ -219,15 +230,16 @@ export const executeHttpAssertion = async (
       return blocked(assertion, setup, redactor, `${label} failed in transport: ${sent.message}`, sent.message, { setup: setupRecords });
     }
     setupRecords.push({ method: setup.method, path: redactor.redactText(setup.path), expectStatus: setup.expectStatus, status: sent.response.status });
+    if (sent.response.status >= 500) faults.push(faultOf(setup, sent.response.status));
     if (sent.response.status !== setup.expectStatus) {
       const metadata = { method: request.method, path: redactedPath, expectStatus: request.expectStatus, expectBodyContains: redactedExpectBodyContains, passed: false, setup: setupRecords };
-      return {
+      return withFaults({
         assertionId: assertion.id,
         method: assertion.method,
         result: "FAIL",
         reason: `${label} expected status ${String(setup.expectStatus)} but observed ${String(sent.response.status)}, so the check did not run.`,
         artifacts: [buildArtifact(assertion.id, metadata)],
-      };
+      });
     }
   }
 
@@ -250,10 +262,11 @@ export const executeHttpAssertion = async (
     }
     response = sent.response;
     redactedResponseBody = redactBody(response.body, redactor);
-    statusMatches = response.status === request.expectStatus;
+    statusMatches = input.failOnFault === true ? response.status < 500 : response.status === request.expectStatus;
     // The match reads the untruncated redacted body. Truncation is a storage rule, and it must
     // never turn a correct implementation into a FAIL.
     bodyMatches =
+      input.failOnFault === true ||
       request.expectBodyContains === null ||
       (redactedResponseBody !== null && redactedResponseBody.includes(request.expectBodyContains));
     if ((statusMatches && bodyMatches) || input.poll === undefined) break;
@@ -261,6 +274,7 @@ export const executeHttpAssertion = async (
     await sleep(input.poll.intervalSeconds * 1000);
   }
   const waitedMs = now() - started;
+  if (response.status >= 500) faults.push(faultOf(request, response.status));
 
   const sanitizedResponseHeaders = sanitizeHeaders(response.headers, redactor);
   const sanitizedResponseBody = truncateBody(redactedResponseBody);
@@ -295,12 +309,14 @@ export const executeHttpAssertion = async (
       assertionId: assertion.id,
       method: assertion.method,
       result: "PASS",
-      reason: `${before}${request.method} ${redactedPath} returned the expected status ${String(request.expectStatus)}${after}.`,
+      reason: `${before}${request.method} ${redactedPath} returned ${input.failOnFault === true ? `${String(response.status)}, so the app did not break` : `the expected status ${String(request.expectStatus)}`}${after}.`,
       artifacts: [artifact],
     };
   }
 
-  const reason = !statusMatches
+  const reason = input.failOnFault === true && faults.length > 0
+    ? `${before}${faults.map(describeSignal).join(" ")}`
+    : !statusMatches
     ? `${before}${request.method} ${redactedPath} expected status ${String(request.expectStatus)} but observed ${String(response.status)}${after}.`
     : `${before}${request.method} ${redactedPath} expected the response body to hold "${String(redactedExpectBodyContains)}", which was absent${after}.`;
 
@@ -310,5 +326,6 @@ export const executeHttpAssertion = async (
     result: "FAIL",
     reason,
     artifacts: [artifact],
+    ...(faults.length === 0 ? {} : { faults }),
   };
 };

@@ -9,6 +9,7 @@ import {
   type OnBase,
 } from "./validation-contract.js";
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
+import type { FrozenCheck } from "./frozen-check.js";
 
 /** One acceptance criterion Refinement proposed, or one a human stated. */
 export interface ValidationCriterion {
@@ -29,6 +30,8 @@ export interface ValidationCriterion {
   onBase?: OnBase;
   /** docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions the criterion comes from. */
   decisions?: string[];
+  /** docs/specs/qa-sweep.md, DI-21.615. The check that Factoree saw fail before the run. */
+  check?: FrozenCheck;
 }
 
 export interface BuildValidationContractInput {
@@ -152,6 +155,7 @@ const assertionsOf = (criteria: ValidationCriterion[]): ValidationAssertion[] =>
       ...(method === "test" && criterion.target !== undefined && criterion.target.trim() !== "" ? { testPath: criterion.target.trim() } : {}),
       ...(criterion.onBase === undefined ? {} : { onBase: criterion.onBase }),
       ...(criterion.decisions === undefined || criterion.decisions.length === 0 ? {} : { decisions: [...criterion.decisions] }),
+      ...(criterion.check === undefined ? {} : { check: criterion.check }),
     });
   }
 

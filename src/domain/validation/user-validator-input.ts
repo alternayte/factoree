@@ -74,6 +74,8 @@ export const PLAN_SCHEMA = [
   '- { "action": "goto", "path": "/" } with a path relative to the preview',
   '- { "action": "click", "selector": string }',
   '- { "action": "fill", "selector": string, "value": string }',
+  '- { "action": "press", "selector": string, "key": string } presses a key on the element, such as "Enter", "Escape" or "Control+S"',
+  '- { "action": "select", "selector": string, "value": string } selects the option of a select element with that value or that label',
   '- { "action": "reload" }',
   '- { "action": "expectText", "selector": string, "text": string } passes when the element contains the text. It waits up to the step limit for the text to appear, so an asynchronous state needs no extra wait',
   '- { "action": "expectVisible", "selector": string } waits up to the step limit for the element to become visible',

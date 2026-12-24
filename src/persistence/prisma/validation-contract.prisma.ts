@@ -1,5 +1,6 @@
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { isFrozenCheck } from "~/domain/validation/frozen-check.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type {
   SaveValidationContractInput,
@@ -55,6 +56,7 @@ interface AssertionRow {
   onBase?: string | null;
   testPath?: string | null;
   decisions?: string[];
+  frozenCheck?: unknown;
 }
 
 interface ContractRow {
@@ -84,6 +86,7 @@ const toAssertion = (row: AssertionRow): StoredValidationAssertion => ({
   ...(row.testPath === null || row.testPath === undefined ? {} : { testPath: row.testPath }),
   // docs/specs/pr-comments.md, DI-21.454. An assertion that proves no human decision holds no key.
   ...(row.decisions === undefined || row.decisions.length === 0 ? {} : { decisions: row.decisions }),
+  ...(isFrozenCheck(row.frozenCheck) ? { check: row.frozenCheck } : {}),
 });
 
 const toStored = (row: ContractRow): StoredValidationContract => ({
@@ -154,6 +157,7 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
               onBase: assertion.onBase ?? null,
               testPath: assertion.testPath ?? null,
               decisions: assertion.decisions ?? [],
+              ...(assertion.check === undefined ? {} : { frozenCheck: assertion.check as unknown as Prisma.InputJsonValue }),
             })),
           },
         },
@@ -216,6 +220,7 @@ export class PrismaValidationContractStore implements ValidationContractStore, V
               onBase: assertion.onBase ?? null,
               testPath: assertion.testPath ?? null,
               decisions: assertion.decisions ?? [],
+              ...(assertion.frozenCheck === null ? {} : { frozenCheck: assertion.frozenCheck }),
             })),
           },
         },

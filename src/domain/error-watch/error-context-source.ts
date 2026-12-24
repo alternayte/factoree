@@ -34,7 +34,7 @@ export const renderErrorContext = ({ investigation, error }: { investigation: Er
           ),
           ...(reproduction.testFile === null
             ? []
-            : section(`Test file ${reproduction.testFile.path}`, `Add this file with this content, unless the repository holds it already.\n\n${reproduction.testFile.content}`)),
+            : section(`Test file ${reproduction.testFile.path}`, `Add this file with this content, unless the repository holds it already. Factoree runs the check with exactly this content.\n\n${reproduction.testFile.content}`)),
         ]),
     "",
   ].join("\n");

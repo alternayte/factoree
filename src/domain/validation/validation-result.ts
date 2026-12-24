@@ -1,4 +1,5 @@
 import type { ValidationEvidenceKind, ValidationMethod } from "~/domain/validation/validation-contract.js";
+import type { FaultSignal } from "~/domain/validation/fault-signals.js";
 import type { ForYourEyeCapture } from "~/domain/validation/for-your-eye.js";
 import type { ValidationPlan } from "~/domain/validation/validation-plan.js";
 
@@ -31,6 +32,8 @@ export interface AssertionOutcome {
   artifacts: EvidenceArtifact[];
   /** docs/specs/unattended-runs.md, DI-21.522. A BLOCKED result that only a change of the configuration ends. */
   configurationFault?: boolean;
+  /** docs/specs/qa-sweep.md, DI-21.616. The signs that the app broke during a browser or http check. */
+  faults?: FaultSignal[];
 }
 
 export interface UserValidationOutcome {

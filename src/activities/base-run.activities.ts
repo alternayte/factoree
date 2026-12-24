@@ -302,7 +302,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
         // DI-21.345. A test check whose frozen test file is not in the base sprite proves nothing there.
         const absentTests = new Set<string>();
         for (const assertion of assertions) {
-          if (assertion.method !== "test" || assertion.testPath === undefined) continue;
+          // DI-21.615. Factoree writes a frozen test file itself, so the patch need not hold it.
+          if (assertion.method !== "test" || assertion.testPath === undefined || assertion.check !== undefined) continue;
           const present = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath}`] });
           if (present.exitCode !== 0) absentTests.add(assertion.id);
         }
@@ -457,6 +458,9 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             return { kind: "rejected" as const, problem: redacted };
           };
           if (plan === null) return await rejected("the run holds no passing Validation Plan");
+          // DI-21.615. A frozen check is the proof that the defect is gone, so no session rewrites it.
+          const open = input.notProven.filter((item) => stored.assertions.find((assertion) => assertion.id === item.assertionId)?.check === undefined);
+          if (open.length === 0) return await rejected("each of them is a check that Factoree froze before the run");
           const actionPolicy = buildActionPolicy({ role: "validator" });
           await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)));
           const directory = `${input.sprite.workspacePath}/validation`;
@@ -485,7 +489,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           });
           const byId = new Map(stored.assertions.map((assertion) => [assertion.id, assertion]));
           const round = buildNotProvenRound({
-            entries: input.notProven.map((item) => {
+            entries: open.map((item) => {
               const assertion = byId.get(item.assertionId);
               const entry = plan.entries.find((candidate) => candidate.assertionId === item.assertionId);
               const kind = assertion === undefined ? null : planKindForMethod(assertion.method);
@@ -563,7 +567,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           const read = await dependencies.sandbox.exec(ref, { file: "cat", args: [planPath] });
           if (read.exitCode !== 0) return await rejected("the validator wrote no plan");
           const frozen = frozenOf(stored, stored.assertions);
-          const checked = checkNotProvenRewrite(plan, read.stdout, frozen, ids, {
+          const checked = checkNotProvenRewrite(plan, read.stdout, frozen, open.map((item) => item.assertionId), {
             accounts: input.sprite.accounts.map((account) => account.name),
             verifyCommands: input.sprite.verifyCommands,
             probes: input.probes.map((probe) => probe.name),
