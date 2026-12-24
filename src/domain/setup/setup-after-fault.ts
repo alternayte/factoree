@@ -1,3 +1,4 @@
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import type { SandboxFaultSink } from "~/domain/runs/sandbox-fault.js";
 import type { Logger } from "~/telemetry/logger.js";
 import { setupWorkflowId, type RepositorySetupStore } from "./repository-setup.js";
@@ -23,6 +24,8 @@ const OPEN = new Set(["queued", "running"]);
 export const createSetupAfterFault =
   (dependencies: SetupAfterFaultDependencies): SandboxFaultSink =>
   async (report) => {
+    // docs/specs/benchmark.md. A trial changes nothing of the repository.
+    if (isBenchmarkRunId(report.runId)) return;
     try {
       const fullName = report.repositoryFullName ?? (await dependencies.primaryRepositoryOf(report.runId));
       if (fullName === null) return;

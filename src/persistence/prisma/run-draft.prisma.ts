@@ -19,7 +19,8 @@ export class PrismaRunDraftStore implements RunDraftStore {
 
   async facts(tenantId: string, runId: string): Promise<DraftFacts | null> {
     const run = await this.prisma.run.findFirst({
-      where: { tenantId, id: runId },
+      // docs/specs/benchmark.md. A trial opens no pull request.
+      where: { tenantId, id: runId, benchmarkTrialId: null },
       select: {
         id: true,
         status: true,

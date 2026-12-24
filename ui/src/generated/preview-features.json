@@ -1,4 +1,5 @@
 {
+  "benchmark": "Benchmark",
   "check-file-policy": "Check file policy",
   "commit-format": "Commit format",
   "error-watch": "Error watch",

@@ -69,8 +69,6 @@ Spec: [`docs/specs/autonomy-levels.md`](../specs/autonomy-levels.md).
 
 Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | not run | by hand |  |  |  |  |  |

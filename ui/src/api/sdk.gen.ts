@@ -12,6 +12,9 @@ import type {
   BindGitHubInstallationData,
   BindGitHubInstallationErrors,
   BindGitHubInstallationResponses,
+  CheckPastRunsData,
+  CheckPastRunsErrors,
+  CheckPastRunsResponses,
   ChooseErrorRepositoryData,
   ChooseErrorRepositoryErrors,
   ChooseErrorRepositoryResponses,
@@ -173,6 +176,9 @@ import type {
   GetWebResultResponses,
   ListApiKeysData,
   ListApiKeysResponses,
+  ListBenchmarksData,
+  ListBenchmarksErrors,
+  ListBenchmarksResponses,
   ListBudgetWarningsData,
   ListBudgetWarningsErrors,
   ListBudgetWarningsResponses,
@@ -291,6 +297,15 @@ import type {
   PutSelfRetroShareData,
   PutSelfRetroShareErrors,
   PutSelfRetroShareResponses,
+  ReadBenchmarkData,
+  ReadBenchmarkErrors,
+  ReadBenchmarkResponses,
+  ReadBenchmarkSetupData,
+  ReadBenchmarkSetupErrors,
+  ReadBenchmarkSetupResponses,
+  ReadBenchmarkTrialData,
+  ReadBenchmarkTrialErrors,
+  ReadBenchmarkTrialResponses,
   ReadErrorWatchData,
   ReadErrorWatchErrors,
   ReadErrorWatchResponses,
@@ -323,6 +338,9 @@ import type {
   SetDrainModeData,
   SetDrainModeErrors,
   SetDrainModeResponses,
+  StartBenchmarkData,
+  StartBenchmarkErrors,
+  StartBenchmarkResponses,
   StartLinearInstallData,
   StartLinearInstallErrors,
   StartLinearInstallResponses,
@@ -338,6 +356,9 @@ import type {
   StartTestReviewData,
   StartTestReviewErrors,
   StartTestReviewResponses,
+  StopBenchmarkData,
+  StopBenchmarkErrors,
+  StopBenchmarkResponses,
   StopRunData,
   StopRunErrors,
   StopRunResponses,
@@ -2585,6 +2606,173 @@ export const dismissProductionError = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/errors/{id}/dismiss",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * What a new benchmark of the product can compare
+ */
+export const readBenchmarkSetup = <ThrowOnError extends boolean = false>(
+  options: Options<ReadBenchmarkSetupData, ThrowOnError>,
+): RequestResult<ReadBenchmarkSetupResponses, ReadBenchmarkSetupErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadBenchmarkSetupResponses, ReadBenchmarkSetupErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/benchmark-setup",
+    ...options,
+  });
+
+/**
+ * Reads the input of the past runs again
+ */
+export const checkPastRuns = <ThrowOnError extends boolean = false>(
+  options: Options<CheckPastRunsData, ThrowOnError>,
+): RequestResult<CheckPastRunsResponses, CheckPastRunsErrors, ThrowOnError> =>
+  (options.client ?? client).post<CheckPastRunsResponses, CheckPastRunsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/benchmark-check",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Starts a benchmark of the implementer
+ */
+export const startBenchmark = <ThrowOnError extends boolean = false>(
+  options: Options<StartBenchmarkData, ThrowOnError>,
+): RequestResult<StartBenchmarkResponses, StartBenchmarkErrors, ThrowOnError> =>
+  (options.client ?? client).post<StartBenchmarkResponses, StartBenchmarkErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/benchmarks",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const listBenchmarks = <ThrowOnError extends boolean = false>(
+  options: Options<ListBenchmarksData, ThrowOnError>,
+): RequestResult<ListBenchmarksResponses, ListBenchmarksErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListBenchmarksResponses, ListBenchmarksErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/benchmarks",
+    ...options,
+  });
+
+export const readBenchmark = <ThrowOnError extends boolean = false>(
+  options: Options<ReadBenchmarkData, ThrowOnError>,
+): RequestResult<ReadBenchmarkResponses, ReadBenchmarkErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadBenchmarkResponses, ReadBenchmarkErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/benchmarks/{id}",
+    ...options,
+  });
+
+/**
+ * The patch and the failed checks of one trial
+ */
+export const readBenchmarkTrial = <ThrowOnError extends boolean = false>(
+  options: Options<ReadBenchmarkTrialData, ThrowOnError>,
+): RequestResult<ReadBenchmarkTrialResponses, ReadBenchmarkTrialErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadBenchmarkTrialResponses, ReadBenchmarkTrialErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/benchmark-trials/{id}",
+    ...options,
+  });
+
+/**
+ * Stops a benchmark and its running trials
+ */
+export const stopBenchmark = <ThrowOnError extends boolean = false>(
+  options: Options<StopBenchmarkData, ThrowOnError>,
+): RequestResult<StopBenchmarkResponses, StopBenchmarkErrors, ThrowOnError> =>
+  (options.client ?? client).post<StopBenchmarkResponses, StopBenchmarkErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/benchmarks/{id}/stop",
     ...options,
     headers: {
       "Content-Type": "application/json",

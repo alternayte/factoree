@@ -2,10 +2,12 @@ import { Prisma } from "@prisma/client";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 import { INVESTIGATION_DURATION_MS, parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
 import { parseQaSandboxRunId, SWEEP_DURATION_MS } from "~/domain/qa-sweep/qa-sweep.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import { isBackgroundSandboxRunId } from "~/domain/runs/background-sandbox.js";
 import { parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
 import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";
 import { slotsFit, type RetainedSandbox, type SandboxLeaseStore, type SandboxReservation, type SlotLimits } from "~/domain/runs/sandbox-slots.js";
+import { RUN_HELD_SLOTS } from "~/domain/runs/provider-selection.js";
 import type { FactoreePrismaClient } from "./client.js";
 import type { CredentialBindingRecord, CredentialBindingStore } from "~/domain/runs/credential-egress.js";
 
@@ -21,6 +23,8 @@ const TEST_REVIEW = "test-review:%";
 const ERROR_WATCH = "error-watch:%";
 /** The first part of the run id of every sandbox of a QA sweep. */
 const QA_SWEEP = "qa-sweep:%";
+/** docs/specs/benchmark.md. The first part of the run id of a trial, whose leases carry the id of its run. */
+const BENCHMARK = "benchmark:%";
 
 type Transaction = Prisma.TransactionClient;
 
@@ -53,6 +57,12 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       USING "Run" r
       WHERE l."adapter" = ${adapter} AND l."held" AND l."sandboxId" IS NULL
         AND r."id" = l."runId" AND r."status" IN (${TERMINAL})`;
+    // docs/specs/benchmark.md. A trial holds its slots just before its run exists. These stayed with none.
+    await tx.$executeRaw`
+      DELETE FROM "SandboxLease" l
+      WHERE l."adapter" = ${adapter} AND l."held" AND l."sandboxId" IS NULL AND l."runId" LIKE ${BENCHMARK}
+        AND l."createdAt" < ${new Date(now - UNBOUND_LEASE_MS)}
+        AND NOT EXISTS (SELECT 1 FROM "Run" r WHERE r."id" = l."runId")`;
   }
 
   /**
@@ -68,8 +78,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
 
   /**
    * docs/specs/test-review.md, DI-21.551. True when a test review, an error investigation or a QA sweep may take one
-   * more sandbox: it still runs, and no run waits for a slot. A run that waits for its provider is
-   * PREPARING with no lease.
+   * more sandbox: it still runs, and no run waits for a slot.
    */
   private async backgroundMayTake(tx: Transaction, runId: string): Promise<boolean> {
     const reviewId = parseTestReviewSandboxRunId(runId)?.reviewId ?? "";
@@ -80,48 +89,92 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
           OR EXISTS (SELECT 1 FROM "error_investigation" e WHERE e."id" = ${investigationId} AND e."status" = 'running'
             AND e."started_at" > ${new Date(Date.now() - INVESTIGATION_DURATION_MS)})
           OR EXISTS (SELECT 1 FROM "qa_sweep" q WHERE q."id" = ${sweepId} AND q."status" = 'running'
-            AND q."started_at" > ${new Date(Date.now() - SWEEP_DURATION_MS)}))
-        AND NOT EXISTS (
-          SELECT 1 FROM "Run" r WHERE r."status" = 'PREPARING'
-            AND NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id")
-        ) AS "may"`;
-    return rows[0]?.may === true;
+            AND q."started_at" > ${new Date(Date.now() - SWEEP_DURATION_MS)})) AS "may"`;
+    return rows[0]?.may === true && !(await this.runWaits(tx));
+  }
+
+  /** True when a run waits for its provider: it is PREPARING with no lease. A trial whose slots a run took is no such run. */
+  private async runWaits(tx: Transaction): Promise<boolean> {
+    const rows = await tx.$queryRaw<Array<{ waits: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM "Run" r WHERE r."status" = 'PREPARING' AND r."benchmark_trial_id" IS NULL
+          AND NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id")
+      ) AS "waits"`;
+    return rows[0]?.waits !== false;
+  }
+
+  /**
+   * docs/specs/benchmark.md. True when a trial may hold `count` slots: no run waits, the slots are free now,
+   * and a full run still fits beside the trial. A run deletes a retained sandbox for its room, so those
+   * count as free for that run. A trial deletes none.
+   */
+  private async trialFits(tx: Transaction, input: { adapter: string } & SlotLimits, count: number, used: { live: number; memoryMb: number }): Promise<boolean> {
+    if (!slotsFit(input, used.live, used.memoryMb, count) || (await this.runWaits(tx))) return false;
+    const [retained] = await tx.$queryRaw<Array<{ live: bigint; memory: bigint | null }>>`
+      SELECT count(*) AS "live", sum(coalesce(l."memory_mb", ${input.fallbackMemoryMb})) AS "memory"
+      FROM "SandboxLease" l
+      JOIN "Run" r ON r."spriteId" = l."sandboxId" AND r."spriteAdapter" = l."adapter"
+      WHERE l."adapter" = ${input.adapter} AND r."status" IN (${TERMINAL})`;
+    return slotsFit(input, used.live - Number(retained?.live ?? 0), used.memoryMb - Number(retained?.memory ?? 0), count + RUN_HELD_SLOTS);
+  }
+
+  /**
+   * docs/specs/benchmark.md. A run takes the room of a trial as a whole, because a trial that lost one
+   * sandbox cannot go on. Its unused slots go now, and its sandboxes go one at a time.
+   */
+  private async takeTrial(tx: Transaction, adapter: string, runId: string): Promise<void> {
+    await tx.sandboxLease.deleteMany({ where: { adapter, runId, sandboxId: null } });
+    await tx.sandboxLease.updateMany({ where: { adapter, runId }, data: { held: false } });
+    await tx.benchmarkTrial.updateMany({ where: { runs: { some: { id: runId } } }, data: { takenRunId: runId } });
   }
 
   /**
    * docs/specs/test-review.md, DI-21.551. Marks the newest sandbox of a test review, an error
-   * investigation or a QA sweep for deletion, when all these sandboxes hold enough room for what the caller asks.
-   * Else null: the work is then not lost for a caller that still does not fit.
+   * investigation, a QA sweep or a trial for deletion, when all these sandboxes hold enough room for what the caller asks.
+   * Else null: the work is then not lost for a caller that still does not fit. "freed" when the unused
+   * slots of a trial were room enough.
    */
-  private async backgroundVictim(tx: Transaction, limits: { adapter: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | null> {
+  private async backgroundVictim(tx: Transaction, limits: { adapter: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | "freed" | null> {
     const [background] = await tx.$queryRaw<Array<{ live: bigint; memory: bigint | null }>>`
       SELECT count(*) AS "live", sum(coalesce("memory_mb", ${limits.fallbackMemoryMb})) AS "memory"
-      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND ("runId" LIKE ${TEST_REVIEW} OR "runId" LIKE ${ERROR_WATCH} OR "runId" LIKE ${QA_SWEEP})`;
+      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND ("runId" LIKE ${TEST_REVIEW} OR "runId" LIKE ${ERROR_WATCH} OR "runId" LIKE ${QA_SWEEP} OR "runId" LIKE ${BENCHMARK})`;
     if (!slotsFit(limits, used.live - Number(background?.live ?? 0), used.memoryMb - Number(background?.memory ?? 0), count)) return null;
-    const [victim] = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string }>>`
-      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id", q."tenant_id") AS "tenantId"
+    // The rest of a trial that a run already took goes first, then the newest.
+    const [victim] = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string | null; runId: string; tenantId: string }>>`
+      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id", q."tenant_id", r."tenantId", '') AS "tenantId"
       FROM "SandboxLease" l
       LEFT JOIN "test_review" t ON l."runId" LIKE ${TEST_REVIEW} AND t."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "error_investigation" e ON l."runId" LIKE ${ERROR_WATCH} AND e."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "qa_sweep" q ON l."runId" LIKE ${QA_SWEEP} AND q."id" = split_part(l."runId", ':', 2)
-      WHERE l."adapter" = ${limits.adapter} AND (t."id" IS NOT NULL OR e."id" IS NOT NULL OR q."id" IS NOT NULL) AND l."sandboxId" IS NOT NULL
+      LEFT JOIN "Run" r ON l."runId" LIKE ${BENCHMARK} AND r."id" = l."runId"
+      WHERE l."adapter" = ${limits.adapter}
+        AND (l."runId" LIKE ${BENCHMARK} OR (l."sandboxId" IS NOT NULL AND (t."id" IS NOT NULL OR e."id" IS NOT NULL OR q."id" IS NOT NULL)))
         AND (l."evictingSince" IS NULL OR l."evictingSince" < ${new Date(now - STALE_EVICTION_MS)})
-      ORDER BY l."createdAt" DESC, l."id" DESC
+      ORDER BY (l."runId" LIKE ${BENCHMARK} AND NOT l."held") DESC, l."createdAt" DESC, l."id" DESC
       LIMIT 1`;
     if (victim === undefined) return null;
+    if (isBenchmarkRunId(victim.runId)) {
+      await this.takeTrial(tx, limits.adapter, victim.runId);
+      const left = await this.used(tx, limits.adapter, limits.fallbackMemoryMb);
+      if (slotsFit(limits, left.live, left.memoryMb, count)) return "freed";
+      // The unused slot is gone, so the next victim is another sandbox of the trial, or other work.
+      if (victim.sandboxId === null) return this.backgroundVictim(tx, limits, count, now, left);
+    }
+    if (victim.sandboxId === null) return null;
     await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
     // DI-21.566. The lease goes with the sandbox, and the count stays for the activity that loses it.
     await tx.testReview.updateMany({ where: { id: parseTestReviewSandboxRunId(victim.runId)?.reviewId ?? "" }, data: { evictions: { increment: 1 } } });
     await tx.errorInvestigation.updateMany({ where: { id: parseErrorSandboxRunId(victim.runId)?.investigationId ?? "" }, data: { evictions: { increment: 1 } } });
     await tx.qaSweep.updateMany({ where: { id: parseQaSandboxRunId(victim.runId)?.sweepId ?? "" }, data: { evictions: { increment: 1 } } });
-    return { kind: "evict", victim: { ...victim, adapter: limits.adapter } };
+    return { kind: "evict", victim: { ...victim, sandboxId: victim.sandboxId, adapter: limits.adapter } };
   }
 
   /**
    * Marks the oldest retained sandbox of the provider for deletion by this caller, then a sandbox of a
-   * test review, of an error investigation or of a QA sweep, or answers full.
+   * test review, of an error investigation, of a QA sweep or of a trial, or answers full. "freed": the
+   * room is there now, with no sandbox to delete.
    */
-  private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation> {
+  private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | "freed"> {
     const { adapter } = input;
     const full: SandboxReservation = { kind: "full", live: used.live, memoryMb: used.memoryMb };
     // DI-21.551. Background work deletes no sandbox for their own room, a retained one of a run included.
@@ -153,14 +206,14 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       });
       if (held !== null) return { kind: "granted", leaseId: held.id };
       const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
-      if (isBackgroundSandboxRunId(input.runId) && !(await this.backgroundMayTake(tx, input.runId))) {
+      // A trial uses only the slots that it held at its start.
+      if (isBenchmarkRunId(input.runId) || (isBackgroundSandboxRunId(input.runId) && !(await this.backgroundMayTake(tx, input.runId)))) {
         return { kind: "full", live: used.live, memoryMb: used.memoryMb };
       }
-      if (slotsFit(input, used.live, used.memoryMb, 1)) {
-        const lease = await tx.sandboxLease.create({ data: { adapter: input.adapter, runId: input.runId, memoryMb: input.memoryMb } });
-        return { kind: "granted", leaseId: lease.id };
-      }
-      return await this.victim(tx, input, 1, now, used);
+      const next = slotsFit(input, used.live, used.memoryMb, 1) ? "freed" : await this.victim(tx, input, 1, now, used);
+      if (next !== "freed") return next;
+      const lease = await tx.sandboxLease.create({ data: { adapter: input.adapter, runId: input.runId, memoryMb: input.memoryMb } });
+      return { kind: "granted", leaseId: lease.id };
     });
   }
 
@@ -173,13 +226,13 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       const missing = input.count - owned;
       if (missing <= 0) return { kind: "granted", leaseId: "" };
       const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
-      if (slotsFit(input, used.live, used.memoryMb, missing)) {
-        await tx.sandboxLease.createMany({
-          data: Array.from({ length: missing }, () => ({ adapter: input.adapter, runId: input.runId, held: true, memoryMb: input.memoryMb })),
-        });
-        return { kind: "granted", leaseId: "" };
-      }
-      return await this.victim(tx, input, missing, now, used);
+      if (isBenchmarkRunId(input.runId) && !(await this.trialFits(tx, input, missing, used))) return { kind: "full", live: used.live, memoryMb: used.memoryMb };
+      const next = slotsFit(input, used.live, used.memoryMb, missing) ? "freed" : await this.victim(tx, input, missing, now, used);
+      if (next !== "freed") return next;
+      await tx.sandboxLease.createMany({
+        data: Array.from({ length: missing }, () => ({ adapter: input.adapter, runId: input.runId, held: true, memoryMb: input.memoryMb })),
+      });
+      return { kind: "granted", leaseId: "" };
     });
   }
 
@@ -261,6 +314,8 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
           SELECT 1 FROM "error_investigation" e WHERE e."id" = split_part(l."runId", ':', 2) AND e."status" = 'running'))
         OR (l."runId" LIKE ${QA_SWEEP} AND NOT EXISTS (
           SELECT 1 FROM "qa_sweep" q WHERE q."id" = split_part(l."runId", ':', 2) AND q."status" = 'running'))
+        OR (l."runId" LIKE ${BENCHMARK} AND NOT EXISTS (
+          SELECT 1 FROM "Run" r WHERE r."id" = l."runId" AND r."status" NOT IN (${TERMINAL})))
       )
       ORDER BY l."destroy_failed_at" ASC NULLS LAST, l."createdAt" ASC
       LIMIT ${limit}`;

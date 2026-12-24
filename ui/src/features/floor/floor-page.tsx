@@ -272,6 +272,10 @@ function Floor({
               void navigateRef.current({ to: "/qa", search: { ws: workspaceRef.current, product: next.productId } });
               return;
             }
+            if (next?.kind === "benchmark") {
+              void navigateRef.current({ to: "/benchmarks/$benchmarkId", params: { benchmarkId: next.id }, search: { ws: workspaceRef.current } });
+              return;
+            }
             setPick(next);
             setPanel(next !== null);
           },
@@ -641,7 +645,7 @@ function BubbleContent({ pick, floor, moment, onDetails }: { pick: Pick; floor: 
       </>
     );
   }
-  if (pick.kind === "retro" || pick.kind === "investigation" || pick.kind === "explorer") return null;
+  if (pick.kind === "retro" || pick.kind === "investigation" || pick.kind === "explorer" || pick.kind === "benchmark") return null;
   const setup = moment.setups.find((entry) => entry.setup.id === pick.id);
   return (
     <>
@@ -691,7 +695,7 @@ function PanelContent({
   if (pick.kind === "run") return <RunPanel runId={pick.id} floor={floor} linearWorkspaceId={linearWorkspaceId} close={close} onReplayRun={onReplayRun} />;
   if (pick.kind === "station") return <StationPanel productId={pick.productId} station={pick.station} floor={floor} moment={moment} close={close} onPick={onPick} />;
   if (pick.kind === "line") return <LinePanel productId={pick.productId} floor={floor} moment={moment} linearWorkspaceId={linearWorkspaceId} close={close} onPick={onPick} />;
-  if (pick.kind === "retro" || pick.kind === "investigation" || pick.kind === "explorer") return null;
+  if (pick.kind === "retro" || pick.kind === "investigation" || pick.kind === "explorer" || pick.kind === "benchmark") return null;
   return <SetupPanel setupId={pick.id} floor={floor} linearWorkspaceId={linearWorkspaceId} close={close} />;
 }
 
@@ -1018,6 +1022,7 @@ function replayTimeline(floor: FloorJson, from: number, to: number) {
   }
   for (const entry of floor.investigations) changes.push(Date.parse(entry.startedAt), ...(entry.endedAt === null ? [] : [Date.parse(entry.endedAt)]));
   for (const entry of floor.explorers) changes.push(Date.parse(entry.startedAt), ...(entry.endedAt === null ? [] : [Date.parse(entry.endedAt)]));
+  for (const entry of floor.benchmarks) changes.push(Date.parse(entry.startedAt), ...(entry.endedAt === null ? [] : [Date.parse(entry.endedAt)]));
   for (const setup of floor.setups) changes.push(...setup.statuses.map((change) => Date.parse(change.at)));
   runs.sort((a, b) => a.start - b.start);
   changes.sort((a, b) => a - b);

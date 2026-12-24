@@ -80,6 +80,7 @@ export class PrismaRunRepository implements RunRepository {
           autonomyLevel: input.autonomyLevel,
           workItemTitle: input.workItemTitle ?? null,
           workItemUrl: input.workItemUrl ?? null,
+          workItemSha256: input.workItemSha256 ?? null,
           followUpOfRunId: input.followUpOfRunId ?? null,
           followUpReply: input.followUpReply ?? null,
           factoreeVersion: input.factoreeBuild?.version ?? null,
@@ -100,7 +101,7 @@ export class PrismaRunRepository implements RunRepository {
     }
   }
 
-  async adoptWaiting(temporalWorkflowId: string, build?: FactoreeBuild): Promise<RunRecord | null> {
+  async adoptWaiting(temporalWorkflowId: string, build?: FactoreeBuild, workItemSha256: string | null = null): Promise<RunRecord | null> {
     // The status condition makes the adoption and the cancel of a stop exclude each other.
     const { count } = await this.prisma.run.updateMany({
       // docs/specs/drain-mode.md. A run held for the update is adopted the same way, and so is a run
@@ -108,7 +109,7 @@ export class PrismaRunRepository implements RunRepository {
       // (docs/specs/unattended-runs.md).
       where: { temporalWorkflowId, status: { in: ["WAITING_FOR_BLOCKERS", "WAITING_FOR_UPDATE", "WAITING_FOR_BUDGET", "WAITING_FOR_RECOVERY"] } },
       // docs/specs/retro-agent.md, DI-21.410. The worker that adopts the run is the one that runs it.
-      data: { status: "RECEIVED", ...(build === undefined ? {} : { factoreeVersion: build.version, factoreeCommit: build.commit }) },
+      data: { status: "RECEIVED", workItemSha256, ...(build === undefined ? {} : { factoreeVersion: build.version, factoreeCommit: build.commit }) },
     });
     if (count === 0) return null;
     const row = await this.prisma.run.findUnique({ where: { temporalWorkflowId } });
@@ -204,6 +205,7 @@ export class PrismaRunRepository implements RunRepository {
       ...(patch.startedAt === undefined ? {} : { startedAt: patch.startedAt }),
       ...(patch.completedAt === undefined ? {} : { completedAt: patch.completedAt }),
       ...(patch.waitedMs === undefined ? {} : { waitedMs: patch.waitedMs }),
+      ...(patch.humanMessages === undefined ? {} : { humanMessages: patch.humanMessages }),
       ...(patch.repairCount === undefined ? {} : { repairCount: patch.repairCount }),
       ...(patch.failureMessage === undefined ? {} : { failureMessage: patch.failureMessage }),
       ...(patch.finalResponse === undefined ? {} : { finalResponse: patch.finalResponse }),
@@ -597,7 +599,7 @@ export class PrismaRunRepository implements RunRepository {
   }
 
   async countByProduct(tenantId: string, productId: string): Promise<number> {
-    return this.prisma.run.count({ where: { tenantId, productId } });
+    return this.prisma.run.count({ where: { tenantId, productId, benchmarkTrialId: null } });
   }
 
   /**
@@ -610,7 +612,7 @@ export class PrismaRunRepository implements RunRepository {
       this.prisma.product.findMany({ select: { id: true, tenantId: true } }),
       this.prisma.run.groupBy({
         by: ["tenantId", "productId"],
-        where: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+        where: { status: { notIn: [...TERMINAL_RUN_STATUSES] }, benchmarkTrialId: null },
         _count: { _all: true },
       }),
     ]);

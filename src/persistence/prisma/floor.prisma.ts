@@ -1,9 +1,11 @@
 import type { Prisma } from "@prisma/client";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import type { FactoreePrismaClient } from "./client.js";
 import {
   ENDED_RUN_VISIBLE_MS,
   LIVE_PULSE_MS,
   approximateStatuses,
+  type FloorBenchmark,
   type FloorData,
   type FloorDeploy,
   type FloorPulse,
@@ -109,6 +111,7 @@ export class PrismaFloorReader implements FloorReader {
     const runs = await this.prisma.run.findMany({
       where: {
         tenantId,
+        benchmarkTrialId: null,
         OR: [
           { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
           { completedAt: { gte: since } },
@@ -144,7 +147,7 @@ export class PrismaFloorReader implements FloorReader {
     const retros = await this.prisma.retro.findMany({ where: { tenantId, status: "running" }, orderBy: { startedAt: "asc" }, take: 5 });
     const investigations = await this.prisma.errorInvestigation.findMany({ where: { tenantId, status: "running" }, orderBy: { startedAt: "asc" }, take: MAX_RUNS, select: investigationSelect });
     const explorers = await this.prisma.qaSession.findMany({ where: { tenantId, role: "explorer", status: "running" }, orderBy: { startedAt: "asc" }, take: MAX_RUNS, select: explorerSelect });
-    return this.assemble(tenantId, now, from, now, runs, setups, pulses, retros, investigations, explorers);
+    return this.assemble(tenantId, now, from, now, runs, setups, pulses, retros, investigations, explorers, await this.benchmarks({ tenantId, status: "running" }));
   }
 
   async replay(tenantId: string, from: Date, to: Date): Promise<FloorData> {
@@ -153,6 +156,7 @@ export class PrismaFloorReader implements FloorReader {
     const runs = await this.prisma.run.findMany({
       where: {
         tenantId,
+        benchmarkTrialId: null,
         createdAt: { lte: to },
         OR: [
           { completedAt: null },
@@ -196,7 +200,14 @@ export class PrismaFloorReader implements FloorReader {
       take: MAX_RUNS,
       select: explorerSelect,
     });
-    return this.assemble(tenantId, new Date(), from, to, runs, setups, pulses, retros, investigations, explorers);
+    const benchmarks = await this.benchmarks({ tenantId, startedAt: { lte: to }, OR: [{ endedAt: null }, { endedAt: { gte: from } }] });
+    return this.assemble(tenantId, new Date(), from, to, runs, setups, pulses, retros, investigations, explorers, benchmarks);
+  }
+
+  /** docs/specs/benchmark.md. The benchmarks with their progress. */
+  private async benchmarks(where: Prisma.BenchmarkWhereInput): Promise<FloorBenchmark[]> {
+    const rows = await this.prisma.benchmark.findMany({ where, orderBy: { startedAt: "asc" }, take: MAX_RUNS, select: { id: true, productId: true, status: true, startedAt: true, endedAt: true, trials: { select: { status: true } } } });
+    return rows.map(({ status, trials, ...row }) => ({ ...row, running: status === "running", done: trials.filter((trial) => trial.status !== "open" && trial.status !== "running").length, total: trials.length }));
   }
 
   private async assemble(
@@ -221,6 +232,7 @@ export class PrismaFloorReader implements FloorReader {
     retroRows: Array<{ id: string; status: string; productIds: string[]; startedAt: Date; endedAt: Date | null }>,
     investigationRows: InvestigationRow[],
     explorerRows: ExplorerRow[],
+    benchmarks: FloorBenchmark[],
   ): Promise<FloorData> {
     const products = await this.prisma.product.findMany({
       where: { tenantId },
@@ -308,7 +320,8 @@ export class PrismaFloorReader implements FloorReader {
       return { id: setup.id, productId: setup.productId, repository: setup.repositoryFullName, approximate: true, statuses };
     });
 
-    const pulses: FloorPulse[] = pulseRows.map((row) => ({
+    // docs/specs/benchmark.md. A trial is no crate, so no pulse of one shows an agent at a machine.
+    const pulses: FloorPulse[] = pulseRows.filter((row) => row.runId === null || !isBenchmarkRunId(row.runId)).map((row) => ({
       runId: row.runId,
       setupId: row.setupId,
       retroId: row.retroId,
@@ -348,6 +361,7 @@ export class PrismaFloorReader implements FloorReader {
         status: status === "finished" || status === "failed" ? status : "running",
       })),
       explorers: explorerRows.map(({ area, status, ...row }) => ({ ...row, areaName: area?.name ?? "", status: status === "running" || status === "finished" ? status : "failed" })),
+      benchmarks,
       pulses,
       throughput: await this.throughput(tenantId, from, to),
     };
@@ -355,7 +369,7 @@ export class PrismaFloorReader implements FloorReader {
 
   /** Work items in and pull requests merged per UTC day of the window. */
   private async throughput(tenantId: string, from: Date, to: Date): Promise<FloorThroughputDay[]> {
-    const arrived = await this.prisma.run.findMany({ where: { tenantId, createdAt: { gte: from, lte: to } }, select: { createdAt: true } });
+    const arrived = await this.prisma.run.findMany({ where: { tenantId, benchmarkTrialId: null, createdAt: { gte: from, lte: to } }, select: { createdAt: true } });
     const merged = await this.prisma.pullRequest.findMany({
       where: { tenantId, state: "merged", closedAt: { gte: from, lte: to } },
       select: { closedAt: true },

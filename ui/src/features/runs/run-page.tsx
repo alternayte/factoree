@@ -540,7 +540,7 @@ function RunArtifacts({ runId, workspaceId }: { runId: string; workspaceId: stri
  * docs/specs/read-transcripts.md. The kept transcripts of the run, or why there is none. Retention
  * deletes the whole record, so the page never claims that a deleted transcript existed (DI-21.595).
  */
-function RunTranscripts({
+export function RunTranscripts({
   runId,
   productId,
   workspaceId,

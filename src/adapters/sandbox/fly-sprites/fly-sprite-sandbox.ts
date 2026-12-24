@@ -123,7 +123,8 @@ export class FlySpriteSandbox implements Sandbox {
   async create(input: SandboxCreateInput): Promise<SandboxRef> {
     // SDD section 32: one Run uses one unique mutable Sprite. The random suffix keeps the name
     // unique even when a Run is retried after a create that partly succeeded.
-    const name = `factoree-${input.runId}-${randomUUID().slice(0, 8)}`.toLowerCase();
+    // The id of background work holds a colon, which no name of a sprite may hold.
+    const name = `factoree-${input.runId}-${randomUUID().slice(0, 8)}`.toLowerCase().replaceAll(":", "-");
     await this.options.gateway.createSprite(name, {
       ...(this.options.config?.ramMB === undefined ? {} : { ramMB: this.options.config.ramMB }),
       ...(this.options.config?.cpus === undefined ? {} : { cpus: this.options.config.cpus }),

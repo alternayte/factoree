@@ -6,6 +6,11 @@ export interface RepositorySpec {
   url: string;
   /** A branch, a tag, or a commit SHA. */
   ref: string;
+  /**
+   * docs/specs/benchmark.md. The checkout then holds the commit `ref` and no other, because the later
+   * commits hold the original change. `ref` is a full SHA.
+   */
+  singleCommit?: boolean;
 }
 
 export interface CheckedOutRepository {
@@ -108,11 +113,15 @@ export const cloneRepository = async (
   // the command line, so `ps` and `/proc/<pid>/cmdline` never hold it, and it is absent from
   // `.git/config`, so the agent that works in this checkout later cannot read it. SDD section 30.
   const credentialEnv = credentialEnvironment(spec.url, credential);
-  await run(sandbox, ref, {
-    file: "git",
-    args: ["clone", "--no-hardlinks", spec.url, path],
-    ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
-  });
+  const env = Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv };
+  if (spec.singleCommit === true) {
+    if (!SHA.test(spec.ref)) throw new Error(`a checkout of one commit needs a full SHA, not "${spec.ref}"`);
+    await run(sandbox, ref, { file: "git", args: ["init", "--quiet", path] });
+    await run(sandbox, ref, { file: "git", args: ["-C", path, "remote", "add", "origin", spec.url] });
+    await run(sandbox, ref, { file: "git", args: ["-C", path, "fetch", "--quiet", "--depth=1", "--no-tags", "--recurse-submodules=no", "origin", spec.ref], ...env });
+  } else {
+    await run(sandbox, ref, { file: "git", args: ["clone", "--no-hardlinks", spec.url, path], ...env });
+  }
   // A reference that does not exist is a configuration fault. A retry repeats it.
   await run(sandbox, ref, { file: "git", args: ["-C", path, "checkout", "--detach", spec.ref] }, true);
   // SDD section 29 denies git remote write from an agent.
@@ -184,6 +193,8 @@ export const syncSubmodules = async (
   ref: SandboxRef,
   checkout: Pick<CheckedOutRepository, "path" | "url">,
   credential?: RepositoryCredential,
+  /** docs/specs/benchmark.md. Each submodule then keeps only the commit that the superproject names. */
+  singleCommit = false,
 ): Promise<void> => {
   if (!(await hasConfiguredSubmodules(sandbox, ref, checkout.path))) return;
   await run(sandbox, ref, { file: "git", args: ["-C", checkout.path, "submodule", "sync", "--recursive"] }, true);
@@ -200,9 +211,26 @@ export const syncSubmodules = async (
       "--force",
       "--checkout",
       "--recursive",
+      ...(singleCommit ? ["--depth=1"] : []),
     ],
     ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
   }, true);
+  if (singleCommit) {
+    // The shallow clone also fetched the head of the default branch, which is a later commit. One remote
+    // branch at the checked-out commit stays, because the patch capture asks for a branch that holds it.
+    await run(sandbox, ref, {
+      file: "git",
+      args: [
+        "-C",
+        checkout.path,
+        "submodule",
+        "foreach",
+        "--quiet",
+        "--recursive",
+        "git for-each-ref --format='delete %(refname)' | git update-ref --no-deref --stdin && git update-ref refs/remotes/origin/base HEAD && git reflog expire --expire=now --all && git gc --quiet --prune=now",
+      ],
+    });
+  }
   await run(sandbox, ref, {
     file: "git",
     args: [
@@ -340,12 +368,15 @@ const refreshCheckout = async (
   credential?: RepositoryCredential,
 ): Promise<CheckedOutRepository> => {
   const credentialEnv = credentialEnvironment(spec.url, credential);
-  await run(sandbox, ref, {
-    file: "git",
-    args: ["-C", path, "fetch", "--no-tags", "origin", spec.ref],
-    ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
-  });
-  await run(sandbox, ref, { file: "git", args: ["-C", path, "checkout", "--force", "--detach", "FETCH_HEAD"] });
+  // A snapshot of one commit holds the commit already.
+  if (spec.singleCommit !== true) {
+    await run(sandbox, ref, {
+      file: "git",
+      args: ["-C", path, "fetch", "--no-tags", "origin", spec.ref],
+      ...(Object.keys(credentialEnv).length === 0 ? {} : { env: credentialEnv }),
+    });
+  }
+  await run(sandbox, ref, { file: "git", args: ["-C", path, "checkout", "--force", "--detach", spec.singleCommit === true ? spec.ref : "FETCH_HEAD"] });
   // DI-21.485. A warm snapshot holds each submodule at the commit of its own base. The checkout above
   // does not move them, and `git add -A` in the patch capture would stage those stale commits over
   // the gitlinks of the new base or of the patch. Emptied, a submodule is unpopulated, as in a cold
@@ -555,7 +586,7 @@ export const checkoutReferences = async (
     const name = namesByUrl.get(spec.url) ?? repositoryName(spec.url);
     const path = `${ref.workspacePath}/reference/${name}`;
     const baseSha = await cloneRepository(sandbox, ref, spec, path, credential);
-    await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential);
+    await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential, spec.singleCommit === true);
     // SDD section 29 denies writing a reference repository. This is a file mode, not a prompt.
     await run(sandbox, ref, { file: "chmod", args: ["-R", "a-w", path] });
     references.push({ url: spec.url, path, baseSha, readOnly: true });
@@ -577,7 +608,7 @@ export const checkoutOrganizationSkills = async (
 ): Promise<CheckedOutRepository> => {
   const path = `${ref.workspacePath}/organization-skills`;
   const baseSha = await cloneRepository(sandbox, ref, spec, path, credential);
-  await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential);
+  await syncSubmodules(sandbox, ref, { path, url: spec.url }, credential, spec.singleCommit === true);
   // SDD section 29 denies writing a repository the agent must only read. This is a file mode.
   await run(sandbox, ref, { file: "chmod", args: ["-R", "a-w", path] });
   return { url: spec.url, path, baseSha, readOnly: true };
@@ -591,7 +622,7 @@ export const checkoutRepositories = async (
   credential?: RepositoryCredential,
 ): Promise<CheckoutResult> => {
   const primary = await checkoutPrimary(sandbox, ref, input.primary, credential);
-  await syncSubmodules(sandbox, ref, primary, credential);
+  await syncSubmodules(sandbox, ref, primary, credential, input.primary.singleCommit === true);
   const references = await checkoutReferences(sandbox, ref, input.references, credential);
   return { primary, references };
 };

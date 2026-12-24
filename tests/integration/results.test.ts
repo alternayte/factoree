@@ -510,6 +510,25 @@ describe("GET /admin/results", () => {
     expect(anonymous.statusCode).toBe(401);
   });
 
+  it("shows the same numbers and the same Runs list with a trial of a benchmark in the product", async () => {
+    // docs/specs/benchmark.md. A trial is a run of the product, and no list or number counts it.
+    const read = async () => {
+      const runs = await app.inject({ method: "GET", url: `/admin/runs?linearWorkspaceId=${WORKSPACE}&productId=${ids.cost!}`, headers: auth });
+      return { body: JSON.stringify(await results(ids.cost)).replace(/"(from|to)":"[^"]*"/g, ""), runs: runs.json<unknown>() };
+    };
+    const before = await read();
+    const past = await prisma.run.findFirstOrThrow({ where: { productId: ids.cost! } });
+    const benchmark = await prisma.benchmark.create({ data: { tenantId, productId: ids.cost!, role: "implementer", status: "running", configurations: [], trialsPerPair: 1, costCapUsd: 1, startedBy: "T" } });
+    const pastRun = await prisma.benchmarkPastRun.create({ data: { tenantId, benchmarkId: benchmark.id, runId: past.id, position: 0 } });
+    const trial = await prisma.benchmarkTrial.create({ data: { tenantId, benchmarkId: benchmark.id, pastRunId: pastRun.id, configuration: 0, number: 1, judgedBy: "stored_checks", status: "passed" } });
+    for (const status of ["READY_FOR_HUMAN", "FAILED", "IMPLEMENTING"]) {
+      const id = await run({ productId: ids.cost!, issue: null, status, createdAt: ago(DAY), completedAt: status === "IMPLEMENTING" ? null : ago(HOUR), repairCount: 2 });
+      await prisma.run.update({ where: { id }, data: { benchmarkTrialId: trial.id } });
+      await session(id, 9, ago(HOUR));
+    }
+    expect(await read()).toEqual(before);
+  });
+
   it("refuses a period other than 7, 30 or 90 days and a metric with no window", async () => {
     expect((await app.inject({ method: "GET", url: `/admin/results?linearWorkspaceId=${WORKSPACE}&days=14`, headers: auth })).statusCode).toBe(400);
     expect((await app.inject({ method: "GET", url: `/admin/runs?linearWorkspaceId=${WORKSPACE}&metric=counted`, headers: auth })).statusCode).toBe(400);

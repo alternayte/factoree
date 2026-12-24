@@ -167,7 +167,8 @@ export type Pick =
   | { kind: "setup"; id: string }
   | { kind: "retro"; id: string }
   | { kind: "investigation"; id: string; errorId: string }
-  | { kind: "explorer"; id: string; productId: string };
+  | { kind: "explorer"; id: string; productId: string }
+  | { kind: "benchmark"; id: string };
 
 export interface SceneLine {
   productId: string;
@@ -1048,6 +1049,7 @@ export class FloorScene {
       moment.retros.map((retro) => `${retro.retro.id}:${retro.productId ?? ""}:${retro.toolKind ?? ""}`).join(","),
       moment.investigations.map((entry) => `${entry.investigation.id}:${entry.toolKind ?? ""}`).join(","),
       moment.explorers.map((entry) => `${entry.explorer.id}:${entry.toolKind ?? ""}`).join(","),
+      moment.benchmarks.map((entry) => `${entry.id}:${entry.done}`).join(","),
       moment.alerts.map((alert) => `${alert.productId}:${alert.station}`).join(","),
     ].join("|");
   }
@@ -1295,7 +1297,7 @@ export class FloorScene {
       }
 
       // docs/specs/error-watch.md and docs/specs/qa-sweep.md. The agents that work on a product with no
-      // work item: an investigator with a red lamp and an explorer with a green screen, in front of the
+      // work item: an investigator with a red lamp, an explorer with a green screen and a benchmark with a yellow lamp, in front of the
       // intake of its line.
       const scoutsSeen = new Set<string>();
       const scoutsPerLine = new Map<string, number>();
@@ -1307,6 +1309,8 @@ export class FloorScene {
           name: `investigator · ${errorClass.split(/[.:\\/]+/).at(-1) ?? errorClass}`,
         })),
         ...moment.explorers.map(({ explorer: { id, productId, areaName }, ...pulse }) => ({ ...pulse, productId, pick: { kind: "explorer", id, productId } as const, name: `explorer · ${areaName}` })),
+        // docs/specs/benchmark.md. One figure for the whole benchmark, with its progress.
+        ...moment.benchmarks.map(({ id, productId, done, total }) => ({ toolKind: null, lastOutputAt: null, productId, pick: { kind: "benchmark", id } as const, name: `benchmark · ${done} of ${total}` })),
       ];
       for (const { pick, productId, name, toolKind, lastOutputAt } of scouts) {
         if (!this.lines.some((line) => line.productId === productId)) continue;
@@ -1317,7 +1321,8 @@ export class FloorScene {
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), this.props.steel);
           arm.position.set(0.32, 0.95, 0.3);
           const explores = pick.kind === "explorer";
-          const tool = new THREE.Mesh(explores ? new THREE.BoxGeometry(0.46, 0.32, 0.05) : new THREE.BoxGeometry(0.22, 0.22, 0.14), new THREE.MeshBasicMaterial({ color: explores ? TOKENS.success : TOKENS.danger }));
+          const color = explores ? TOKENS.success : pick.kind === "benchmark" ? TOKENS.warning : TOKENS.danger;
+          const tool = new THREE.Mesh(explores ? new THREE.BoxGeometry(0.46, 0.32, 0.05) : new THREE.BoxGeometry(0.22, 0.22, 0.14), new THREE.MeshBasicMaterial({ color }));
           tool.position.set(0.32, 0.95, 0.6);
           figure.group.add(arm, tool);
           figure.group.scale.setScalar(1.45);
@@ -1552,7 +1557,7 @@ export class FloorScene {
       const consultant = this.consultants.get(pick.id);
       return consultant === undefined ? null : this.toScreen(consultant.group.position.clone().setY(3.2));
     }
-    if (pick.kind === "investigation" || pick.kind === "explorer") {
+    if (pick.kind === "investigation" || pick.kind === "explorer" || pick.kind === "benchmark") {
       const scout = this.scouts.get(pick.id);
       return scout === undefined ? null : this.toScreen(scout.group.position.clone().setY(3.2));
     }

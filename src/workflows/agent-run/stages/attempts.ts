@@ -31,7 +31,8 @@ import { dropReviewSpriteBuild, prepareCheckSprite, startReviewSpriteBuild } fro
 import type { ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
 import { awaitReview, startReview, type CheckBrief } from "./review.js";
-import { proveOnBase, stepBudget } from "./base-run.js";
+import { proveOnBase, stepBudget, type BaseProof } from "./base-run.js";
+import { reachesGitHub } from "../../../domain/benchmark/trial-sandbox.js";
 import { awaitOriginalTests, startOriginalTests } from "./original-tests.js";
 import { awaitEarlyReview, earlyBlockerCount, earlyRepairLines, earlyReviewFactsOf, startEarlyReview, type EarlyOutcome, type EarlyPullRequest } from "./early-review.js";
 import type { ValidationContract } from "./validation-contract.js";
@@ -113,8 +114,8 @@ export interface Verified {
 
 export interface AttemptPlan {
   workspace: Workspace;
-  context: ResolvedContext;
-  validation: ValidationContract;
+  context: Pick<ResolvedContext, "document" | "requiredContext" | "primary">;
+  validation: Pick<ValidationContract, "document" | "testPaths" | "onBase">;
   brief: Omit<CheckBrief, "attempt">;
   /** The findings the first attempt repairs: kept PR reviewer findings, a base update, a failed deploy. */
   initialFindings: string[];
@@ -123,6 +124,12 @@ export interface AttemptPlan {
    * early reviews. Null asks for none: an L1 run opens no pull request.
    */
   earlyReview: { pullRequests: EarlyPullRequest[] } | null;
+  /**
+   * docs/specs/benchmark.md. A trial: the stored checks of the past run judge the change with no
+   * validator session, and the run ends after the review. `deniedHosts` are the hosts of GitHub that the
+   * implementer does not reach by design. Absent for every other run.
+   */
+  trial?: { deniedHosts: string[] };
 }
 
 /**
@@ -330,7 +337,9 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     state.continueSession = null;
     if (run.stopped) await run.cancel();
     // DI-21.48. A host the implementer named and the allow list does not hold ends the Run.
-    const missingHosts = implementation?.missingHosts ?? [];
+    // docs/specs/benchmark.md. A trial does not reach GitHub by design, so such a host ends no trial.
+    const trial = plan.trial;
+    const missingHosts = (implementation?.missingHosts ?? []).filter((missing) => trial === undefined || !reachesGitHub(missing.host, trial.deniedHosts));
     if (missingHosts.length > 0) await workspace.failMissingHosts("implementer", missingHosts, context.primary.slug);
     deprecatePatch(PATCH.changeSetRefiner);
     for (const decision of state.outsideSetDecisions(implementation)) await run.takeDecision(decision);
@@ -446,7 +455,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     const brief: CheckBrief = { ...plan.brief, attempt: state.attempt };
     state.reviewPasses += 1;
     const review = startReview(run, brief, reviewSprite.build, verification.summary);
-    const originalTests = startOriginalTests(run, review, state.attempt);
+    const originalTests = plan.trial === undefined ? startOriginalTests(run, review, state.attempt) : null;
     // docs/specs/sayso-early-review.md. Null in an older history, which then takes no other await below.
     // A run that opens no pull request asks for none.
     const early =
@@ -455,7 +464,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
         : startEarlyReview(run, { checked, attempt: state.attempt, primary: context.primary.slug, pullRequests: plan.earlyReview.pullRequests, previousIds: state.earlyReviewIds });
     await run.enter("USER_VALIDATING");
     const validate = (afterHang: boolean, unreachableRetry: number) =>
-      runUserValidate(run, { prepared: checked, goal: brief.goal, attempt: brief.attempt, forYourEye: brief.forYourEye, edges: brief.edges, afterHang, unreachableRetry });
+      runUserValidate(run, { prepared: checked, goal: brief.goal, attempt: brief.attempt, forYourEye: brief.forYourEye, edges: brief.edges, afterHang, unreachableRetry, ...(plan.trial === undefined ? {} : { replay: true }) });
     let userValidation: UserValidateActivityOutput;
     try {
       let result = await validate(false, 0);
@@ -640,19 +649,22 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       // docs/specs/check-file-policy.md. The original tests run uses the reviewer's check sprite, which
       // the base run releases, so it ends first. A mark starts no repair.
       const testFiles = passed.testFiles ?? [];
-      const weakenedTests = testFiles.length === 0 ? [] : await awaitOriginalTests(run, originalTests, testFiles);
+      const weakenedTests = testFiles.length === 0 || originalTests === null ? [] : await awaitOriginalTests(run, originalTests, testFiles);
       if (run.stopped) await run.cancel();
       // docs/specs/proof-without-a-page.md. The base run, the Not proven round and the coverage command.
-      const proof = await proveOnBase(run, {
-        workspace,
-        checked,
-        attempt: state.attempt,
-        goal: brief.goal,
-        testPaths: validation.testPaths ?? [],
-        onBase: validation.onBase ?? {},
-        changeResults: userValidation.results,
-        notProvenRoundUsed: state.notProvenRoundUsed,
-      });
+      const proof: BaseProof =
+        plan.trial !== undefined
+          ? { kind: "done", roundUsed: false, notProven: false }
+          : await proveOnBase(run, {
+              workspace,
+              checked,
+              attempt: state.attempt,
+              goal: brief.goal,
+              testPaths: validation.testPaths ?? [],
+              onBase: validation.onBase ?? {},
+              changeResults: userValidation.results,
+              notProvenRoundUsed: state.notProvenRoundUsed,
+            });
       if (proof.roundUsed) state.notProvenRoundUsed = true;
       if (proof.kind === "repair") {
         await state.repair(

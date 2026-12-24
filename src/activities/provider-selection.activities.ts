@@ -1,3 +1,5 @@
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { repositoryNamesOf } from "~/activities/repository-credential.js";
 import type { RepositoryDiscoveryClient } from "~/adapters/github/repository-discovery-client.js";
 import { parseFactoreeConfig } from "~/domain/products/factoree-config.js";
@@ -73,6 +75,24 @@ const anyNeedsDocker = async (
   return false;
 };
 
+/** Picks the sandbox provider of a run, or of a trial before its run exists, and holds its slots there. */
+export const holdProvider = async (
+  dependencies: Pick<ProviderSelectionActivityDependencies, "products" | "repositories" | "discoveryClient" | "logger"> & { selector: SandboxProviderSelector },
+  input: SelectSandboxProviderInput,
+): Promise<string> => {
+  const product = await dependencies.products.findById(input.tenantId, input.productId);
+  return dependencies.selector.selectForRun({
+    runId: input.runId,
+    tenantId: input.tenantId,
+    allowedProviderIds: product?.sandboxProviderIds ?? [],
+    repositoryUrl: input.repositoryUrl,
+    // docs/specs/change-sets.md. A change set needs Docker when any target does.
+    needsDocker: await anyNeedsDocker(dependencies, input),
+    // docs/specs/sandbox-memory-and-size.md. A change set holds every target in one sandbox.
+    minimum: await sandboxMinimumOfRepositories(dependencies.repositories, input.tenantId, [input.repositoryUrl, ...(input.targetRepositoryUrls ?? [])]),
+  });
+};
+
 export const createProviderSelectionActivities = (dependencies: ProviderSelectionActivityDependencies) => ({
   /**
    * docs/specs/sandbox-provider-spillover.md. Pins the run to a sandbox provider and holds its slots
@@ -80,21 +100,13 @@ export const createProviderSelectionActivities = (dependencies: ProviderSelectio
    * when no provider the run may use has room, and the workflow asks again.
    */
   async selectSandboxProvider(input: SelectSandboxProviderInput): Promise<{ providerId: string | null }> {
-    if (dependencies.selector === undefined) return { providerId: null };
-    const product = await dependencies.products.findById(input.tenantId, input.productId);
-    const providerId = await dependencies.selector.selectForRun({
-      runId: input.runId,
-      tenantId: input.tenantId,
-      allowedProviderIds: product?.sandboxProviderIds ?? [],
-      repositoryUrl: input.repositoryUrl,
-      // docs/specs/change-sets.md. A change set needs Docker when any target does.
-      needsDocker: await anyNeedsDocker(dependencies, input),
-      // docs/specs/sandbox-memory-and-size.md. A change set holds every target in one sandbox.
-      minimum: await sandboxMinimumOfRepositories(dependencies.repositories, input.tenantId, [
-        input.repositoryUrl,
-        ...(input.targetRepositoryUrls ?? []),
-      ]),
-    });
+    const { selector } = dependencies;
+    if (selector === undefined) return { providerId: null };
+    // docs/specs/benchmark.md. A trial holds its slots before it starts, and takes no others.
+    if (isBenchmarkRunId(input.runId) && !(await selector.holds(input.runId))) {
+      throw new RunConfigurationError("The trial holds no sandbox any more: a run took its room, or the sandbox provider did not create its sandbox.");
+    }
+    const providerId = await holdProvider({ ...dependencies, selector }, input);
     await dependencies.runs.setSandboxProvider(input.tenantId, input.runId, providerId);
     dependencies.logger.info("the run is pinned to a sandbox provider", {
       tenant_id: input.tenantId,

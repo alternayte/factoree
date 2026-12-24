@@ -130,6 +130,8 @@ export class PrismaRunViewReader implements RunViewReader {
     const cursor = query.cursor === undefined ? null : decodeRunCursor(query.cursor);
     const filter = {
       tenantId: query.tenantId,
+      // docs/specs/benchmark.md. A trial has its own page.
+      benchmarkTrialId: null,
       ...(query.productId === undefined ? {} : { productId: query.productId }),
       ...(query.status === undefined ? {} : { status: query.status }),
       ...(query.failureCategory === undefined ? {} : { failureCategory: query.failureCategory }),

@@ -35,6 +35,7 @@ The implementer works in the **work sprite**, which lives for the whole run. The
 | Recovery run | Factoree starts it by itself, once, after a new run or a follow-up run ends on a fault outside the ticket, the configuration and the change. It takes the human answers of the failed run and what is left of its cost cap. | The same as a new run. |
 | PR follow-up run | A failed PR reviewer check, a human "request changes" review, or a base conflict on an open Factoree pull request. | One new verified commit on that pull request. |
 | Bring-current run | The base branch moved and the pull request must be up to date. | A merge commit of the base. No agent runs. Factoree replays the stored checks. |
+| Trial | An operator starts a benchmark. A trial is one try of one implementer model at one past run. | A result on the benchmark page. It publishes nothing and posts nothing. |
 
 ## How a new run works
 
@@ -85,6 +86,7 @@ A stop from a human ends the run at once. The run also ends when it reaches its 
 
 - **PR follow-up run.** It keeps the repository of its pull request and starts from the pull request head. A failed PR reviewer check gets a triage first. If triage keeps no finding, the run changes nothing and ends. At the end, the run pushes one new commit and opens no new pull request.
 - **Bring-current run.** Factoree merges the base into the branch on its own checkout. It checks the merge with the stored validation plan and no agent. It pushes the merge commit only when the checks pass. A conflict or a failed check starts a PR follow-up run.
+- **Trial.** It starts from the base commit and the frozen contracts of the past run, so no refiner runs. The implementer has no web tools and reaches no GitHub host. The stored checks run in place of a user validator session, and a fresh reviewer reads the change. The trial ends after the review.
 
 ## Read what a session did
 

@@ -506,6 +506,7 @@ export class PrismaRetroStore {
       where: {
         tenantId,
         productId,
+        benchmarkTrialId: null,
         status: { in: [...TERMINAL_RUN_STATUSES] },
         completedAt: { lte: windowEnd, gt: since },
       },

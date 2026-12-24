@@ -2,6 +2,7 @@ import { kilnSandboxSize, sandboxSizeOf, type SandboxMinimum } from "~/domain/se
 import { describeMaximum, isProviderDown, providerFits, type SandboxProviderSettings } from "~/domain/settings/sandbox-providers.js";
 import { RunConfigurationError } from "./run-configuration-error.js";
 import type { SandboxCapabilities } from "./sandbox.js";
+import { slotsFit } from "./sandbox-slots.js";
 import { SandboxSlotUnavailableError } from "./sandbox-slot-error.js";
 
 /**
@@ -29,6 +30,8 @@ export interface ProviderSelectionPorts {
    * each slot holds the memory of the run's size on that provider.
    */
   hold(providerId: string, runId: string, count: number, minimum: SandboxMinimum | null): Promise<boolean>;
+  /** Gives back the slots of a trial that did not start. */
+  releaseHolds(runId: string): Promise<void>;
   /** The provider where the run already holds slots, or null. */
   heldProviderOf(runId: string): Promise<string | null>;
   /** The providers where the last build-ahead of the repository failed. */
@@ -82,6 +85,18 @@ export const selectionOrder = (
       left.name.localeCompare(right.name) ||
       left.id.localeCompare(right.id),
   );
+
+/**
+ * docs/specs/benchmark.md. True when a provider that the product allows could hold a trial and a full run
+ * at once with nothing else on it. With none, no trial ever starts, so the benchmark must say so first.
+ */
+export const hasRoomForTrial = (providers: readonly SandboxProviderSettings[], allowedProviderIds: readonly string[], minimum: SandboxMinimum | null): boolean =>
+  providers.some((provider) => {
+    if (!provider.enabled || (allowedProviderIds.length > 0 && !allowedProviderIds.includes(provider.id))) return false;
+    const size = sandboxSizeOf(kilnSandboxSize(provider), minimum);
+    if (minimum !== null && !providerFits(provider, size)) return false;
+    return slotsFit({ maxLive: provider.maxLive, memoryBudgetMb: provider.memoryBudgetMb, memoryMb: size.memoryMb, fallbackMemoryMb: size.memoryMb }, 0, 0, 2 * RUN_HELD_SLOTS);
+  });
 
 /** Keeps the candidates a soft rule allows, unless the rule would leave none. */
 const preferring = (
@@ -140,6 +155,16 @@ export class SandboxProviderSelector {
       candidates = preferring(candidates, (provider) => !failed.includes(provider.id));
     }
     return candidates.filter((provider) => !isProviderDown(provider, now));
+  }
+
+  /** Gives back the unused slots of a trial that did not start. */
+  release(runId: string): Promise<void> {
+    return this.ports.releaseHolds(runId);
+  }
+
+  /** True when the run holds slots of a provider. */
+  async holds(runId: string): Promise<boolean> {
+    return (await this.ports.heldProviderOf(runId)) !== null;
   }
 
   /**

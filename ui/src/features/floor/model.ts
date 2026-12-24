@@ -124,6 +124,9 @@ export interface ExplorerState {
   lastOutputAt: number | null;
 }
 
+/** docs/specs/benchmark.md. A benchmark that runs at the moment. Its trials are no crates. */
+export type BenchmarkState = FloorJson["benchmarks"][number];
+
 export interface FloorMoment {
   at: number;
   crates: CrateState[];
@@ -132,6 +135,7 @@ export interface FloorMoment {
   retros: RetroState[];
   investigations: InvestigationState[];
   explorers: ExplorerState[];
+  benchmarks: BenchmarkState[];
   /** The machines whose check failed within ALERT_MS, by product id and station. */
   alerts: Array<{ productId: string; station: StationKey }>;
   human: CrateState[];
@@ -378,9 +382,10 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
     const pulse = explorerPulses.get(explorer.id);
     return [{ explorer, toolKind: pulse?.toolKind ?? null, lastOutputAt: pulse === undefined ? null : time(pulse.lastOutputAt) }];
   });
+  const benchmarks = floor.benchmarks.filter((benchmark) => time(benchmark.startedAt) <= at && (benchmark.endedAt === null ? benchmark.running : time(benchmark.endedAt) > at));
   const human = crates.filter((crate) => crate.human);
   const running = crates.filter((crate) => !crate.human && !isEnded(crate) && crate.place !== "intake").length;
-  return { at, crates, operators, setups, retros, investigations, explorers, alerts: alertsAt(floor.runs, at, time), human, running };
+  return { at, crates, operators, setups, retros, investigations, explorers, benchmarks, alerts: alertsAt(floor.runs, at, time), human, running };
 };
 
 /**
@@ -441,6 +446,10 @@ export const changeTimes = (floor: FloorJson, live: boolean, time: TimeOf = ms):
   for (const explorer of floor.explorers) {
     times.push(time(explorer.startedAt));
     if (explorer.endedAt !== null) times.push(time(explorer.endedAt));
+  }
+  for (const benchmark of floor.benchmarks) {
+    times.push(time(benchmark.startedAt));
+    if (benchmark.endedAt !== null) times.push(time(benchmark.endedAt));
   }
   return times.sort((a, b) => a - b);
 };

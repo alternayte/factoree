@@ -119,6 +119,37 @@ export const linkReadersFor = (
 };
 
 /**
+ * What an issue holds besides its description: the human comments up to the delegation, the images and
+ * the followed links. docs/specs/benchmark.md reads it a second time and compares the hashes.
+ */
+export const readTicketContent = async (
+  dependencies: Pick<WorkItemActivityDependencies, "content" | "configurations" | "sources" | "githubWebUrl">,
+  input: Omit<ReadWorkItemContentActivityInput, "runId">,
+) => {
+  // docs/specs/hidden-ticket-text.md. No agent reads what a reader of the comment does not see.
+  const hiddenText: HiddenText[] = [];
+  const comments = keptComments(await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt)
+    .map((comment) => {
+      const { text, hidden } = removeHiddenText(commentOrigin(comment), comment.body);
+      if (hidden !== null) hiddenText.push(hidden);
+      return { ...comment, body: text };
+    })
+    .filter((comment) => comment.body.trim() !== "");
+  const texts: WorkItemText[] = [
+    { origin: "the description", text: input.description },
+    ...comments.map((comment) => ({ origin: commentOrigin(comment), text: comment.body })),
+  ];
+  const collected = await collectImages(imageReferencesIn(texts), (url, maxBytes) => dependencies.content.downloadImage(input.tenantId, url, maxBytes));
+  const hosts = await linkHostsFor(dependencies, input.tenantId, input.productId, input.repositories);
+  const followed = await readLinks(linkUrlsIn(texts), hosts, linkReadersFor(dependencies, input.tenantId, input.productId));
+  return { comments, collected, followed, hiddenText };
+};
+
+/** The images without their bytes, because an activity output is Temporal history. */
+export const imagesOf = (images: Awaited<ReturnType<typeof readTicketContent>>["collected"]["images"]): WorkItemImage[] =>
+  images.map(({ n, url, sha256, contentType, extension, byteLength, caption, origin }) => ({ n, url, sha256, contentType, extension, byteLength, caption, origin }));
+
+/**
  * docs/specs/work-item-images-and-links.md. Reads what the issue holds besides its description,
  * in the control plane, before refinement: the human comments, the images and the links. Each
  * image is stored as evidence. A link is read only to a host a human chose. The output holds no
@@ -126,23 +157,7 @@ export const linkReadersFor = (
  */
 export const createWorkItemActivities = (dependencies: WorkItemActivityDependencies) => ({
   async readWorkItemContent(input: ReadWorkItemContentActivityInput): Promise<ReadWorkItemContentActivityOutput> {
-    // docs/specs/hidden-ticket-text.md. No agent reads what a reader of the comment does not see.
-    const hiddenText: HiddenText[] = [];
-    const comments = keptComments(await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt)
-      .map((comment) => {
-        const { text, hidden } = removeHiddenText(commentOrigin(comment), comment.body);
-        if (hidden !== null) hiddenText.push(hidden);
-        return { ...comment, body: text };
-      })
-      .filter((comment) => comment.body.trim() !== "");
-    const texts: WorkItemText[] = [
-      { origin: "the description", text: input.description },
-      ...comments.map((comment) => ({ origin: commentOrigin(comment), text: comment.body })),
-    ];
-
-    const collected = await collectImages(imageReferencesIn(texts), (url, maxBytes) =>
-      dependencies.content.downloadImage(input.tenantId, url, maxBytes),
-    );
+    const { comments, collected, followed, hiddenText } = await readTicketContent(dependencies, input);
     // SDD section 39. Each image is stored as evidence. The row is idempotent on its key, so a
     // retry writes no second row.
     for (const image of collected.images) {
@@ -166,20 +181,7 @@ export const createWorkItemActivities = (dependencies: WorkItemActivityDependenc
       });
     }
 
-    const hosts = await linkHostsFor(dependencies, input.tenantId, input.productId, input.repositories);
-    const followed = await readLinks(linkUrlsIn(texts), hosts, linkReadersFor(dependencies, input.tenantId, input.productId));
-
-    // The bytes stay in this activity: the output is Temporal history.
-    const images: WorkItemImage[] = collected.images.map((image) => ({
-      n: image.n,
-      url: image.url,
-      sha256: image.sha256,
-      contentType: image.contentType,
-      extension: image.extension,
-      byteLength: image.byteLength,
-      caption: image.caption,
-      origin: image.origin,
-    }));
+    const images = imagesOf(collected.images);
     const visionFailure = images.length === 0 ? null : await dependencies.vision(input.tenantId, input.productId, images.length);
 
     dependencies.logger.info("work item content read", {

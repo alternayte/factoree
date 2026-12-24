@@ -337,6 +337,71 @@ describe("held slots", () => {
   });
 });
 
+describe("the slots of a trial of a benchmark", () => {
+  const store = () => new PrismaSandboxLeaseStore(prisma);
+  const slots = (deleted: string[] = []) =>
+    new SandboxSlots({
+      store: store(),
+      destroy: (ref) => {
+        deleted.push(ref.id);
+        return Promise.resolve();
+      },
+      workspacePath: "/workspace",
+      waitMs: 0,
+      pollMs: 20,
+    });
+
+  /** One trial with its run, on a product of its own. No other run waits for a sandbox. */
+  const trial = async (): Promise<{ id: string; productId: string; runId: string; trialId: string }> => {
+    await prisma.run.updateMany({ where: { status: "PREPARING" }, data: { status: "CANCELLED" } });
+    const productId = await product(5);
+    const pastRunId = await run(productId, 100, "READY_FOR_HUMAN");
+    const benchmark = await prisma.benchmark.create({ data: { tenantId, productId, role: "implementer", status: "running", configurations: [], trialsPerPair: 1, costCapUsd: 10, startedBy: "T" } });
+    const pastRun = await prisma.benchmarkPastRun.create({ data: { tenantId, benchmarkId: benchmark.id, runId: pastRunId, position: 0 } });
+    const row = await prisma.benchmarkTrial.create({ data: { tenantId, benchmarkId: benchmark.id, pastRunId: pastRun.id, configuration: 0, number: 1, judgedBy: "stored_checks", status: "running" } });
+    sequence += 1;
+    const runId = `benchmark:${String(sequence)}`;
+    await prisma.run.create({ data: { id: runId, tenantId, productId, benchmarkTrialId: row.id, linearAgentSessionId: runId, temporalWorkflowId: `wf-${runId}`, status: "PREPARING", autonomyLevel: "L3" } });
+    return { id: `trial-${String(sequence)}`, productId, runId, trialId: row.id };
+  };
+
+  it("takes slots only when a full run still fits beside it, and deletes no retained sandbox", async () => {
+    const { id, productId, runId } = await trial();
+    const ended = await run(productId, 50, "FAILED");
+    await prisma.sandboxLease.create({ data: { adapter: id, runId: ended, sandboxId: "sbx-kept" } });
+    await prisma.run.update({ where: { id: ended }, data: { spriteId: "sbx-kept", spriteAdapter: id } });
+    const deleted: string[] = [];
+    expect(await slots(deleted).hold(id, runId, 3, live(5))).toBe(false);
+    // Three for the trial and three for a run, which may delete the retained one.
+    expect(await slots(deleted).hold(id, runId, 3, live(6))).toBe(true);
+    expect(deleted).toEqual([]);
+  });
+
+  it("waits while a run waits for its sandbox", async () => {
+    const { id, productId, runId } = await trial();
+    const waiting = await run(productId, 10, "PREPARING");
+    expect(await slots().hold(id, runId, 3, live(20))).toBe(false);
+    await prisma.run.update({ where: { id: waiting }, data: { status: "CANCELLED" } });
+    expect(await slots().hold(id, runId, 3, live(20))).toBe(true);
+  });
+
+  it("gives the whole trial to a run that needs the room, and the trial gets no sandbox after it", async () => {
+    const { id, productId, runId, trialId } = await trial();
+    expect(await slots().hold(id, runId, 3, live(6))).toBe(true);
+    const work = await slots().acquire(id, runId, live(6));
+    await slots().bind(work, `sbx-${runId}`);
+
+    // The limit went down, so the run does not fit beside the trial.
+    const next = await run(productId, 5, "PREPARING");
+    const deleted: string[] = [];
+    expect(await slots(deleted).hold(id, next, 3, live(3))).toBe(true);
+    expect(deleted).toEqual([`sbx-${runId}`]);
+    expect((await prisma.benchmarkTrial.findUniqueOrThrow({ where: { id: trialId } })).takenRunId).toBe(runId);
+    expect(await prisma.sandboxLease.count({ where: { adapter: id, runId } })).toBe(0);
+    await expect(slots().acquire(id, runId, live(20))).rejects.toBeInstanceOf(SandboxSlotUnavailableError);
+  });
+});
+
 // A failed delete at the provider keeps the lease and marks it, and the reaper pass deletes the
 // sandbox again. No Run names a check sprite, so without the mark the sandbox would stay forever
 // (a paused E2B sandbox lives until a kill).

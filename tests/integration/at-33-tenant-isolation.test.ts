@@ -183,6 +183,11 @@ describe("AT-33 tenant isolation", () => {
         // docs/specs/test-review.md, DI-21.550. The test reviews of one tenant's repositories, and their proposals.
         "test_review",
         "test_review_proposal",
+        // docs/specs/benchmark.md. The benchmarks of one tenant's product, with their past runs, trials and snapshots.
+        "benchmark",
+        "benchmark_past_run",
+        "benchmark_trial",
+        "benchmark_snapshot",
       ].sort(),
     );
   });
