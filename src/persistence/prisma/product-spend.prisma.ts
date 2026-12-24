@@ -3,9 +3,8 @@ import type { MonthWindow, ProductMonthSpend, ProductSpendReader } from "~/domai
 
 /**
  * docs/specs/cost-limits.md. The spend of a product in one UTC calendar month: the agent sessions of
- * its runs, the setup sessions of its setup runs, and the sessions of its retros, test reviews and error
- * investigations, each by the time
- * its row was written. A session with no recorded cost counts as 0 (DI-21.292).
+ * its runs, the setup sessions of its setup runs, and the sessions of its retros, test reviews, error
+ * investigations and QA sweeps, each by the time its row was written. A session with no recorded cost counts as 0 (DI-21.292).
  */
 export class PrismaProductSpend implements ProductSpendReader {
   constructor(private readonly prisma: FactoreePrismaClient) {}
@@ -26,7 +25,10 @@ export class PrismaProductSpend implements ProductSpendReader {
         + (SELECT COALESCE(SUM(v."cost_usd"), 0) FROM "test_review" v
           WHERE v."product_id" = ${productId} AND v."started_at" >= ${window.start} AND v."started_at" < ${window.end})
         + (SELECT COALESCE(SUM(e."cost_usd"), 0) FROM "error_investigation" e
-          WHERE e."product_id" = ${productId} AND e."started_at" >= ${window.start} AND e."started_at" < ${window.end}))::float8 AS "retros"`;
+          WHERE e."product_id" = ${productId} AND e."started_at" >= ${window.start} AND e."started_at" < ${window.end})
+        -- docs/specs/qa-sweep.md. So does each session of a QA sweep.
+        + (SELECT COALESCE(SUM(q."cost_usd"), 0) FROM "qa_session" q
+          WHERE q."product_id" = ${productId} AND q."started_at" >= ${window.start} AND q."started_at" < ${window.end}))::float8 AS "retros"`;
     const parts = { runs: row?.runs ?? 0, setups: row?.setups ?? 0, retros: row?.retros ?? 0 };
     return { budgetUsd: product?.monthlyBudgetUsd ?? null, spentUsd: parts.runs + parts.setups + parts.retros, parts };
   }

@@ -1,3 +1,4 @@
+import { withFrozenCriterion } from "~/domain/refinement/frozen-criterion.js";
 import { z } from "zod";
 import { withFrozenChecks } from "~/domain/validation/frozen-check.js";
 import { buildValidationContract, type ValidationCriterion } from "~/domain/validation/validation-contract-builder.js";
@@ -118,13 +119,9 @@ export const withReproductionCriterion = (
   { investigation, error }: { investigation: ErrorInvestigationRecord; error: ProductionErrorRecord },
 ): ValidationCriterion[] => {
   if (!investigation.reproduced || investigation.reproduction === null) return [...accepted];
-  const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").replace(/^[-* ]+|[. ]+$/g, "");
-  const line = plain(REPRODUCTION_STATEMENT);
-  const fromLine = new Set(quotes.flatMap((quote, index) => (quote !== null && plain(quote) !== "" && (line.includes(plain(quote)) || plain(quote).includes(line)) ? [`AC-R${String(index + 1)}`] : [])));
-  return [
-    ...accepted.filter((criterion) => !fromLine.has(criterion.id) && plain(criterion.statement) !== line),
-    reproductionCriterion(investigation.reproduction as Reproduction, error.errorClass, investigation.measurements.length === 0 ? "fails" : "passes", investigation.repositoryFullName),
-  ];
+  const { errorClass } = error;
+  const onBase = investigation.measurements.length === 0 ? "fails" : "passes";
+  return withFrozenCriterion(accepted, quotes, REPRODUCTION_STATEMENT, reproductionCriterion(investigation.reproduction as Reproduction, errorClass, onBase, investigation.repositoryFullName));
 };
 
 /** The contract and the plan of one run of a reproduction. */

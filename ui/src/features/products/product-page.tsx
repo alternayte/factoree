@@ -60,6 +60,7 @@ import {
   type ProductForm,
 } from "./product-form";
 import { ErrorSourcesSection } from "./error-sources-section";
+import { QaSweepSection } from "./qa-sweep-section";
 import { SignalSourcesSection } from "./signal-sources-section";
 import { cn } from "@/lib/utils";
 import { SecretsSection, type KeyRequest } from "./secrets-section";
@@ -669,6 +670,7 @@ function ProductEditor({
           <RegistryMappingsSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
           <ContextSourcesSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
           <ErrorSourcesSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
+          <QaSweepSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
           <SignalSourcesSection productId={product.id} linearWorkspaceId={linearWorkspaceId} canEdit={canEdit} />
         </div>
       </div>

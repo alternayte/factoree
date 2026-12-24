@@ -8,7 +8,7 @@ import {
   type AgentRunResult,
 } from "~/domain/runs/agent-runner.js";
 import { capabilitiesOfRef, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
-import { combineUsage, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
+import { combineUsage, type AgentSessionRole, type BackgroundSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "~/domain/runs/run-configuration-error.js";
 import { COST_CAP_REACHED_TYPE, remainingCapUsd } from "~/domain/runs/cost-limits.js";
@@ -97,7 +97,7 @@ export interface AgentSessionStepsDependencies {
 export interface AgentSessionSubject {
   tenantId: string;
   runId: string;
-  role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
+  role: Exclude<AgentSessionRole, "retro" | "setup" | BackgroundSessionRole>;
   /** The Implementer attempt the sessions belong to. Triage uses 0. */
   attempt: number;
   runner: string;

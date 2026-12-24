@@ -1,6 +1,6 @@
 import type { Logger } from "~/telemetry/logger.js";
 import type { AgentSessionStore } from "~/domain/runs/agent-session.js";
-import { describeAgentRole, type AgentSessionRole } from "~/domain/runs/agent-session.js";
+import { describeAgentRole, type AgentSessionRole, type BackgroundSessionRole } from "~/domain/runs/agent-session.js";
 import type { RunDraftStore } from "~/domain/runs/run-draft.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { costCapMessage, type RunCost } from "~/domain/runs/cost-limits.js";
@@ -28,7 +28,7 @@ export const createCostActivities = (dependencies: CostActivityDependencies) => 
     tenantId: string;
     runId: string;
     stage: string;
-    role: Exclude<AgentSessionRole, "retro" | "setup" | "investigator">;
+    role: Exclude<AgentSessionRole, "retro" | "setup" | BackgroundSessionRole>;
     attempt: number;
     inSession: boolean;
   }): Promise<string> {

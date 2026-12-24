@@ -5,7 +5,7 @@ import {
   combineUsage,
   totalTokens,
   type AgentSessionOutcome,
-  type AgentSessionRole,
+  type AgentSessionRole, type BackgroundSessionRole,
   type AgentSessionStore,
 } from "~/domain/runs/agent-session.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -24,7 +24,7 @@ export interface AgentSessionContext {
   tenantId: string;
   productId: string;
   runId: string;
-  role: Exclude<AgentSessionRole, "retro" | "investigator">;
+  role: Exclude<AgentSessionRole, "retro" | BackgroundSessionRole>;
   attempt: number;
   runner: string;
   idempotencyKey: string;

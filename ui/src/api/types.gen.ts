@@ -754,6 +754,9 @@ export type CreateSetupProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -762,6 +765,9 @@ export type CreateSetupProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -770,6 +776,9 @@ export type CreateSetupProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -941,6 +950,9 @@ export type ListProductsResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -949,6 +961,9 @@ export type ListProductsResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -957,6 +972,9 @@ export type ListProductsResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1058,6 +1076,9 @@ export type CreateProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1066,6 +1087,9 @@ export type CreateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1074,6 +1098,9 @@ export type CreateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1175,6 +1202,9 @@ export type CopyProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1183,6 +1213,9 @@ export type CopyProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1191,6 +1224,9 @@ export type CopyProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1325,6 +1361,9 @@ export type GetProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1333,6 +1372,9 @@ export type GetProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1341,6 +1383,9 @@ export type GetProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1397,6 +1442,9 @@ export type UpdateProductData = {
       reviewer?: "opencode" | "claude" | null;
       setup?: "opencode" | "claude" | null;
       investigator?: "opencode" | "claude" | null;
+      mapper?: "opencode" | "claude" | null;
+      explorer?: "opencode" | "claude" | null;
+      refuter?: "opencode" | "claude" | null;
     };
     models?: {
       implementer?: string | null;
@@ -1405,6 +1453,9 @@ export type UpdateProductData = {
       reviewer?: string | null;
       setup?: string | null;
       investigator?: string | null;
+      mapper?: string | null;
+      explorer?: string | null;
+      refuter?: string | null;
     };
     effort?: {
       implementer?: string | null;
@@ -1413,6 +1464,9 @@ export type UpdateProductData = {
       reviewer?: string | null;
       setup?: string | null;
       investigator?: string | null;
+      mapper?: string | null;
+      explorer?: string | null;
+      refuter?: string | null;
     };
     silenceMinutes?: number;
     refinerCriteriaLimit?: number;
@@ -1504,6 +1558,9 @@ export type UpdateProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1512,6 +1569,9 @@ export type UpdateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1520,6 +1580,9 @@ export type UpdateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -1619,6 +1682,9 @@ export type ActivateProductResponses = {
       reviewer: "opencode" | "claude" | null;
       setup: "opencode" | "claude" | null;
       investigator: "opencode" | "claude" | null;
+      mapper: "opencode" | "claude" | null;
+      explorer: "opencode" | "claude" | null;
+      refuter: "opencode" | "claude" | null;
     };
     models: {
       implementer: string | null;
@@ -1627,6 +1693,9 @@ export type ActivateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     effort: {
       implementer: string | null;
@@ -1635,6 +1704,9 @@ export type ActivateProductResponses = {
       reviewer: string | null;
       setup: string | null;
       investigator: string | null;
+      mapper: string | null;
+      explorer: string | null;
+      refuter: string | null;
     };
     silenceMinutes: number;
     refinerCriteriaLimit: number;
@@ -2257,11 +2329,20 @@ export type GetFloorResponses = {
       startedAt: string;
       endedAt: string | null;
     }>;
+    explorers: Array<{
+      id: string;
+      productId: string;
+      areaName: string;
+      status: "running" | "finished" | "failed";
+      startedAt: string;
+      endedAt: string | null;
+    }>;
     pulses: Array<{
       runId: string | null;
       setupId: string | null;
       retroId: string | null;
       investigationId: string | null;
+      qaSessionId: string | null;
       productId: string | null;
       role: string;
       toolKind: "read" | "edit" | "shell" | "browser" | "think";
@@ -2376,11 +2457,20 @@ export type GetFloorReplayResponses = {
       startedAt: string;
       endedAt: string | null;
     }>;
+    explorers: Array<{
+      id: string;
+      productId: string;
+      areaName: string;
+      status: "running" | "finished" | "failed";
+      startedAt: string;
+      endedAt: string | null;
+    }>;
     pulses: Array<{
       runId: string | null;
       setupId: string | null;
       retroId: string | null;
       investigationId: string | null;
+      qaSessionId: string | null;
       productId: string | null;
       role: string;
       toolKind: "read" | "edit" | "shell" | "browser" | "think";
@@ -4839,7 +4929,16 @@ export type GetProductCostResponses = {
     warning: boolean;
     spent: boolean;
     roles: Array<{
-      role: "refiner" | "implementer" | "validator" | "reviewer" | "setup" | "investigator";
+      role:
+        | "refiner"
+        | "implementer"
+        | "validator"
+        | "reviewer"
+        | "setup"
+        | "investigator"
+        | "mapper"
+        | "explorer"
+        | "refuter";
       runner: string;
       model: string | null;
       enforcement: "in_session" | "between_sessions" | null;
@@ -9634,6 +9733,617 @@ export type DismissProductionErrorResponses = {
 };
 
 export type DismissProductionErrorResponse = DismissProductionErrorResponses[keyof DismissProductionErrorResponses];
+
+export type ReadQaSettingsData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/qa-sweep";
+};
+
+export type ReadQaSettingsErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadQaSettingsError = ReadQaSettingsErrors[keyof ReadQaSettingsErrors];
+
+export type ReadQaSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    schedule: "off" | "daily" | "weekly";
+    weekday: number;
+    hour: number;
+    timeZone: string;
+    costCapUsd: number;
+    dailyIssueCap: number;
+    excludedRepositories: Array<string>;
+    nextRunAt: string | null;
+    repositories: Array<string>;
+  };
+};
+
+export type ReadQaSettingsResponse = ReadQaSettingsResponses[keyof ReadQaSettingsResponses];
+
+export type UpdateQaSettingsData = {
+  body: {
+    schedule: "off" | "daily" | "weekly";
+    weekday: number;
+    hour: number;
+    timeZone: string;
+    costCapUsd: number;
+    dailyIssueCap: number;
+    excludedRepositories: Array<string>;
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/qa-sweep";
+};
+
+export type UpdateQaSettingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type UpdateQaSettingsError = UpdateQaSettingsErrors[keyof UpdateQaSettingsErrors];
+
+export type UpdateQaSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    settings: {
+      schedule: "off" | "daily" | "weekly";
+      weekday: number;
+      hour: number;
+      timeZone: string;
+      costCapUsd: number;
+      dailyIssueCap: number;
+      excludedRepositories: Array<string>;
+      nextRunAt: string | null;
+      repositories: Array<string>;
+    };
+    scheduleError: string | null;
+  };
+};
+
+export type UpdateQaSettingsResponse = UpdateQaSettingsResponses[keyof UpdateQaSettingsResponses];
+
+export type StartQaSweepData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/qa-sweep/run";
+};
+
+export type StartQaSweepErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type StartQaSweepError = StartQaSweepErrors[keyof StartQaSweepErrors];
+
+export type StartQaSweepResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    workflowId: string;
+  };
+};
+
+export type StartQaSweepResponse = StartQaSweepResponses[keyof StartQaSweepResponses];
+
+export type ListQaSweepsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+  };
+  url: "/admin/qa/sweeps";
+};
+
+export type ListQaSweepsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListQaSweepsError = ListQaSweepsErrors[keyof ListQaSweepsErrors];
+
+export type ListQaSweepsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    sweeps: Array<{
+      id: string;
+      productId: string;
+      productName: string;
+      status: "running" | "finished" | "failed";
+      trigger: "schedule" | "manual";
+      reason: string | null;
+      costUsd: number;
+      costCapUsd: number;
+      repositories: Array<{
+        repositoryFullName: string;
+        sha: string | null;
+        reason: string | null;
+      }>;
+      areas: Array<string>;
+      findings: number;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    counts: {
+      open: number;
+      issue: number;
+      fixed: number;
+      dismissed: number;
+      flaky: number;
+      notReproduced: number;
+    };
+  };
+};
+
+export type ListQaSweepsResponse = ListQaSweepsResponses[keyof ListQaSweepsResponses];
+
+export type ListQaAreasData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId: string;
+  };
+  url: "/admin/qa/areas";
+};
+
+export type ListQaAreasErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListQaAreasError = ListQaAreasErrors[keyof ListQaAreasErrors];
+
+export type ListQaAreasResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    areas: Array<{
+      id: string;
+      repositoryFullName: string;
+      name: string;
+      purpose: string;
+      rank: number;
+      routes: Array<string>;
+      sourcePaths: Array<string>;
+      changed: boolean;
+      lastExploredSha: string | null;
+      lastExploredAt: string | null;
+    }>;
+  };
+};
+
+export type ListQaAreasResponse = ListQaAreasResponses[keyof ListQaAreasResponses];
+
+export type ListQaFindingsData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+    state?: "open" | "issue" | "fixed" | "dismissed" | "counted";
+    offset?: number;
+  };
+  url: "/admin/qa/findings";
+};
+
+export type ListQaFindingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListQaFindingsError = ListQaFindingsErrors[keyof ListQaFindingsErrors];
+
+export type ListQaFindingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    findings: Array<{
+      id: string;
+      productId: string;
+      productName: string;
+      areaName: string | null;
+      repositoryFullName: string;
+      sha: string;
+      kind: "fault" | "expectation" | "look";
+      title: string;
+      route: string | null;
+      result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+      verdict: "real" | "not_a_bug" | "unsure" | null;
+      state: "open" | "issue" | "fixed" | "dismissed" | "counted";
+      seen: number;
+      lastSeenAt: string;
+      issue: {
+        identifier: string;
+        url: string;
+      } | null;
+      createdAt: string;
+    }>;
+    total: number;
+    pageSize: number;
+  };
+};
+
+export type ListQaFindingsResponse = ListQaFindingsResponses[keyof ListQaFindingsResponses];
+
+export type ReadQaFindingData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/qa/findings/{id}";
+};
+
+export type ReadQaFindingErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadQaFindingError = ReadQaFindingErrors[keyof ReadQaFindingErrors];
+
+export type ReadQaFindingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    areaName: string | null;
+    repositoryFullName: string;
+    sha: string;
+    kind: "fault" | "expectation" | "look";
+    title: string;
+    route: string | null;
+    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    verdict: "real" | "not_a_bug" | "unsure" | null;
+    state: "open" | "issue" | "fixed" | "dismissed" | "counted";
+    seen: number;
+    lastSeenAt: string;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    createdAt: string;
+    description: string;
+    source: {
+      kind: "goal" | "doc" | "issue";
+      name: string;
+      quote: string;
+    } | null;
+    entry: {
+      [key: string]: unknown;
+    } | null;
+    replays: Array<{
+      result: "failed" | "passed" | "other" | "unstable" | "blocked";
+      reason: string;
+    }>;
+    verdictReason: string | null;
+    citations: Array<{
+      file: string;
+      line: number;
+      text: string;
+    }>;
+    stateAt: string;
+    dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
+    dismissedBy: string | null;
+    issueCreatedBy: string | null;
+    issueCreatedAt: string | null;
+    delegated: boolean;
+    hasImage: boolean;
+    countedOnId: string | null;
+  };
+};
+
+export type ReadQaFindingResponse = ReadQaFindingResponses[keyof ReadQaFindingResponses];
+
+export type ReadQaFindingImageData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/qa/findings/{id}/image";
+};
+
+export type ReadQaFindingImageErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadQaFindingImageError = ReadQaFindingImageErrors[keyof ReadQaFindingImageErrors];
+
+export type CreateQaFindingIssueData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/qa/findings/{id}/issue";
+};
+
+export type CreateQaFindingIssueErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type CreateQaFindingIssueError = CreateQaFindingIssueErrors[keyof CreateQaFindingIssueErrors];
+
+export type CreateQaFindingIssueResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    areaName: string | null;
+    repositoryFullName: string;
+    sha: string;
+    kind: "fault" | "expectation" | "look";
+    title: string;
+    route: string | null;
+    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    verdict: "real" | "not_a_bug" | "unsure" | null;
+    state: "open" | "issue" | "fixed" | "dismissed" | "counted";
+    seen: number;
+    lastSeenAt: string;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    createdAt: string;
+    description: string;
+    source: {
+      kind: "goal" | "doc" | "issue";
+      name: string;
+      quote: string;
+    } | null;
+    entry: {
+      [key: string]: unknown;
+    } | null;
+    replays: Array<{
+      result: "failed" | "passed" | "other" | "unstable" | "blocked";
+      reason: string;
+    }>;
+    verdictReason: string | null;
+    citations: Array<{
+      file: string;
+      line: number;
+      text: string;
+    }>;
+    stateAt: string;
+    dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
+    dismissedBy: string | null;
+    issueCreatedBy: string | null;
+    issueCreatedAt: string | null;
+    delegated: boolean;
+    hasImage: boolean;
+    countedOnId: string | null;
+  };
+};
+
+export type CreateQaFindingIssueResponse = CreateQaFindingIssueResponses[keyof CreateQaFindingIssueResponses];
+
+export type DismissQaFindingData = {
+  body: {
+    linearWorkspaceId: string;
+    reason: "not_a_bug" | "will_not_fix" | "duplicate";
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/qa/findings/{id}/dismiss";
+};
+
+export type DismissQaFindingErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type DismissQaFindingError = DismissQaFindingErrors[keyof DismissQaFindingErrors];
+
+export type DismissQaFindingResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    areaName: string | null;
+    repositoryFullName: string;
+    sha: string;
+    kind: "fault" | "expectation" | "look";
+    title: string;
+    route: string | null;
+    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    verdict: "real" | "not_a_bug" | "unsure" | null;
+    state: "open" | "issue" | "fixed" | "dismissed" | "counted";
+    seen: number;
+    lastSeenAt: string;
+    issue: {
+      identifier: string;
+      url: string;
+    } | null;
+    createdAt: string;
+    description: string;
+    source: {
+      kind: "goal" | "doc" | "issue";
+      name: string;
+      quote: string;
+    } | null;
+    entry: {
+      [key: string]: unknown;
+    } | null;
+    replays: Array<{
+      result: "failed" | "passed" | "other" | "unstable" | "blocked";
+      reason: string;
+    }>;
+    verdictReason: string | null;
+    citations: Array<{
+      file: string;
+      line: number;
+      text: string;
+    }>;
+    stateAt: string;
+    dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
+    dismissedBy: string | null;
+    issueCreatedBy: string | null;
+    issueCreatedAt: string | null;
+    delegated: boolean;
+    hasImage: boolean;
+    countedOnId: string | null;
+  };
+};
+
+export type DismissQaFindingResponse = DismissQaFindingResponses[keyof DismissQaFindingResponses];
 
 export type GetSelfRetroSettingsData = {
   body?: never;

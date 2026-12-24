@@ -166,7 +166,8 @@ export type Pick =
   | { kind: "line"; productId: string }
   | { kind: "setup"; id: string }
   | { kind: "retro"; id: string }
-  | { kind: "investigation"; id: string; errorId: string };
+  | { kind: "investigation"; id: string; errorId: string }
+  | { kind: "explorer"; id: string; productId: string };
 
 export interface SceneLine {
   productId: string;
@@ -472,7 +473,7 @@ export class FloorScene {
   private figures = new Map<string, Figure>();
   private crews = new Map<string, { group: THREE.Group; pill: HTMLDivElement }>();
   private consultants = new Map<string, Consultant>();
-  private investigators = new Map<string, { group: THREE.Group; head: THREE.MeshBasicMaterial; pill: HTMLDivElement }>();
+  private scouts = new Map<string, { group: THREE.Group; head: THREE.MeshBasicMaterial; pill: HTMLDivElement }>();
   private badges: HTMLDivElement[] = [];
   private stationCrew = new Map<string, Crew>();
   private silos = new Map<string, { cap: THREE.MeshBasicMaterial; label: HTMLDivElement; point: THREE.Vector3 }>();
@@ -626,8 +627,8 @@ export class FloorScene {
     this.crews.clear();
     this.consultants.forEach((consultant) => consultant.pill.remove());
     this.consultants.clear();
-    this.investigators.forEach((investigator) => investigator.pill.remove());
-    this.investigators.clear();
+    this.scouts.forEach((scout) => scout.pill.remove());
+    this.scouts.clear();
 
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x171c1e, roughness: 1 }));
     floor.rotation.x = -Math.PI / 2;
@@ -1046,6 +1047,7 @@ export class FloorScene {
       moment.setups.map((setup) => `${setup.setup.id}:${setup.status}`).join(","),
       moment.retros.map((retro) => `${retro.retro.id}:${retro.productId ?? ""}:${retro.toolKind ?? ""}`).join(","),
       moment.investigations.map((entry) => `${entry.investigation.id}:${entry.toolKind ?? ""}`).join(","),
+      moment.explorers.map((entry) => `${entry.explorer.id}:${entry.toolKind ?? ""}`).join(","),
       moment.alerts.map((alert) => `${alert.productId}:${alert.station}`).join(","),
     ].join("|");
   }
@@ -1292,49 +1294,60 @@ export class FloorScene {
         this.crews.delete(id);
       }
 
-      // docs/specs/error-watch.md. A running investigation: one investigator with a lamp, in front of
-      // the intake of the line of its product.
-      const investigatorsSeen = new Set<string>();
-      const investigatorsPerLine = new Map<string, number>();
-      for (const { investigation, toolKind, lastOutputAt } of moment.investigations) {
-        if (!this.lines.some((line) => line.productId === investigation.productId)) continue;
-        investigatorsSeen.add(investigation.id);
-        let investigator = this.investigators.get(investigation.id);
-        if (investigator === undefined) {
+      // docs/specs/error-watch.md and docs/specs/qa-sweep.md. The agents that work on a product with no
+      // work item: an investigator with a red lamp and an explorer with a green screen, in front of the
+      // intake of its line.
+      const scoutsSeen = new Set<string>();
+      const scoutsPerLine = new Map<string, number>();
+      const scouts = [
+        ...moment.investigations.map(({ investigation: { id, productId, errorId, errorClass }, ...pulse }) => ({
+          ...pulse,
+          productId,
+          pick: { kind: "investigation", id, errorId } as const,
+          name: `investigator · ${errorClass.split(/[.:\\/]+/).at(-1) ?? errorClass}`,
+        })),
+        ...moment.explorers.map(({ explorer: { id, productId, areaName }, ...pulse }) => ({ ...pulse, productId, pick: { kind: "explorer", id, productId } as const, name: `explorer · ${areaName}` })),
+      ];
+      for (const { pick, productId, name, toolKind, lastOutputAt } of scouts) {
+        if (!this.lines.some((line) => line.productId === productId)) continue;
+        scoutsSeen.add(pick.id);
+        let scout = this.scouts.get(pick.id);
+        if (scout === undefined) {
           const figure = crewFigure(this.props, "agent");
           const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), this.props.steel);
           arm.position.set(0.32, 0.95, 0.3);
-          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.14), new THREE.MeshBasicMaterial({ color: TOKENS.danger }));
-          lamp.position.set(0.32, 0.95, 0.6);
-          figure.group.add(arm, lamp);
+          const explores = pick.kind === "explorer";
+          const tool = new THREE.Mesh(explores ? new THREE.BoxGeometry(0.46, 0.32, 0.05) : new THREE.BoxGeometry(0.22, 0.22, 0.14), new THREE.MeshBasicMaterial({ color: explores ? TOKENS.success : TOKENS.danger }));
+          tool.position.set(0.32, 0.95, 0.6);
+          figure.group.add(arm, tool);
           figure.group.scale.setScalar(1.45);
-          const pick: Pick = { kind: "investigation", id: investigation.id, errorId: investigation.errorId };
           figure.group.traverse((node) => (node.userData.pick = pick));
           this.world.add(figure.group);
           const pill = this.label("", "floor-pill");
           pill.style.pointerEvents = "auto";
           pill.style.cursor = "pointer";
           pill.addEventListener("click", () => this.options.onPick(pick));
-          investigator = { group: figure.group, head: figure.head, pill };
-          this.investigators.set(investigation.id, investigator);
+          scout = { group: figure.group, head: figure.head, pill };
+          this.scouts.set(pick.id, scout);
         }
-        const count = investigatorsPerLine.get(investigation.productId) ?? 0;
-        investigatorsPerLine.set(investigation.productId, count + 1);
-        investigator.group.position.set(this.x(0) - 3 - count * 2, 0, this.lineZ(investigation.productId) + CONSULTANT_Z);
-        investigator.group.rotation.y = motion ? Math.sin(now / 900) * 0.5 : 0;
+        const count = scoutsPerLine.get(productId) ?? 0;
+        scoutsPerLine.set(productId, count + 1);
+        scout.group.position.set(this.x(0) - 3 - count * 2, 0, this.lineZ(productId) + CONSULTANT_Z);
+        scout.group.rotation.y = motion ? Math.sin(now / 900) * 0.5 : 0;
         const silent = lastOutputAt === null ? 0 : clock.at - lastOutputAt;
-        investigator.head.color.setHex(silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
+        scout.head.color.setHex(silent > SILENT_MS ? TOKENS.warning : TOKENS.accent);
         const doing = toolKind === null ? "" : ` · ${silent > SILENT_MS ? formatSilence(silent) : toolKind}`;
-        investigator.pill.textContent = `investigator · ${investigation.errorClass.split(/[.:\\/]+/).at(-1) ?? investigation.errorClass}${doing}`;
-        investigator.pill.dataset.tone = silent > SILENT_MS ? "warn" : "accent";
-        this.place(investigator.pill, investigator.group.position.clone().setY(3));
+        scout.pill.textContent = `${name}${doing}`;
+        scout.pill.dataset.tone = silent > SILENT_MS ? "warn" : "accent";
+        // Three explorers stand side by side, so each next pill sits higher.
+        this.place(scout.pill, scout.group.position.clone().setY(3 + count * 1.1));
       }
-      for (const [id, investigator] of this.investigators) {
-        if (investigatorsSeen.has(id)) continue;
-        this.world.remove(investigator.group);
-        disposeTree(investigator.group);
-        investigator.pill.remove();
-        this.investigators.delete(id);
+      for (const [id, scout] of this.scouts) {
+        if (scoutsSeen.has(id)) continue;
+        this.world.remove(scout.group);
+        disposeTree(scout.group);
+        scout.pill.remove();
+        this.scouts.delete(id);
       }
 
       // docs/specs/retro-agent.md. A running retro: one consultant who walks the lines it reads.
@@ -1539,9 +1552,9 @@ export class FloorScene {
       const consultant = this.consultants.get(pick.id);
       return consultant === undefined ? null : this.toScreen(consultant.group.position.clone().setY(3.2));
     }
-    if (pick.kind === "investigation") {
-      const investigator = this.investigators.get(pick.id);
-      return investigator === undefined ? null : this.toScreen(investigator.group.position.clone().setY(3.2));
+    if (pick.kind === "investigation" || pick.kind === "explorer") {
+      const scout = this.scouts.get(pick.id);
+      return scout === undefined ? null : this.toScreen(scout.group.position.clone().setY(3.2));
     }
     return this.toScreen(new THREE.Vector3(this.x(0) - 5, 0, this.lineZ(pick.productId) + 11.5));
   }

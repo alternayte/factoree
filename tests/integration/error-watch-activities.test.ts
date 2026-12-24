@@ -11,6 +11,7 @@ import { SandboxManager } from "~/domain/runs/sandbox-manager.js";
 import type { SandboxCreateInput, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
+import { PrismaBackgroundLeases } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { PrismaProductRegistry } from "~/persistence/prisma/product-registry.prisma.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -142,6 +143,7 @@ const setUp = async (prisma: FactoreePrismaClient, options: { repository?: strin
   const state = { id: "done", name: "Done", type: "completed", position: 3 };
   const activities = createErrorWatchActivities({
     errors: store,
+    leases: new PrismaBackgroundLeases(prisma),
     openTool: () => Promise.resolve(tool),
     products: new PrismaProductRegistry(prisma),
     repositories: {

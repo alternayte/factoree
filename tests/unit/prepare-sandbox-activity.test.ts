@@ -400,7 +400,7 @@ describe("the prepareSandbox activity and the preview configuration", () => {
 
   // Issue #43, DI-21.67. A repository with no repair block runs on the Product budget.
   it("takes the Product repair budget when the repository sets none, and the repository budget when it does", async () => {
-    const roles = { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null };
+    const roles = { implementer: null, refiner: null, validator: null, reviewer: null, setup: null, investigator: null, mapper: null, explorer: null, refuter: null };
     const product = { defaultRunner: "opencode", model: null, runners: roles, models: roles, effort: roles, repairMaxAttempts: 4 };
     const products = { findById: () => Promise.resolve(product as unknown as ProductRecord) };
     const fromProduct = build({ spriteId: null, adapter: null }, {}, sandboxWithConfig(DEFAULT_CONFIG_YAML), undefined, undefined, undefined, products);

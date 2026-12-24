@@ -70,18 +70,27 @@ type ProductRow = {
   runnerReviewer: string | null;
   runnerSetup: string | null;
   runnerInvestigator: string | null;
+  runnerMapper: string | null;
+  runnerExplorer: string | null;
+  runnerRefuter: string | null;
   modelImplementer: string | null;
   modelRefiner: string | null;
   modelValidator: string | null;
   modelReviewer: string | null;
   modelSetup: string | null;
   modelInvestigator: string | null;
+  modelMapper: string | null;
+  modelExplorer: string | null;
+  modelRefuter: string | null;
   effortImplementer: string | null;
   effortRefiner: string | null;
   effortValidator: string | null;
   effortReviewer: string | null;
   effortSetup: string | null;
   effortInvestigator: string | null;
+  effortMapper: string | null;
+  effortExplorer: string | null;
+  effortRefuter: string | null;
   silenceMinutes: number;
   refinerCriteriaLimit: number;
   baseRun: boolean;
@@ -134,18 +143,27 @@ const toProduct = (row: ProductRow): ProductRecord => {
     runnerReviewer,
     runnerSetup,
     runnerInvestigator,
+    runnerMapper,
+    runnerExplorer,
+    runnerRefuter,
     modelImplementer,
     modelRefiner,
     modelValidator,
     modelReviewer,
     modelSetup,
     modelInvestigator,
+    modelMapper,
+    modelExplorer,
+    modelRefuter,
     effortImplementer,
     effortRefiner,
     effortValidator,
     effortReviewer,
     effortSetup,
     effortInvestigator,
+    effortMapper,
+    effortExplorer,
+    effortRefuter,
     skillRegistryKind,
     skillRegistryUrl,
     skillRegistrySet,
@@ -166,6 +184,9 @@ const toProduct = (row: ProductRow): ProductRecord => {
       reviewer: toRunner(runnerReviewer),
       setup: toRunner(runnerSetup),
       investigator: toRunner(runnerInvestigator),
+      mapper: toRunner(runnerMapper),
+      explorer: toRunner(runnerExplorer),
+      refuter: toRunner(runnerRefuter),
     },
     models: {
       implementer: modelImplementer,
@@ -174,6 +195,9 @@ const toProduct = (row: ProductRow): ProductRecord => {
       reviewer: modelReviewer,
       setup: modelSetup,
       investigator: modelInvestigator,
+      mapper: modelMapper,
+      explorer: modelExplorer,
+      refuter: modelRefuter,
     },
     effort: {
       implementer: effortImplementer,
@@ -182,6 +206,9 @@ const toProduct = (row: ProductRow): ProductRecord => {
       reviewer: effortReviewer,
       setup: effortSetup,
       investigator: effortInvestigator,
+      mapper: effortMapper,
+      explorer: effortExplorer,
+      refuter: effortRefuter,
     },
   };
 };
@@ -476,18 +503,27 @@ export class PrismaProductRegistry implements ProductRegistry {
         runnerReviewer: settings.runners?.reviewer,
         runnerSetup: settings.runners?.setup,
         runnerInvestigator: settings.runners?.investigator,
+        runnerMapper: settings.runners?.mapper,
+        runnerExplorer: settings.runners?.explorer,
+        runnerRefuter: settings.runners?.refuter,
         modelImplementer: settings.models?.implementer,
         modelRefiner: settings.models?.refiner,
         modelValidator: settings.models?.validator,
         modelReviewer: settings.models?.reviewer,
         modelSetup: settings.models?.setup,
         modelInvestigator: settings.models?.investigator,
+        modelMapper: settings.models?.mapper,
+        modelExplorer: settings.models?.explorer,
+        modelRefuter: settings.models?.refuter,
         effortImplementer: settings.effort?.implementer,
         effortRefiner: settings.effort?.refiner,
         effortValidator: settings.effort?.validator,
         effortReviewer: settings.effort?.reviewer,
         effortSetup: settings.effort?.setup,
         effortInvestigator: settings.effort?.investigator,
+        effortMapper: settings.effort?.mapper,
+        effortExplorer: settings.effort?.explorer,
+        effortRefuter: settings.effort?.refuter,
         silenceMinutes: settings.silenceMinutes,
         refinerCriteriaLimit: settings.refinerCriteriaLimit,
         baseRun: settings.baseRun,

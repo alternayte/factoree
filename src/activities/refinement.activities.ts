@@ -1,5 +1,6 @@
 import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
 import { withReproductionCriterion } from "~/domain/error-watch/investigation.js";
+import { withFindingCriterion, type RunFindings } from "~/domain/qa-sweep/replay.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { CommitType } from "~/domain/publishing/commit-types.js";
 import type { CommitTypeStore } from "~/domain/publishing/commit-type-store.js";
@@ -141,6 +142,8 @@ export interface RefinementActivityDependencies {
   refinement: RefinementEngine;
   /** docs/specs/error-watch.md. Finds the production error of a run. Absent, no run has one. */
   productionErrors?: Pick<RunErrors, "ofRun"> | undefined;
+  /** docs/specs/qa-sweep.md. Finds the QA finding of a run. Absent, no run has one. */
+  qaFindings?: RunFindings | undefined;
   logger: Logger;
   /** docs/specs/refiner-agent.md. The ports the refiner agent session needs. */
   agent?: {
@@ -902,6 +905,11 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     const productionError = (await dependencies.productionErrors?.ofRun(input.runId)) ?? null;
     if (productionError !== null) {
       gated = { ...gated, accepted: withReproductionCriterion(gated.accepted, parsed.criteria.map((criterion) => criterion.quote), productionError) };
+    }
+    // docs/specs/qa-sweep.md. So is the check that showed the defect of a QA sweep.
+    const qaFinding = (await dependencies.qaFindings?.ofRun(input.runId)) ?? null;
+    if (qaFinding !== null) {
+      gated = { ...gated, accepted: withFindingCriterion(gated.accepted, parsed.criteria.map((criterion) => criterion.quote), qaFinding) };
     }
     // DI-21.48. A host the allow list already holds is a misread fault, not a missing host.
     const hosts = gateMissingHosts(gated.missingHosts, input.egress?.allowed ?? []);

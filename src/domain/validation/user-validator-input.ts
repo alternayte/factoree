@@ -56,15 +56,8 @@ export interface UserValidatorInput {
   environment: Record<string, string>;
 }
 
-/**
- * Describes the JSON shape `renderUserValidatorPrompt` asks the validator to write. It names every
- * field, because a step kind alone leaves the model to guess them. The FAC-40 live run wrote
- * `{ "type": "goto", "url": "/" }`, and the parser refused every step. The example parses with
- * `parseValidationPlan`, and a unit test holds that.
- */
-export const PLAN_SCHEMA = [
-  'The document is one JSON object: { "version": 1, "entries": [...] }.',
-  "Each entry names the assertionId of one Validation Contract assertion, and one kind.",
+/** docs/specs/qa-sweep.md. The two entry kinds that need the running app and no command: `http` and `browser`. */
+export const PAGE_ENTRY_RULES: readonly string[] = [
   'An "http" entry: { "assertionId": string, "kind": "http", "requests": [request, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Each request is { "method": "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD", "path": string, "headers": { string: string }, "body": string | null, "expectStatus": number, "expectBodyContains": string | null }.',
   "An http entry holds 1 to 5 requests, sent in order. Each request before the last is a setup request, such as the POST that creates what the check reads, and must answer its expectStatus. The last request is the check.",
   'With "poll", Factoree sends the check again every intervalSeconds (at least 1) until its status and body match, or timeoutSeconds (at most 120) ends. Use it for a criterion that names a wait, such as "once the round trip completes".',
@@ -84,6 +77,18 @@ export const PLAN_SCHEMA = [
   '- { "action": "releaseRequests" } lets every held request go on to the backend',
   '- { "action": "failRequest", "url": "**/api/configs", "status": 500 } answers each matching request with that status (400 to 599) and an empty body, or with a network error when "status" is "network"',
   'To check a loading state, use holdRequest. To check an error state, use failRequest. A url is a glob with * and **, never a regular expression. No step can invent a response body.',
+];
+
+/**
+ * Describes the JSON shape `renderUserValidatorPrompt` asks the validator to write. It names every
+ * field, because a step kind alone leaves the model to guess them. The FAC-40 live run wrote
+ * `{ "type": "goto", "url": "/" }`, and the parser refused every step. The example parses with
+ * `parseValidationPlan`, and a unit test holds that.
+ */
+export const PLAN_SCHEMA = [
+  'The document is one JSON object: { "version": 1, "entries": [...] }.',
+  "Each entry names the assertionId of one Validation Contract assertion, and one kind.",
+  ...PAGE_ENTRY_RULES,
   'A "command" entry: { "assertionId": string, "kind": "command", "command": { "run": string, "expectExitCode": number, "expectOutputContains"?: string }, "setup"?: [{ "command": string }, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Use it for a test or a command assertion.',
   "A command check passes only when the exit code equals expectExitCode and the output, stdout and stderr together, holds expectOutputContains. Set expectOutputContains to the text the criterion names, so a tool that prints an error and exits 0 does not pass.",
   'Each "setup" command (at most 4) runs once, in order, before the check, and must exit 0. With "poll", Factoree runs the check again every intervalSeconds (at least 1) until both match, or timeoutSeconds (at most 120) ends.',

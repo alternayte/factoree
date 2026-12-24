@@ -21,6 +21,8 @@ import { Route as AppErrorsErrorIdRouteImport } from './routes/_app/errors/$erro
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
 import { Route as AppProductsProductIdRouteImport } from './routes/_app/products/$productId'
 import { Route as AppPullRequestsIndexRouteImport } from './routes/_app/pull-requests/index'
+import { Route as AppQaIndexRouteImport } from './routes/_app/qa/index'
+import { Route as AppQaFindingIdRouteImport } from './routes/_app/qa/$findingId'
 import { Route as AppResultsIndexRouteImport } from './routes/_app/results/index'
 import { Route as AppRetroIndexRouteImport } from './routes/_app/retro/index'
 import { Route as AppRetroRetroIdRouteImport } from './routes/_app/retro/$retroId'
@@ -94,6 +96,16 @@ const AppProductsProductIdRoute = AppProductsProductIdRouteImport.update({
 const AppPullRequestsIndexRoute = AppPullRequestsIndexRouteImport.update({
   id: '/pull-requests/',
   path: '/pull-requests/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQaIndexRoute = AppQaIndexRouteImport.update({
+  id: '/qa/',
+  path: '/qa/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQaFindingIdRoute = AppQaFindingIdRouteImport.update({
+  id: '/qa/$findingId',
+  path: '/qa/$findingId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppResultsIndexRoute = AppResultsIndexRouteImport.update({
@@ -188,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/setup/': typeof SetupIndexRoute
   '/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/products/$productId': typeof AppProductsProductIdRoute
+  '/qa/$findingId': typeof AppQaFindingIdRoute
   '/retro/$retroId': typeof AppRetroRetroIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/install': typeof AppSettingsInstallRoute
@@ -196,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/errors/': typeof AppErrorsIndexRoute
   '/products/': typeof AppProductsIndexRoute
   '/pull-requests/': typeof AppPullRequestsIndexRoute
+  '/qa/': typeof AppQaIndexRoute
   '/results/': typeof AppResultsIndexRoute
   '/retro/': typeof AppRetroIndexRoute
   '/runs/': typeof AppRunsIndexRoute
@@ -216,6 +230,7 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupIndexRoute
   '/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/products/$productId': typeof AppProductsProductIdRoute
+  '/qa/$findingId': typeof AppQaFindingIdRoute
   '/retro/$retroId': typeof AppRetroRetroIdRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/install': typeof AppSettingsInstallRoute
@@ -224,6 +239,7 @@ export interface FileRoutesByTo {
   '/errors': typeof AppErrorsIndexRoute
   '/products': typeof AppProductsIndexRoute
   '/pull-requests': typeof AppPullRequestsIndexRoute
+  '/qa': typeof AppQaIndexRoute
   '/results': typeof AppResultsIndexRoute
   '/retro': typeof AppRetroIndexRoute
   '/runs': typeof AppRunsIndexRoute
@@ -246,6 +262,7 @@ export interface FileRoutesById {
   '/setup/': typeof SetupIndexRoute
   '/_app/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/_app/products/$productId': typeof AppProductsProductIdRoute
+  '/_app/qa/$findingId': typeof AppQaFindingIdRoute
   '/_app/retro/$retroId': typeof AppRetroRetroIdRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/install': typeof AppSettingsInstallRoute
@@ -254,6 +271,7 @@ export interface FileRoutesById {
   '/_app/errors/': typeof AppErrorsIndexRoute
   '/_app/products/': typeof AppProductsIndexRoute
   '/_app/pull-requests/': typeof AppPullRequestsIndexRoute
+  '/_app/qa/': typeof AppQaIndexRoute
   '/_app/results/': typeof AppResultsIndexRoute
   '/_app/retro/': typeof AppRetroIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
@@ -276,6 +294,7 @@ export interface FileRouteTypes {
     | '/setup/'
     | '/errors/$errorId'
     | '/products/$productId'
+    | '/qa/$findingId'
     | '/retro/$retroId'
     | '/runs/$runId'
     | '/settings/install'
@@ -284,6 +303,7 @@ export interface FileRouteTypes {
     | '/errors/'
     | '/products/'
     | '/pull-requests/'
+    | '/qa/'
     | '/results/'
     | '/retro/'
     | '/runs/'
@@ -304,6 +324,7 @@ export interface FileRouteTypes {
     | '/setup'
     | '/errors/$errorId'
     | '/products/$productId'
+    | '/qa/$findingId'
     | '/retro/$retroId'
     | '/runs/$runId'
     | '/settings/install'
@@ -312,6 +333,7 @@ export interface FileRouteTypes {
     | '/errors'
     | '/products'
     | '/pull-requests'
+    | '/qa'
     | '/results'
     | '/retro'
     | '/runs'
@@ -333,6 +355,7 @@ export interface FileRouteTypes {
     | '/setup/'
     | '/_app/errors/$errorId'
     | '/_app/products/$productId'
+    | '/_app/qa/$findingId'
     | '/_app/retro/$retroId'
     | '/_app/runs/$runId'
     | '/_app/settings/install'
@@ -341,6 +364,7 @@ export interface FileRouteTypes {
     | '/_app/errors/'
     | '/_app/products/'
     | '/_app/pull-requests/'
+    | '/_app/qa/'
     | '/_app/results/'
     | '/_app/retro/'
     | '/_app/runs/'
@@ -446,6 +470,20 @@ declare module '@tanstack/react-router' {
       path: '/pull-requests'
       fullPath: '/pull-requests/'
       preLoaderRoute: typeof AppPullRequestsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/qa/': {
+      id: '/_app/qa/'
+      path: '/qa'
+      fullPath: '/qa/'
+      preLoaderRoute: typeof AppQaIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/qa/$findingId': {
+      id: '/_app/qa/$findingId'
+      path: '/qa/$findingId'
+      fullPath: '/qa/$findingId'
+      preLoaderRoute: typeof AppQaFindingIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/results/': {
@@ -562,12 +600,14 @@ interface AppRouteChildren {
   AppWorkspacesRoute: typeof AppWorkspacesRoute
   AppErrorsErrorIdRoute: typeof AppErrorsErrorIdRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
+  AppQaFindingIdRoute: typeof AppQaFindingIdRoute
   AppRetroRetroIdRoute: typeof AppRetroRetroIdRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsInstallRoute: typeof AppSettingsInstallRoute
   AppErrorsIndexRoute: typeof AppErrorsIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
   AppPullRequestsIndexRoute: typeof AppPullRequestsIndexRoute
+  AppQaIndexRoute: typeof AppQaIndexRoute
   AppResultsIndexRoute: typeof AppResultsIndexRoute
   AppRetroIndexRoute: typeof AppRetroIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
@@ -586,12 +626,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppWorkspacesRoute: AppWorkspacesRoute,
   AppErrorsErrorIdRoute: AppErrorsErrorIdRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
+  AppQaFindingIdRoute: AppQaFindingIdRoute,
   AppRetroRetroIdRoute: AppRetroRetroIdRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsInstallRoute: AppSettingsInstallRoute,
   AppErrorsIndexRoute: AppErrorsIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
   AppPullRequestsIndexRoute: AppPullRequestsIndexRoute,
+  AppQaIndexRoute: AppQaIndexRoute,
   AppResultsIndexRoute: AppResultsIndexRoute,
   AppRetroIndexRoute: AppRetroIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,

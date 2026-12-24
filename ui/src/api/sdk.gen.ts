@@ -42,6 +42,9 @@ import type {
   CreateProductData,
   CreateProductErrors,
   CreateProductResponses,
+  CreateQaFindingIssueData,
+  CreateQaFindingIssueErrors,
+  CreateQaFindingIssueResponses,
   CreateRetroFindingIssueData,
   CreateRetroFindingIssueErrors,
   CreateRetroFindingIssueResponses,
@@ -84,6 +87,9 @@ import type {
   DismissProductionErrorData,
   DismissProductionErrorErrors,
   DismissProductionErrorResponses,
+  DismissQaFindingData,
+  DismissQaFindingErrors,
+  DismissQaFindingResponses,
   DismissRetroFindingData,
   DismissRetroFindingErrors,
   DismissRetroFindingResponses,
@@ -194,6 +200,15 @@ import type {
   ListPullRequestsData,
   ListPullRequestsErrors,
   ListPullRequestsResponses,
+  ListQaAreasData,
+  ListQaAreasErrors,
+  ListQaAreasResponses,
+  ListQaFindingsData,
+  ListQaFindingsErrors,
+  ListQaFindingsResponses,
+  ListQaSweepsData,
+  ListQaSweepsErrors,
+  ListQaSweepsResponses,
   ListRegistryMappingsData,
   ListRegistryMappingsErrors,
   ListRegistryMappingsResponses,
@@ -282,6 +297,14 @@ import type {
   ReadProductionErrorData,
   ReadProductionErrorErrors,
   ReadProductionErrorResponses,
+  ReadQaFindingData,
+  ReadQaFindingErrors,
+  ReadQaFindingImageData,
+  ReadQaFindingImageErrors,
+  ReadQaFindingResponses,
+  ReadQaSettingsData,
+  ReadQaSettingsErrors,
+  ReadQaSettingsResponses,
   RetryRetroScheduleData,
   RetryRetroScheduleErrors,
   RetryRetroScheduleResponses,
@@ -303,6 +326,9 @@ import type {
   StartLinearInstallData,
   StartLinearInstallErrors,
   StartLinearInstallResponses,
+  StartQaSweepData,
+  StartQaSweepErrors,
+  StartQaSweepResponses,
   StartRepositorySetupsData,
   StartRepositorySetupsErrors,
   StartRepositorySetupsResponses,
@@ -342,6 +368,9 @@ import type {
   UpdateProductData,
   UpdateProductErrors,
   UpdateProductResponses,
+  UpdateQaSettingsData,
+  UpdateQaSettingsErrors,
+  UpdateQaSettingsResponses,
   UpdateSandboxProviderData,
   UpdateSandboxProviderErrors,
   UpdateSandboxProviderResponses,
@@ -2556,6 +2585,234 @@ export const dismissProductionError = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/errors/{id}/dismiss",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const readQaSettings = <ThrowOnError extends boolean = false>(
+  options: Options<ReadQaSettingsData, ThrowOnError>,
+): RequestResult<ReadQaSettingsResponses, ReadQaSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadQaSettingsResponses, ReadQaSettingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/qa-sweep",
+    ...options,
+  });
+
+export const updateQaSettings = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateQaSettingsData, ThrowOnError>,
+): RequestResult<UpdateQaSettingsResponses, UpdateQaSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateQaSettingsResponses, UpdateQaSettingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/qa-sweep",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Starts a QA sweep now
+ */
+export const startQaSweep = <ThrowOnError extends boolean = false>(
+  options: Options<StartQaSweepData, ThrowOnError>,
+): RequestResult<StartQaSweepResponses, StartQaSweepErrors, ThrowOnError> =>
+  (options.client ?? client).post<StartQaSweepResponses, StartQaSweepErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/qa-sweep/run",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+export const listQaSweeps = <ThrowOnError extends boolean = false>(
+  options: Options<ListQaSweepsData, ThrowOnError>,
+): RequestResult<ListQaSweepsResponses, ListQaSweepsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListQaSweepsResponses, ListQaSweepsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/sweeps",
+    ...options,
+  });
+
+export const listQaAreas = <ThrowOnError extends boolean = false>(
+  options: Options<ListQaAreasData, ThrowOnError>,
+): RequestResult<ListQaAreasResponses, ListQaAreasErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListQaAreasResponses, ListQaAreasErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/areas",
+    ...options,
+  });
+
+export const listQaFindings = <ThrowOnError extends boolean = false>(
+  options: Options<ListQaFindingsData, ThrowOnError>,
+): RequestResult<ListQaFindingsResponses, ListQaFindingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListQaFindingsResponses, ListQaFindingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings",
+    ...options,
+  });
+
+export const readQaFinding = <ThrowOnError extends boolean = false>(
+  options: Options<ReadQaFindingData, ThrowOnError>,
+): RequestResult<ReadQaFindingResponses, ReadQaFindingErrors, ThrowOnError> =>
+  (options.client ?? client).get<ReadQaFindingResponses, ReadQaFindingErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings/{id}",
+    ...options,
+  });
+
+/**
+ * The screenshot of a finding, as a PNG
+ */
+export const readQaFindingImage = <ThrowOnError extends boolean = false>(
+  options: Options<ReadQaFindingImageData, ThrowOnError>,
+): RequestResult<unknown, ReadQaFindingImageErrors, ThrowOnError> =>
+  (options.client ?? client).get<unknown, ReadQaFindingImageErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings/{id}/image",
+    ...options,
+  });
+
+/**
+ * Creates the Linear issue of a finding. A proven one starts a run
+ */
+export const createQaFindingIssue = <ThrowOnError extends boolean = false>(
+  options: Options<CreateQaFindingIssueData, ThrowOnError>,
+): RequestResult<CreateQaFindingIssueResponses, CreateQaFindingIssueErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateQaFindingIssueResponses, CreateQaFindingIssueErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings/{id}/issue",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Dismisses a finding. A later sweep does not show it again
+ */
+export const dismissQaFinding = <ThrowOnError extends boolean = false>(
+  options: Options<DismissQaFindingData, ThrowOnError>,
+): RequestResult<DismissQaFindingResponses, DismissQaFindingErrors, ThrowOnError> =>
+  (options.client ?? client).post<DismissQaFindingResponses, DismissQaFindingErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings/{id}/dismiss",
     ...options,
     headers: {
       "Content-Type": "application/json",

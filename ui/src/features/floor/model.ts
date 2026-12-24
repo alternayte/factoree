@@ -117,6 +117,13 @@ export interface InvestigationState {
   lastOutputAt: number | null;
 }
 
+/** docs/specs/qa-sweep.md. An explorer that runs at the moment. */
+export interface ExplorerState {
+  explorer: FloorJson["explorers"][number];
+  toolKind: ToolKind | null;
+  lastOutputAt: number | null;
+}
+
 export interface FloorMoment {
   at: number;
   crates: CrateState[];
@@ -124,6 +131,7 @@ export interface FloorMoment {
   setups: SetupState[];
   retros: RetroState[];
   investigations: InvestigationState[];
+  explorers: ExplorerState[];
   /** The machines whose check failed within ALERT_MS, by product id and station. */
   alerts: Array<{ productId: string; station: StationKey }>;
   human: CrateState[];
@@ -299,6 +307,7 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
   const productOfSetup = new Map(floor.setups.map((setup) => [setup.id, setup.productId]));
   const newest = new Map<string, FloorJson["pulses"][number]>();
   const investigationPulses = new Map<string, FloorJson["pulses"][number]>();
+  const explorerPulses = new Map<string, FloorJson["pulses"][number]>();
   const retroPulses = new Map<string, FloorJson["pulses"][number]>();
   for (const pulse of floor.pulses) {
     const when = time(pulse.at);
@@ -306,6 +315,11 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
     if (pulse.investigationId !== null) {
       const known = investigationPulses.get(pulse.investigationId);
       if (known === undefined || time(known.at) < when) investigationPulses.set(pulse.investigationId, pulse);
+      continue;
+    }
+    if (pulse.qaSessionId !== null) {
+      const known = explorerPulses.get(pulse.qaSessionId);
+      if (known === undefined || time(known.at) < when) explorerPulses.set(pulse.qaSessionId, pulse);
       continue;
     }
     if (pulse.retroId !== null) {
@@ -358,9 +372,15 @@ export const floorAt = (floor: FloorJson, at: number, live: boolean, time: TimeO
     const pulse = investigationPulses.get(investigation.id);
     return [{ investigation, toolKind: pulse?.toolKind ?? null, lastOutputAt: pulse === undefined ? null : time(pulse.lastOutputAt) }];
   });
+  const explorers = floor.explorers.flatMap((explorer): ExplorerState[] => {
+    if (time(explorer.startedAt) > at) return [];
+    if (explorer.endedAt === null ? explorer.status !== "running" : time(explorer.endedAt) <= at) return [];
+    const pulse = explorerPulses.get(explorer.id);
+    return [{ explorer, toolKind: pulse?.toolKind ?? null, lastOutputAt: pulse === undefined ? null : time(pulse.lastOutputAt) }];
+  });
   const human = crates.filter((crate) => crate.human);
   const running = crates.filter((crate) => !crate.human && !isEnded(crate) && crate.place !== "intake").length;
-  return { at, crates, operators, setups, retros, investigations, alerts: alertsAt(floor.runs, at, time), human, running };
+  return { at, crates, operators, setups, retros, investigations, explorers, alerts: alertsAt(floor.runs, at, time), human, running };
 };
 
 /**
@@ -417,6 +437,10 @@ export const changeTimes = (floor: FloorJson, live: boolean, time: TimeOf = ms):
   for (const investigation of floor.investigations) {
     times.push(time(investigation.startedAt));
     if (investigation.endedAt !== null) times.push(time(investigation.endedAt));
+  }
+  for (const explorer of floor.explorers) {
+    times.push(time(explorer.startedAt));
+    if (explorer.endedAt !== null) times.push(time(explorer.endedAt));
   }
   return times.sort((a, b) => a - b);
 };
