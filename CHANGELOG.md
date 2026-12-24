@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-24
+
 ### Added
 
 - QA sweeps. On a schedule or with "Run now", agents use the running product and look for defects. A mapper lists the areas of each repository, and an explorer uses one area at a time without its source code. Factoree repeats each finding 3 times in new sandboxes, and a refuter reads the code and tries to disprove it. When the app breaks each time and the refuter agrees, Factoree creates one Linear issue and delegates it. Sweeps are off by default (docs/specs/qa-sweep.md, DI-21.617 to DI-21.624, #127). Migration `20261231172000_qa_sweep` adds the tables.

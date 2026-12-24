@@ -6,11 +6,13 @@ This file records where the build stopped. `decisions.md` is the authoritative r
 
 Release 0.44.0 holds four specs: `docs/specs/check-file-policy.md` (#245), `docs/specs/unattended-runs.md` (#246), `docs/specs/test-review.md` (#247) and `docs/specs/sayso-early-review.md` (#251). No live check of the four ran: their rows of `docs/build/live-matrix.md` are `not run`, and the features stay in Preview until they pass. Release 0.44.1 corrects the original tests run (#253, DI-21.569) and adds no migration. No deploy was made for either.
 
-Release 0.45.0 holds five changes: the token and turn totals of a Claude Code session (#240), `docs/specs/session-progress.md` (#242), `docs/specs/hidden-ticket-text.md`, `docs/specs/host-credential-health.md` (#238) and `docs/specs/read-transcripts.md` (#241). The first three are in #256, the others in #257 and #255. No live check of them ran: their rows of `docs/build/live-matrix.md` are `not run`. No deploy was made. Next: deploy 0.46.0 as `docs/operations.md` says, then run the rows of 0.44.0, 0.45.0, 0.45.1 and 0.46.0.
+Release 0.45.0 holds five changes: the token and turn totals of a Claude Code session (#240), `docs/specs/session-progress.md` (#242), `docs/specs/hidden-ticket-text.md`, `docs/specs/host-credential-health.md` (#238) and `docs/specs/read-transcripts.md` (#241). The first three are in #256, the others in #257 and #255. No live check of them ran: their rows of `docs/build/live-matrix.md` are `not run`. No deploy was made. Next: deploy 0.47.0 as `docs/operations.md` says, then run the rows of 0.44.0, 0.45.0, 0.45.1, 0.46.0 and 0.47.0.
 
 Release 0.45.1 holds `docs/specs/signal-source-headers.md` (#260, issues 217 and 218).
 
 Release 0.46.0 holds `docs/specs/error-watch.md` (#262, issues 219, 220 and 221). No live check of it ran, and no deploy was made.
+
+Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No live check of it ran, and no deploy was made.
 
 `docs/specs/qa-sweep.md` is built (DI-21.615 to DI-21.624, migration `20261231172000_qa_sweep`, issue 127). `src/workflows/qa-sweep.workflow.ts` holds the sweep and the wait for the daily issue cap, each product has the schedule `qa-sweep-<productId>`, `src/activities/qa-sweep.activities.ts` holds the work, and `src/domain/qa-sweep/` the rules. Error watch and the sweep share `src/activities/source-session.ts`, `src/activities/fresh-check.ts` and `src/domain/refinement/frozen-criterion.ts`. A value import in `src/domain/qa-sweep/` that the workflow loads must be relative, down the whole import tree. The hiding of the source ran in the sandbox image under Docker, not in a Kiln or an E2B sandbox. When a provider refuses the user namespace, the explorer session fails with that reason and does not start. Its live checks are rows of `docs/build/live-matrix.md`, so the feature is in Preview.
 
