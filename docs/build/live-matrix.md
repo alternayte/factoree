@@ -65,6 +65,24 @@ Spec: [`docs/specs/autonomy-levels.md`](../specs/autonomy-levels.md).
 | 7 | A ticket on a pending product posts a report and opens no pull request. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
 | 8 | A run that started at L3 stays L3 after an operator lowers the product to L2 during the run. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | 0533fb667a68be932577f07572cb581589f3d861 |
 
+## benchmark
+
+Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | not run | by hand |  |  |  |  |  |
+| 2 | The Linear team and the repository show nothing new after it. | not run | by hand |  |  |  |  |  |
+| 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
+| 4 | A past run whose ticket text changed is refused, and the page names the item. | not run | by hand |  |  |  |  |  |
+| 5 | A run where a person answered a question is refused with that reason. | not run | by hand |  |  |  |  |  |
+| 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
+| 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | not run | by hand |  |  |  |  |  |
+| 8 | The Runs list and the results show the same numbers before and after a benchmark. | not run | by hand |  |  |  |  |  |
+| 9 | The first real run after a benchmark starts from the same warm snapshot as before. | not run | by hand |  |  |  |  |  |
+
 ## blocked-by-wait
 
 Spec: [`docs/specs/blocked-by-wait.md`](../specs/blocked-by-wait.md).
