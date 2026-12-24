@@ -105,7 +105,7 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - upstream report: a pre-filled issue form on the upstream repository for one self finding, scrubbed, and submitted by an install admin. Avoid: telemetry, crash report.
 - Factoree product: the product of an install that owns the repository its running build came from. Avoid: self product, dogfood product.
 - human touch: one human correction of a run: a follow-up reply, a request-changes review, a mention, a failed-run draft request or a manual "Needs your attention" item. Avoid: intervention, steering event.
-- product goal: the optional markdown text per product that tells the retro agent what the product must achieve and what to improve first. Only the retro agent reads it. Avoid: retro goal, factory goal, mandate.
+- product goal: the optional markdown text per product that tells the retro agent what the product must achieve and what to improve first. Only the retro agent, the mapper and the explorer read it. Avoid: retro goal, factory goal, mandate.
 - signal source: a product's MCP server for production errors or analytics, with the queries that the operator set, which Factoree runs before a retro. Avoid: data source, telemetry source.
 - signal result: the redacted output of one signal source query in one retro, which a finding cites by id. Avoid: signal item, signal output.
 - idea finding: a retro finding that proposes a product change from analytics, created in Linear but never delegated by Factoree. Avoid: feature suggestion, product idea.
@@ -164,3 +164,8 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - benchmark: a comparison of 2 to 4 implementer configurations on past runs of one product, judged by the stored checks. Avoid: eval, bake-off, model test.
 - trial: one try of one configuration at one past run in a benchmark. Avoid: replay, sample, attempt.
 - stored checks: the validation plan that a past run passed, which judges every trial of that run. Avoid: golden tests, oracle.
+- QA sweep: the scheduled workflow per product in which agents use the running product and Factoree repeats what they find. Avoid: bug bash, QA run, exploratory test.
+- area: one part of one repository that one explorer tests, with its routes and source paths. Avoid: mission, zone, feature.
+- mapper: the fresh agent role that reads the code and lists the areas of a repository. Avoid: planner, crawler.
+- explorer: the fresh agent role that uses one area of the running product without its source code. Avoid: tester, QA agent, inspector.
+- refuter: the fresh agent role that reads the code and tries to disprove a finding. Avoid: critic, judge.
