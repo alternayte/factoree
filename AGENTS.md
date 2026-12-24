@@ -161,3 +161,6 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - error source: a product's read-only connection to New Relic, Sentry or Datadog, which only error watch reads. Avoid: signal source, monitoring integration.
 - investigator: the fresh agent role that reads the code at the deployed commit and names the root cause of one error. Avoid: RCA agent, triage agent, debugger.
 - reproduction: a check that Factoree itself ran and saw fail with the same error class. Avoid: repro, proof of bug, failing example.
+- benchmark: a comparison of 2 to 4 implementer configurations on past runs of one product, judged by the stored checks. Avoid: eval, bake-off, model test.
+- trial: one try of one configuration at one past run in a benchmark. Avoid: replay, sample, attempt.
+- stored checks: the validation plan that a past run passed, which judges every trial of that run. Avoid: golden tests, oracle.
