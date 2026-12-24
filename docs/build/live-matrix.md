@@ -730,6 +730,27 @@ Spec: [`docs/specs/provider-unreachable.md`](../specs/provider-unreachable.md).
 
 No live line.
 
+## qa-sweep
+
+Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | not run | by hand |  |  |  |  |  |
+| 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 3 | A planted page error that leaves every step passing becomes a `fault`. | not run | by hand |  |  |  |  |  |
+| 4 | A planted fault that appears in 1 of 3 replays shows as `flaky` and gets no issue. | not run | by hand |  |  |  |  |  |
+| 5 | An `expectation` with no source does not appear, and one that cites a doc waits for a person. | not run | by hand |  |  |  |  |  |
+| 6 | With a cap that pays for one area, three sweeps after new commits explore three different areas. | not run | by hand |  |  |  |  |  |
+| 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
+| 8 | A repository with no preview shows its reason on the QA page. | not run | by hand |  |  |  |  |  |
+| 9 | A run that starts during a sweep gets its sandbox. | not run | by hand |  |  |  |  |  |
+| 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
+| 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
+| 12 | A sweep after a dismissal does not show the same finding again. | not run | by hand |  |  |  |  |  |
+
 ## read-transcripts
 
 Spec: [`docs/specs/read-transcripts.md`](../specs/read-transcripts.md).
