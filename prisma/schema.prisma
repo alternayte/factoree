@@ -192,6 +192,16 @@ model Run {
   // docs/specs/blocked-by-wait.md, DI-21.83. The workflow input of a waiting run, built at the
   // delegation, so the sweep starts the run with it. Null on a run that never waited.
   waitingStartInput         Json?                       @map("waiting_start_input")
+  // docs/specs/benchmark.md. The trial that this run is one start of. Null on every other run, and
+  // every list and number of runs leaves a run with it out.
+  benchmarkTrialId          String?                     @map("benchmark_trial_id")
+  benchmarkTrial            BenchmarkTrial?             @relation(fields: [benchmarkTrialId], references: [id], onDelete: Cascade)
+  // docs/specs/benchmark.md. The messages of a person that reached the run while it was open, written at
+  // its end. Null on a run from before the count.
+  humanMessages             Int?                        @map("human_messages")
+  // docs/specs/benchmark.md. The SHA-256 of the ticket title and description that the run read, or null on
+  // a run from before it.
+  workItemSha256            String?                     @map("work_item_sha256")
   executions                AgentExecution[]
   agentSessions             AgentSession[]
   stages                    RunStage[]
@@ -214,8 +224,10 @@ model Run {
   statusChanges             RunStatusChange[]
   sessionPulses             SessionPulse[]
   contextGatewaySessions    ContextGatewaySession[]
+  benchmarkPastRuns         BenchmarkPastRun[]
 
   @@index([tenantId])
+  @@index([benchmarkTrialId])
   @@index([productId, status])
   @@index([spriteRetainUntil])
   @@index([linearAgentSessionId, createdAt])
@@ -883,6 +895,7 @@ model Product {
   errorInvestigations          ErrorInvestigation[]
   qaSettings                   QaSettings?
   qaSweeps                     QaSweep[]
+  benchmarks                   Benchmark[]
   qaAreas                      QaArea[]
   qaFindings                   QaFinding[]
 
@@ -2508,4 +2521,102 @@ model QaFindingImage {
   @@unique([findingId, origin])
   @@index([tenantId])
   @@map("qa_finding_image")
+}
+
+// docs/specs/benchmark.md. One comparison of implementer configurations on past runs of a product.
+model Benchmark {
+  id               String             @id @default(uuid())
+  tenantId         String             @map("tenant_id")
+  productId        String             @map("product_id")
+  product          Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  // The role that the configurations compare. implementer is the only one.
+  role             String
+  // running, finished, stopped or failed.
+  status           String
+  // Why it ended before every trial had a result.
+  reason           String?
+  // Each configuration: runner, model and effort. The first is the one of the product at the start.
+  configurations   Json
+  trialsPerPair    Int                @map("trials_per_pair")
+  costCapUsd       Float              @map("cost_cap_usd")
+  estimatedCostUsd Float?             @map("estimated_cost_usd")
+  startedBy        String             @map("started_by")
+  stoppedBy        String?            @map("stopped_by")
+  startedAt        DateTime           @default(now()) @map("started_at")
+  endedAt          DateTime?          @map("ended_at")
+  pastRuns         BenchmarkPastRun[]
+  trials           BenchmarkTrial[]
+
+  @@index([productId, startedAt])
+  @@index([tenantId, startedAt])
+  @@map("benchmark")
+}
+
+// docs/specs/benchmark.md. One past run of a benchmark.
+model BenchmarkPastRun {
+  id               String              @id @default(uuid())
+  tenantId         String              @map("tenant_id")
+  benchmarkId      String              @map("benchmark_id")
+  benchmark        Benchmark           @relation(fields: [benchmarkId], references: [id], onDelete: Cascade)
+  runId            String              @map("run_id")
+  run              Run                 @relation(fields: [runId], references: [id], onDelete: Cascade)
+  position         Int
+  // The implementer and reviewer cost of the past run, or null when a session recorded none.
+  estimatedCostUsd Float?              @map("estimated_cost_usd")
+  trials           BenchmarkTrial[]
+  snapshots        BenchmarkSnapshot[]
+
+  @@unique([benchmarkId, runId])
+  @@index([tenantId])
+  @@index([runId])
+  @@map("benchmark_past_run")
+}
+
+// docs/specs/benchmark.md. One try of one configuration at one past run.
+model BenchmarkTrial {
+  id            String           @id @default(uuid())
+  tenantId      String           @map("tenant_id")
+  benchmarkId   String           @map("benchmark_id")
+  benchmark     Benchmark        @relation(fields: [benchmarkId], references: [id], onDelete: Cascade)
+  pastRunId     String           @map("past_run_id")
+  pastRun       BenchmarkPastRun @relation(fields: [pastRunId], references: [id], onDelete: Cascade)
+  // The place of the configuration in Benchmark.configurations, from 0.
+  configuration Int
+  // From 1.
+  number        Int
+  // The measure of the result. stored_checks: the checks that the past run passed.
+  judgedBy      String           @map("judged_by")
+  // open, running, passed, failed or not_run.
+  status        String
+  // Why it failed or did not run.
+  reason        String?
+  // The run whose sandbox a run of the product took.
+  takenRunId    String?          @map("taken_run_id")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  runs          Run[]
+
+  @@unique([pastRunId, configuration, number])
+  @@index([benchmarkId, status])
+  @@index([tenantId])
+  @@map("benchmark_trial")
+}
+
+// docs/specs/benchmark.md. The sandbox snapshot of one past run at its base commit, on one sandbox
+// provider. It goes when the benchmark ends.
+model BenchmarkSnapshot {
+  id                  String           @id @default(uuid())
+  tenantId            String           @map("tenant_id")
+  pastRunId           String           @map("past_run_id")
+  pastRun             BenchmarkPastRun @relation(fields: [pastRunId], references: [id], onDelete: Cascade)
+  adapter             String
+  repositoryUrl       String           @map("repository_url")
+  template            String
+  bootstrapKey        String           @map("bootstrap_key")
+  warmCommandExitCode Int?             @map("warm_command_exit_code")
+  snapshotId          String           @map("snapshot_id")
+  createdAt           DateTime         @default(now()) @map("created_at")
+
+  @@unique([pastRunId, adapter, repositoryUrl])
+  @@index([tenantId])
+  @@map("benchmark_snapshot")
 }

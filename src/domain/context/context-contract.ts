@@ -138,7 +138,8 @@ const canonical = (value: unknown): string => {
 export const hashContextContract = (contract: ContextContract): string =>
   createHash("sha256").update(canonical(contract)).digest("hex");
 
-const itemLine = (item: SelectedContextItem): string => {
+/** The line of one item in the document. docs/specs/benchmark.md finds the contract order of stored items by it. */
+export const contextItemLine = (item: SelectedContextItem): string => {
   const where = item.reference.path === null ? item.reference.ref : item.reference.path;
   const repository = item.reference.repository === null ? "" : `${item.reference.repository} `;
   return (
@@ -162,7 +163,7 @@ export const renderContextContract = (contract: ContextContract): string => {
           (repository) => `- ${repository.repo} at ${repository.sha} — ${repository.reason}`,
         );
 
-  const items = contract.items.length === 0 ? ["- None."] : contract.items.map(itemLine);
+  const items = contract.items.length === 0 ? ["- None."] : contract.items.map(contextItemLine);
 
   const conflicts =
     contract.conflicts.length === 0
@@ -213,4 +214,4 @@ export const renderContextContract = (contract: ContextContract): string => {
 
 /** SDD section 21. Only a required item enters the initial role context. */
 export const requiredContextLines = (contract: ContextContract): string[] =>
-  contract.items.filter((item) => item.classification === "required").map(itemLine);
+  contract.items.filter((item) => item.classification === "required").map(contextItemLine);

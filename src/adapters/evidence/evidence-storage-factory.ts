@@ -1,4 +1,5 @@
-import type { EvidenceStorage } from "~/domain/evidence/evidence-storage.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { hashArtifactBytes, type EvidenceStorage } from "~/domain/evidence/evidence-storage.js";
 import type { EvidenceStoreName } from "~/domain/settings/install-settings.js";
 import { FilesystemEvidenceStorage } from "./filesystem-evidence-storage.js";
 import { LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage.js";
@@ -31,6 +32,9 @@ export const createEvidenceStorage = (options: EvidenceStorageOptions): Evidence
   return {
     name: "configured",
     put: async (input) => {
+      // docs/specs/benchmark.md. A trial posts nothing, so its screenshots and logs go nowhere: Linear
+      // file storage has no delete. The row keeps the hash and the size.
+      if (isBenchmarkRunId(input.runId)) return { storageRef: "discarded:benchmark", sha256: hashArtifactBytes(input.bytes), byteLength: input.bytes.byteLength };
       const store = await options.store();
       if (store === "filesystem") return filesystem.put(input);
       if (store === "s3") {

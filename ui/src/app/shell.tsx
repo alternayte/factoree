@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Activity, BarChart3, Boxes, Bug, Building2, Factory, KeyRound, Lightbulb, LogOut, PanelLeftClose, PanelLeftOpen, ScanSearch, Settings2 } from "lucide-react";
+import { Activity, BarChart3, Boxes, Bug, Building2, Factory, KeyRound, Lightbulb, LogOut, PanelLeftClose, PanelLeftOpen, Scale, ScanSearch, Settings2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Brand, BrandMark } from "@/app/brand";
 import { Button } from "@/components/button";
@@ -21,6 +21,8 @@ const nav = [
   { to: "/errors", label: "Errors", Icon: Bug },
   // docs/specs/qa-sweep.md.
   { to: "/qa", label: "QA", Icon: ScanSearch },
+  // docs/specs/benchmark.md.
+  { to: "/benchmarks", label: "Benchmarks", Icon: Scale },
   // docs/specs/retro-agent.md.
   { to: "/retro", label: "Retro", Icon: Lightbulb },
   { to: "/workspaces", label: "Workspaces", Icon: Building2 },

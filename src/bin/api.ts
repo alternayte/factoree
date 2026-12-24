@@ -20,6 +20,7 @@ import { PrismaRunRepository } from "~/persistence/prisma/run-repository.prisma.
 import { PrismaWebhookLog } from "~/persistence/prisma/webhook-log.prisma.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import { createLinearFileUploadApi, LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage.js";
+import { createBenchmarkStarter } from "~/temporal/benchmark-starter.js";
 import { createQaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
 import { createErrorWatchScheduler } from "~/temporal/error-watch-schedule.js";
 import {
@@ -365,6 +366,8 @@ const app = buildServer({
   startTestReview: createTestReviewStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
   // docs/specs/error-watch.md. The schedule follows each save of an error source, and an alert starts a check early.
   errorWatch: { scheduler: createErrorWatchScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },
+  // docs/specs/benchmark.md.
+  benchmark: createBenchmarkStarter(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
   // docs/specs/qa-sweep.md. The schedule follows each save of the sweep settings.
   qaSweep: {
     scheduler: createQaSweepScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),

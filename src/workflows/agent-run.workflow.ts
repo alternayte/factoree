@@ -61,6 +61,8 @@ export async function agentRunWorkflow(input: AgentRunWorkflowInput): Promise<Ag
     autonomyLevel: input.autonomyLevel,
     workItemTitle: input.workItem.title,
     workItemUrl: input.workItem.url,
+    // docs/specs/benchmark.md. The run stores the hash of the ticket, and never this text.
+    workItemDescription: input.workItem.description,
     ...(input.followUpOfRunId === undefined ? {} : { followUpOfRunId: input.followUpOfRunId }),
     ...(input.followUpReply === undefined ? {} : { followUpReply: input.followUpReply }),
   });

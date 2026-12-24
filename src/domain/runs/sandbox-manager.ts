@@ -77,6 +77,8 @@ import {
   type CredentialBindingStore,
   type CredentialEgress,
 } from "./credential-egress.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { withoutHosts } from "~/domain/benchmark/trial-sandbox.js";
 import { recordRunEvent, type RunEventRecorder, type RunEventSubject } from "~/domain/diagnostics/run-event.js";
 import type { RegistryMapping, RegistryMappingReader } from "~/domain/products/registry-mappings.js";
 import { applyRegistryMappings, rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
@@ -155,6 +157,16 @@ export interface PrepareSandboxInput {
    * markers in the worktree for the implementer.
    */
   pullRequestMerge?: boolean;
+  /**
+   * docs/specs/benchmark.md. The snapshots that this sandbox starts from and saves to, in place of the
+   * warm snapshots of the product. Absent for every sandbox that is no trial's.
+   */
+  warmSnapshots?: WarmSnapshotStore;
+  /**
+   * docs/specs/benchmark.md. True for a host that the agent phase must not reach, whatever the product
+   * allows. Absent for every sandbox that is no trial's.
+   */
+  deniedAgentHost?: (host: string) => boolean;
 }
 
 /** docs/specs/change-sets.md. One target of a change set to check out. */
@@ -663,7 +675,7 @@ export class SandboxManager {
   /** The warm snapshot of a repository or a set this Run can start from, or null when it starts cold. */
   private async warmSnapshotFor(input: PrepareSandboxInput, subject: string): Promise<WarmSnapshot | null> {
     const sandbox = await this.sandboxOf(input.provider, input.tenantId, repositoryUrlsOf(input));
-    const store = this.options.warmSnapshots;
+    const store = input.warmSnapshots ?? this.options.warmSnapshots;
     if (store === undefined || sandbox.warmSnapshots === undefined) return null;
     const warm = await store.find({ tenantId: input.tenantId, adapter: sandbox.name, repositoryUrl: subject });
     // A snapshot of another template holds an old toolchain or size. The cold run replaces it.
@@ -723,9 +735,10 @@ export class SandboxManager {
           snapshot_id: warm.snapshotId,
           detail: String(error).slice(0, 500),
         });
-        await this.options.warmSnapshots?.forget(warm);
+        const store = input.warmSnapshots ?? this.options.warmSnapshots;
+        await store?.forget(warm);
         // No row names the snapshot now, and it still holds disk on the provider.
-        await this.options.warmSnapshots?.retire({ tenantId: warm.tenantId, adapter: warm.adapter, snapshotId: warm.snapshotId });
+        await store?.retire({ tenantId: warm.tenantId, adapter: warm.adapter, snapshotId: warm.snapshotId });
         return null;
       }
       this.options.logger?.info("the sandbox starts from the warm snapshot", {
@@ -984,7 +997,7 @@ export class SandboxManager {
       if (warm !== null) await removeReferences(sandbox, ref);
       for (const target of targets) {
         const targetSpec = setTargets?.find((entry) => entry.repository === target.repository);
-        await syncSubmodules(sandbox, ref, target.checkout, targetSpec?.credential ?? input.repositoryCredential);
+        await syncSubmodules(sandbox, ref, target.checkout, targetSpec?.credential ?? input.repositoryCredential, input.primary.singleCommit === true);
       }
       const references = await checkoutReferences(sandbox, ref, input.references, input.repositoryCredential);
       const checkout: CheckoutResult = { primary, references };
@@ -1124,7 +1137,14 @@ export class SandboxManager {
       // SDD section 29.
       // docs/specs/host-credentials.md. The credential hosts stay reachable, so the implementer can
       // add a private dependency, and the prompt states them as allowed.
-      const allowedHosts = await applyEgress(sandbox, ref, [...new Set([...runtime.allowedDomains, ...(input.agentHosts ?? [])])], egress);
+      const denied = input.deniedAgentHost;
+      const agentPhaseHosts = [...new Set([...runtime.allowedDomains, ...(input.agentHosts ?? [])])];
+      const allowedHosts = await applyEgress(
+        sandbox,
+        ref,
+        denied === undefined ? agentPhaseHosts : agentPhaseHosts.filter((host) => !denied(host)),
+        denied === undefined ? egress : { ...egress, access: withoutHosts(egress.access, denied) },
+      );
 
       // SDD section 16. Discovery runs on the checkouts, in precedence order. A repository skill
       // always precedes an organization skill of the same name. Discovery needs no egress, so it
@@ -1283,7 +1303,7 @@ export class SandboxManager {
       input.tenantId,
       repositoryUrlsOf(input),
     );
-    const store = this.options.warmSnapshots;
+    const store = input.warmSnapshots ?? this.options.warmSnapshots;
     if (store === undefined || sandbox.warmSnapshots === undefined) return null;
     const startedAt = new Date();
     try {
@@ -1366,7 +1386,7 @@ export class SandboxManager {
   ): Promise<string | null> {
     const subject: RunEventSubject | null = input.runId.startsWith("setup:")
       ? { setupId: input.runId.slice("setup:".length) }
-      : input.runId.includes(":")
+      : input.runId.includes(":") && !isBenchmarkRunId(input.runId)
         ? null
         : { runId: input.runId };
     if (subject === null) return null;

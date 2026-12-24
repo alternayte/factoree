@@ -1,4 +1,6 @@
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { workItemSha256 } from "~/domain/benchmark/past-run.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import type { CreateRunInput, RunRepository } from "~/domain/runs/run-repository.js";
@@ -31,15 +33,19 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
    * waiting run a stop cancelled, answers `ended`, and the workflow ends with it.
    */
   async createRun(
-    input: CreateRunInput,
+    input: Omit<CreateRunInput, "workItemSha256"> & { workItemDescription?: string },
   ): Promise<{ runId: string; created: boolean; adopted?: boolean; ended?: boolean; status?: RunStatus }> {
     // docs/specs/retro-agent.md, DI-21.410. The run records the release and commit of this worker.
     const factoreeBuild = { version: buildInfo.version, commit: buildInfo.commit };
-    const adoptedRun = await dependencies.runs.adoptWaiting(input.temporalWorkflowId, factoreeBuild);
+    // docs/specs/benchmark.md. A benchmark reads the ticket again and compares it with this hash.
+    const { workItemDescription, ...fields } = input;
+    const ticketSha256 = workItemDescription === undefined || input.workItemTitle === undefined ? null : workItemSha256(input.workItemTitle, workItemDescription);
+    const adoptedRun = await dependencies.runs.adoptWaiting(input.temporalWorkflowId, factoreeBuild, ticketSha256);
     // docs/specs/retro-agent.md. The reply is human text, so it is stored redacted.
     const stored = {
-      ...input,
+      ...fields,
       factoreeBuild,
+      workItemSha256: ticketSha256,
       ...(input.followUpReply === undefined || input.followUpReply === null ? {} : { followUpReply: dependencies.redactor.redactText(input.followUpReply) }),
     };
     const { run, created } = adoptedRun === null ? await dependencies.runs.createIfAbsent(stored) : { run: adoptedRun, created: true };
@@ -87,12 +93,14 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     });
     if (input.status === "REPAIRING") {
       // SDD section 62. The counter belongs in the activity, not in the workflow, because a
-      // workflow must stay deterministic.
-      metrics.repairs.inc({
-        tenant_id: run.tenantId,
-        product_id: run.productId,
-        reason: input.repairReason ?? "VERIFICATION",
-      });
+      // workflow must stay deterministic. docs/specs/benchmark.md. A trial is no run in the metrics.
+      if (!isBenchmarkRunId(run.id)) {
+        metrics.repairs.inc({
+          tenant_id: run.tenantId,
+          product_id: run.productId,
+          reason: input.repairReason ?? "VERIFICATION",
+        });
+      }
       const repair = input.repairCount ?? 0;
       const reason = input.repairReason ?? "VERIFICATION";
       await recordRunEvent(dependencies.events, {
@@ -152,6 +160,8 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     completedAt: string;
     /** DI-21.56. The total wait for a run slot or a sandbox slot. Absent in an older history. */
     waitedMs?: number;
+    /** docs/specs/benchmark.md. The messages and answers that people sent to the run. Absent in an older history. */
+    humanMessages?: number;
   }): Promise<void> {
     const before = await dependencies.runs.findById(input.tenantId, input.runId);
     const alreadyTerminal = before !== null && isTerminalRunStatus(before.status);
@@ -165,11 +175,12 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
       ...(input.finalResponse === undefined ? {} : { finalResponse: dependencies.redactor.redactText(input.finalResponse) }),
       completedAt: new Date(input.completedAt),
       ...(input.waitedMs === undefined ? {} : { waitedMs: Math.max(0, Math.round(input.waitedMs)) }),
+      ...(input.humanMessages === undefined ? {} : { humanMessages: input.humanMessages }),
     });
     const labels = { tenant_id: run.tenantId, product_id: run.productId };
     const completedAt = run.completedAt ?? new Date(input.completedAt);
     // An activity retry after a successful write must not count the terminal state twice.
-    if (!alreadyTerminal) {
+    if (!alreadyTerminal && !isBenchmarkRunId(run.id)) {
       metrics.runDuration.observe(labels, Math.max(0, completedAt.getTime() - run.createdAt.getTime() - (input.waitedMs ?? 0)) / 1000);
       if (input.status === "READY_FOR_HUMAN") metrics.runsReady.inc(labels);
       else if (input.status === "REPORTED") metrics.runsReported.inc(labels);

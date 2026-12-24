@@ -3,6 +3,8 @@ import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.
 import { captureWithOpenSpec, openSpecChangeOf, validateOpenSpecInCheckSprite, type OpenSpecCaptureContext } from "./openspec-capture.js";
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
 import { mergeRepositoryNames, productInstallationRepositories } from "~/activities/repository-credential.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { reachesGitHub, type TrialSandboxes } from "~/domain/benchmark/trial-sandbox.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
 import type { SandboxManager } from "~/domain/runs/sandbox-manager.js";
@@ -145,6 +147,10 @@ export interface SandboxActivityDependencies {
   evidence?: EvidenceStore | undefined;
   /** docs/specs/secret-in-patch.md. Where a secret found in a captured patch is recorded. */
   events?: RunEventRecorder | undefined;
+  /** docs/specs/benchmark.md. What a trial changes about its sandboxes. Absent, no run is a trial. */
+  trials?: TrialSandboxes | undefined;
+  /** The host of the install's GitHub, which an agent of a trial does not reach. */
+  githubHost?: (() => Promise<string>) | undefined;
 }
 
 export interface PrepareSandboxActivityInput {
@@ -421,6 +427,11 @@ const build = async (
    */
   frozenSkills: FrozenSkills | null = null,
 ): Promise<PreparedSandbox> => {
+  // docs/specs/benchmark.md. A trial that lost its sandboxes to a run builds no other one: it starts again.
+  const trial = isBenchmarkRunId(input.runId) ? await dependencies.trials?.trialOfRun(input.runId) : null;
+  if (isBenchmarkRunId(input.runId) && (dependencies.trials === undefined || trial === null || trial === undefined || (await dependencies.trials.isTaken(input.runId)))) {
+    throw new RunConfigurationError("A run took the sandboxes of this trial.");
+  }
   // SDD section 30. A model provider credential of the coding agent reaches the sandbox from the
   // Project secret store, never from a workflow argument, so no Temporal history holds its value.
   // The workflow passes an empty environment, and this activity fills it.
@@ -439,8 +450,9 @@ const build = async (
   // refiner and the implementer, and a check sprite the validator and the reviewer.
   const product = dependencies.products === undefined ? null : await dependencies.products.findById(input.tenantId, input.productId);
   const runners: RunRunners = {
-    refiner: product === null ? "opencode" : resolveRole(product, "refiner").runner,
-    implementer: product === null ? "opencode" : resolveRole(product, "implementer").runner,
+    // A trial has no refiner, and its configuration names its implementer.
+    refiner: trial?.configuration.runner ?? (product === null ? "opencode" : resolveRole(product, "refiner").runner),
+    implementer: trial?.configuration.runner ?? (product === null ? "opencode" : resolveRole(product, "implementer").runner),
     validator: product === null ? "opencode" : resolveRole(product, "validator").runner,
     reviewer: product === null ? "opencode" : resolveRole(product, "reviewer").runner,
   };
@@ -601,9 +613,23 @@ const build = async (
   // pinned to. A run from before the provider list names none, and gets the default provider.
   const provider = (await dependencies.runs.findById(input.tenantId, input.runId))?.sandboxProviderId ?? null;
 
+  // docs/specs/benchmark.md. GitHub holds the original change, so the sprite of the implementer and the
+  // sprite of the reviewer do not reach it. The sprite in which Factoree runs the checks keeps the list
+  // of the product, because a check of the product can need it.
+  const hostsAgent = kind === "work" || (input as Partial<PrepareCheckSandboxActivityInput>).expectedPatchSha256 !== undefined;
+  const githubHost = trial === null || trial === undefined ? undefined : await dependencies.githubHost?.();
+  const ofTrial =
+    trial === null || trial === undefined || dependencies.trials === undefined
+      ? {}
+      : {
+          warmSnapshots: dependencies.trials.snapshotsOf(trial.pastRunId),
+          ...(hostsAgent ? { deniedAgentHost: (host: string) => reachesGitHub(host, githubHost === undefined ? [] : [githubHost]) } : {}),
+        };
+
   const prepared = await dependencies.sandboxManager.prepare(
     {
     ...(provider === null ? {} : { provider }),
+    ...ofTrial,
     runId: input.runId,
     tenantId: input.tenantId,
     productId: input.productId,

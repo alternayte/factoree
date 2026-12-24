@@ -13,6 +13,7 @@ import {
   activateProduct,
   adoptSetupLinearInstall,
   bindGitHubInstallation,
+  checkPastRuns,
   chooseErrorRepository,
   completeSetup,
   convertGitHubAppManifest,
@@ -69,6 +70,7 @@ import {
   getWebhookHealth,
   getWebResult,
   listApiKeys,
+  listBenchmarks,
   listBudgetWarnings,
   listContextSources,
   listHostCredentials,
@@ -110,6 +112,9 @@ import {
   putSandbox,
   putSelfRetroSettings,
   putSelfRetroShare,
+  readBenchmark,
+  readBenchmarkSetup,
+  readBenchmarkTrial,
   readErrorWatch,
   readProductionError,
   readQaFinding,
@@ -121,11 +126,13 @@ import {
   runRetroNow,
   runSelfRetroNow,
   setDrainMode,
+  startBenchmark,
   startLinearInstall,
   startQaSweep,
   startRepositorySetups,
   startSetupLinearInstall,
   startTestReview,
+  stopBenchmark,
   stopRun,
   testContextSource,
   testErrorSource,
@@ -150,6 +157,9 @@ import type {
   BindGitHubInstallationData,
   BindGitHubInstallationError,
   BindGitHubInstallationResponse,
+  CheckPastRunsData,
+  CheckPastRunsError,
+  CheckPastRunsResponse,
   ChooseErrorRepositoryData,
   ChooseErrorRepositoryError,
   ChooseErrorRepositoryResponse,
@@ -311,6 +321,9 @@ import type {
   GetWebResultResponse,
   ListApiKeysData,
   ListApiKeysResponse,
+  ListBenchmarksData,
+  ListBenchmarksError,
+  ListBenchmarksResponse,
   ListBudgetWarningsData,
   ListBudgetWarningsError,
   ListBudgetWarningsResponse,
@@ -429,6 +442,15 @@ import type {
   PutSelfRetroShareData,
   PutSelfRetroShareError,
   PutSelfRetroShareResponse,
+  ReadBenchmarkData,
+  ReadBenchmarkError,
+  ReadBenchmarkResponse,
+  ReadBenchmarkSetupData,
+  ReadBenchmarkSetupError,
+  ReadBenchmarkSetupResponse,
+  ReadBenchmarkTrialData,
+  ReadBenchmarkTrialError,
+  ReadBenchmarkTrialResponse,
   ReadErrorWatchData,
   ReadErrorWatchError,
   ReadErrorWatchResponse,
@@ -461,6 +483,9 @@ import type {
   SetDrainModeData,
   SetDrainModeError,
   SetDrainModeResponse,
+  StartBenchmarkData,
+  StartBenchmarkError,
+  StartBenchmarkResponse,
   StartLinearInstallData,
   StartLinearInstallError,
   StartLinearInstallResponse,
@@ -476,6 +501,9 @@ import type {
   StartTestReviewData,
   StartTestReviewError,
   StartTestReviewResponse,
+  StopBenchmarkData,
+  StopBenchmarkError,
+  StopBenchmarkResponse,
   StopRunData,
   StopRunError,
   StopRunResponse,
@@ -3025,6 +3053,160 @@ export const dismissProductionErrorMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await dismissProductionError({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const readBenchmarkSetupQueryKey = (options: Options<ReadBenchmarkSetupData>) =>
+  createQueryKey("readBenchmarkSetup", options);
+
+/**
+ * What a new benchmark of the product can compare
+ */
+export const readBenchmarkSetupOptions = (options: Options<ReadBenchmarkSetupData>) =>
+  queryOptions<
+    ReadBenchmarkSetupResponse,
+    ReadBenchmarkSetupError,
+    ReadBenchmarkSetupResponse,
+    ReturnType<typeof readBenchmarkSetupQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readBenchmarkSetup({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readBenchmarkSetupQueryKey(options),
+  });
+
+/**
+ * Reads the input of the past runs again
+ */
+export const checkPastRunsMutation = (
+  options?: Partial<Options<CheckPastRunsData>>,
+): UseMutationOptions<CheckPastRunsResponse, CheckPastRunsError, Options<CheckPastRunsData>> => {
+  const mutationOptions: UseMutationOptions<CheckPastRunsResponse, CheckPastRunsError, Options<CheckPastRunsData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await checkPastRuns({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Starts a benchmark of the implementer
+ */
+export const startBenchmarkMutation = (
+  options?: Partial<Options<StartBenchmarkData>>,
+): UseMutationOptions<StartBenchmarkResponse, StartBenchmarkError, Options<StartBenchmarkData>> => {
+  const mutationOptions: UseMutationOptions<
+    StartBenchmarkResponse,
+    StartBenchmarkError,
+    Options<StartBenchmarkData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await startBenchmark({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listBenchmarksQueryKey = (options: Options<ListBenchmarksData>) =>
+  createQueryKey("listBenchmarks", options);
+
+export const listBenchmarksOptions = (options: Options<ListBenchmarksData>) =>
+  queryOptions<
+    ListBenchmarksResponse,
+    ListBenchmarksError,
+    ListBenchmarksResponse,
+    ReturnType<typeof listBenchmarksQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listBenchmarks({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listBenchmarksQueryKey(options),
+  });
+
+export const readBenchmarkQueryKey = (options: Options<ReadBenchmarkData>) => createQueryKey("readBenchmark", options);
+
+export const readBenchmarkOptions = (options: Options<ReadBenchmarkData>) =>
+  queryOptions<
+    ReadBenchmarkResponse,
+    ReadBenchmarkError,
+    ReadBenchmarkResponse,
+    ReturnType<typeof readBenchmarkQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readBenchmark({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readBenchmarkQueryKey(options),
+  });
+
+export const readBenchmarkTrialQueryKey = (options: Options<ReadBenchmarkTrialData>) =>
+  createQueryKey("readBenchmarkTrial", options);
+
+/**
+ * The patch and the failed checks of one trial
+ */
+export const readBenchmarkTrialOptions = (options: Options<ReadBenchmarkTrialData>) =>
+  queryOptions<
+    ReadBenchmarkTrialResponse,
+    ReadBenchmarkTrialError,
+    ReadBenchmarkTrialResponse,
+    ReturnType<typeof readBenchmarkTrialQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readBenchmarkTrial({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readBenchmarkTrialQueryKey(options),
+  });
+
+/**
+ * Stops a benchmark and its running trials
+ */
+export const stopBenchmarkMutation = (
+  options?: Partial<Options<StopBenchmarkData>>,
+): UseMutationOptions<StopBenchmarkResponse, StopBenchmarkError, Options<StopBenchmarkData>> => {
+  const mutationOptions: UseMutationOptions<StopBenchmarkResponse, StopBenchmarkError, Options<StopBenchmarkData>> = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await stopBenchmark({
         ...options,
         ...fnOptions,
         throwOnError: true,

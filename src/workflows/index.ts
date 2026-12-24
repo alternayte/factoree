@@ -3,6 +3,7 @@
 export * from "./agent-run.workflow.js";
 export * from "./sync-installation.workflow.js";
 export * from "./build-ahead.workflow.js";
+export * from "./benchmark.workflow.js";
 export * from "./repository-setup.workflow.js";
 export * from "./setup-after-push.workflow.js";
 export * from "./draft-run.workflow.js";

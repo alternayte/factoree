@@ -178,6 +178,40 @@ describe("checkoutRepositories against real git repositories", () => {
       await rm(subRoot, { recursive: true, force: true });
     }
   });
+  it("holds one commit of the repository and of its submodule for a trial of a benchmark, and still captures a patch", async () => {
+    // docs/specs/benchmark.md. The later commits hold the change that the past run made.
+    const subRoot = await mkdtemp(join(tmpdir(), "factoree-one-"));
+    try {
+      const sharedUrl = await createRepository(subRoot, "shared", "lib.txt");
+      const superUrl = await createRepository(subRoot, "service", "main.txt");
+      const commit = (path: string, message: string) => run("git", ["-C", path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-a", "-m", message]);
+      await run("git", ["-C", superUrl, "-c", "protocol.file.allow=always", "submodule", "add", sharedUrl, "vendor/shared"]);
+      await commit(superUrl, "add submodule");
+      const baseSha = (await run("git", ["-C", superUrl, "rev-parse", "HEAD"])).stdout.trim();
+      for (const [path, file] of [[sharedUrl, "lib.txt"], [superUrl, "main.txt"]] as const) {
+        await writeFile(join(path, file), "the answer\n", "utf8");
+        await commit(path, "the original change");
+      }
+
+      const sandbox = new LocalProcessSandbox({ rootDirectory: sandboxRoot });
+      const ref = await sandbox.create({ runId: "one", tenantId: "t", productId: "p" });
+      const { primary } = await checkoutRepositories(sandbox, ref, { primary: { url: superUrl, ref: baseSha, singleCommit: true }, references: [] });
+      expect(primary.baseSha).toBe(baseSha);
+      const inSandbox = async (script: string) => (await sandbox.exec(ref, { file: "sh", args: ["-c", script] })).stdout.trim();
+      for (const path of [primary.path, `${primary.path}/vendor/shared`]) {
+        expect((await inSandbox(`git -C ${path} log --all --format=%H`)).split("\n")).toHaveLength(1);
+        expect(await inSandbox(`git -C ${path} cat-file --batch-check --batch-all-objects | grep -c commit`)).toBe("1");
+        expect(await inSandbox(`git -C ${path} grep -c "the answer" $(git -C ${path} rev-list --all) || true`)).toBe("");
+      }
+      await inSandbox(`printf 'mine\\n' > ${primary.path}/main.txt`);
+      const patch = await capturePatch({ sandbox, redactor: new Redactor() }, { ref, primaryPath: primary.path, baseSha });
+      expect(patch.changedFiles).toEqual(["main.txt"]);
+      await sandbox.destroy(ref);
+    } finally {
+      await rm(subRoot, { recursive: true, force: true });
+    }
+  });
+
   // DI-21.485. Review of PR 205: a warm sprite held the submodule at its snapshot commit, and the
   // recapture's `git add -A` staged that commit over the patch's gitlink, so the hash never matched.
   it("recaptures a patch that bumps a submodule with the same hash in a check sprite restored from a warm snapshot", async () => {

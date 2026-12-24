@@ -2337,6 +2337,15 @@ export type GetFloorResponses = {
       startedAt: string;
       endedAt: string | null;
     }>;
+    benchmarks: Array<{
+      id: string;
+      productId: string;
+      running: boolean;
+      done: number;
+      total: number;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
     pulses: Array<{
       runId: string | null;
       setupId: string | null;
@@ -2462,6 +2471,15 @@ export type GetFloorReplayResponses = {
       productId: string;
       areaName: string;
       status: "running" | "finished" | "failed";
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+    benchmarks: Array<{
+      id: string;
+      productId: string;
+      running: boolean;
+      done: number;
+      total: number;
       startedAt: string;
       endedAt: string | null;
     }>;
@@ -9733,6 +9751,406 @@ export type DismissProductionErrorResponses = {
 };
 
 export type DismissProductionErrorResponse = DismissProductionErrorResponses[keyof DismissProductionErrorResponses];
+
+export type ReadBenchmarkSetupData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/benchmark-setup";
+};
+
+export type ReadBenchmarkSetupErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type ReadBenchmarkSetupError = ReadBenchmarkSetupErrors[keyof ReadBenchmarkSetupErrors];
+
+export type ReadBenchmarkSetupResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    current: {
+      runner: "opencode" | "claude";
+      model: string | null;
+      effort: string | null;
+    };
+    check: "none" | "running" | "done";
+    checkedAt: string | null;
+    pastRuns: Array<{
+      runId: string;
+      title: string | null;
+      url: string | null;
+      createdAt: string;
+      repositoryFullName: string | null;
+      repairs: number;
+      costUsd: number | null;
+      messagesRecorded: boolean;
+      result: "pending" | "qualifies" | "refused";
+      reason: string | null;
+    }>;
+    proposed: Array<string>;
+    noRoomFor: Array<string>;
+    runningId: string | null;
+    keepTranscripts: boolean;
+  };
+};
+
+export type ReadBenchmarkSetupResponse = ReadBenchmarkSetupResponses[keyof ReadBenchmarkSetupResponses];
+
+export type CheckPastRunsData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/benchmark-check";
+};
+
+export type CheckPastRunsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type CheckPastRunsError = CheckPastRunsErrors[keyof CheckPastRunsErrors];
+
+export type CheckPastRunsResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    started: boolean;
+  };
+};
+
+export type CheckPastRunsResponse = CheckPastRunsResponses[keyof CheckPastRunsResponses];
+
+export type StartBenchmarkData = {
+  body: {
+    linearWorkspaceId: string;
+    configurations: Array<{
+      runner: "opencode" | "claude";
+      model: string | null;
+      effort: string | null;
+    }>;
+    trialsPerPair?: number;
+    costCapUsd: number;
+    runIds: Array<string>;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/benchmarks";
+};
+
+export type StartBenchmarkErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type StartBenchmarkError = StartBenchmarkErrors[keyof StartBenchmarkErrors];
+
+export type StartBenchmarkResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    id: string;
+  };
+};
+
+export type StartBenchmarkResponse = StartBenchmarkResponses[keyof StartBenchmarkResponses];
+
+export type ListBenchmarksData = {
+  body?: never;
+  path?: never;
+  query: {
+    linearWorkspaceId: string;
+    productId?: string;
+  };
+  url: "/admin/benchmarks";
+};
+
+export type ListBenchmarksErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListBenchmarksError = ListBenchmarksErrors[keyof ListBenchmarksErrors];
+
+export type ListBenchmarksResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    benchmarks: Array<{
+      id: string;
+      productId: string;
+      productName: string;
+      status: "running" | "finished" | "stopped" | "failed";
+      reason: string | null;
+      configurations: Array<{
+        runner: "opencode" | "claude";
+        model: string | null;
+        effort: string | null;
+      }>;
+      trialsPerPair: number;
+      costCapUsd: number;
+      estimatedCostUsd: number | null;
+      spentUsd: number;
+      pastRuns: number;
+      trials: {
+        total: number;
+        open: number;
+        running: number;
+        passed: number;
+        failed: number;
+        notRun: number;
+      };
+      startedBy: string;
+      stoppedBy: string | null;
+      startedAt: string;
+      endedAt: string | null;
+    }>;
+  };
+};
+
+export type ListBenchmarksResponse = ListBenchmarksResponses[keyof ListBenchmarksResponses];
+
+export type ReadBenchmarkData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/benchmarks/{id}";
+};
+
+export type ReadBenchmarkErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadBenchmarkError = ReadBenchmarkErrors[keyof ReadBenchmarkErrors];
+
+export type ReadBenchmarkResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    productId: string;
+    productName: string;
+    status: "running" | "finished" | "stopped" | "failed";
+    reason: string | null;
+    configurations: Array<{
+      runner: "opencode" | "claude";
+      model: string | null;
+      effort: string | null;
+    }>;
+    trialsPerPair: number;
+    costCapUsd: number;
+    estimatedCostUsd: number | null;
+    spentUsd: number;
+    pastRuns: number;
+    trials: {
+      total: number;
+      open: number;
+      running: number;
+      passed: number;
+      failed: number;
+      notRun: number;
+    };
+    startedBy: string;
+    stoppedBy: string | null;
+    startedAt: string;
+    endedAt: string | null;
+    rows: Array<{
+      id: string;
+      runId: string;
+      title: string | null;
+      url: string | null;
+      repairs: number;
+      messagesRecorded: boolean;
+    }>;
+    results: Array<{
+      id: string;
+      pastRunId: string;
+      configuration: number;
+      number: number;
+      status: "open" | "running" | "passed" | "failed" | "not_run";
+      reason: string | null;
+      starts: number;
+      repairs: number | null;
+      costUsd: number | null;
+      durationMs: number | null;
+      runId: string | null;
+    }>;
+  };
+};
+
+export type ReadBenchmarkResponse = ReadBenchmarkResponses[keyof ReadBenchmarkResponses];
+
+export type ReadBenchmarkTrialData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/benchmark-trials/{id}";
+};
+
+export type ReadBenchmarkTrialErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadBenchmarkTrialError = ReadBenchmarkTrialErrors[keyof ReadBenchmarkTrialErrors];
+
+export type ReadBenchmarkTrialResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    runId: string | null;
+    patch: string | null;
+    failedChecks: Array<{
+      name: string;
+      detail: string;
+    }>;
+  };
+};
+
+export type ReadBenchmarkTrialResponse = ReadBenchmarkTrialResponses[keyof ReadBenchmarkTrialResponses];
+
+export type StopBenchmarkData = {
+  body: {
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/admin/benchmarks/{id}/stop";
+};
+
+export type StopBenchmarkErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  502: {
+    error: unknown;
+  };
+};
+
+export type StopBenchmarkError = StopBenchmarkErrors[keyof StopBenchmarkErrors];
+
+export type StopBenchmarkResponses = {
+  /**
+   * Default Response
+   */
+  202: {
+    stoppedBy: string;
+  };
+};
+
+export type StopBenchmarkResponse = StopBenchmarkResponses[keyof StopBenchmarkResponses];
 
 export type ReadQaSettingsData = {
   body?: never;

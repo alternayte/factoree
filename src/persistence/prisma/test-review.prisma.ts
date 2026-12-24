@@ -263,7 +263,7 @@ export class PrismaTestReviewStore implements TestRemovalLookup {
       JOIN "Repository" repo ON repo."id" = t."repositoryId"
       JOIN "Evidence" e ON e."runId" = r."id" AND e."kind" = 'deterministic_check'
         AND e."source" IN ('verify:' || ${TEST_COMMAND}, 'verify:' || repo."fullName" || ${suffix})
-      WHERE r."productId" = ${productId} AND r."completedAt" > ${since} AND r."status" IN (${Prisma.join([...TERMINAL_RUN_STATUSES])})
+      WHERE r."productId" = ${productId} AND r."benchmark_trial_id" IS NULL AND r."completedAt" > ${since} AND r."status" IN (${Prisma.join([...TERMINAL_RUN_STATUSES])})
         AND (e."metadata" ->> 'passed') = 'true' AND (e."metadata" ->> 'durationMs') IS NOT NULL
       ORDER BY r."id", repo."fullName", e."createdAt" DESC`;
     const byRepository = new Map<string, number[]>();

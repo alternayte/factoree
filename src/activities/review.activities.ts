@@ -1,3 +1,4 @@
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import { metrics } from "~/telemetry/metrics.js";
@@ -839,7 +840,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         hang: null,
       };
     } finally {
-      metrics.reviewDuration.observe(labels, (Date.now() - started) / 1000);
+      if (!isBenchmarkRunId(input.runId)) metrics.reviewDuration.observe(labels, (Date.now() - started) / 1000);
     }
   };
 

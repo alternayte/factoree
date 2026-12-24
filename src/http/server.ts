@@ -54,6 +54,9 @@ import { registerTestReviewRoutes } from "./admin/test-review.routes.js";
 import { registerErrorWatchRoutes } from "./admin/error-watch.routes.js";
 import { registerErrorAlertRoutes } from "./error-alert.routes.js";
 import { openErrorTool } from "~/adapters/error-tools/index.js";
+import { PrismaBenchmarkStore } from "~/persistence/prisma/benchmark.prisma.js";
+import type { BenchmarkStarter } from "~/temporal/benchmark-starter.js";
+import { registerBenchmarkRoutes } from "./admin/benchmark.routes.js";
 import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
 import type { QaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
 import { registerQaRoutes, type QaRouteDependencies } from "./admin/qa.routes.js";
@@ -201,6 +204,8 @@ export interface ServerDependencies {
   startTestReview?: (reviewId: string) => Promise<void>;
   /** docs/specs/error-watch.md. The schedule of the checks. Absent in a server that starts no workflow. */
   errorWatch?: { scheduler: ErrorWatchScheduler };
+  /** docs/specs/benchmark.md. The workflows of the benchmarks. Absent in a server that starts no workflow. */
+  benchmark?: BenchmarkStarter;
   /** docs/specs/qa-sweep.md. The schedule of the sweeps, and the upload of a screenshot to Linear. Absent in a server that starts no workflow. */
   qaSweep?: { scheduler: QaSweepScheduler; uploadImage: QaRouteDependencies["uploadImage"] };
   /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
@@ -593,6 +598,20 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         scheduler: dependencies.errorWatch?.scheduler ?? null,
         linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
         publicUrl,
+        userName: async (userId) => {
+          const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+          return user === null ? null : user.name.trim() || user.email;
+        },
+        logger: dependencies.logger,
+      });
+      // docs/specs/benchmark.md.
+      registerBenchmarkRoutes(admin, {
+        tenants: dependencies.tenants,
+        products: dependencies.products,
+        repositories: dependencies.repositories,
+        sandboxProviders,
+        benchmarks: new PrismaBenchmarkStore(dependencies.prisma),
+        starter: dependencies.benchmark ?? null,
         userName: async (userId) => {
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
           return user === null ? null : user.name.trim() || user.email;

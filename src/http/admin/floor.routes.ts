@@ -81,6 +81,8 @@ export const floorSchema = z.object({
   explorers: z.array(
     z.object({ id: z.string(), productId: z.string(), areaName: z.string(), status: z.enum(["running", "finished", "failed"]), startedAt: z.string(), endedAt: z.string().nullable() }),
   ),
+  /** docs/specs/benchmark.md. The benchmarks of the window. */
+  benchmarks: z.array(z.object({ id: z.string(), productId: z.string(), running: z.boolean(), done: z.number(), total: z.number(), startedAt: z.string(), endedAt: z.string().nullable() })),
   pulses: z.array(
     z.object({
       runId: z.string().nullable(),
@@ -118,6 +120,7 @@ const toJson = (floor: FloorData): FloorJson => ({
   retros: floor.retros.map((retro) => ({ ...retro, startedAt: iso(retro.startedAt), endedAt: retro.endedAt === null ? null : iso(retro.endedAt) })),
   investigations: floor.investigations.map((entry) => ({ ...entry, startedAt: iso(entry.startedAt), endedAt: entry.endedAt === null ? null : iso(entry.endedAt) })),
   explorers: floor.explorers.map((entry) => ({ ...entry, startedAt: iso(entry.startedAt), endedAt: entry.endedAt === null ? null : iso(entry.endedAt) })),
+  benchmarks: floor.benchmarks.map((entry) => ({ ...entry, startedAt: iso(entry.startedAt), endedAt: entry.endedAt === null ? null : iso(entry.endedAt) })),
   pulses: floor.pulses.map((pulse) => ({ ...pulse, lastOutputAt: iso(pulse.lastOutputAt), at: iso(pulse.at) })),
   throughput: floor.throughput,
 });

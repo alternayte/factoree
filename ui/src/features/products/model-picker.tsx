@@ -351,6 +351,74 @@ export function RetroAgentRow({
   );
 }
 
+/**
+ * docs/specs/benchmark.md. One configuration of a benchmark, with the same dialog. It has no default to
+ * keep: an empty model is the default model of its runner. `secretNames` holds the keys of the product.
+ */
+export function ConfigurationRow({
+  title,
+  value,
+  onChange,
+  secretNames,
+  onAddKey,
+}: {
+  title: string;
+  value: { runner: Runner; model: string | null; effort: string | null };
+  onChange: (next: { runner: Runner; model: string | null; effort: string | null }) => void;
+  secretNames: Set<string> | null;
+  onAddKey: () => void;
+}) {
+  const opencode = useCatalog("opencode");
+  const claude = useCatalog("claude");
+  const catalogs: Record<Runner, Catalog | undefined> = { opencode: opencode.data, claude: claude.data };
+  const [editing, setEditing] = useState(false);
+  const found = lookup(catalogs[value.runner], value.runner, value.model ?? "");
+  const name = found?.model.name ?? (value.model || DEFAULT_MODEL[value.runner]);
+  const keys = value.model === null ? [] : keyNamesOf(value.runner, found?.provider ?? null);
+  const missing = secretNames !== null && keys.length > 0 && !keys.some((key) => secretNames.has(key)) ? keys[0]! : null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="min-w-0 flex-1">
+        <span className="text-sm font-medium text-ink">{title}</span>
+        <p className="text-sm text-body">
+          {RUNNER_LABEL[value.runner]} · <span className="font-mono text-ink">{name}</span> · effort <span className="font-mono text-ink">{value.effort || DEFAULT_EFFORT}</span>
+        </p>
+        {missing ? (
+          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-warning">
+            <TriangleAlert className="size-3.5" aria-hidden />
+            needs <span className="font-mono">{missing}</span>
+            <button type="button" className="underline underline-offset-2" onClick={onAddKey}>
+              Add key
+            </button>
+          </p>
+        ) : null}
+      </div>
+      <Button size="sm" onClick={() => setEditing(true)}>
+        Change
+      </Button>
+      {editing ? (
+        <PickerDialog
+          target={{
+            title,
+            initial: { runner: value.runner, model: value.model ?? "", effort: value.effort ?? "", inherit: false },
+            inherit: null,
+            effort: { hint: "Empty takes the model default.", defaultLabel: "default" },
+          }}
+          catalogs={catalogs}
+          loading={opencode.isPending || claude.isPending}
+          secretNames={secretNames}
+          onAddKey={onAddKey}
+          onClose={() => setEditing(false)}
+          onApply={(choice) => {
+            onChange({ runner: choice.runner, model: choice.model || null, effort: choice.effort || null });
+            setEditing(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function PickerDialog({
   target,
   catalogs,

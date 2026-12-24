@@ -105,6 +105,8 @@ export interface AgentSessionSettings {
    * search and web fetch are off, so the session reaches the web only through that server.
    */
   mcpServer?: SessionMcpServer | null;
+  /** docs/specs/benchmark.md. True for a session that has no web search and no web fetch, also with no MCP server. */
+  noWeb?: boolean;
   /**
    * docs/specs/cost-limits.md. What is left of the run's cost cap for this invocation, or absent
    * with no cap. A runner with a spend flag passes it; the others ignore it.

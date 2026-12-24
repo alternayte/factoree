@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { PrismaContextGatewayStore } from "~/persistence/prisma/context-gateway.prisma.js";
 import { z } from "zod";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import type { PrismaStoredArtifactStore } from "~/persistence/prisma/stored-artifact.prisma.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { RunViewReader } from "~/domain/runs/run-view.js";
@@ -468,6 +469,7 @@ export const registerRunRoutes = (
       const run = await dependencies.runViews.detail(tenant.id, request.params.id);
       if (!run) return reply.code(404).send({ error: "run not found" });
       if (run.terminal) return reply.code(409).send({ error: `the run already ended as ${run.status}` });
+      if (isBenchmarkRunId(run.id)) return reply.code(409).send({ error: "this run is a trial of a benchmark. Stop the benchmark" });
       const by = await dependencies.userName(principalOf(request).userId);
       const signalled = await dependencies.stopRun({
         tenantId: tenant.id,

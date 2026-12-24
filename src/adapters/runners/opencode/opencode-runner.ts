@@ -32,14 +32,16 @@ const OPENCODE_PERMISSION = { external_directory: "allow" };
 /** The inline config of one session. GitHub issue 37: the provider config of the model, when it has one. */
 const opencodeConfig = (settings: AgentSessionSettings): string => {
   const server = settings.mcpServer ?? null;
+  const noWeb = server !== null || settings.noWeb === true;
   return JSON.stringify({
-    // docs/specs/retro-web-research.md. With a session MCP server, opencode's own web tools are off.
-    permission: server === null ? OPENCODE_PERMISSION : { ...OPENCODE_PERMISSION, webfetch: "deny", websearch: "deny" },
+    // docs/specs/retro-web-research.md and docs/specs/benchmark.md. With a session MCP server, and in a
+    // trial of a benchmark, opencode's own web tools are off.
+    permission: !noWeb ? OPENCODE_PERMISSION : { ...OPENCODE_PERMISSION, webfetch: "deny", websearch: "deny" },
     ...(settings.providerConfig === undefined || settings.providerConfig === null ? {} : { provider: settings.providerConfig }),
+    ...(noWeb ? { tools: { webfetch: false, websearch: false } } : {}),
     ...(server === null
       ? {}
       : {
-          tools: { webfetch: false, websearch: false },
           mcp: { [server.name]: { type: "remote", url: server.url, enabled: true, headers: { Authorization: `Bearer ${server.bearerToken}` } } },
         }),
   });

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Benchmarks. An operator compares 2 to 4 implementer models on past runs of a product. Each model writes the change of a past run again from the original commit and the frozen contracts, and the checks that the past run passed judge it. A trial posts nothing to Linear and pushes nothing (docs/specs/benchmark.md, DI-21.625 to DI-21.634). Migration `20261231172100_benchmark` adds four tables and three nullable columns.
+- The page "Benchmarks". It checks which past runs still have their original input, and names the reason for each refused one. It shows the estimated cost before the start and needs a cost cap. The result is a matrix of past runs and models with the passed trials, repairs, cost and time.
+- The factory floor shows a running benchmark at the intake of its line. The Runs list, the results and the retros leave trials out.
+
 ## [0.47.0] - 2026-12-24
 
 ### Added

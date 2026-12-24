@@ -70,6 +70,7 @@ const ports = (
       const used = usage[id] ?? { live: 0, retained: 0 };
       return Promise.resolve(entry?.maxLive === null || (entry?.maxLive ?? 0) - used.live + used.retained >= count);
     },
+    releaseHolds: () => Promise.resolve(),
     heldProviderOf: () => Promise.resolve(options.held ?? null),
     failedBuildAheads: () => Promise.resolve(options.failed ?? []),
   };

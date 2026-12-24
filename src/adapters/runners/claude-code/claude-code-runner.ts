@@ -136,14 +136,15 @@ export class ClaudeCodeRunner extends CliAgentRunner {
     command: CliAgentCommand,
   ): Promise<CliAgentCommand> {
     const server = settings.mcpServer ?? null;
-    if (server === null) return command;
+    const noWeb = ["--disallowedTools", "WebSearch,WebFetch"];
+    if (server === null) return settings.noWeb === true ? { ...command, args: [...command.args, ...noWeb] } : command;
     const path = `${ref.workspacePath}/.factoree/mcp/${randomUUID()}.json`;
     await sandbox.writeFile(
       ref,
       path,
       JSON.stringify({ mcpServers: { [server.name]: { type: "http", url: server.url, headers: { Authorization: `Bearer ${server.bearerToken}` } } } }),
     );
-    return { ...command, args: [...command.args, "--mcp-config", path, "--disallowedTools", "WebSearch,WebFetch"] };
+    return { ...command, args: [...command.args, "--mcp-config", path, ...noWeb] };
   }
 
   protected parseOutput(text: string): CliAgentParse {

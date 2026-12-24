@@ -16,6 +16,8 @@ import { Route as AppApiKeysRouteImport } from './routes/_app/api-keys'
 import { Route as AppFloorRouteImport } from './routes/_app/floor'
 import { Route as AppWorkspacesRouteImport } from './routes/_app/workspaces'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
+import { Route as AppBenchmarksIndexRouteImport } from './routes/_app/benchmarks/index'
+import { Route as AppBenchmarksBenchmarkIdRouteImport } from './routes/_app/benchmarks/$benchmarkId'
 import { Route as AppErrorsIndexRouteImport } from './routes/_app/errors/index'
 import { Route as AppErrorsErrorIdRouteImport } from './routes/_app/errors/$errorId'
 import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
@@ -73,6 +75,17 @@ const SetupIndexRoute = SetupIndexRouteImport.update({
   path: '/setup/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppBenchmarksIndexRoute = AppBenchmarksIndexRouteImport.update({
+  id: '/benchmarks/',
+  path: '/benchmarks/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBenchmarksBenchmarkIdRoute =
+  AppBenchmarksBenchmarkIdRouteImport.update({
+    id: '/benchmarks/$benchmarkId',
+    path: '/benchmarks/$benchmarkId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppErrorsIndexRoute = AppErrorsIndexRouteImport.update({
   id: '/errors/',
   path: '/errors/',
@@ -198,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/floor': typeof AppFloorRoute
   '/workspaces': typeof AppWorkspacesRoute
   '/setup/': typeof SetupIndexRoute
+  '/benchmarks/$benchmarkId': typeof AppBenchmarksBenchmarkIdRoute
   '/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/qa/$findingId': typeof AppQaFindingIdRoute
@@ -206,6 +220,7 @@ export interface FileRoutesByFullPath {
   '/settings/install': typeof AppSettingsInstallRoute
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
+  '/benchmarks/': typeof AppBenchmarksIndexRoute
   '/errors/': typeof AppErrorsIndexRoute
   '/products/': typeof AppProductsIndexRoute
   '/pull-requests/': typeof AppPullRequestsIndexRoute
@@ -228,6 +243,7 @@ export interface FileRoutesByTo {
   '/floor': typeof AppFloorRoute
   '/workspaces': typeof AppWorkspacesRoute
   '/setup': typeof SetupIndexRoute
+  '/benchmarks/$benchmarkId': typeof AppBenchmarksBenchmarkIdRoute
   '/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/products/$productId': typeof AppProductsProductIdRoute
   '/qa/$findingId': typeof AppQaFindingIdRoute
@@ -236,6 +252,7 @@ export interface FileRoutesByTo {
   '/settings/install': typeof AppSettingsInstallRoute
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
+  '/benchmarks': typeof AppBenchmarksIndexRoute
   '/errors': typeof AppErrorsIndexRoute
   '/products': typeof AppProductsIndexRoute
   '/pull-requests': typeof AppPullRequestsIndexRoute
@@ -260,6 +277,7 @@ export interface FileRoutesById {
   '/_app/floor': typeof AppFloorRoute
   '/_app/workspaces': typeof AppWorkspacesRoute
   '/setup/': typeof SetupIndexRoute
+  '/_app/benchmarks/$benchmarkId': typeof AppBenchmarksBenchmarkIdRoute
   '/_app/errors/$errorId': typeof AppErrorsErrorIdRoute
   '/_app/products/$productId': typeof AppProductsProductIdRoute
   '/_app/qa/$findingId': typeof AppQaFindingIdRoute
@@ -268,6 +286,7 @@ export interface FileRoutesById {
   '/_app/settings/install': typeof AppSettingsInstallRoute
   '/setup/github/created': typeof SetupGithubCreatedRoute
   '/setup/github/installed': typeof SetupGithubInstalledRoute
+  '/_app/benchmarks/': typeof AppBenchmarksIndexRoute
   '/_app/errors/': typeof AppErrorsIndexRoute
   '/_app/products/': typeof AppProductsIndexRoute
   '/_app/pull-requests/': typeof AppPullRequestsIndexRoute
@@ -292,6 +311,7 @@ export interface FileRouteTypes {
     | '/floor'
     | '/workspaces'
     | '/setup/'
+    | '/benchmarks/$benchmarkId'
     | '/errors/$errorId'
     | '/products/$productId'
     | '/qa/$findingId'
@@ -300,6 +320,7 @@ export interface FileRouteTypes {
     | '/settings/install'
     | '/setup/github/created'
     | '/setup/github/installed'
+    | '/benchmarks/'
     | '/errors/'
     | '/products/'
     | '/pull-requests/'
@@ -322,6 +343,7 @@ export interface FileRouteTypes {
     | '/floor'
     | '/workspaces'
     | '/setup'
+    | '/benchmarks/$benchmarkId'
     | '/errors/$errorId'
     | '/products/$productId'
     | '/qa/$findingId'
@@ -330,6 +352,7 @@ export interface FileRouteTypes {
     | '/settings/install'
     | '/setup/github/created'
     | '/setup/github/installed'
+    | '/benchmarks'
     | '/errors'
     | '/products'
     | '/pull-requests'
@@ -353,6 +376,7 @@ export interface FileRouteTypes {
     | '/_app/floor'
     | '/_app/workspaces'
     | '/setup/'
+    | '/_app/benchmarks/$benchmarkId'
     | '/_app/errors/$errorId'
     | '/_app/products/$productId'
     | '/_app/qa/$findingId'
@@ -361,6 +385,7 @@ export interface FileRouteTypes {
     | '/_app/settings/install'
     | '/setup/github/created'
     | '/setup/github/installed'
+    | '/_app/benchmarks/'
     | '/_app/errors/'
     | '/_app/products/'
     | '/_app/pull-requests/'
@@ -436,6 +461,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup/'
       preLoaderRoute: typeof SetupIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/benchmarks/': {
+      id: '/_app/benchmarks/'
+      path: '/benchmarks'
+      fullPath: '/benchmarks/'
+      preLoaderRoute: typeof AppBenchmarksIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/benchmarks/$benchmarkId': {
+      id: '/_app/benchmarks/$benchmarkId'
+      path: '/benchmarks/$benchmarkId'
+      fullPath: '/benchmarks/$benchmarkId'
+      preLoaderRoute: typeof AppBenchmarksBenchmarkIdRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/errors/': {
       id: '/_app/errors/'
@@ -598,12 +637,14 @@ interface AppRouteChildren {
   AppApiKeysRoute: typeof AppApiKeysRoute
   AppFloorRoute: typeof AppFloorRoute
   AppWorkspacesRoute: typeof AppWorkspacesRoute
+  AppBenchmarksBenchmarkIdRoute: typeof AppBenchmarksBenchmarkIdRoute
   AppErrorsErrorIdRoute: typeof AppErrorsErrorIdRoute
   AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppQaFindingIdRoute: typeof AppQaFindingIdRoute
   AppRetroRetroIdRoute: typeof AppRetroRetroIdRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsInstallRoute: typeof AppSettingsInstallRoute
+  AppBenchmarksIndexRoute: typeof AppBenchmarksIndexRoute
   AppErrorsIndexRoute: typeof AppErrorsIndexRoute
   AppProductsIndexRoute: typeof AppProductsIndexRoute
   AppPullRequestsIndexRoute: typeof AppPullRequestsIndexRoute
@@ -624,12 +665,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppApiKeysRoute: AppApiKeysRoute,
   AppFloorRoute: AppFloorRoute,
   AppWorkspacesRoute: AppWorkspacesRoute,
+  AppBenchmarksBenchmarkIdRoute: AppBenchmarksBenchmarkIdRoute,
   AppErrorsErrorIdRoute: AppErrorsErrorIdRoute,
   AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppQaFindingIdRoute: AppQaFindingIdRoute,
   AppRetroRetroIdRoute: AppRetroRetroIdRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsInstallRoute: AppSettingsInstallRoute,
+  AppBenchmarksIndexRoute: AppBenchmarksIndexRoute,
   AppErrorsIndexRoute: AppErrorsIndexRoute,
   AppProductsIndexRoute: AppProductsIndexRoute,
   AppPullRequestsIndexRoute: AppPullRequestsIndexRoute,

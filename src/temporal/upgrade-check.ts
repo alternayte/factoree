@@ -4,10 +4,10 @@ import { describeBlockingRuns, unreplayableRuns, type BlockingRun, type OpenRunW
 import { MIN_REPLAYABLE_RELEASE, RELEASE_MEMO_KEY } from "~/workflows/release.js";
 import type { OpenRunView } from "~/http/admin/drain.routes.js";
 
-/** docs/specs/run-workflow-structure.md. Every open agentRun workflow, with its release memo. */
+/** docs/specs/run-workflow-structure.md. Every open agentRun workflow, with its release memo. A trial of a benchmark runs the same stages. */
 export const listOpenRunWorkflows = async (client: Client): Promise<OpenRunWorkflow[]> => {
   const open: OpenRunWorkflow[] = [];
-  for await (const info of client.workflow.list({ query: "WorkflowType = 'agentRunWorkflow' AND ExecutionStatus = 'Running'" })) {
+  for await (const info of client.workflow.list({ query: "WorkflowType IN ('agentRunWorkflow', 'benchmarkTrialWorkflow') AND ExecutionStatus = 'Running'" })) {
     const release = info.memo?.[RELEASE_MEMO_KEY];
     open.push({ workflowId: info.workflowId, release: typeof release === "string" ? release : null });
   }

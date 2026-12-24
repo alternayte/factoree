@@ -77,6 +77,8 @@ export interface CreateRunInput {
   /** docs/specs/run-visibility.md. The work item title and URL, so a run list can name the issue. */
   workItemTitle?: string;
   workItemUrl?: string | null;
+  /** docs/specs/benchmark.md. The hash of the ticket that the run reads, or null when the caller gave no text. */
+  workItemSha256?: string | null;
   /** docs/specs/run-recovery.md. The failed run this run follows up, or absent. */
   followUpOfRunId?: string | null;
   /** docs/specs/retro-agent.md. The human reply that started the follow-up run, redacted by the activity. */
@@ -102,6 +104,8 @@ export interface RunStatusPatch {
   completedAt?: Date;
   /** DI-21.56. The total wait of the Run for a run slot or a sandbox slot. */
   waitedMs?: number;
+  /** docs/specs/benchmark.md. The messages and answers that people sent to the run. */
+  humanMessages?: number;
   repairCount?: number;
   /** docs/specs/run-visibility.md. The sentence that told the human why the run ended. */
   failureMessage?: string;
@@ -223,7 +227,7 @@ export interface RunRepository {
    * of docs/specs/drain-mode.md, becomes RECEIVED.
    * It answers null when no row of the workflow id waits, also when a stop cancelled it first.
    */
-  adoptWaiting(temporalWorkflowId: string, build?: FactoreeBuild): Promise<RunRecord | null>;
+  adoptWaiting(temporalWorkflowId: string, build?: FactoreeBuild, workItemSha256?: string | null): Promise<RunRecord | null>;
   findById(tenantId: string, id: string): Promise<RunRecord | null>;
   /** The newest run of the agent session. A follow-up run is newer than the run it follows. */
   findByAgentSession(tenantId: string, agentSessionId: string): Promise<RunRecord | null>;

@@ -141,7 +141,7 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
   async listRecentForProduct(tenantId: string, productId: string, limit: number): Promise<AgentSessionRecord[]> {
     // The tenant filter sits on the session and on its Run. SDD section 52.
     const rows = await this.prisma.agentSession.findMany({
-      where: { tenantId, run: { tenantId, productId } },
+      where: { tenantId, run: { tenantId, productId, benchmarkTrialId: null } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
     });

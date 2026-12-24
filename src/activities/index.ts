@@ -80,6 +80,8 @@ import { createSelfRetroActivities, type SelfRetroActivities, type SelfRetroActi
 import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
 import type { ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
 import type { RunFindings } from "~/domain/qa-sweep/replay.js";
+import { createBenchmarkActivities, type BenchmarkActivities, type BenchmarkActivityDependencies } from "./benchmark.activities.js";
+import type { TrialSandboxes } from "~/domain/benchmark/trial-sandbox.js";
 import { createQaSweepActivities, type QaSweepActivities, type QaSweepActivityDependencies } from "./qa-sweep.activities.js";
 import { createErrorWatchActivities, type ErrorWatchActivities, type ErrorWatchActivityDependencies } from "./error-watch.activities.js";
 import { createTestReviewActivities, type TestReviewActivities, type TestReviewActivityDependencies } from "./test-review.activities.js";
@@ -165,6 +167,18 @@ const NO_QA_SWEEP_ACTIVITIES: QaSweepActivities = {
   finishQaSweep: noQaSweep,
 };
 
+const noBenchmark = (): Promise<never> => Promise.reject(new Error("this worker holds no benchmark dependencies"));
+const NO_BENCHMARK_ACTIVITIES: BenchmarkActivities = {
+  listPastRuns: noBenchmark,
+  checkPastRun: noBenchmark,
+  readBenchmark: noBenchmark,
+  refusePastRun: noBenchmark,
+  startBenchmarkTrial: noBenchmark,
+  openBenchmarkTrial: noBenchmark,
+  finishBenchmarkTrial: noBenchmark,
+  finishBenchmark: noBenchmark,
+};
+
 const noTestReview = (): Promise<never> => Promise.reject(new Error("this worker holds no test review dependencies"));
 const NO_TEST_REVIEW_ACTIVITIES: TestReviewActivities = {
   claimTestReviews: () => Promise.resolve([]),
@@ -186,6 +200,11 @@ export interface ActivityDependencies {
   errorWatch?: ErrorWatchActivityDependencies | undefined;
   /** docs/specs/qa-sweep.md. Absent in a test that starts no QA sweep. */
   qaSweep?: QaSweepActivityDependencies | undefined;
+  /** docs/specs/benchmark.md. Absent, this worker runs no benchmark. */
+  benchmark?: BenchmarkActivityDependencies | undefined;
+  /** docs/specs/benchmark.md. What a trial changes about its sandboxes, and the GitHub host that its agents do not reach. */
+  trials?: TrialSandboxes | undefined;
+  githubHost?: (() => Promise<string>) | undefined;
   /** docs/specs/qa-sweep.md. Finds the QA finding of a run. Absent, no run has one. */
   qaFindings?: RunFindings | undefined;
   /** docs/specs/error-watch.md. Finds the production error of a run and of an issue. Absent, no issue has one. */
@@ -548,6 +567,13 @@ export const HEARTBEAT_ACTIVITIES = [
   "exploreQaArea",
   "replayQaFinding",
   "refuteQaFinding",
+  // docs/specs/benchmark.md. A past run is read again from Linear, GitHub and the sources, and a sandbox is deleted.
+  "listPastRuns",
+  "checkPastRun",
+  "startBenchmarkTrial",
+  "openBenchmarkTrial",
+  "finishBenchmarkTrial",
+  "finishBenchmark",
   // docs/specs/test-review.md. Each one holds a sandbox, and the fault check runs for hours.
   "proposeTestReport",
   "measureTests",
@@ -594,6 +620,8 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     workItemContent: dependencies.workItemContent,
     evidence: dependencies.evidence,
     events: dependencies.events,
+    trials: dependencies.trials,
+    githubHost: dependencies.githubHost,
     ...(dependencies.contextGateway === undefined ? {} : { contextGatewayHost: new URL(dependencies.contextGateway.sandboxUrl).hostname }),
   }),
   ...createWorkItemActivities({
@@ -933,6 +961,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
   ...(dependencies.errorWatch === undefined ? NO_ERROR_WATCH_ACTIVITIES : createErrorWatchActivities(dependencies.errorWatch)),
   ...(dependencies.qaSweep === undefined ? NO_QA_SWEEP_ACTIVITIES : createQaSweepActivities(dependencies.qaSweep)),
+  ...(dependencies.benchmark === undefined ? NO_BENCHMARK_ACTIVITIES : createBenchmarkActivities(dependencies.benchmark)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
   ...(dependencies.webhookRedelivery === undefined

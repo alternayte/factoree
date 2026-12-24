@@ -19,8 +19,21 @@ export interface FloorData {
   investigations: FloorInvestigation[];
   /** docs/specs/qa-sweep.md. The explorers of the window, on the line of their product. */
   explorers: FloorExplorer[];
+  /** docs/specs/benchmark.md. The benchmarks of the window, on the line of their product. Their trials are no crates. */
+  benchmarks: FloorBenchmark[];
   pulses: FloorPulse[];
   throughput: FloorThroughputDay[];
+}
+
+export interface FloorBenchmark {
+  id: string;
+  productId: string;
+  running: boolean;
+  /** The trials with a result, of all its trials, now. */
+  done: number;
+  total: number;
+  startedAt: Date;
+  endedAt: Date | null;
 }
 
 export interface FloorLine {

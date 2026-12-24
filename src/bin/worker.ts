@@ -14,6 +14,9 @@ import { parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
 import { DelegationService } from "~/domain/runs/delegation-service.js";
 import { LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage.js";
 import { parseQaSandboxRunId } from "~/domain/qa-sweep/qa-sweep.js";
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import type { TrialSandboxes } from "~/domain/benchmark/trial-sandbox.js";
+import { PrismaBenchmarkStore } from "~/persistence/prisma/benchmark.prisma.js";
 import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
 import { createQaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
@@ -205,6 +208,7 @@ const providerSelector = new SandboxProviderSelector({
   capabilities: (providerId) => sandbox.adapterOf(providerId)?.capabilities ?? null,
   usage: () => leases.usage(),
   hold: (providerId, runId, count, minimum) => sandbox.hold(providerId, runId, count, minimum),
+  releaseHolds: (runId) => leases.releaseHolds(runId),
   heldProviderOf: (runId) => leases.heldProviderOf(runId),
   failedBuildAheads: (tenantId, repositoryUrl) => buildAheadFailures.failedProviders(tenantId, repositoryUrl),
 });
@@ -292,12 +296,14 @@ const objectStore = async (): Promise<ObjectStore | null> => {
   const bucket = completeBucket(effectiveBucket((await settings.read()).objectStore, env));
   return bucket === null ? null : new S3ObjectStore(bucket);
 };
+// docs/specs/benchmark.md.
+const benchmarkStore = new PrismaBenchmarkStore(prisma);
 const transcriptStore = new PrismaTranscriptStore(prisma, objectStore);
 // SDD section 61. Only a run of a product that keeps transcripts stores one. A setup or a retro
 // session has no run row, and its owner holds a colon.
 const transcriptSink: TranscriptSink = {
   keep: async ({ tenantId, owner, role, invocation, text }) => {
-    if (owner.includes(":")) return;
+    if (owner.includes(":") && !isBenchmarkRunId(owner)) return;
     const run = await prisma.run.findUnique({ where: { id: owner }, select: { productId: true, product: { select: { keepTranscripts: true } } } });
     if (run === null || !run.product.keepTranscripts) return;
     await transcriptStore
@@ -352,11 +358,15 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
         ? (await prisma.repositorySetup.findUniqueOrThrow({ where: { id: input.runId.slice("setup:".length) }, include: { product: true } })).product
         : (await prisma.run.findUniqueOrThrow({ where: { id: input.runId }, include: { product: true } })).product;
   const record = await products.findById(product.tenantId, product.id);
+  // docs/specs/benchmark.md. The configuration of a trial names its implementer, and none of its sessions searches the web.
+  const trial = isBenchmarkRunId(input.runId) ? await benchmarkStore.trialOfRun(input.runId) : null;
   const resolved =
     record === null
       ? null
       : qaSession !== null
         ? { runner: qaSession.runner, model: qaSession.model, effort: qaSession.effort }
+      : trial !== null && input.role === "implementer"
+        ? trial.configuration
       : input.role === "retro"
         ? resolveRetroRole((await retroSettingsStore.read(product.tenantId)), record)
         : resolveRole(record, input.role);
@@ -374,6 +384,7 @@ const sessionSettings = async (input: SessionSettingsSubject, runner: string): P
     executable: customImage && isAgentRunnerName(runner) ? `${KILN_RUNNER_BIN}/${runner}` : null,
     modelsFile: catalog === null || model === null ? null : opencodeModelsFileOf(catalog.raw, model, effort),
     providerConfig: catalog === null || model === null ? null : opencodeProviderConfigOf(catalog.raw, model),
+    ...(trial === null ? {} : { noWeb: true }),
   };
 };
 
@@ -663,6 +674,11 @@ const errorFollowUps = new DelegationService({
 const linearIssuesOf = async (tenantId: string): Promise<LinearIssueCreator> => createLinearIssues(await linearTokens.tokenFor(await linearWorkspaceOf(tenantId)));
 
 const validationContracts = new PrismaValidationContractStore(prisma, logger);
+const benchmarkTrials: TrialSandboxes = {
+  trialOfRun: (runId) => benchmarkStore.trialOfRun(runId),
+  isTaken: (runId) => benchmarkStore.isTaken(runId),
+  snapshotsOf: (pastRunId) => benchmarkStore.snapshotsOf(pastRunId, warmSnapshots),
+};
 const testReviews = new PrismaTestReviewStore(prisma);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
 // request records and the change sets they form.
@@ -818,6 +834,35 @@ const worker = await Worker.create({
       linearIssues: linearIssuesOf,
       uploadImage: async (tenantId, image) => (await new LinearEvidenceStorage(await linearFileUploadApiForTenant(tenantId)).put({ ...image, tenantId, runId: "qa-sweep", kind: "screenshot" })).storageRef,
       publicUrl: env.FACTOREE_PUBLIC_URL,
+      redactor,
+      logger,
+    },
+    trials: benchmarkTrials,
+    githubHost: async () => new URL(await githubBaseUrl(settings)()).hostname,
+    // docs/specs/benchmark.md.
+    benchmark: {
+      benchmarks: benchmarkStore,
+      products,
+      repositories,
+      repositoryReader,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      tokens: githubTokens,
+      runs,
+      contextContracts: new PrismaContextContractStore(prisma),
+      validationContracts,
+      ticket: { content: workItemContent, configurations: contextConfigurations, sources: contextSources, githubWebUrl: githubBaseUrl(settings) },
+      productionErrors: errorWatchStore,
+      visionFailure: async (configuration, imageCount) => {
+        const raw = (await modelCatalog.current())?.raw ?? null;
+        const gaps = visionGaps(raw, [{ role: "implementer", runner: configuration.runner, model: configuration.model }]);
+        return gaps.length === 0 ? null : renderVisionFailure(raw, gaps, imageCount);
+      },
+      selector: providerSelector,
+      discoveryClient,
+      leases: backgroundLeases,
+      sandbox,
+      budget: monthlyBudget,
+      drainMode,
       redactor,
       logger,
     },
@@ -1034,9 +1079,9 @@ const retroRetentionTimer = setInterval(() => {
   if (retroCleaning) return;
   retroCleaning = true;
   void objectStore()
-    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket), productionErrors: await errorWatchStore.deleteExpired(new Date()), qaImages: await qaSweepStore.deleteExpired(new Date()) }))
+    .then(async (bucket) => ({ ...(await retroStore.deleteExpired(new Date(), bucket)), evidence: await storedArtifacts.deleteExpired(new Date(), bucket), productionErrors: await errorWatchStore.deleteExpired(new Date()), qaImages: await qaSweepStore.deleteExpired(new Date()), trialPatches: await benchmarkStore.dropExpiredPatches(new Date()) }))
     .then((deleted) => {
-      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence + deleted.qaImages + deleted.productionErrors.details + deleted.productionErrors.counts > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
+      if (deleted.transcripts + deleted.signalResults + deleted.webResults + deleted.evidence + deleted.qaImages + deleted.trialPatches + deleted.productionErrors.details + deleted.productionErrors.counts > 0) logger.info("data past its retention deleted", { ...deleted, step: "retention" });
     })
     .catch((error: unknown) => logger.error("the retro data retention pass failed", { error: String(error), step: "retention" }))
     .finally(() => {

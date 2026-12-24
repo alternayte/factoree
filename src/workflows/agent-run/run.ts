@@ -128,6 +128,8 @@ export interface RunEnding {
   failureNote: string | null;
   /** The internal error path offers a draft of the last patch. */
   draftOnInternalError: boolean;
+  /** docs/specs/benchmark.md. A trial: the run posts nothing at all, and starts no recovery run. */
+  silent?: true;
 }
 
 export interface SkillSources {
@@ -230,6 +232,7 @@ export class Run {
   }
 
   progress(message: string): Promise<void> {
+    if (this.ending.silent === true) return Promise.resolve();
     return notify(() => activities.postProgress({ sessionId: this.input.agentSessionId, message }));
   }
 
@@ -339,6 +342,7 @@ export class Run {
         ...args,
         completedAt: new Date(Date.now()).toISOString(),
         waitedMs: this.waitedMs,
+        humanMessages: this.control.humanInputs.length,
       });
       // DI-21.50. A run that ends with no pull request moves its issue back.
       if (this.issueStatusTracked && endsWithoutPullRequest(status) && this.publishedPullRequestUrls.length === 0) {
@@ -391,6 +395,7 @@ export class Run {
       failureReason === "CONFIGURATION_INVALID" ? "FAILED_CONFIGURATION" : failureReason === "REVIEW_BLOCKING_FINDINGS" ? "FAILED_REVIEW" : "FAILED";
     // Write the durable terminal state first. A Linear outage must not leave the Run open.
     await this.complete(status, { failureReason, failureMessage: message });
+    if (this.ending.silent === true) throw this.ended();
     if (options.recovers !== false && (await this.startRecoveryRun(failureReason, message))) throw this.ended();
     const note = this.ending.failureNote;
     let post = note === null ? message : `${message}\n\n${note}`;
@@ -462,7 +467,7 @@ export class Run {
    * posts its failure as before.
    */
   private async startRecoveryRun(reason: RunFailureReason, message: string): Promise<boolean> {
-    if (this.ending.failureNote !== null || this.input.recoveryOfRunId !== undefined || !recoversFrom(reason)) return false;
+    if (this.ending.silent === true || this.ending.failureNote !== null || this.input.recoveryOfRunId !== undefined || !recoversFrom(reason)) return false;
     if (this.stopped || this.publishedPullRequestUrls.length > 0 || !patched(PATCH.recoveryRun)) return false;
     return await CancellationScope.nonCancellable(async () => {
       const decisions = [...this.decisions, ...this.carried];
@@ -515,6 +520,7 @@ export class Run {
       else await notify(() => legacyCancelActivities.cancelImplementer({ runnerName: live.runner, session: live }));
     }
     await this.complete("CANCELLED", { failureReason: "STOPPED_BY_HUMAN" });
+    if (this.ending.silent === true) throw this.ended();
     await notify(() =>
       activities.postFinalResponse({
         sessionId: this.input.agentSessionId,
@@ -574,7 +580,7 @@ export class Run {
     deprecatePatch(PATCH.internalErrorPost);
     // An operator who cancelled the workflow wants no new run, and a configuration fault repeats in it.
     const recovering = !isCancellation(error) && !isConfigurationFault(error) && (await this.startRecoveryRun("INTERNAL_ERROR", message));
-    if (!recovering) await CancellationScope.nonCancellable(async () => {
+    if (!recovering && this.ending.silent !== true) await CancellationScope.nonCancellable(async () => {
       let post = message;
       try {
         post = await activities.describeRunFailure({ tenantId: this.input.tenantId, runId: this.id, message });
@@ -693,7 +699,7 @@ export class Run {
       .run(() => condition(() => this.stopped))
       .then(() => scope.cancel())
       .catch(() => undefined);
-    const posting = owner !== undefined && patched(PATCH.sessionProgress) ? scope.run(() => postSessionProgress(this, owner.role)).catch(() => undefined) : null;
+    const posting = owner !== undefined && this.ending.silent !== true && patched(PATCH.sessionProgress) ? scope.run(() => postSessionProgress(this, owner.role)).catch(() => undefined) : null;
     try {
       return await running;
     } catch (error) {
