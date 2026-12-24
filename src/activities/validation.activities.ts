@@ -1,3 +1,4 @@
+import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import { designRecordOf } from "~/domain/openspec/spec-change.js";
 import type { ContextContractStore } from "~/domain/context/context-contract-store.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
@@ -1541,7 +1542,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
           .then((handle) => stopPreview(uv.sandbox, { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath }, handle))
           .catch(() => undefined);
       }
-      metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
+      if (!isBenchmarkRunId(input.runId)) metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
     }
   };
 

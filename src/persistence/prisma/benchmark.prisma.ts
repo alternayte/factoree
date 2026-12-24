@@ -13,7 +13,7 @@ import {
   type TrialEnd,
   type TrialStatus,
 } from "~/domain/benchmark/benchmark.js";
-import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import { decisionsBeforeImplementation, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { FactoreeBuild } from "~/domain/runs/run-repository.js";
 import { TERMINAL_RUN_STATUSES, type RunFailureReason, type RunStatus } from "~/domain/runs/run-status.js";
 import type { WarmSnapshot, WarmSnapshotStore } from "~/domain/runs/warm-snapshot.js";
@@ -140,6 +140,8 @@ const candidateFields = {
 
 type CandidateRow = Prisma.RunGetPayload<{ select: typeof candidateFields }>;
 
+const earlyDecisions = (stored: Prisma.JsonValue): FactoreeDecision[] => decisionsBeforeImplementation((stored as unknown as FactoreeDecision[] | null) ?? []);
+
 /** What the database alone says against a past run. The check of its input comes after it. */
 const refusalOf = (row: CandidateRow, firstRunId: string | undefined): string | null => {
   if (row.linearIssueId === null) return "The run has no Linear issue.";
@@ -237,7 +239,7 @@ export class PrismaBenchmarkStore {
       readUntil: waited ?? row.createdAt.toISOString(),
       workItemSha256: row.workItemSha256,
       messagesRecorded: row.humanMessages !== null,
-      decisions: (row.decisions as unknown as FactoreeDecision[] | null) ?? [],
+      decisions: earlyDecisions(row.decisions),
       organizationSkillsSha: row.organizationSkillsSha,
       skillResolutionId: row.skillResolutionId,
       repositoryId: target.repositoryId,
@@ -409,7 +411,7 @@ export class PrismaBenchmarkStore {
           autonomyLevel: "L3",
           workItemTitle: source.workItemTitle,
           sandboxProviderId: input.sandboxProviderId,
-          decisions: source.decisions as Prisma.InputJsonValue,
+          decisions: earlyDecisions(source.decisions) as unknown as Prisma.InputJsonValue,
           skillRegistrySet: source.skillRegistrySet,
           skillResolutionId: source.skillResolutionId,
           factoreeVersion: input.build.version,
@@ -445,11 +447,11 @@ export class PrismaBenchmarkStore {
   }
 
   /** How one start of a trial ended. `starts` counts it. */
-  async endOf(runId: string): Promise<{ tenantId: string; trialId: string; taken: boolean; starts: number; end: TrialEnd; sandbox: { id: string; adapter: string } | null }> {
+  async endOf(runId: string): Promise<{ tenantId: string; trialId: string; taken: boolean; starts: number; benchmarkStopped: boolean; end: TrialEnd; sandbox: { id: string; adapter: string } | null }> {
     const run = await this.prisma.run.findUniqueOrThrow({
       where: { id: runId },
       include: {
-        benchmarkTrial: { include: { _count: { select: { runs: true } } } },
+        benchmarkTrial: { include: { _count: { select: { runs: true } }, benchmark: { select: { stoppedBy: true } } } },
         agentSessions: { where: { outcome: "hung" }, orderBy: { createdAt: "desc" }, take: 1, select: { role: true } },
       },
     });
@@ -460,6 +462,7 @@ export class PrismaBenchmarkStore {
       trialId: trial.id,
       taken: trial.takenRunId === runId,
       starts: trial._count.runs,
+      benchmarkStopped: trial.benchmark.stoppedBy !== null,
       end: {
         status: run.status as RunStatus,
         failureReason: run.failureReason as RunFailureReason | null,

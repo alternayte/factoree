@@ -81,13 +81,16 @@ const nameOf = (item: SelectedContextItem): string =>
 /**
  * Why the input of a past run is no longer the original one, or null when it is. `ticketSha256` is the hash
  * that the run stored of the whole ticket. A run from before it proves its goal only, so a ticket with
- * constraints or references is then refused.
+ * any other section is then refused. A section that a person removed since then leaves no trace.
  */
 export const changedInput = async (stored: StoredContext, ticketSha256: string | null, current: CurrentTicket, kinds: ReadonlyMap<string, string>, read: ItemReader): Promise<string | null> => {
   const parsed = parseWorkItem({ issueId: null, title: current.title, description: current.description, url: null, labels: [] });
   const wholeTicket = ticketSha256 !== null && ticketSha256 === workItemSha256(current.title, current.description);
   if (comparable(parsed.goal) !== comparable(stored.goal) || (ticketSha256 !== null && !wholeTicket)) return "The text of the ticket changed after the run.";
   if (!wholeTicket && parsed.constraints.length > 0) return "The ticket has constraints, and the run stored no hash of them.";
+  // The goal does not hold these sections, so its comparison says nothing about them.
+  if (!wholeTicket && parsed.acceptanceCriteria.length > 0) return "The ticket has acceptance criteria, and the run stored no hash of them.";
+  if (!wholeTicket && parsed.openQuestions.some((question) => !parsed.goal.includes(question))) return "The ticket has open questions, and the run stored no hash of them.";
 
   const frozenImages = stored.items.filter((item) => item.reference.ref.startsWith("linear:image:"));
   if (frozenImages.length !== current.images.length) return "The images of the ticket changed after the run.";

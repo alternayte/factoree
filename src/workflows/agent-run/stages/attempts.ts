@@ -6,7 +6,7 @@ import type { VerifyActivityOutput } from "~/activities/verification.activities.
 import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import type { WeakenedTests } from "~/domain/validation/original-tests.js";
-import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import { outsideSetDecision, type FactoreeDecision } from "../../../domain/runs/factoree-decision.js";
 import type { EarlyReviewFacts } from "~/domain/review/sayso.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
@@ -239,11 +239,7 @@ class Attempts {
       if (name === "" || this.outsideSet.has(key) || this.plan.workspace.bases.some((target) => target.slug.toLowerCase() === key)) continue;
       this.outsideSet.add(key);
       const reason = missing.reason.trim().replace(/[.\s]+$/, "");
-      decisions.push({
-        kind: "not_built",
-        statement: `did not build the change to ${name}`,
-        reason: `the targets froze with the Validation Contract, and a change to another repository is a new criterion${reason === "" ? "" : `: ${reason}`}`,
-      });
+      decisions.push(outsideSetDecision(name, reason));
       this.outsideSetFindings.push(
         `${name} is not a target of this Run, and the targets froze with the Validation Contract. Make the change work in the targets alone. Factoree lists ${name} as not built.`,
       );

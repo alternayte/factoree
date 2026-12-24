@@ -114,6 +114,19 @@ describe("benchmarkWorkflow (docs/specs/benchmark.md)", () => {
     expect(ends).toEqual([{ status: "finished", reason: "The cap." }]);
   });
 
+  it("ends as failed when the result of a trial cannot be stored, and waits for no trial that never ends", async () => {
+    const { activities, ends } = base(["a"]);
+    await benchmark({
+      ...activities,
+      finishBenchmarkTrial: () => Promise.reject(ApplicationFailure.nonRetryable("the database is gone")),
+      startBenchmarkTrial: async (input: { runId: string }) => {
+        const next = (await activities.startBenchmarkTrial(input)) as { kind: string };
+        return next.kind === "started" ? next : { kind: "wait" };
+      },
+    });
+    expect(ends).toEqual([{ status: "failed", reason: expect.stringContaining("could not store the result of a trial") as string }]);
+  });
+
   it("stops while it waits for room, and one trial that breaks stops no other", async () => {
     const { activities, log, ends } = base(["a", "b"]);
     let waited = false;

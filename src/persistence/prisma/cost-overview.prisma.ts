@@ -19,9 +19,9 @@ export class PrismaCostOverview implements CostOverviewReader {
   constructor(private readonly prisma: FactoreePrismaClient) {}
 
   async newestFinishedSession(tenantId: string, productId: string, role: string, runner: string, model: string | null): Promise<SessionCostSample | null> {
-    // The tenant filter sits on the session and on its Run. SDD section 52.
+    // The tenant filter sits on the session and on its Run. SDD section 52. The models of a benchmark are not the ones of the product.
     const rows = await this.prisma.agentSession.findMany({
-      where: { tenantId, run: { tenantId, productId }, runner, outcome: "finished", ...(model === null ? { role } : {}) },
+      where: { tenantId, run: { tenantId, productId, benchmarkTrialId: null }, runner, outcome: "finished", ...(model === null ? { role } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: SAMPLE,
       select: { model: true, costUsd: true, createdAt: true },

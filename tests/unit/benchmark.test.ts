@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { capPermits, proposePastRuns, trialResult, type TrialEnd } from "~/domain/benchmark/benchmark.js";
 import { changedInput, storedContextOf, workItemSha256, type CurrentTicket } from "~/domain/benchmark/past-run.js";
 import type { SelectedContextItem } from "~/domain/context/conflicts.js";
+import { decisionsBeforeImplementation, outsideSetDecision } from "~/domain/runs/factoree-decision.js";
 import { CONTEXT_CONTRACT_VERSION, renderContextContract, type ContextContract } from "~/domain/context/context-contract.js";
 
 // docs/specs/benchmark.md. A benchmark compares models only when each trial starts from the input of the
@@ -69,10 +70,24 @@ describe("changedInput", () => {
     expect(await changed([item({ sourceId: "linear", ref: "linear:decision:d1", sha: null, path: null })], ticket())).toBe("A person answered a question of the run.");
   });
 
+  it("refuses an older run whose ticket holds a section that its goal does not prove", async () => {
+    const old = (section: string) => changed([], ticket({ description: `## Goal\n\n${DESCRIPTION}\n\n${section}` }), null, null);
+    expect(await old("")).toBeNull();
+    expect(await old("## Acceptance criteria\n\n- The total holds the tax.")).toBe("The ticket has acceptance criteria, and the run stored no hash of them.");
+    expect(await old("## Open questions\n\n- Which tax?")).toBe("The ticket has open questions, and the run stored no hash of them.");
+  });
+
   it("reads the two forms that Linear gives of one image as the same text", () => {
     const signed = "See ![shot](https://uploads.linear.app/a/b/c?signature=one)";
     expect(workItemSha256(TITLE, signed)).toBe(workItemSha256(TITLE, signed.replace("one", "two").replace("shot", "")));
     expect(workItemSha256(TITLE, signed)).not.toBe(workItemSha256(TITLE, signed.replace("a/b/c", "a/b/d")));
+  });
+});
+
+describe("decisionsBeforeImplementation", () => {
+  it("leaves out what the implementer of the past run said, and keeps what the refiner decided", () => {
+    const early = { kind: "not_built" as const, statement: 'did not build "a chart"', reason: "no ticket sentence states it" };
+    expect(decisionsBeforeImplementation([early, outsideSetDecision("acme/pay", "I moved the total into its client")])).toEqual([early]);
   });
 });
 

@@ -130,6 +130,8 @@ export const benchmarkWorkflow = async (input: { benchmarkId: string; checked?: 
 
   const live = new Set<string>();
   let ended = 0;
+  /** Why the result of a trial could not be stored. Its trial reads "running" for ever, so the benchmark ends. */
+  let unsettled: string | null = null;
   const trial = async (runId: string): Promise<void> => {
     try {
       const child = await startChild(benchmarkTrialWorkflow, { workflowId: benchmarkTrialWorkflowId(runId), args: [{ runId }], memo: releaseMemo() });
@@ -139,7 +141,9 @@ export const benchmarkWorkflow = async (input: { benchmarkId: string; checked?: 
       await child.result();
     } catch (error) {
       log.warn("the workflow of a trial failed", { run_id: runId, error: messageOf(error) });
-      await CancellationScope.nonCancellable(() => lasting.finishBenchmarkTrial({ runId, fault: messageOf(error) })).catch(() => undefined);
+      await CancellationScope.nonCancellable(() => lasting.finishBenchmarkTrial({ runId, fault: messageOf(error) })).catch((failure: unknown) => {
+        unsettled = messageOf(failure);
+      });
     } finally {
       live.delete(runId);
       ended += 1;
@@ -150,6 +154,7 @@ export const benchmarkWorkflow = async (input: { benchmarkId: string; checked?: 
   const runTrials = async (): Promise<{ again: boolean; reason: string | null }> => {
     let reason: string | null = null;
     for (;;) {
+      if (unsettled !== null) throw new Error(`Factoree could not store the result of a trial: ${String(unsettled)}`);
       if (stopped || workflowInfo().continueAsNewSuggested) break;
       if (live.size >= BENCHMARK_LANES) {
         await condition(() => live.size < BENCHMARK_LANES || stopped);

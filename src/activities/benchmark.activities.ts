@@ -194,10 +194,15 @@ export const createBenchmarkActivities = (dependencies: BenchmarkActivityDepende
     async startBenchmarkTrial(input: { benchmarkId: string; runId: string }): Promise<StartedTrial> {
       const { benchmarkId, runId } = input;
       if (!(await benchmarks.isStarted(runId))) {
+        /** An earlier call of this activity can hold the slots and then stop, so no answer without a trial leaves them. */
+        const withoutTrial = async (answer: StartedTrial): Promise<StartedTrial> => {
+          await dependencies.selector?.release(runId);
+          return answer;
+        };
         const next = await benchmarks.nextTrial(benchmarkId);
-        if (next.kind !== "trial") return next;
-        if (((await dependencies.budget?.heldLineOf(next.productId)) ?? null) !== null) return { kind: "end", reason: BUDGET_REASON };
-        if ((await dependencies.drainMode?.isOn()) === true) return { kind: "wait" };
+        if (next.kind !== "trial") return withoutTrial(next);
+        if (((await dependencies.budget?.heldLineOf(next.productId)) ?? null) !== null) return withoutTrial({ kind: "end", reason: BUDGET_REASON });
+        if ((await dependencies.drainMode?.isOn()) === true) return withoutTrial({ kind: "wait" });
         let providerId: string | null = null;
         if (dependencies.selector !== undefined) {
           try {
@@ -212,10 +217,7 @@ export const createBenchmarkActivities = (dependencies: BenchmarkActivityDepende
           }
         }
         const started = await benchmarks.startTrial({ benchmarkId, trialId: next.trialId, runId, sandboxProviderId: providerId, build: { version: buildInfo.version, commit: buildInfo.commit } });
-        if (!started) {
-          await dependencies.selector?.release(runId);
-          return { kind: "wait" };
-        }
+        if (!started) return withoutTrial({ kind: "wait" });
         logger.info("a trial of a benchmark started", { tenant_id: next.tenantId, product_id: next.productId, run_id: runId, benchmark_id: benchmarkId, provider: providerId, step: "benchmark" });
       }
       // A run can take the slots in the moment before the run of the trial exists. The trial then starts again.
@@ -309,14 +311,15 @@ export const createBenchmarkActivities = (dependencies: BenchmarkActivityDepende
       if (!isTerminalRunStatus(before.end.status)) {
         await dependencies.runs.updateStatus(runId, "FAILED", { failureReason: "INTERNAL_ERROR", failureCategory: "INTERNAL", failureMessage: redact(input.fault === null ? "The trial ended without a result." : `The trial ended without a result: ${input.fault}`), completedAt: new Date() });
       }
-      const { taken, starts, end, sandbox, trialId, tenantId } = await benchmarks.endOf(runId);
+      const { taken, starts, end, sandbox, trialId, tenantId, benchmarkStopped } = await benchmarks.endOf(runId);
       const live = await dependencies.leases.sandboxesOf(runId);
       await destroySandboxes({ sandbox: dependencies.sandbox, logger }, live);
       // A worker with one bare sandbox writes no lease.
       if (sandbox !== null && !live.some((lease) => lease.sandboxId === sandbox.id)) await destroySandboxes({ sandbox: dependencies.sandbox, logger }, [{ adapter: sandbox.adapter, sandboxId: sandbox.id }]);
       await dependencies.runs.clearSandbox(tenantId, runId);
-      // The end of the benchmark names who stopped it, on every trial with no result.
-      if (end.failureReason === "STOPPED_BY_HUMAN" && !taken) return;
+      // The end of a stopped benchmark names who stopped it, on every trial with no result. A trial that was
+      // stopped alone, in Temporal, gets its result here, so the benchmark does not wait for it.
+      if (end.failureReason === "STOPPED_BY_HUMAN" && !taken && benchmarkStopped) return;
       const again = taken && end.status !== "READY_FOR_HUMAN";
       const result = !again ? trialResult(end) : starts < TRIAL_STARTS ? { status: "open" as const, reason: null } : { status: "not_run" as const, reason: TAKEN_REASON };
       await benchmarks.settle(trialId, runId, { status: result.status, reason: result.reason === null ? null : redact(result.reason) });
