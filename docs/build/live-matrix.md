@@ -1091,6 +1091,23 @@ Spec: [`docs/specs/setup-app-change-issues.md`](../specs/setup-app-change-issues
 | 5 | Set the product to "One for all changes", merge a setup pull request: Linear shows one issue that lists every change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
 | 9 | Run the setup again when the config on the default branch already holds every part it can prove: the setup row reads "no change", and Linear shows the app-change issues. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 7dcbed1191f67b75799af0f0f052105008a5c907 |
 
+## setup-exam
+
+Spec: [`docs/specs/setup-exam.md`](../specs/setup-exam.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `just exam` with a missing key, copy or confirmed sheet exits 78, names the item and starts no setup. | not run | by hand |  |  |  |  |  |
+| 2 | A complete pass shows 40 repositories, each passed, partial or failed, with cost, time and one cause per result that did not pass. | not run | by hand |  |  |  |  |  |
+| 3 | A repository where the setup proves only a lint command reads "partial". | not run | by hand |  |  |  |  |  |
+| 4 | A repository whose sheet says 1,000 tests and whose proof ran 400 reads "partial" with the cause "too few tests". | not run | by hand |  |  |  |  |  |
+| 5 | With a low cost cap, the pass ends incomplete and the page shows no headline for it. | not run | by hand |  |  |  |  |  |
+| 6 | A pass that is stopped and started again runs no finished repository a second time. | not run | by hand |  |  |  |  |  |
+| 7 | After a pass, the organisation has no open setup pull request, Linear has no new issue, and the exam product is gone. | not run | by hand |  |  |  |  |  |
+| 8 | The prompt of a setup in a second pass names no part from the first pass. | not run | by hand |  |  |  |  |  |
+
 ## setup-speed-and-history
 
 Spec: [`docs/specs/setup-speed-and-history.md`](../specs/setup-speed-and-history.md).

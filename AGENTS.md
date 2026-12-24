@@ -169,3 +169,6 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - mapper: the fresh agent role that reads the code and lists the areas of a repository. Avoid: planner, crawler.
 - explorer: the fresh agent role that uses one area of the running product without its source code. Avoid: tester, QA agent, inspector.
 - refuter: the fresh agent role that reads the code and tries to disprove a finding. Avoid: critic, judge.
+- setup exam: a setup of 40 public repositories through a real install, scored against answer sheets. Avoid: gauntlet, setup benchmark, repository test.
+- answer sheet: the test count and the services of one exam repository, confirmed by a person before the pass. Avoid: expected result, ground truth, oracle.
+- exam pass: one run of the setup exam on one release and one sandbox provider. Avoid: exam run, round.
