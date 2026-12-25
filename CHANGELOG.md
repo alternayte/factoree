@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
 - Only an admin of the setup workspace opens the Temporal UI (DI-21.649).
 - An administration call that names two Linear workspaces gets 400, and the key routes of the sign-in library are closed. Factoree's own API key page and routes do not change (DI-21.650).
+- A person who leaves the Linear workspace loses access to Factoree within 15 minutes, also through an API key. A changed admin role applies in the same time (DI-21.658).
 - A member with no admin role can revoke the member's own API key.
 
 ### Fixed

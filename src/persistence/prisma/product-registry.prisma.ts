@@ -765,6 +765,17 @@ export class PrismaTenantRegistry implements TenantRegistry, AppTokenStates {
     });
   }
 
+  async syncMembers(linearWorkspaceId: string, people: ReadonlyArray<{ id: string; admin: boolean }>, readAt: Date): Promise<{ removed: number }> {
+    const ofWorkspace = { tenant: { linearWorkspaceId }, checkedAt: { lt: readAt } };
+    const idsOf = (admin: boolean) => people.filter((person) => person.admin === admin).map((person) => person.id);
+    const [removed] = await this.prisma.$transaction([
+      this.prisma.linearMember.deleteMany({ where: { ...ofWorkspace, linearUserId: { notIn: people.map((person) => person.id) } } }),
+      this.prisma.linearMember.updateMany({ where: { ...ofWorkspace, admin: false, linearUserId: { in: idsOf(true) } }, data: { admin: true, checkedAt: readAt } }),
+      this.prisma.linearMember.updateMany({ where: { ...ofWorkspace, admin: true, linearUserId: { in: idsOf(false) } }, data: { admin: false, checkedAt: readAt } }),
+    ]);
+    return { removed: removed.count };
+  }
+
   async installedWorkspaces(): Promise<string[]> {
     return (await this.prisma.linearInstallation.findMany({ select: { linearWorkspaceId: true } })).map((row) => row.linearWorkspaceId);
   }

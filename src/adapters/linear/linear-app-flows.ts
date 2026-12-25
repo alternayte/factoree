@@ -96,6 +96,27 @@ export const linearAcceptsToken = async (accessToken: string, call: typeof fetch
   return true;
 };
 
+/**
+ * DI-21.658. Every active person of the workspace of a token, with the admin role. Linear leaves out a
+ * suspended person and a person who left. It throws unless it read every page, because a missing
+ * person loses access.
+ */
+export const listLinearPeople = async (accessToken: string, call: typeof fetch = fetch): Promise<Array<{ id: string; admin: boolean }>> => {
+  const people: Array<{ id: string; admin: boolean }> = [];
+  let after: string | null = null;
+  do {
+    const data: { users: { nodes: Array<{ id: string; admin: boolean; active: boolean }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } = await graphql(
+      accessToken,
+      `{ users(first: 250${after === null ? "" : `, after: ${JSON.stringify(after)}`}) { nodes { id admin active } pageInfo { hasNextPage endCursor } } }`,
+      call,
+    );
+    people.push(...data.users.nodes.filter((user) => user.active).map(({ id, admin }) => ({ id, admin })));
+    after = data.users.pageInfo.hasNextPage ? data.users.pageInfo.endCursor : null;
+  } while (after !== null);
+  if (people.length === 0) throw new Error("the Linear API named no active person");
+  return people;
+};
+
 export const readLinearOrganization = async (
   accessToken: string,
   call: typeof fetch = fetch,
