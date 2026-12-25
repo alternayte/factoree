@@ -6,6 +6,8 @@ specs: [commit-format]
 sidebar:
   order: 10
 ---
+import Shot from "../../../../components/Shot.astro";
+
 Factoree writes the titles of its pull requests and the subjects of its commits itself. By default, a new pull request and its first commit have the title of the issue and its key:
 
 ```text
@@ -87,6 +89,10 @@ When the reviewer finds a breaking change and cites it, Factoree adds `!` after 
 - A follow-up commit on a pull request has a suffix, such as `(contract revision 2)`. It keeps the type of the pull request. When the repository allows no squash merge, it uses `chore`, so that one change makes one release entry.
 - The commits of a setup run use `chore` when the template has a type. A merge of the base branch with no conflict does too. Without a template, its subject is `Merge main into` and the name of the branch.
 - A commit ends with the trailer `Factoree-Run`, which links the run. A commit that answers a finding, a failed check, a person or the base branch also has `Factoree-Cause`.
+
+The author of each commit is one setting of the install: **Install settings > Git author**.
+
+<Shot name="settings-git-author" alt="The git author of the install: the name Factoree and an email address." />
 
 With a squash merge, GitHub takes the subject from the title of the pull request. A person can edit this title.
 

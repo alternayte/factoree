@@ -119,6 +119,8 @@ Read two metrics with care:
 
 **Host credential health** (**Preview**) lists each private host that refuses a stored credential. Factoree tests the credentials every 6 hours.
 
+<Shot name="settings-host-credential-health" alt="Host credential health: npm.acme.example refuses the credential of the product Shop since 03:10." />
+
 ## Logs
 
 The API and the worker write one JSON object per line to standard output. Each line has `time`, `level` and `message`. A line about a run also has fields such as `tenant_id`, `product_id`, `run_id` and `step`. Factoree removes known secrets from each line.

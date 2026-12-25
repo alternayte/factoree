@@ -113,6 +113,8 @@ You need an MCP server with streamable HTTP that the API and the worker reach. S
 
 </Steps>
 
+<Shot name="products-signal-source-new" alt="The form for a signal source: the name, the kind, the endpoint, the headers, one query and the live tools." />
+
 <Shot name="products-signal-sources" alt="Two signal sources: Sentry for errors and an analytics server, each with its queries and its live tools." />
 
 | Tool | Header |
@@ -132,6 +134,10 @@ An argument can name the window of the retro. The window starts at the end of th
 | `{since_epoch_ms}`, `{until_epoch_ms}` | Epoch milliseconds |
 
 Factoree redacts each result and stores it. **Byte cap** limits one result: 262144 bytes by default, 1048576 at most.
+
+A retro finding links the results that it cites. The page of a result shows the text that the agent read:
+
+<Shot name="retro-signal-result" alt="A stored signal result: the query checkout-funnel of the analytics source, with its size, its SHA-256 and its content." />
 
 ### When a signal source breaks
 

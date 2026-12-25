@@ -4,6 +4,7 @@ description: "What happens after a failed check: the findings that go back to th
 sidebar:
   order: 9
 ---
+import Shot from "../../../../components/Shot.astro";
 
 A [repair](/reference/glossary/#repair) is a new attempt of the implementer after a failed check. A run has 2 repairs by default. One budget covers the whole run, whatever failed.
 
@@ -76,17 +77,18 @@ FAC-107 needed no repair. The first patch passed every check, and the proof pack
 
 ## An example from Acme
 
-This example is invented. Acme delegates an issue for its Shop: "The cart must refuse a quantity of 0."
+This example is invented. Acme delegates the issue "Search the order history by product name". The contract has three assertions on the API.
 
-1. The implementer changes the cart form. All verify commands pass.
-2. The browser check passes: the form shows an error for 0.
-3. The check on the API fails: `POST /api/cart` still accepts 0.
-4. Factoree writes in Linear:
+1. The implementer adds the search. All verify commands pass.
+2. The check `VAL-API-002` fails: `product=lamp` finds two orders, and `product=LAMP` finds none.
+3. Factoree writes in Linear:
 
    > Factoree starts repair 1 of 2, because user validation did not pass. The implementer receives 1 finding. Factoree posts again when it checks the new change.
 
-5. The implementer gets the failed assertion and adds the rule to the API.
-6. Factoree runs all checks again on the new patch: the commands, the browser check, the API check, the review and the base run. All pass.
+4. The implementer gets the failed assertion and makes the search ignore upper case and lower case.
+5. Factoree runs all checks again on the new patch, in new check sandboxes: the commands, the three assertions, the review and the base run. All pass.
+
+<Shot name="run-repair-criteria" alt="Three assertions of a run in two attempts. In attempt 1 one of them has the result FAIL, and in attempt 2 all three pass." />
 
 The pull request opens after one repair, and the proof pack says `repairs 1 of 2`.
 

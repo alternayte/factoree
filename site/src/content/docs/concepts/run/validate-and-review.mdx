@@ -4,6 +4,7 @@ description: "How Factoree proves each criterion on the running app, repeats the
 sidebar:
   order: 8
 ---
+import Shot from "../../../../components/Shot.astro";
 
 After the verify commands pass, Factoree proves each criterion on the running app, and a fresh agent reviews the patch. Then the base run repeats the checks without the change. It shows which checks depend on the change.
 
@@ -52,6 +53,10 @@ The reviewer reports findings. Factoree decides which ones block. A finding bloc
 - Its evidence names a file that the patch changes.
 
 Every other finding goes to the proof pack, and the run continues. The reviewer also writes the summary of the change and the list of places to look at.
+
+This finding blocks nothing: its severity is `low`.
+
+<Shot name="run-findings" alt="A review finding on the run page: the severity low, the category, the text and the file with the line." />
 
 **Early review.** (Preview) With a [Sayso connection](/guides/connect/sayso/), Sayso reads the patch at the same time, before a pull request exists. A blocker starts a repair. Factoree waits at most 30 minutes. When the review is missing, the proof pack says so.
 

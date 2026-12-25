@@ -4,6 +4,7 @@ description: "The frozen list of sources that a run may rely on: what Factoree c
 sidebar:
   order: 4
 ---
+import Shot from "../../../../components/Shot.astro";
 
 The [context contract](/reference/glossary/#context-contract) is the frozen list of sources that a run relies on. Each item has a version, an authority and a reason. So an agent works from known documents of one commit, and you can see later what it knew.
 
@@ -43,6 +44,10 @@ A run at `L0` ends here with a report.
 A product can have [context sources](/guides/connect/context-sources/), for example another repository or an MCP server. Factoree searches them with the words of the issue. A hit is only a [suggestion](/reference/glossary/#context-suggestion). It joins the contract when the refiner opens it and selects it.
 
 The refiner searches through the [context gateway](/reference/glossary/#context-gateway), an MCP server of Factoree with a token for that session. When the sandbox cannot reach it, the refiner works without the search, and the suggestions join as they are. The run page shows each search in **Context search**.
+
+Each line has the kind of the step: a suggestion, a hit of a search, or a read. **Read, delivered** marks a document that the implementer gets.
+
+<Shot name="run-context-search" alt="The section Context search of a run: a suggestion, the hits of three searches, and two reads. One read reached the implementer." />
 
 ## When two sources disagree
 

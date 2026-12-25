@@ -4,6 +4,7 @@ description: "Each agent role of Factoree: when it runs, what it receives, what 
 sidebar:
   order: 2
 ---
+import Shot from "../../../../components/Shot.astro";
 
 An agent writes code and reports. It never decides that a change is correct. Factoree runs the checks and decides from the results.
 
@@ -81,6 +82,10 @@ When the model provider does not answer, Factoree starts at most 3 sessions for 
 ## Read what a session did
 
 Turn on **Keep transcripts** in the section **Retro data** of the product page. It is off by default. Factoree then stores a redacted transcript of each agent session in a run, for 30 days by default. The section **Transcripts** of the run page lists them. The roles outside a run keep no transcript. A transcript shows each message, each tool call with its input, and each result. Each member of the workspace can read it. A session that ended before you turned on the setting has none.
+
+The section **Agent sessions** shows the model, the effort, the times, the tokens and the cost of each session, also without kept transcripts.
+
+<Shot name="run-sessions" alt="The agent sessions of the run for FAC-107: refiner, implementer, reviewer and validator, with time, tokens and cost." />
 
 The API gives the same data at `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`.
 
