@@ -31,6 +31,10 @@ One part of one repository that one explorer tests, with its routes and source p
 
 L0 to L4, the workflow automation level of a run.
 
+### Base picture
+
+A screenshot of the old version, taken in the base run. It is never proof of the change.
+
 ### Base run
 
 The run of the validation plan of the last passed attempt, once, in a base sprite with no agent, to see whether each check depends on the change.
@@ -230,6 +234,10 @@ The redacted, gzipped full output and tool inputs of one agent session, stored o
 ### Kiln template
 
 The Kiln build of the sandbox image at one sandbox size, named by the image digest and the size. A warm snapshot belongs to one Kiln template.
+
+### Lead check
+
+The one check that the proof pack shows with pictures.
 
 ### Line
 
