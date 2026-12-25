@@ -58,7 +58,7 @@ Each role has a row: **Implementer**, **Refiner**, **Validator**, **Reviewer**, 
 - A role with another runner than the default does not take the default model. Choose a model for it.
 - The effort is the reasoning effort. The dialog shows only the values that the model takes. Claude Code knows `low`, `medium`, `high`, `xhigh` and `max`.
 - An empty effort takes the default of the model. An empty effort of **Setup** takes the effort of the implementer.
-- An empty **Refuter** uses a model of another family than the explorer, when the product has a key for one.
+- An empty **Refuter** uses a model of another family than the explorer, when the product has a key of Anthropic, OpenAI, Google, xAI, Mistral or DeepSeek for one. With no such key, it uses the default.
 
 A save fails when a model does not fit its runner, or when the model does not take the effort. The message names the field.
 

@@ -14,8 +14,8 @@ Linear decides who can use Factoree. A person signs in with Linear, and the role
 
 | Role | Who has it | What it can do |
 |---|---|---|
-| Member | Each member of a Linear workspace that has Factoree | Read the runs, products, results and settings of that workspace. Change nothing. |
-| Workspace admin | An admin of that Linear workspace | Also change its products, secrets and limits, start setup runs, accept repositories, stop runs, and create API keys. |
+| Member | Each member of a Linear workspace that has Factoree | Read the runs, products, results and settings of that workspace. Change nothing in it. |
+| Workspace admin | An admin of that Linear workspace | Also change its products, secrets and limits, start setup runs, accept repositories, stop runs, and create API keys on the page **API keys**. |
 | Install admin | An admin of the setup workspace, the Linear workspace that ran the first setup | Also change **Install settings**, turn drain mode on or off, manage the sandbox providers, run the self retro, and install Factoree in another workspace. |
 
 A member sees most pages as an admin does, with the controls off. On **API keys**, the buttons stay on for a member. The API refuses the change with `403` and `a Linear workspace admin must make this change`. Only an install admin sees the open runs under **Drain mode** and the self retro.
@@ -63,7 +63,7 @@ To end every session of every person, [rotate the master key](/operate/rotate-ke
 
 ## API keys
 
-An API key is for a script. A workspace admin creates it on the page **API keys**.
+An API key is for a script. A workspace admin creates it on the page **API keys**. A key has the rights of its person, so the key of a member only reads.
 
 <Shot name="api-keys-list" alt="The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." />
 

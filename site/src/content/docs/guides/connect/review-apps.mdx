@@ -20,11 +20,11 @@ You connect nothing. Factoree sees a review app when it submits its first review
 
 ## What Factoree does with a review
 
-1. **It waits.** The [settle](/reference/glossary/) ends when no check of a review app is pending and no new review arrived for 2 minutes. It can end earlier, when every review app completed its check on the commit. It lasts at most 30 minutes.
+1. **It waits.** The [settle](/reference/glossary/) ends when no check of a review app is pending and no new review arrived for 2 minutes. It can end earlier, when every review app completed its check on the commit. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes.
 2. **It reads the findings.** It reads an app whose check did not pass, or an app with no check that has an open thread without an answer. The findings are the open threads, the annotations of the checks and the text of the reviews. Factoree leaves an app alone when its check passed.
 3. **It triages them.** A fresh reviewer session keeps only a finding with a concrete defect, a rule and evidence. This is the [finding triage](/reference/glossary/).
 4. **It repairs the kept ones.** One [PR follow-up run](/reference/glossary/) takes them all, verifies the change and pushes one new commit. One run takes at most 50 findings.
-5. **It answers.** A repaired finding gets "Fixed in" with the commit. A dropped finding gets the reason. Factoree never resolves a thread.
+5. **It answers.** A repaired finding gets "Fixed in" with the commit in its thread. A finding with no thread is a line in one comment on the pull request. A dropped finding gets the reason. Factoree never resolves a thread.
 
 If the run has only these findings and the triage keeps none, Factoree changes nothing, and the run does not count toward the limit.
 

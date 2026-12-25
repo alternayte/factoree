@@ -37,7 +37,7 @@ Factoree writes one check named `Factoree` on each head commit: the [state check
 
 ## Reviews and failed checks
 
-**Settle.** After a review or a failed check, Factoree waits until no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event. It waits at most 30 minutes. It skips the 2 minutes when every review app is done and nothing else is pending or failed. So one run can answer the findings together.
+**Settle.** After a review or a failed check, Factoree waits until no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes. Factoree skips the 2 minutes when a review app started the wait, every review app is done, nothing else is pending or failed, and no person asked for something. So one run can answer the findings together.
 
 | Event | What Factoree does |
 |---|---|

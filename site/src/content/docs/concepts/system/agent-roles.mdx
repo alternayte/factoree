@@ -31,7 +31,7 @@ flowchart LR
 |---|---|---|---|
 | Refiner | Once per run, when the work sandbox is ready | Criteria, a way to prove each one, questions, and more target repositories when the change needs them | Nothing. Factoree checks each proposal and freezes only what passes. |
 | Implementer | Once per attempt | The change in the worktree | The files of the target repositories in the work sandbox |
-| User validator | Once per attempt, after the verify commands pass | A plan with one check per criterion, which Factoree runs | Nothing |
+| User validator | Once per attempt, after the verify commands pass. Once more in a run when a check also passes on the base commit | A plan with one check per criterion, which Factoree runs | Nothing |
 | Reviewer | Once per attempt, beside the user validator | Findings, each with a severity, a rule and a place in the diff | Nothing |
 
 ### What each role receives

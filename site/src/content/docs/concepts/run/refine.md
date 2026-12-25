@@ -32,7 +32,7 @@ flowchart TD
 
 ## Stated, implied and new criteria
 
-Each criterion carries its origin and an exact quote of the issue.
+Each criterion carries its origin. A stated or implied criterion also carries an exact quote of the issue. A new one has no quote.
 
 | Origin | Meaning | What Factoree does |
 |---|---|---|

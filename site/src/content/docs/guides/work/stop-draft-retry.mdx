@@ -25,11 +25,11 @@ import Shot from "../../../../components/Shot.astro";
 
 </Steps>
 
-<Shot name="run-stop-dialog" alt="The dialog that stops a run. It says what Factoree keeps and what it deletes." />
+<Shot name="run-stop-dialog" alt="The dialog that stops a run. It says that the run ends as Cancelled and how long the work stays in the sandbox." />
 
 Factoree stops the agents and the checks. The run ends as `CANCELLED` with the reason `STOPPED_BY_HUMAN`. Linear shows who stopped it, and if a change was already published. The work sandbox stays until its age passes **Sandbox retention (hours)**, counted from the preparation of the sandbox.
 
-A stopped run takes no reply. Delegate the issue again to start a new one.
+A stopped run takes no reply. Delegate the issue again to start a new one. While a pull request of the session is open, your reply is a decision on that pull request instead.
 
 ## Publish a failed run as a draft
 
@@ -78,7 +78,7 @@ Correct a wrong setting before you reply. For example, add the denied host to **
 |---|---|
 | `READY_FOR_HUMAN` with an open pull request | A decision on the [pull request](/guides/work/review-a-pull-request/) |
 | `READY_FOR_HUMAN` with no open pull request | No run starts. Delegate a new issue. After a failed deploy, a reply starts a follow-up run |
-| `CANCELLED` | No run starts. Delegate the issue again |
+| `CANCELLED` with no open pull request | No run starts. Delegate the issue again |
 | `BLOCKED_ROUTING` | No run starts. Correct the configuration and delegate the issue again |
 
 ## The recovery run

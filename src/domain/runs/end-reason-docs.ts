@@ -50,7 +50,7 @@ export const END_REASON_DOCS: Record<RunFailureReason, EndReasonDoc> = {
     meaning: "An agent session wrote no output for the silence limit, and so did the second session of the step. The implementer gets a second session only with a repair left.",
     steps: [
       "Open the run page and read the last command of the session.",
-      "If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session with an open command already gets 35 minutes.",
+      "If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session that uses the processor, and a Claude Code session with an open command, already get 35 minutes.",
       "If the model is the cause, select a different model for the role on the product page.",
       REPLY,
     ],

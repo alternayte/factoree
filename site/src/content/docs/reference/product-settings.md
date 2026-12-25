@@ -21,7 +21,7 @@ You find the settings on the page of the product. Each member of the Linear work
 | Setting | API field | Type and limits | Default | Meaning |
 |---|---|---|---|---|
 | **Run time limit (minutes)** | `maxRunMinutes` | whole number; 1 to 600 | `90` | The working time of one run. Waits for an answer, a run slot or a sandbox do not count. |
-| **Silence limit (minutes)** | `silenceMinutes` | whole number; 1 to 240 | `10` | The minutes without output after which Factoree stops an agent session and tries again. A session that still works, such as one with an open command, gets at least 35 minutes. |
+| **Silence limit (minutes)** | `silenceMinutes` | whole number; 1 to 240 | `10` | The minutes without output after which Factoree stops an agent session and tries again. A session that still works gets at least 35 minutes. |
 | **Refiner criteria limit** | `refinerCriteriaLimit` | whole number; 1 to 50 | `20` | The most criteria of one run. An issue that needs more criteria fails and asks for a split. |
 | **Base run** | `baseRun` | `true` or `false` | `true` | Runs the checks of a passed run one time against the base commit, to show whether each check depends on the change. |
 | **Repair budget (attempts)** | `repairMaxAttempts` | whole number; 0 to 10 | `2` | The most repairs of one run. `repair.maxAttempts` in `.factoree/config.yaml` replaces it. |

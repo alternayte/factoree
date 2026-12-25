@@ -22,7 +22,7 @@ Start with a small repository that has tests. This page uses `alternayte/antholo
 
 <Steps>
 
-1. Open **Products**, open your product and go to **Repositories**. The list holds each repository that the GitHub App can read. A new one shows **no config**.
+1. Open **Products**, open your product and go to **Repositories**. The list holds each repository that the GitHub App can read and that no other product owns. A new one shows **no config**.
 
    <Shot name="products-repositories" alt="The repositories of a product: one waits for acceptance, two are configured, and one has no config." />
 
@@ -72,7 +72,7 @@ When the report has app changes, Factoree creates and delegates a Linear issue f
 
 ## Accept a repository
 
-A repository that already has a `.factoree/config.yaml` with the slug of your product shows **waits for acceptance**. The file is only a claim: anyone who can push to the repository can write it. The row shows the commit of the file and the secrets that it asks for.
+A repository that already has a `.factoree/config.yaml` with the slug of your product shows **waits for acceptance**, when the product is active. A pending product takes it at once. The file is only a claim: anyone who can push to the repository can write it. The row shows the commit of the file and the secrets that it asks for.
 
 Select **Accept** or **Reject**. Runs change only an accepted repository. A repository that you set up from the product page needs no acceptance.
 
@@ -86,7 +86,7 @@ Select **Accept** or **Reject**. Runs change only an accepted repository. A repo
 | **configured**, and no new pull request | The repository already has the proven configuration. **History** shows the setup as **no change**. Do nothing. |
 | **running** for a long time | The setup can wait for a free sandbox for at most 6 hours before each of its two parts. See [Runs that wait](/troubleshoot/runs-that-wait/). |
 | **queued** for a long time | No worker takes the work. Check the [health of the worker](/operate/monitor/). |
-| The repository is not in the list | Give the GitHub App access to it on the page of the installation on GitHub. |
+| The repository is not in the list | Give the GitHub App access to it on the page of the installation on GitHub. If it has access, another product owns the repository. |
 
 [Outcomes of a setup run](/reference/end-reasons/#outcomes-of-a-setup-run) lists each result.
 

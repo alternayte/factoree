@@ -70,7 +70,7 @@ Factoree keeps one warm snapshot per repository on each Kiln and E2B provider th
 
 <Shot name="products-sandbox-providers" alt="The sandbox providers that the runs of this product may use. None is chosen, so the runs may use every enabled provider." />
 
-Use this to keep the code and the secrets of a product off a cloud service. The product does not get a provider that you add later until you turn it on here.
+Use this to keep the code and the secrets of a product off a cloud service. The [self retro](/guides/background/self-retro/) does not follow this choice: when the workspace shares its runs, it copies their transcripts to any enabled provider of the install. The product does not get a provider that you add later until you turn it on here.
 
 If every chosen provider is disabled or incomplete, a run ends with `FAILED_CONFIGURATION` and the message "none of them is enabled and complete". Change the choice of the product, or repair the provider.
 

@@ -10,12 +10,12 @@ First decide what must change before you start again: the installation, the conf
 
 | Family | End reasons | What must change |
 |---|---|---|
-| Outside fault | `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` | Nothing at first |
+| Outside fault | `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED`, and `PUBLICATION_FAILED` when GitHub was not reachable | Nothing at first |
 | Configuration | `CONFIGURATION_INVALID`, `HOST_CREDENTIAL_REFUSED` | The product, the repository or the install |
 | Failed check | `VERIFICATION_FAILED`, `VALIDATION_FAILED`, `REVIEW_BLOCKING_FINDINGS` | The code, or the criterion |
 | Open question | `REFINEMENT_UNRESOLVED`, `CONTEXT_UNRESOLVED`, `VALIDATION_UNRESOLVED`, `TARGET_UNRESOLVED` | The issue, or the repositories of the product |
 | Limit | `RUN_TIMEOUT`, `COST_CAP_REACHED`, `AGENT_HUNG` | The size of the issue, or the limit |
-| Publication | `SECRET_IN_PATCH`, `EMPTY_PATCH`, `PUBLICATION_FAILED` | The patch, or the GitHub App |
+| Publication | `SECRET_IN_PATCH`, `EMPTY_PATCH`, `PUBLICATION_FAILED` when GitHub refused the push | The patch, or the GitHub App |
 
 ## Start again
 

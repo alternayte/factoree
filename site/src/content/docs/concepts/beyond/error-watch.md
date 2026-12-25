@@ -74,7 +74,7 @@ Factoree writes the result as a comment on the Linear issue.
 
 ## What limits it
 
-One investigation runs at a time per product, with one agent session of at most 45 minutes. By default, error watch creates at most 5 issues per product and day, and starts no investigation after it spent 10 USD that day. A spent monthly budget or [drain mode](/reference/glossary/) also holds it. The error then shows the reason. A run that needs the sandbox of an investigation takes it.
+One investigation runs at a time per product, with one agent session of at most 45 minutes. When a run takes the sandbox, the session starts once more. By default, error watch creates at most 5 issues per product and day, and starts no investigation after it spent 10 USD that day. A spent monthly budget or [drain mode](/reference/glossary/) also holds it. The error then shows the reason. A run that needs the sandbox of an investigation takes it.
 
 The daily limit does not include the runs that fix the errors. Each delegated issue costs a normal run.
 

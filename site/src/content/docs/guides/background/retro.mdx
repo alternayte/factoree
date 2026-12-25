@@ -13,7 +13,7 @@ A [retro](/reference/glossary/) reads the ended runs of your products and propos
 
 ## Before you start
 
-- At least one run ended in the last 7 days. The first retro reads no older run.
+- Something to read: a run that ended in the last 7 days, a signal result, or **Web research**. The first retro reads no older run.
 - When the retro agent runs on Claude Code, each product in scope holds an Anthropic credential under **Secrets**.
 
 ## Turn it on
@@ -47,7 +47,7 @@ Open the page of a product. These settings change what the retro agent sees:
 | Setting | Default | What it adds |
 |---|---|---|
 | **Product goal** | Empty | What the product must achieve. The agent uses it to choose what to improve first. At most 16 KiB. |
-| **Keep transcripts** | Off | The full output of each agent session, after redaction. Every member of the workspace can read it. |
+| **Keep transcripts** | Off | The full output of each agent session of a run, after redaction. Every member of the workspace can read it. |
 | **Web research** | Off | Web search and page reads. It needs an Exa key in **Install settings > Web search**, and the search text goes to Exa. |
 | **Automatic test reviews** | Off | The retro starts a [test review](/guides/background/test-review/) of a repository with slow tests. |
 
@@ -108,7 +108,7 @@ Set **Schedule** to **Off** and click **Save retro settings**. The old retros an
 
 | What you see | What to do |
 |---|---|
-| A product has no session | Read its reason in **Products** or **Events**. No run of it ended in the period, or its budget is spent. |
+| A product has no session | Read its reason in **Products** or **Events**. It had no ended run, no signal result and no web research, or its budget is spent. |
 | The session has no web research or live signals | The sandbox could not reach Factoree. An operator sets `FACTOREE_SANDBOX_URL`. See [Environment](/reference/environment/). |
 | A session found no sandbox | It waited 2 hours for room. Choose another time, or raise the limit of a provider. |
 

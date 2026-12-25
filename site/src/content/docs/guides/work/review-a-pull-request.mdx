@@ -70,7 +70,7 @@ The check **Factoree** on the pull request names the present state, for example 
 
 ## Review apps and failed CI
 
-Factoree also starts a follow-up run by itself when a CI check fails or when the base branch causes a conflict that it cannot merge. It starts at most 3 of these per pull request by default. After that, a person decides.
+Factoree also starts a follow-up run by itself when a CI check fails or when the base branch causes a conflict that it cannot merge. For failed CI checks and review findings together, it starts at most 3 runs per pull request by default. After that, a person decides. Conflicts do not count.
 
 Factoree also reads other [review apps](/reference/glossary/#review-app). It acts only on a finding with a concrete defect, and it answers each finding that it drops with the reason. When the check of the app passed, Factoree does not answer its findings. To make it act on one finding, mention the app and the label, for example `@factoree-acme fix S-1`.
 

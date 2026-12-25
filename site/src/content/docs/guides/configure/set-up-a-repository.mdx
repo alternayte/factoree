@@ -82,7 +82,7 @@ The setup agent takes its commands from the CI workflows first, then from the de
 | "No verify command passed, so the config would be invalid." | Make one check pass on a fresh clone with no local setup |
 | A denied host | Click **Add … to product allow list** in the report. This also starts the setup again |
 | "The setup patch holds a secret" | Remove the value from the file that the message names. Use a product secret |
-| The badge **configured**, or **no change** in the setup history | The configuration on the default branch is already correct |
+| The badge **no change** in the setup history | The configuration on the default branch is already correct. The badge **configured** says only that the product takes issues for this repository |
 
 A failed service also removes the Docker part. A failed preview also removes the accounts, because Factoree proves the sign-in on the preview.
 

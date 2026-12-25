@@ -37,7 +37,7 @@ One URL serves the UI, the API and the webhooks, for example `https://factoree.e
 
 Linear and GitHub must reach their webhook path from the internet. Each webhook carries a signature, and Factoree refuses a wrong one.
 
-You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. When the variable is empty, the sandboxes use the public URL. This variable is in **Preview**.
+The tools of error watch must reach `/webhooks/errors/`, when you give them an alert URL. You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. When the variable is empty, the sandboxes use the public URL. This variable is in **Preview**.
 
 ## Accounts and rights
 
@@ -72,7 +72,7 @@ The API and the worker make these outbound calls on port 443. Open them when you
 |---|---|
 | `api.linear.app`, and the upload host that Linear names for a file | Issues, agent sessions and evidence |
 | `github.com` and `api.github.com`, or your GitHub Enterprise Server | Clones, pushes and pull requests |
-| The URL of your Kiln host, `e2b.app` with its subdomains, or `api.sprites.dev` | Sandboxes |
+| The URL of your Kiln host, `e2b.app` with its subdomains, or `api.sprites.dev` and `*.sprites.app` | Sandboxes and their previews |
 | `models.dev` | The list of models with their prices |
 | `ghcr.io` and `docker.io` | The images. The machine or the cluster pulls them |
 

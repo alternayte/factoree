@@ -69,7 +69,7 @@ Category: `AGENT`.
 An agent session wrote no output for the silence limit, and so did the second session of the step. The implementer gets a second session only with a repair left.
 
 1. Open the run page and read the last command of the session.
-2. If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session with an open command already gets 35 minutes.
+2. If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session that uses the processor, and a Claude Code session with an open command, already get 35 minutes.
 3. If the model is the cause, select a different model for the role on the product page.
 4. Reply in the Linear thread with guidance. The reply starts a follow-up run.
 

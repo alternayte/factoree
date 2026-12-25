@@ -60,7 +60,7 @@ Open the report and read the end of the output under the bootstrap. Three causes
 
 Factoree needs one [verify command](/reference/config-yaml/) that passes on the default branch. Run the test command of the repository in a clean checkout and repair it there. Then click **Run setup again**.
 
-A test that pulls an image during the verify commands fails, because the verify commands reach only `sandbox.allowedDomains`. Pull the image in the bootstrap.
+A test that pulls an image during the verify commands fails when its registry is not allowed. The verify commands reach the hosts in `sandbox.allowedDomains`, or **Allowed domains** of the product when that list is empty. Allow the registry, or pull the image in the bootstrap.
 
 ### `The setup agent wrote no .factoree/config.yaml.`
 

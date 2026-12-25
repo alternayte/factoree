@@ -54,7 +54,7 @@ A failed base run never fails the run. It also does not start when too little of
 A check that fails only sometimes proves nothing. Factoree marks an assertion as `UNSTABLE` in two cases:
 
 - A browser check failed, and passed when Factoree ran it again in the same sandbox.
-- A check passed in an earlier attempt and fails now with the same plan entry, while the reviewer has no blocking finding.
+- A check passed in an earlier attempt and fails now with the same plan entry, while the reviewer has no blocking finding and every other assertion of the attempt passed.
 
 An unstable assertion has not passed and has not failed. It starts no repair, because a code change cannot fix it. The pull request is a draft, and the proof pack names the assertion.
 

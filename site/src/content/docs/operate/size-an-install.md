@@ -70,7 +70,7 @@ docker compose exec -T postgres psql -U factoree \
   -c 'SELECT datname, pg_size_pretty(pg_database_size(datname)) FROM pg_database'
 ```
 
-Screenshots and videos go to Linear or to the [object store](/guides/connect/object-store/), not into the database. Kept transcripts go to the object store. Without an object store, they go into the `factoree` database and make it grow.
+The screenshots and videos of a run go to Linear, to the [object store](/guides/connect/object-store/) or to the filesystem, not into the database. The screenshots of QA sweep findings do go into the `factoree` database. Kept transcripts go to the object store. Without an object store, they go into the `factoree` database and make it grow.
 
 ## Do more at one time
 

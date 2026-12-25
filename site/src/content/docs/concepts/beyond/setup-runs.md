@@ -66,7 +66,7 @@ Factoree opens no pull request in these cases:
 - A host refused a credential of the product during the proof.
 - The proven configuration is the same as the one on the default branch. The setup is then `unchanged`.
 
-The body of the pull request is the [setup report](/reference/glossary/). It lists the proven parts, the parts left out, the fakes, the app changes, and the hosts that the sandbox reached or that Factoree denied. E2B records no network traffic, so a setup on E2B has no such host list.
+The body of the pull request is the [setup report](/reference/glossary/). It lists the proven parts, the parts left out, the fakes, the app changes, and the hosts that the sandbox reached or that Factoree denied. On E2B, the hosts come from the DNS log of the sandbox. When that log is missing, the report has no host list.
 
 When a newer setup opens its pull request, it closes the older open one of the same repository.
 

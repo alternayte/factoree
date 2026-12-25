@@ -25,7 +25,7 @@ The web UI and your scripts use the same HTTP API. An API key acts as you: it se
 
 <Shot name="api-keys-created" alt="A new API key, which Factoree shows only once, with an example call." />
 
-Store the key as a secret of your script. Anyone who has it can do what you can do. You need admin rights in a Linear workspace to create or revoke a key, so each key can also change data. Set an expiry, and revoke a key that no script needs.
+Store the key as a secret of your script. Anyone who has it can do what you can do. The page **API keys** creates and revokes a key only for an admin of a Linear workspace. The key of an admin can also change data. Set an expiry, and revoke a key that no script needs.
 
 An API key cannot create another API key.
 
@@ -80,7 +80,7 @@ Factoree writes each call to `/admin` to its audit log, with the key that made i
 
 ## Script: failed runs of the last 7 days
 
-This script reads only. It prints one line for each run that started in the last 7 days and failed: the time, the product, the end reason, the title and the link of the issue. The list is newest first, so it stops at the first run that is older. [End reasons](/reference/end-reasons/) explains each reason.
+This script reads only. It prints one line for each run that started in the last 7 days and failed: the time, the product, the end reason, the title and the link of the issue. A failed run whose patch a person published as a draft has the state `DRAFT_PUBLISHED`. Add that state to the loop to see it too. The list is newest first, so it stops at the first run that is older. [End reasons](/reference/end-reasons/) explains each reason.
 
 ```bash
 #!/usr/bin/env bash

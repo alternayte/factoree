@@ -57,13 +57,13 @@ The waiting runs start when an admin raises the budget, or when the next month s
 |---|---|---|
 | **Parallel runs** | 2 | The next run waits as `QUEUED`, in the order of delegation |
 | **Run time limit (minutes)** | 90 | The run ends with `RUN_TIMEOUT`. Waits for a person, a run slot or a sandbox do not count |
-| **Silence limit (minutes)** | 10 | Factoree stops the silent session and tries once more. A session that still works, such as one with an open command, gets at least 35 minutes. A second silence ends the run with `AGENT_HUNG`. For the implementer, the second try uses one repair, so with no repair left the run ends at once |
+| **Silence limit (minutes)** | 10 | Factoree stops the silent session and tries once more. A session that still works gets at least 35 minutes. A second silence ends the run with `AGENT_HUNG`. For the implementer, the second try uses one repair, so with no repair left the run ends at once |
 | **Refiner criteria limit** | 20 | The run ends with `REFINEMENT_UNAVAILABLE` and asks you to split the issue |
 | **Repair budget (attempts)** | 2 | The next failed check, validation or review ends the run |
 | **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox. The time counts from the preparation of the sandbox, so keep the value above **Run time limit (minutes)** |
 | **Automatic follow-ups per PR** | 3 | Factoree posts "Needs your attention" and starts no more automatic runs on the pull request |
 
-A silent session that uses the processor or waits for an open tool call is not hung before 35 minutes. So a long test does not end it.
+A silent session that uses the processor is not hung before 35 minutes. With Claude Code, the same holds for a session that waits for an open command. opencode does not report an open command. So with opencode, a command that is silent and uses no processor time, such as a wait for the network, ends the session at the silence limit.
 
 `repair.maxAttempts` in the [config.yaml](/reference/config-yaml/) of a repository replaces the repair budget of the product.
 

@@ -13,7 +13,7 @@ One rule covers all of them: an agent claim is never evidence. Factoree runs the
 
 | Kind | What starts it | What it leaves when it succeeds |
 |---|---|---|
-| New run | A person delegates a Linear issue to Factoree. | A new pull request. At L0 and L1, a report. |
+| New run | A person delegates a Linear issue to Factoree. Error watch and QA sweeps also delegate an issue that they proved. | A new pull request. At L0 and L1, a report. |
 | Follow-up run | A person replies in the agent session of a failed run, or after a failed deploy. Also error watch, when an error continues after its fix. | The same as a new run. |
 | Recovery run (Preview) | Factoree starts it by itself, once, after a fault outside the issue, the configuration and the change. | The same as a new run. |
 | PR follow-up run | A finding of a review app, a failed CI check, a human decision, or a base conflict on an open Factoree pull request. | One new verified commit on that pull request, or an answer. |
@@ -67,9 +67,9 @@ A PR follow-up run keeps the pull request and starts from its head. Three things
 - **A human decision.** This is a "request changes" review, a mention of Factoree by a person with write access, or a reply in Linear. It has no limit.
 - **A base conflict**, or a failed check after a clean merge of the base. It has no limit.
 
-Factoree first waits until the pull request is quiet for 2 minutes, and at most 30 minutes after the first event. It can start earlier, when each review app has finished.
+Factoree first waits until the pull request is quiet for 2 minutes. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes. The run can start earlier, when each review app has finished.
 
-A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. When nothing is left to repair, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
+A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. A blocker or a confirmed major of Sayso, and a finding that a person names, skip this step. When nothing is left to repair, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
 
 The run stops when a person pushes to the branch, or when the pull request merges or closes. One runs at a time per pull request.
 

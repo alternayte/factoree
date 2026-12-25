@@ -83,7 +83,7 @@ A later push does not open a rejected claim again. Factoree accepts a repository
 |---|---|---|
 | No repository at all | The GitHub App has no access | Install the App on the repository. See [GitHub](/guides/connect/github/) |
 | The badge **no config** | The default branch has no `.factoree/config.yaml` | [Set up the repository](/guides/configure/set-up-a-repository/) |
-| The badge **no config** on a repository that has the file | `identity` names a different product, or the slug and the team belong to different products | Correct `identity.product` or `identity.linear.teamKey` |
+| The badge **no config** on a repository that has the file | The slug and the team in `identity` belong to different products, or another product did not accept the repository yet. A repository that another product accepted is not in this list | Correct `identity.product` or `identity.linear.teamKey` |
 
 ## Copy a product
 

@@ -69,7 +69,7 @@ export const PRODUCT_SETTING_DOCS: Record<ProductSetting, SettingDoc> = {
   silenceMinutes: {
     label: "Silence limit (minutes)",
     section: "Limits",
-    meaning: "The minutes without output after which Factoree stops an agent session and tries again. A session that still works, such as one with an open command, gets at least 35 minutes.",
+    meaning: "The minutes without output after which Factoree stops an agent session and tries again. A session that still works gets at least 35 minutes.",
   },
   sandboxRetentionHours: {
     label: "Sandbox retention (hours)",
