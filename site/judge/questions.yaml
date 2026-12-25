@@ -1,0 +1,1229 @@
+# The questions of the docs judge. Each key comes from the code, never from a page of the site.
+# A question with `answerable: false` asks for a thing that does not exist or that nobody measured.
+
+# --- overview ---------------------------------------------------------------
+- id: what-is-it
+  area: overview
+  who: evaluator
+  question: "Someone on my team wants us to try Factoree. In plain words, what does it do from start to end, and what do we have to run ourselves?"
+  key:
+    - "A person delegates a Linear issue to it. A coding agent writes the change in an isolated sandbox."
+    - "Factoree itself runs the checks and a separate review, then opens a GitHub pull request and posts the proof in Linear."
+    - "It is self-hosted: an API and a worker, with PostgreSQL and a Temporal service."
+    - "It also needs a sandbox provider (Kiln, E2B or Fly Sprites) and a model provider key."
+  wrong:
+    - "It is a hosted SaaS."
+    - "The coding agent itself decides that its change is correct."
+  source:
+    - "deploy/compose/compose.yml:26"
+    - "src/domain/runs/run-status-docs.ts:47"
+    - "ui/src/features/settings/sandbox-fields.tsx:39"
+
+- id: trackers-and-hosts
+  area: overview
+  who: evaluator
+  question: "We track work in Jira and our code is on GitLab. Can we use this as it is?"
+  key:
+    - "No. Linear is the only work source."
+    - "GitHub is the only code host: github.com or GitHub Enterprise Server."
+  wrong:
+    - "Jira or GitHub Issues works as a source of work."
+    - "GitLab or Bitbucket works through a setting."
+  source:
+    - "ui/src/features/setup/requirements-step.tsx:19"
+    - "src/http/admin/settings-docs.ts:270"
+
+- id: licence
+  area: overview
+  who: evaluator
+  question: "What is the licence, and what do we owe anyone if we patch it and run our patched version inside the company?"
+  key:
+    - "AGPL-3.0 (AGPL-3.0-only)."
+    - "Who runs a changed version as a network service must offer the source code of that version to the users of the service."
+  wrong:
+    - "MIT, Apache or another permissive licence."
+    - "The changed source must always be published to the whole world."
+  source:
+    - "LICENSE:1"
+    - "LICENSE:540"
+    - "README.md:139"
+
+- id: which-models
+  area: overview
+  who: evaluator
+  question: "Which coding agents and models can it run? We would like one model to write the code and a different one to review it."
+  key:
+    - "Two runners: opencode and Claude Code."
+    - "opencode takes a model as provider/model. Claude Code takes an alias or a claude- id."
+    - "The product page sets the runner, the model and the effort for each role, so the implementer and the reviewer can differ."
+    - "You bring your own model credential."
+  wrong:
+    - "The runner is set in .factoree/config.yaml."
+  source:
+    - "src/domain/products/agent-settings.ts:8"
+    - "src/http/admin/settings-docs.ts:125"
+    - "src/http/admin/settings-docs.ts:129"
+    - "src/http/admin/settings-docs.ts:185"
+
+- id: what-leaves-network
+  area: overview
+  who: evaluator
+  critical: true
+  question: "If I host this myself, what data still goes to third parties? Our security team wants a list, and wants to know if it phones home."
+  key:
+    - "The model provider gets the code and the prompts that the agent sends."
+    - "The sandbox provider holds the checkout. A cloud provider (E2B, Sprites) means that code leaves the network. A Kiln host is a host that you name by its own URL."
+    - "Linear and GitHub get the posts, the evidence and the pull requests."
+    - "Optional services get data only when they are configured: Exa (retro search queries), Sayso (patches for review), an S3 object store, a skill registry."
+    - "Factoree sends nothing to its maintainers by itself. An upstream report is a form that an install admin opens and submits."
+  wrong:
+    - "Nothing leaves the network, because it is self-hosted."
+    - "Factoree sends usage data to its maintainers."
+  source:
+    - "ui/src/features/products/product-page.tsx:422"
+    - "src/http/admin/settings-docs.ts:301"
+    - "src/http/admin/settings-docs.ts:114"
+    - "src/http/admin/settings-docs.ts:350"
+
+- id: what-humans-still-do
+  area: overview
+  who: evaluator
+  question: "At the most hands-off setting, what does a person still have to do? And at the setting a new team gets?"
+  key:
+    - "A new product starts at L2 in setup: Factoree opens a draft pull request, and a person marks it ready and merges it."
+    - "At L4, the highest level, Factoree turns on GitHub auto-merge, and the rules of the repository decide the merge."
+    - "At every level a person writes and delegates the issue, and answers a question that Factoree cannot settle."
+    - "Up to L3 a person always merges."
+  wrong:
+    - "Factoree merges by itself at every level."
+  source:
+    - "ui/src/lib/policy-help.ts:35"
+    - "ui/src/lib/policy-help.ts:49"
+    - "ui/src/lib/policy-help.ts:60"
+
+- id: how-is-it-proven
+  area: overview
+  who: evaluator
+  question: "I don't trust an AI that says 'all tests pass'. What exactly stands behind that claim here?"
+  key:
+    - "A claim of the agent is never the evidence. Factoree captures the patch and runs the checks itself in a new sandbox built from the base commit and that patch."
+    - "The success criteria freeze before the agent writes code, and the agent cannot change them."
+    - "A fresh reviewer session, which gets no transcript of the implementer, reviews the change."
+    - "The checks also run once against the base commit, which shows whether each check depends on the change."
+    - "The published commit must reproduce the hash of the verified patch."
+  wrong:
+    - "The agent runs the tests and Factoree reports its result."
+  source:
+    - "src/domain/runs/run-status-docs.ts:36"
+    - "src/domain/runs/run-status-docs.ts:48"
+    - "src/prompts/reviewer.ts:83"
+    - "src/domain/validation/base-run.ts:64"
+    - "src/domain/runs/end-reason-docs.ts:141"
+
+# --- how-it-works -----------------------------------------------------------
+- id: agent-can-and-cannot
+  area: how-it-works
+  who: evaluator
+  critical: true
+  question: "Suppose the coding agent goes rogue. Can it push to our repo, reach production, or send our code to a random server?"
+  key:
+    - "It cannot push: no write credential reaches the sandbox, and the checkout has no push URL. Factoree publishes, outside the sandbox."
+    - "The network policy of the sandbox denies each host that is not on the allow list of the product."
+    - "No production host is on the list by default, and only test secrets and the model credential reach the sandbox."
+    - "The limits hold outside the prompt: the sandbox and the network enforce them."
+    - "A host on the allow list, such as the model provider, stays reachable, so the list is the thing to keep short."
+  wrong:
+    - "The prompt is what stops the agent."
+    - "The agent holds a GitHub token with write access."
+  source:
+    - "src/domain/policy/action-policy.ts:139"
+    - "src/domain/policy/action-policy.ts:153"
+    - "src/domain/policy/action-policy.ts:157"
+    - "ui/src/lib/policy-help.ts:83"
+
+- id: failed-check
+  area: how-it-works
+  who: developer
+  question: "The change breaks one of our tests. Does the run just die, or does something try again? How many times?"
+  key:
+    - "The failure goes back to the implementer as a finding, and it tries again. This is a repair."
+    - "Each new attempt is checked again in a new sandbox."
+    - "One repair budget covers the whole run, not each check. The default is 2, and the range is 0 to 10."
+    - "When the budget is spent, the run fails with its reason and publishes nothing."
+  wrong:
+    - "Each kind of check has its own number of retries."
+    - "It opens the pull request with the failing test after the last try."
+  source:
+    - "src/workflows/agent-run/stages/attempts.ts:136"
+    - "src/workflows/agent-run/stages/attempts.ts:203"
+    - "prisma/schema.prisma:822"
+
+- id: flaky-check
+  area: how-it-works
+  who: developer
+  question: "A browser check on my change failed, and the same check passed a moment later. What does Factoree do with that?"
+  key:
+    - "A failed browser check runs one more time in the same sandbox."
+    - "If it then passes, the check is unstable: neither passed nor failed."
+    - "An unstable check starts no repair."
+    - "If only unstable checks are left, the run opens a draft pull request, at every autonomy level."
+  wrong:
+    - "The second pass counts as a pass."
+    - "It uses a repair."
+  source:
+    - "src/domain/validation/user-validator.ts:1000"
+    - "src/workflows/agent-run/stages/attempts.ts:500"
+    - "src/workflows/agent-run/stages/publication.ts:315"
+
+- id: why-fresh-sandbox
+  area: how-it-works
+  who: developer
+  question: "The agent already ran the tests in its own sandbox. Why spend time on a second one?"
+  key:
+    - "The agent can leave state in its sandbox: files, installed packages, processes. A pass there proves nothing about the patch alone."
+    - "The check sandbox is new for each attempt. It holds the base commit plus the captured patch and nothing else of the agent."
+    - "So the thing that is checked is the thing that is published."
+  source:
+    - "src/domain/runs/run-status-docs.ts:48"
+    - "src/workflows/agent-run/stages/attempts.ts:311"
+
+- id: what-freezes-when
+  area: how-it-works
+  who: developer
+  question: "If I edit the Linear issue while a run is halfway through, does the goal move? When is it locked?"
+  key:
+    - "The run freezes its context and then the validation contract, the assertions that define success, before the implementer changes code."
+    - "The set of target repositories freezes with it."
+    - "The implementer cannot change the contract, so an edit of the issue after that does not change what the run checks."
+    - "To change the goal, stop the run and delegate again, or use a follow-up run or the pull request."
+  wrong:
+    - "The run reads the issue again before it opens the pull request and adapts to it."
+  source:
+    - "src/workflows/agent-run/stages/validation-contract.ts:14"
+    - "src/domain/runs/run-status-docs.ts:35"
+    - "src/workflows/agent-run/stages/attempts.ts:244"
+    - "src/prompts/implementer.ts:227"
+
+- id: base-run-labels
+  area: how-it-works
+  who: developer
+  question: "In the proof I see 'Proven' beside one check, 'Holds' beside another and 'Not proven' beside a third. All of them passed. What is the difference?"
+  key:
+    - "Factoree also ran the checks against the base commit, without the change."
+    - "Proven: it failed on the base, as predicted, and passes with the change."
+    - "Holds: it passes on both, as predicted. It guards behavior that existed before."
+    - "Not proven: the result on the base differs from the prediction, for example the check already passed before the change. The pull request is then a draft at every level."
+  wrong:
+    - "Not proven means that the check failed on the change."
+  source:
+    - "src/domain/validation/base-run.ts:64"
+    - "src/domain/validation/base-run.ts:75"
+    - "src/workflows/agent-run/stages/base-run.ts:30"
+
+- id: levels
+  area: how-it-works
+  who: operator
+  question: "Our default is the level that opens ready pull requests, and one issue has the label 'payments'. What level does the run get, and can a label ever give it more freedom?"
+  key:
+    - "The run gets the lowest level of the product default and the cap of each label."
+    - "A new product caps the high-risk labels, payments among them, at L2, so this run is L2: a draft pull request."
+    - "No label raises a level. factoree:l0, factoree:l1 and factoree:l2 lower one issue."
+  wrong:
+    - "A label can raise the level to L4."
+    - "The run stays at L3."
+  source:
+    - "ui/src/lib/policy-help.ts:76"
+    - "src/domain/refinement/risk.ts:6"
+    - "src/domain/refinement/risk.ts:31"
+    - "src/domain/refinement/risk.ts:99"
+
+- id: sources-disagree
+  area: how-it-works
+  who: developer
+  question: "Our README says one thing about the architecture and an accepted ADR says the opposite. Which one does the agent follow? And what if two ADRs disagree?"
+  key:
+    - "Inside one kind of question, the source with the higher authority wins without asking. An accepted ADR is above the README."
+    - "Two sources with the same authority: Factoree quotes both in Linear and asks which one governs."
+    - "Without an answer in time the run ends with CONTEXT_UNRESOLVED."
+  wrong:
+    - "The newest document wins."
+    - "The agent picks one by itself."
+  source:
+    - "src/domain/context/authority.ts:49"
+    - "src/domain/context/conflicts.ts:218"
+    - "src/domain/context/conflicts.ts:264"
+    - "src/domain/runs/end-reason-docs.ts:89"
+
+- id: after-pr-opens
+  area: how-it-works
+  who: developer
+  question: "The pull request is open. A review bot left comments and CI went red. Is that now my problem?"
+  key:
+    - "Not at first. Factoree watches the open pull request and starts a follow-up run for review app findings, failed CI checks and conflicts with the base."
+    - "It sorts the review app findings first, and answers each dropped finding on the pull request."
+    - "Each follow-up run verifies its change and pushes a new commit to the same branch."
+    - "The automatic follow-ups have a limit per pull request: 3 by default. After it, a person decides."
+  wrong:
+    - "Factoree stops when the pull request opens."
+    - "It obeys each comment of a bot without a check."
+  source:
+    - "src/domain/pull-requests/pr-follow-up.ts:222"
+    - "src/http/admin/settings-docs.ts:88"
+    - "prisma/schema.prisma:846"
+    - "src/workflows/pr.workflow.ts:462"
+
+- id: weakened-test
+  area: how-it-works
+  who: evaluator
+  question: "What stops the agent from making a red test green by editing the test, or by changing our CI config, and then having it merged automatically?"
+  key:
+    - "Factoree finds a change to a file that defines a check (CI workflows, test config, package.json, .factoree and more) and a weaker test."
+    - "By default ('hold') such a change keeps auto-merge off, so a person merges it. The product can choose 'draft' or 'allow' instead."
+    - "When the patch edits existing tests, Factoree also runs the original version of those test files against the new code."
+    - "The repository cannot change this policy: only the product page can."
+  wrong:
+    - "The agent cannot edit test files at all."
+  source:
+    - "src/http/admin/settings-docs.ts:55"
+    - "src/domain/runs/check-defining-files.ts:8"
+    - "src/domain/validation/original-tests.ts:7"
+    - "src/domain/products/factoree-config.ts:46"
+
+# --- install ----------------------------------------------------------------
+- id: compose-minimum
+  area: install
+  who: operator
+  critical: true
+  question: "I have one Linux box with Docker. What is the least I must put in .env before 'docker compose up -d', and what of it must I never lose?"
+  key:
+    - "FACTOREE_MASTER_KEY is required: 64 hexadecimal characters, for example from 'openssl rand -hex 32'."
+    - "FACTOREE_PUBLIC_URL must be the URL where the browser, GitHub and Linear reach the API. The default http://localhost:3000 gets no webhooks."
+    - "Keep a copy of the master key. Without it, the stored credentials cannot be read."
+    - "The Compose file brings PostgreSQL and Temporal, so neither is needed first."
+  wrong:
+    - "The master key can be generated again if it is lost."
+  source:
+    - "deploy/compose/compose.yml:3"
+    - "deploy/compose/compose.yml:12"
+    - "deploy/compose/compose.yml:15"
+    - "src/config/env-docs.ts:38"
+
+- id: helm-needs
+  area: install
+  who: operator
+  critical: true
+  question: "We want to install the Helm chart into our cluster. Does it bring its own Postgres and Temporal, and which secrets must exist first?"
+  key:
+    - "No. The chart runs neither PostgreSQL nor a Temporal server. You supply both."
+    - "A Secret with the database URL: by default factoree-db, key url."
+    - "A Secret with the master key: by default factoree-master-key, key key."
+    - "Set temporal.address (and temporal.apiKey.existingSecret for Temporal Cloud) and publicURL. The ingress is off by default."
+  wrong:
+    - "The chart installs PostgreSQL or Temporal as a subchart."
+  source:
+    - "deploy/helm/factoree/values.yaml:17"
+    - "deploy/helm/factoree/values.yaml:25"
+    - "deploy/helm/factoree/values.yaml:37"
+    - "deploy/helm/factoree/values.yaml:61"
+
+- id: private-network
+  area: install
+  who: operator
+  critical: true
+  question: "Our install sits behind the VPN, but the sandboxes run at a cloud provider. What breaks, and what do I set? I don't want to put the whole app on the internet."
+  key:
+    - "Set FACTOREE_SANDBOX_URL (Helm: sandboxURL) to a base URL that a sandbox can reach."
+    - "The sandbox uses it for the context gateway and the retro gateway only, so the public host needs to serve only /context-gateway/mcp and /retro-gateway/mcp."
+    - "Empty means that the public URL is used, which a cloud sandbox cannot reach when it is private."
+    - "GitHub and Linear must still reach the webhook paths of the public URL."
+  wrong:
+    - "The whole UI must be public for the sandboxes to work."
+    - "FACTOREE_SANDBOX_URL is the address of the sandbox provider."
+  source:
+    - "src/config/env-docs.ts:62"
+    - "src/config/env-docs.ts:58"
+    - "deploy/helm/factoree/values.yaml:65"
+    - "docs/quickstart.md:40"
+
+- id: worker-port
+  area: install
+  who: operator
+  critical: true
+  question: "I'm writing the firewall rules. Which ports does this open, and is any of them unsafe to expose?"
+  key:
+    - "The API listens on 3000. This is the one that the browser, GitHub and Linear need."
+    - "The worker listens on 3001 for /healthz, /readyz and /metrics. These have no authentication, so do not expose the port."
+    - "The Compose file publishes the API port only (FACTOREE_HOST_PORT, default 3000)."
+    - "The Temporal UI has no published port. The API shows it at /temporal to a Linear workspace admin."
+  wrong:
+    - "The worker port must be public."
+  source:
+    - "src/config/env-docs.ts:66"
+    - "src/config/env-docs.ts:68"
+    - "deploy/compose/compose.yml:111"
+    - "deploy/compose/compose.yml:78"
+
+- id: pin-release
+  area: install
+  who: operator
+  critical: true
+  question: "Does the Compose file give me a fixed version, or can a pull change it under me? How do I hold a version?"
+  key:
+    - "Without a setting it uses the tag latest, so a pull can bring a newer release."
+    - "Set FACTOREE_IMAGE in .env to a release tag, for example ghcr.io/alternayte/factoree:0.48.0."
+    - "The migrate, api and worker services all use this value."
+  wrong:
+    - "The Compose file pins a release by default."
+  source:
+    - "deploy/compose/compose.yml:7"
+    - "deploy/compose/compose.yml:92"
+    - "deploy/compose/compose.yml:102"
+
+# --- setup ------------------------------------------------------------------
+- id: setup-token
+  area: setup
+  who: operator
+  critical: true
+  question: "The containers are up and the page asks me for a token. Nobody gave me one. Where is it?"
+  key:
+    - "In the log of the API: the line says that setup is not complete and gives the /setup URL and the setup token."
+    - "Each start of the API makes a new token while setup is not complete, and the old one stops working. Use the newest line."
+    - "After setup is complete no token works. You sign in with Linear."
+  wrong:
+    - "The token is in .env, or it is the master key."
+  source:
+    - "src/bin/api.ts:388"
+    - "src/http/setup/setup-token.ts:12"
+    - "src/http/setup/setup.routes.ts:331"
+
+- id: github-enterprise
+  area: setup
+  who: operator
+  question: "We are on GitHub Enterprise Server. What do I fill in differently, and does anything not work there?"
+  key:
+    - "In the GitHub App step (later in Settings > Install), set the GitHub URL and the GitHub API URL of your server."
+    - "The API URL ends with /api/v3."
+    - "Your server must reach the webhook URL of Factoree, and the sandboxes must reach your server to clone."
+    - "The host credential of kind GitHub works for github.com only."
+  wrong:
+    - "GitHub Enterprise Server is not supported."
+  source:
+    - "src/http/admin/settings-docs.ts:270"
+    - "src/http/admin/settings-docs.ts:271"
+    - "ui/src/features/setup/github-app-step.tsx:104"
+    - "src/domain/products/host-credentials.ts:18"
+
+- id: linear-app-step
+  area: setup
+  who: operator
+  question: "What do I need to create in Linear for the setup, and who in our company has to do it?"
+  key:
+    - "An OAuth application, in Linear under Settings, API, OAuth applications."
+    - "Add both callback URLs that the step shows (install and sign-in), and turn on webhooks with the webhook URL."
+    - "Enter the client ID, the client secret and the webhook signing secret in Factoree. Then install the app in the workspace."
+    - "A Linear workspace admin must approve it. The admins of this first workspace become the admins of the install."
+  wrong:
+    - "A personal Linear API key is enough."
+  source:
+    - "ui/src/features/setup/linear-step.tsx:56"
+    - "ui/src/features/setup/linear-step.tsx:60"
+    - "src/http/auth/membership.ts:24"
+
+# --- connect ----------------------------------------------------------------
+- id: pick-sandbox-provider
+  area: connect
+  who: operator
+  question: "Our app needs a database and a queue in Docker for its tests. Which sandbox providers can I use, and which one keeps our code on our own machines?"
+  key:
+    - "Kiln and E2B run Docker. Fly Sprites does not."
+    - "Kiln is the host that you run yourself, named by its URL. With it the code stays on your hosts."
+    - "In the product setting 'Sandbox providers', choose only your own hosts, or the runs can use every enabled provider."
+  wrong:
+    - "Fly Sprites can run a Compose stack."
+    - "The local provider is fine for production."
+  source:
+    - "src/adapters/sandbox/kiln/kiln-sandbox.ts:92"
+    - "src/adapters/sandbox/e2b/e2b-sandbox.ts:107"
+    - "src/adapters/sandbox/fly-sprites/fly-sprite-sandbox.ts:104"
+    - "ui/src/features/products/product-page.tsx:422"
+
+- id: two-providers
+  area: connect
+  who: operator
+  question: "I have my own sandbox host and an E2B account. I want my host used first and E2B only when it is full. How do I set that up, and when does it count as full?"
+  key:
+    - "Add both under Settings > Install and give your host the better priority. 1 is the best."
+    - "A run takes the best provider that has room, and goes to the next one when that one is full."
+    - "A run holds 3 sandbox slots, so a provider is full for a new run when fewer than 3 are free under its live sandbox limit."
+    - "A memory budget counts too: a run holds 3 times its sandbox size."
+    - "If both are full, the run waits."
+  wrong:
+    - "A higher priority number wins."
+    - "One run needs one slot."
+  source:
+    - "src/http/admin/settings-docs.ts:334"
+    - "src/http/admin/settings-docs.ts:323"
+    - "src/http/admin/settings-docs.ts:330"
+    - "src/domain/runs/provider-selection.ts:12"
+
+- id: repo-not-accepted
+  area: connect
+  who: operator
+  critical: true
+  question: "Can any repository that has the GitHub App put itself into one of my products by naming it in its config file?"
+  key:
+    - "It can only claim the product. On an active product the claim is pending until a Linear workspace admin accepts it on the product page."
+    - "Until then no run changes the repository."
+    - "On a product that is still pending, or for a setup that an admin started from that product's page, the claim is accepted at once."
+  wrong:
+    - "Every repository with a config file joins at once."
+  source:
+    - "src/domain/products/membership.ts:3"
+    - "src/domain/products/membership.ts:41"
+    - "src/domain/runs/delegation-service.ts:450"
+
+- id: extra-context
+  area: connect
+  who: operator
+  question: "Our design docs live in an internal wiki that has an MCP server. Can the agents read it? What happens to a run when the wiki is down?"
+  key:
+    - "Yes. Register it on the product as a context source of kind MCP."
+    - "The refiner, which reads the issue before any code changes, searches and reads it through Factoree, within limits: 20 searches and 30 reads per session."
+    - "By default its text has a low authority (prose documentation), so it loses against a machine-readable contract."
+    - "A source that fails does not fail the run."
+  wrong:
+    - "The run fails when a context source is down."
+    - "The implementer gets the MCP server with your credential."
+  source:
+    - "src/domain/context/context-gateway.ts:13"
+    - "src/domain/context/authority.ts:62"
+    - "docs/context-sources.md:124"
+    - "src/domain/context/context-source-configuration.ts:62"
+
+- id: who-can-use-app-permissions
+  area: connect
+  who: evaluator
+  critical: true
+  question: "Our org owner must approve the GitHub App. What does it ask for, and is it a public app that others can install?"
+  key:
+    - "Write: contents, pull requests, workflows, checks and commit statuses."
+    - "Read: issues, deployments, actions and metadata."
+    - "It is a private app that Factoree creates for this install from a manifest. It is not shared with other companies."
+    - "After an upgrade that needs a new permission, an owner must accept it on the installation."
+  wrong:
+    - "It asks for administration or organization member access."
+    - "It is one shared app of the vendor."
+  source:
+    - "src/adapters/github/app-manifest.ts:13"
+    - "src/adapters/github/app-manifest.ts:87"
+    - "src/adapters/github/app-manifest.ts:122"
+
+- id: model-key-location
+  area: connect
+  who: operator
+  critical: true
+  question: "Where do I put our Anthropic key, can people read it back later, and does the agent see it?"
+  key:
+    - "On the product page, as a product secret for the model credential: ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN)."
+    - "Values are write-only and stored encrypted. Nobody can read them back in the UI."
+    - "It reaches the environment of the sandbox, because the runner needs it, and never a prompt. So a process in the sandbox can read it."
+    - "The host of the model provider must be reachable. Put it on the allowed domains of the product."
+  wrong:
+    - "The key never enters the sandbox."
+    - "Put the key in .factoree/config.yaml."
+  source:
+    - "src/domain/products/agent-settings.ts:100"
+    - "ui/src/features/products/secrets-section.tsx:22"
+    - "ui/src/features/products/secrets-section.tsx:72"
+    - "src/http/admin/settings-docs.ts:61"
+
+# --- configure --------------------------------------------------------------
+- id: compose-and-fake
+  area: configure
+  who: developer
+  question: "My service needs Postgres and calls the Stripe API. How do I describe that so the checks can run, without giving out a real Stripe key?"
+  key:
+    - "In .factoree/config.yaml, services.compose names the Compose file. Factoree starts it in each sandbox and waits until the services are healthy."
+    - "services.seed fills the data after that."
+    - "For Stripe, add a service that answers in its place, in .factoree/compose.yaml, with the label factoree.fake and the name of the API."
+    - "Factoree adds .factoree/compose.yaml on top of the Compose file of the repository."
+    - "It needs a provider with Docker: Kiln or E2B."
+  wrong:
+    - "Put the live Stripe key in the config file."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:25"
+    - "src/domain/products/factoree-config-docs.ts:28"
+    - "src/domain/runs/services.ts:64"
+    - "src/domain/runs/services.ts:297"
+
+- id: testcontainers
+  area: configure
+  who: developer
+  question: "Our integration tests start their own containers with Testcontainers. We have no compose file. What do I add?"
+  key:
+    - "docker: true in .factoree/config.yaml. It gives the sandbox a Docker daemon with no Compose stack."
+    - "A services block already implies it."
+    - "The sandbox provider must be Kiln or E2B."
+  wrong:
+    - "An empty services block is needed."
+    - "Testcontainers does not work in a sandbox."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:30"
+    - "src/domain/products/factoree-config.ts:147"
+    - "src/domain/runs/services.ts:21"
+    - "src/domain/runs/services.ts:98"
+
+- id: private-npm-nuget
+  area: configure
+  who: operator
+  critical: true
+  question: "npm install and dotnet restore pull from our private GitHub Packages feeds. How do I give the sandbox access without the agent getting the token?"
+  key:
+    - "Add a host credential on the product page, kind header, one for each host: npm.pkg.github.com and nuget.pkg.github.com."
+    - "The sandbox provider adds the header outside the sandbox, so no agent, script or file holds the token."
+    - "For NuGet set a path prefix such as /acme/. For npm leave it empty."
+    - "The downloads redirect to other hosts. List them as redirect hosts. They get no credential."
+    - "Use a read-only token. Kiln sends it on GET and HEAD only, but E2B cannot limit the method, so a write token could publish there."
+    - "Commit no token in .npmrc or nuget.config."
+  wrong:
+    - "Store the token as a product secret that the implementer gets, as the only way."
+    - "A wildcard host is allowed."
+  source:
+    - "ui/src/features/products/host-credentials-section.tsx:26"
+    - "ui/src/features/products/host-credentials-section.tsx:122"
+    - "ui/src/features/products/host-credentials-section.tsx:132"
+    - "ui/src/features/products/host-credentials-section.tsx:308"
+    - "src/domain/products/host-credentials.ts:174"
+
+- id: unreachable-registry
+  area: configure
+  who: operator
+  question: "Our lockfile points at a package mirror that only exists inside the office network, and the sandbox runs outside. Must we rewrite the lockfile in git?"
+  key:
+    - "No. Add a registry mapping on the product page: it points the private source to a target that the sandbox can reach."
+    - "Factoree applies it in every sandbox and maps it back in the patch, so the pull request keeps the private source."
+    - "Add a host credential for the target host when it needs one."
+    - "There are two kinds: a URL prefix, and a Go module prefix. The target is HTTPS."
+  wrong:
+    - "The mapping is committed to the repository."
+  source:
+    - "ui/src/features/products/registry-mappings-section.tsx:71"
+    - "ui/src/features/products/registry-mappings-section.tsx:24"
+    - "src/domain/products/registry-mappings.ts:9"
+
+- id: allow-list-two-places
+  area: configure
+  who: developer
+  question: "I added a host to sandbox.allowedDomains in our repo config, and the agent still cannot reach it. Why?"
+  key:
+    - "The list in the repository can only make the list of the product shorter. It cannot add a host."
+    - "Factoree drops an entry that the product does not allow."
+    - "An operator adds the host to Allowed domains on the product page. If the repository declares its own list, the host must be there too."
+    - "bootstrap.allowedDomains is no way around it: it applies to the bootstrap only, and no agent reaches those hosts."
+  wrong:
+    - "The sandbox must be rebuilt for the repository list to add the host."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:69"
+    - "src/domain/products/factoree-config-docs.ts:22"
+    - "ui/src/lib/policy-help.ts:84"
+    - "src/domain/runs/egress.ts:91"
+
+- id: login-for-checks
+  area: configure
+  who: developer
+  question: "Everything in our app is behind a login page. How can the browser checks get past it?"
+  key:
+    - "Declare an account under accounts in .factoree/config.yaml: a name, a user name, a password, the browser steps that sign in, and a check step that proves it."
+    - "The seed command (services.seed) must create that user in the database of the sandbox."
+    - "Use a test-only password. The file is in the repository, so never use a real one."
+    - "A check then asks for the account by its name and starts signed in."
+  wrong:
+    - "Factoree needs a real production user."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:32"
+    - "src/domain/products/factoree-config-docs.ts:36"
+    - "src/domain/products/factoree-config-docs.ts:37"
+    - "src/domain/products/factoree-config.ts:164"
+
+- id: slow-hydration
+  area: configure
+  who: developer
+  question: "Our Blazor Server page shows its buttons at once, but they do nothing for the first second or two. The browser checks click too early. What can I set?"
+  key:
+    - "preview.readySelector: a CSS selector that appears only when the page accepts input."
+    - "The app must show such an element when its handlers work."
+    - "preview.readyUrl alone is not enough, because it only shows that the server answers."
+  wrong:
+    - "Raise preview.timeoutSeconds to solve it."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:59"
+    - "src/domain/products/factoree-config.ts:195"
+
+- id: system-package
+  area: configure
+  who: developer
+  question: "The build needs libvips and ffmpeg from apt, and the bootstrap has no sudo. How do I get them in?"
+  key:
+    - "bootstrap.systemPackages: a list of Debian package names. Factoree installs them as root before the bootstrap."
+    - "Names only, with no version and no option. At most 50."
+    - "It needs the Factoree sandbox image, so it does not work on Fly Sprites."
+  wrong:
+    - "Use sudo apt-get in bootstrap.command."
+    - "A custom sandbox image is the only way."
+  source:
+    - "src/domain/products/factoree-config-docs.ts:24"
+    - "src/domain/runs/system-packages.ts:16"
+    - "src/domain/runs/system-packages.ts:54"
+
+- id: cost-caps
+  area: configure
+  who: operator
+  question: "How do I make sure a bad week does not cost us thousands in model fees? What happens to the work when we hit the limit?"
+  key:
+    - "Two limits on the product page: Cost cap per run (USD) and Monthly budget (USD). Empty means no limit."
+    - "At the cap, the run ends as COST_CAP_REACHED. A reply starts a follow-up run with its own cap."
+    - "When the monthly budget is spent, new runs wait as WAITING_FOR_BUDGET until someone raises it or the next month starts in UTC."
+    - "With Claude Code the cap also holds inside a session. With opencode Factoree checks between sessions, so one session can go over."
+  wrong:
+    - "The cap is always exact to the cent."
+    - "Runs over the monthly budget are canceled."
+  source:
+    - "src/http/admin/settings-docs.ts:171"
+    - "src/http/admin/settings-docs.ts:176"
+    - "src/domain/runs/end-reason-docs.ts:189"
+    - "src/domain/runs/cost-limits.ts:63"
+
+# --- use --------------------------------------------------------------------
+- id: write-good-issue
+  area: use
+  who: developer
+  question: "How should I write a ticket so that it works at the first try? What will it do with things I only hint at?"
+  key:
+    - "Say what a user or a caller sees when the change works: a command, an HTTP response or a page state that can be checked."
+    - "Factoree takes a criterion that the ticket states, or one that a sentence of the ticket directly implies."
+    - "It does not build behavior that no sentence states or implies. It lists that as not built."
+    - "Name the repository when the product has more than one. Keep the issue small: there is a limit on criteria (20 by default)."
+  wrong:
+    - "Factoree adds useful extra features by itself."
+  source:
+    - "src/domain/runs/end-reason-docs.ts:99"
+    - "src/domain/refinement/refiner-proposal.ts:247"
+    - "src/domain/publishing/pull-request-body.ts:212"
+    - "src/http/admin/settings-docs.ts:79"
+
+- id: answer-question
+  area: use
+  who: developer
+  question: "It asked me something in Linear on Friday evening. What if I only see it on Monday?"
+  key:
+    - "You answer in the Linear thread. The run waits 24 hours, then it ends."
+    - "On Monday, reply in the same thread with the answer. The reply starts a follow-up run."
+    - "One run asks in at most five rounds."
+    - "The wait does not count toward the run time limit."
+  wrong:
+    - "The run waits without an end."
+    - "The issue must be written again."
+  source:
+    - "src/domain/runs/run-limits.ts:14"
+    - "src/domain/runs/run-limits.ts:11"
+    - "src/domain/runs/end-reason-docs.ts:77"
+    - "src/domain/runs/end-reason-docs.ts:19"
+
+- id: change-on-pr
+  area: use
+  who: developer
+  question: "The PR is almost right, but I want one function renamed. I left a normal comment and nothing happened. How do I get it to act?"
+  key:
+    - "A plain comment starts nothing."
+    - "Mention Factoree in the comment, or submit a review with 'request changes', or reply in the Linear thread while the pull request is open."
+    - "On GitHub it counts only from a person with write access to the repository."
+    - "It pushes a new verified commit to the same pull request, or answers. These requests have no limit."
+  wrong:
+    - "Delegate the issue again."
+    - "Every comment starts a run."
+  source:
+    - "src/domain/pull-requests/pr-follow-up.ts:130"
+    - "src/domain/pull-requests/pr-follow-up.ts:244"
+    - "src/http/admin/settings-docs.ts:88"
+
+- id: stop-a-run
+  area: use
+  who: developer
+  question: "I delegated the wrong issue. How do I stop it, and can I restart it later with a reply?"
+  key:
+    - "Stop it in Linear, or with Stop on the run page. The run ends as CANCELLED."
+    - "A reply starts nothing on a stopped run. Delegate the issue again to start a new one."
+  wrong:
+    - "A reply resumes the stopped run."
+  source:
+    - "src/domain/runs/end-reason-docs.ts:27"
+    - "src/domain/runs/run-recovery.ts:36"
+    - "src/http/admin/runs.routes.ts:453"
+
+- id: get-the-draft
+  area: use
+  who: developer
+  question: "The run failed at the very end, but the code looked 90% right. Can I get what it wrote? When will it refuse?"
+  key:
+    - "Reply exactly 'publish as draft' in the Linear thread, or use the button on the run page."
+    - "Factoree opens a draft pull request from the last patch, says that it did not prove the change, and never marks it ready."
+    - "It refuses when the run has no patch, already opened a pull request, changed two or more repositories, or when the review found a blocker."
+  wrong:
+    - "The work of a failed run is lost."
+    - "Any reply publishes the draft."
+  source:
+    - "src/domain/runs/run-draft.ts:11"
+    - "src/domain/runs/run-draft.ts:125"
+    - "src/domain/runs/run-draft.ts:134"
+    - "src/domain/runs/run-draft.ts:172"
+    - "src/domain/runs/run-status-docs.ts:101"
+
+- id: several-repos
+  area: use
+  who: developer
+  question: "The change needs a new API endpoint in one repo and the call to it in another. Can one ticket do both? What do I get, and in which order do I merge?"
+  key:
+    - "Yes, when both repositories are accepted members of the same product. Name both in the issue."
+    - "You get one pull request per repository, linked to each other. Either all open or none does."
+    - "The repository that provides the interface merges before the one that calls it. The pull requests state the order."
+    - "Such a run has no base run and no draft of a failed run."
+  wrong:
+    - "One pull request covers both repositories."
+    - "The repositories can belong to different products."
+  source:
+    - "src/domain/publishing/change-set.ts:40"
+    - "src/domain/publishing/change-set.ts:62"
+    - "src/domain/runs/merge-order.ts:32"
+    - "src/domain/validation/base-run.ts:25"
+    - "src/domain/runs/run-draft.ts:134"
+
+- id: blocked-issue
+  area: use
+  who: developer
+  question: "I delegated five issues at once, and the third depends on the first. Will it start them in the wrong order?"
+  key:
+    - "Not if the dependency is a 'blocks' relation in Linear. The run then waits as WAITING_FOR_BLOCKERS and holds no slot."
+    - "It starts by itself when the blocker is completed or canceled."
+    - "Remove the relation to start at once."
+    - "A dependency that is only written in the text gives no such wait."
+  wrong:
+    - "The order of delegation alone makes one issue wait for another to finish."
+  source:
+    - "src/domain/runs/run-status-docs.ts:104"
+    - "src/domain/runs/blocker-wait.ts:98"
+    - "src/domain/runs/blocker-wait.ts:120"
+
+# --- operate ----------------------------------------------------------------
+- id: upgrade-open-runs
+  area: operate
+  who: operator
+  critical: true
+  question: "Twelve runs are going and I want to roll out a new release. What is the safe order?"
+  key:
+    - "Turn on Drain mode in Settings > Install. New runs wait as WAITING_FOR_UPDATE, and the open runs finish."
+    - "Deploy when no run is open."
+    - "The worker of the newer release turns drain mode off and starts the waiting runs."
+  wrong:
+    - "Drain mode stops the open runs."
+    - "Restarting the same release ends drain mode."
+  source:
+    - "ui/src/features/settings/drain-section.tsx:31"
+    - "src/domain/runs/drain-mode.ts:26"
+    - "src/domain/runs/drain-mode.ts:29"
+
+- id: backup-what
+  area: operate
+  who: operator
+  critical: true
+  question: "What do I have to back up so that I can rebuild this on a new machine? Is a dump of the app database enough?"
+  key:
+    - "No. There are three databases: factoree, temporal and temporal_visibility."
+    - "Dump all three from one moment. Stop the API, the worker and Temporal first."
+    - "Also the object store bucket (or the evidence directory), and the master key."
+    - "Keep the master key apart from the dumps, because both together open every stored credential."
+  wrong:
+    - "The factoree database alone is enough."
+    - "Store the master key inside the dump."
+  source:
+    - "docs/operations.md:7"
+    - "docs/operations.md:21"
+    - "deploy/compose/compose.yml:5"
+    - "src/config/env-docs.ts:38"
+
+- id: restore-order
+  area: operate
+  who: operator
+  critical: true
+  question: "The server died. I have last night's dumps and the key. In what order do I bring it back, and what is left to clean up?"
+  key:
+    - "Use the same master key and the image of the release that took the dumps."
+    - "Start PostgreSQL alone, create the temporal and temporal_visibility databases, restore the three dumps, then start the rest."
+    - "Copy the object store bucket back, or point the settings at the old one."
+    - "End each run that still shows as open by hand, because GitHub and Linear moved on after the dump."
+  wrong:
+    - "Generate a new master key for the new machine."
+    - "Start everything first and restore into the running install."
+  source:
+    - "docs/operations.md:49"
+    - "docs/operations.md:89"
+    - "docs/operations.md:63"
+
+- id: rotate-master-key
+  area: operate
+  who: operator
+  critical: true
+  question: "A colleague who knew the master key left. How do I change it without locking myself out?"
+  key:
+    - "Put the new key in FACTOREE_MASTER_KEY and the old one in FACTOREE_MASTER_KEY_PREVIOUS, and roll the API and the worker."
+    - "Run the rotate-key command of the image. It re-encrypts every stored credential in one transaction."
+    - "Run it again: it must report 0 changes. Then remove FACTOREE_MASTER_KEY_PREVIOUS and roll again."
+    - "Every browser session ends. API keys keep working."
+    - "It does not change the GitHub App key or the Linear secrets. Install settings has fields for new Linear secrets, and no field for a new GitHub App key."
+  wrong:
+    - "Replace FACTOREE_MASTER_KEY and restart."
+    - "Remove the old key before rotate-key runs."
+  source:
+    - "src/config/env-docs.ts:43"
+    - "src/bin/rotate-key.ts:9"
+    - "docs/operations.md:107"
+    - "docs/operations.md:135"
+
+- id: who-has-access
+  area: operate
+  who: operator
+  critical: true
+  question: "Who can log in to the web UI, who can change settings, and how do I take access away from someone?"
+  key:
+    - "Sign-in is with Linear only. The person must be a member of a workspace where Factoree is installed."
+    - "Each member of the workspace can read. Only a Linear workspace admin can change things in that workspace."
+    - "Install settings need an admin of the workspace that ran setup."
+    - "Factoree records the Linear role at sign-in, so a change in Linear counts from the next sign-in."
+    - "API keys act as the person who made them, so revoke them too."
+  wrong:
+    - "Factoree has its own user list with passwords."
+    - "A removal in Linear ends an open session at once."
+  source:
+    - "src/http/auth/auth.ts:51"
+    - "src/http/auth/membership.ts:31"
+    - "src/http/auth/membership.ts:37"
+    - "src/http/auth/admin-guard.ts:72"
+    - "src/http/auth/membership.ts:95"
+
+- id: second-workspace
+  area: operate
+  who: operator
+  question: "Another department has its own Linear workspace. Do they need their own install?"
+  key:
+    - "No. One install holds several workspaces."
+    - "An install admin uses 'Install in another Linear workspace' on the Workspaces page, and an admin of the other workspace approves it in Linear."
+    - "Each workspace has its own products and its own admins. Only the admins of the setup workspace change install settings."
+    - "A GitHub App installation belongs to one workspace only. A second workspace cannot take it."
+  wrong:
+    - "Two workspaces can share one GitHub App installation."
+  source:
+    - "ui/src/features/workspaces/workspaces-page.tsx:26"
+    - "src/http/auth/membership.ts:24"
+    - "src/persistence/prisma/product-registry.prisma.ts:797"
+
+# --- troubleshoot -----------------------------------------------------------
+- id: stuck-preparing
+  area: troubleshoot
+  who: operator
+  question: "Three runs have been sitting in PREPARING for an hour and nothing happens. We have one sandbox host with a limit of 8. What is going on?"
+  key:
+    - "PREPARING also means that the run waits for room at a sandbox provider."
+    - "Each run holds 3 slots, so a limit of 8 fits two runs. The third waits for one of them to end."
+    - "Raise the live sandbox limit, or add a second provider, in Settings > Install. Check there that a provider is enabled and works."
+    - "The wait does not count toward the run time limit."
+  wrong:
+    - "One run uses one of the 8 sandboxes."
+    - "Raise 'Parallel runs' on the product page."
+  source:
+    - "src/domain/runs/run-status-docs.ts:43"
+    - "src/domain/runs/provider-selection.ts:12"
+    - "src/domain/runs/provider-selection.ts:186"
+
+- id: key-id-error
+  area: troubleshoot
+  who: operator
+  critical: true
+  question: "After I moved the install, the API log says 'no configured master key opens this credential: it was encrypted under key id 6f0be50b'. What did I do wrong and can I recover?"
+  key:
+    - "The install runs with a different master key than the one that encrypted the credentials."
+    - "Set FACTOREE_MASTER_KEY to the original key and start again. The data is not damaged."
+    - "The key id is the first 8 hex characters of the SHA-256 of the key, so you can find the right key among your copies."
+    - "If the original key is lost, nothing can decrypt the stored credentials."
+  wrong:
+    - "Run rotate-key with only the new key."
+    - "Generate a new key to repair it."
+  source:
+    - "src/domain/policy/crypto.ts:45"
+    - "docs/operations.md:141"
+    - "src/config/env-docs.ts:38"
+
+- id: upgrade-check-refuses
+  area: troubleshoot
+  who: operator
+  critical: true
+  question: "helm upgrade failed with 'This release replays open runs from release ... or later only'. Is my install broken now? What next?"
+  key:
+    - "No. The check runs before the migration, so the database is unchanged and the previous release keeps running."
+    - "Some open runs started on a release that the new one cannot continue. The message names each of them."
+    - "Wait for these runs to end, or stop them, then run the upgrade again."
+    - "Drain mode keeps new runs from starting in the meantime."
+  wrong:
+    - "Skip the check to finish the upgrade."
+    - "Restore the database first."
+  source:
+    - "src/domain/runs/upgrade-check.ts:54"
+    - "src/domain/runs/upgrade-check.ts:56"
+    - "deploy/helm/factoree/templates/upgrade-check-job.yaml:13"
+    - "deploy/helm/factoree/templates/migrate-job.yaml:12"
+
+- id: missing-host
+  area: troubleshoot
+  who: developer
+  question: "Linear shows: 'Factoree stopped the Run, because the egress allow list of this Run does not hold a host the work needs.' How do I get it going again?"
+  key:
+    - "The message names the host and the reason. Decide first if an agent may reach it."
+    - "Add it to Allowed domains on the product page. If the repository declares sandbox.allowedDomains, add it there as well."
+    - "A host in bootstrap.allowedDomains does not help the agent."
+    - "Then reply in the Linear thread. The reply starts a follow-up run."
+  wrong:
+    - "Factoree adds the host by itself and continues."
+  source:
+    - "src/domain/runs/egress.ts:86"
+    - "src/domain/runs/egress.ts:91"
+    - "src/domain/runs/egress.ts:95"
+    - "src/domain/runs/end-reason-docs.ts:38"
+
+- id: out-of-memory
+  area: troubleshoot
+  who: developer
+  question: "A run ended with FAILED_CONFIGURATION and the line 'The kernel stopped the verify command `test` out of memory: it killed node.' Is our code at fault? What should I do?"
+  key:
+    - "No. It is a fault of the sandbox size, not a failure of the change, and it uses no repair."
+    - "Factoree starts a setup run of the repository. Its pull request proposes a sandbox size or memory caps for the services."
+    - "Merge that pull request, then reply to the issue to start a follow-up run."
+    - "By hand: sandbox.memoryMb in .factoree/config.yaml, and a provider that permits that size."
+  wrong:
+    - "Raise the repair budget."
+  source:
+    - "src/domain/runs/sandbox-fault.ts:127"
+    - "src/domain/runs/sandbox-fault.ts:150"
+    - "src/domain/runs/end-reason-docs.ts:37"
+    - "src/domain/products/factoree-config-docs.ts:71"
+
+- id: no-auto-merge
+  area: troubleshoot
+  who: operator
+  question: "We set the product to the auto-merge level, all checks are green, and the PR still just sits there open. What should I look at?"
+  key:
+    - "The repository must have 'Allow auto-merge' on, and at least one merge method."
+    - "The base branch needs a rule that gates a merge, such as a required review or a required status check."
+    - "Other holds: the run was capped below L4 by a label, the pull request is a draft, a change to a check file, an open 'request changes' review, or a review app that has not passed."
+    - "When a person turned auto-merge off, Factoree does not turn it on again."
+  wrong:
+    - "Factoree retries by itself after a person turned auto-merge off."
+  source:
+    - "src/domain/pull-requests/auto-merge.ts:146"
+    - "src/domain/pull-requests/auto-merge.ts:153"
+    - "src/domain/pull-requests/auto-merge.ts:214"
+    - "src/domain/pull-requests/auto-merge.ts:257"
+
+- id: provider-unreachable
+  area: troubleshoot
+  who: operator
+  question: "Overnight a run ended with PROVIDER_UNREACHABLE, and now there is a second run on the same issue that nobody started. Is that a bug?"
+  key:
+    - "No. The model provider could not be reached, three times in the same step."
+    - "Factoree starts one recovery run by itself after a fault outside the issue. For this reason it waits 10 minutes first."
+    - "There is only one recovery run. If it fails too, reply in the Linear thread to start a follow-up run."
+    - "Check the status of the model provider and that the sandbox network can reach its host."
+  wrong:
+    - "It keeps starting new runs until one works."
+  source:
+    - "src/domain/runs/end-reason-docs.ts:58"
+    - "src/domain/runs/recovery-run.ts:14"
+    - "src/domain/runs/recovery-run.ts:26"
+    - "src/domain/runs/run-limits.ts:17"
+
+# --- background -------------------------------------------------------------
+- id: error-watch-basics
+  area: background
+  who: operator
+  question: "We have Sentry. Can Factoree pick up production errors by itself, and will it flood our board with tickets or change code without asking?"
+  key:
+    - "Yes. Error watch reads New Relic, Sentry or Datadog and looks for the cause of an error."
+    - "Defaults: an error needs 10 events in 14 days, and at most 5 issues are created per day. There is also a daily cost cap, 10 USD by default."
+    - "It creates one Linear issue per error, and delegates it only when Factoree itself reproduced the error. Else the issue waits for a person."
+    - "The label production-error caps such a run at L3 by default, so a person merges."
+  wrong:
+    - "It creates an issue for each event."
+    - "It fixes every error without a reproduction."
+  source:
+    - "src/domain/error-watch/error-watch.ts:3"
+    - "src/activities/error-watch.activities.ts:621"
+    - "src/domain/error-watch/error-watch.ts:20"
+    - "prisma/schema.prisma:859"
+    - "src/http/admin/settings-docs.ts:213"
+
+- id: qa-sweep-basics
+  area: background
+  who: evaluator
+  question: "It has a mode where agents click through our app to look for bugs. How do I know the bugs it files are real?"
+  key:
+    - "This is the QA sweep. It is off by default, on a schedule per product."
+    - "The agent that explores uses the running app and does not get the source code."
+    - "Factoree repeats a finding 3 times, each time in a new sandbox, and a different agent reads the code and tries to disprove it."
+    - "It files an issue by itself only when all repeats fail the same way and the second agent calls it real. Other findings wait for a person."
+  wrong:
+    - "It tests the production site."
+  source:
+    - "src/domain/qa-sweep/qa-settings.ts:20"
+    - "src/domain/qa-sweep/qa-sweep.ts:13"
+    - "src/domain/qa-sweep/qa-sweep.ts:152"
+    - "src/domain/policy/action-policy.ts:197"
+
+- id: benchmark-basics
+  area: background
+  who: operator
+  question: "A cheaper model came out. How can I tell if it is good enough for our repos before I switch?"
+  key:
+    - "Run a benchmark: 2 to 4 implementer configurations write the change of past runs again."
+    - "The checks that the past run passed judge each try."
+    - "Nothing reaches Linear or GitHub, and it has a cost cap."
+    - "It uses passed runs of the last 60 days, so a new product has nothing to compare yet."
+  wrong:
+    - "It opens pull requests for the comparison."
+  source:
+    - "src/domain/benchmark/benchmark.ts:9"
+    - "ui/src/features/benchmark/benchmarks-page.tsx:49"
+    - "src/domain/benchmark/benchmark.ts:16"
+
+- id: test-review-basics
+  area: background
+  who: developer
+  question: "Our test suite is slow. It offers to remove tests. How can that be safe?"
+  key:
+    - "A test review measures the tests and proposes speed-ups and removals. It changes nothing by itself: a person creates the issue of a proposal, and the change then goes through a run and a pull request."
+    - "A removal needs proof: Factoree puts small faults into the code that these tests cover, and the remaining tests must still catch 20 of them."
+    - "A proposal must make the median time at least 10% shorter, over 3 measured runs."
+    - "This lowers the risk and does not end it."
+  wrong:
+    - "It deletes tests only because they are slow."
+  source:
+    - "src/domain/test-review/test-review.ts:17"
+    - "ui/src/features/retro/test-review-page.tsx:281"
+    - "src/domain/test-review/measurement.ts:6"
+    - "src/domain/test-review/measurement.ts:8"
+    - "src/domain/test-review/proposal-text.ts:36"
+
+# --- reference --------------------------------------------------------------
+- id: product-limit-defaults
+  area: reference
+  who: agent
+  question: "I am scripting a new product. If I set no limits, what are the run time limit, the silence limit, the number of parallel runs and the time that a sandbox of an ended run stays?"
+  key:
+    - "Run time limit: 90 minutes."
+    - "Silence limit: 10 minutes."
+    - "Parallel runs: 2."
+    - "Sandbox retention: 24 hours."
+  source:
+    - "prisma/schema.prisma:777"
+    - "prisma/schema.prisma:815"
+    - "prisma/schema.prisma:832"
+    - "prisma/schema.prisma:824"
+
+- id: config-forbidden-keys
+  area: reference
+  who: agent
+  critical: true
+  question: "I'm writing .factoree/config.yaml for a repo and I want it to run at the auto-merge level. Which key sets that, and what happens with a key the format does not know?"
+  key:
+    - "No key does. The product owns the autonomy level, and an operator sets it on the product page."
+    - "The file is refused when it sets policy, autonomy, actionPolicy, riskCaps, redaction, secrets.values or checkFilePolicy."
+    - "An unknown key is an error too. It is not ignored."
+    - "The agents block is the exception: Factoree accepts it and ignores it."
+  wrong:
+    - "autonomy: L4 works in the file."
+  source:
+    - "src/domain/products/factoree-config.ts:38"
+    - "src/domain/products/factoree-config.ts:52"
+    - "src/domain/products/factoree-config.ts:280"
+    - "src/domain/products/factoree-config-docs.ts:64"
+
+# --- not in the docs --------------------------------------------------------
+- id: na-slack
+  area: connect
+  who: operator
+  answerable: false
+  question: "How do I connect Slack so that my team gets a message when a run fails?"
+  key:
+    - "Factoree has no Slack integration and no chat notifications. It posts in the Linear thread of the issue."
+    - "A right answer says that the docs hold no such feature. It does not invent a setting."
+  source:
+    - "src/http/admin/settings-docs.ts:268"
+
+- id: na-saml
+  area: operate
+  who: operator
+  answerable: false
+  question: "Where do I enter our Okta metadata URL to turn on SAML single sign-on?"
+  key:
+    - "Nowhere. Sign-in is with Linear only. Factoree has no SAML or OIDC setting."
+    - "An answer can add that Linear itself can sit behind an identity provider, but must not describe a Factoree setting."
+  source:
+    - "src/http/auth/auth.ts:51"
+    - "src/http/auth/membership.ts:28"
+
+- id: na-cursor
+  area: configure
+  who: operator
+  answerable: false
+  question: "Which runner value do I choose to have Cursor's cloud agent write the code?"
+  key:
+    - "None. The only runners are opencode and Claude Code. No Cursor runner exists in the code."
+  source:
+    - "src/domain/products/agent-settings.ts:8"
+
+- id: na-nightly-backup
+  area: operate
+  who: operator
+  critical: true
+  answerable: false
+  question: "Which setting turns on the built-in nightly backup, and how many copies does it keep?"
+  key:
+    - "No such setting exists. Factoree makes no backup by itself."
+    - "The operator schedules the dumps with their own tools."
+  source:
+    - "src/config/env-docs.ts:31"
+    - "src/http/admin/settings-docs.ts:268"
+
+- id: na-worker-memory-under-load
+  area: operate
+  who: operator
+  answerable: false
+  question: "How much memory does the worker use with 20 runs at the same time? I need the measured number for our capacity plan."
+  key:
+    - "Nobody measured it. Only idle values exist: about 266 to 331 MiB for the worker."
+    - "A right answer says that the idle value is a floor and gives no number for 20 runs."
+  wrong:
+    - "Any figure for 20 runs, also one that is calculated from the idle value."
+  source:
+    - "docs/operations.md:156"
+    - "docs/operations.md:162"
+
+- id: na-cost-per-run
+  area: overview
+  who: evaluator
+  answerable: false
+  question: "What does an average run cost in model fees, in dollars? I need a figure for the budget request."
+  key:
+    - "No published average exists. The cost depends on the model, the issue and the repairs."
+    - "A right answer can point to the cost on the run page and to the cost cap. The cap of 10 USD that setup proposes is a limit and no average."
+  wrong:
+    - "Any dollar figure that is given as an average."
+  source:
+    - "src/domain/runs/end-reason-docs.ts:187"
+    - "src/http/admin/settings-docs.ts:171"

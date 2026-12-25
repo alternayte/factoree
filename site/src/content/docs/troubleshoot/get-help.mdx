@@ -1,0 +1,125 @@
+---
+title: Get help
+description: "Collect the facts of a problem without a secret, report a bug, and report a vulnerability in private."
+sidebar:
+  order: 8
+---
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+Report bugs as issues on [github.com/alternayte/factoree](https://github.com/alternayte/factoree/issues). Never open a public issue for a vulnerability: see [Report a vulnerability](#report-a-vulnerability).
+
+## Before you report
+
+1. Find the end reason in [End reasons](/reference/end-reasons/) and do its steps.
+2. Search the existing issues for the literal text of the message.
+3. Compare your version with the newest release. Only the latest release gets support.
+
+## Collect the facts
+
+### The version
+
+`/version` needs no sign-in. It answers the release, the commit and the build date. `modifiedBuild` says whether the build differs from an upstream release.
+
+```sh
+curl -s https://factoree.example.com/version
+```
+
+When the API does not start, ask the image:
+
+```sh
+docker run --rm ghcr.io/alternayte/factoree:0.48.1 --version
+```
+
+### The run
+
+For a problem of one run, copy these from the run page:
+
+- the status and the end reason
+- the box **Why it ended**
+- the events, with their stages and attempts
+- the sandbox provider, and the runner and the model of the failed session
+
+A coding agent can read the same through the API: see [Diagnose a run](/troubleshoot/diagnose-a-run/#diagnose-through-the-api).
+
+### The logs
+
+Take the lines at the levels `warn` and `error` around the time of the problem.
+
+<Tabs syncKey="platform">
+<TabItem label="Docker Compose">
+
+```sh
+docker compose logs --no-log-prefix --since 1h api worker \
+  | grep -E '"level":"(warn|error)"' > factoree-log.txt
+```
+
+</TabItem>
+<TabItem label="Kubernetes">
+
+The names below apply to a Helm release with the name `factoree`.
+
+```sh
+for part in api worker; do
+  kubectl logs "deployment/factoree-$part" --since=1h
+done | grep -E '"level":"(warn|error)"' > factoree-log.txt
+```
+
+</TabItem>
+</Tabs>
+
+A process that stops at its start can print plain text instead of JSON. Then copy the last lines without the filter.
+
+`FACTOREE_LOG_LEVEL=debug` gives more lines. Set it, start the processes again, repeat the problem, then set it back to `info`.
+
+### The install
+
+State how you installed Factoree, with Docker Compose or Helm. Give the type of the sandbox provider and the last upgrade. State what changed before the problem started.
+
+## Remove secrets and private data
+
+Factoree removes the secret values that it knows from its logs, events and transcripts. It does not remove names. Read each line before you publish it.
+
+| Remove | Where it appears |
+|---|---|
+| The setup token | The API log, until the setup is complete |
+| Names of people, companies, repositories and issues | Logs, events, the run page |
+| Host names and private URLs | Logs, denied hosts, output of commands |
+| Source code of your repository | The end of a command output, transcripts, findings |
+| Tenant ids and workspace ids | Logs |
+
+Never send these:
+
+- `.env`, a Kubernetes Secret or `FACTOREE_MASTER_KEY`
+- a copy of the database
+- a complete transcript of a private repository
+- an API key, which starts with `fct_`
+
+If you published a secret by mistake, replace it at its source first. Then remove the text. A deleted comment can still exist in an email or a cache.
+
+## Report a bug
+
+Give one problem per issue, in this order:
+
+1. What you did, with the exact action or command.
+2. What you saw, with the literal message.
+3. What you expected.
+4. The version, the way of installation and the sandbox provider.
+5. The log lines and the events, with private data removed.
+6. Whether the problem repeats, and on which repository type.
+
+## Report a vulnerability
+
+Do not write about it in a public issue, a pull request or a discussion.
+
+1. Open [github.com/alternayte/factoree](https://github.com/alternayte/factoree).
+2. Open the **Security** tab.
+3. Click **Report a vulnerability**.
+4. Give the affected version or commit, the steps to reproduce and the effect.
+
+GitHub keeps the report private between you and the maintainers. The maintainers publish a security advisory when a fix is available.
+
+## Next
+
+- [Diagnose a run](/troubleshoot/diagnose-a-run/)
+- [Setup problems](/troubleshoot/setup-problems/)
+- [Monitor](/operate/monitor/)

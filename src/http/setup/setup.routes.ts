@@ -307,6 +307,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
       schema: {
         tags: TAGS,
         operationId: "getSetupState",
+        summary: "Read the setup state",
+        description: "Answers only whether setup is complete.",
         response: { 200: schemaOf(z.object({ completed: z.boolean() })) },
       },
     },
@@ -371,6 +373,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "getSetupStatus",
+          summary: "Read the setup steps",
+          description: "Answers each step of setup and whether it is done.",
           security: SETUP_SECURITY,
           response: { 200: schemaOf(setupStatusSchema), 401: errorSchema, 410: errorSchema },
         },
@@ -384,6 +388,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "createGitHubAppManifest",
+          summary: "Create the GitHub App manifest",
+          description: "Stores the GitHub URLs. Answers the manifest, and the GitHub page to which the browser posts it.",
           security: SETUP_SECURITY,
           body: schemaOf(manifestSchema),
           response: {
@@ -420,6 +426,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "convertGitHubAppManifest",
+          summary: "Store the new GitHub App",
+          description: "Exchanges the code from GitHub for the identity and the keys of the App, and stores them.",
           security: SETUP_SECURITY,
           body: schemaOf(conversionSchema),
           response: { 200: schemaOf(setupStatusSchema), 400: errorSchema, 401: errorSchema, 502: errorSchema },
@@ -459,6 +467,7 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "putLinearApp",
+          summary: "Store the Linear app credentials",
           security: SETUP_SECURITY,
           body: schemaOf(linearAppSchema),
           response: { 200: schemaOf(setupStatusSchema), 401: errorSchema, 422: errorSchema },
@@ -478,6 +487,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "startSetupLinearInstall",
+          summary: "Start the Linear app installation",
+          description: "Answers the Linear URL that the browser opens.",
           security: SETUP_SECURITY,
           response: { 200: schemaOf(z.object({ url: z.string() })), 401: errorSchema, 409: errorSchema },
         },
@@ -503,6 +514,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "adoptSetupLinearInstall",
+          summary: "Use a stored Linear installation",
+          description: "Reads the teams with the stored token first. It also unbinds each GitHub installation that belongs to a different App.",
           security: SETUP_SECURITY,
           body: schemaOf(adoptSchema),
           response: { 200: schemaOf(setupStatusSchema), 401: errorSchema, 404: errorSchema, 422: errorSchema },
@@ -557,6 +570,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "bindGitHubInstallation",
+          summary: "Bind a GitHub App installation",
+          description: "Asks GitHub to confirm the installation. Then it starts the discovery of its repositories.",
           security: SETUP_SECURITY,
           body: schemaOf(installationSchema),
           response: {
@@ -608,6 +623,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "putSandbox",
+          summary: "Store the first sandbox provider",
+          description: "Creates or changes the first provider and starts new warm snapshots.",
           security: SETUP_SECURITY,
           body: schemaOf(sandboxSchema),
           response: { 200: schemaOf(setupStatusSchema), 401: errorSchema, 422: errorSchema },
@@ -657,6 +674,7 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "listSetupLinearTeams",
+          summary: "List the Linear teams for setup",
           security: SETUP_SECURITY,
           response: { 200: schemaOf(z.array(linearTeamSchema)), 401: errorSchema, 409: errorSchema },
         },
@@ -674,6 +692,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "createSetupProduct",
+          summary: "Create the first product",
+          description: "Creates and activates the product, and stores its model key.",
           security: SETUP_SECURITY,
           body: schemaOf(productBodySchema),
           response: {
@@ -747,6 +767,8 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
         schema: {
           tags: TAGS,
           operationId: "completeSetup",
+          summary: "Complete the setup",
+          description: "Refuses while a step is not done. After it, the setup token opens nothing.",
           security: SETUP_SECURITY,
           response: { 200: schemaOf(setupStatusSchema), 401: errorSchema, 409: errorSchema },
         },

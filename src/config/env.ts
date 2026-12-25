@@ -32,66 +32,69 @@ const PREVIOUS_EQUALS = {
  * `FACTOREE_` prefix. The GitHub App, the Linear app, the sandbox provider, the git author and
  * every Product setting live in the database, and no setting there has a fallback here.
  */
-const schema = z
-  .object({
-    FACTOREE_DATABASE_URL: z.string().min(1),
-    ...masterKeyFields,
-    FACTOREE_TEMPORAL_ADDRESS: z.string().min(1).default("localhost:7233"),
-    FACTOREE_TEMPORAL_NAMESPACE: z.string().min(1).default("default"),
-    FACTOREE_TEMPORAL_TASK_QUEUE: z.string().min(1).default("factoree"),
-    FACTOREE_TEMPORAL_API_KEY: z.string().min(1).optional(),
-    // The URL a browser, GitHub and Linear reach the API at. Webhook and callback URLs derive from it.
-    FACTOREE_PUBLIC_URL: z
+const fields = z.object({
+  FACTOREE_DATABASE_URL: z.string().min(1),
+  ...masterKeyFields,
+  FACTOREE_TEMPORAL_ADDRESS: z.string().min(1).default("localhost:7233"),
+  FACTOREE_TEMPORAL_NAMESPACE: z.string().min(1).default("default"),
+  FACTOREE_TEMPORAL_TASK_QUEUE: z.string().min(1).default("factoree"),
+  FACTOREE_TEMPORAL_API_KEY: z.string().min(1).optional(),
+  // The URL a browser, GitHub and Linear reach the API at. Webhook and callback URLs derive from it.
+  FACTOREE_PUBLIC_URL: z
+    .string()
+    .url()
+    .transform((value) => value.replace(/\/+$/, "")),
+  // docs/specs/sandbox-url.md. The base URL at which a sandbox reaches the context and retro
+  // gateways, for an install whose public URL is private. Empty means the public URL.
+  FACTOREE_SANDBOX_URL: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z
       .string()
       .url()
-      .transform((value) => value.replace(/\/+$/, "")),
-    // docs/specs/sandbox-url.md. The base URL at which a sandbox reaches the context and retro
-    // gateways, for an install whose public URL is private. Empty means the public URL.
-    FACTOREE_SANDBOX_URL: z.preprocess(
-      (value) => (value === "" ? undefined : value),
-      z
-        .string()
-        .url()
-        .transform((value) => value.replace(/\/+$/, ""))
-        .optional(),
-    ),
-    FACTOREE_PORT: z.coerce.number().int().positive().default(3000),
-    // docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics here.
-    FACTOREE_WORKER_PORT: z.coerce.number().int().positive().default(3001),
-    // docs/specs/run-visibility.md. The Temporal UI inside the stack, for example
-    // http://temporal-ui:8080. Unset means /temporal answers 404.
-    FACTOREE_TEMPORAL_UI_URL: z.string().url().optional(),
-    FACTOREE_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    // Test only. The local sandbox runs the agent as the worker user, and that user can read the
-    // worker environment, which holds the master key. Only a developer machine may accept that,
-    // and it must say so. Without this value the install settings refuse the local provider.
-    FACTOREE_UNSAFE_LOCAL_SANDBOX: z.literal("1").optional(),
-    FACTOREE_SANDBOX_LOCAL_ROOT: z.string().min(1).default("/tmp/factoree-sandboxes"),
-    // Test only. "filesystem" keeps visual evidence on the worker disk instead of Linear.
-    // docs/specs/s3-object-store.md. When set, it wins over the Evidence store choice and locks it.
-    FACTOREE_EVIDENCE_STORAGE: z.enum(["filesystem", "linear", "s3"]).optional(),
-    FACTOREE_EVIDENCE_LOCAL_ROOT: z.string().min(1).default("/tmp/factoree-evidence"),
-    // docs/specs/retro-agent.md. The S3-compatible bucket of kept transcripts. Each one set wins
-    // over the install setting of the same name, and the Settings page shows that field locked.
-    // docs/specs/s3-object-store.md. The object store. Each wins over its install setting and over its 0.23 alias below.
-    FACTOREE_S3_ENDPOINT: z.string().url().optional(),
-    FACTOREE_S3_BUCKET: z.string().min(1).optional(),
-    FACTOREE_S3_REGION: z.string().min(1).optional(),
-    FACTOREE_S3_ACCESS_KEY: z.string().min(1).optional(),
-    FACTOREE_S3_SECRET_KEY: z.string().min(1).optional(),
-    FACTOREE_TRANSCRIPT_S3_ENDPOINT: z.string().url().optional(),
-    FACTOREE_TRANSCRIPT_S3_BUCKET: z.string().min(1).optional(),
-    FACTOREE_TRANSCRIPT_S3_REGION: z.string().min(1).optional(),
-    FACTOREE_TRANSCRIPT_S3_ACCESS_KEY: z.string().min(1).optional(),
-    FACTOREE_TRANSCRIPT_S3_SECRET_KEY: z.string().min(1).optional(),
-    // docs/specs/retro-web-research.md. The Exa key of the retro gateway. It wins over the install setting.
-    FACTOREE_WEB_SEARCH_EXA_API_KEY: z.string().min(1).optional(),
-    // docs/specs/self-retro.md, DI-21.431. The runner credential of the self retro and its environment
-    // name (default ANTHROPIC_API_KEY). The value wins over the install setting and locks it.
-    FACTOREE_SELF_RETRO_CREDENTIAL: z.string().min(1).optional(),
-    FACTOREE_SELF_RETRO_CREDENTIAL_NAME: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).optional(),
-  })
-  .refine(previousDiffers, PREVIOUS_EQUALS);
+      .transform((value) => value.replace(/\/+$/, ""))
+      .optional(),
+  ),
+  FACTOREE_PORT: z.coerce.number().int().positive().default(3000),
+  // docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics here.
+  FACTOREE_WORKER_PORT: z.coerce.number().int().positive().default(3001),
+  // docs/specs/run-visibility.md. The Temporal UI inside the stack, for example
+  // http://temporal-ui:8080. Unset means /temporal answers 404.
+  FACTOREE_TEMPORAL_UI_URL: z.string().url().optional(),
+  FACTOREE_LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  // Test only. The local sandbox runs the agent as the worker user, and that user can read the
+  // worker environment, which holds the master key. Only a developer machine may accept that,
+  // and it must say so. Without this value the install settings refuse the local provider.
+  FACTOREE_UNSAFE_LOCAL_SANDBOX: z.literal("1").optional(),
+  FACTOREE_SANDBOX_LOCAL_ROOT: z.string().min(1).default("/tmp/factoree-sandboxes"),
+  // Test only. "filesystem" keeps visual evidence on the worker disk instead of Linear.
+  // docs/specs/s3-object-store.md. When set, it wins over the Evidence store choice and locks it.
+  FACTOREE_EVIDENCE_STORAGE: z.enum(["filesystem", "linear", "s3"]).optional(),
+  FACTOREE_EVIDENCE_LOCAL_ROOT: z.string().min(1).default("/tmp/factoree-evidence"),
+  // docs/specs/retro-agent.md. The S3-compatible bucket of kept transcripts. Each one set wins
+  // over the install setting of the same name, and the Settings page shows that field locked.
+  // docs/specs/s3-object-store.md. The object store. Each wins over its install setting and over its 0.23 alias below.
+  FACTOREE_S3_ENDPOINT: z.string().url().optional(),
+  FACTOREE_S3_BUCKET: z.string().min(1).optional(),
+  FACTOREE_S3_REGION: z.string().min(1).optional(),
+  FACTOREE_S3_ACCESS_KEY: z.string().min(1).optional(),
+  FACTOREE_S3_SECRET_KEY: z.string().min(1).optional(),
+  FACTOREE_TRANSCRIPT_S3_ENDPOINT: z.string().url().optional(),
+  FACTOREE_TRANSCRIPT_S3_BUCKET: z.string().min(1).optional(),
+  FACTOREE_TRANSCRIPT_S3_REGION: z.string().min(1).optional(),
+  FACTOREE_TRANSCRIPT_S3_ACCESS_KEY: z.string().min(1).optional(),
+  FACTOREE_TRANSCRIPT_S3_SECRET_KEY: z.string().min(1).optional(),
+  // docs/specs/retro-web-research.md. The Exa key of the retro gateway. It wins over the install setting.
+  FACTOREE_WEB_SEARCH_EXA_API_KEY: z.string().min(1).optional(),
+  // docs/specs/self-retro.md, DI-21.431. The runner credential of the self retro and its environment
+  // name (default ANTHROPIC_API_KEY). The value wins over the install setting and locks it.
+  FACTOREE_SELF_RETRO_CREDENTIAL: z.string().min(1).optional(),
+  FACTOREE_SELF_RETRO_CREDENTIAL_NAME: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).optional(),
+});
+
+const schema = fields.refine(previousDiffers, PREVIOUS_EQUALS);
+
+/** docs/specs/docs-site.md. The variables, for the reference page. `ENV_DOCS` describes each one. */
+export const ENV_FIELDS = fields.shape;
 
 export type Env = z.infer<typeof schema>;
 

@@ -64,7 +64,7 @@ export const registerInstallationRoutes = (
       schema: {
         tags: ["workspaces"],
         operationId: "putGitHubInstallation",
-        summary: "Binds a GitHub App installation to a workspace and reads its repositories",
+        summary: "Bind a GitHub installation",
         security: SESSION_SECURITY,
         body: schemaOf(gitHubInstallationSchema),
         response: {

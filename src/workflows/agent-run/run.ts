@@ -19,6 +19,7 @@ import type { AgentSessionRole, BackgroundSessionRole } from "~/domain/runs/agen
 import type { SandboxRef } from "~/domain/runs/sandbox.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
+import { HUMAN_WAIT_LIMIT_MS, MAX_QUESTION_ROUNDS } from "../../domain/runs/run-limits.js";
 import { stopResponse, type StopRequest } from "../../domain/runs/run-stop.js";
 import { INTERNAL_ERROR_SENTENCE } from "../../domain/runs/failure-cause.js";
 import { queuedMessage } from "../../domain/runs/run-slots.js";
@@ -43,20 +44,10 @@ import { PATCH } from "./patches.js";
 import { postSessionProgress } from "./session-progress.js";
 import type { AgentRunWorkflowInput, AgentRunWorkflowResult, RunSnapshot } from "./types.js";
 
-/**
- * SDD section 8 and SDD section 23 put no bound on the elicitation loop. Five rounds cover a
- * realistic clarification, and then Factoree stops. Refinement and conflict resolution share the
- * five rounds. See DI-4.6.
- */
-export const MAX_QUESTION_ROUNDS = 5;
-
 /** docs/specs/release-0-1-0.md, DI-15.13. How often a queued Run asks for a slot of its Product. */
 const RUN_SLOT_POLL_MS = 20_000;
 /** DI-15.14. How long a Run waits before it asks the sandbox provider for a slot again. */
 const SANDBOX_SLOT_POLL_MS = 30_000;
-
-/** docs/specs/unattended-runs.md. The longest one wait for a human answer. Then the Run ends on its question. */
-export const HUMAN_WAIT_LIMIT_MS = 24 * 60 * 60_000;
 
 const TIMEOUT_MESSAGE = "Factoree stopped the Run because it reached the maximum Run duration.";
 

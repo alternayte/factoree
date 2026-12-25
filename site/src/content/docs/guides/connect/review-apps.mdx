@@ -1,0 +1,84 @@
+---
+title: Work with review apps
+description: "How Factoree handles the findings of other GitHub Apps that review its pull requests, and how to mute an app or limit the follow-up runs."
+since: 0.22.0
+specs: [pr-feedback-loop]
+sidebar:
+  order: 13
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [review app](/reference/glossary/) is a GitHub App, other than Factoree, that submits a review on a Factoree pull request. When the app is not satisfied, Factoree reads its findings, repairs the real defects and answers the others.
+
+You connect nothing. Factoree sees a review app when it submits its first review on a pull request of Factoree. You only choose which apps to mute and how many follow-up runs may start.
+
+## What you need
+
+- The review app, installed on the repository on GitHub.
+- A GitHub App of Factoree that accepted every permission and event. See [Accept new permissions](/guides/connect/github/#accept-new-permissions).
+
+## What Factoree does with a review
+
+1. **It waits.** The [settle](/reference/glossary/) ends when no check of a review app is pending and no new review arrived for 2 minutes. It can end earlier, when every review app completed its check on the commit. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes.
+2. **It reads the findings.** It reads an app whose check did not pass, or an app with no check that has an open thread without an answer. The findings are the open threads, the annotations of the checks and the text of the reviews. Factoree leaves an app alone when its check passed.
+3. **It triages them.** A fresh reviewer session keeps only a finding with a concrete defect, a rule and evidence. This is the [finding triage](/reference/glossary/).
+4. **It repairs the kept ones.** One [PR follow-up run](/reference/glossary/) takes them all, verifies the change and pushes one new commit. One run takes at most 50 findings.
+5. **It answers.** A repaired finding gets "Fixed in" with the commit in its thread. A finding with no thread is a line in one comment on the pull request. A dropped finding gets the reason. Factoree never resolves a thread.
+
+If the run has only these findings and the triage keeps none, Factoree changes nothing, and the run does not count toward the limit.
+
+A CI check that fails on the pull request and did not fail on the base also starts a follow-up run. That run counts toward the limit.
+
+## Mute an app or change the limit
+
+<Steps>
+
+1. Open the product and go to **Review apps**.
+
+2. In **Muted review apps**, enter the slug of each app whose reviews Factoree must ignore, one per line. The slug is the last part of the URL of the app on GitHub. You can mute up to 50.
+
+3. In **Limits**, set **Automatic follow-ups per PR**. The default is 3, and the range is 1 to 20. It counts the follow-up runs that review apps and failed CI checks start on one pull request.
+
+4. Click **Save product**.
+
+</Steps>
+
+<Shot name="products-review-apps" alt="The muted review apps of a product and the switch for the early Sayso review." />
+
+At the limit, Factoree posts "Needs your attention" on the pull request and names what still fails. It starts no more runs for review findings and failed CI checks there. A conflict with the base branch can still start one.
+
+A human decision has no limit and skips the triage: a "request changes" review, a mention of Factoree by a person with write access, or a reply in Linear. See [Review a pull request](/guides/work/review-a-pull-request/).
+
+## Auto-merge
+
+At [autonomy level](/concepts/system/autonomy-levels/) L4, a review app can hold the merge. Factoree does not merge while a check of the app is pending or did not pass. If the app has no check, an open thread that has no answer holds the merge. The threads and comments of a muted app hold nothing. Its open "request changes" review still holds the merge, and its checks count as CI checks: a pending one holds the merge, and so does a failed one, unless it also failed on the base commit. For Sayso in the mode `comment` or `gate`, its review decides and not its check: an open blocker or confirmed major holds the merge. The branch rules of GitHub also apply.
+
+## Sayso
+
+Sayso can review a patch before its pull request opens. That needs a connection. See [Connect Sayso](/guides/connect/sayso/).
+
+With the connection, and with the mode `comment` or `gate` for the repository in Sayso, Factoree acts only on a blocker or a confirmed major after the pull request opens. These findings skip the triage. Factoree does not answer the other findings of Sayso, and a review that a person overrode starts nothing. With the mode `off` or `shadow`, or for a repository that Sayso does not know, Factoree treats Sayso as any other review app.
+
+## Test it
+
+Open a pull request of Factoree where the check of the app did not pass. After the settle, a follow-up run starts. When it ends, the threads of the app have an answer from Factoree. The `Factoree` check on the pull request shows what Factoree does now.
+
+## When it breaks
+
+| Symptom | Cause and repair |
+|---|---|
+| Factoree does not react to an app | Its check passed, it submitted no review, it is muted, or the limit is reached. |
+| Factoree does not react to any thread or comment | The GitHub App did not accept the review events. Accept them in GitHub. |
+| Factoree starts too many follow-up runs | Lower **Automatic follow-ups per PR**, or mute the app. A failed check of a muted app still starts a run, as each CI check does. |
+| Factoree dropped a finding that you want repaired | Mention Factoree in the thread and say what to change. Your decision skips the triage. |
+
+## Stop it
+
+Mute an app to make Factoree ignore its reviews. Factoree then treats its checks as CI checks. To stop those too, turn off the check in the app or uninstall the app on GitHub. A muted app can still write reviews, and people can still read them.
+
+## Related
+
+- [Review, merge and deploy](/concepts/run/review-merge-deploy/)
+- [Follow-up runs and other run kinds](/concepts/beyond/run-kinds/)
+- [GitHub and Linear access](/reference/github-permissions/)

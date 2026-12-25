@@ -5,8 +5,9 @@ export default tseslint.config(
   // holds the operator scripts. They are not TypeScript files, and no tsconfig project contains
   // them, so the typed config cannot parse them.
   // `ui/` is its own npm project with its own ESLint config, and `npm run ui:lint` runs it.
+  // `site/` is its own npm project too: Astro checks it in `just docs`.
   // `.claude/` holds agent worktrees, which are other checkouts of this repository.
-  { ignores: ["dist/**", "node_modules/**", "*.mjs", "tests/live/*.mjs", "tools/local/*.mjs", "ui/**", ".claude/**"] },
+  { ignores: ["dist/**", "node_modules/**", "*.mjs", "tests/live/*.mjs", "tools/local/*.mjs", "ui/**", "site/**", ".claude/**"] },
   ...tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {

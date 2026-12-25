@@ -1,0 +1,166 @@
+---
+title: Monitor an install
+description: "The health endpoints, the metrics with alert rules, the logs, the audit records and the Temporal UI of an install."
+sidebar:
+  order: 5
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+Watch three things: the health of the two processes, the runs that fail, and the webhooks that do not arrive. Factoree sends no alert itself. It gives the data to your monitoring.
+
+## Health endpoints
+
+| Process | Endpoint | 200 means |
+|---|---|---|
+| API, port 3000 | `/healthz` | The process answers. |
+| API, port 3000 | `/readyz` | PostgreSQL answers too. |
+| API, port 3000 | `/version` | It returns the version, the commit and the build date. |
+| Worker, port 3001 | `/healthz` | The worker polls Temporal, and its last good check of Temporal is at most 60 seconds old. |
+| Worker, port 3001 | `/readyz` | The same, and PostgreSQL answers. |
+
+Each failed check returns `503`. The endpoints need no sign-in. Point an external check at `https://factoree.example.com/readyz`.
+
+Docker Compose and the Helm chart already use these endpoints. `docker compose ps` shows the result, and Kubernetes restarts a worker that fails `/healthz`. Compose shows an unhealthy container and does not restart it.
+
+<Aside type="caution">
+The worker port has no authentication. Do not publish it. Compose and the chart keep it inside.
+</Aside>
+
+## Metrics
+
+The worker holds almost every `factoree_*` metric, so scrape the worker first.
+
+<Tabs syncKey="install">
+<TabItem label="Docker Compose">
+
+Run Prometheus on the network of the compose project, `factoree_default`:
+
+```yaml
+scrape_configs:
+  - job_name: factoree-worker
+    static_configs:
+      - targets: ["worker:3001"]
+```
+
+</TabItem>
+<TabItem label="Helm">
+
+With the Prometheus operator, let the chart create a `PodMonitor`. Set the labels that your Prometheus selects.
+
+```yaml
+worker:
+  metrics:
+    podMonitor:
+      enabled: true
+      labels:
+        release: prometheus
+```
+
+</TabItem>
+</Tabs>
+
+The API has `/metrics` too. A scraper needs an [API key](/guides/background/api-keys-and-scripts/) as a bearer token, and a signed-in person can open it in the browser. It adds the answers and stops of people, so most installs do not need it.
+
+### Alerts to start with
+
+```yaml
+groups:
+  - name: factoree
+    rules:
+      - alert: FactoreeRunsFailed
+        expr: |
+          sum by (tenant_id, product_id, category) (
+            (factoree_runs_failed_total unless factoree_runs_failed_total offset 1h)
+            or increase(factoree_runs_failed_total[1h])
+          ) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Runs of product {{ $labels.product_id }} failed with category {{ $labels.category }}"
+
+      - alert: FactoreeNoRunEnded
+        expr: |
+          (sum(
+            (factoree_run_duration_seconds_count unless factoree_run_duration_seconds_count offset 6h)
+            or increase(factoree_run_duration_seconds_count[6h])
+          ) or vector(0)) == 0
+          and on () sum(max by (tenant_id, product_id) (factoree_active_runs)) > 0
+        for: 2h
+        labels: { severity: critical }
+        annotations:
+          summary: "No run ended in 6 hours while runs are active"
+
+      # This rule needs kube-state-metrics. Use the name of your worker deployment.
+      - alert: FactoreeWorkerNotReady
+        expr: kube_deployment_status_replicas_unavailable{deployment="factoree-worker"} > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "A Factoree worker is not ready for 5 minutes"
+```
+
+Read two metrics with care:
+
+- `factoree_active_runs` comes from the database, so each worker reports the full number. Use `max`, not `sum`, over the workers. It also counts a run that waits for an answer or a blocker, so `FactoreeNoRunEnded` can fire when each open run waits for a person. The `for: 2h` gives the first run after a quiet time room to end.
+- A counter with labels does not exist until its first event, and then it starts at 1. `increase()` alone misses that first event, for example the first failure after a restart. The `unless` part of the two rules counts it.
+
+[Metrics](/reference/metrics/) lists every metric with its labels.
+
+## Webhook health
+
+**Install settings > Webhook health** shows the last accepted delivery from GitHub and from Linear.
+
+<Shot name="settings-webhook-health" alt="The webhook health: the last delivery from GitHub and from Linear, one failed delivery and two redeliveries." />
+
+- **GitHub.** Each 15 minutes, Factoree asks GitHub which deliveries failed, and has GitHub send each one again, at most 3 times. The section lists the failed deliveries of the last 24 hours.
+- **Linear.** Factoree can only watch. It warns after 24 hours with no delivery. A quiet day is a normal cause.
+- **Webhook secret mismatch.** The stored secret is not the secret of the sender. For Linear, copy the webhook signing secret again into **Install settings > Linear app**. For GitHub, enter the secret of the GitHub App in **Install settings > GitHub App**. See [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/).
+
+**Host credential health** (**Preview**) lists each private host that refuses a stored credential. Factoree tests the credentials every 6 hours.
+
+<Shot name="settings-host-credential-health" alt="Host credential health: npm.acme.example refuses the credential of the product Shop since 03:10." />
+
+## Logs
+
+Factoree writes one JSON object per line to the standard output of the API and the worker. The worker also passes on lines of the Temporal SDK. Those go to standard error as plain text, and the level and the removal of secrets below do not apply to them. Each line has `time`, `level` and `message`. A line about a run also has fields such as `tenant_id`, `product_id`, `run_id` and `step`. Factoree removes known secrets from each line.
+
+```sh
+docker compose logs worker --no-log-prefix | grep '"run_id":"<id>"'
+```
+
+Watch for these messages:
+
+| Message | Meaning |
+|---|---|
+| `the worker cannot reach Temporal` | Runs stand still. They continue when `the worker reaches Temporal again` follows. |
+| `open runs need an earlier release, so the worker does not start` | The [upgrade check](/operate/upgrade/#the-check-refuses) failed. |
+| `a sandbox whose delete failed is still not deleted` | The sandbox still uses room at the provider. Factoree tries again every 15 minutes. When the message repeats, delete the sandbox at the provider. |
+
+`FACTOREE_LOG_LEVEL` sets the lowest level: `debug`, `info` (the default), `warn` or `error`. Factoree does not keep its own logs. Send them to your log store.
+
+## Audit records
+
+Factoree writes one row for each call to the administration API: the person, the API key when there is one, the method, the route, the status code and the time. Reads count too. The UI uses the same API, so the rows cover the UI, except the setup wizard, the sign-in, the opened evidence at `/artifacts/` and the Temporal UI. No page shows them. Read them with SQL:
+
+```sh
+docker compose exec -T postgres psql -U factoree -c '
+  SELECT a."createdAt", u.email, a."apiKeyId", a.method, a.path, a."statusCode"
+  FROM "AdminAuditEntry" a LEFT JOIN auth_user u ON u.id = a."userId"
+  WHERE a.method <> $$GET$$
+  ORDER BY a."createdAt" DESC LIMIT 50'
+```
+
+A row holds the route, for example `/admin/runs/:id/stop`, and not the id or the body of the call. Factoree never deletes these rows.
+
+## Temporal UI
+
+Open `https://factoree.example.com/temporal` to see each workflow with its history. It helps when a run stands still with no message.
+
+It is read-only, and only an install admin can open it, because it shows the workflows of every workspace. Every other person gets `404`. With Helm, `temporalUi.enabled: false` turns it off, and the path then answers `404` for each person.
+
+## Related
+
+- [Diagnose a run](/troubleshoot/diagnose-a-run/)
+- [Size an install](/operate/size-an-install/)
+- [Metrics](/reference/metrics/)

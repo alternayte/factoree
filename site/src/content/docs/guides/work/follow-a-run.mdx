@@ -1,0 +1,79 @@
+---
+title: Follow a run
+description: "See what a run does now, read its checks, sessions and transcripts, and find why it ended."
+since: 0.3.0
+specs: [run-visibility]
+sidebar:
+  order: 3
+---
+import Shot from "../../../../components/Shot.astro";
+
+You can follow a [run](/reference/glossary/#run) in Linear, on its page in Factoree, or on the [factory floor](/guides/work/factory-floor/). Each member of the Linear workspace can read every run.
+
+## In Linear
+
+The agent session of the issue shows the result of each stage after it ends, the decisions that Factoree took and the result of the run. A long agent session also posts a line every 15 minutes.
+
+A long agent session writes one line every 15 minutes. The line names the role, the minutes and what the agent does now. When the agent has been silent for 2 minutes or more, the line also gives the time since its last output.
+
+The run ends with a [proof pack](/reference/glossary/#proof-pack) or with the reason for the failure and the step that you can take. A question gets an answer, the levels `L0` and `L1` give a report, and a stopped run says so.
+
+## The list of runs
+
+Open **Runs**. The newest run is first. Set the filters **Product** and **Status** to find a run. The column **Status** also shows the end reason of a failed run, and the blocker of a run that waits.
+
+<Shot name="runs-list-failed" alt="The runs list with the status filter on FAILED. Each row names the failure reason." />
+
+Click the work item to open the run. **Load older runs** shows the next rows.
+
+## The page of a run
+
+<Shot name="run-page" alt="The page of the run for FAC-107, ready for a human: the facts first and the stages below." />
+
+| Section | What it answers |
+|---|---|
+| **Run** | How long the run took, how long it waited, its cost, its repairs, its autonomy level and its [targets](/reference/glossary/#run-target) |
+| **Stages** | Which stages ended, how long each one took and how often it ran. The badge at the top shows the present stage |
+| **Events** | Each fault and each decision of Factoree, such as a failed command, a rejected plan, a retry or a repair |
+| **Agent sessions** | The model, the tokens, the time and the cost of each session. `cost unknown` means that the runner reported no cost |
+| **Transcripts** | The full output of each session, when the product keeps it |
+| **Assertions** | The result of each frozen criterion in each attempt |
+| **Review findings** | What the reviewer found, with the severity |
+| **Context search** | What the refiner searched and read in the context sources |
+| **Artifacts** | The screenshots, videos, traces and logs |
+| **Skills** | The skills that the run received. A green badge marks each one that an agent used |
+
+A run at `L0` shows **Report**. A run that only answered a question shows **Answer**.
+
+While a run works, load the page again to see the newest state. The page refreshes by itself only when somebody stopped the run, or for 5 minutes after you ask for a draft on it. The [factory floor](/guides/work/factory-floor/) shows the state live.
+
+Click **Linear issue** to go to the issue. A workspace admin also sees **Workflow in Temporal** when the run has started.
+
+## Read a transcript
+
+(Preview) Transcripts are off by default. A workspace admin turns on **Keep transcripts** in **Retro data** on the product page. Factoree then keeps the transcripts of new sessions. It removes secrets first. Every member of the workspace can read them.
+
+Click a transcript to open it. The page shows the text of the agent, each tool call and its output. **Download text** gives the text file.
+
+<Shot name="run-transcript" alt="The transcript of the first implementer session: the text of the agent, each tool call and its output." />
+
+A transcript is the output of an agent, and it is no evidence. Use the section **Assertions** to see what Factoree proved. Factoree deletes a transcript after **Retro data retention (days)**.
+
+## Find why a run ended
+
+<Shot name="run-failed-diagnosis" alt="The diagnosis of a failed run: the reason, the event that caused it and the host that the allow list does not hold." />
+
+A failed run shows its [diagnosis](/reference/glossary/#diagnosis) at the top. It gives the stage, the attempt, the event that caused the end, the command and its exit code. **Output tail** shows the last lines of the command.
+
+Two lists can name hosts:
+
+- **Denied by the egress log** lists hosts that the sandbox asked for and could not reach. It is a fact.
+- **Hosts in the output that the allow list does not hold** is a hint and not evidence. Check that the command needs the host before you add it to **Allowed domains**.
+
+[Diagnose a run](/troubleshoot/diagnose-a-run/) gives the next step for each cause.
+
+## Next
+
+- [Stop, draft or retry](/guides/work/stop-draft-retry/)
+- [Run states](/reference/run-states/)
+- [Limits and costs](/guides/configure/limits-and-costs/)

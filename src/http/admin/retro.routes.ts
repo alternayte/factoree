@@ -330,7 +330,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
 
   app.get<{ Querystring: { linearWorkspaceId: string } }>(
     "/admin/retro/settings",
-    { schema: { tags: TAGS, operationId: "getRetroSettings", security: SESSION_SECURITY, querystring: workspaceQuery, response: { 200: schemaOf(settingsViewSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "getRetroSettings", summary: "Read the retro settings", security: SESSION_SECURITY, querystring: workspaceQuery, response: { 200: schemaOf(settingsViewSchema), 404: errorSchema } } },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
       if (!tenant) return reply.code(404).send({ error: "tenant not found" });
@@ -344,6 +344,8 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "putRetroSettings",
+        summary: "Change the retro settings",
+        description: "Also updates the schedule.",
         security: SESSION_SECURITY,
         body: schemaOf(settingsBodySchema),
         response: { 200: schemaOf(settingsViewSchema), 400: errorSchema, 404: errorSchema },
@@ -372,7 +374,8 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "retryRetroSchedule",
-        summary: "Saves the Temporal Schedule from the stored retro settings again",
+        summary: "Save the retro schedule again",
+        description: "Use it after Temporal was unreachable during a save.",
         security: SESSION_SECURITY,
         body: schemaOf(workspaceBodySchema),
         response: { 200: schemaOf(settingsViewSchema), 400: errorSchema, 404: errorSchema },
@@ -394,6 +397,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "runRetroNow",
+        summary: "Start a retro",
         security: SESSION_SECURITY,
         body: schemaOf(workspaceBodySchema),
         response: { 202: schemaOf(z.object({ workflowId: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 503: errorSchema },
@@ -423,6 +427,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "listRetros",
+        summary: "List the retros",
         security: SESSION_SECURITY,
         querystring: schemaOf(listRetrosQuerySchema),
         response: {
@@ -442,7 +447,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/retros/:id",
     {
-      schema: { tags: TAGS, operationId: "getRetro", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(retroDetailSchema), 404: errorSchema } },
+      schema: { tags: TAGS, operationId: "getRetro", summary: "Read a retro", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(retroDetailSchema), 404: errorSchema } },
     },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
@@ -464,7 +469,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/retro/signal-results/:id",
     {
-      schema: { tags: TAGS, operationId: "getSignalResult", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(signalResultSchema), 404: errorSchema } },
+      schema: { tags: TAGS, operationId: "getSignalResult", summary: "Read a signal result", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(signalResultSchema), 404: errorSchema } },
     },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
@@ -491,7 +496,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/retro/web-results/:id",
     {
-      schema: { tags: TAGS, operationId: "getWebResult", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(webResultSchema), 404: errorSchema } },
+      schema: { tags: TAGS, operationId: "getWebResult", summary: "Read a web result", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(webResultSchema), 404: errorSchema } },
     },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
@@ -521,7 +526,8 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "createRetroFindingIssue",
-        summary: "Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.",
+        summary: "Create an issue from a finding",
+        description: "Factoree delegates the issue to itself, except for an idea finding.",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(workspaceBodySchema),
@@ -568,6 +574,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "dismissRetroFinding",
+        summary: "Dismiss a retro finding",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(workspaceBodySchema),
@@ -600,6 +607,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "listSignalSources",
+        summary: "List the signal sources",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -619,6 +627,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "createSignalSource",
+        summary: "Add a signal source",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(signalBodySchema),
@@ -643,6 +652,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "updateSignalSource",
+        summary: "Change a signal source",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string(), sourceId: z.string() })),
         body: schemaOf(signalBodySchema),
@@ -671,6 +681,7 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "deleteSignalSource",
+        summary: "Delete a signal source",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string(), sourceId: z.string() })),
         querystring: workspaceQuery,
@@ -691,7 +702,8 @@ export const registerRetroRoutes = (app: FastifyInstance, dependencies: RetroRou
       schema: {
         tags: TAGS,
         operationId: "testSignalSource",
-        summary: "Runs each query of an unsaved signal source and shows its size and its first 500 characters",
+        summary: "Test a signal source",
+        description: "Runs each query of the body and shows its size and its first 500 characters. It saves nothing.",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(signalBodySchema),

@@ -76,7 +76,7 @@ const copySchema = z
 export const actorOf = (request: { principal?: { userId: string; apiKeyId: string | null } | undefined }): string | null =>
   request.principal === undefined ? null : request.principal.apiKeyId === null ? request.principal.userId : `api-key:${request.principal.apiKeyId}`;
 
-const updateSchema = z
+export const productUpdateSchema = z
   .object({
     name: z.string().min(1),
     maxRunMinutes: z.number().int().positive().max(600),
@@ -179,6 +179,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "createProduct",
+        summary: "Create a product",
+        description: "The new product is pending until you activate it.",
         security: SESSION_SECURITY,
         body: schemaOf(createSchema),
         response: { 201: schemaOf(productSchema), 400: errorSchema, 404: errorSchema, 409: errorSchema },
@@ -233,6 +235,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "copyProduct",
+        summary: "Copy a product",
+        description: "The copy is pending. It takes the settings, the secrets, the host credentials and the sources, and no repository and no run.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -285,6 +289,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "listProducts",
+        summary: "List the products of a workspace",
         security: SESSION_SECURITY,
         querystring: workspaceQuery,
         response: { 200: schemaOf(z.array(productSchema)), 400: errorSchema, 404: errorSchema },
@@ -314,6 +319,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "getProduct",
+        summary: "Read a product",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -337,16 +343,18 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "updateProduct",
+        summary: "Change the product settings",
+        description: "Changes only the fields that the body holds. A change of the policy or of a cost limit goes into the policy history.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
-        body: schemaOf(updateSchema),
+        body: schemaOf(productUpdateSchema),
         response: { ...productResponse, 422: errorSchema },
       },
     },
     async (request, reply) => {
     const query = tenantQuerySchema.safeParse(request.query);
-    const body = updateSchema.safeParse(request.body);
+    const body = productUpdateSchema.safeParse(request.body);
     if (!query.success) return reply.code(400).send({ error: "invalid request" });
     if (!body.success) return reply.code(422).send({ error: body.error.flatten() });
     const tenant = await resolveTenant(query.data.linearWorkspaceId);
@@ -405,7 +413,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       }
     }
     // F8. The replaced `PUT /admin/projects/:id` route let an operator change the name and the
-    // maximum Run minutes too. `updateSchema` now covers those, so both writes must apply.
+    // maximum Run minutes too. `productUpdateSchema` now covers those, so both writes must apply.
     let product = null;
     if (body.data.name !== undefined || body.data.maxRunMinutes !== undefined) {
       product = await dependencies.products.update(tenant.id, request.params.id, {
@@ -552,6 +560,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "deleteProduct",
+        summary: "Delete a product",
+        description: "Refuses while the product has runs, because their evidence would go with it.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -591,6 +601,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "activateProduct",
+        summary: "Activate a product",
+        description: "Sets the default autonomy. The product then takes work.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -623,6 +635,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "getProductGitHubAccess",
+        summary: "Check the GitHub App access",
+        description: "Reads each installation of the product from GitHub and names each missing permission and event.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -694,6 +708,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "getProductAutoMergeAttention",
+        summary: "List pull requests without auto-merge",
+        description: "Lists the `L4` pull requests for which Factoree could not turn on auto-merge, with the reason.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -738,6 +754,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "listProductSecrets",
+        summary: "List the product secrets",
+        description: "Answers names and kinds, never a value.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -762,6 +780,8 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "putProductSecret",
+        summary: "Store a product secret",
+        description: "Creates or replaces the secret. No call reads the value back.",
         security: SESSION_SECURITY,
         params: secretParams,
         querystring: workspaceQuery,
@@ -818,6 +838,7 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
       schema: {
         tags: TAGS,
         operationId: "deleteProductSecret",
+        summary: "Delete a product secret",
         security: SESSION_SECURITY,
         params: secretParams,
         querystring: workspaceQuery,

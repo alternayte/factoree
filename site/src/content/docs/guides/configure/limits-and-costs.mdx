@@ -1,0 +1,97 @@
+---
+title: Set limits and costs
+description: "Limit the cost, the time and the repairs of a run, and know which setting to raise for each end reason."
+specs: [cost-limits]
+sidebar:
+  order: 7
+---
+import { Steps, Aside } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Each product has its own limits. This page shows what happens at a limit, and what to change. [Limits](/reference/limits/) lists every limit with its range.
+
+## Limit the cost
+
+<Steps>
+
+1. Open the product page and go to **Cost limits**.
+2. Write a value in **Cost cap per run (USD)**, in **Monthly budget (USD)**, or in both. An empty field means no limit.
+3. Click **Save product**.
+
+</Steps>
+
+<Shot name="products-cost" alt="The cost cap per run, the monthly budget and the spend of this month, with the runner that enforces each cap." />
+
+The first product, from the setup wizard, starts with a cap of 10 USD per run and a budget of 200 USD per month, unless you change the fields. Each other new product has no cost cap and no budget. Look at **Cost per run** in [Results](/guides/work/results/) first, and set the cap above the highest normal cost.
+
+### The cost cap of one run
+
+Factoree checks the cost before each agent session. At the cap, it starts no further session, ends the run with `COST_CAP_REACHED` and publishes nothing. When the run already made a patch, you can [publish it as a draft](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft), unless the review found a blocker, the run changed several repositories, or it followed up an open pull request.
+
+The section shows how exact the cap is for each role:
+
+| Text | Runner | Meaning |
+|---|---|---|
+| **enforced in session** | Claude Code | The session itself stops at the remaining amount |
+| **checked between sessions** | opencode | Factoree checks after each session, so one session can spend more than the cap |
+| **cost unknown** | Each runner | The newest session reported no cost. Factoree counts it as 0 |
+| **no cap per setup run** | Each runner | The role is Setup, Investigator, Mapper, Explorer or Refuter. The cost cap of a run does not cover it |
+
+A [follow-up run](/reference/glossary/#follow-up-run) has its own cap. A [recovery run](/reference/glossary/#recovery-run) gets only the amount that the failed run did not spend.
+
+### The monthly budget
+
+The budget counts the agent sessions of the product in one calendar month, in UTC. These are the runs, the setup runs and the background work: retros, test reviews, error watch and QA sweeps. The page shows all background work under retros. The cost of the sandboxes is not in the budget.
+
+| Spend | What happens |
+|---|---|
+| 80 percent | A warning shows on the product page and on **Runs** |
+| 100 percent | New runs wait as `WAITING_FOR_BUDGET`. A follow-up on an open pull request waits too, and the pull request shows it. Open runs finish |
+
+The waiting runs start when an admin raises the budget, or when the next month starts.
+
+## Set the limits of a run
+
+<Shot name="products-limits" alt="The limits of a product: parallel runs, run time, silence limit, sandbox retention, refiner criteria and repair budget." />
+
+| Setting | Default | What happens at the limit |
+|---|---|---|
+| **Parallel runs** | 2 | The next run waits as `QUEUED`, in the order of delegation |
+| **Run time limit (minutes)** | 90 | The run ends with `RUN_TIMEOUT`. Waits for a person, a run slot or a sandbox do not count |
+| **Silence limit (minutes)** | 10 | Factoree stops the silent session and tries once more. A session that still works gets at least 35 minutes. A second silence ends the run with `AGENT_HUNG`. For the implementer, the second try uses one repair, so with no repair left the run ends at once |
+| **Refiner criteria limit** | 20 | The run ends with `REFINEMENT_UNAVAILABLE` and asks you to split the issue |
+| **Repair budget (attempts)** | 2 | The next failed check, validation or review ends the run |
+| **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox. The time counts from the preparation of the sandbox, and starts again after a person answered a question of the run. Keep the value above **Run time limit (minutes)** |
+| **Automatic follow-ups per PR** | 3 | Factoree posts "Needs your attention" and starts no more automatic runs on the pull request |
+
+A silent session that uses the processor is not hung before 35 minutes. With Claude Code, the same holds for a session that waits for an open command. opencode does not report an open command. So with opencode, a command that is silent and uses no processor time, such as a wait for the network, ends the session at the silence limit.
+
+`repair.maxAttempts` in the [config.yaml](/reference/config-yaml/) of a repository replaces the repair budget of the product.
+
+**Base run** in the same section is a switch. When it is on, Factoree runs the checks of a passed run once on the old code, to see if each check depends on the change. When it is off, the run is shorter, and the proof pack cannot say this.
+
+## Which setting to raise
+
+Raise a limit only when the work needs it. First read the [diagnosis](/guides/work/follow-a-run/#find-why-a-run-ended).
+
+| End reason or state | Look at this first | Setting |
+|---|---|---|
+| `COST_CAP_REACHED` | Did repairs use the money? | **Cost cap per run (USD)** |
+| `RUN_TIMEOUT` | Is one check very slow? | **Run time limit (minutes)** |
+| `AGENT_HUNG` | Is the model provider slow or down? | **Silence limit (minutes)** |
+| `REFINEMENT_UNAVAILABLE` with the criteria limit in its message | Can you split the issue? | **Refiner criteria limit** |
+| `VERIFICATION_FAILED`, `VALIDATION_FAILED`, `REVIEW_BLOCKING_FINDINGS` | Does each repair fix something, or does the same check fail again? | **Repair budget (attempts)** |
+| `WAITING_FOR_BUDGET` | What does [Results](/guides/work/results/) show under **Cost**? | **Monthly budget (USD)** |
+| `QUEUED` | Do the sandbox providers have room? One run holds three sandbox slots | **Parallel runs** |
+
+When the same check fails in each attempt, a larger repair budget only costs more. Correct the issue or the configuration, and reply to start a follow-up run.
+
+<Aside>
+A change of a limit does not start a failed run again. Change the setting, then reply in the Linear agent session.
+</Aside>
+
+## Next
+
+- [Queues and limits](/concepts/system/queues-and-limits/)
+- [End reasons](/reference/end-reasons/)
+- [Size an install](/operate/size-an-install/)

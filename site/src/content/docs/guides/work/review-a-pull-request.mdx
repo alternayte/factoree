@@ -1,0 +1,116 @@
+---
+title: Review a pull request
+description: "Read what Factoree proved, ask for a change on GitHub, and know what it does with conflicts, failed CI and the merge."
+since: 0.22.0
+specs: [pr-feedback-loop, pr-comments, pr-live-state, pr-review-merge-and-deploy, pr-body-for-humans]
+sidebar:
+  order: 4
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A pull request of Factoree that is ready for review holds the exact patch that passed the checks. A draft can hold a patch that did not pass, and then says so at the top. You decide if the change is the right one.
+
+## Read the pull request
+
+<Steps>
+
+1. Read **Summary**.
+2. Open the files in **Where to look**, in their order. This list is a guide and no evidence.
+3. Read **What was asked**. It lists the frozen criteria, and what Factoree did not build.
+4. Look at **Needs your eye**. It holds the preview link and the screenshots that a person must judge.
+5. Read **What Factoree did not prove**. The text "Nothing." means that no criterion stays open. In a draft of a failed run, read the warning at the top instead.
+6. Read **Edited and deleted tests** when the section exists. It gives the reason for each one.
+7. Open **Proof pack** for the evidence of each check.
+
+</Steps>
+
+<Shot name="live/github-pr" alt="The pull request for FAC-107 on GitHub with its summary, the files to read first and the frozen criteria." />
+
+At level `L2` the pull request is a draft. Mark it as ready yourself after your review.
+
+## Ask for a change
+
+Use one of these four ways. Factoree takes each one as a [human decision](/reference/glossary/#human-decision):
+
+- Submit a review with **Request changes**, and write what must change.
+- Mention the GitHub App in a comment, for example `@factoree-acme show the count in the page title too`.
+- Mention the GitHub App in a line comment or in the text of a review.
+- Reply in the Linear agent session while the pull request is open.
+
+A comment without a mention starts nothing. A mention inside a quoted line or a code block starts nothing. A **Request changes** review with no text gives Factoree nothing to do.
+
+When a submitted review mentions Factoree, Factoree takes each line comment of that review. It applies a suggestion block as you wrote it. A comment in a pending review waits until you submit the review.
+
+### Who may ask
+
+On GitHub, the author must be a person with write, maintain or admin access to the repository. Factoree gives no answer and no reaction to another author. In Linear, a reply in the agent session is enough.
+
+### What happens next
+
+Factoree waits until the review is quiet for 2 minutes. Each new comment starts the 2 minutes again. It waits at most 30 minutes for a check of a review app that is still pending. Then one [PR follow-up run](/reference/glossary/#pr-follow-up-run) takes everything together. It runs the checks again and pushes one new commit.
+
+| Sign | Meaning |
+|---|---|
+| 👀 on your comment | Factoree took the comment |
+| 🚀 and "Done in" with the commit | The commit holds the change. A request outside a line thread gets a line that starts with "Done:" in one comment instead |
+| 🚀 and an answer | You asked a question. Factoree answered and changed nothing |
+| 😕 and "No change:" with the reason | Factoree did not change the code |
+| 😕 and "Run failed:" with the diagnosis | The follow-up run failed |
+
+Factoree answers a line comment in its thread. It never resolves a thread. You do that.
+
+There is no limit for the requests of people.
+
+## See what Factoree does now
+
+The check **Factoree** on the pull request names the present state, for example a wait for reviews, a follow-up run, or a hand-over to a person. Its text says what comes next. This check never fails, so do not use it to judge the code.
+
+<Shot name="live/github-state-check" alt="The check named Factoree on the pull request for FAC-107, with its present state and the next step." />
+
+## Review apps and failed CI
+
+Factoree also starts a follow-up run by itself when a CI check fails or when the base branch causes a conflict that it cannot merge. For failed CI checks and review findings together, 3 runs per pull request count by default, or per change set. After that, a person decides. Conflicts do not count, and a run that finds no real defect in the review findings does not count.
+
+Factoree also reads other [review apps](/reference/glossary/#review-app). It acts only on a finding with a concrete defect, and it answers each finding that it drops with the reason. When the check of the app passed, Factoree does not answer its findings. To make it act on one finding, mention the app and the label, for example `@factoree-acme fix S-1`.
+
+A failed CI check starts a follow-up run when the same check does not fail on the base branch.
+
+These automatic runs have a limit: **Automatic follow-ups per PR**, with the default 3. At the limit, Factoree posts "Needs your attention" and a person continues.
+
+## Conflicts
+
+A conflict with the base branch can also start a follow-up run. When GitHub reports a conflict, Factoree merges the base branch into the branch, runs the checks and pushes the merge commit. At `L4` it also does this when the base branch requires an up-to-date branch. When the merge leaves a conflict, or a check fails after it, a follow-up run repairs the code. This run does not count toward the limit.
+
+Factoree does this only when it verified the head commit. If you push a commit to the branch yourself, resolve a later conflict yourself. When Factoree cannot prepare the merge, it posts a notice, and a person resolves the conflict.
+
+If you push while a follow-up run works, Factoree keeps your commit and the run stops. When a person asked for the change, one new run starts from your commit. When a review app or a failed check started the run, Factoree waits for the next review or check.
+
+## Merge
+
+| Level | Who merges |
+|---|---|
+| `L2` | You mark the draft as ready and merge |
+| `L3` | You merge |
+| `L4` | No person. GitHub merges through auto-merge, or Factoree merges when GitHub allows it at once |
+
+At `L4`, this happens only when each of these is true:
+
+- Factoree verified the head commit.
+- The checks of the head commit passed. A check that also fails on the base branch does not count.
+- The check of each review app passed. An app with no check has no thread that Factoree did not answer.
+- No change request is open.
+
+A [change to a check](/guides/configure/check-file-policy/) can also hold the merge. If you turn auto-merge off, Factoree does not turn it on again.
+
+In a change set, merge the provider first. The status `factoree/change-set` on a consumer waits for it.
+
+After each pull request of the issue merges, Factoree moves the issue to the first completed state. If all of them close with no merge, it moves the issue back. Factoree then follows the GitHub deployments for 14 days. A failed deploy shows as "Needs your attention" in Linear, and a reply there starts a follow-up run.
+
+A mention on a merged or closed pull request starts no run. Delegate a new issue.
+
+## Next
+
+- [Review, merge and deploy](/concepts/run/review-merge-deploy/)
+- [Connect review apps](/guides/connect/review-apps/)
+- [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/)

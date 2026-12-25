@@ -11,7 +11,15 @@ const GRAPHQL_URL = "https://api.linear.app/graphql";
 const TIMEOUT_MS = 15_000;
 
 /** `actor=app` makes the token act as the Factoree agent, not as the person who installs it. */
-export const LINEAR_APP_SCOPES = ["read", "write", "app:assignable", "app:mentionable"];
+export const LINEAR_APP_SCOPES = ["read", "write", "app:assignable", "app:mentionable"] as const;
+
+/** docs/specs/docs-site.md. Why the app asks for each scope. A new one without a reason fails the type check. */
+export const LINEAR_SCOPE_REASONS: Record<(typeof LINEAR_APP_SCOPES)[number], string> = {
+  read: "Reads the delegated issue, its comments, its links, its blockers and the teams.",
+  write: "Posts in the agent session, changes the status of the issue, attaches the proof pack, and creates issues for findings.",
+  "app:assignable": "Lets a person delegate an issue to Factoree.",
+  "app:mentionable": "Lets a person mention Factoree in a comment.",
+};
 
 export const linearInstallUrl = (input: { clientId: string; redirectUri: string; state: string }): string =>
   `${AUTHORIZE_URL}?${new URLSearchParams({

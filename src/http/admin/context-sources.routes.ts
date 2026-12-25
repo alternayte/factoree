@@ -135,6 +135,8 @@ export const registerContextSourceRoutes = (
       schema: {
         tags: TAGS,
         operationId: "putContextSource",
+        summary: "Save a context source",
+        description: "Creates the source or replaces the one with the same id.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -196,6 +198,8 @@ export const registerContextSourceRoutes = (
       schema: {
         tags: TAGS,
         operationId: "testContextSource",
+        summary: "Test a context source",
+        description: "Reads the source with the settings of the body. It saves nothing.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -255,6 +259,7 @@ export const registerContextSourceRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listContextSources",
+        summary: "List the context sources",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -284,6 +289,7 @@ export const registerContextSourceRoutes = (
       schema: {
         tags: TAGS,
         operationId: "deleteContextSource",
+        summary: "Delete a context source",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string(), sourceId: z.string() })),
         querystring: workspaceQuery,

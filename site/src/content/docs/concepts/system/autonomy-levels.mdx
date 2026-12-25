@@ -1,0 +1,106 @@
+---
+title: Autonomy levels
+description: "What a run does at each level from L0 to L4, how Factoree finds the level of a run, and what still holds a merge back at L4."
+sidebar:
+  order: 3
+---
+
+import Shot from "../../../../components/Shot.astro";
+
+The autonomy level says how far a run goes without a person. Each product has a default level. A label on the issue can lower it for one run. Nothing raises it.
+
+## The levels
+
+| Level | What the run does | Sandbox | Pull request |
+|---|---|---|---|
+| `L0` | Reads the issue, collects the context and posts a report with the risks | None | None |
+| `L1` | Implements the change, runs all checks and posts the result | Yes | None |
+| `L2` | The same, and publishes the change | Yes | Draft |
+| `L3` | The same as `L2` | Yes | Ready for review |
+| `L4` | The same as `L3`, and Factoree lets GitHub merge it | Yes | Ready for review, with auto-merge |
+
+The checks are the same from `L1` to `L4`. A higher level does not remove a check.
+
+A run at `L0` or `L1` ends as `REPORTED`. A run from `L2` to `L4` that passes ends as `READY_FOR_HUMAN`.
+
+## How Factoree finds the level
+
+Factoree starts with **Default autonomy** of the product. Then it applies each rule below. Each rule can only lower the level.
+
+```mermaid
+flowchart TD
+    accTitle: How Factoree finds the autonomy level of a run
+    accDescr: The level starts at the product default. Unreadable labels, risk caps, the fixed cap of self-improvement and lowering labels can each lower it.
+    A["Default autonomy of the product"] --> B{"Can Factoree read the labels?"}
+    B -- no --> C["At most L2"]
+    B -- yes --> D["The risk cap of each label"]
+    C --> F["The level of the run"]
+    D --> E["Fixed cap: self-improvement is at most L2"]
+    E --> G["Labels factoree:l0, factoree:l1, factoree:l2"]
+    G --> F
+```
+
+1. When Factoree cannot read the labels of the issue, the level is at most `L2`.
+2. Each label with a **risk cap** lowers the level to its cap. A new product caps these labels at `L2`: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure` and `secrets`. An admin can change them.
+3. The label `self-improvement` is always at most `L2`. No setting raises it.
+4. The labels `factoree:l0`, `factoree:l1` and `factoree:l2` lower the level of one issue.
+
+Factoree compares labels without case. It gives the reason for each lower level, for example `The label "payments" caps this Run at L2.` The report and `proof-pack.json` hold the reasons.
+
+A product that is pending runs at `L0`. The setup wizard proposes `L2` for the first product.
+
+<Shot
+  name="products-policy"
+  alt="The Policy section of a product: the default autonomy, the risk caps per label, the changes to checks and the allowed domains."
+  caption="An admin sets the level and the caps in the section Policy of the product page."
+/>
+
+## When the pull request is a draft at each level
+
+A run at `L3` or `L4` opens a draft in these cases:
+
+- A check is [Not proven](/concepts/system/evidence/): its result on the base commit is not the result that the contract predicted.
+- An assertion is unstable: its result changed with no change of the check.
+- The change edits a file that defines a check, or weakens a test, and **Changes to checks** is **Open a draft**. The default is **Hold the merge**, which keeps the pull request ready and auto-merge off. (Preview)
+
+The proof pack names the reason under "Needs your attention". Factoree does not merge a draft. At `L4`, when a person marks the pull request ready, Factoree can merge it under the conditions below. With a check that is Not proven, a person must merge.
+
+## What L4 does
+
+At `L4`, Factoree turns on auto-merge in GitHub. The rules of the base branch then decide when GitHub merges. When GitHub can already merge the pull request, it refuses auto-merge, and Factoree merges the pull request itself. It merges only the head commit that it verified.
+
+`L4` works only on a repository that meets these conditions:
+
+- The repository setting "Allow auto-merge" is on.
+- The repository allows at least one merge method. Factoree uses squash, then a merge commit, then rebase.
+- The base branch has a rule that gates a merge, such as a required review or a required status check.
+
+If one is missing, Factoree names it in Linear, and the pull request stays open as at `L3`.
+
+Factoree keeps auto-merge off, or turns it off again, while one of these is true:
+
+- The head commit is not the commit that Factoree verified.
+- The pull request is a draft.
+- A review app still reviews, or its check did not pass. For an app with no check: it has an open thread that Factoree did not answer.
+- A "request changes" review is open.
+- Another check on the head is pending, or it failed and does not fail on the base commit.
+- The change edits a file that defines a check, or weakens a test, unless **Changes to checks** is **Allow**. (Preview)
+- Sayso reviews the repository, and its review is not finished or has an open finding that blocks. (Preview)
+- The pull request uses the change of another pull request in the same [change set](/concepts/beyond/change-sets/), and that one is not merged.
+
+When a person turns off auto-merge, Factoree does not turn it on again for that pull request.
+
+## Choose a level
+
+- Use `L0` to see how Factoree reads your issues. It needs no sandbox.
+- Use `L2` when a person must read each change before others see it as ready.
+- Use `L3` when your team reviews the pull requests of Factoree like all others.
+- Use `L4` only when the rules of the base branch require all that you need before a merge.
+
+To get a pull request after a report, raise the level and delegate the issue again.
+
+## Related
+
+- [Set autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/): the steps on the product page.
+- [Review, merge and deploy](/concepts/run/review-merge-deploy/): what happens after the pull request opens.
+- [Check file policy](/guides/configure/check-file-policy/): the files that define a check.

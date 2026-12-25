@@ -1,0 +1,103 @@
+---
+title: Run a self retro
+description: "Let Factoree read its own runs and source to propose changes to itself, and report a finding without data of your install."
+since: 0.35.0
+specs: [self-retro]
+sidebar:
+  order: 6
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [self retro](/reference/glossary/) reads the shared runs of your install and the source of the running build, and proposes changes to Factoree itself. It helps you to report a problem of Factoree with evidence. It does not improve your products: the [retro](/guides/background/retro/) does that.
+
+It is off by default. Only an install admin, a Linear admin of the workspace that set up Factoree, can open it. [Retro and self retro](/concepts/beyond/retro/#self-retro) explains how it works.
+
+## Share the runs of a workspace
+
+Each workspace decides for itself. With no shared workspace, the self retro starts no session.
+
+1. Open **Retro** as an admin of the workspace.
+2. In the section **Self retro**, turn on **Share runs with the self retro**.
+
+The agent then reads the ended runs of this workspace. The model provider of the self retro gets that data, and an install admin can read the findings with the names in them. Before text goes to the Factoree project, Factoree removes the names of the workspace, products, repositories, GitHub accounts, sandbox providers and allowed domains, the ids, and each passage of 8 words or more that is copied from a run that the finding cites. It does not know the names of people, and it keeps a name of 1 or 2 characters. Read the text in the dialog, and check it for names and short quotes before you send it.
+
+## Turn it on
+
+<Steps>
+
+1. Open **Install settings > Self retro** and click **Open the self retro**.
+
+2. Set **Schedule**, the day, the time and the time zone.
+
+3. Choose the agent. The default is Claude Code with its default model.
+
+4. Set **Credential name** and **Runner credential**. The default name is `ANTHROPIC_API_KEY`. The self retro uses this credential and none of a product.
+
+5. For opencode, set **Model host**. It is the only host that the session reaches.
+
+6. Set **Cost cap (USD)**. The default is 5.
+
+7. Click **Save self retro settings**. To start one now, click **Run now**.
+
+</Steps>
+
+<Shot name="self-retro-list" alt="The self retro page: its schedule, its agent, the switch for reports to the Factoree upstream, and its status." />
+
+You can set the credential in the environment with `FACTOREE_SELF_RETRO_CREDENTIAL`. The field is then locked.
+
+**Status** shows the build, the workspaces that share, the next self retro, and how many predictions held. If it says "No tenant shares its runs", turn on the switch in a workspace first.
+
+The self retro needs the source of the build. An image from the official Dockerfile contains it. On another build, the self retro fails and says so.
+
+## Read the result
+
+Open a self retro in the list.
+
+<Shot name="self-retro-detail" alt="One self retro: its facts, and the numbers per release and per prompt version." />
+
+<Shot name="self-retro-finding" alt="One self finding: its cause, the change, the prediction, the cited lines, and the buttons Report to Factoree and Dismiss." />
+
+- **Numbers** compares the runs per release and per version of the prompts: the human touches, the first-pass rate, the repairs, the hung sessions and the cost per run. It helps you to see if an upgrade made the runs better.
+- **Findings** has the proposals. Each one has a cause, a change, a prediction, the cited lines and the cited runs.
+
+## Report a finding to Factoree
+
+<Steps>
+
+1. Click **Report to Factoree** on the finding.
+
+2. Read the title and the body. Factoree replaced each name, id, URL and copied sentence that it knows with `[removed]`, and marks each one.
+
+3. Edit the text. Remove anything else that must not leave your company. Factoree can remove only what it knows.
+
+4. Click **Search existing reports** to see if the problem is known.
+
+5. Click **Open on GitHub**. A new tab shows a filled issue form. If the body is too long for the URL, copy it with **Copy body** and paste it into the form.
+
+6. Submit the form on GitHub with your own account.
+
+</Steps>
+
+<Shot name="self-retro-report" alt="The dialog Report to Factoree. It marks each name that Factoree removed from the text before the report leaves the install." />
+
+Factoree sends nothing itself. It does not know if you submitted the form, so the finding says "report opened". The issue on GitHub is public and shows your GitHub account.
+
+To forbid reports for the whole install, turn off **Allow reports to the Factoree upstream** and save. It is on by default.
+
+## Other decisions
+
+- **Dismiss** asks why. The next self retro gets the reason, and Factoree tells the agent not to propose the change again. If it still does, dismiss it again.
+- **Create issue** shows only when a product of your install owns the repository that your build came from. It creates an issue with the label `self-improvement` and delegates it. The run opens a draft pull request, and a person merges it. For a protected part of Factoree, the button says **Create issue, not delegated**.
+
+## Limit the cost and turn it off
+
+A self retro usually costs one agent session, of at most 30 minutes, paid with the credential of the install. It counts toward no product budget. On Claude Code, the session stops at the cost cap.
+
+To stop it, set **Schedule** to **Off** and save. A workspace stops sharing when its admin turns off the switch on the **Retro** page.
+
+## Related
+
+- [Get help](/troubleshoot/get-help/)
+- [Self retro settings](/reference/install-settings/#self-retro)
+- [Upgrade](/operate/upgrade/)

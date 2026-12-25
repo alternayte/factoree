@@ -1,0 +1,150 @@
+---
+title: Setup problems
+description: "Repair an install that does not start and a first setup that stops at the token, a callback or a step."
+sidebar:
+  order: 2
+---
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+import Shot from "../../../components/Shot.astro";
+
+Find the process that stopped first: the migration, then the API, then the worker. The API and the worker need the migrated database and Temporal before they start.
+
+<Tabs syncKey="platform">
+<TabItem label="Docker Compose">
+
+```sh
+docker compose ps -a
+docker compose logs migrate api worker
+```
+
+</TabItem>
+<TabItem label="Kubernetes">
+
+The names below apply to a Helm release with the name `factoree`.
+
+```sh
+kubectl get pods,jobs
+kubectl logs job/factoree-migrate
+kubectl logs deployment/factoree-api
+kubectl logs deployment/factoree-worker
+```
+
+</TabItem>
+</Tabs>
+
+## The install does not start
+
+### `set FACTOREE_MASTER_KEY in .env, for example with openssl rand -hex 32`
+
+Docker Compose found no master key and started nothing. Write one in `.env` and run `docker compose up -d`. Keep a copy of the key. Without it, Factoree cannot read its stored credentials.
+
+### `must be 32 bytes of hexadecimal` or `is the placeholder of .env.example`
+
+The process printed the name of the variable and stopped with exit code 1. The key has the wrong form, or it is an example value. Generate a new one with `openssl rand -hex 32`. Do this only on an install that holds no credentials yet.
+
+### The migration failed
+
+The API and the worker stay stopped, because they wait for the migration. Read the log of `migrate`.
+
+- `factoree migrate: set FACTOREE_DATABASE_URL`: the variable is empty. Set it. The exit code is 78.
+- A connection error: the database does not run, or the host, the user or the password in the URL is wrong. In Docker Compose, PostgreSQL keeps the password of its first start. A later change of `POSTGRES_PASSWORD` in `.env` does not change it.
+
+`docker compose down -v` deletes the database volume. Do not use it to repair an install that holds data.
+
+### No page opens, and the API restarts
+
+The API connects to Temporal before it listens. When Temporal does not answer, the API stops, and nothing answers on its port. Check `FACTOREE_TEMPORAL_ADDRESS` and that Temporal runs.
+
+When the API listens, three paths need no sign-in:
+
+| Path | Answer |
+|---|---|
+| `/healthz` | `{"status":"ok"}` when the process runs. |
+| `/readyz` | `200` with `ready`, or `503` with `not_ready` when PostgreSQL does not answer. |
+| `/version` | The release and the commit. |
+
+### `the worker cannot reach Temporal`
+
+The worker lost Temporal after its start. After 60 seconds without a good check, `/healthz` on port 3001 answers `503` with `not_live`. Helm then restarts the pod. The worker logs `the worker reaches Temporal again` when the connection is back. Repair Temporal, not the worker.
+
+### `the sandbox provider is not configured yet`
+
+The worker could not read the install settings or the sandbox providers at its start. A new install with no provider does not log this line. Read its `error` field. It names a database fault, or a master key that does not open a stored credential.
+
+### `open runs need an earlier release, so the worker does not start`
+
+An upgrade met open runs that the new release cannot continue. The exit code is 78, and the field `report` lists each run. Start the previous release again, let the runs end or stop them, then upgrade. See [Upgrade](/operate/upgrade/).
+
+### `no configured master key opens this credential`
+
+`FACTOREE_MASTER_KEY` is not the key that encrypted the stored credentials. The message names the id of the key it needs and the ids it has. Set the old key again, or follow [Rotate keys](/operate/rotate-keys/).
+
+## The setup page refuses the token
+
+### `The API refused that token. Copy the token again from the API log.`
+
+The API makes a new [setup token](/reference/glossary/) at each start, and the old one stops working. Find the newest line of the API log whose `message` starts with `setup is not complete. Open`. The token is the last word of that message.
+
+```sh
+docker compose logs api | grep "setup is not complete" | tail -n 1
+```
+
+<Shot name="setup-token" alt="The first screen of the setup, which asks for the setup token from the API log." />
+
+### `Setup is complete`
+
+The token works only until the setup ends. The API then answers `410` with `setup is complete`. Sign in with Linear and change the install in **Install settings**.
+
+## A step of the setup stops
+
+### A callback opens the wrong host or `localhost`
+
+Factoree builds each callback and webhook URL from `FACTOREE_PUBLIC_URL`. The Docker Compose default is `http://localhost:3000`, which Linear and GitHub cannot reach. The setup page shows the **Public URL** that it uses.
+
+1. Set `FACTOREE_PUBLIC_URL` to the HTTPS address of the install.
+2. Start the API and the worker again.
+3. Copy the three Linear URLs from the setup page into the Linear app again.
+4. If the GitHub App exists already, correct its URLs on its settings page in GitHub.
+
+<Shot name="setup-linear-urls" alt="The three URLs to register in the Linear app: the install callback, the sign-in callback and the webhook URL." />
+
+### `the state of this Linear callback is not valid`
+
+Also: `the state GitHub returned is not one this setup issued`. The link to Linear or GitHub is valid for 30 minutes, and a new master key makes it invalid. Open `/setup` and start the step again.
+
+### `The Linear install did not finish`
+
+"install failed" means that Factoree could not finish the install after Linear returned. Search the API log for `the Linear app install failed` and read its `error` field.
+
+- An answer of Linear: compare the client ID and the client secret with the Linear app. Enter both and the webhook signing secret again, click **Replace the credentials**, then **Install in Linear**.
+- A database error: repair the database, then click **Install in Linear** again.
+
+### `GitHub returned no code. Start the GitHub App step again.`
+
+The page was opened without the answer of GitHub, for example from a bookmark or after a cancel. Select **Back to setup** and create the App again in the step **GitHub App**.
+
+<Shot name="setup-github-created" alt="The page Creating the GitHub App with the message that GitHub returned no code, and the link Back to setup." />
+
+### `GitHub returned no installation id. Enter it by hand in the install step.`
+
+Open the installation on GitHub under **Settings > Applications**. The id is the number at the end of its address. Enter it under **Bind an installation by hand** in the step **GitHub App install**.
+
+<Shot name="setup-github-installed" alt="The page Binding the GitHub App installation with the message that GitHub returned no installation id." />
+
+### `The installation on … must accept new permissions`
+
+The GitHub App asks for a permission that the installation does not grant. Follow the link to the installation page and accept it as an owner of the account.
+
+### `GitHub sent an install request to an organization owner`
+
+You are not an owner of the organization. Ask an owner to approve the request. Then enter the installation id under **Bind an installation by hand**. The id is the number at the end of the installation page URL.
+
+### `These steps are not done: …`
+
+The last step refuses to finish. Open each named step and complete it.
+
+## Next
+
+- [First setup](/start/first-setup/)
+- [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/)
+- [Repository setup problems](/troubleshoot/repository-setup-problems/)

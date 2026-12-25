@@ -1,0 +1,113 @@
+---
+title: Set the commit format
+description: "Make the pull request titles and commit subjects of Factoree follow the convention of your repository."
+since: 0.40.0
+specs: [commit-format]
+sidebar:
+  order: 10
+---
+import Shot from "../../../../components/Shot.astro";
+
+Factoree writes the titles of its pull requests and the subjects of its commits itself. By default, a new pull request and its first commit have the title of the issue and its key:
+
+```text
+Library count is wrong for one title and for a search (FAC-107)
+```
+
+When a repository has a different convention, for example for commitlint or a release tool, set it in `commits` of `.factoree/config.yaml`.
+
+## Let the setup find it
+
+A setup run reads the configuration of commitlint, release-please and semantic-release, the workflow that checks titles, and the last 100 commit subjects. When it finds a convention, it writes `commits` into its pull request. The report shows the template and its source under **Commit format**.
+
+To add the format to a repository that is already set up, click **Run setup again** on the product page.
+
+## Write it yourself
+
+This is the format of Conventional Commits:
+
+```yaml
+commits:
+  subject: "{type}({scope}): {title} ({key})"
+  maxLength: 100
+  scopes:
+    src/library/**: library
+    src/search/**: search
+```
+
+For FAC-107, with the label Bug and a change in `src/library/` only, the subject is:
+
+```text
+fix(library): Library count is wrong for one title and for a search (FAC-107)
+```
+
+### The placeholders
+
+| Placeholder | Value |
+|---|---|
+| `{type}` | The type of the change, such as `feat` or `fix` |
+| `{scope}` | The scope of the changed files |
+| `{title}` | The title of the issue. Each template needs it one time |
+| `{key}` | The key of the issue |
+
+When there is no scope or no key, Factoree removes the empty brackets and the extra spaces. The example then gives `fix: Library count …`.
+
+### The type
+
+Factoree decides the type with the first rule that applies:
+
+1. The Linear label `Bug` gives `fix`. The label `Feature` gives `feat`.
+2. The refiner cites a sentence of the issue that shows the type, for example a documentation change.
+3. Without either, the type is `chore`. A release tool makes no release for it, so correct the title before you merge.
+
+`types` replaces the word for a type:
+
+```yaml
+commits:
+  subject: "{type} {title}"
+  types:
+    feat: "✨"
+    fix: "🐛"
+```
+
+The keys are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style` and `revert`.
+
+### The scope
+
+`scopes` maps a glob to a scope. The first glob that matches a file gives its scope. Factoree writes a scope only when each changed file has one and all are the same. A change of `src/library/` and `src/search/` together gets no scope.
+
+### The length
+
+`maxLength` is a number from 40 to 200, with the default 120. Factoree shortens the title of the issue with `…` and keeps the type, the scope and the key.
+
+## Breaking changes
+
+When the reviewer finds a breaking change and cites it, Factoree adds `!` after the type and its scope, and a paragraph `BREAKING CHANGE:` with the reason to the commit. A template without `{type}` gets only the paragraph.
+
+## What else uses the format
+
+- A follow-up commit on a pull request has a suffix, such as `(contract revision 2)`. It keeps the type of the pull request. When the repository allows no squash merge, it uses `chore`, so that one change makes one release entry.
+- The commits of a setup run use `chore` when the template has a type. A merge of the base branch with no conflict does too. Without a template, its subject is `Merge main into` and the name of the branch.
+- A commit ends with the trailer `Factoree-Run`, which links the run. A commit that answers a finding, a failed check, a person or the base branch also has `Factoree-Cause`.
+
+The author of each commit is one setting of the install: **Install settings > Git author**.
+
+<Shot name="settings-git-author" alt="The git author of the install: the name Factoree and an email address." />
+
+With a squash merge, GitHub takes the subject from the title of the pull request. A person can edit this title.
+
+## When the format is refused
+
+| Message | What to do |
+|---|---|
+| "the subject template names the unknown placeholder" | Use only the four placeholders |
+| "has no `{title}`" | Add `{title}` |
+| "names `{title}` more than once" | Remove the second one |
+
+commitlint can refuse a title for its own reasons, for example an upper case letter. Set the rule of commitlint to allow the titles of your issues.
+
+## Next
+
+- [Write config.yaml](/guides/configure/write-config-yaml/)
+- [Publish and proof pack](/concepts/run/publish-and-proof-pack/)
+- [The config.yaml file](/reference/config-yaml/)

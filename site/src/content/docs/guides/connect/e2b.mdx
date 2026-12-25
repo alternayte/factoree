@@ -1,0 +1,92 @@
+---
+title: Connect E2B
+description: "Run the sandboxes of Factoree on E2B cloud or a self-hosted E2B: the key, the plan limits, templates, egress and faults."
+since: 0.2.0
+specs: [e2b-sandbox-provider]
+sidebar:
+  order: 4
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+E2B is a cloud service for sandboxes. With E2B you run no sandbox host. Your code, and the secrets that a [run](/reference/glossary/) needs, then go to E2B. For a host that you control, use [Kiln](/guides/connect/kiln/) or a self-hosted E2B.
+
+| Feature | On E2B |
+|---|---|
+| Egress allow list | Enforced at the proxy of E2B, outside the sandbox. A new sandbox starts with every host denied. |
+| Docker and compose services | Yes, as rootless Docker in the sandbox. |
+| Host credentials | Yes, by host only. E2B cannot limit one to a path or a method. |
+| Warm snapshots | Yes, per repository. |
+| Own sandbox image | Yes. |
+| Size | vCPUs and memory. Your E2B plan sets the disk, so `sandbox.diskMb` has no effect on it. |
+
+## What you need
+
+- An E2B API key.
+- An E2B plan that allows at least 3 sandboxes at the same time. A run reserves 3.
+- For context search and retros, an API of Factoree that E2B can reach. If your public URL is private, set [`FACTOREE_SANDBOX_URL`](/reference/environment/) to a public host.
+
+## Connect it
+
+In the setup, the step **Sandbox provider** has the connection, the limit, the size and the image. Fill it in and click **Save the sandbox provider**.
+
+<Shot name="setup-sandbox-e2b" alt="Step 5, sandbox provider, with E2B: the API key and an API URL that only a self-hosted E2B needs." caption="1: the provider. 2: only for a self-hosted E2B. 3: the key. 4: the number of sandboxes your plan runs at the same time." />
+
+The name, the priority and the largest sandbox are only in **Install settings > Sandbox providers**. Use that section to add a provider after the setup:
+
+<Steps>
+
+1. Click **Add a provider**, enter a **Name** and set **Provider** to **E2B**.
+
+2. Enter the **API key**.
+
+3. Leave **API URL (optional)** empty for E2B cloud. For a self-hosted E2B, enter its URL. Factoree uses the host name of the URL as the E2B domain.
+
+4. Set **Live sandbox limit (optional)** to the number of sandboxes that your plan runs at the same time, or less.
+
+5. Set the size, or keep 4 vCPUs and 4096 MB.
+
+6. If your plan allows larger sandboxes than 8 vCPUs and 8192 MB, raise **Largest sandbox: vCPUs (optional)** and **Largest sandbox: memory in MB (optional)**. These values limit what a repository can ask for.
+
+7. Click **Add the provider**.
+
+</Steps>
+
+<Shot name="settings-sandbox-provider-e2b" alt="The form for an E2B provider: its name, the API key, an API URL for a self-hosted E2B and the live sandbox limit." />
+
+## Templates and warm snapshots
+
+Factoree builds one E2B template for each image digest and size, in your E2B account. It starts the build at the first need and waits at most 30 minutes for it. The [sandbox image](/guides/connect/kiln/#the-sandbox-image-and-its-template) is one setting for every provider.
+
+Factoree also keeps one [warm snapshot](/reference/glossary/) per repository, taken after the clone and the bootstrap. A new image, a new size or a new bootstrap needs a new one. Factoree builds it ahead in the background.
+
+## Pauses
+
+A sandbox with no command pauses after 10 minutes, and the next command resumes it. It does not pause while a command runs. Factoree keeps the work sandbox of an ended run for inspection. It deletes it when **Sandbox retention (hours)** of the product is over, 24 hours by default. The time starts when Factoree prepares the sandbox, and starts again after a wait for a human answer. At the live limit, Factoree deletes the oldest one earlier.
+
+## Test the connection
+
+No button tests a sandbox provider. Start a setup run of a repository and look at **Install settings > Sandbox providers**. The row shows the number of live sandboxes. The run page of a later run names the provider. See [Set up a repository](/guides/configure/set-up-a-repository/).
+
+## When it breaks
+
+| Symptom | Cause and repair |
+|---|---|
+| The badge **down until** with a time | A work sandbox did not start, for example because the key is wrong or the plan limit is reached. For 5 minutes, Factoree chooses this provider for no new run. The row shows the reason after "The last sandbox create failed". |
+| A run stays in `PREPARING` | The provider has no room for 3 more sandboxes. Factoree asks again every 30 seconds. Raise the limit, or add [another provider](/guides/connect/spillover/). |
+| A template build fails for a large size | The plan does not allow the size. Lower the size of the provider or the `sandbox` block of the repository. |
+| A host does not answer in the sandbox | The host is not on the allow list, or it is not on the public internet. The run page names the denied hosts with the fault. Add the host to **Allowed domains** of the product. |
+
+[Sandbox problems](/troubleshoot/sandbox-problems/) has more faults.
+
+## Replace or remove it
+
+- **New key.** Click **Edit**, enter the new key and click **Save the provider**.
+- **Stop new runs.** Click **Disable**. Runs that hold a sandbox there continue to their end.
+- **Remove it.** Click **Disable**, wait until no sandbox is live, and then click **Delete**. The templates stay in your E2B account. Delete them there.
+
+## Next
+
+- [Use several providers with priority](/guides/connect/spillover/)
+- [Egress and credentials](/concepts/system/egress-and-credentials/)
+- [Size an install](/operate/size-an-install/)

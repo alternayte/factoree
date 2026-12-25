@@ -1,0 +1,117 @@
+---
+title: Choose models and runners
+description: "Choose the coding agent, the model and the effort of each role, add the provider keys, and send Claude Code to a model gateway."
+since: 0.7.0
+specs: [claude-code-runner, model-picker]
+sidebar:
+  order: 7
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A runner is the command line agent that a role uses. Factoree has two, and the [sandbox image](/reference/glossary/) holds both:
+
+| Runner | In the API | Models | Key |
+|---|---|---|---|
+| **opencode** | `opencode` | Every provider in the models.dev catalog, as `provider/model` | The key of the provider, for example `DEEPSEEK_API_KEY` |
+| **Claude Code** | `claude` | Anthropic models: `opus`, `sonnet`, `haiku`, `fable`, or a full `claude-` id | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` |
+
+You choose them per product. A new product uses opencode with no model. A repository cannot choose a runner or a model.
+
+## What you need
+
+- A key of at least one model provider.
+- The right to edit the product.
+- With opencode: the API host of the provider in **Allowed domains** of the product. Factoree adds no model host for an opencode run. If the `.factoree/config.yaml` of a repository has a `sandbox.allowedDomains` list, that list narrows the product list, so it needs the host too.
+
+With Claude Code, you add no host. Factoree allows the Anthropic API host in each sandbox where a role uses Claude Code.
+
+## Set the default and add the key
+
+<Steps>
+
+1. Open the product and go to **Agents per role**. Click **Change** in the row **Default**.
+
+2. Choose the runner. Search for a model and choose it. The list shows the context size and the price in US dollars per million input and output tokens.
+
+3. If the provider shows "needs" and a key name, close the dialog with your choice and click **Add key** in the row. The form for a secret opens with the right name and the kind **Runner credential**. Enter the value and click **Add secret**.
+
+4. Click **Save product**.
+
+5. For opencode, add the API host of the provider to **Allowed domains** and save again.
+
+</Steps>
+
+<Shot name="products-model-picker" alt="The dialog for the implementer agent: the runner, the model with its context size and price, and the effort." />
+
+Set a model. Without one, the runner picks its own default. opencode can then pick a free model with a quota, and a run can hang when the quota ends.
+
+Factoree reads the catalog from models.dev and refreshes it when it is older than 24 hours. For a model that is not in the list, click **Use a model id not in the list**. If models.dev cannot be reached and no copy is stored, type the model ids by hand.
+
+## Give a role its own agent
+
+Each role has a row: **Implementer**, **Refiner**, **Validator**, **Reviewer**, **Setup**, **Investigator**, **Mapper**, **Explorer** and **Refuter**. [Agent roles](/concepts/system/agent-roles/) explains them. Click **Change**, turn off the switch that starts with **Use the default**, and choose.
+
+<Shot name="products-agents" alt='The coding agent, the model and the effort of each role. A role that shows "default" has no choice of its own.' />
+
+- A role with no runner and no model takes the default.
+- A role with another runner than the default does not take the default model. Choose a model for it.
+- The effort is the reasoning effort. The dialog shows only the values that the model takes. Claude Code knows `low`, `medium`, `high`, `xhigh` and `max`.
+- An empty effort takes the default of the model. An empty effort of **Setup** takes the effort of the implementer.
+- An empty **Refuter** uses a model of another family than the explorer, when the product has a key of Anthropic, OpenAI, Google, xAI, Mistral or DeepSeek for one. With no such key, it uses the default.
+
+A save fails when a model does not fit its runner, or when the model does not take the effort. The message names the field.
+
+## Mix providers
+
+One product can use several providers. Add one runner credential for each. Every runner credential of the product goes into the environment of its sandboxes. It never goes into a prompt.
+
+Factoree refuses a GitHub credential, a Linear credential and a name that points to a production secret as a runner credential.
+
+## Use a model gateway
+
+Claude Code can call a gateway instead of the Anthropic API:
+
+<Steps>
+
+1. Under **Secrets**, add `ANTHROPIC_BASE_URL` with the kind **Runner credential**. The value is the base URL of the gateway, for example `https://models.acme.example`.
+
+2. Add the key of the gateway as `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`, as the gateway expects.
+
+3. Set the runner of the roles to **Claude Code**.
+
+</Steps>
+
+Factoree then allows the host of that URL in the sandboxes instead of `api.anthropic.com`. The gateway must answer on the public internet, because a sandbox on Kiln or E2B reaches no private address.
+
+opencode has no base URL setting in Factoree. Factoree also ignores the `opencode.json` of the repository. So opencode reaches only the providers of the catalog.
+
+## Limits that differ per runner
+
+- **Cost cap per run.** Claude Code stops inside a session when the run reaches the cap. opencode has no such limit, so Factoree checks the cap before each session, and one session can pass it. See [Limits and costs](/guides/configure/limits-and-costs/).
+- **Images.** When an issue holds images and the catalog does not show that a role model reads images, the run stops before preparation. Choose another model and reply, or reply "ignore the images".
+
+## Test it
+
+Delegate a small issue. The section **Recent agent sessions** of the product page then shows the role, the model, the effort and the outcome of the last 10 sessions. The model is the one that the runner reported.
+
+<Shot name="products-agent-sessions" alt="The section Recent agent sessions of a product, with the role, the model, the effort and the outcome of each session." />
+
+## When it breaks
+
+| Message or symptom | Repair |
+|---|---|
+| "it holds no Anthropic credential" | A role uses Claude Code and the product has no key. Add `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` as a runner credential. |
+| The run ends with `PROVIDER_UNREACHABLE` | The sandbox did not reach the model provider 3 times in one step. Factoree starts one recovery run after 10 minutes. Check the status of the provider and, for opencode, **Allowed domains**. |
+| A session has the outcome `hung` | It wrote no output for the silence limit. Factoree tries once more. Check the quota and the model. |
+| A provider refuses the key | Click **Replace** at the secret and enter a new value. |
+
+## Replace or remove a key
+
+**Replace** changes the value for new runs, and for a running run from its next step. **Delete** works in the same way, so a running run that still needs the key can fail. Revoke the old key at the provider too.
+
+## Next
+
+- [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/)
+- [Compare models with a benchmark](/guides/background/benchmark/)
+- [Egress and credentials](/concepts/system/egress-and-credentials/)

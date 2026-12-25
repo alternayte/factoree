@@ -421,6 +421,11 @@ export type Options<
   meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
 
+/**
+ * Read the setup state
+ *
+ * Answers only whether setup is complete. It needs no authentication.
+ */
 export const getSetupState = <ThrowOnError extends boolean = false>(
   options?: Options<GetSetupStateData, ThrowOnError>,
 ): RequestResult<GetSetupStateResponses, unknown, ThrowOnError> =>
@@ -429,6 +434,11 @@ export const getSetupState = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read the setup steps
+ *
+ * Answers each step of setup and whether it is done. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const getSetupStatus = <ThrowOnError extends boolean = false>(
   options?: Options<GetSetupStatusData, ThrowOnError>,
 ): RequestResult<GetSetupStatusResponses, GetSetupStatusErrors, ThrowOnError> =>
@@ -444,6 +454,11 @@ export const getSetupStatus = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Create the GitHub App manifest
+ *
+ * Stores the GitHub URLs. Answers the manifest, and the GitHub page to which the browser posts it. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const createGitHubAppManifest = <ThrowOnError extends boolean = false>(
   options: Options<CreateGitHubAppManifestData, ThrowOnError>,
 ): RequestResult<CreateGitHubAppManifestResponses, CreateGitHubAppManifestErrors, ThrowOnError> =>
@@ -463,6 +478,11 @@ export const createGitHubAppManifest = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Store the new GitHub App
+ *
+ * Exchanges the code from GitHub for the identity and the keys of the App, and stores them. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const convertGitHubAppManifest = <ThrowOnError extends boolean = false>(
   options: Options<ConvertGitHubAppManifestData, ThrowOnError>,
 ): RequestResult<ConvertGitHubAppManifestResponses, ConvertGitHubAppManifestErrors, ThrowOnError> =>
@@ -482,6 +502,11 @@ export const convertGitHubAppManifest = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Store the Linear app credentials
+ *
+ * It needs the setup token, and answers 410 after setup is complete.
+ */
 export const putLinearApp = <ThrowOnError extends boolean = false>(
   options: Options<PutLinearAppData, ThrowOnError>,
 ): RequestResult<PutLinearAppResponses, PutLinearAppErrors, ThrowOnError> =>
@@ -501,6 +526,11 @@ export const putLinearApp = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Start the Linear app installation
+ *
+ * Answers the Linear URL that the browser opens. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const startSetupLinearInstall = <ThrowOnError extends boolean = false>(
   options?: Options<StartSetupLinearInstallData, ThrowOnError>,
 ): RequestResult<StartSetupLinearInstallResponses, StartSetupLinearInstallErrors, ThrowOnError> =>
@@ -516,6 +546,11 @@ export const startSetupLinearInstall = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Use a stored Linear installation
+ *
+ * Reads the teams with the stored token first. It also unbinds each GitHub installation that belongs to a different App. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const adoptSetupLinearInstall = <ThrowOnError extends boolean = false>(
   options: Options<AdoptSetupLinearInstallData, ThrowOnError>,
 ): RequestResult<AdoptSetupLinearInstallResponses, AdoptSetupLinearInstallErrors, ThrowOnError> =>
@@ -535,6 +570,11 @@ export const adoptSetupLinearInstall = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Bind a GitHub App installation
+ *
+ * Asks GitHub to confirm the installation. Then it starts the discovery of its repositories. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const bindGitHubInstallation = <ThrowOnError extends boolean = false>(
   options: Options<BindGitHubInstallationData, ThrowOnError>,
 ): RequestResult<BindGitHubInstallationResponses, BindGitHubInstallationErrors, ThrowOnError> =>
@@ -554,6 +594,11 @@ export const bindGitHubInstallation = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Store the first sandbox provider
+ *
+ * Creates or changes the first provider and starts new warm snapshots. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const putSandbox = <ThrowOnError extends boolean = false>(
   options: Options<PutSandboxData, ThrowOnError>,
 ): RequestResult<PutSandboxResponses, PutSandboxErrors, ThrowOnError> =>
@@ -573,6 +618,11 @@ export const putSandbox = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the Linear teams for setup
+ *
+ * It needs the setup token, and answers 410 after setup is complete.
+ */
 export const listSetupLinearTeams = <ThrowOnError extends boolean = false>(
   options?: Options<ListSetupLinearTeamsData, ThrowOnError>,
 ): RequestResult<ListSetupLinearTeamsResponses, ListSetupLinearTeamsErrors, ThrowOnError> =>
@@ -588,6 +638,11 @@ export const listSetupLinearTeams = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Create the first product
+ *
+ * Creates and activates the product, and stores its model key. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const createSetupProduct = <ThrowOnError extends boolean = false>(
   options: Options<CreateSetupProductData, ThrowOnError>,
 ): RequestResult<CreateSetupProductResponses, CreateSetupProductErrors, ThrowOnError> =>
@@ -607,6 +662,11 @@ export const createSetupProduct = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Complete the setup
+ *
+ * Refuses while a step is not done. After it, the setup token opens nothing. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const completeSetup = <ThrowOnError extends boolean = false>(
   options?: Options<CompleteSetupData, ThrowOnError>,
 ): RequestResult<CompleteSetupResponses, CompleteSetupErrors, ThrowOnError> =>
@@ -622,6 +682,11 @@ export const completeSetup = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the products of a workspace
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listProducts = <ThrowOnError extends boolean = false>(
   options: Options<ListProductsData, ThrowOnError>,
 ): RequestResult<ListProductsResponses, ListProductsErrors, ThrowOnError> =>
@@ -642,6 +707,11 @@ export const listProducts = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Create a product
+ *
+ * The new product is pending until you activate it. You must be an admin of the Linear workspace.
+ */
 export const createProduct = <ThrowOnError extends boolean = false>(
   options: Options<CreateProductData, ThrowOnError>,
 ): RequestResult<CreateProductResponses, CreateProductErrors, ThrowOnError> =>
@@ -666,6 +736,11 @@ export const createProduct = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Copy a product
+ *
+ * The copy is pending. It takes the settings, the secrets, the host credentials and the sources, and no repository and no run. You must be an admin of the Linear workspace.
+ */
 export const copyProduct = <ThrowOnError extends boolean = false>(
   options: Options<CopyProductData, ThrowOnError>,
 ): RequestResult<CopyProductResponses, CopyProductErrors, ThrowOnError> =>
@@ -690,6 +765,11 @@ export const copyProduct = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete a product
+ *
+ * Refuses while the product has runs, because their evidence would go with it. You must be an admin of the Linear workspace.
+ */
 export const deleteProduct = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProductData, ThrowOnError>,
 ): RequestResult<DeleteProductResponses, DeleteProductErrors, ThrowOnError> =>
@@ -710,6 +790,11 @@ export const deleteProduct = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a product
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getProduct = <ThrowOnError extends boolean = false>(
   options: Options<GetProductData, ThrowOnError>,
 ): RequestResult<GetProductResponses, GetProductErrors, ThrowOnError> =>
@@ -730,6 +815,11 @@ export const getProduct = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the product settings
+ *
+ * Changes only the fields that the body holds. A change of the policy or of a cost limit goes into the policy history. You must be an admin of the Linear workspace.
+ */
 export const updateProduct = <ThrowOnError extends boolean = false>(
   options: Options<UpdateProductData, ThrowOnError>,
 ): RequestResult<UpdateProductResponses, UpdateProductErrors, ThrowOnError> =>
@@ -754,6 +844,11 @@ export const updateProduct = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Activate a product
+ *
+ * Sets the default autonomy. The product then takes work. You must be an admin of the Linear workspace.
+ */
 export const activateProduct = <ThrowOnError extends boolean = false>(
   options: Options<ActivateProductData, ThrowOnError>,
 ): RequestResult<ActivateProductResponses, ActivateProductErrors, ThrowOnError> =>
@@ -778,6 +873,11 @@ export const activateProduct = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Check the GitHub App access
+ *
+ * Reads each installation of the product from GitHub and names each missing permission and event. You must be a member of the Linear workspace.
+ */
 export const getProductGitHubAccess = <ThrowOnError extends boolean = false>(
   options: Options<GetProductGitHubAccessData, ThrowOnError>,
 ): RequestResult<GetProductGitHubAccessResponses, GetProductGitHubAccessErrors, ThrowOnError> =>
@@ -798,6 +898,11 @@ export const getProductGitHubAccess = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List pull requests without auto-merge
+ *
+ * Lists the `L4` pull requests for which Factoree could not turn on auto-merge, with the reason. You must be a member of the Linear workspace.
+ */
 export const getProductAutoMergeAttention = <ThrowOnError extends boolean = false>(
   options: Options<GetProductAutoMergeAttentionData, ThrowOnError>,
 ): RequestResult<GetProductAutoMergeAttentionResponses, GetProductAutoMergeAttentionErrors, ThrowOnError> =>
@@ -822,6 +927,11 @@ export const getProductAutoMergeAttention = <ThrowOnError extends boolean = fals
     ...options,
   });
 
+/**
+ * List the product secrets
+ *
+ * Answers names and kinds, never a value. You must be a member of the Linear workspace.
+ */
 export const listProductSecrets = <ThrowOnError extends boolean = false>(
   options: Options<ListProductSecretsData, ThrowOnError>,
 ): RequestResult<ListProductSecretsResponses, ListProductSecretsErrors, ThrowOnError> =>
@@ -842,6 +952,11 @@ export const listProductSecrets = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Delete a product secret
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteProductSecret = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProductSecretData, ThrowOnError>,
 ): RequestResult<DeleteProductSecretResponses, DeleteProductSecretErrors, ThrowOnError> =>
@@ -862,6 +977,11 @@ export const deleteProductSecret = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Store a product secret
+ *
+ * Creates or replaces the secret. No call reads the value back. You must be an admin of the Linear workspace.
+ */
 export const putProductSecret = <ThrowOnError extends boolean = false>(
   options: Options<PutProductSecretData, ThrowOnError>,
 ): RequestResult<PutProductSecretResponses, PutProductSecretErrors, ThrowOnError> =>
@@ -886,6 +1006,11 @@ export const putProductSecret = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the host credentials
+ *
+ * Answers whether each secret is stored, never its value. You must be a member of the Linear workspace.
+ */
 export const listHostCredentials = <ThrowOnError extends boolean = false>(
   options: Options<ListHostCredentialsData, ThrowOnError>,
 ): RequestResult<ListHostCredentialsResponses, ListHostCredentialsErrors, ThrowOnError> =>
@@ -906,6 +1031,11 @@ export const listHostCredentials = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Replace the host credentials
+ *
+ * Replaces the whole list. Factoree tests a new or changed credential first and refuses the save when the test fails. You must be an admin of the Linear workspace.
+ */
 export const putHostCredentials = <ThrowOnError extends boolean = false>(
   options: Options<PutHostCredentialsData, ThrowOnError>,
 ): RequestResult<PutHostCredentialsResponses, PutHostCredentialsErrors, ThrowOnError> =>
@@ -930,6 +1060,11 @@ export const putHostCredentials = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the registry mappings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRegistryMappings = <ThrowOnError extends boolean = false>(
   options: Options<ListRegistryMappingsData, ThrowOnError>,
 ): RequestResult<ListRegistryMappingsResponses, ListRegistryMappingsErrors, ThrowOnError> =>
@@ -950,6 +1085,11 @@ export const listRegistryMappings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Replace the registry mappings
+ *
+ * Replaces the whole list, or refuses it as a whole. You must be an admin of the Linear workspace.
+ */
 export const putRegistryMappings = <ThrowOnError extends boolean = false>(
   options: Options<PutRegistryMappingsData, ThrowOnError>,
 ): RequestResult<PutRegistryMappingsResponses, PutRegistryMappingsErrors, ThrowOnError> =>
@@ -974,6 +1114,11 @@ export const putRegistryMappings = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the models of a runner
+ *
+ * You must be signed in.
+ */
 export const getModelCatalog = <ThrowOnError extends boolean = false>(
   options: Options<GetModelCatalogData, ThrowOnError>,
 ): RequestResult<GetModelCatalogResponses, GetModelCatalogErrors, ThrowOnError> =>
@@ -995,7 +1140,9 @@ export const getModelCatalog = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The live factory floor of a workspace
+ * Read the live factory floor
+ *
+ * You must be a member of the Linear workspace.
  */
 export const getFloor = <ThrowOnError extends boolean = false>(
   options: Options<GetFloorData, ThrowOnError>,
@@ -1018,7 +1165,9 @@ export const getFloor = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The factory floor of a workspace over a past window of at most 7 days
+ * Replay the factory floor
+ *
+ * Reads a past window of at most 7 days. You must be a member of the Linear workspace.
  */
 export const getFloorReplay = <ThrowOnError extends boolean = false>(
   options: Options<GetFloorReplayData, ThrowOnError>,
@@ -1041,7 +1190,9 @@ export const getFloorReplay = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The numbers of the Results page, each with its count, its weekly buckets and its list filter
+ * Read the results
+ *
+ * Answers each number of the Results page with its count and its weekly values. You must be a member of the Linear workspace.
  */
 export const getResults = <ThrowOnError extends boolean = false>(
   options: Options<GetResultsData, ThrowOnError>,
@@ -1064,7 +1215,9 @@ export const getResults = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ * List the pull requests
+ *
+ * Newest first. With a metric, it lists the pull requests behind that number. You must be a member of the Linear workspace.
  */
 export const listPullRequests = <ThrowOnError extends boolean = false>(
   options: Options<ListPullRequestsData, ThrowOnError>,
@@ -1086,6 +1239,11 @@ export const listPullRequests = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the runs
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRuns = <ThrowOnError extends boolean = false>(
   options: Options<ListRunsData, ThrowOnError>,
 ): RequestResult<ListRunsResponses, ListRunsErrors, ThrowOnError> =>
@@ -1106,6 +1264,11 @@ export const listRuns = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a run
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRun = <ThrowOnError extends boolean = false>(
   options: Options<GetRunData, ThrowOnError>,
 ): RequestResult<GetRunResponses, GetRunErrors, ThrowOnError> =>
@@ -1127,7 +1290,9 @@ export const getRun = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The stored evidence of a run, with its store, size and retention delete
+ * List the evidence of a run
+ *
+ * Answers the store and the size of each artifact, and when retention deleted it. You must be a member of the Linear workspace.
  */
 export const listRunArtifacts = <ThrowOnError extends boolean = false>(
   options: Options<ListRunArtifactsData, ThrowOnError>,
@@ -1150,7 +1315,9 @@ export const listRunArtifacts = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The context suggestions, searches and reads of the refiner of a run
+ * List the context searches
+ *
+ * Lists the suggestions, the searches and the reads of the refiner. You must be a member of the Linear workspace.
  */
 export const listRunContextSearch = <ThrowOnError extends boolean = false>(
   options: Options<ListRunContextSearchData, ThrowOnError>,
@@ -1173,7 +1340,9 @@ export const listRunContextSearch = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The faults and Factoree decisions of a run, in order
+ * List the events of a run
+ *
+ * Lists the faults and the decisions of the run, in order. You must be a member of the Linear workspace.
  */
 export const listRunEvents = <ThrowOnError extends boolean = false>(
   options: Options<ListRunEventsData, ThrowOnError>,
@@ -1195,6 +1364,11 @@ export const listRunEvents = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Stop a run
+ *
+ * Refuses a run that already ended. You must be an admin of the Linear workspace.
+ */
 export const stopRun = <ThrowOnError extends boolean = false>(
   options: Options<StopRunData, ThrowOnError>,
 ): RequestResult<StopRunResponses, StopRunErrors, ThrowOnError> =>
@@ -1219,6 +1393,11 @@ export const stopRun = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Publish a failed run as draft
+ *
+ * Opens a draft pull request from the last patch of the run. It answers 409 with the reason when it cannot. You must be an admin of the Linear workspace.
+ */
 export const publishRunDraft = <ThrowOnError extends boolean = false>(
   options: Options<PublishRunDraftData, ThrowOnError>,
 ): RequestResult<PublishRunDraftResponses, PublishRunDraftErrors, ThrowOnError> =>
@@ -1244,7 +1423,9 @@ export const publishRunDraft = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The kept transcripts of the agent sessions of a run
+ * List the transcripts of a run
+ *
+ * Lists the kept transcripts. A product keeps none unless **Keep transcripts** is on. You must be a member of the Linear workspace.
  */
 export const listRunTranscripts = <ThrowOnError extends boolean = false>(
   options: Options<ListRunTranscriptsData, ThrowOnError>,
@@ -1267,7 +1448,9 @@ export const listRunTranscripts = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * One kept transcript as a timeline, or with format=text as a text/plain file
+ * Read a transcript
+ *
+ * Answers a timeline, or plain text with `format=text`. You must be a member of the Linear workspace.
  */
 export const getRunTranscript = <ThrowOnError extends boolean = false>(
   options: Options<GetRunTranscriptData, ThrowOnError>,
@@ -1289,6 +1472,11 @@ export const getRunTranscript = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the newest agent sessions
+ *
+ * Answers the model and the effort of each session. You must be a member of the Linear workspace.
+ */
 export const listProductAgentSessions = <ThrowOnError extends boolean = false>(
   options: Options<ListProductAgentSessionsData, ThrowOnError>,
 ): RequestResult<ListProductAgentSessionsResponses, ListProductAgentSessionsErrors, ThrowOnError> =>
@@ -1309,6 +1497,11 @@ export const listProductAgentSessions = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read the product spend
+ *
+ * Answers the spend of the current UTC month and the history of the limits. You must be a member of the Linear workspace.
+ */
 export const getProductCost = <ThrowOnError extends boolean = false>(
   options: Options<GetProductCostData, ThrowOnError>,
 ): RequestResult<GetProductCostResponses, GetProductCostErrors, ThrowOnError> =>
@@ -1329,6 +1522,11 @@ export const getProductCost = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the products near their budget
+ *
+ * Lists each product that spent at least 80% of its monthly budget. You must be a member of the Linear workspace.
+ */
 export const listBudgetWarnings = <ThrowOnError extends boolean = false>(
   options: Options<ListBudgetWarningsData, ThrowOnError>,
 ): RequestResult<ListBudgetWarningsResponses, ListBudgetWarningsErrors, ThrowOnError> =>
@@ -1350,7 +1548,9 @@ export const listBudgetWarnings = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Binds a GitHub App installation to a workspace and reads its repositories
+ * Bind a GitHub installation
+ *
+ * You must be an admin of the Linear workspace.
  */
 export const putGitHubInstallation = <ThrowOnError extends boolean = false>(
   options: Options<PutGitHubInstallationData, ThrowOnError>,
@@ -1376,6 +1576,11 @@ export const putGitHubInstallation = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List repositories and their setups
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRepositorySetups = <ThrowOnError extends boolean = false>(
   options: Options<ListRepositorySetupsData, ThrowOnError>,
 ): RequestResult<ListRepositorySetupsResponses, ListRepositorySetupsErrors, ThrowOnError> =>
@@ -1396,6 +1601,11 @@ export const listRepositorySetups = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Start setup runs
+ *
+ * Starts one setup run for each repository. It also accepts the claim of the repository on the product. You must be an admin of the Linear workspace.
+ */
 export const startRepositorySetups = <ThrowOnError extends boolean = false>(
   options: Options<StartRepositorySetupsData, ThrowOnError>,
 ): RequestResult<StartRepositorySetupsResponses, StartRepositorySetupsErrors, ThrowOnError> =>
@@ -1421,7 +1631,9 @@ export const startRepositorySetups = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Accept or reject the claim of a repository on this product
+ * Accept or reject a repository
+ *
+ * Decides the claim of the repository on this product. Runs change only an accepted repository. You must be an admin of the Linear workspace.
  */
 export const decideRepositoryMembership = <ThrowOnError extends boolean = false>(
   options: Options<DecideRepositoryMembershipData, ThrowOnError>,
@@ -1448,7 +1660,9 @@ export const decideRepositoryMembership = <ThrowOnError extends boolean = false>
   });
 
 /**
- * The faults and Factoree decisions of a setup run, in order
+ * List the events of a setup
+ *
+ * Lists the faults and the decisions of the setup run, in order. You must be a member of the Linear workspace.
  */
 export const listRepositorySetupEvents = <ThrowOnError extends boolean = false>(
   options: Options<ListRepositorySetupEventsData, ThrowOnError>,
@@ -1470,6 +1684,11 @@ export const listRepositorySetupEvents = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the setup history
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRepositorySetupHistory = <ThrowOnError extends boolean = false>(
   options: Options<ListRepositorySetupHistoryData, ThrowOnError>,
 ): RequestResult<ListRepositorySetupHistoryResponses, ListRepositorySetupHistoryErrors, ThrowOnError> =>
@@ -1490,6 +1709,11 @@ export const listRepositorySetupHistory = <ThrowOnError extends boolean = false>
     ...options,
   });
 
+/**
+ * List the hosts a setup needs
+ *
+ * Reads the repository and lists each host that no allow list and no host credential covers. You must be a member of the Linear workspace.
+ */
 export const listSetupDerivedHosts = <ThrowOnError extends boolean = false>(
   options: Options<ListSetupDerivedHostsData, ThrowOnError>,
 ): RequestResult<ListSetupDerivedHostsResponses, ListSetupDerivedHostsErrors, ThrowOnError> =>
@@ -1510,6 +1734,11 @@ export const listSetupDerivedHosts = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the context sources
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listContextSources = <ThrowOnError extends boolean = false>(
   options: Options<ListContextSourcesData, ThrowOnError>,
 ): RequestResult<ListContextSourcesResponses, ListContextSourcesErrors, ThrowOnError> =>
@@ -1530,6 +1759,11 @@ export const listContextSources = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Save a context source
+ *
+ * Creates the source or replaces the one with the same id. You must be an admin of the Linear workspace.
+ */
 export const putContextSource = <ThrowOnError extends boolean = false>(
   options: Options<PutContextSourceData, ThrowOnError>,
 ): RequestResult<PutContextSourceResponses, PutContextSourceErrors, ThrowOnError> =>
@@ -1554,6 +1788,11 @@ export const putContextSource = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Test a context source
+ *
+ * Reads the source with the settings of the body. It saves nothing. You must be an admin of the Linear workspace.
+ */
 export const testContextSource = <ThrowOnError extends boolean = false>(
   options: Options<TestContextSourceData, ThrowOnError>,
 ): RequestResult<TestContextSourceResponses, TestContextSourceErrors, ThrowOnError> =>
@@ -1578,6 +1817,11 @@ export const testContextSource = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete a context source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteContextSource = <ThrowOnError extends boolean = false>(
   options: Options<DeleteContextSourceData, ThrowOnError>,
 ): RequestResult<DeleteContextSourceResponses, DeleteContextSourceErrors, ThrowOnError> =>
@@ -1598,6 +1842,11 @@ export const deleteContextSource = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the sandbox providers
+ *
+ * Answers whether each key is stored, never its value. You must be signed in.
+ */
 export const listSandboxProviders = <ThrowOnError extends boolean = false>(
   options?: Options<ListSandboxProvidersData, ThrowOnError>,
 ): RequestResult<ListSandboxProvidersResponses, unknown, ThrowOnError> =>
@@ -1618,6 +1867,11 @@ export const listSandboxProviders = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Add a sandbox provider
+ *
+ * An enabled provider starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const createSandboxProvider = <ThrowOnError extends boolean = false>(
   options: Options<CreateSandboxProviderData, ThrowOnError>,
 ): RequestResult<CreateSandboxProviderResponses, CreateSandboxProviderErrors, ThrowOnError> =>
@@ -1642,6 +1896,11 @@ export const createSandboxProvider = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete a sandbox provider
+ *
+ * Refuses while the provider has live sandboxes. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const deleteSandboxProvider = <ThrowOnError extends boolean = false>(
   options: Options<DeleteSandboxProviderData, ThrowOnError>,
 ): RequestResult<DeleteSandboxProviderResponses, DeleteSandboxProviderErrors, ThrowOnError> =>
@@ -1662,6 +1921,11 @@ export const deleteSandboxProvider = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change a sandbox provider
+ *
+ * A change of the size or the type starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const updateSandboxProvider = <ThrowOnError extends boolean = false>(
   options: Options<UpdateSandboxProviderData, ThrowOnError>,
 ): RequestResult<UpdateSandboxProviderResponses, UpdateSandboxProviderErrors, ThrowOnError> =>
@@ -1686,6 +1950,11 @@ export const updateSandboxProvider = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read your account
+ *
+ * Answers your workspaces, and whether you are an install admin. You must be signed in.
+ */
 export const getMe = <ThrowOnError extends boolean = false>(
   options?: Options<GetMeData, ThrowOnError>,
 ): RequestResult<GetMeResponses, unknown, ThrowOnError> =>
@@ -1706,6 +1975,11 @@ export const getMe = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the GitHub App installations
+ *
+ * Names each permission and event that an installation did not accept. You must be signed in.
+ */
 export const getInstallGitHubAccess = <ThrowOnError extends boolean = false>(
   options?: Options<GetInstallGitHubAccessData, ThrowOnError>,
 ): RequestResult<GetInstallGitHubAccessResponses, GetInstallGitHubAccessErrors, ThrowOnError> =>
@@ -1726,6 +2000,11 @@ export const getInstallGitHubAccess = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read the install settings
+ *
+ * Answers whether each secret is stored, never its value. You must be signed in.
+ */
 export const getInstallSettings = <ThrowOnError extends boolean = false>(
   options?: Options<GetInstallSettingsData, ThrowOnError>,
 ): RequestResult<GetInstallSettingsResponses, unknown, ThrowOnError> =>
@@ -1746,6 +2025,11 @@ export const getInstallSettings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the install settings
+ *
+ * Changes only the fields that the body holds. It refuses a field that an environment variable sets. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const updateInstallSettings = <ThrowOnError extends boolean = false>(
   options: Options<UpdateInstallSettingsData, ThrowOnError>,
 ): RequestResult<UpdateInstallSettingsResponses, UpdateInstallSettingsErrors, ThrowOnError> =>
@@ -1770,6 +2054,11 @@ export const updateInstallSettings = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Test the object store
+ *
+ * Writes, reads and deletes one object in the bucket. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const testObjectStore = <ThrowOnError extends boolean = false>(
   options?: Options<TestObjectStoreData, ThrowOnError>,
 ): RequestResult<TestObjectStoreResponses, TestObjectStoreErrors, ThrowOnError> =>
@@ -1790,6 +2079,11 @@ export const testObjectStore = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Test the Sayso connection
+ *
+ * Reads the version of Sayso with the stored key. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const testSaysoConnection = <ThrowOnError extends boolean = false>(
   options?: Options<TestSaysoConnectionData, ThrowOnError>,
 ): RequestResult<TestSaysoConnectionResponses, TestSaysoConnectionErrors, ThrowOnError> =>
@@ -1810,6 +2104,11 @@ export const testSaysoConnection = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List your workspaces
+ *
+ * You must be signed in.
+ */
 export const listWorkspaces = <ThrowOnError extends boolean = false>(
   options?: Options<ListWorkspacesData, ThrowOnError>,
 ): RequestResult<ListWorkspacesResponses, unknown, ThrowOnError> =>
@@ -1830,6 +2129,11 @@ export const listWorkspaces = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Add a Linear workspace
+ *
+ * Answers the Linear URL that the browser opens. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const startLinearInstall = <ThrowOnError extends boolean = false>(
   options?: Options<StartLinearInstallData, ThrowOnError>,
 ): RequestResult<StartLinearInstallResponses, StartLinearInstallErrors, ThrowOnError> =>
@@ -1850,6 +2154,11 @@ export const startLinearInstall = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the Linear teams
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listLinearTeams = <ThrowOnError extends boolean = false>(
   options: Options<ListLinearTeamsData, ThrowOnError>,
 ): RequestResult<ListLinearTeamsResponses, ListLinearTeamsErrors, ThrowOnError> =>
@@ -1870,6 +2179,11 @@ export const listLinearTeams = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List your API keys
+ *
+ * Answers the first characters of each key, never the key. You must be signed in.
+ */
 export const listApiKeys = <ThrowOnError extends boolean = false>(
   options?: Options<ListApiKeysData, ThrowOnError>,
 ): RequestResult<ListApiKeysResponses, unknown, ThrowOnError> =>
@@ -1890,6 +2204,11 @@ export const listApiKeys = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Create an API key
+ *
+ * Answers the key one time. The key has your access. An API key cannot create an API key. You must be an admin of a Linear workspace.
+ */
 export const createApiKey = <ThrowOnError extends boolean = false>(
   options: Options<CreateApiKeyData, ThrowOnError>,
 ): RequestResult<CreateApiKeyResponses, CreateApiKeyErrors, ThrowOnError> =>
@@ -1914,6 +2233,11 @@ export const createApiKey = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Revoke an API key
+ *
+ * You can revoke only your own keys. You must be an admin of a Linear workspace.
+ */
 export const revokeApiKey = <ThrowOnError extends boolean = false>(
   options: Options<RevokeApiKeyData, ThrowOnError>,
 ): RequestResult<RevokeApiKeyResponses, RevokeApiKeyErrors, ThrowOnError> =>
@@ -1934,6 +2258,11 @@ export const revokeApiKey = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read the retro settings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRetroSettings = <ThrowOnError extends boolean = false>(
   options: Options<GetRetroSettingsData, ThrowOnError>,
 ): RequestResult<GetRetroSettingsResponses, GetRetroSettingsErrors, ThrowOnError> =>
@@ -1954,6 +2283,11 @@ export const getRetroSettings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the retro settings
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const putRetroSettings = <ThrowOnError extends boolean = false>(
   options: Options<PutRetroSettingsData, ThrowOnError>,
 ): RequestResult<PutRetroSettingsResponses, PutRetroSettingsErrors, ThrowOnError> =>
@@ -1979,7 +2313,9 @@ export const putRetroSettings = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Saves the Temporal Schedule from the stored retro settings again
+ * Save the retro schedule again
+ *
+ * Use it after Temporal was unreachable during a save. You must be an admin of the Linear workspace.
  */
 export const retryRetroSchedule = <ThrowOnError extends boolean = false>(
   options: Options<RetryRetroScheduleData, ThrowOnError>,
@@ -2005,6 +2341,11 @@ export const retryRetroSchedule = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Start a retro
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const runRetroNow = <ThrowOnError extends boolean = false>(
   options: Options<RunRetroNowData, ThrowOnError>,
 ): RequestResult<RunRetroNowResponses, RunRetroNowErrors, ThrowOnError> =>
@@ -2029,6 +2370,11 @@ export const runRetroNow = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the retros
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRetros = <ThrowOnError extends boolean = false>(
   options: Options<ListRetrosData, ThrowOnError>,
 ): RequestResult<ListRetrosResponses, ListRetrosErrors, ThrowOnError> =>
@@ -2049,6 +2395,11 @@ export const listRetros = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a retro
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRetro = <ThrowOnError extends boolean = false>(
   options: Options<GetRetroData, ThrowOnError>,
 ): RequestResult<GetRetroResponses, GetRetroErrors, ThrowOnError> =>
@@ -2069,6 +2420,11 @@ export const getRetro = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a signal result
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getSignalResult = <ThrowOnError extends boolean = false>(
   options: Options<GetSignalResultData, ThrowOnError>,
 ): RequestResult<GetSignalResultResponses, GetSignalResultErrors, ThrowOnError> =>
@@ -2089,6 +2445,11 @@ export const getSignalResult = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a web result
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getWebResult = <ThrowOnError extends boolean = false>(
   options: Options<GetWebResultData, ThrowOnError>,
 ): RequestResult<GetWebResultResponses, GetWebResultErrors, ThrowOnError> =>
@@ -2110,7 +2471,9 @@ export const getWebResult = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.
+ * Create an issue from a finding
+ *
+ * Factoree delegates the issue to itself, except for an idea finding. You must be an admin of the Linear workspace.
  */
 export const createRetroFindingIssue = <ThrowOnError extends boolean = false>(
   options: Options<CreateRetroFindingIssueData, ThrowOnError>,
@@ -2136,6 +2499,11 @@ export const createRetroFindingIssue = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Dismiss a retro finding
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const dismissRetroFinding = <ThrowOnError extends boolean = false>(
   options: Options<DismissRetroFindingData, ThrowOnError>,
 ): RequestResult<DismissRetroFindingResponses, DismissRetroFindingErrors, ThrowOnError> =>
@@ -2160,6 +2528,11 @@ export const dismissRetroFinding = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the signal sources
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listSignalSources = <ThrowOnError extends boolean = false>(
   options: Options<ListSignalSourcesData, ThrowOnError>,
 ): RequestResult<ListSignalSourcesResponses, ListSignalSourcesErrors, ThrowOnError> =>
@@ -2180,6 +2553,11 @@ export const listSignalSources = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Add a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const createSignalSource = <ThrowOnError extends boolean = false>(
   options: Options<CreateSignalSourceData, ThrowOnError>,
 ): RequestResult<CreateSignalSourceResponses, CreateSignalSourceErrors, ThrowOnError> =>
@@ -2204,6 +2582,11 @@ export const createSignalSource = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteSignalSource = <ThrowOnError extends boolean = false>(
   options: Options<DeleteSignalSourceData, ThrowOnError>,
 ): RequestResult<DeleteSignalSourceResponses, DeleteSignalSourceErrors, ThrowOnError> =>
@@ -2224,6 +2607,11 @@ export const deleteSignalSource = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const updateSignalSource = <ThrowOnError extends boolean = false>(
   options: Options<UpdateSignalSourceData, ThrowOnError>,
 ): RequestResult<UpdateSignalSourceResponses, UpdateSignalSourceErrors, ThrowOnError> =>
@@ -2249,7 +2637,9 @@ export const updateSignalSource = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Runs each query of an unsaved signal source and shows its size and its first 500 characters
+ * Test a signal source
+ *
+ * Runs each query of the body and shows its size and its first 500 characters. It saves nothing. You must be an admin of the Linear workspace.
  */
 export const testSignalSource = <ThrowOnError extends boolean = false>(
   options: Options<TestSignalSourceData, ThrowOnError>,
@@ -2276,7 +2666,9 @@ export const testSignalSource = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Starts a test review of one repository of the product. It needs no product switch.
+ * Start a test review
+ *
+ * Reviews the tests of one repository. It does not need **Automatic test reviews**. You must be an admin of the Linear workspace.
  */
 export const startTestReview = <ThrowOnError extends boolean = false>(
   options: Options<StartTestReviewData, ThrowOnError>,
@@ -2302,6 +2694,11 @@ export const startTestReview = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the test reviews
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listTestReviews = <ThrowOnError extends boolean = false>(
   options: Options<ListTestReviewsData, ThrowOnError>,
 ): RequestResult<ListTestReviewsResponses, ListTestReviewsErrors, ThrowOnError> =>
@@ -2322,6 +2719,11 @@ export const listTestReviews = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a test review
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getTestReview = <ThrowOnError extends boolean = false>(
   options: Options<GetTestReviewData, ThrowOnError>,
 ): RequestResult<GetTestReviewResponses, GetTestReviewErrors, ThrowOnError> =>
@@ -2342,6 +2744,11 @@ export const getTestReview = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read the error watch settings
+ *
+ * Answers the limits and the error sources. You must be a member of the Linear workspace.
+ */
 export const readErrorWatch = <ThrowOnError extends boolean = false>(
   options: Options<ReadErrorWatchData, ThrowOnError>,
 ): RequestResult<ReadErrorWatchResponses, ReadErrorWatchErrors, ThrowOnError> =>
@@ -2362,6 +2769,11 @@ export const readErrorWatch = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the error watch limits
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const updateErrorWatch = <ThrowOnError extends boolean = false>(
   options: Options<UpdateErrorWatchData, ThrowOnError>,
 ): RequestResult<UpdateErrorWatchResponses, UpdateErrorWatchErrors, ThrowOnError> =>
@@ -2386,6 +2798,11 @@ export const updateErrorWatch = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Add an error source
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const createErrorSource = <ThrowOnError extends boolean = false>(
   options: Options<CreateErrorSourceData, ThrowOnError>,
 ): RequestResult<CreateErrorSourceResponses, CreateErrorSourceErrors, ThrowOnError> =>
@@ -2411,7 +2828,9 @@ export const createErrorSource = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Reads the services of an unsaved error source, and the repository of each
+ * Test an error source
+ *
+ * Reads the services with the settings of the body and matches each one to a repository. It saves nothing. You must be an admin of the Linear workspace.
  */
 export const testErrorSource = <ThrowOnError extends boolean = false>(
   options: Options<TestErrorSourceData, ThrowOnError>,
@@ -2437,6 +2856,11 @@ export const testErrorSource = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete an error source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteErrorSource = <ThrowOnError extends boolean = false>(
   options: Options<DeleteErrorSourceData, ThrowOnError>,
 ): RequestResult<DeleteErrorSourceResponses, DeleteErrorSourceErrors, ThrowOnError> =>
@@ -2457,6 +2881,11 @@ export const deleteErrorSource = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change an error source
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const updateErrorSource = <ThrowOnError extends boolean = false>(
   options: Options<UpdateErrorSourceData, ThrowOnError>,
 ): RequestResult<UpdateErrorSourceResponses, UpdateErrorSourceErrors, ThrowOnError> =>
@@ -2481,6 +2910,11 @@ export const updateErrorSource = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Delete the alert URL
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteErrorAlertUrl = <ThrowOnError extends boolean = false>(
   options: Options<DeleteErrorAlertUrlData, ThrowOnError>,
 ): RequestResult<DeleteErrorAlertUrlResponses, DeleteErrorAlertUrlErrors, ThrowOnError> =>
@@ -2502,7 +2936,9 @@ export const deleteErrorAlertUrl = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Makes a new alert URL, which this answer shows once. The old one stops working
+ * Create an alert URL
+ *
+ * Answers the URL one time. The old URL stops working. You must be an admin of the Linear workspace.
  */
 export const createErrorAlertUrl = <ThrowOnError extends boolean = false>(
   options: Options<CreateErrorAlertUrlData, ThrowOnError>,
@@ -2528,6 +2964,11 @@ export const createErrorAlertUrl = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the production errors
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listProductionErrors = <ThrowOnError extends boolean = false>(
   options: Options<ListProductionErrorsData, ThrowOnError>,
 ): RequestResult<ListProductionErrorsResponses, ListProductionErrorsErrors, ThrowOnError> =>
@@ -2548,6 +2989,11 @@ export const listProductionErrors = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a production error
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readProductionError = <ThrowOnError extends boolean = false>(
   options: Options<ReadProductionErrorData, ThrowOnError>,
 ): RequestResult<ReadProductionErrorResponses, ReadProductionErrorErrors, ThrowOnError> =>
@@ -2568,6 +3014,11 @@ export const readProductionError = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Set the repository of an error
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const chooseErrorRepository = <ThrowOnError extends boolean = false>(
   options: Options<ChooseErrorRepositoryData, ThrowOnError>,
 ): RequestResult<ChooseErrorRepositoryResponses, ChooseErrorRepositoryErrors, ThrowOnError> =>
@@ -2593,7 +3044,9 @@ export const chooseErrorRepository = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Creates the Linear issue of an inconclusive error, and delegates nothing
+ * Create an issue from an error
+ *
+ * Creates the Linear issue of an inconclusive error. It does not delegate it. You must be an admin of the Linear workspace.
  */
 export const createErrorIssue = <ThrowOnError extends boolean = false>(
   options: Options<CreateErrorIssueData, ThrowOnError>,
@@ -2619,6 +3072,11 @@ export const createErrorIssue = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Dismiss a production error
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const dismissProductionError = <ThrowOnError extends boolean = false>(
   options: Options<DismissProductionErrorData, ThrowOnError>,
 ): RequestResult<DismissProductionErrorResponses, DismissProductionErrorErrors, ThrowOnError> =>
@@ -2644,7 +3102,9 @@ export const dismissProductionError = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * What a new benchmark of the product can compare
+ * Read the options for a benchmark
+ *
+ * Answers the past runs and the configurations that a new benchmark can use. You must be a member of the Linear workspace.
  */
 export const readBenchmarkSetup = <ThrowOnError extends boolean = false>(
   options: Options<ReadBenchmarkSetupData, ThrowOnError>,
@@ -2667,7 +3127,9 @@ export const readBenchmarkSetup = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Reads the input of the past runs again
+ * Check the past runs again
+ *
+ * You must be an admin of the Linear workspace.
  */
 export const checkPastRuns = <ThrowOnError extends boolean = false>(
   options: Options<CheckPastRunsData, ThrowOnError>,
@@ -2694,7 +3156,9 @@ export const checkPastRuns = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Starts a benchmark of the implementer
+ * Start a benchmark
+ *
+ * Refuses while a benchmark of the product runs. The trials cost model tokens. You must be an admin of the Linear workspace.
  */
 export const startBenchmark = <ThrowOnError extends boolean = false>(
   options: Options<StartBenchmarkData, ThrowOnError>,
@@ -2720,6 +3184,11 @@ export const startBenchmark = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the benchmarks
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listBenchmarks = <ThrowOnError extends boolean = false>(
   options: Options<ListBenchmarksData, ThrowOnError>,
 ): RequestResult<ListBenchmarksResponses, ListBenchmarksErrors, ThrowOnError> =>
@@ -2740,6 +3209,11 @@ export const listBenchmarks = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a benchmark
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readBenchmark = <ThrowOnError extends boolean = false>(
   options: Options<ReadBenchmarkData, ThrowOnError>,
 ): RequestResult<ReadBenchmarkResponses, ReadBenchmarkErrors, ThrowOnError> =>
@@ -2761,7 +3235,9 @@ export const readBenchmark = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The patch and the failed checks of one trial
+ * Read a benchmark trial
+ *
+ * Answers the patch and the failed checks. You must be a member of the Linear workspace.
  */
 export const readBenchmarkTrial = <ThrowOnError extends boolean = false>(
   options: Options<ReadBenchmarkTrialData, ThrowOnError>,
@@ -2784,7 +3260,9 @@ export const readBenchmarkTrial = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Stops a benchmark and its running trials
+ * Stop a benchmark
+ *
+ * Also stops its running trials. You must be an admin of the Linear workspace.
  */
 export const stopBenchmark = <ThrowOnError extends boolean = false>(
   options: Options<StopBenchmarkData, ThrowOnError>,
@@ -2810,6 +3288,11 @@ export const stopBenchmark = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read the QA sweep settings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readQaSettings = <ThrowOnError extends boolean = false>(
   options: Options<ReadQaSettingsData, ThrowOnError>,
 ): RequestResult<ReadQaSettingsResponses, ReadQaSettingsErrors, ThrowOnError> =>
@@ -2830,6 +3313,11 @@ export const readQaSettings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the QA sweep settings
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const updateQaSettings = <ThrowOnError extends boolean = false>(
   options: Options<UpdateQaSettingsData, ThrowOnError>,
 ): RequestResult<UpdateQaSettingsResponses, UpdateQaSettingsErrors, ThrowOnError> =>
@@ -2855,7 +3343,9 @@ export const updateQaSettings = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Starts a QA sweep now
+ * Start a QA sweep
+ *
+ * You must be an admin of the Linear workspace.
  */
 export const startQaSweep = <ThrowOnError extends boolean = false>(
   options: Options<StartQaSweepData, ThrowOnError>,
@@ -2881,6 +3371,11 @@ export const startQaSweep = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * List the QA sweeps
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaSweeps = <ThrowOnError extends boolean = false>(
   options: Options<ListQaSweepsData, ThrowOnError>,
 ): RequestResult<ListQaSweepsResponses, ListQaSweepsErrors, ThrowOnError> =>
@@ -2901,6 +3396,11 @@ export const listQaSweeps = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the areas of a product
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaAreas = <ThrowOnError extends boolean = false>(
   options: Options<ListQaAreasData, ThrowOnError>,
 ): RequestResult<ListQaAreasResponses, ListQaAreasErrors, ThrowOnError> =>
@@ -2921,6 +3421,11 @@ export const listQaAreas = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the QA findings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaFindings = <ThrowOnError extends boolean = false>(
   options: Options<ListQaFindingsData, ThrowOnError>,
 ): RequestResult<ListQaFindingsResponses, ListQaFindingsErrors, ThrowOnError> =>
@@ -2941,6 +3446,11 @@ export const listQaFindings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a QA finding
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readQaFinding = <ThrowOnError extends boolean = false>(
   options: Options<ReadQaFindingData, ThrowOnError>,
 ): RequestResult<ReadQaFindingResponses, ReadQaFindingErrors, ThrowOnError> =>
@@ -2962,7 +3472,9 @@ export const readQaFinding = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The screenshot of a finding, as a PNG
+ * Read the screenshot of a finding
+ *
+ * Answers a PNG. You must be a member of the Linear workspace.
  */
 export const readQaFindingImage = <ThrowOnError extends boolean = false>(
   options: Options<ReadQaFindingImageData, ThrowOnError>,
@@ -2985,7 +3497,9 @@ export const readQaFindingImage = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Creates the Linear issue of a finding. A proven one starts a run
+ * Create an issue from a QA finding
+ *
+ * A proven finding also starts a run. You must be an admin of the Linear workspace.
  */
 export const createQaFindingIssue = <ThrowOnError extends boolean = false>(
   options: Options<CreateQaFindingIssueData, ThrowOnError>,
@@ -3012,7 +3526,9 @@ export const createQaFindingIssue = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Dismisses a finding. A later sweep does not show it again
+ * Dismiss a QA finding
+ *
+ * A later sweep does not show the finding again. You must be an admin of the Linear workspace.
  */
 export const dismissQaFinding = <ThrowOnError extends boolean = false>(
   options: Options<DismissQaFindingData, ThrowOnError>,
@@ -3038,6 +3554,11 @@ export const dismissQaFinding = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read the self retro settings
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const getSelfRetroSettings = <ThrowOnError extends boolean = false>(
   options?: Options<GetSelfRetroSettingsData, ThrowOnError>,
 ): RequestResult<GetSelfRetroSettingsResponses, GetSelfRetroSettingsErrors, ThrowOnError> =>
@@ -3058,6 +3579,11 @@ export const getSelfRetroSettings = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the self retro settings
+ *
+ * Also updates the schedule. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const putSelfRetroSettings = <ThrowOnError extends boolean = false>(
   options: Options<PutSelfRetroSettingsData, ThrowOnError>,
 ): RequestResult<PutSelfRetroSettingsResponses, PutSelfRetroSettingsErrors, ThrowOnError> =>
@@ -3083,7 +3609,9 @@ export const putSelfRetroSettings = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Saves the Temporal Schedule from the stored self retro settings again
+ * Save the self retro schedule again
+ *
+ * Use it after Temporal was unreachable during a save. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const retrySelfRetroSchedule = <ThrowOnError extends boolean = false>(
   options?: Options<RetrySelfRetroScheduleData, ThrowOnError>,
@@ -3105,6 +3633,11 @@ export const retrySelfRetroSchedule = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Start a self retro
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const runSelfRetroNow = <ThrowOnError extends boolean = false>(
   options?: Options<RunSelfRetroNowData, ThrowOnError>,
 ): RequestResult<RunSelfRetroNowResponses, RunSelfRetroNowErrors, ThrowOnError> =>
@@ -3125,6 +3658,11 @@ export const runSelfRetroNow = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the self retros
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const listSelfRetros = <ThrowOnError extends boolean = false>(
   options?: Options<ListSelfRetrosData, ThrowOnError>,
 ): RequestResult<ListSelfRetrosResponses, ListSelfRetrosErrors, ThrowOnError> =>
@@ -3145,6 +3683,11 @@ export const listSelfRetros = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Read a self retro
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const getSelfRetro = <ThrowOnError extends boolean = false>(
   options: Options<GetSelfRetroData, ThrowOnError>,
 ): RequestResult<GetSelfRetroResponses, GetSelfRetroErrors, ThrowOnError> =>
@@ -3166,7 +3709,9 @@ export const getSelfRetro = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.
+ * Create an issue from a self finding
+ *
+ * Creates the issue in the team of the product that owns Factoree. Factoree does not delegate a finding about its protected core. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const createSelfFindingIssue = <ThrowOnError extends boolean = false>(
   options: Options<CreateSelfFindingIssueData, ThrowOnError>,
@@ -3189,7 +3734,9 @@ export const createSelfFindingIssue = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * The rendered upstream report of a self finding, scrubbed, for the review dialog
+ * Preview the upstream report
+ *
+ * Answers the report with the data of the install removed. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const getSelfFindingReport = <ThrowOnError extends boolean = false>(
   options: Options<GetSelfFindingReportData, ThrowOnError>,
@@ -3212,7 +3759,9 @@ export const getSelfFindingReport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Records "Report opened" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.
+ * Open the upstream report
+ *
+ * Answers the GitHub URL that the browser opens. Factoree sends nothing to GitHub. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const openSelfFindingReport = <ThrowOnError extends boolean = false>(
   options: Options<OpenSelfFindingReportData, ThrowOnError>,
@@ -3238,6 +3787,11 @@ export const openSelfFindingReport = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Dismiss a self finding
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const dismissSelfFinding = <ThrowOnError extends boolean = false>(
   options: Options<DismissSelfFindingData, ThrowOnError>,
 ): RequestResult<DismissSelfFindingResponses, DismissSelfFindingErrors, ThrowOnError> =>
@@ -3262,6 +3816,11 @@ export const dismissSelfFinding = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read the self retro share switch
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getSelfRetroShare = <ThrowOnError extends boolean = false>(
   options: Options<GetSelfRetroShareData, ThrowOnError>,
 ): RequestResult<GetSelfRetroShareResponses, GetSelfRetroShareErrors, ThrowOnError> =>
@@ -3282,6 +3841,11 @@ export const getSelfRetroShare = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Change the self retro share switch
+ *
+ * Decides whether the self retro reads the runs of the workspace. You must be an admin of the Linear workspace.
+ */
 export const putSelfRetroShare = <ThrowOnError extends boolean = false>(
   options: Options<PutSelfRetroShareData, ThrowOnError>,
 ): RequestResult<PutSelfRetroShareResponses, PutSelfRetroShareErrors, ThrowOnError> =>
@@ -3306,6 +3870,11 @@ export const putSelfRetroShare = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read the drain mode
+ *
+ * An install admin also gets the open runs. You must be signed in.
+ */
 export const getDrainMode = <ThrowOnError extends boolean = false>(
   options?: Options<GetDrainModeData, ThrowOnError>,
 ): RequestResult<GetDrainModeResponses, unknown, ThrowOnError> =>
@@ -3326,6 +3895,11 @@ export const getDrainMode = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * Turn drain mode on or off
+ *
+ * While it is on, new runs wait as `WAITING_FOR_UPDATE`. When you turn it off, Factoree starts them. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const setDrainMode = <ThrowOnError extends boolean = false>(
   options: Options<SetDrainModeData, ThrowOnError>,
 ): RequestResult<SetDrainModeResponses, SetDrainModeErrors, ThrowOnError> =>
@@ -3350,6 +3924,11 @@ export const setDrainMode = <ThrowOnError extends boolean = false>(
     },
   });
 
+/**
+ * Read the webhook health
+ *
+ * Answers the last accepted delivery of GitHub and Linear, and the failed deliveries of GitHub. You must be signed in.
+ */
 export const getWebhookHealth = <ThrowOnError extends boolean = false>(
   options?: Options<GetWebhookHealthData, ThrowOnError>,
 ): RequestResult<GetWebhookHealthResponses, unknown, ThrowOnError> =>
@@ -3370,6 +3949,11 @@ export const getWebhookHealth = <ThrowOnError extends boolean = false>(
     ...options,
   });
 
+/**
+ * List the refused host credentials
+ *
+ * An install admin sees the whole install. Other people see the products of their workspaces. You must be signed in.
+ */
 export const getHostCredentialHealth = <ThrowOnError extends boolean = false>(
   options?: Options<GetHostCredentialHealthData, ThrowOnError>,
 ): RequestResult<GetHostCredentialHealthResponses, unknown, ThrowOnError> =>

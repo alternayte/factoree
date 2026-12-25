@@ -35,6 +35,8 @@ export const registerHostCredentialHealthRoutes = (app: FastifyInstance, depende
       schema: {
         tags: ["install"],
         operationId: "getHostCredentialHealth",
+        summary: "List the refused host credentials",
+        description: "An install admin sees the whole install. Other people see the products of their workspaces.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(healthSchema) },
       },

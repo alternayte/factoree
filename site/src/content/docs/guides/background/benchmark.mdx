@@ -1,0 +1,89 @@
+---
+title: Benchmark models
+description: "Compare implementer models on your own past runs: choose the runs, set a cost cap, read the matrix and change the model."
+since: 0.48.0
+specs: [benchmark]
+sidebar:
+  order: 4
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [benchmark](/reference/glossary/) runs 2 to 4 implementer configurations on the same past runs of your product and shows how often each one passes. Only a workspace admin starts it. It publishes nothing, writes nothing in Linear and changes no setting. [Benchmarks](/concepts/beyond/benchmarks/) explains how Factoree judges a trial.
+
+## Before you start
+
+- The product has runs of the last 60 days that ended as `READY_FOR_HUMAN`.
+- The product holds the key of each model that you want to compare. Add it under **Secrets** on the product page.
+- One sandbox provider has room for 6 sandboxes: 3 for a trial and 3 for a run. The form warns you when none has it.
+- To read later what the agents did, turn on **Keep transcripts** on the product page first.
+
+## Start a benchmark
+
+<Steps>
+
+1. Open **Benchmarks** and choose the **Product**.
+
+2. In **New benchmark**, click **Check the past runs**. Factoree reads the input of each past run again. This starts no agent. Each run then shows **Qualifies**, or **Refused** with the reason.
+
+3. Select 1 to 20 past runs. Factoree proposes up to 10. Prefer runs that look like your normal work, and include some that needed repairs.
+
+4. Under **Configurations**, click **Add a configuration** and choose the runner, the model and the effort. The current implementer is always the first configuration. You can add 3 more.
+
+5. Set **Trials per pair**, from 1 to 5. The default is 3.
+
+6. Set **Cost cap in USD**. It is required. Compare it with the **Estimated cost** in the form.
+
+7. Click **Start benchmark**.
+
+</Steps>
+
+<Shot name="benchmarks-new" alt="The form for a new benchmark: the checked past runs, the configurations, the trials per pair and the cost cap." />
+
+The number of trials is the past runs times the configurations times the trials per pair. For example, 5 past runs, 3 configurations and 3 trials give 45 trials.
+
+Factoree first starts trial 1 of every pair, so a benchmark that ends early still has a result for many pairs.
+
+## Read the result
+
+Open the benchmark in the list. The matrix has one row per past run and one column per configuration.
+
+<Shot name="benchmarks-result" alt="The result of a benchmark: three models on five past runs, with the trials that passed, the repairs, the cost and the time." />
+
+"2 of 3" means that 2 of the 3 judged trials passed. Below it are the mean repairs, the mean cost and the mean time. "Not run" trials are not counted: they say nothing about the model.
+
+Click a cell to see its trials, then **Show** to see the failed checks, the patch and the transcripts of a trial.
+
+Factoree names no winner. Ask these questions:
+
+- Is the difference larger than one or two trials? A small difference can be chance.
+- Does one past run fail for every model? Its stored checks can be too narrow. Open the failed checks.
+- What does one passed change cost? A cheap model with more failures can cost more in the end.
+
+## Use the result
+
+To change the model, open the product page, go to **Agents per role** and edit the implementer. The next run uses it. See [Models and runners](/guides/connect/models-and-runners/).
+
+## Limit the cost
+
+At the cap, Factoree starts no new trial, and the running trials finish. So the total can pass the cap. The cost counts toward the monthly budget of the product. A spent budget ends the benchmark.
+
+To spend less, use fewer past runs before you use fewer trials. One trial per pair says little.
+
+To end it early, click **Stop** and confirm with **Stop benchmark**. The running trials end with no result. The finished ones keep their numbers.
+
+## If it does not start
+
+| What you see | What to do |
+|---|---|
+| "No run of the last 60 days passed its checks." | Wait until more runs of the product end with a pull request. |
+| Most past runs are **Refused** | Read the reasons. Runs in which a person answered a question do not qualify. |
+| "No sandbox provider has room for a trial…" | Raise the live sandbox limit or the memory budget of a provider. See [Size an install](/operate/size-an-install/). |
+| Trials wait for a long time | Runs go first, and drain mode holds trials. |
+
+There is nothing to turn off. A benchmark never starts by itself.
+
+## Related
+
+- [Limits and costs](/guides/configure/limits-and-costs/)
+- [Limits of a benchmark](/reference/limits/#benchmark-preview)

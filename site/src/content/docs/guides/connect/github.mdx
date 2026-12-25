@@ -1,0 +1,131 @@
+---
+title: Connect GitHub
+description: "Create the GitHub App of your install, install it on an account, connect GitHub Enterprise Server, and keep permissions and webhooks healthy."
+sidebar:
+  order: 2
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Factoree uses one GitHub App for the whole [install](/reference/glossary/). With the App it does this:
+
+- It finds each repository that has a `.factoree/config.yaml`.
+- It clones the code and pushes the branch of a run.
+- It opens pull requests, reads reviews and answers comments.
+- It receives the events of each pull request.
+
+You do not write the App by hand. Factoree sends GitHub a manifest with the name, the URLs, the permissions and the events, and you confirm it. [GitHub and Linear access](/reference/github-permissions/) lists each permission and each event with its reason.
+
+## What you need
+
+- An account that can create a GitHub App: your own account, or an organization where you may do so.
+- A public URL of Factoree that GitHub can reach. The webhook goes to `https://factoree.example.com/webhooks/github`.
+- For the install step, a stored Linear installation. See [Connect Linear](/guides/connect/linear/).
+
+The App is private. GitHub lets you install a private App only on the account that owns it. Create the App in the organization that owns your repositories.
+
+## Create the App
+
+<Steps>
+
+1. Open the step **GitHub App** of the setup.
+
+2. Set **App name**. The default is `Factoree`. A name has at most 34 characters, and it must be unique on GitHub.
+
+3. Set **Organization (optional)**. When it is empty, GitHub creates the App on your personal account.
+
+4. Keep **GitHub URL** and **GitHub API URL** for github.com. For your own server, read [GitHub Enterprise Server](#github-enterprise-server).
+
+5. Click **Create the App on GitHub** and confirm on GitHub. GitHub returns to Factoree. Factoree then stores the identity of the App. It encrypts the private key and the secrets.
+
+</Steps>
+
+<Shot name="setup-github-app" alt="Step 2, GitHub App: the App name, the GitHub organization, the two GitHub URLs and the button that creates the App on GitHub." caption="1: the name. 2: the owner of the App. 3: the button that opens GitHub." />
+
+If Factoree says "GitHub returned no code. Start the GitHub App step again.", click the button again. A code of GitHub works one time only.
+
+## Install the App
+
+<Steps>
+
+1. Open the step **Install the GitHub App** and click **Install on GitHub**.
+
+2. On GitHub, choose the account and the repositories. GitHub returns to Factoree, and Factoree binds the installation to your Linear workspace.
+
+3. If GitHub does not return, open the installation on GitHub. Its address ends with `/settings/installations/` and a number. Enter that number in **Installation id** and click **Bind installation**.
+
+</Steps>
+
+<Shot name="setup-github-install" alt="Step 4, GitHub App install: the button Install on GitHub, and a field for an installation id when GitHub does not return." />
+
+If an owner of the organization must approve the App, GitHub sends that person a request. Bind the installation after the approval.
+
+Factoree reads the `.factoree/config.yaml` of each repository that you grant. A repository that you add to the installation later needs no step in Factoree.
+
+## Test the connection
+
+1. Open **Install settings > GitHub App**. It shows the App id, "private key stored" and "webhook secret stored".
+2. Read **GitHub App installations** below it. It says "Each installation accepted every permission and event the App asks for."
+3. Open **Webhook health**. After a push or a pull request event, GitHub shows a **Last accepted delivery**.
+
+<Shot name="settings-github-app" alt="The GitHub App of the install with its webhook URL, its stored credentials and the GitHub URLs." />
+
+## Accept new permissions
+
+A release can add a permission. An installation keeps its old permissions until an owner accepts the new ones on GitHub.
+
+**GitHub App installations** names what an installation lacks after **Not accepted** and **Events not accepted**. Click **Accept them on the installation page** and accept the request on GitHub.
+
+<Shot name="settings-github-access" alt="An installation that has not accepted the permission checks: write, with the link to accept it." />
+
+## GitHub Enterprise Server
+
+Set both URLs before you create the App.
+
+| Field | github.com | GitHub Enterprise Server |
+|---|---|---|
+| **GitHub URL** | `https://github.com` | `https://github.acme.example` |
+| **GitHub API URL** | `https://api.github.com` | `https://github.acme.example/api/v3` |
+
+One install uses one GitHub host. The server must reach the webhook URL of Factoree, and the API, the worker and the [sandboxes](/concepts/system/sandboxes/) must reach the server. Sandboxes on Kiln and E2B reach public-internet hosts only, so a server on a private network does not work with them.
+
+After setup, change the URLs in **Install settings > GitHub App** with **Save GitHub URLs**.
+
+## When it breaks
+
+| Symptom | Cause and repair |
+|---|---|
+| **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Set a new secret in the settings of the App on GitHub, and enter the same value in **Install settings > GitHub App > Webhook secret**. |
+| Deliveries failed while Factoree was down | Do nothing. Every 15 minutes Factoree asks GitHub for the failed deliveries and has GitHub send them again: at most 3 times each, within 3 days. |
+| GitHub never sent an event | After 6 hours with no event, Factoree reads an open pull request again. It then sees a merge, a close or a new commit. At `L4` it also reads the reviews and the checks before it decides about the merge. It starts no follow-up run for a missed review, comment or check, so mention Factoree on the pull request. |
+| No `Factoree` check on pull requests | The installation did not accept `checks: write`. Accept it. |
+| "the installation is bound to another tenant" | Another Linear workspace of this install holds this GitHub installation. One installation belongs to one workspace. |
+| "GitHub reports no such installation of this App" | The number is wrong, or it belongs to another App. |
+
+<Shot name="settings-webhook-health" alt="The webhook health: the last delivery from GitHub and from Linear, one failed delivery and two redeliveries." />
+
+## Bind an installation after setup
+
+The setup wizard is closed after setup, and Factoree ignores the events of an installation that no workspace holds. Add the installation yourself:
+
+<Steps>
+
+1. Copy the number at the end of the address of the installation page on GitHub: `…/settings/installations/<id>`.
+
+2. As an admin of the workspace, open **Workspaces** and click **Add installation** in its row. Enter the number and click **Add**.
+
+</Steps>
+
+Factoree then reads the repositories of the installation. A script can do the same with [`PUT /admin/github-installations`](/reference/api/).
+
+## Replace or remove the App
+
+- **Remove one repository.** Take it out of the installation on GitHub. Factoree marks it absent.
+- **Stop Factoree on an account.** Uninstall the App on GitHub.
+- **Replace the App during setup.** Use **Create the App again on GitHub**, then install the new App.
+
+## Next
+
+- [Choose a sandbox provider: Kiln](/guides/connect/kiln/) or [E2B](/guides/connect/e2b/)
+- [Connect the first repository](/start/first-repository/)
+- [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/)

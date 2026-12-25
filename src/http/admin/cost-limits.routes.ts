@@ -79,6 +79,8 @@ export const registerCostLimitRoutes = (app: FastifyInstance, dependencies: Cost
       schema: {
         tags: ["products"],
         operationId: "getProductCost",
+        summary: "Read the product spend",
+        description: "Answers the spend of the current UTC month and the history of the limits.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(workspaceQuery),
@@ -108,6 +110,8 @@ export const registerCostLimitRoutes = (app: FastifyInstance, dependencies: Cost
       schema: {
         tags: ["products"],
         operationId: "listBudgetWarnings",
+        summary: "List the products near their budget",
+        description: "Lists each product that spent at least 80% of its monthly budget.",
         security: SESSION_SECURITY,
         querystring: schemaOf(workspaceQuery),
         response: { 200: schemaOf(z.array(budgetWarningSchema)), 400: errorSchema, 404: errorSchema },

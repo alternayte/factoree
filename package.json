@@ -24,7 +24,7 @@
     "openapi": "node dist/bin/openapi.js",
     "ui:lint": "npm --prefix ui run lint",
     "ui:build": "npm --prefix ui run build",
-    "gen": "npm run build && node dist/bin/openapi.js > api/openapi.json && npm --prefix ui run gen:api && node --experimental-strip-types --no-warnings tools/live-matrix.ts gen",
+    "gen": "npm run build && node dist/bin/openapi.js > api/openapi.json && npm --prefix ui run gen:api && node --experimental-strip-types --no-warnings tools/live-matrix.ts gen && node --experimental-transform-types --no-warnings --import ./tests/live/register-loader.mjs tools/docs/reference.ts gen",
     "gen:check": "bash checks/gen-check.sh"
   },
   "dependencies": {

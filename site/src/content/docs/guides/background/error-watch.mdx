@@ -1,0 +1,105 @@
+---
+title: Watch production errors
+description: "Turn on error watch for a product, set its limits, read what it found, and decide about the errors that wait for you."
+since: 0.46.0
+specs: [error-watch]
+sidebar:
+  order: 2
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Error watch reads the production errors of a product every 15 minutes, finds the cause and creates a Linear issue. It is on for each product that has an enabled [error source](/reference/glossary/). [Error watch](/concepts/beyond/error-watch/) explains how it chooses and proves an error.
+
+It works by itself. When Factoree reproduced an error, it delegates the issue, and a run starts with no click from you. The run costs money. By default, a person merges the fix.
+
+## Turn it on
+
+<Steps>
+
+1. Store the token of your error tool under **Secrets** on the product page. [Connect signal and error sources](/guides/connect/signal-and-error-sources/) says which token each tool needs.
+
+2. Go to **Error sources** and click **Add error source**. Fill in the form.
+
+3. Set **Environments**. The default is `production`. Factoree reads no other environment.
+
+4. Click **Test the connection**. The result lists each service and the repository that Factoree found for it.
+
+5. For a service with no repository, click **Add service rule** and choose the repository.
+
+6. Click **Save source**.
+
+</Steps>
+
+The row of the source shows the time of its last check. If it says "The last check failed", read the reason below it. Factoree tries again at the next check and continues from the last good one.
+
+You need no alert in the tool. If you want a check sooner after an alert, click **Make an alert URL** and add the URL to an alert. Factoree shows it once. It starts at most one early check in 5 minutes.
+
+## Set the limits
+
+These limits are below the sources. Click **Save limits** after a change.
+
+| Limit | Default | Meaning |
+|---|---|---|
+| **Minimum events** | 10 | The events in 14 days that an error needs. Spiking errors do not need it. |
+| **Issues per day** | 5 | The most issues that error watch creates by itself in one UTC day. |
+| **Cost per day, USD** | 10 | After this spend, no new investigation starts in the same UTC day. |
+
+<Shot name="products-error-sources" alt="The Sentry source of a product, its last check, and the limits for new issues and for the cost per day." />
+
+The cost limit covers the investigations only. A run that fixes an error has the cost cap of a run. All of it counts toward the monthly budget of the product.
+
+## Read the errors
+
+Open **Errors**. The list shows the errors that Factoree chose. To see the others too, set the state filter to **All errors**.
+
+<Shot name="errors-list" alt="The errors that error watch chose, each with its state, its events, its issue and the count after the deploy." />
+
+| State | Meaning | What you do |
+|---|---|---|
+| **Too few events** | Factoree counts the error. | Nothing |
+| **Waiting** | It waits for its investigation. When a limit or drain mode holds it, the page says which. | Nothing, or raise the limit |
+| **Choose a repository** | Factoree found no repository. | Choose it |
+| **Investigating** | An agent reads the code. | Nothing |
+| **Inconclusive** | The investigation gave no checked cause. | Create the issue or dismiss the error |
+| **Issue created** | A Linear issue exists. | Delegate it if Factoree did not |
+| **Fixed on the default branch** | The code on the default branch no longer fails. | Deploy it |
+| **Dismissed** | Factoree does not investigate it again. | Nothing |
+
+Open an error to see the cause that the investigator named, the lines that Factoree checked, and the runs of the reproduction.
+
+<Shot name="errors-cause" alt="The cause that the investigator named, the lines that Factoree checked, and the reproduction that failed twice." />
+
+## Decide about an error
+
+A workspace admin decides in these cases:
+
+- **Choose a repository.** Select the repository and click **Use this repository**. The error then waits for its investigation. Add a service rule, so the next error of that service needs no click.
+- **Inconclusive.** Click **Create issue** or **Dismiss**. This issue is not delegated.
+- **An issue that is not delegated.** Factoree could not reproduce the error. Read the cause in Linear and delegate the issue when you agree.
+
+<Shot name="errors-choose-repository" alt="An error with no known repository. A person chooses the repository, or dismisses the error." />
+
+**Dismiss** changes nothing in your error tool. When you cancel the Linear issue, Factoree starts no more work for the error. It becomes **Dismissed** when it has new events.
+
+## Check the fix
+
+The column **After the deploy** compares the events of the 24 hours before and after the deploy of the fix.
+
+- **Stopped**: at most 10 percent of the events are left.
+- **Continues**: the fix did not work. Factoree reopens the issue and starts one follow-up run by itself. If the error continues again, or if no run of Factoree worked on the issue, it asks for your attention.
+- **Not enough data**: fewer than 5 events came before the deploy.
+- **Not checked**: Factoree saw no deploy in 14 days. GitHub must hold a successful deployment to an environment of the source.
+
+## Reduce or stop it
+
+- To stop new issues, set **Issues per day** to 0.
+- To pause one source, click **Edit** and turn off **Enabled**.
+- To remove a source, click **Delete**. The errors, their issues and the secret stay.
+- To let the runs open no pull request, lower the risk cap of the label `production-error` to L1 in **Policy**. A run then posts a report. It still costs money. See [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/).
+
+## Related
+
+- [Connect signal and error sources](/guides/connect/signal-and-error-sources/)
+- [Error source settings](/reference/product-settings/#error-sources)
+- [Limits of error watch](/reference/limits/#error-watch-preview)

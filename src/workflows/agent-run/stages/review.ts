@@ -3,7 +3,8 @@ import type { ReviewActivityOutput } from "~/activities/review.activities.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
-import { hangOf, PROVIDER_UNREACHABLE_ATTEMPTS, reportHang, retryWhileUnreachable, runReview } from "../sessions.js";
+import { PROVIDER_UNREACHABLE_ATTEMPTS } from "../../../domain/runs/run-limits.js";
+import { hangOf, reportHang, retryWhileUnreachable, runReview } from "../sessions.js";
 import type { ReviewSpriteBuild } from "./checks.js";
 
 /** docs/specs/run-speed.md. How the reviewer that runs beside user validation ended. */

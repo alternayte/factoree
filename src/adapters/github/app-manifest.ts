@@ -47,6 +47,32 @@ export const GITHUB_APP_EVENTS = [
   "pull_request_review_thread",
 ] as const;
 
+/** docs/specs/docs-site.md. Why the App asks for each permission. A new one without a reason fails the type check. */
+export const GITHUB_PERMISSION_REASONS: Record<keyof typeof GITHUB_APP_PERMISSIONS, string> = {
+  contents: "Clones the repository, reads its files and pushes the branch of a run.",
+  pull_requests: "Opens and updates pull requests, reads reviews, and answers comments.",
+  workflows: "Pushes a change to a file in `.github/workflows`. GitHub refuses that push without it.",
+  issues: "Reads a GitHub issue that the Linear issue links to.",
+  deployments: "Reads the deployments, for the link to the preview and for the deploys after a merge.",
+  metadata: "Lists the repositories of the installation. GitHub requires it for each App.",
+  checks: "Reads the checks of a pull request, and writes the `Factoree` check that shows what Factoree does now.",
+  statuses: "Reads the commit statuses of a pull request, and sets `factoree/change-set` when a run changes several repositories.",
+  actions: "Reads the end of the log of a failed GitHub Actions job, so that a follow-up run can repair it.",
+};
+
+/** docs/specs/docs-site.md. What each event starts. A new one without a reason fails the type check. */
+export const GITHUB_EVENT_REASONS: Record<(typeof GITHUB_APP_EVENTS)[number], string> = {
+  push: "Reads a changed `.factoree/config.yaml`, updates the warm snapshot, and brings open pull requests up to date.",
+  deployment_status: "Adds the preview link to the run, and follows the deploy after a merge.",
+  pull_request: "Follows a merge, a close, a reopen, a new push and a change of the base branch.",
+  pull_request_review: "Takes the verdict of a review app, and a request for changes from a person.",
+  check_run: "Follows the checks on the newest commit. A failed check can start a follow-up run.",
+  status: "Follows the commit statuses on the newest commit.",
+  issue_comment: "Takes a comment on a pull request that mentions Factoree.",
+  pull_request_review_comment: "Takes a comment on a line that mentions Factoree, and the findings of a review app.",
+  pull_request_review_thread: "Follows which review threads are resolved.",
+};
+
 /** The access GitHub ranks above each level. */
 const LEVEL_RANK: Record<string, number> = { read: 1, write: 2, admin: 3 };
 

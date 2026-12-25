@@ -1,0 +1,168 @@
+---
+title: API keys and scripts
+description: "Create an API key, call the HTTP API with curl, and use three scripts for failed runs, monthly spend and drain mode."
+sidebar:
+  order: 7
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+The web UI and your scripts use the same HTTP API. An API key acts as you: it sees your workspaces and has your admin rights. [HTTP API](/reference/api/) lists every operation.
+
+## Create a key
+
+<Steps>
+
+1. Open **API keys**.
+
+2. Enter a **Name** that says which script uses the key. It has at most 32 characters.
+
+3. Set **Expires in days (optional)**, from 1 to 365. An empty field gives a key that never expires.
+
+4. Click **Create key**, and copy the key now. Factoree shows it only once.
+
+</Steps>
+
+<Shot name="api-keys-created" alt="A new API key, which Factoree shows only once, with an example call." />
+
+Store the key as a secret of your script. Anyone who has it can do what you can do. The page **API keys** creates a key only for an admin of a Linear workspace. Each person can revoke their own keys. The key of an admin can also change data. Set an expiry, and revoke a key that no script needs.
+
+An API key cannot create another API key.
+
+## Make the first call
+
+Send the key as `Authorization: Bearer <key>`:
+
+```sh
+export FACTOREE_URL="https://factoree.example.com"
+export FACTOREE_API_KEY="fct_..."
+curl -fsS -H "Authorization: Bearer $FACTOREE_API_KEY" "$FACTOREE_URL/admin/me"
+```
+
+The answer has your workspaces in `memberships`. Each one has a `linearWorkspaceId`, a `workspaceName` and `admin`, which says if you are an admin there.
+
+## Name the workspace
+
+Most calls need the Linear workspace, because one install can hold several.
+
+- A `GET` or a `DELETE` takes `linearWorkspaceId` in the query.
+- Most `POST` and `PUT` calls take it in the JSON body. Some take it in the query, such as `PUT /admin/products/{id}`.
+
+Calls about the whole install, such as `/admin/install/drain`, take no workspace. The [HTTP API](/reference/api/) says what each operation needs.
+
+```sh
+export FACTOREE_WORKSPACE=$(curl -fsS -H "Authorization: Bearer $FACTOREE_API_KEY" \
+  "$FACTOREE_URL/admin/me" | jq -r '.memberships[0].linearWorkspaceId')
+
+curl -fsS -H "Authorization: Bearer $FACTOREE_API_KEY" \
+  "$FACTOREE_URL/admin/products?linearWorkspaceId=$FACTOREE_WORKSPACE"
+```
+
+This takes your first workspace. With several workspaces, choose the right one by its `workspaceName`.
+
+## What a key can do
+
+| Call | Who can make it |
+|---|---|
+| Read the data of a workspace | A member of the workspace |
+| Change something in a workspace | An admin of the Linear workspace |
+| Change the install, such as drain mode | An admin of the workspace that set up Factoree |
+
+| Answer | Meaning |
+|---|---|
+| 400 or 422 | A parameter or a field is missing or wrong. The body says what. |
+| 401 | The key is wrong, revoked or expired. |
+| 403 | You are not a member of the workspace, or the call needs an admin. The body says which. |
+| 404 | The object does not exist in this workspace. |
+| 409 | The call conflicts with the current state. The body says why. |
+
+Factoree writes each call to `/admin` to its audit log, with the key that made it.
+
+## Script: failed runs of the last 7 days
+
+This script reads only. It prints one line for each run that started in the last 7 days and failed: the time, the product, the end reason, the title and the link of the issue. A failed run whose patch a person published as a draft has the state `DRAFT_PUBLISHED`. Add that state to the loop to see it too. The list is newest first, so it stops at the first run that is older. [End reasons](/reference/end-reasons/) explains each reason.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+since=$(jq -nr '(now - 7 * 86400) | todate')
+for status in FAILED FAILED_REVIEW FAILED_CONFIGURATION; do
+  cursor=""
+  while :; do
+    page=$(curl -fsS -G -H "Authorization: Bearer $FACTOREE_API_KEY" \
+      --data-urlencode "linearWorkspaceId=$FACTOREE_WORKSPACE" \
+      --data-urlencode "status=$status" \
+      --data-urlencode "limit=100" \
+      ${cursor:+--data-urlencode "cursor=$cursor"} \
+      "$FACTOREE_URL/admin/runs")
+    jq -r --arg since "$since" '.items[] | select(.createdAt >= $since)
+      | [.createdAt, .productName, .failureReason, .workItemTitle, .workItemUrl]
+      | @tsv' <<<"$page"
+    cursor=$(jq -r --arg since "$since" '
+      if (.items | length) > 0 and .items[-1].createdAt >= $since
+      then .nextCursor // ""
+      else "" end' <<<"$page")
+    [ -n "$cursor" ] || break
+  done
+done
+```
+
+## Script: spend of this month per product
+
+This script reads only. It prints the name of each product, the spend of the UTC month in USD, and the monthly budget. An empty last column means that the product has no budget.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+get() {
+  curl -fsS -H "Authorization: Bearer $FACTOREE_API_KEY" \
+    "$FACTOREE_URL$1?linearWorkspaceId=$FACTOREE_WORKSPACE"
+}
+get /admin/products | jq -r '.[] | [.id, .name] | @tsv' |
+while IFS=$'\t' read -r id name; do
+  get "/admin/products/$id/cost" | jq -r --arg name "$name" \
+    '[$name, (.spentUsd * 100 | round / 100), .monthlyBudgetUsd] | @tsv'
+done
+```
+
+`parts` in the same answer splits the spend into `runs`, `setups` and `retros`. The part `retros` also holds test reviews, error investigations and QA sweeps.
+
+## Script: drain before an upgrade
+
+This script changes the install. It turns on [drain mode](/operate/drain-mode/) and waits until no run is open. New runs then wait. It needs a key of an install admin.
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+drain="$FACTOREE_URL/admin/install/drain"
+auth="Authorization: Bearer $FACTOREE_API_KEY"
+curl -fsS -X PUT -H "$auth" -H "Content-Type: application/json" \
+  -d '{"on": true}' "$drain" >/dev/null
+while :; do
+  open=$(curl -fsS -H "$auth" "$drain" | jq '.openRuns | length')
+  [ "$open" -gt 0 ] || break
+  echo "$open runs are open"
+  sleep 60
+done
+echo "No run is open."
+```
+
+A run that waits for an answer in Linear stays open, so answer it or stop it. A newer release ends drain mode when its worker starts. To end it yourself, send `{"on": false}` in the same way.
+
+## Generate a client
+
+This site has the description of the API as [openapi.json](/openapi.json), in OpenAPI 3.1. Your install serves the description of its own release, with no sign-in, at `https://factoree.example.com/api/openapi.json`. Use that one to generate a client, so it matches your release.
+
+## Revoke a key
+
+Go to **Your keys** on the page **API keys**. It lists your keys with their first characters, their expiry and their last use.
+
+<Shot name="api-keys-list" alt="The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." />
+
+Click **Revoke** and confirm with **Revoke key**. A script that uses the key gets 401 from then on. You see and revoke only your own keys.
+
+## Related
+
+- [HTTP API](/reference/api/)
+- [Manage access](/operate/manage-access/)
+- [Drain mode](/operate/drain-mode/)

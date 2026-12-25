@@ -1,0 +1,86 @@
+---
+title: Use the factory floor
+description: "Watch every run of a workspace live, find the ones that need you, and replay the last 7 days."
+since: 0.21.0
+specs: [factory-floor, floor-replay, floor-active, floor-full-screen, floor-growth]
+sidebar:
+  order: 6
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+The page **Floor** shows the runs of one workspace as a factory. Use it on a team screen, or to see at a glance which work needs a person.
+
+<Shot name="floor-live" alt="The factory floor, live. Each product is one line from the intake to the deploy gate, and each crate is one run." />
+
+- A [line](/reference/glossary/#line) is one product.
+- A [crate](/reference/glossary/#crate) is one run.
+- A station is one stage of the run.
+
+The page reads the state every 5 seconds. It needs WebGL in the browser. Without WebGL, the page shows a notice and a link to the list of runs.
+
+## Read a line
+
+| Station | The run |
+|---|---|
+| Intake | Waits for a blocker, a release, the budget, a run slot or an answer before the preparation |
+| Prep | Gets its sandbox, its clone and its bootstrap |
+| Refinery | Gets its criteria, its context and its contracts |
+| Workshop | Is at work with the implementer, or in a repair |
+| Test bench | Runs the verify commands |
+| User lab | Runs the browser and HTTP checks |
+| Inspection | Is in the review |
+| Shipping dock | Publishes the pull request |
+| PR yard | Has an open pull request that waits for a review or a merge |
+| Deploy gate | Is merged |
+
+A failed crate goes to the reject bin. A crate with an open pull request stays until the pull request closes. Another ended crate stays for 24 hours. A merged crate stays at the deploy gate for 1 hour, or for 1 minute after a successful deploy. When the run ended more than 24 hours before the merge, its crate leaves the live floor at once.
+
+## Find work that needs a person
+
+<Steps>
+
+1. Read **Needs a human** at the top. It counts the runs with an open question and the runs with an open pull request.
+2. Click it. The view moves to the next one and opens its details. Click again for the one after it.
+
+</Steps>
+
+<Shot name="floor-run" alt="The panel of a run that needs a person: its pull request is open. The panel shows the facts, the stages and the sessions." />
+
+The panel shows the status, the diagnosis, the cost, the repairs, the stages, the sessions and the events. It changes nothing. Click **Open page** for the [run page](/guides/work/follow-a-run/), where an admin can stop the run.
+
+You can click other parts too:
+
+- A station shows the runs that are there now, the agents at work and the results in the window.
+- The name of a line shows its repositories, its runs, its merges and the runs that need a person.
+- A setup run opens its report.
+
+## Replay the past
+
+<Steps>
+
+1. Click **Replay** in the bottom bar. The replay of the last 24 hours starts.
+2. For a longer time, select the window **7d**.
+3. Click the pause button to stop it, and click it again to continue.
+4. Set the speed: 1×, 10×, 60× or 120×. The default is 10×.
+5. Drag the slider, or use the buttons for the previous and the next work item.
+
+</Steps>
+
+<Shot name="floor-replay" alt="The factory floor in a replay of the last day, with the play button, the speed and one mark per run on the time bar." />
+
+The replay skips the time in which nothing happened. The time bar has one mark for each run that started in the window. To replay the time of one run, click its crate, then **Details**, then **Replay this run**. Other runs of that time also show. Click **Live** to go back.
+
+The replay of an older run can show "Approximate times on older runs", because those runs stored fewer times.
+
+## Show it on a screen
+
+Click the full-screen button in the bottom bar. Press Esc to leave. When no run works, the page offers a replay of the last 7 days.
+
+When your system asks for reduced motion, a replay starts paused.
+
+## Next
+
+- [Follow a run](/guides/work/follow-a-run/)
+- [Read the results](/guides/work/results/)
+- [Run states](/reference/run-states/)

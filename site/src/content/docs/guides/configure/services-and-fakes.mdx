@@ -1,0 +1,141 @@
+---
+title: Services and fakes
+description: "Run databases and other services with Docker Compose in the sandbox, fake external APIs, and use Testcontainers."
+since: 0.6.0
+specs: [repository-setup-and-services]
+sidebar:
+  order: 4
+---
+import { Aside } from "@astrojs/starlight/components";
+
+Factoree starts the services of your app inside each sandbox. The checks then use a real database, not a mock. Every sandbox has its own services and its own data.
+
+<Aside type="caution">
+Services need a sandbox provider that runs Docker: Kiln or E2B. On Sprites, a run with `services` or `docker` fails with `CONFIGURATION_INVALID`.
+</Aside>
+
+## Start a Compose stack
+
+Name the Compose file of the repository in `.factoree/config.yaml`:
+
+```yaml
+services:
+  compose: compose.yaml
+  profiles: [test]
+  seed: npm run db:seed
+  waitTimeoutSeconds: 180
+```
+
+Only `compose` is required. Factoree runs `docker compose up` with `--wait`, so it continues only when each service is healthy. The default wait is 180 seconds and the maximum is 600.
+
+The images come from a registry, so name its hosts in `bootstrap.allowedDomains`. [Container images](/reference/hosts/) lists the hosts of each public registry. A setup run records the hosts and writes this list itself.
+
+Give each service a health check. Without one, Compose waits only until the container runs, and the bootstrap can start too early:
+
+```yaml
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: anthology
+      POSTGRES_PASSWORD: sandbox-only
+      POSTGRES_DB: anthology
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U anthology"]
+      interval: 2s
+      retries: 30
+```
+
+### The order of the steps
+
+1. The services start and become healthy.
+2. The bootstrap runs. It can migrate the database.
+3. The seed runs one time.
+4. The verify commands and the preview run.
+
+The seed must create the data through the code of the app: its command line, its migrations or its registration route. Factoree saves the seeded data in the [warm snapshot](/reference/glossary/#warm-snapshot), so the seed does not run again in a sandbox that starts from it.
+
+### Change a service for Factoree only
+
+Create `.factoree/compose.yaml`. Factoree adds it after the Compose file of the repository when it exists. Use it to add a service or to change the environment of one. Your own developers do not see the change.
+
+## Limit the memory
+
+Docker in the sandbox ignores `mem_limit` and `deploy.resources`. A service that takes a share of all memory can fill the sandbox. Set the limit in the service itself:
+
+| Service | Setting |
+|---|---|
+| SQL Server | `MSSQL_MEMORY_LIMIT_MB` |
+| Elasticsearch, OpenSearch | `ES_JAVA_OPTS: -Xms512m -Xmx512m` |
+| Keycloak | `JAVA_OPTS_KC_HEAP` |
+| Kafka | `KAFKA_HEAP_OPTS` |
+
+If the stack still needs more, set `sandbox.memoryMb`.
+
+## Fake an external API
+
+A sandbox must not call a production API. Use one of two ways:
+
+- **A test account.** Store its key as a test secret of the product, give it to the implementer, and add the host to **Allowed domains**. See [Secrets](/guides/configure/secrets-and-host-credentials/#add-a-test-secret).
+- **A [fake](/reference/glossary/#fake).** A small service in `.factoree/compose.yaml` answers for the API.
+
+This fake uses WireMock with mappings in the repository:
+
+```yaml
+services:
+  tmdb-fake:
+    image: wiremock/wiremock:3.9.1
+    labels:
+      factoree.fake: "TMDB"
+    volumes: ["./fakes/tmdb:/home/wiremock/mappings:ro"]
+    ports: ["4010:8080"]
+```
+
+Point the app at `http://localhost:4010` through its environment. The app must read the base URL from its configuration. A URL that is fixed in the code needs an [app change](/reference/glossary/#app-change) first.
+
+The label is required. With it, the proof pack lists the fake, so the reviewer knows that its data is not real.
+
+When another repository of the product serves the API, add the label `factoree.fake.repository: "acme/payments-api"` and publish a port on the host. When one run changes both repositories, Factoree answers that port with the real preview of the other repository.
+
+### Fake the identity provider
+
+When the app signs in through an external provider, add an OIDC mock server as a service. Point the app at it. Never turn the sign-in off for Factoree, because the check would then prove a path that production does not use.
+
+## Use Testcontainers
+
+Set `docker: true` when the tests start their own containers and the app needs no Compose stack. A `services` block already implies it:
+
+```yaml
+docker: true
+bootstrap:
+  command: |
+    npm ci
+    docker pull postgres:17
+  allowedDomains:
+    - registry.npmjs.org
+    - registry-1.docker.io
+    - auth.docker.io
+    - production.cloudflare.docker.com
+    - production.cloudfront.docker.com
+```
+
+Pull each image in the bootstrap, with the exact tag that the tests use. The verify commands reach a registry only when **Allowed domains** or a [host credential](/guides/configure/secrets-and-host-credentials/) covers it. `DOCKER_HOST` is set in the sandbox, and Ryuk is off, because Factoree deletes the whole sandbox.
+
+A `services` block already starts Docker, so it needs no `docker: true`.
+
+## When it fails
+
+| Message | What to do |
+|---|---|
+| "the compose stack did not become healthy" | Read the output. Check the health check, the memory and the image name. Raise `waitTimeoutSeconds` for a slow service |
+| "the seed command failed" | Run the seed on a fresh clone after the bootstrap. Check the address of the database |
+| An image pull failed in a verify command | Pull the image in the bootstrap |
+| An image pull got a `401` or a `403` | Add a [host credential](/guides/configure/secrets-and-host-credentials/) for the registry |
+| The sandbox ran out of memory | Limit the services first. Then raise `sandbox.memoryMb` |
+
+## Next
+
+- [Accounts](/guides/configure/accounts/)
+- [Ecosystem hosts](/reference/hosts/)
+- [Sandbox problems](/troubleshoot/sandbox-problems/)

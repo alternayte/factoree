@@ -243,11 +243,9 @@ Not built.
 
 Spec: [`docs/specs/docs-site.md`](../specs/docs-site.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | not run | by hand |  |  |  |  |  |
+| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | passed | by hand |  | 2026-12-25 | 0.48.1 | #276 | efc60ee42883f7a1f4a0f43adf2ebdaf6acc72d4 |
 | 4 | `just docs-judge` passes its 3 checks. | not run | by hand |  |  |  |  |  |
 | 5 | A person installs Factoree on a clean machine with the site alone, up to the first setup screen. | not run | by hand |  |  |  |  |  |
 
@@ -563,7 +561,7 @@ Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-
 | 5 | An API key made before the rotation still calls `GET /admin/runs`. A browser session made before it goes to `/sign-in`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
 | 7 | An operator with only `docs/operations.md`, the dumps and the key restores the compose install on a clean machine and signs in. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | be09432ed4a804a259c69c255ad84283849ec6d7 |
 
-Line 7 is the restore drill. The drill takes the dumps with one run and one pull request open. It records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/operations.md` proves the commands only.
+Line 7 is the restore drill. The drill takes the dumps with one run and one pull request open. It records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/build/restore-drill.md` proves the commands only.
 
 ## own-proposals-and-parallel-runs
 

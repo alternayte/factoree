@@ -1,0 +1,119 @@
+---
+title: Run a retro
+description: "Turn on the retro, choose what it reads, decide about its findings, and limit its cost."
+since: 0.23.0
+specs: [retro-agent]
+sidebar:
+  order: 1
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [retro](/reference/glossary/) reads the ended runs of your products and proposes improvements. The schedule is off by default. A workspace admin turns it on, and decides about each finding. [Retro and self retro](/concepts/beyond/retro/) explains how it works.
+
+## Before you start
+
+- Something to read: a run that ended in the last 7 days, a signal result, or **Web research**. The first retro reads no older run.
+- When the retro agent runs on Claude Code, each product in scope holds an Anthropic credential under **Secrets**.
+
+## Turn it on
+
+<Steps>
+
+1. Open **Retro** and go to **Settings**.
+
+2. Set **Schedule** to **Daily** or **Weekly**, and set the day, the time and the time zone. The default time is 09:00.
+
+3. Select the **Products in scope**. When you select none, the retro reads every active product.
+
+4. Choose the runner, the model and the effort of the agent. By default, each product uses its own default runner and model.
+
+5. Set **Cost cap (USD)**. The default is 5.
+
+6. Click **Save retro settings**. **Status** then shows the time of the next retro.
+
+</Steps>
+
+<Shot name="retro-settings" alt="The retro settings: a weekly schedule on Monday at 06:00, the products in scope, the retro agent and the cost cap." />
+
+If **Status** says that the schedule was not saved, your settings are still stored. Click **Retry**.
+
+To start one now, click **Run now**. This works with the schedule off too.
+
+## Give it more to read
+
+Open the page of a product. These settings change what the retro agent sees:
+
+| Setting | Default | What it adds |
+|---|---|---|
+| **Product goal** | Empty | What the product must achieve. The agent uses it to choose what to improve first. At most 16 KiB. |
+| **Keep transcripts** | Off | The full output of each agent session of a run, after redaction. Every member of the workspace can read it. |
+| **Web research** | Off | Web search and page reads. It needs an Exa key in **Install settings > Web search**, and the search text goes to Exa. |
+| **Automatic test reviews** | Off | The retro starts a [test review](/guides/background/test-review/) of a repository with slow tests. |
+
+Write the goal as short text with the first things to improve:
+
+<Shot name="products-goal" alt="A product goal in Markdown: what the shop must achieve, and three numbered improvements." />
+
+<Shot name="products-retro-data" alt="The switches for kept transcripts, web research and automatic test reviews, with the two retention times." />
+
+Factoree keeps transcripts, signal results and web results for 30 days by default. You can set 7 to 365 days in **Retro data retention (days)**.
+
+For production errors and analytics, add a [signal source](/guides/connect/signal-and-error-sources/).
+
+## Read the result
+
+Open a retro in the list on the **Retro** page.
+
+- **Summary** has the trigger, the period, the cost and the times.
+- **Products** has the numbers that Factoree measured: the first-pass rate, the repairs per run, the hung sessions and the cost per run.
+- **Findings** has the proposals. Each one links the runs, the signal results and the web results that it cites.
+- **Events** has each fault, and each finding that Factoree dropped with the reason.
+
+<Shot name="retro-detail" alt="A finished retro: its period and cost, and for each product the first-pass rate, the repairs, the hung sessions and the cost per run." />
+
+Select a cited web result to read the text that the agent read:
+
+<Shot name="retro-web-result" alt="A web result of a retro: its address, its date, its SHA-256 and the stored text of the page." />
+
+An idea finding with the badge "web only" cites no analytics of your product. Check it with more care.
+
+## Decide about a finding
+
+Factoree does nothing with a finding until you click. Open the cited runs first, then choose:
+
+- **Create issue** creates a Linear issue in the team of the product and delegates it. A run starts and costs money.
+- **Create issue, not delegated** is the button of an idea finding. No run starts.
+- **Dismiss** closes the finding.
+
+<Shot name="retro-findings" alt="The findings of a retro. Each one cites its runs or signal results, and a human creates the issue or dismisses it." />
+
+"Already proposed" means that an open finding has the same title. Decide about that one.
+
+## Limit the cost
+
+A retro usually costs one agent session per product in scope, of at most 30 minutes. Web research adds a small cost per search and per page. The cost counts toward the monthly budget of the product.
+
+- Put fewer products in scope, or use a weekly schedule.
+- Choose a cheaper model or a lower effort.
+- Lower the cost cap. Factoree checks it before each product, so the last session can pass it.
+
+A scheduled retro skips a product that spent its monthly budget. **Run now** does not skip it.
+
+## Turn it off
+
+Set **Schedule** to **Off** and click **Save retro settings**. The old retros and their findings stay.
+
+## If it does not work
+
+| What you see | What to do |
+|---|---|
+| A product has no session | Read its reason in **Products** or **Events**. It had no ended run, no signal result and no web research, or its budget is spent. |
+| The session has no web research or live signals | The sandbox could not reach Factoree. An operator sets `FACTOREE_SANDBOX_URL`. See [Environment](/reference/environment/). |
+| A session found no sandbox | It waited 2 hours for room. Choose another time, or raise the limit of a provider. |
+
+## Related
+
+- [Watch production errors](/guides/background/error-watch/)
+- [Run a self retro](/guides/background/self-retro/)
+- [Limits of a retro](/reference/limits/#retro)

@@ -8,14 +8,13 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { describeAgentRole, describeSilenceLimit, type AgentSessionRole } from "../../domain/runs/agent-session.js";
 import { describeDecision } from "../../domain/runs/factoree-decision.js";
+import { PROVIDER_UNREACHABLE_ATTEMPTS } from "../../domain/runs/run-limits.js";
 import { allowListCovers } from "../../domain/runs/sandbox.js";
 import type { EgressFacts } from "../../domain/runs/egress.js";
 import { buildSessionActivities } from "./activities.js";
 import { PATCH } from "./patches.js";
 import type { Run } from "./run.js";
 
-/** docs/specs/provider-unreachable.md. The sessions of one step before the Run ends: the first and two retries. */
-export const PROVIDER_UNREACHABLE_ATTEMPTS = 3;
 /** docs/specs/provider-unreachable.md. The most characters of provider detail a failure message carries. */
 const PROVIDER_DETAIL_MAX_CHARS = 1_000;
 

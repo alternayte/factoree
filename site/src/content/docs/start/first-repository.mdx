@@ -1,0 +1,97 @@
+---
+title: Set up the first repository
+description: "Start a setup run, read its report and merge its pull request, so that Factoree can change your first repository."
+sidebar:
+  order: 5
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+Factoree can change a repository after its default branch holds `.factoree/config.yaml`. You do not write this file. A [setup run](/reference/glossary/#setup-run) reads the repository, writes the file, proves each part of it in a new sandbox, and opens a pull request. You merge it.
+
+## Before you start
+
+- You are an admin of the Linear workspace. A member sees the page and cannot start a setup.
+- The GitHub App is installed on the repository.
+- The repository [meets the requirements](/start/requirements/#a-repository): above all, one check that passes on a fresh clone.
+
+Start with a small repository that has tests. This page uses `alternayte/anthology`, a small web app for a reading library. The pictures show the repositories of an invented company, Acme.
+
+## Start the setup run
+
+<Steps>
+
+1. Open **Products**, open your product and go to **Repositories**. The list holds each repository that the GitHub App can read and that no other product owns. A new one shows **no config**.
+
+   <Shot name="products-repositories" alt="The repositories of a product: one waits for acceptance, two are configured, and one has no config." />
+
+2. Select **Set up** in the row of the repository.
+
+   Factoree reads the registry files, the lockfiles and the CI workflows of the repository. When they name a host that a sandbox cannot reach, the page lists it before the setup starts. Add the host to the allow list of the product, or add a credential for a private host. Then select **Start setup of** with the name of the repository.
+
+   <Shot name="products-setup-hosts" alt="The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list." />
+
+3. Wait. The row shows **queued** and then **running**. The setup agent works for at most 60 minutes, and the proof takes at most 2 hours. The page updates itself.
+
+4. Select **Report** when the row shows **pull request open** or **partial pull request**.
+
+</Steps>
+
+## Read the setup report
+
+The [setup report](/reference/glossary/#setup-report) says what Factoree proved. The pull request has the same report in its description.
+
+<Shot name="products-setup-report" alt="The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes." />
+
+| Section | What it tells you |
+|---|---|
+| Proven | The parts that passed in a new sandbox, for example the bootstrap, each verify command, the services and the preview. |
+| Not proven, so left out | The parts that failed, each with its reason. The file does not hold them. |
+| Fakes | The services that answer in place of an external API. |
+| App changes | The changes to your code that a part needs. The setup agent can write below `.factoree/` only, so it names them. |
+| Network | Each package host that the setup agent reached, and each host that its sandbox refused. |
+
+A partial result is useful. A repository with a bootstrap and one verify command can take issues. A preview lets Factoree also check a page in a browser, so it is the most useful part to add next.
+
+When a refused host is the cause, select the button that adds the host to the allow list of the product. The setup then starts again. A host that only the proof missed has no button. Add it in **Allowed domains** of the product.
+
+## Merge the pull request
+
+<Steps>
+
+1. Open the pull request from the row. Its branch starts with `factoree/setup-`.
+
+2. Read `.factoree/config.yaml` as you read any other change. Check the verify commands: Factoree runs them on the change of each run, and a failed command starts a repair.
+
+3. Merge it. The row then shows **configured**.
+
+</Steps>
+
+When the report has app changes, Factoree creates and delegates one Linear issue for each of them after the merge. The product has a setting for one issue for all. A change that an open issue already asks for gets no new one. See [Set up a repository](/guides/configure/set-up-a-repository/).
+
+## Accept a repository
+
+A repository that already has a `.factoree/config.yaml` with the slug of your product shows **waits for acceptance**, when the product is active. A pending product takes it at once. The file is only a claim: anyone who can push to the repository can write it. The row shows the hash of the file and the secrets that it asks for.
+
+Select **Accept** or **Reject**. Runs change only an accepted repository. A repository that you set up from the product page needs no acceptance.
+
+<Shot name="products-repository-accept" alt="A repository that claims the product and waits, with the buttons Accept and Reject." />
+
+## When the setup fails
+
+| The row shows | Do this |
+|---|---|
+| **failed** | Open **Report** and read the message. The usual causes are a bootstrap that needs a host or a secret, or no check that passes. Correct the cause and select **Run setup again**. |
+| **configured**, and no new pull request | Open **History**. **no change** means that the repository already has the proven configuration, so do nothing. **failed** means that the new setup failed. Open its report, correct the cause and select **Run setup again**. |
+| **running** for a long time | The setup can wait for a free sandbox for at most 6 hours before each of its two parts. See [Runs that wait](/troubleshoot/runs-that-wait/). |
+| **queued** for a long time | No worker takes the work. Check the [health of the worker](/operate/monitor/). |
+| The repository is not in the list | Give the GitHub App access to it on the page of the installation on GitHub. If it has access, another product owns the repository. |
+
+[Outcomes of a setup run](/reference/end-reasons/#outcomes-of-a-setup-run) lists each result.
+
+## Next
+
+- [Delegate the first issue](/start/first-run/)
+- [Write the config file](/guides/configure/write-config-yaml/)
+- [Setup runs](/concepts/beyond/setup-runs/)

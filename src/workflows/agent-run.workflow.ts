@@ -19,7 +19,7 @@ export type {
   DeployFailureInput,
   RunSnapshot,
 } from "./agent-run/types.js";
-export { MAX_QUESTION_ROUNDS } from "./agent-run/run.js";
+export { MAX_QUESTION_ROUNDS } from "../domain/runs/run-limits.js";
 
 /**
  * SDD section 50, issue #45. The payload names where the stop came from. It is optional, so a

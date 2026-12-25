@@ -199,7 +199,8 @@ export const registerResultRoutes = (
       schema: {
         tags: ["results"],
         operationId: "getResults",
-        summary: "The numbers of the Results page, each with its count, its weekly buckets and its list filter",
+        summary: "Read the results",
+        description: "Answers each number of the Results page with its count and its weekly values.",
         security: SESSION_SECURITY,
         querystring: schemaOf(resultsQuerySchema),
         response: { 200: schemaOf(resultsSchema), 400: errorSchema, 403: errorSchema, 404: errorSchema },
@@ -268,7 +269,8 @@ export const registerResultRoutes = (
       schema: {
         tags: ["results"],
         operationId: "listPullRequests",
-        summary: "The pull requests of the workspace, newest first, or the pull requests behind one Results number",
+        summary: "List the pull requests",
+        description: "Newest first. With a metric, it lists the pull requests behind that number.",
         security: SESSION_SECURITY,
         querystring: schemaOf(pullRequestListQuerySchema),
         response: {

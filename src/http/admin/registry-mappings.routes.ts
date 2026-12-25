@@ -56,6 +56,7 @@ export const registerRegistryMappingRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: TAGS,
         operationId: "listRegistryMappings",
+        summary: "List the registry mappings",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -77,6 +78,8 @@ export const registerRegistryMappingRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: TAGS,
         operationId: "putRegistryMappings",
+        summary: "Replace the registry mappings",
+        description: "Replaces the whole list, or refuses it as a whole.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,

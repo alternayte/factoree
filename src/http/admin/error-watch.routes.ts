@@ -48,8 +48,8 @@ const settingsFields = {
   dailyIssueCap: z.number().int().min(0).max(100),
   dailyCostCapUsd: z.number().min(0).max(10_000),
 };
-const settingsSchema = z.object(settingsFields);
-const settingsBodySchema = settingsSchema.extend({ linearWorkspaceId: z.string().min(1) }).strict();
+export const errorWatchSettingsSchema = z.object(settingsFields);
+const settingsBodySchema = errorWatchSettingsSchema.extend({ linearWorkspaceId: z.string().min(1) }).strict();
 /** The source has one shape per tool, so it stands in its own field next to the workspace. */
 const sourceBodySchema = z.object({ linearWorkspaceId: z.string().min(1), source: errorSourceInputSchema }).strict();
 const repositoryBodySchema = z.object({ linearWorkspaceId: z.string().min(1), repository: z.string().min(1) }).strict();
@@ -73,7 +73,7 @@ const sourceSchema = z.object({
   hasAlertUrl: z.boolean(),
 });
 
-const watchSchema = z.object({ settings: settingsSchema, sources: z.array(sourceSchema) });
+const watchSchema = z.object({ settings: errorWatchSettingsSchema, sources: z.array(sourceSchema) });
 const savedSourceSchema = z.object({
   source: sourceSchema,
   /** Why the check schedule was not saved, or null. The worker saves it at its next start. */
@@ -300,7 +300,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/products/:id/error-watch",
-    { schema: { tags: TAGS, operationId: "readErrorWatch", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(watchSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readErrorWatch", summary: "Read the error watch settings", description: "Answers the limits and the error sources.", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(watchSchema), 404: errorSchema } } },
     async (request, reply) => {
       const product = await productOf(request.query.linearWorkspaceId, request.params.id);
       const settings = product === null ? null : await errors.settings(product.id);
@@ -312,7 +312,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
   app.put<{ Params: { id: string } }>(
     "/admin/products/:id/error-watch",
     {
-      schema: { tags: TAGS, operationId: "updateErrorWatch", security: SESSION_SECURITY, params: idParams, body: schemaOf(settingsBodySchema), response: { 200: schemaOf(settingsSchema), 400: errorSchema, 404: errorSchema } },
+      schema: { tags: TAGS, operationId: "updateErrorWatch", summary: "Change the error watch limits", security: SESSION_SECURITY, params: idParams, body: schemaOf(settingsBodySchema), response: { 200: schemaOf(errorWatchSettingsSchema), 400: errorSchema, 404: errorSchema } },
     },
     async (request, reply) => {
       const body = settingsBodySchema.safeParse(request.body);
@@ -330,6 +330,8 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
       schema: {
         tags: TAGS,
         operationId: "createErrorSource",
+        summary: "Add an error source",
+        description: "Also updates the schedule.",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(sourceBodySchema),
@@ -359,7 +361,8 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
       schema: {
         tags: TAGS,
         operationId: "testErrorSource",
-        summary: "Reads the services of an unsaved error source, and the repository of each",
+        summary: "Test an error source",
+        description: "Reads the services with the settings of the body and matches each one to a repository. It saves nothing.",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(sourceBodySchema),
@@ -407,6 +410,8 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
       schema: {
         tags: TAGS,
         operationId: "updateErrorSource",
+        summary: "Change an error source",
+        description: "Also updates the schedule.",
         security: SESSION_SECURITY,
         params: sourceParams,
         body: schemaOf(sourceBodySchema),
@@ -426,7 +431,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.delete<{ Params: { id: string; sourceId: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/products/:id/error-sources/:sourceId",
-    { schema: { tags: TAGS, operationId: "deleteErrorSource", security: SESSION_SECURITY, params: sourceParams, querystring: workspaceQuery, response: { 204: schemaOf(z.null()), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "deleteErrorSource", summary: "Delete an error source", security: SESSION_SECURITY, params: sourceParams, querystring: workspaceQuery, response: { 204: schemaOf(z.null()), 404: errorSchema } } },
     async (request, reply) => {
       const source = await sourceOf(request.query.linearWorkspaceId, request.params);
       if (source === null || !(await errors.removeSource(source.tenantId, source.id))) return reply.code(404).send({ error: "error source not found" });
@@ -441,7 +446,8 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
       schema: {
         tags: TAGS,
         operationId: "createErrorAlertUrl",
-        summary: "Makes a new alert URL, which this answer shows once. The old one stops working",
+        summary: "Create an alert URL",
+        description: "Answers the URL one time. The old URL stops working.",
         security: SESSION_SECURITY,
         params: sourceParams,
         body: schemaOf(workspaceBodySchema),
@@ -461,7 +467,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.delete<{ Params: { id: string; sourceId: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/products/:id/error-sources/:sourceId/alert-url",
-    { schema: { tags: TAGS, operationId: "deleteErrorAlertUrl", security: SESSION_SECURITY, params: sourceParams, querystring: workspaceQuery, response: { 204: schemaOf(z.null()), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "deleteErrorAlertUrl", summary: "Delete the alert URL", security: SESSION_SECURITY, params: sourceParams, querystring: workspaceQuery, response: { 204: schemaOf(z.null()), 404: errorSchema } } },
     async (request, reply) => {
       const source = await sourceOf(request.query.linearWorkspaceId, request.params);
       if (source === null) return reply.code(404).send({ error: "error source not found" });
@@ -476,6 +482,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
       schema: {
         tags: TAGS,
         operationId: "listProductionErrors",
+        summary: "List the production errors",
         security: SESSION_SECURITY,
         querystring: schemaOf(listQuerySchema),
         response: { 200: schemaOf(z.object({ errors: z.array(errorSummarySchema), total: z.number(), pageSize: z.number() })), 400: errorSchema, 404: errorSchema },
@@ -495,7 +502,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/errors/:id",
-    { schema: { tags: TAGS, operationId: "readProductionError", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(errorDetailSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readProductionError", summary: "Read a production error", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(errorDetailSchema), 404: errorSchema } } },
     async (request, reply) => {
       const detail = await detailOf(request.query.linearWorkspaceId, request.params.id);
       return detail === null ? reply.code(404).send({ error: "error not found" }) : reply.send(detail);
@@ -506,7 +513,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.post<{ Params: { id: string } }>(
     "/admin/errors/:id/repository",
-    { schema: { tags: TAGS, operationId: "chooseErrorRepository", security: SESSION_SECURITY, params: idParams, body: schemaOf(repositoryBodySchema), response: changed } },
+    { schema: { tags: TAGS, operationId: "chooseErrorRepository", summary: "Set the repository of an error", security: SESSION_SECURITY, params: idParams, body: schemaOf(repositoryBodySchema), response: changed } },
     async (request, reply) => {
       const body = repositoryBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
@@ -522,7 +529,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
   app.post<{ Params: { id: string } }>(
     "/admin/errors/:id/issue",
     {
-      schema: { tags: TAGS, operationId: "createErrorIssue", summary: "Creates the Linear issue of an inconclusive error, and delegates nothing", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "createErrorIssue", summary: "Create an issue from an error", description: "Creates the Linear issue of an inconclusive error. It does not delegate it.", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema } },
     },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
@@ -550,7 +557,7 @@ export const registerErrorWatchRoutes = (app: FastifyInstance, dependencies: Err
 
   app.post<{ Params: { id: string } }>(
     "/admin/errors/:id/dismiss",
-    { schema: { tags: TAGS, operationId: "dismissProductionError", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: changed } },
+    { schema: { tags: TAGS, operationId: "dismissProductionError", summary: "Dismiss a production error", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: changed } },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });

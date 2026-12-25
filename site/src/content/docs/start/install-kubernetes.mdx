@@ -1,0 +1,197 @@
+---
+title: Install on Kubernetes
+description: "Install Factoree on a Kubernetes cluster with the Helm chart, your PostgreSQL and your Temporal, up to the setup page."
+sidebar:
+  order: 3
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+The Helm chart installs the API, the worker, the Temporal UI and a job that migrates the database. It does not install PostgreSQL or a Temporal server: you bring both. You need no copy of the source code.
+
+## Before you start
+
+- `kubectl` and Helm 3 work with your cluster.
+- PostgreSQL is reachable from the cluster. Factoree is tested with PostgreSQL 16.
+- A Temporal service is reachable from the cluster. Use the [Temporal Helm chart](https://github.com/temporalio/helm-charts) or Temporal Cloud.
+- An Ingress controller serves HTTPS for a DNS name. The chart leaves the Ingress off until you turn it on in step 4. This page uses `factoree.example.com`.
+- Read the [requirements](/start/requirements/) for the accounts that the setup asks for.
+
+## Install
+
+<Steps>
+
+1. Create a role and an empty database. Run this as an administrator of PostgreSQL, with your own password.
+
+   ```sql
+   CREATE ROLE factoree LOGIN PASSWORD 'choose-a-password';
+   CREATE DATABASE factoree OWNER factoree;
+   ```
+
+2. Prepare the Temporal namespace.
+
+   <Tabs syncKey="temporal">
+   <TabItem label="Self-hosted">
+
+   The chart uses the namespace `default`. When it does not exist, create it with the [Temporal CLI](https://docs.temporal.io/cli). Open a port to the Temporal frontend in one terminal:
+
+   ```sh
+   kubectl -n temporal port-forward svc/temporal-frontend 7233:7233
+   ```
+
+   Create the namespace in a second terminal:
+
+   ```sh
+   temporal operator namespace create -n default --retention 7d --address localhost:7233
+   ```
+
+   Factoree connects to a self-hosted Temporal without TLS.
+
+   </TabItem>
+   <TabItem label="Temporal Cloud">
+
+   Create a namespace and an API key in Temporal Cloud. Copy the gRPC address that Temporal Cloud shows for API keys. Step 3 stores the key. Factoree uses TLS when it has an API key.
+
+   </TabItem>
+   </Tabs>
+
+3. Create the Kubernetes namespace and the Secrets.
+
+   ```sh
+   kubectl create namespace factoree
+   kubectl -n factoree create secret generic factoree-db \
+     --from-literal=url='postgresql://factoree:choose-a-password@db.example.com:5432/factoree'
+
+   MASTER_KEY="$(openssl rand -hex 32)"
+   echo "$MASTER_KEY"
+   kubectl -n factoree create secret generic factoree-master-key --from-literal=key="$MASTER_KEY"
+   ```
+
+   Store the printed master key in your password manager. It encrypts each credential that Factoree stores, and nobody can read them without it. In the database URL, encode a special character of the password, for example `%40` for `@`.
+
+   For Temporal Cloud, store its API key too:
+
+   ```sh
+   kubectl -n factoree create secret generic factoree-temporal --from-literal=api-key='<key>'
+   ```
+
+4. Write `values.yaml`. Change the host name, the Ingress class and the Temporal address.
+
+   <Tabs syncKey="temporal">
+   <TabItem label="Self-hosted">
+
+   ```yaml
+   publicURL: https://factoree.example.com
+
+   temporal:
+     address: temporal-frontend.temporal.svc:7233
+     namespace: default
+
+   ingress:
+     enabled: true
+     className: nginx
+     host: factoree.example.com
+     annotations:
+       cert-manager.io/cluster-issuer: letsencrypt
+     tls:
+       - secretName: factoree-tls
+         hosts: [factoree.example.com]
+   ```
+
+   </TabItem>
+   <TabItem label="Temporal Cloud">
+
+   ```yaml
+   publicURL: https://factoree.example.com
+
+   temporal:
+     address: my-namespace.a1b2c.tmprl.cloud:7233
+     namespace: my-namespace.a1b2c
+     apiKey:
+       existingSecret: factoree-temporal
+
+   # The Temporal UI of the chart sends no API key. Use the UI of Temporal Cloud.
+   temporalUi:
+     enabled: false
+
+   ingress:
+     enabled: true
+     className: nginx
+     host: factoree.example.com
+     annotations:
+       cert-manager.io/cluster-issuer: letsencrypt
+     tls:
+       - secretName: factoree-tls
+         hosts: [factoree.example.com]
+   ```
+
+   </TabItem>
+   </Tabs>
+
+   The chart makes no Ingress until you set `ingress.enabled: true`. The annotation is for [cert-manager](https://cert-manager.io), which makes the certificate. Without cert-manager, remove the annotation and create the TLS Secret `factoree-tls` yourself. Let the Ingress accept a request body of 5 MB. With ingress-nginx, the annotation is `nginx.ingress.kubernetes.io/proxy-body-size: 5m`.
+
+5. Install the chart.
+
+   ```sh
+   helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.48.1 \
+     --namespace factoree --values values.yaml
+   ```
+
+   Helm first runs the job `factoree-migrate`, which creates the database schema. Then it starts the pods.
+
+6. Wait for the API and the worker.
+
+   ```sh
+   kubectl -n factoree rollout status deploy/factoree-api
+   kubectl -n factoree rollout status deploy/factoree-worker
+   ```
+
+   Both commands end with `successfully rolled out`.
+
+7. Check the public URL.
+
+   ```sh
+   curl -s https://factoree.example.com/version
+   ```
+
+   The answer is JSON with the version, the commit and the build date.
+
+8. Read the setup token from the log of the API.
+
+   ```sh
+   kubectl -n factoree logs deploy/factoree-api | grep "enter the setup token"
+   ```
+
+   The line is JSON. The token stands after the words `setup token` and ends before the next quotation mark.
+
+9. Open `https://factoree.example.com/setup`.
+
+   <Shot name="setup-token" alt="The first page of a new install. It asks for the one-time setup token from the API log." caption="The setup page of a new install" />
+
+</Steps>
+
+<Aside type="note">
+Keep `api.replicas` at 1 until setup is complete. Each API pod makes a new setup token when it starts, and only the last token works.
+</Aside>
+
+## When a step fails
+
+| You see | Do this |
+|---|---|
+| `helm install` fails on the pre-install hook | Read `kubectl -n factoree logs job/factoree-migrate`. The database URL is wrong, or PostgreSQL does not answer. |
+| A pod shows `CreateContainerConfigError` | A Secret or its key is missing. The names are `factoree-db` with `url` and `factoree-master-key` with `key`. |
+| The worker does not become ready | Read `kubectl -n factoree logs deploy/factoree-worker`. Check the address and the namespace of Temporal. |
+| The public URL does not answer | Test the API without the Ingress: `kubectl -n factoree port-forward svc/factoree 3000:3000`, then `curl -s http://localhost:3000/version`. When this works, the Ingress is wrong. |
+
+## Names and values
+
+The names on this page belong to a release with the name `factoree`. A release name that contains `factoree` is the prefix of each name. For any other name, the prefix is `<release>-factoree`.
+
+`helm show values oci://ghcr.io/alternayte/charts/factoree --version 0.48.1` prints each value of the chart. [Helm values](/reference/helm-values/) explains them. Set `extraEnv` for a variable that has no value of its own.
+
+## Next
+
+- [Complete the first setup](/start/first-setup/)
+- [Monitor an install](/operate/monitor/)
+- [Upgrade Factoree](/operate/upgrade/)

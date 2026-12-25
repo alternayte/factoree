@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The documentation site https://factoree-docs.pages.dev. It says what Factoree is, how it works stage by stage, and how to install, connect, run and repair it, with screenshots and diagrams. A coding agent reads the same pages as Markdown from `/llms.txt` (docs/specs/docs-site.md, DI-21.635 to DI-21.647).
+- Each operation of the HTTP API has a summary and says who may call it.
+
+### Changed
+
+- `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
+
+### Fixed
+
+- The Install settings page no longer says that a change of the master key breaks every open link. Each link has its own token since 0.29.0.
+- The table Repositories of a product wraps its buttons on a narrow screen, so no button is cut off.
+- The message about a missing key of an error source names the place that takes the key: **Secrets** on the product page.
+
 ## [0.48.1] - 2026-12-25
 
 Upgrade soon. This release holds a security repair for an install with two or more Linear workspaces. It needs no drain mode. The advisory with the details follows on GitHub.

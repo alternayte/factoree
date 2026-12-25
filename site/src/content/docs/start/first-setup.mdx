@@ -1,0 +1,148 @@
+---
+title: Complete the first setup
+description: "Each step of the setup wizard: the setup token, the GitHub App, the Linear app, the sandbox provider and the first product."
+sidebar:
+  order: 4
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+The setup wizard connects Factoree to GitHub, Linear and a sandbox provider, and creates the first [product](/reference/glossary/#product). It has seven steps. You can close the page and come back: the wizard opens at the first step that is not done.
+
+Have these ready: owner rights in the GitHub organization, admin rights in the Linear workspace, the key of the sandbox provider and the key of a model provider. [Requirements](/start/requirements/) explains each one.
+
+## Open the wizard
+
+<Steps>
+
+1. Read the [setup token](/reference/glossary/#setup-token) from the log of the API.
+
+   ```sh
+   docker compose logs api | grep "enter the setup token"
+   ```
+
+   On Kubernetes: `kubectl -n factoree logs deploy/factoree-api | grep "enter the setup token"`.
+
+   The token stands after the words `setup token` and ends before the next quotation mark.
+
+2. Open `https://factoree.example.com/setup`, enter the token in **Setup token** and select **Continue**.
+
+   <Shot name="setup-token" alt="The first page of a new install. It asks for the one-time setup token from the API log." />
+
+</Steps>
+
+The browser keeps the token in this tab only. Each start of the API makes a new token and stops the old one. When the page says "The API refused that token", copy the token of the last log line.
+
+## The steps
+
+<Steps>
+
+1. **Requirements.** The page names what Factoree needs: a Linear workspace and a GitHub account. Select **Continue to the GitHub App**.
+
+   <Shot name="setup-requirements" alt="Step 1 of the setup wizard. It names what Factoree needs: a Linear workspace and a GitHub account. The other steps stand at the left." />
+
+2. **GitHub App.** Factoree creates its own GitHub App, so you copy no key.
+
+   - **App name**: at most 34 characters. No other GitHub App can have the name, so add your company, for example `Factoree Acme`.
+   - **Organization (optional)**: the organization that owns the App. Empty creates the App on your personal account.
+   - **GitHub URL** and **GitHub API URL**: change them only for GitHub Enterprise Server.
+
+   Select **Create the App on GitHub**. GitHub opens. Confirm there, and GitHub returns you to the wizard. The step then has a check mark. Finish on GitHub within 30 minutes, or start the step again.
+
+   <Shot name="setup-github-app" alt="Step 2, GitHub App: the App name, the GitHub organization, the two GitHub URLs and the button that creates the App on GitHub." caption="1: the name. 2: the owner of the App. 3: the button that opens GitHub." />
+
+   The App is private. It asks for the permissions in [GitHub and Linear access](/reference/github-permissions/).
+
+3. **Linear app.** Linear has no way to create the application for you, so you register it by hand.
+
+   In Linear, open **Settings > API > OAuth applications** and create an application. Copy these three URLs from the wizard into it:
+
+   | In the wizard | Value |
+   |---|---|
+   | **Callback URL for the install** | `https://factoree.example.com/api/linear/callback` |
+   | **Callback URL for sign-in** | `https://factoree.example.com/api/auth/callback/linear` |
+   | **Webhook URL** | `https://factoree.example.com/webhooks/linear` |
+
+   Add both callback URLs. Turn on webhooks and select the agent session events.
+
+   Copy **Client ID**, **Client secret** and **Webhook signing secret** from Linear into the wizard. Select **Store the credentials**.
+
+   <Shot name="setup-linear" alt="Step 3, Linear app: the callback URLs, the credentials form and the install button, which is off until the credentials are stored." caption="1: the URLs to copy into Linear. 2 to 4: the values to copy from Linear. 5: store them." />
+
+   Then select **Install in Linear** and approve the app as an admin of the workspace. Linear returns you to the wizard, which opens the next open step. The step **Linear app** has a check mark, and shows "Installed in the Linear workspace" with the name when you open it again.
+
+   This workspace becomes the setup workspace. Its Linear admins administer the install from now on. See [Manage access](/operate/manage-access/).
+
+4. **GitHub App install.** Select **Install on GitHub**. On GitHub, choose the repositories that Factoree can change. GitHub returns you to the wizard, which opens the next open step. The step **GitHub App install** has a check mark, and shows "Installed on" with the account when you open it again.
+
+   When GitHub does not return, copy the number at the end of the address of the installation page (`…/settings/installations/<id>`) into **Installation id**. Select **Bind installation**.
+
+   <Shot name="setup-github-install" alt="Step 4, GitHub App install: the button Install on GitHub, and a field for an installation id when GitHub does not return." />
+
+5. **Sandbox provider.** Choose where the agents run.
+
+   | Provider | Fields |
+   |---|---|
+   | Kiln | **Kiln URL** and **API key** |
+   | E2B | **API key**. **API URL (optional)** is for your own E2B server only |
+   | Fly Sprites | **Fly Sprites token** |
+
+   Set **Live sandbox limit (optional)** to the number of sandboxes that the provider can hold. A run reserves 3, so a limit of 12 lets 4 runs work at one time. Empty means no limit. For Kiln and E2B, empty size fields mean 4 vCPUs and 4096 MB for each sandbox.
+
+   Leave **Sandbox image override (optional)** empty. The release names its own image.
+
+   Select **Save the sandbox provider**. Setup stores the values and does not test them. The first setup run shows whether the provider works.
+
+   <Shot name="setup-sandbox-kiln" alt="Step 5, sandbox provider, with Kiln: the Kiln URL, the API key, the live sandbox limit and the sandbox size." caption="1: the provider. 2: the address of your Kiln host. 3: its key. 4: the number of sandboxes it can hold." />
+
+6. **First product.** A product connects one Linear team to its repositories, its secrets and its limits.
+
+   - **Linear team**: the team whose issues Factoree takes. It fills **Slug** and **Name**.
+   - **Default autonomy**: keep `L2`. Factoree runs every check and opens a draft pull request, and a person merges it. See [Autonomy levels](/concepts/system/autonomy-levels/).
+   - **Runner**: `opencode` or Claude Code.
+   - **Model (optional)**: for opencode, `provider/model`, for example `deepseek/deepseek-chat`. For Claude Code, `opus`, `sonnet`, `haiku`, `fable` or a full model id. Set it. Without it, the runner chooses its own default model.
+   - **Model key name (optional)** and **Model key value (optional)**: the variable that the runner reads, for example `DEEPSEEK_API_KEY` or `ANTHROPIC_API_KEY`, and its value. Enter both or neither.
+   - **Cost cap per run, USD (optional)**: the wizard proposes 10. Factoree ends a run that spends this much on agent sessions.
+   - **Monthly budget, USD (optional)**: the wizard proposes 200. At this spend in a UTC month, new runs wait.
+
+   Select **Create the product**. The product takes work when it has its first repository.
+
+   <Shot name="setup-product" alt="Step 6, first product: the Linear team, the autonomy level, the model with its key, and the two cost limits." caption="1: the Linear team. 2: the autonomy level. 3: the model. 4: the name of its key. 5: the cost cap of one run." />
+
+7. **Finish.** Select **Finish setup**. The button is off while a step is not done, and the page names the step.
+
+   <Shot name="setup-finish" alt="Step 7, Finish. Every step has a check mark, and the button Finish setup ends the setup token." />
+
+</Steps>
+
+The setup token now stops working. Factoree opens the sign-in page. Select **Sign in with Linear**.
+
+<Aside type="note">
+Only a member of a Linear workspace that has Factoree can sign in. Use an account of the setup workspace.
+</Aside>
+
+## When a step fails
+
+| You see | Do this |
+|---|---|
+| "GitHub returned no code. Start the GitHub App step again." | Open **GitHub App** in the wizard and select the button again. |
+| "The Linear install did not finish" | Read the reason beside it. Check that both callback URLs in Linear are exact. |
+| "The app is already installed" | Select **Use the installation in** with the name of your workspace. |
+| "GitHub sent an install request to an organization owner." | Ask the owner to approve it. Then bind the installation by its id. |
+| "GitHub reports no such installation of this App" | The id belongs to a different App. Copy the id from the page of the new App. |
+| "a Product already holds this slug or this Linear team" | Use a different slug. A Linear team belongs to one product. |
+
+[Setup problems](/troubleshoot/setup-problems/) has more causes.
+
+## Change a value later
+
+An admin finds the values of the install under **Install settings**. The level, the model, its key and the limits of the first product are on the page of that product.
+
+<Shot name="settings-install" alt="The top of the page Install settings, with the GitHub App of the install." />
+
+## Next
+
+- [Set up the first repository](/start/first-repository/)
+- [Products and teams](/guides/configure/products-and-teams/)
+- [Install settings](/reference/install-settings/)

@@ -1,0 +1,4 @@
+node_modules/
+dist/
+.astro/
+judge/report.md

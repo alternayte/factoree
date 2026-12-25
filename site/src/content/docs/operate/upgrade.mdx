@@ -1,0 +1,190 @@
+---
+title: Upgrade Factoree
+description: "Upgrade an install with Docker Compose or Helm: the release notes, the check of the open runs, the migration and the way back."
+sidebar:
+  order: 1
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+An upgrade replaces the image of the API and the worker, and migrates the database. Open runs continue on the new release, unless the release notes say that they cannot. The upgrade check tells you before anything changes.
+
+## Before the upgrade
+
+<Steps>
+
+1. Find the release that you have.
+
+   ```sh
+   curl -s https://factoree.example.com/version
+   ```
+
+2. Read the [release notes](https://github.com/alternayte/factoree/releases) of each release after it. Before 1.0.0, a minor version can break compatibility. Look for three things: a section on the upgrade, a change of the GitHub App permissions, and a note that open runs cannot continue.
+
+3. [Back up](/operate/back-up-and-restore/) the databases. A backup is the only way back over more than one release.
+
+4. Decide about the open runs. The safe order for every upgrade: turn on [drain mode](/operate/drain-mode/), wait until no run is open, and then upgrade. New runs wait as `WAITING_FOR_UPDATE`, and the worker of the new release starts them. You need this order when the notes say that open runs cannot continue.
+
+</Steps>
+
+## Upgrade
+
+In the commands, `<version>` is the new release without the `v`.
+
+<Tabs syncKey="install">
+<TabItem label="Docker Compose">
+
+<Steps>
+
+1. Get the compose file of the release. Your own changes stay in `compose.override.yml` and `.env`.
+
+   ```sh
+   cp compose.yml compose.yml.old
+   curl -fsSL -o compose.yml https://raw.githubusercontent.com/alternayte/factoree/v<version>/deploy/compose/compose.yml
+   ```
+
+2. Set the new image in `.env`: `FACTOREE_IMAGE=ghcr.io/alternayte/factoree:<version>`. Then pull it. The old containers still run.
+
+   ```sh
+   docker compose pull
+   ```
+
+3. Check the open runs with the new image.
+
+   ```sh
+   docker compose run --rm --no-deps api upgrade-check
+   ```
+
+   A good result ends with `all replayable`:
+
+   ```txt
+   factoree upgrade-check: 2 open run(s), all replayable.
+   ```
+
+   With exit code 78, do not continue. See [The check refuses](#the-check-refuses).
+
+4. Start the new release.
+
+   ```sh
+   docker compose up -d
+   ```
+
+   The `migrate` service updates the database first. The API and the worker start after it.
+
+5. Check the result.
+
+   ```sh
+   docker compose ps
+   curl -s https://factoree.example.com/version
+   ```
+
+   `api` and `worker` show `healthy`, and the version is the new one.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Helm">
+
+<Steps>
+
+1. Compare the values of the new chart with yours.
+
+   ```sh
+   helm show values oci://ghcr.io/alternayte/charts/factoree --version <version>
+   ```
+
+2. Upgrade with your values file.
+
+   ```sh
+   helm upgrade factoree oci://ghcr.io/alternayte/charts/factoree --version <version> \
+     --namespace factoree --values values.yaml
+   ```
+
+   Helm runs two jobs with the new image before it replaces a pod: `factoree-upgrade-check`, then `factoree-migrate`. When one fails, the upgrade stops and the old pods continue.
+
+3. Check the result.
+
+   ```sh
+   kubectl -n factoree rollout status deploy/factoree-api
+   kubectl -n factoree rollout status deploy/factoree-worker
+   curl -s https://factoree.example.com/version
+   ```
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+After the upgrade, open **Install settings > GitHub App installations**. When the release needs a new permission, the section names each installation that has not accepted it. An owner of the GitHub organization accepts it on the page that the link opens.
+
+## What happens to the work
+
+- **Runs.** An agent session continues in its sandbox while the worker restarts. The new worker takes the session over. This works on Kiln, E2B and Fly Sprites.
+- **GitHub webhooks.** Every 15 minutes, Factoree asks GitHub for failed deliveries and has GitHub send them again, at most 3 times each.
+- **Linear webhooks.** Factoree cannot ask Linear to send a delivery again. When a delegation during the restart gets no answer, delegate the issue again.
+
+## The check refuses
+
+A worker continues a run by replaying its history with its own code. A release that changed this code too much refuses older runs. The check then exits with 78 and names each run:
+
+```txt
+This release replays open runs from release 0.16.0 or later only.
+```
+
+The list below that line has each issue and its run page. The worker makes the same check when it starts, and stops with exit code 78 when it fails.
+
+Do this:
+
+1. Keep the old release running. With Docker Compose, put the old image back in `.env`, and put the old file back with `mv compose.yml.old compose.yml`. With Helm, the old pods still run.
+2. Turn on [drain mode](/operate/drain-mode/), and stop each named run or let it end. A release before 0.17.0 has no drain mode: delegate no new issue there until the upgrade ends.
+3. Start the upgrade again.
+
+With Helm, read the report with `kubectl -n factoree logs job/factoree-upgrade-check`. With exit code 1, the check itself failed, for example because Temporal does not answer.
+
+## Go back to the old release
+
+No command reverses a migration. A release adds to the database and does not remove what the release before it uses, so you can go back **one** release on the same database. To go back further, [restore a backup](/operate/back-up-and-restore/).
+
+A run that started on the new release can be a problem for the old worker, and the check of the old release does not find it. Do these steps in order:
+
+<Steps>
+
+1. Turn on drain mode, and wait until no run is open.
+
+2. Start the old release.
+
+   <Tabs syncKey="install">
+   <TabItem label="Docker Compose">
+
+   Put the old image in `.env` and the old file back, then start:
+
+   ```sh
+   mv compose.yml.old compose.yml
+   docker compose up -d
+   ```
+
+   </TabItem>
+   <TabItem label="Helm">
+
+   ```sh
+   helm -n factoree rollback factoree
+   ```
+
+   A rollback runs neither the check nor the migration.
+
+   </TabItem>
+   </Tabs>
+
+3. Turn off drain mode by hand. Only a worker of a newer release turns it off by itself.
+
+</Steps>
+
+<Aside type="caution">
+A release before 0.26.0 can remove a column that the release before it still reads. To go back from such a release, restore a backup.
+</Aside>
+
+## Related
+
+- [Drain mode](/operate/drain-mode/)
+- [Commands](/reference/commands/)
+- [Back up and restore](/operate/back-up-and-restore/)

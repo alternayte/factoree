@@ -1,6 +1,6 @@
 {{- if .Values.temporalUi.enabled }}
 # docs/specs/run-visibility.md. The Temporal UI, read-only. Only the API reaches it, through the
-# ClusterIP Service, and the API forwards /temporal to it for a Linear workspace admin.
+# ClusterIP Service, and the API forwards /temporal to it for an install admin.
 apiVersion: apps/v1
 kind: Deployment
 metadata:

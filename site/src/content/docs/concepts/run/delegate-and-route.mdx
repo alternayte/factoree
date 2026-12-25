@@ -1,0 +1,98 @@
+---
+title: Delegate and route
+description: "What Factoree does when you delegate an issue: the product, what it reads from the issue, the repository, and the autonomy level of the run."
+sidebar:
+  order: 2
+---
+
+
+You delegate a Linear issue to Factoree. The Linear team decides the [product](/reference/glossary/#product). The text of the issue decides the repository. No agent works in this stage: Factoree applies fixed rules.
+
+**In:** the delegation and the issue. **Out:** a run with a product, one or more [target repositories](/reference/glossary/#run-target), a goal, first criteria and an [autonomy level](/reference/glossary/#autonomy-level).
+
+```mermaid
+flowchart TD
+    accTitle: From a delegation to a target repository
+    accDescr: Factoree finds the product by the Linear team, waits for blockers, drain mode and budget, reads the issue, and chooses the repository by name, by Linear project, or by asking.
+    A["Delegation in Linear"] --> B{"Product with a repository?"}
+    B -- no --> R["Refused, no run"]
+    B -- yes --> W["Wait: blockers, drain mode, budget"]
+    W --> C["Read the issue"]
+    C --> D{"Only one repository?"}
+    D -- yes --> T["Target chosen"]
+    D -- no --> E{"Issue names one?"}
+    E -- yes --> T
+    E -- no --> F{"Linear project matches?"}
+    F -- yes --> T
+    F -- no --> Q["Ask in Linear"]
+    Q -- answer --> T
+```
+
+## 1. Accept the delegation
+
+Factoree finds the product by the Linear team of the issue. When no product owns the team, or the product has no accepted repository, Factoree answers in Linear with the reason and creates no run.
+
+Then the run passes three gates, in this order: open issues that block it, drain mode, and the monthly budget. [Queues and limits](/concepts/system/queues-and-limits/) describes each wait.
+
+When the run starts, Factoree moves the issue to the first started state of the team. An issue that is already started, in triage, completed or canceled stays where it is.
+
+## 2. Read the issue
+
+| Part | What Factoree takes |
+|---|---|
+| Title and description | All visible text. It removes HTML comments and invisible characters first. (Preview) |
+| Labels | For the autonomy level |
+| Comments | Comments of people, written before the delegation. A later sentence replaces an earlier one. |
+| Images | At most 10 uploads of Linear, each at most 10 MiB: PNG, JPEG, GIF or WebP |
+| Links | At most 10, each at most 1 MiB |
+
+When Factoree cannot read the comments, images and links, it says so in Linear and uses the description only. When it cannot read the labels, the run gets at most `L2`.
+
+**An image can stop the run.** An issue with an image needs four models that read images: refiner, implementer, user validator and reviewer. When the model catalog does not show this for each one, the run ends before a sandbox starts, as `FAILED_CONFIGURATION` with [`CONFIGURATION_INVALID`](/reference/end-reasons/#configuration_invalid). The message names the roles. Choose another model on the product page and reply in Linear, or reply `ignore the images`.
+
+## 3. Find the goal and the level
+
+Factoree reads five sections: `Goal`, `Acceptance criteria`, `Constraints`, `References` and `Open questions`. The title, and the text before the first of these sections, belong to the goal. Without acceptance criteria, it makes one from each sentence of the goal. These are first criteria. The [refiner](/concepts/run/refine/) proposes better ones later.
+
+Factoree asks you each open question in Linear, one at a time. An open question is an item under `Open questions`, or a line of the description that ends with a question mark in the goal, the constraints or the criteria. A question mark in the title does not count. A run asks at most 5 questions. With more open questions, or without an answer in 24 hours, the run ends with [`REFINEMENT_UNRESOLVED`](/reference/end-reasons/#refinement_unresolved).
+
+The level starts at the default of the product. Labels can only lower it. See [Autonomy levels](/concepts/system/autonomy-levels/).
+
+## 4. Choose the repository
+
+Factoree takes the first rule that gives a result:
+
+1. The product has one accepted repository.
+2. The title or the description names a repository, by its full name or by a short name that only one repository has. All named repositories become targets.
+3. A repository lists the Linear project of the issue in its configuration.
+4. Factoree asks in Linear. The run waits as `BLOCKED_TARGET`.
+
+Several targets make a [change set](/concepts/beyond/change-sets/). The refiner can add a target later, when it cites the line of code that needs the change.
+
+## What can go wrong
+
+| Event | Result |
+|---|---|
+| Nobody answers which repository | [`TARGET_UNRESOLVED`](/reference/end-reasons/#target_unresolved) |
+| The issue names a repository that no admin accepted | `TARGET_UNRESOLVED`. The message links the product page. |
+| The configuration of the repository names another product | The run ends as `BLOCKED_ROUTING`. Factoree finds this when it pins the base commit. |
+
+## In FAC-107
+
+The issue had two bullet points and no section for acceptance criteria:
+
+> With one title in the library, the page says "1 titles". It must say "1 title".
+>
+> With text in the search box of the library, the list gets shorter but the count stays the same. The count must be the number of titles that the list shows.
+
+Its last sentence named the file and "the repository `alternayte/anthology`". The product had three repositories, so rule 2 decided. Factoree reported the choice:
+
+> Factoree chose alternayte/anthology, because the issue names alternayte/anthology.
+
+The issue had no comment, no image and no blocker. The product runs at `L3`, and no label lowered it. The run did not wait.
+
+## Next
+
+- [Context contract](/concepts/run/context-contract/): the next stage.
+- [Delegate work](/guides/work/delegate-work/): write an issue that Factoree can finish.
+- [Answer questions](/guides/work/answer-questions/): the exact replies that Factoree understands.

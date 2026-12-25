@@ -307,7 +307,7 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
 
   app.get(
     "/admin/self-retro/settings",
-    { schema: { tags: TAGS, operationId: "getSelfRetroSettings", security: SESSION_SECURITY, response: { 200: schemaOf(viewSchema), 403: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "getSelfRetroSettings", summary: "Read the self retro settings", access: "install-admin", security: SESSION_SECURITY, response: { 200: schemaOf(viewSchema), 403: errorSchema } } },
     async (request, reply) => denied(request, reply) ?? reply.send(await view(await dependencies.settings.read(), null)),
   );
 
@@ -317,6 +317,9 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "putSelfRetroSettings",
+        summary: "Change the self retro settings",
+        description: "Also updates the schedule.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         body: schemaOf(settingsBodySchema),
         response: { 200: schemaOf(viewSchema), 400: errorSchema, 403: errorSchema },
@@ -339,7 +342,7 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
   app.post(
     "/admin/self-retro/settings/schedule",
     {
-      schema: { tags: TAGS, operationId: "retrySelfRetroSchedule", summary: "Saves the Temporal Schedule from the stored self retro settings again", security: SESSION_SECURITY, response: { 200: schemaOf(viewSchema), 403: errorSchema } },
+      schema: { tags: TAGS, operationId: "retrySelfRetroSchedule", summary: "Save the self retro schedule again", description: "Use it after Temporal was unreachable during a save.", access: "install-admin", security: SESSION_SECURITY, response: { 200: schemaOf(viewSchema), 403: errorSchema } },
     },
     async (request, reply) => {
       if (denied(request, reply) !== null) return reply;
@@ -351,7 +354,7 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
   app.post(
     "/admin/self-retro/run",
     {
-      schema: { tags: TAGS, operationId: "runSelfRetroNow", security: SESSION_SECURITY, response: { 202: schemaOf(z.object({ workflowId: z.string() })), 403: errorSchema, 409: errorSchema, 503: errorSchema } },
+      schema: { tags: TAGS, operationId: "runSelfRetroNow", summary: "Start a self retro", access: "install-admin", security: SESSION_SECURITY, response: { 202: schemaOf(z.object({ workflowId: z.string() })), 403: errorSchema, 409: errorSchema, 503: errorSchema } },
     },
     async (request, reply) => {
       if (denied(request, reply) !== null) return reply;
@@ -374,6 +377,8 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "listSelfRetros",
+        summary: "List the self retros",
+        access: "install-admin",
         security: SESSION_SECURITY,
         querystring: schemaOf(z.object({ cursor: z.string().min(1).optional() })),
         response: { 200: schemaOf(z.object({ selfRetros: z.array(summarySchema), nextCursor: z.string().nullable() })), 403: errorSchema },
@@ -388,7 +393,7 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
 
   app.get<{ Params: { id: string } }>(
     "/admin/self-retros/:id",
-    { schema: { tags: TAGS, operationId: "getSelfRetro", security: SESSION_SECURITY, params: idParams, response: { 200: schemaOf(detailSchema), 403: errorSchema, 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "getSelfRetro", summary: "Read a self retro", access: "install-admin", security: SESSION_SECURITY, params: idParams, response: { 200: schemaOf(detailSchema), 403: errorSchema, 404: errorSchema } } },
     async (request, reply) => {
       if (denied(request, reply) !== null) return reply;
       const retro = await dependencies.selfRetros.get(request.params.id);
@@ -427,7 +432,9 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "createSelfFindingIssue",
-        summary: "Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.",
+        summary: "Create an issue from a self finding",
+        description: "Creates the issue in the team of the product that owns Factoree. Factoree does not delegate a finding about its protected core.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: idParams,
         response: { 201: schemaOf(findingSchema), 403: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 502: errorSchema },
@@ -504,7 +511,9 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "getSelfFindingReport",
-        summary: "The rendered upstream report of a self finding, scrubbed, for the review dialog",
+        summary: "Preview the upstream report",
+        description: "Answers the report with the data of the install removed.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: idParams,
         response: { 200: schemaOf(reportSchema), 403: errorSchema, 404: errorSchema, 409: errorSchema },
@@ -527,7 +536,9 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "openSelfFindingReport",
-        summary: "Records \"Report opened\" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.",
+        summary: "Open the upstream report",
+        description: "Answers the GitHub URL that the browser opens. Factoree sends nothing to GitHub.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(reportBodySchema),
@@ -558,6 +569,8 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "dismissSelfFinding",
+        summary: "Dismiss a self finding",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: idParams,
         body: schemaOf(dismissBodySchema),
@@ -583,6 +596,7 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "getSelfRetroShare",
+        summary: "Read the self retro share switch",
         security: SESSION_SECURITY,
         querystring: schemaOf(shareQuerySchema),
         response: { 200: schemaOf(z.object({ share: z.boolean() })), 404: errorSchema },
@@ -601,6 +615,8 @@ export const registerSelfRetroRoutes = (app: FastifyInstance, dependencies: Self
       schema: {
         tags: TAGS,
         operationId: "putSelfRetroShare",
+        summary: "Change the self retro share switch",
+        description: "Decides whether the self retro reads the runs of the workspace.",
         security: SESSION_SECURITY,
         body: schemaOf(shareBodySchema),
         response: { 200: schemaOf(z.object({ share: z.boolean() })), 400: errorSchema, 404: errorSchema },

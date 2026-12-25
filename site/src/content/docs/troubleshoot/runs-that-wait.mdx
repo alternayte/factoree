@@ -1,0 +1,105 @@
+---
+title: Runs that wait
+description: "Find what a waiting run needs, who or what ends the wait, and what to do when it does not end."
+sidebar:
+  order: 3
+---
+import Shot from "../../../components/Shot.astro";
+
+The status of the [run](/reference/glossary/) names what it waits for. Open the run page and find the status in this table.
+
+| Status | What ends the wait | Does it end by itself |
+|---|---|---|
+| `WAITING_FOR_BLOCKERS` | The last open blocker is completed or canceled in Linear | Yes |
+| `WAITING_FOR_UPDATE` | A worker of a newer release starts, or an admin turns off drain mode | After an upgrade |
+| `WAITING_FOR_BUDGET` | An admin raises the monthly budget, or the month ends in UTC | Yes |
+| `WAITING_FOR_RECOVERY` | Factoree starts the run | Yes |
+| `QUEUED` | A run of the same product ends | Yes |
+| `PREPARING` for a long time | A sandbox slot becomes free | Yes |
+| `WAITING_FOR_INPUT` | A person answers in Linear | The run ends after 24 hours |
+| `BLOCKED_TARGET` | A person names the repository in Linear | The run ends after 24 hours |
+
+None of these waits counts toward the run time limit. To end a run that you do not need, a workspace admin clicks **Stop run** on the run page.
+
+A new run meets the first three holds in this order: blockers, update, budget. When one hold ends, the next one can start.
+
+## `WAITING_FOR_BLOCKERS`
+
+**What you see.** Linear shows "Waiting for FAC-12 to complete. Factoree starts this issue when it does." The run page lists each blocker.
+
+**What it means.** A Linear issue blocks this one through a "blocks" relation. The blocker is open until its state is completed or canceled. A merged pull request alone does not end the wait.
+
+**What to do.** Complete the blocker, or remove the relation in Linear. Factoree reads the blockers each minute and starts the run.
+
+<Shot name="run-waiting" alt="A run that waits for blockers. The page names the open Linear issue that blocks the work item." />
+
+### No blocker is named
+
+The run page says "Factoree has not read the blockers of this issue from Linear yet. It reads them again every minute." After some minutes, the cause is a fault and not a blocker. Two log lines confirm it:
+
+- In the worker log, each minute: `the blocker sweep of a tenant failed; its runs keep waiting`
+- In the API log, once for the delegation: `the blockers of the work item were not read; the run waits`
+
+Read the `error` field of the line. When it names an expired token or a `401`, every new run of the workspace waits. Follow [The Linear token stopped](/troubleshoot/linear-and-github-problems/#the-linear-token-stopped).
+
+When Linear shows "Factoree cannot read this issue in Linear, so it keeps waiting", the app lost its access to the issue. Give the app access to the team again, or stop the run.
+
+## `WAITING_FOR_UPDATE`
+
+**What you see.** Linear shows "Factoree is updating to a new release. It starts this run when the update ends."
+
+**What it means.** [Drain mode](/operate/drain-mode/) is on. New runs wait while the open runs finish.
+
+**What to do.** Open **Install settings > Drain mode**. It shows how many runs wait. An install admin also sees the list of open runs. Finish the upgrade, or turn drain mode off. A restart of the same release does not turn it off. The held runs start within a minute.
+
+## `WAITING_FOR_BUDGET`
+
+**What you see.** Linear names the budget and the last day of the month.
+
+**What it means.** The product spent its **Monthly budget (USD)**. All agent sessions of the product count toward it: runs, setup runs, retros, test reviews, error watch and QA sweeps.
+
+**What to do.** Raise the budget in **Cost limits** on the product page, or wait for the new month in UTC. See [Limits and costs](/guides/configure/limits-and-costs/).
+
+## `WAITING_FOR_RECOVERY`
+
+**What it means.** A run failed on a fault outside the issue, and Factoree planned one new run by itself. This feature is a preview.
+
+**What to do.** Nothing. The run starts within a minute, or 10 minutes after the failed run when the model provider was unreachable. A reply or a stop in Linear cancels it.
+
+## `QUEUED`
+
+**What you see.** Linear shows "Queued:" with the number of runs ahead.
+
+**What it means.** The product already runs its maximum of parallel runs. The default is 2. The queue follows the order of delegation.
+
+**What to do.** Wait, or raise **Parallel runs** in **Limits** on the product page. Raise it only when the sandbox providers have room, because each run holds three sandbox slots.
+
+## `PREPARING` does not end
+
+**What you see.** Linear shows "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox."
+
+**What it means.** No provider has room for the three slots and the memory of the run. The same message appears when every provider is marked down.
+
+**What to do.** Open **Install settings > Sandbox providers**. Read "N live of M" and look for the badge `down until`. Then follow [Sandbox problems](/troubleshoot/sandbox-problems/#every-provider-is-full).
+
+Without this message, `PREPARING` is the clone, the system packages and the bootstrap. The first run after a new release or a new sandbox size also builds the sandbox template. That takes at most 20 minutes on Kiln and 30 minutes on E2B. One bootstrap can run for at most 30 minutes.
+
+## `WAITING_FOR_INPUT`
+
+**What it means.** Factoree asked a question in the Linear thread. A run asks at most 5 rounds of questions.
+
+**What to do.** Answer in the same thread with visible text. Factoree does not use a reply that holds only a hidden comment, and it says so. See [Answer questions](/guides/work/answer-questions/).
+
+If the run ended without an answer, reply in the thread. The reply starts a follow-up run.
+
+## `BLOCKED_TARGET`
+
+**What it means.** The product has several repositories, and no rule decides which one the issue changes.
+
+**What to do.** Reply with the exact name of each repository, for example `acme/shop-web`. To prevent the question, name the Linear project of each repository in `identity.linear.projects` of its `.factoree/config.yaml`. See [Config.yaml](/reference/config-yaml/).
+
+## Next
+
+- [Run states](/reference/run-states/)
+- [Queues and limits](/concepts/system/queues-and-limits/)
+- [Runs that fail](/troubleshoot/runs-that-fail/)

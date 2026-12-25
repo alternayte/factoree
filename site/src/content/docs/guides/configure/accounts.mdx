@@ -1,0 +1,114 @@
+---
+title: Add accounts
+description: "Let a browser check start signed in, with an account that the seed creates and steps that sign it in."
+since: 0.6.0
+specs: [repository-setup-and-services]
+sidebar:
+  order: 5
+---
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+Many pages show nothing before a sign-in. An [account](/reference/glossary/#account) tells Factoree how to sign in, so that a browser check can test such a page.
+
+## Before you start
+
+- The repository has a [preview](/guides/configure/write-config-yaml/#3-start-the-app-for-browser-checks).
+- The seed creates the user through the code of the app.
+- The sign-in uses a user name and a password. Factoree does not automate MFA or CAPTCHA. For an external identity provider, use a [fake](/guides/configure/services-and-fakes/#fake-the-identity-provider).
+
+## Add an account
+
+<Steps>
+
+1. Make the seed create a user with fixed credentials for the sandbox.
+2. Start the app and find the CSS selectors of the sign-in form.
+3. Find an element that shows only after the sign-in, for example the account menu.
+4. Add the account to `.factoree/config.yaml`:
+
+   ```yaml
+   accounts:
+     - name: reader
+       username: reader@anthology.example.com
+       password: sandbox-only
+       steps:
+         - { action: goto, path: /login }
+         - { action: fill, selector: "#email", value: "{username}" }
+         - { action: fill, selector: "#password", value: "{password}" }
+         - { action: click, selector: "button[type=submit]" }
+       check: { action: expectVisible, selector: "[data-testid=account-menu]" }
+   ```
+
+5. Merge the change.
+6. Click **Run setup again** on the product page. The report shows the account under **Proven** when Factoree could sign in.
+
+</Steps>
+
+<Aside type="caution">
+The file is in the repository. Never put a real password in it. Use a value that works only in the sandbox.
+</Aside>
+
+## Write the steps
+
+Factoree replaces `{username}` and `{password}` in the value of a `fill` step.
+
+| Action | Fields |
+|---|---|
+| `goto` | `path`, relative to the preview, for example `/login` |
+| `fill` | `selector`, `value` |
+| `click` | `selector` |
+| `reload` | None |
+| `expectText` | `selector`, `text` |
+| `expectVisible` | `selector` |
+
+An account has 1 to 20 steps. `check` must be `expectText` or `expectVisible`. It must fail when nobody is signed in. An element that also shows on the sign-in page proves nothing.
+
+Use an `expectVisible` step between two pages of a sign-in, so that the next step waits for the second page.
+
+## Add several roles
+
+Add one account for each role that a criterion can name. A file holds at most 10 accounts.
+
+```yaml
+accounts:
+  - name: reader
+    username: reader@anthology.example.com
+    password: sandbox-only
+    steps:
+      - { action: goto, path: /login }
+      - { action: fill, selector: "#email", value: "{username}" }
+      - { action: fill, selector: "#password", value: "{password}" }
+      - { action: click, selector: "button[type=submit]" }
+    check: { action: expectVisible, selector: "[data-testid=account-menu]" }
+  - name: editor
+    username: editor@anthology.example.com
+    password: sandbox-only
+    steps:
+      - { action: goto, path: /login }
+      - { action: fill, selector: "#email", value: "{username}" }
+      - { action: fill, selector: "#password", value: "{password}" }
+      - { action: click, selector: "button[type=submit]" }
+    check: { action: expectVisible, selector: "[data-testid=editor-menu]" }
+```
+
+A name has lower case letters, digits and hyphens, and at most 40 characters. Choose names that say the role, because the validator selects the account by its name. In an issue, use the same word: "As an editor, I can change the title."
+
+## How a run uses an account
+
+The [user validator](/reference/glossary/#user-validator) selects an account for a browser check, or none. Factoree signs the account in before the check, with its own browser. It signs in one time for each [check sprite](/reference/glossary/#check-sprite), and each check with the same account uses that session. A check with no account starts signed out.
+
+## When the sign-in fails
+
+The setup report leaves out the account and names the step: "the sign-in failed at step 3". In a run, each criterion that needs the account is blocked and not failed, because a failed sign-in proves nothing about the change. The sign-in must finish within 60 seconds.
+
+| Cause | What to do |
+|---|---|
+| "it needs the preview, which failed" | Repair the preview first |
+| A step finds no element | Correct the selector. Check that the page has no cookie dialog above the form |
+| The check fails after a correct sign-in | Select an element that shows on the first page after the sign-in |
+| The user does not exist | Check that the seed runs, and that it creates this user |
+
+## Next
+
+- [Services and fakes](/guides/configure/services-and-fakes/)
+- [Validate and review](/concepts/run/validate-and-review/)
+- [The config.yaml file](/reference/config-yaml/)

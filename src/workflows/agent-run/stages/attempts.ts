@@ -6,6 +6,7 @@ import type { VerifyActivityOutput } from "~/activities/verification.activities.
 import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import type { WeakenedTests } from "~/domain/validation/original-tests.js";
+import { PROVIDER_UNREACHABLE_ATTEMPTS } from "../../../domain/runs/run-limits.js";
 import { outsideSetDecision, type FactoreeDecision } from "../../../domain/runs/factoree-decision.js";
 import type { EarlyReviewFacts } from "~/domain/review/sayso.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
@@ -19,7 +20,6 @@ import {
   failHung,
   failProviderUnreachable,
   hangOf,
-  PROVIDER_UNREACHABLE_ATTEMPTS,
   providerUnreachableOf,
   reportHang,
   retryWhileUnreachable,

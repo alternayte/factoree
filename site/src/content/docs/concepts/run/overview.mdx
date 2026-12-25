@@ -1,0 +1,91 @@
+---
+title: How a run works
+description: "The life of one issue from delegation to merge: the stages in order, the state of each one, and the three records that Factoree freezes."
+sidebar:
+  order: 1
+---
+
+
+A [run](/reference/glossary/#run) takes one Linear issue and ends with a pull request that Factoree checked, or with the reason why there is none. Agents propose and write. Factoree freezes what success means, runs the checks and decides.
+
+```mermaid
+flowchart TD
+    accTitle: The life of a run
+    accDescr: Factoree chooses the repository, freezes the context, prepares a sandbox, and freezes the criteria. The implementer writes the change. Factoree verifies, validates and reviews it, and publishes it. A failed check goes back to the implementer.
+    A["Issue delegated"] --> B["Choose the repository"]
+    B --> C["Freeze the context contract"]
+    C --> D["Prepare the work sandbox"]
+    D --> E["Refiner proposes criteria"]
+    E --> F["Freeze the validation contract"]
+    F --> G["Implementer writes the change"]
+    G --> H["Verify commands"]
+    H -- pass --> I["User validation and review"]
+    H -- "fail: repair" --> G
+    I -- "fail: repair" --> G
+    I -- pass --> J["Base run"]
+    J --> K["Pull request and proof pack"]
+    K --> L["Follow it to merge and deploy"]
+```
+
+## The stages
+
+| Stage | State of the run | Who does the work | What it leaves |
+|---|---|---|---|
+| [Delegate and route](/concepts/run/delegate-and-route/) | `RECEIVED`, `REFINING` | Factoree | The product, the repository and the autonomy level |
+| [Context contract](/concepts/run/context-contract/) | `RESOLVING_CONTEXT` | Factoree | The frozen list of sources |
+| [Refine](/concepts/run/refine/) | `PREPARING`, `REFINING` | Refiner | Proposed criteria, checked by Factoree |
+| [Validation contract](/concepts/run/validation-contract/) | `BUILDING_VALIDATION_CONTRACT` | Factoree | The frozen definition of success |
+| [Implement](/concepts/run/implement/) | `IMPLEMENTING` | Implementer | A patch with a hash |
+| [Verify](/concepts/run/verify/) | `VERIFYING` | Factoree | The exit code of each command |
+| [Validate and review](/concepts/run/validate-and-review/) | `USER_VALIDATING`, `REVIEWING` | User validator, reviewer and Factoree | A result per criterion, and the findings |
+| [Repair](/concepts/run/repair/) | `REPAIRING` | Implementer | A new attempt after a failed check or a silent session |
+| [Publish](/concepts/run/publish-and-proof-pack/) | `PUBLISHING`, then `READY_FOR_HUMAN` | Factoree | The pull request and the proof pack |
+| [Review, merge and deploy](/concepts/run/review-merge-deploy/) | The run has ended | People, GitHub and Factoree | A merged change and a completed issue |
+
+A run can also wait, for example for a blocker, a free slot or your answer. [Run states](/reference/run-states/) lists every state.
+
+## The three frozen records
+
+| Record | What it fixes | When it freezes |
+|---|---|---|
+| [Context contract](/concepts/run/context-contract/) | The base commit, and each source with its version, authority and reason | Before the work sandbox starts. A new version replaces it when the refiner adds a source or a repository, or cites a conflict. |
+| [Validation contract](/concepts/run/validation-contract/) | Each criterion and the way to prove it | Before the implementer starts |
+| [Verified patch](/reference/glossary/#verified-patch) | The exact difference to the base commit | When Factoree captures it from the work sandbox, once per attempt |
+
+Factoree names each record by its SHA-256. When the checks pass, the published patch must have the hash of the patch that passed them. After a failed run, a person can ask for the last patch as a [draft pull request](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
+
+## What ends a run early
+
+- **The level.** A run at `L0` ends with a report after the context contract and starts no sandbox. A run at `L1` runs all checks and opens no pull request. Both end as `REPORTED`.
+- **The time limit.** **Run time limit (minutes)** is 90 by default. The clock stops while the run waits for a run slot, a sandbox or your answer. At the limit the run ends with `RUN_TIMEOUT`.
+- **A stop.** You stop a run in Linear or with **Stop run** on its page. Factoree stops the agent, deletes the check sandboxes and ends the run as `CANCELLED`. A pull request that is already open stays open.
+- **A failure.** Factoree posts the reason and the next step in Linear, and moves the issue back to its earlier status, unless a person moved it. [End reasons](/reference/end-reasons/) explains each one.
+
+After some faults outside the issue, the configuration and the change, Factoree starts one [recovery run](/reference/glossary/#recovery-run) by itself. (Preview)
+
+## In FAC-107
+
+These pages follow one real issue, FAC-107: "Library count is wrong for one title and for a search". The library page of a web app said "1 titles", and its count did not follow the search.
+
+The run changed one line of one file. It ran at `L3`. It needed no repair, no answer from a person and no recovery run.
+
+| Step | Time |
+|---|---|
+| Prepare the work sandbox | 75 s |
+| Refiner | 109 s |
+| Implementer | 13 s |
+| Build the check sandbox | 39 s |
+| Verify commands | 41 s |
+| User validator writes its plan | 159 s |
+| Reviewer, beside the validator | 12 s |
+| Browser checks | 52 s |
+| Base run | 6 min 3 s |
+| Publish | 7 s |
+
+The whole run took 14 min 57 s, and its four agent sessions cost $0.04. The base run was the longest step, because the checks must fail there, and a failing browser step waits up to 30 seconds. Another run has other times: the repository and the issue decide them.
+
+## Related
+
+- [Agent roles](/concepts/system/agent-roles/): what each agent receives and returns.
+- [Kinds of run](/concepts/beyond/run-kinds/): follow-up runs, recovery runs and other work.
+- [Follow a run](/guides/work/follow-a-run/): where you see each stage.

@@ -111,14 +111,15 @@ api:
     node dist/bin/api.js
 
 # Write the OpenAPI document from the route schemas, the UI client from the document, and the
-# preview features of the UI and the README from docs/build/live-matrix.md.
+# preview features of the UI and the README from docs/build/live-matrix.md, and the reference pages of
+# the docs site from the code.
 gen:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="{{node_path}}:$PATH"
     npm run gen
 
-# Fail when api/openapi.json, the UI client or the preview features differ from what `just gen` writes.
+# Fail when api/openapi.json, the UI client, the preview features or the reference pages differ from what `just gen` writes.
 gen-check:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -224,6 +225,46 @@ live *SCENARIOS:
         done < .env
     fi
     npm run --silent acceptance:live -- {{SCENARIOS}}
+
+# Build the docs site into site/dist and check every link.
+docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    [ -d site/node_modules ] || npm ci --prefix site
+    npm run --prefix site build
+
+# Serve the docs site with live reload on http://localhost:4321.
+docs-dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    [ -d site/node_modules ] || npm ci --prefix site
+    npm run --prefix site dev
+
+# Let fresh agents mark the docs site: answers, truth and pages, or one of them, and only the named
+# questions or pages. It runs the local claude CLI and spends model money. DOCS_JUDGE_MODEL names the model.
+docs-judge *ARGS: docs
+    PATH="{{node_path}}:$PATH" node --experimental-strip-types --no-warnings tools/docs/judge.ts {{ARGS}}
+
+# Take the screenshots of the Factoree UI for the docs site, all of them or only the named ones, from
+# invented demo data in a throwaway install. `--list` prints each name and what the picture shows. It
+# needs Docker, the temporal CLI and agent-browser. It reads neither .env nor the local database.
+docs-shots *NAMES:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    if [[ "{{NAMES}}" != *--list* ]]; then
+        [ -d site/node_modules ] || npm ci --prefix site
+        npm run build
+        npm run ui:build
+    fi
+    node --experimental-transform-types --no-warnings --import ./tests/live/register-loader.mjs tools/docs/docs-shots.ts {{NAMES}}
+
+# Deploy site/dist to the Cloudflare Pages project factoree-docs with the signed-in wrangler.
+# main is the production branch: https://factoree-docs.pages.dev.
+docs-deploy: docs
+    npx --yes wrangler@4 pages deploy site/dist --project-name=factoree-docs --branch=main
 
 # Stop the local PostgreSQL container and delete its named volume.
 nuke:

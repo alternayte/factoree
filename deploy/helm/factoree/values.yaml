@@ -1,105 +1,139 @@
+# `npm run gen` writes these comments into the docs site, so each value needs one. A line that starts
+# with "Example:" shows on the page as code.
+
 image:
+  # The image of the API, the worker and the jobs.
   repository: ghcr.io/alternayte/factoree
-  # Empty uses the chart appVersion.
+  # The tag of the image. Empty uses the version of the chart.
   tag: ""
+  # When Kubernetes pulls the image.
   pullPolicy: IfNotPresent
 
+# The Secrets that hold the login of a private image registry.
+# Example: [{ name: registry-login }]
 imagePullSecrets: []
 
-# The PostgreSQL URL (FACTOREE_DATABASE_URL) comes from a Secret. The chart runs no PostgreSQL.
+# The PostgreSQL URL comes from a Secret. The chart runs no PostgreSQL.
 database:
+  # The Secret that holds the PostgreSQL URL.
   existingSecret: factoree-db
+  # The key in the Secret.
   key: url
 
-# The master key (FACTOREE_MASTER_KEY) encrypts the credentials in the database. It comes from a
-# Secret. Keep it: without it the stored credentials cannot be read.
+# The master key encrypts the credentials in the database. It comes from a Secret. Keep a copy:
+# without it, Factoree cannot read the stored credentials.
 masterKey:
+  # The Secret that holds the master key.
   existingSecret: factoree-master-key
+  # The key in the Secret.
   key: key
-  # docs/operations.md. During a key rotation, the key in the same Secret that holds the old key
-  # (FACTOREE_MASTER_KEY_PREVIOUS). Empty sets no old key.
+  # The key in the same Secret that holds the old master key, during a key rotation. Empty sets no old key.
   previousKey: ""
 
 # An external Temporal service. The chart runs no Temporal server.
 temporal:
-  # FACTOREE_TEMPORAL_ADDRESS, for example temporal-frontend.temporal.svc:7233 or
-  # my-namespace.a1b2c.tmprl.cloud:7233.
+  # The host and port of the Temporal service.
+  # Example: my-namespace.a1b2c.tmprl.cloud:7233
   address: temporal-frontend.temporal.svc:7233
-  # FACTOREE_TEMPORAL_NAMESPACE
+  # The Temporal namespace.
   namespace: default
-  # FACTOREE_TEMPORAL_TASK_QUEUE
+  # The Temporal task queue of the API and the worker.
   taskQueue: factoree
-  # FACTOREE_TEMPORAL_API_KEY from a Secret. Empty sends no API key, for a self-hosted Temporal.
+  # The API key of the Temporal service, from a Secret.
   apiKey:
+    # The Secret that holds the API key. Empty sends no API key, for a self-hosted Temporal.
     existingSecret: ""
+    # The key in the Secret.
     key: api-key
 
-# docs/specs/run-visibility.md. The Temporal UI, read-only, behind the API at /temporal for a
-# signed-in Linear workspace admin. It has a ClusterIP Service and no Ingress. Turn it off for a
-# Temporal service that needs an API key, which this UI does not send.
+# The Temporal UI, read-only, behind the API at `/temporal` for an install admin. It has a
+# ClusterIP Service and no Ingress.
 temporalUi:
+  # Turn it off for a Temporal service that needs an API key. This UI sends none.
   enabled: true
+  # The image of the Temporal UI.
   image: temporalio/ui:2.56.0
+  # The resource requests and limits of the Temporal UI.
   resources: {}
 
-# FACTOREE_PUBLIC_URL: the external base URL for setup, sign-in and the Linear and GitHub webhooks.
+# The URL at which a browser, Linear and GitHub reach the API. Change it for each real install.
+# Example: https://factoree.example.com
 publicURL: http://localhost:3000
 
-# FACTOREE_SANDBOX_URL: the base URL at which a sandbox reaches the context and retro gateways.
-# Empty means publicURL. Set it when publicURL is private: docs/specs/sandbox-url.md.
+# The base URL at which a sandbox reaches the context gateway and the retro gateway. Empty uses
+# `publicURL`. Set it when `publicURL` is private.
 sandboxURL: ""
 
-# FACTOREE_LOG_LEVEL: debug, info, warn or error.
+# The lowest level that the log shows: `debug`, `info`, `warn` or `error`.
 logLevel: info
 
-# Extra environment variables of the API and the worker.
+# More environment variables for the API, the worker and the upgrade check.
+# Example: [{ name: FACTOREE_EVIDENCE_STORAGE, value: s3 }]
 extraEnv: []
 
 api:
+  # The number of API pods.
   replicas: 1
+  # The resource requests and limits of the API.
+  # Example: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
   resources: {}
-  #  requests: { cpu: 100m, memory: 256Mi }
-  #  limits: { memory: 512Mi }
 
 worker:
+  # The number of worker pods.
   replicas: 1
-  # The worker runs git checkouts and Playwright Chromium.
+  # The resource requests and limits of the worker. It runs git checkouts and a Chromium browser.
+  # Example: { requests: { cpu: 500m, memory: 1Gi }, limits: { memory: 2Gi } }
   resources: {}
-  #  requests: { cpu: 500m, memory: 1Gi }
-  #  limits: { memory: 2Gi }
-  # docs/specs/worker-health-and-metrics.md. The worker serves /healthz, /readyz and /metrics on
-  # this container port. /metrics has no auth, so no Service or ingress names the port.
+  # The worker serves `/healthz`, `/readyz` and `/metrics` on its own port. `/metrics` has no
+  # authentication, so no Service and no Ingress names the port.
   metrics:
+    # The port in the worker container.
     port: 3001
-    # A Prometheus operator PodMonitor that scrapes the worker port. It needs the
-    # monitoring.coreos.com CRDs.
+    # A PodMonitor that scrapes the worker port. It needs the Prometheus operator.
     podMonitor:
+      # Creates the PodMonitor.
       enabled: false
-      # Labels that the Prometheus podMonitorSelector matches, for example { release: prometheus }.
+      # The labels that your Prometheus selects.
+      # Example: { release: prometheus }
       labels: {}
 
+# The job that updates the database schema before the new pods start.
 migrate:
-  # The Job runs as a pre-install and pre-upgrade hook, before the new pods start.
+  # The number of times that Kubernetes tries the job again.
   backoffLimit: 2
+  # The resource requests and limits of the job.
   resources: {}
 
 service:
+  # The type of the Service of the API.
   type: ClusterIP
+  # The port of the Service, and the port on which the API listens.
   port: 3000
 
 ingress:
+  # Creates an Ingress for the API.
   enabled: false
+  # The Ingress class. Empty uses the default class of the cluster.
   className: ""
+  # The host name. It is required when the Ingress is on, and it must match `publicURL`.
   host: ""
+  # The annotations of the Ingress.
   annotations: {}
+  # The TLS entries of the Ingress.
+  # Example: [{ secretName: factoree-tls, hosts: [factoree.example.com] }]
   tls: []
 
 serviceAccount:
-  # Empty uses the release full name.
+  # The name of the service account. Empty uses the full name of the release.
   name: ""
+  # The annotations of the service account.
   annotations: {}
 
+# The annotations of the API pods and the worker pods.
 podAnnotations: {}
+# The node selector of each pod.
 nodeSelector: {}
+# The tolerations of each pod.
 tolerations: []
+# The affinity of each pod.
 affinity: {}

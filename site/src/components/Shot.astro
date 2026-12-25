@@ -1,0 +1,34 @@
+---
+// A screenshot of the real product. The Factoree UI is dark only, so one picture serves both themes.
+// The alt text says what the picture shows in at most 155 characters, and the page text holds each fact.
+import { Image } from "astro:assets";
+import { shot } from "../lib/shots";
+
+interface Props {
+  name: string;
+  alt: string;
+  caption?: string;
+}
+
+const { name, alt, caption } = Astro.props;
+if (alt.length === 0 || alt.length > 155) throw new Error(`The alt text of the screenshot "${name}" has ${alt.length} characters. It needs 1 to 155.`);
+const image = shot(name);
+// The pictures have 2 pixels per CSS pixel. A crop narrower than the text column keeps its real size.
+const width = Math.round(image.width / 2);
+---
+
+<figure class="shot">
+  <Image src={image} alt={alt} widths={[Math.min(720, image.width), Math.min(1440, image.width), image.width]} sizes="(min-width: 50rem) 48rem, 100vw" style={`max-width: min(100%, ${width}px)`} />
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .shot {
+    margin-block: 1.5rem;
+  }
+  .shot figcaption {
+    margin-top: 0.5rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+</style>

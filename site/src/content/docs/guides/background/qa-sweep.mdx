@@ -1,0 +1,99 @@
+---
+title: Run a QA sweep
+description: "Let agents use your running product to find defects: set the schedule and the caps, read the findings, and decide about them."
+since: 0.47.0
+specs: [qa-sweep]
+sidebar:
+  order: 3
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+In a [QA sweep](/reference/glossary/), agents use your running product in a sandbox and look for defects. The schedule is off by default. [QA sweeps](/concepts/beyond/qa-sweeps/) explains how Factoree checks a finding.
+
+A sweep can create work by itself. For a fault that failed 3 of 3 times and that a second agent confirmed, Factoree creates an issue and delegates it. A run then starts and costs money.
+
+## Before you start
+
+- The repository has an enabled preview in the `.factoree/config.yaml` on its default branch. See [Services and fakes](/guides/configure/services-and-fakes/).
+- The configuration has an account for each role that a person signs in with. Without an account, the agents see only the public pages. See [Accounts](/guides/configure/accounts/).
+- A **Product goal** on the product page helps the agents to know what the product must do. It is optional.
+
+## Set up the sweeps
+
+<Steps>
+
+1. Open the product page and go to **QA sweeps**.
+
+2. Set **Schedule** to **Daily** or **Weekly**. The default time is 02:00.
+
+3. Set **Cost cap per sweep (USD)**. The default is 10, and you can set 1 to 1000. All repositories share it.
+
+4. Set **Issues per day**. The default is 5.
+
+5. Turn off each repository that a sweep must skip.
+
+6. Click **Save the sweep settings**.
+
+</Steps>
+
+<Shot name="products-qa-sweeps" alt="The settings of the QA sweeps: the schedule, the time, the cost cap, the issues per day and the repositories." />
+
+To start a sweep now, click **Run now**. The button says "A sweep runs" until it ends. One sweep runs at a time per product.
+
+If you want to see findings before any issue starts by itself, set **Issues per day** to 0 for the first sweeps.
+
+## Read the findings
+
+The explorer uses the running product and never sees the source code. Factoree then repeats each fault and each expectation itself. A finding about the look has a screenshot and no repeat. Open **QA** and choose the product. The page has the findings, the newest sweeps and the areas of the product.
+
+<Shot name="qa-list" alt="The QA page of the product Shop: the number of findings per state, and each finding with its runs and its refuter verdict." />
+
+Each sweep shows its cost, the areas that it explored, the commits, and a reason for each repository that it skipped. **Areas** shows what the agents know about your product, and what they have not explored yet.
+
+Open a finding to check it:
+
+- the steps and the screenshot
+- **Runs**: the result of each of the three runs
+- **Refuter**: the verdict of the second agent, with the lines of code that Factoree checked.
+
+<Shot name="qa-finding" alt="A QA finding with its summary and the screenshot that the explorer took." />
+
+<Shot name="qa-finding-proof" alt="The proof of a QA finding: three runs that failed the same way, and the refuter that read the code and says Real." />
+
+## Decide about a finding
+
+An open finding has the section **Decide**. It says what the finding waits for.
+
+| Finding | What Factoree does by itself | What **Create issue** does |
+|---|---|---|
+| Fault, **Failed 3 of 3**, refuter says **Real** | Creates and delegates the issue, up to the limit per day | The same, at once |
+| Fault, **Failed 3 of 3**, any other verdict | Nothing | Creates and delegates the issue |
+| Expectation, **Failed 3 of 3** | Nothing | Creates and delegates the issue |
+| Look, **Flaky**, **Not reproduced** or **Not checked** | Nothing | Creates the issue and does not delegate it |
+
+For an expectation, read the quoted source first. The document can be old and the product right.
+
+<Shot name="qa-finding-expectation" alt="A QA finding about an expectation, with the document that states it and the buttons Create issue and Dismiss." />
+
+To reject a finding, click **Dismiss** and choose a reason: **Not a bug**, **Will not fix** or **Duplicate**. A later sweep does not show a proven defect or a look again. A dismissed finding that no run showed can come back, when a later sweep proves it.
+
+After its pull request merges or its issue is completed, a finding becomes **Fixed** at the start of the next sweep.
+
+## Limit the cost
+
+At the cap, Factoree starts no new agent session. The running ones finish. The next sweep goes on with the areas that are left. The cost counts toward the monthly budget of the product. The runs that fix the findings are not part of the cap of the sweep.
+
+To spend less, use a weekly schedule, turn off repositories, or choose cheaper models for the mapper, the explorer and the refuter. See [Models and runners](/guides/connect/models-and-runners/).
+
+A sweep gives its sandboxes to runs when no other room is left. Choose a time with few runs.
+
+## Turn it off
+
+Set **Schedule** to **Off** and click **Save the sweep settings**. The findings stay, and **Run now** still works.
+
+## Related
+
+- [Accounts](/guides/configure/accounts/)
+- [QA sweep settings](/reference/product-settings/#qa-sweep)
+- [Limits of a QA sweep](/reference/limits/#qa-sweep-preview)

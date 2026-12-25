@@ -1,0 +1,159 @@
+---
+title: Connect signal and error sources
+description: "Connect New Relic, Sentry or Datadog to error watch with a read-only key, and give the retro agent errors and analytics from an MCP server."
+since: 0.23.0
+specs: [error-watch, signal-source-headers]
+sidebar:
+  order: 12
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Factoree reads production data for two jobs. Each job has its own connection on the product page:
+
+| | [Error source](/reference/glossary/) | [Signal source](/reference/glossary/) |
+|---|---|---|
+| Used by | [Error watch](/guides/background/error-watch/) | The [retro](/guides/background/retro/) |
+| Result | A Linear issue for a production error, with its cause | Findings that cite production data |
+| Tools | New Relic, Sentry, Datadog | Each MCP server with streamable HTTP |
+| When it reads | Every 15 minutes | Before each retro |
+| Since | 0.46.0 | 0.23.0 |
+
+Neither one is a [context source](/guides/connect/context-sources/). A signal source never feeds a run. A run for a production error gets that error as the context item `production-error`, which gives no instructions.
+
+## Connect an error source
+
+You need a read-only key:
+
+| Tool | Key | Example secret name |
+|---|---|---|
+| New Relic | A user key of a user that can only read the account. You also need the account ID and the attribute that holds the environment. | `NEW_RELIC_USER_KEY` |
+| Sentry | The token of an internal integration with the scopes `org:read`, `event:read` and `project:read`. An organization token does not work. | `SENTRY_TOKEN` |
+| Datadog | An API key, and an application key with `error_tracking_read`. Add `apm_service_catalog_read` so that Factoree reads the repository links. | `DATADOG_API_KEY`, `DATADOG_APP_KEY` |
+
+<Steps>
+
+1. Under **Secrets** of the product, click **Add secret** and add the key. Choose the kind **Test** and leave the switch for the implementer off. Do not choose **Runner credential**: it puts the key in every sandbox.
+
+2. Under **Error sources**, click **Add error source**. Enter a **Name** and choose the **Tool**. You cannot change the tool later.
+
+3. Enter the fields of the tool from the table below, and the name of each secret.
+
+4. Set **Environments**. The default is `production`. You can enter up to 10, with commas.
+
+5. Click **Test the connection**. It lists each service with its repository.
+
+6. For a service with no repository, click **Add service rule** and enter the service and the repository.
+
+7. Click **Save source**.
+
+</Steps>
+
+<Shot name="products-error-source-new" alt="The form for an error source: the tool, the organization, the environments and the service rules." />
+
+| Tool | Fields |
+|---|---|
+| New Relic | **Region** (US or EU), **Account ID**, **Environment attribute** (default `tags.environment`) |
+| Sentry | **Sentry URL** (default `https://us.sentry.io`; use `https://de.sentry.io` or your own server), **Organization slug** |
+| Datadog | **Site**, for example `datadoghq.com` or `datadoghq.eu` |
+
+Factoree finds the repository of an error in this order: the repository link in the tool, a service rule, the stack trace.
+
+Factoree reads the New Relic errors of the APM and browser agents. It does not read the errors of a service that sends OpenTelemetry data to New Relic. It does not skip an error group that is ignored in New Relic.
+
+### Limits and an early check
+
+| Field | Default |
+|---|---|
+| **Minimum events**, in 14 days | 10 |
+| **Issues per day** | 5 |
+| **Cost per day, USD** | 10 |
+
+Click **Save limits** after a change.
+
+<Shot name="products-error-sources" alt="The Sentry source of a product, its last check, and the limits for new issues and for the cost per day." />
+
+You need no alert in the tool. To start a check early, click **Make an alert URL** and let an alert of the tool call it with `POST`. Factoree shows the URL one time. It ignores the body, and one URL starts at most one check in 5 minutes.
+
+### When an error source breaks
+
+The row shows "The last check failed" with the reason.
+
+| Message | Repair |
+|---|---|
+| "refused the key (401)" | Check the secret, and the region or the URL. |
+| "(403). The key needs" and a permission | Give the key that permission. |
+| "The product holds no secret" and a name | Add the secret with that name under **Secrets** of the product. Use the kind **Test**. |
+
+**Test the connection** can also succeed with a note. "Factoree read no repository link from the software catalog." means that the Datadog application key has no `apm_service_catalog_read`. Add that right, or use service rules.
+
+## Connect a signal source
+
+You need an MCP server with streamable HTTP that the API and the worker reach. Some servers speak only stdio, such as the MCP server for a self-hosted Sentry. Run such a server behind a bridge that offers streamable HTTP, and use the URL of the bridge. Factoree starts no MCP server itself.
+
+<Steps>
+
+1. Add the key under **Secrets**, with the kind **Test** and the switch for the implementer off.
+
+2. Under **Signal sources**, click **Add signal source**. Enter a **Name** with lower case letters, digits and dashes.
+
+3. Choose the **Kind**: errors or analytics.
+
+4. Enter the **MCP endpoint**.
+
+5. Click **Add header** for each header of the sign-in. Write a secret as `{secret:NAME}`. Factoree puts the value in on the worker.
+
+6. Click **Add query** and enter a **Query name**, the **Tool** and its **Arguments** as a JSON object. A source has 1 to 10 queries.
+
+7. Click **Test**. It runs every query and lists the tools of the server.
+
+8. Under **Agent may call live**, tick the tools that the retro agent may call itself. Tick only tools that read.
+
+9. Click **Add source**.
+
+</Steps>
+
+<Shot name="products-signal-source-new" alt="The form for a signal source: the name, the kind, the endpoint, the headers, one query and the live tools." />
+
+<Shot name="products-signal-sources" alt="Two signal sources: Sentry for errors and an analytics server, each with its queries and its live tools." />
+
+| Tool | Header |
+|---|---|
+| New Relic | `Api-Key: {secret:NEW_RELIC_KEY}` |
+| Sentry | `Authorization: Sentry-Bearer {secret:SENTRY_TOKEN}` |
+| Datadog | `dd-api-key: {secret:DD_API_KEY}` and `dd-application-key: {secret:DD_APP_KEY}` |
+
+New Relic turns API keys for its MCP server off by default. An administrator turns them on in New Relic.
+
+An argument can name the window of the retro. The window starts at the end of the last successful retro and ends at the start of this one.
+
+| Text | Value |
+|---|---|
+| `{since}`, `{until}` | ISO 8601 |
+| `{since_epoch_s}`, `{until_epoch_s}` | Epoch seconds |
+| `{since_epoch_ms}`, `{until_epoch_ms}` | Epoch milliseconds |
+
+Factoree redacts each result and stores it. **Byte cap** limits one result: 262144 bytes by default, 1048576 at most.
+
+A retro finding links the results that it cites. The page of a result shows the text that the agent read:
+
+<Shot name="retro-signal-result" alt="A stored signal result: the query checkout-funnel of the analytics source, with its size, its SHA-256 and its content." />
+
+### When a signal source breaks
+
+A failed query, or a result over its byte cap, never fails a retro. The retro skips it and records the reason. Click **Test** in the form to see the message of the server. A header whose name looks like a credential must use `{secret:NAME}`: Factoree refuses the plain value.
+
+## Replace or remove a source
+
+- **New key.** Click **Replace** at the secret. The source uses the new value.
+- **Pause it.** Turn off **Enabled** and save the source.
+- **Delete an error source.** Factoree reads no more errors from it. The errors and their issues stay.
+- **Delete a signal source.** New retros do not read it. Stored results stay until **Retro data retention (days)** ends.
+
+A delete keeps the secrets. Delete them under **Secrets**.
+
+## Related
+
+- [How error watch works](/concepts/beyond/error-watch/)
+- [How a retro works](/concepts/beyond/retro/)
+- [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/)

@@ -1,0 +1,81 @@
+---
+title: Connect Fly Sprites
+description: "Run the sandboxes of Factoree on Fly Sprites, with the features that Sprites does not have."
+sidebar:
+  order: 5
+---
+import { Aside, Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Fly Sprites is a cloud service for sandboxes. It needs one token and no size settings. It supports fewer features than Kiln and E2B, so read the table first.
+
+| Feature | On Fly Sprites |
+|---|---|
+| Egress allow list | Yes. The network policy of the sprite allows the listed domains and denies all others. |
+| Preview of the app | Yes, at the URL of the sprite. |
+| Docker and compose services | No. |
+| Host credentials | No. |
+| `bootstrap.systemPackages` | No. |
+| Warm snapshots | No. Every sandbox clones and runs the bootstrap again. |
+| Own sandbox image | No. Fly gives the image, and the sandbox image of Factoree does not apply. |
+| Size and memory budget | No. Fly sets the size, and Factoree hides these fields. |
+| Hosts that the allow list denied | Not reported. |
+
+<Aside type="caution">
+Use [Kiln](/guides/connect/kiln/) or [E2B](/guides/connect/e2b/) when a repository has a `services` block, needs Docker, or restores packages from a private registry with a host credential.
+</Aside>
+
+## What you need
+
+- A Fly Sprites token.
+- A plan that allows at least 3 sprites at the same time. A run reserves 3.
+- A bootstrap command that installs every tool the repository needs. [Write config.yaml](/guides/configure/write-config-yaml/) explains it.
+
+## Connect it
+
+In the setup, choose **Fly Sprites** in the step **Sandbox provider**, enter the token and the limit, and click **Save the sandbox provider**. After the setup:
+
+<Steps>
+
+1. Open **Install settings > Sandbox providers** and click **Add a provider**.
+
+2. Enter a **Name** and set **Provider** to **Fly Sprites**.
+
+3. Enter the **Fly Sprites token**.
+
+4. Leave **API URL (optional)** empty.
+
+5. Set **Live sandbox limit (optional)** to 3 or more. When it is empty, there is no limit.
+
+6. Click **Add the provider**.
+
+</Steps>
+
+<Shot name="settings-sandbox-provider-sprites" alt="The form for a third sandbox provider of the type Fly Sprites, below the Kiln host and the E2B account." />
+
+## Test the connection
+
+No button tests a sandbox provider. Delegate a small issue of a repository that needs no Docker. The row in **Install settings > Sandbox providers** then shows live sandboxes, and the run page names the provider.
+
+## When it breaks
+
+| Message or symptom | Cause and repair |
+|---|---|
+| `the sandbox provider "fly-sprites" runs no Docker` | The repository has a `services` block or sets `docker`. Run the product on Kiln or E2B, or remove the block. |
+| "The product has host credentials, and the sandbox provider fly-sprites cannot bind them." | Run the product on Kiln or E2B, or remove its host credentials. |
+| `bootstrap.systemPackages needs the Factoree sandbox image` | Remove `bootstrap.systemPackages` and install the packages another way, or use Kiln or E2B. |
+| The badge **down until** with a time | A work sprite did not start. For 5 minutes, Factoree chooses this provider for no new run. The row shows the reason. |
+
+The first three end the run with `FAILED_CONFIGURATION`. Repair the cause, and then reply in the Linear thread to start a follow-up run.
+
+With several providers, choose which ones a product may use. When a repository needs Docker, Factoree prefers a provider that runs Docker. See [Use several sandbox providers](/guides/connect/spillover/).
+
+## Replace or remove it
+
+Click **Edit** to enter a new token. To remove the provider, click **Disable**, wait until no sprite is live, and then click **Delete**.
+
+## Next
+
+- [Sandboxes](/concepts/system/sandboxes/)
+- [Use several sandbox providers](/guides/connect/spillover/)
+- [Sandbox problems](/troubleshoot/sandbox-problems/)

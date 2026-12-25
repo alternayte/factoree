@@ -43,6 +43,8 @@ export const registerProductSessionRoutes = (
       schema: {
         tags: ["products"],
         operationId: "listProductAgentSessions",
+        summary: "List the newest agent sessions",
+        description: "Answers the model and the effort of each session.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(querySchema),

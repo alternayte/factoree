@@ -1,6 +1,6 @@
 import type { ErrorTool } from "~/domain/error-watch/error-tool.js";
 import { ErrorToolError } from "~/domain/error-watch/error-tool.js";
-import { errorSourceInputSchema, TOOL_LABELS } from "~/domain/error-watch/source-settings.js";
+import { errorSourceInputSchema } from "~/domain/error-watch/source-settings.js";
 import { resolveSignalHeaders, signalHeaderSecrets, type SignalHeader } from "~/domain/retro/signal-headers.js";
 import type { ErrorSourceRecord } from "~/domain/error-watch/error-watch.js";
 import { DatadogTool } from "./datadog-tool.js";
@@ -30,7 +30,7 @@ export const openErrorTool: OpenErrorTool = async (source, secret) => {
     const values = new Map<string, string | null>();
     for (const name of signalHeaderSecrets(headers)) {
       const value = await secret(name);
-      if (value === null || value.trim() === "") throw new ErrorToolError(`The product holds no secret ${name}. Enter it again in the ${TOOL_LABELS[input.tool]} source, under Error sources.`, `the product secret ${name}`);
+      if (value === null || value.trim() === "") throw new ErrorToolError(`The product holds no secret ${name}. Add it under Secrets on the product page.`, `the product secret ${name}`);
       values.set(name, value);
     }
     try {

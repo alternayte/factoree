@@ -1,0 +1,205 @@
+---
+title: Back up and restore
+description: "What to back up in a Factoree install, the commands that take one consistent backup, and the steps that restore it on a clean machine."
+sidebar:
+  order: 3
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Back up five items. Together they hold all the state of an install.
+
+| Item | What it holds |
+|---|---|
+| The `factoree` database | Every Factoree record: tenants, products, runs, pull requests, settings, and the stored credentials in encrypted form. |
+| The `temporal` database | The Temporal history of every open and recent workflow. |
+| The `temporal_visibility` database | The workflow list of Temporal. |
+| The bucket of the object store, or the evidence directory | The screenshots, videos, traces and kept transcripts. **Install settings > Object store** names the bucket. The directory is `FACTOREE_EVIDENCE_LOCAL_ROOT` of the worker, and only a test install uses it. |
+| The master key | `FACTOREE_MASTER_KEY`. Without it, no stored credential opens. |
+
+Evidence in the Linear store lives in Linear, so you do not back it up. Linear is the default [evidence store](/reference/install-settings/#evidence-store).
+
+<Aside type="danger">
+Keep the master key apart from the dumps. A person with the dumps and the key has every stored credential.
+</Aside>
+
+## Back up
+
+Take the three dumps at one moment. Dumps from different moments disagree on which runs are open. For this, stop Temporal too: its server fires timers with no worker.
+
+<Tabs syncKey="install">
+<TabItem label="Docker Compose">
+
+<Steps>
+
+1. Stop the API, the worker and Temporal.
+
+   ```sh
+   docker compose stop api worker temporal-ui temporal
+   ```
+
+2. Dump the three databases.
+
+   ```sh
+   mkdir -p backup
+   for db in factoree temporal temporal_visibility; do
+     docker compose exec -T postgres pg_dump -U factoree -Fc "$db" > "backup/$db.dump"
+   done
+   ```
+
+3. Start the install again.
+
+   ```sh
+   docker compose up -d
+   ```
+
+4. Copy the bucket with the tool of your provider, for example:
+
+   ```sh
+   aws s3 sync s3://<bucket> backup/bucket
+   ```
+
+   You can copy the bucket while Factoree runs.
+
+5. Store `FACTOREE_MASTER_KEY` from `.env` in your password manager or secret store, apart from the dumps.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Helm">
+
+The chart uses your PostgreSQL and your Temporal service, so the database commands run against them.
+
+<Steps>
+
+1. Stop the API and the worker. Then stop the frontend, history and matching services of your Temporal.
+
+   ```sh
+   kubectl -n factoree scale deploy/factoree-api deploy/factoree-worker --replicas=0
+   ```
+
+2. Dump each of the three databases, with the URL of each one.
+
+   ```sh
+   pg_dump -Fc "$URL" > factoree.dump
+   ```
+
+3. Start Temporal again, then the API and the worker with their usual number of replicas.
+
+   ```sh
+   kubectl -n factoree scale deploy/factoree-api deploy/factoree-worker --replicas=1
+   ```
+
+4. Copy the bucket with the tool of your provider.
+
+5. Store the master key from the Secret `factoree-master-key` in your secret store, apart from the dumps.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+While the API is stopped, GitHub and Linear cannot deliver a webhook. GitHub sends a failed delivery again when Factoree asks for it, up to 3 days later. For Linear, delegate the issue again.
+
+## Restore
+
+The supported restore puts the `factoree` database and the Temporal databases back from one moment. Use a clean machine, or empty databases.
+
+<Tabs syncKey="install">
+<TabItem label="Docker Compose">
+
+<Steps>
+
+1. [Get `compose.yml`](/start/install-docker-compose/). Write `.env` with the same `FACTOREE_MASTER_KEY` and `FACTOREE_PUBLIC_URL`, and with `FACTOREE_IMAGE` set to the release that took the dumps.
+
+2. Start PostgreSQL alone.
+
+   ```sh
+   docker compose up -d --wait postgres
+   ```
+
+3. Create the two Temporal databases. The PostgreSQL image already created `factoree`.
+
+   ```sh
+   docker compose exec -T postgres psql -U factoree -c "CREATE DATABASE temporal" -c "CREATE DATABASE temporal_visibility"
+   ```
+
+4. Restore the three dumps.
+
+   ```sh
+   for db in factoree temporal temporal_visibility; do
+     docker compose exec -T postgres pg_restore -U factoree -d "$db" --no-owner --exit-on-error < "backup/$db.dump"
+   done
+   ```
+
+5. Start the install.
+
+   ```sh
+   docker compose up -d
+   ```
+
+   `docker compose logs migrate` shows `No pending migrations to apply.` when the image is the release of the dumps. The Temporal server keeps the restored schema.
+
+6. Copy the bucket back to the object store, or point **Install settings > Object store** at the old bucket.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Helm">
+
+<Steps>
+
+1. Create the Secrets again, with the same master key.
+
+2. Restore each of the three databases, with the URL of each one.
+
+   ```sh
+   pg_restore --no-owner --exit-on-error -d "$URL" factoree.dump
+   ```
+
+3. Run `helm upgrade` with the same `image.tag` as the release that took the dumps. On a new cluster, use `helm install`.
+
+4. Scale the API and the worker back up.
+
+   ```sh
+   kubectl -n factoree scale deploy/factoree-api deploy/factoree-worker --replicas=1
+   ```
+
+5. Copy the bucket back to the object store, or point **Install settings > Object store** at the old bucket.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+## After the restore
+
+<Steps>
+
+1. Check the install with an API key from before the dump. The answer lists the runs.
+
+   ```sh
+   curl -s -H "Authorization: Bearer <key>" "https://factoree.example.com/admin/runs?linearWorkspaceId=<workspace>"
+   ```
+
+   **Workspaces** shows the workspace id below the name.
+
+2. End each open run by hand. GitHub and Linear moved on after the dump, so only a person can judge an open run. For each run that **Runs** shows as open:
+
+   - Stop it with **Stop run** on the run page, or with `POST /admin/runs/<id>/stop`.
+   - Close its pull request on GitHub, or keep the pull request and merge it by hand.
+
+</Steps>
+
+| You see | It means |
+|---|---|
+| The API does not start, and its log says `no configured master key opens this credential` | `.env` has a different master key from the one of the dumps. The message names the id of each key. See [the key id](/operate/rotate-keys/#find-out-which-key-a-row-needs). |
+| The stop answers 409 `the workflow of the run is not running` | Temporal has no running workflow for the run. This happens when the Temporal dump is older than the `factoree` dump. Take the dumps again, from one moment. |
+
+Do not run the restored install and the original at one time. Both hold the same credentials, so both would act in Linear and GitHub. To practise the restore, stop the original first, or block the outbound traffic of the second machine.
+
+## Related
+
+- [Rotate the master key](/operate/rotate-keys/)
+- [Upgrade Factoree](/operate/upgrade/)
+- [Object store](/guides/connect/object-store/)

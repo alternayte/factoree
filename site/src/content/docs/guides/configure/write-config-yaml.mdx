@@ -1,0 +1,163 @@
+---
+title: Write config.yaml
+description: "Build a valid .factoree/config.yaml step by step, from one check to a preview, services and sizes."
+sidebar:
+  order: 3
+---
+import { Aside } from "@astrojs/starlight/components";
+
+A [setup run](/guides/configure/set-up-a-repository/) writes `.factoree/config.yaml` for you. This page shows how the file works, so that you can correct it. [The config.yaml file](/reference/config-yaml/) lists every key with its limits.
+
+The example is the repository `alternayte/anthology`, a small web app on Node.js. Put the file at `.factoree/config.yaml` on the default branch.
+
+## 1. Bind the repository and name one check
+
+This is the smallest valid file:
+
+```yaml
+version: 1
+identity:
+  product: anthology
+  linear:
+    teamKey: FAC
+verify:
+  commands:
+    - name: test
+      run: npm test
+```
+
+- `identity.product` is the slug of the product. `teamKey` is the key of its Linear team. Both must belong to the same product.
+- Factoree runs each verify command itself on the captured patch. Exit code `0` passes.
+- Each command name must be unique. Use the name `test` for the tests and `build` for the compile step. Factoree treats these two names in a special way: `test` gives the test report, and `build` tells a missing symbol from a failed test.
+
+## 2. Install the dependencies
+
+```yaml
+version: 1
+identity:
+  product: anthology
+  linear:
+    teamKey: FAC
+bootstrap:
+  command: |
+    mise install
+    npm ci
+  keyFiles: [package-lock.json, mise.toml]
+  allowedDomains: [registry.npmjs.org, nodejs.org, mise-versions.jdx.dev]
+verify:
+  commands:
+    - name: lint
+      run: npm run lint
+    - name: build
+      run: npm run build
+    - name: test
+      run: npm test
+```
+
+- The bootstrap runs in the root of the repository, in each sandbox, for at most 30 minutes. It must also pass a second time in a sandbox that already holds its result.
+- `keyFiles` names the files that make the [warm snapshot](/reference/glossary/#warm-snapshot) old. List each lockfile and each toolchain file.
+- `bootstrap.allowedDomains` holds package hosts for the bootstrap only. Factoree accepts only hosts of the [ecosystem host list](/reference/hosts/) there. Put each other host in **Allowed domains** on the product page.
+- `systemPackages` names Debian packages, for example `[libvips42]`. Factoree installs them as root before the bootstrap. The bootstrap command itself has no root access, so `apt-get` and `sudo` fail in it. This needs Kiln or E2B. On Fly Sprites, a list of system packages fails the preparation.
+
+The verify commands cannot reach the hosts of `bootstrap.allowedDomains`. Download everything in the bootstrap.
+
+## 3. Start the app for browser checks
+
+Add this block to the file:
+
+```yaml
+preview:
+  enabled: true
+  command: HOST=0.0.0.0 PORT=3000 npm start
+  readyUrl: http://localhost:3000
+  timeoutSeconds: 120
+```
+
+- Write `localhost` and the port in `readyUrl`. On Kiln and E2B, the app can listen on `localhost` only. On Fly Sprites, it must listen on all interfaces.
+- The command must start every process that the app needs, and keep running.
+- `timeoutSeconds` is required, and 600 is the maximum.
+- The app sees each request as `localhost:3000`, so it needs no allowed host for Factoree. On Fly Sprites, it sees the public host of the sandbox instead.
+- `readyUrl` proves only that the server answers. When the page shows its markup before its buttons work, let the app add a marker element after it is ready, and name it in `readySelector`.
+
+Without a preview, Factoree cannot check a page or an HTTP route.
+
+## 4. Add services, a seed and an account
+
+```yaml
+services:
+  compose: compose.yaml
+  seed: npm run db:seed
+accounts:
+  - name: reader
+    username: reader@anthology.example.com
+    password: sandbox-only
+    steps:
+      - { action: goto, path: /login }
+      - { action: fill, selector: "#email", value: "{username}" }
+      - { action: fill, selector: "#password", value: "{password}" }
+      - { action: click, selector: "button[type=submit]" }
+    check: { action: expectVisible, selector: "[data-testid=account-menu]" }
+```
+
+The services start before the bootstrap. The seed runs after it. Add the hosts of the image registry to `bootstrap.allowedDomains`. See [Services and fakes](/guides/configure/services-and-fakes/) and [Accounts](/guides/configure/accounts/).
+
+## 5. Show the state of a service
+
+A [probe](/reference/glossary/#probe) lets a check read the database, a cache or a queue:
+
+```yaml
+probes:
+  db:
+    run: docker compose -f compose.yaml exec -T db psql -U anthology -d anthology -At -c "$FACTOREE_PROBE_INPUT"
+    description: The PostgreSQL database. The input is one SELECT statement. It prints the rows.
+```
+
+Run the client inside the container of the service, because the sandbox image has no `psql` and no `redis-cli`. Write a command that only reads.
+
+## 6. Set what the sandbox needs
+
+```yaml
+sandbox:
+  allowedDomains: [api.anthropic.com]
+  memoryMb: 8192
+context:
+  authority: [docs/architecture/**]
+repair:
+  maxAttempts: 3
+```
+
+- `sandbox.allowedDomains` can only make the list of the product shorter. An empty or absent list means the list of the product. Keep the host of the model provider in it.
+- `memoryMb`, `diskMb` and `vcpus` are minimums. Set them when a check runs out of memory.
+- `authority` names the documents that govern when two sources disagree.
+- `repair.maxAttempts` replaces the repair budget of the product for this repository.
+
+## Know what the file cannot do
+
+An agent can write to the repository, so the file cannot raise a permission. A file with `policy`, `autonomy`, `actionPolicy`, `riskCaps`, `redaction`, `checkFilePolicy` or `secrets.values` is invalid. An admin sets the autonomy, the risk caps, the check file policy, the domains and the secrets on the product page. The permissions of the agents and the redaction have no setting.
+
+`secrets.require` only shows names on the product page. It checks nothing.
+
+## When the file is invalid
+
+The message starts with `.factoree/config.yaml` and names the fault. Frequent causes:
+
+| Message | Cause |
+|---|---|
+| "is not valid YAML" | An error in the indentation or in a quote |
+| "must not set" with a key | The key belongs to the product. Remove it from the file, and set it on the product page when the page has it. The block `agents` is the exception: Factoree accepts and ignores it |
+| "is invalid" with an unknown key | A spelling error, or a key at the wrong level |
+| "is invalid" with `preview.timeoutSeconds` | It is missing, or it is over 600 |
+| "is invalid" with `verify.commands` | The list is empty |
+| "is invalid" with `identity.product` | The slug has an upper case letter or a space |
+
+<Aside>
+A run reads the file from the commit that it starts from. A change to the file has an effect on the runs that start after its merge.
+</Aside>
+
+After you edit the file by hand, click **Run setup again**. The setup proves each part and proposes a correction when one fails.
+
+## Next
+
+- [The config.yaml file](/reference/config-yaml/)
+- [Commit format](/guides/configure/commit-format/)
+- [Egress and credentials](/concepts/system/egress-and-credentials/)

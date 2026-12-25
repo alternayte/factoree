@@ -1,0 +1,170 @@
+---
+title: Install with Docker Compose
+description: "Install Factoree on one machine with Docker Compose, with TLS in front, from an empty directory to the setup page."
+sidebar:
+  order: 2
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+One compose file starts everything on one machine: PostgreSQL, Temporal, the database migration, the API and the worker. So you install no database and no Temporal first. You need no copy of the source code. At the end, the setup page of Factoree is open at your HTTPS URL.
+
+## Before you start
+
+- Install [Docker Engine](https://docs.docker.com/engine/install/) with Docker Compose v2. `docker compose version` must print a version.
+- Point a DNS name at the machine. This page uses `factoree.example.com`.
+- Open ports 80 and 443 to the internet. Linear and GitHub send webhooks to the machine.
+- Read the [requirements](/start/requirements/) for the accounts that the setup asks for.
+
+## Install
+
+<Steps>
+
+1. Make a directory and get the compose file.
+
+   ```sh
+   mkdir factoree && cd factoree
+   curl -fsSLO https://raw.githubusercontent.com/alternayte/factoree/main/deploy/compose/compose.yml
+   ```
+
+2. Write the settings and the secrets into `.env`. Change the host name on the second line first.
+
+   ```sh
+   cat > .env <<EOF
+   FACTOREE_PUBLIC_URL=https://factoree.example.com
+   FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.48.1
+   FACTOREE_HOST_PORT=127.0.0.1:3000
+   FACTOREE_MASTER_KEY=$(openssl rand -hex 32)
+   POSTGRES_PASSWORD=$(openssl rand -hex 24)
+   EOF
+   chmod 600 .env
+   ```
+
+   | Line | What it does |
+   |---|---|
+   | `FACTOREE_PUBLIC_URL` | The URL at which browsers, Linear and GitHub reach Factoree. |
+   | `FACTOREE_IMAGE` | Pins the release of the migration, the API and the worker. Without it, compose uses the tag `latest`. |
+   | `FACTOREE_HOST_PORT` | Opens the API on this machine only, so that all traffic goes through TLS. Without it, port 3000 is open on each network interface. |
+   | `FACTOREE_MASTER_KEY` | Encrypts each credential that Factoree stores. |
+   | `POSTGRES_PASSWORD` | The password of PostgreSQL. PostgreSQL takes it at the first start only, so a later change here breaks the connection. |
+
+3. Store `FACTOREE_MASTER_KEY` in your password manager. Without this key, nobody can read the stored credentials again.
+
+4. Put TLS in front. Caddy gets a certificate by itself and renews it. Write these two files beside `compose.yml`.
+
+   `Caddyfile`:
+
+   ```txt
+   factoree.example.com {
+     reverse_proxy api:3000
+   }
+   ```
+
+   `compose.override.yml`, which Docker Compose reads together with `compose.yml`:
+
+   ```yaml
+   services:
+     caddy:
+       image: caddy:2
+       ports:
+         - "80:80"
+         - "443:443"
+       volumes:
+         - ./Caddyfile:/etc/caddy/Caddyfile:ro
+         - caddy-data:/data
+       restart: unless-stopped
+
+   volumes:
+     caddy-data:
+   ```
+
+   When the machine already runs a proxy, write no such files. Send the host name to `http://127.0.0.1:3000` in your proxy, and let it accept a request body of 5 MB.
+
+5. Start the install.
+
+   ```sh
+   docker compose up -d
+   ```
+
+6. Check the containers.
+
+   ```sh
+   docker compose ps -a
+   ```
+
+   `postgres`, `temporal`, `api` and `worker` show `healthy`. `migrate` and `temporal-retention` show `Exited (0)`, because each one runs one time.
+
+7. Check the public URL.
+
+   ```sh
+   curl -s https://factoree.example.com/version
+   ```
+
+   The answer is JSON with the version, the commit and the build date.
+
+8. Read the setup token from the log of the API.
+
+   ```sh
+   docker compose logs api | grep "enter the setup token"
+   ```
+
+   The line is JSON. The token stands after the words `setup token` and ends before the next quotation mark:
+
+   ```txt
+   {"time":"…","level":"info","message":"setup is not complete. Open https://factoree.example.com/setup and enter the setup token <token>","step":"setup"}
+   ```
+
+9. Open `https://factoree.example.com/setup`.
+
+   <Shot name="setup-token" alt="The first page of a new install. It asks for the one-time setup token from the API log." caption="The setup page of a new install" />
+
+</Steps>
+
+<Aside type="caution">
+`docker compose down` keeps your data. `docker compose down -v` deletes the database.
+</Aside>
+
+## The ports
+
+| Port | Service | Who can reach it |
+|---|---|---|
+| 80, 443 | Caddy | Everyone. Linear, GitHub and the sandboxes come in here. |
+| 3000 | API | Only this machine, because of `FACTOREE_HOST_PORT` in `.env`. |
+| 3001 | Worker: `/healthz`, `/readyz` and `/metrics` | Only the other containers. It has no sign-in, so do not publish it. |
+| 5432, 7233, 8080 | PostgreSQL, Temporal and the Temporal UI | Only the other containers. |
+
+An admin of the setup workspace opens the Temporal UI through the API, at `https://factoree.example.com/temporal`.
+
+## When a step fails
+
+| You see | Do this |
+|---|---|
+| `set FACTOREE_MASTER_KEY in .env` | Run the command in the directory that holds `.env`. |
+| `migrate` shows `Exited` with a code other than 0 | Read `docker compose logs migrate`. When the password is wrong, PostgreSQL has a volume from an earlier start with a different password. |
+| `api` restarts again and again | Read `docker compose logs api`. It names the variable that is not valid. The master key must have 64 hexadecimal characters. |
+| `curl` cannot connect to the public URL | Read `docker compose logs caddy`. Check the DNS name and the ports 80 and 443. |
+| The log shows no setup token | Setup is complete. Open the public URL and sign in. |
+| The page refuses the token | Each start of the API makes a new token until setup is complete. Use the token of the last line. |
+
+## Add an environment variable
+
+The compose file gives the containers only the variables that it names. To set a different one, such as `FACTOREE_S3_ENDPOINT`, add it for both services in `compose.override.yml`:
+
+```yaml
+services:
+  api:
+    environment:
+      FACTOREE_S3_ENDPOINT: https://s3.example.com
+  worker:
+    environment:
+      FACTOREE_S3_ENDPOINT: https://s3.example.com
+```
+
+You need this only to lock a setting outside the UI. The UI can set each value of the object store too. [Environment variables](/reference/environment/) lists every variable.
+
+## Next
+
+- [Complete the first setup](/start/first-setup/)
+- [Back up and restore](/operate/back-up-and-restore/)
+- [Upgrade Factoree](/operate/upgrade/)
