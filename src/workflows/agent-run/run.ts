@@ -780,7 +780,7 @@ export class Run {
         told = true;
         await this.progress(
           "No sandbox provider this run may use can start a sandbox now: each one is at its limit of live " +
-            "sandboxes or did not answer. Factoree tries again until one can.",
+            "sandboxes or did not answer. Factoree waits for a free sandbox.",
         );
       }
       const waitStarted = Date.now();
