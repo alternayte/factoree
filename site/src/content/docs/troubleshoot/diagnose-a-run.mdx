@@ -1,0 +1,109 @@
+---
+title: Diagnose a run
+description: "Read a run page from the top to find why a run ended or stopped, and make the same diagnosis through the API."
+sidebar:
+  order: 1
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../components/Shot.astro";
+
+The run page names the end reason, the stage and the fault that caused it, above everything else. Read the page from the top and stop when you have the cause. The page is at `/runs/<run id>`. The failure post in Linear links to it, and the **Runs** page lists every [run](/reference/glossary/).
+
+## Read the run page
+
+<Steps>
+
+1. **Read the status and the end reason in the header.** A status such as `WAITING_FOR_BLOCKERS` means that the run did not start yet: see [Runs that wait](/troubleshoot/runs-that-wait/). For an end reason such as `VERIFICATION_FAILED`, [End reasons](/reference/end-reasons/) gives the action.
+
+   <Shot name="run-header" alt="The header of a run page with the title of the issue, the status, the product and the button of an admin." />
+
+2. **Read the box "Why it ended".** Its title names the stage and the attempt. The box holds the failure message and the [run event](/reference/glossary/) that caused the end. For a command, it shows the command, the exit code and the end of its output. When Factoree recorded no fault, the box says "Factoree recorded no fault event for this end."
+
+   <Shot name="run-failed-diagnosis" alt="The diagnosis of a failed run: the message, the cause, the failed command with its exit code and the end of its output." />
+
+3. **Read the hosts in that box.** "Denied by the egress log" is a fact: the sandbox tried the host and the allow list refused it. "Hosts in the output that the allow list does not hold" is a guess from the text of the output. Kiln and E2B record the hosts. Fly Sprites records none, and the box then says "This sandbox provider records no egress, so no denied host is known."
+
+4. **Read the events.** They are in order of time and show each fault and each decision of Factoree. A failed run can hold an earlier fault that explains the last one, for example `sandbox_out_of_memory` before `run_ended`.
+
+   <Shot name="run-failed-events" alt="The events of a failed run in order of time, each with its stage, its attempt and its kind." />
+
+5. **Read the stages.** A stage that ran much longer than the others shows where the time went. The time in **Waited** does not count toward the run time limit.
+
+6. **Read the agent sessions.** Each row is one session of one role. Compare **Outcome**, **Model time**, **Tool time** and **Cost**. A high tool time points at a slow command. A high model time points at the model.
+
+7. **Open the transcript** of the session when the events do not explain the result. Factoree keeps transcripts only when **Keep transcripts** is on in **Retro data** on the product page. The setting applies to new sessions only, so turn it on before you try again.
+
+</Steps>
+
+The sections **Assertions** and **Review findings** show which check or which finding rejected the change. Read them for `VALIDATION_FAILED` and `REVIEW_BLOCKING_FINDINGS`.
+
+A workspace admin also sees the link **Workflow in Temporal**. A run that never started has no workflow, so it has no link.
+
+## Diagnose through the API
+
+A coding agent can make the same diagnosis with an API key. A key starts with `fct_`. [API keys and scripts](/guides/background/api-keys-and-scripts/) tells you how to create one.
+
+```sh
+export FACTOREE=https://factoree.example.com
+export AUTH="Authorization: Bearer $FACTOREE_API_KEY"
+```
+
+<Steps>
+
+1. Get the Linear workspace id. Every call below needs it. Read `memberships[].linearWorkspaceId`.
+
+   ```sh
+   curl -s -H "$AUTH" "$FACTOREE/admin/me"
+   ```
+
+2. Find the run. `status` filters on one status, and `limit` takes 1 to 100. Read `items[].id`.
+
+   ```sh
+   curl -s -H "$AUTH" "$FACTOREE/admin/runs?linearWorkspaceId=$WS&status=FAILED&limit=20"
+   ```
+
+3. Read the run. Start with `status`, `failureReason`, `failureMessage` and `diagnosis`. The diagnosis holds `stage`, `attempt`, `message` and `cause`. `cause` is `null` when Factoree recorded no fault.
+
+   ```sh
+   curl -s -H "$AUTH" "$FACTOREE/admin/runs/$RUN?linearWorkspaceId=$WS"
+   ```
+
+4. Read the events. Each one has `kind`, `stage`, `attempt`, `role`, `message` and `detail`. One page holds at most 200. When `nextCursor` is not `null`, send it as `cursor` to get the next page.
+
+   ```sh
+   curl -s -H "$AUTH" "$FACTOREE/admin/runs/$RUN/events?linearWorkspaceId=$WS&limit=200"
+   ```
+
+5. Read the kept transcripts. The first call lists `role` and `attempt` of each one. An empty list with `keepTranscripts: false` means that the product keeps none.
+
+   ```sh
+   curl -s -H "$AUTH" "$FACTOREE/admin/runs/$RUN/transcripts?linearWorkspaceId=$WS"
+   curl -s -H "$AUTH" "$FACTOREE/admin/runs/$RUN/transcripts/$ROLE/$ATTEMPT?linearWorkspaceId=$WS&format=text"
+   ```
+
+</Steps>
+
+The run also holds `stages`, `sessions`, `assertions` and `findings`. Two more reads exist: `/admin/runs/{id}/artifacts` and `/admin/runs/{id}/context-search`.
+
+| Answer | Meaning |
+|---|---|
+| `401` `unauthorized` | The key is wrong, revoked or expired. |
+| `403` `not a member of this Linear workspace` | The owner of the key is not a member of the workspace in `linearWorkspaceId`. |
+| `404` `run not found` | The run id is wrong, or the run is in a different workspace. |
+| `410` on a transcript | The transcript is listed, but its stored object is gone. |
+
+## Read the logs of one run
+
+The API and the worker write one JSON object per line, with `time`, `level` and `message`. Lines about a run hold its id in `run_id`. Search the worker log for the run id:
+
+```sh
+docker compose logs --no-log-prefix worker | grep "$RUN"
+```
+
+On Kubernetes, read the log of the worker deployment. Its name is `factoree-worker` when the Helm release is `factoree`.
+
+## Next
+
+- [Runs that wait](/troubleshoot/runs-that-wait/)
+- [Runs that fail](/troubleshoot/runs-that-fail/)
+- [Get help](/troubleshoot/get-help/)

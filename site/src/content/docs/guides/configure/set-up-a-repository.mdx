@@ -1,0 +1,112 @@
+---
+title: Set up a repository
+description: "Prepare a repository, start the setup run that writes and proves its configuration, and merge the result."
+specs: [repository-setup-and-services, setup-app-change-issues, setup-speed-and-history, private-stack-onboarding]
+sidebar:
+  order: 2
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Factoree verifies a change with the checks of the repository. A [setup run](/reference/glossary/#setup-run) finds those checks, writes `.factoree/config.yaml`, proves each part in a new sandbox and opens a pull request with the parts that passed.
+
+## What the repository must have
+
+Without these three items, the setup opens no pull request:
+
+- A committed lockfile for each package manager.
+- A toolchain that `mise install` can install, for example from `mise.toml` or `.tool-versions`.
+- One verify command that passes on a fresh clone, for example a lint, a typecheck or one test.
+
+The other parts are optional. When the app cannot give one of them, the report names an [app change](/reference/glossary/#app-change).
+
+| Part | What the app must have |
+|---|---|
+| Verify commands | Lint, typecheck, test and build commands that need no host outside **Allowed domains** |
+| System packages | The Debian name of each library or tool that mise cannot install. Factoree installs it from the Debian archive of the sandbox image |
+| Services | A Compose file for each service, for example PostgreSQL |
+| Seed | A command that creates test data through the code of the app |
+| Preview | A command that serves the app on a port |
+| Accounts | A sign-in with local credentials that the seed creates. Factoree does not automate MFA or CAPTCHA |
+| External APIs | Nothing. The setup writes a [fake](/reference/glossary/#fake) for each API that has no test secret in the product |
+
+### Start with an empty repository
+
+An empty repository has no checks, so do not delegate a whole new app. Build a small skeleton first. A person makes these decisions, because they are hard to change later:
+
+- The language, the framework and the package manager
+- The directory layout and the module boundaries
+- The test runner, and the configuration of the lint and the typecheck
+- One command that runs every check, for example `just check`
+- CI that runs this command on each pull request
+- One route or page that starts and responds
+- An `AGENTS.md` file with the rules of the stack and the words of the domain
+- The design doc, in `docs/`
+
+Keep features out of the skeleton. Each feature is an issue. See [Delegate work](/guides/work/delegate-work/#from-a-design-doc-to-issues).
+
+## Run the setup
+
+<Steps>
+
+1. Install the GitHub App on the repository. It then shows in **Repositories** on the product page with the badge **no config**.
+2. Add each test secret that the checks need to **Secrets**. See [Secrets](/guides/configure/secrets-and-host-credentials/).
+3. Click **Set up** beside the repository. Factoree lists the hosts that the files of the repository name and that no setting covers.
+
+   <Shot name="products-setup-hosts" alt="The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list." />
+
+4. For a public host, add it to the allow list of the product. For a private registry, click **Add host credential**. For a private git dependency, add the repository to the GitHub credential.
+5. Click **Start setup of** with the name of the repository.
+6. Read the report when the setup ends. Click **Report** beside the repository.
+
+   <Shot name="products-setup-report" alt="The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes." />
+
+7. Review the pull request and merge it. Its description holds the same report.
+
+</Steps>
+
+To set up several repositories, select them and click **Set up N selected**.
+
+The setup agent takes its commands from the CI workflows first, then from the dev container, the Dockerfile and the task runner. It writes only under `.factoree/` and cannot change the app.
+
+## Read the report
+
+**Proven** lists the parts that passed in a new sandbox. **Not proven, so left out** gives the reason for each other part. The pull request holds only the proven parts.
+
+| Result | What to do |
+|---|---|
+| All parts passed | Merge the pull request |
+| Some parts failed, badge **partial pull request** | Merge it to start, or repair the cause and run the setup again |
+| "The bootstrap failed, so Factoree could prove nothing." | Read the output below the part. Look for a denied host, a missing lockfile or a missing system package |
+| "No verify command passed, so the config would be invalid." | Make one check pass on a fresh clone with no local setup |
+| A denied host | Click **Add … to product allow list** in the report. This also starts the setup again |
+| "The setup patch holds a secret" | Remove the value from the file that the message names. Use a product secret |
+| The badge **no change** | The configuration on the default branch is already correct |
+
+A failed service also removes the Docker part. A failed preview also removes the accounts, because Factoree proves the sign-in on the preview.
+
+On a sandbox provider with snapshots, the bootstrap runs two times in the proof: in a new sandbox, and in a sandbox restored from a snapshot. It must pass both times.
+
+## After the merge
+
+When the report named app changes, Factoree creates a Linear issue for them and delegates it. **Issues per merged setup** in **App change issues** sets one issue for each change, or one issue for all. Review and merge their pull requests as usual. When every one of these issues ended and at least one merged, Factoree runs the setup again and adds the new parts.
+
+So the first setup does not need every part.
+
+## Run the setup again
+
+Click **Run setup again** after a change to the build, the services or the start command. A run that ends because a sandbox has no more memory or disk starts a setup by itself.
+
+When the default branch and the setup instructions did not change since the last setup without a change, Factoree skips the agent session. The badge is **no change (skipped)**.
+
+Click **History** to see every setup of the repository.
+
+<Shot name="products-setup-history" alt="Every setup run of alternayte/anthology with its state, its times, its cost and its tokens. The newest one skipped its session." />
+
+You can also write the file yourself. See [Write config.yaml](/guides/configure/write-config-yaml/).
+
+## Next
+
+- [Repository setup problems](/troubleshoot/repository-setup-problems/)
+- [Services and fakes](/guides/configure/services-and-fakes/)
+- [Setup runs](/concepts/beyond/setup-runs/)

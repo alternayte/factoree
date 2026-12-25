@@ -1,0 +1,137 @@
+---
+title: Linear and GitHub problems
+description: "Repair missing webhooks, a refused sign-in, a missing GitHub permission, a rate limit and a Linear token that stopped."
+sidebar:
+  order: 6
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../components/Shot.astro";
+
+Open **Install settings** and read **Webhook health** and **GitHub App installations**. They do not show [a Linear token that stopped](#the-linear-token-stopped).
+
+## An issue is delegated and nothing happens
+
+1. Read the agent session in Linear. When Factoree refuses a delegation, it says why there and creates no run.
+2. If the session is empty, read **Last accepted delivery** under Linear in **Webhook health**. An old time means that the webhook does not arrive.
+3. If the delivery arrived, open the **Runs** page. A run in `WAITING_FOR_BLOCKERS` that names no blocker points at [the Linear token](#the-linear-token-stopped).
+
+| Text in the session | What to do |
+|---|---|
+| `no Product claims Linear team …` | Create a product for the team. See [Products and teams](/guides/configure/products-and-teams/). |
+| `the work item carries no Linear team` | Move the issue to a team that a product owns. |
+| `The product … has no repository yet` | Set up a repository on the product page. |
+| `The product … has no accepted repository` | A workspace admin accepts it under **Repositories** on the product page. |
+
+Then delegate the issue again.
+
+## Webhooks do not arrive
+
+<Shot name="settings-webhook-health" alt="Webhook health in the install settings, with the last accepted delivery and the failed deliveries of GitHub and Linear." />
+
+### `Webhook secret mismatch`
+
+The newest delivery did not pass the signature check. The sender got `401`.
+
+- **Linear.** Search the API log for `rejected Linear webhook` and read `reason`. For `bad_signature`, copy the webhook signing secret from the Linear app into **Install settings > Linear app** and save. For `stale_timestamp`, the secret is correct, but the clock of the server differs from the time of Linear by more than 60 seconds. Correct the clock.
+- **GitHub.** Somebody changed the webhook secret of the GitHub App. Factoree has no field for a new GitHub secret, so set the old value again in GitHub. If nobody has it, [get help](/troubleshoot/get-help/). Factoree sends no redelivery until one delivery passes.
+
+### `No Linear delivery in 24 hours`
+
+This is normal when nobody used Factoree. If somebody did, open the app in Linear. Check that its webhook is on and that its URL is `https://factoree.example.com/webhooks/linear` with your host. Factoree does not fetch what Linear did not deliver, so delegate the missed issues again.
+
+### `Failed deliveries, last 24 hours`
+
+Factoree asks GitHub every 15 minutes for failed deliveries and has GitHub send each one again, at most 3 times and within 3 days. Do nothing for a short outage. If the list grows, check that GitHub reaches `/webhooks/github` on your host.
+
+## `Factoree refused the sign-in`
+
+<Shot name="sign-in-refused" alt="The sign-in page after a refused sign-in, with the reason of the refusal." />
+
+| Text | What to do |
+|---|---|
+| "Your Linear account is not a member of a workspace where Factoree is installed." | Sign in to Linear with the account of the workspace, or ask its admin to invite you. |
+| "The sign-in expired or started in another tab." | Start again in one tab. |
+| "Factoree could not read your Linear profile." | Try again. |
+| "You declined the Linear authorisation." | Start again and approve it. |
+
+When Linear itself reports a wrong redirect URL, add `https://factoree.example.com/api/auth/callback/linear` with your host to the callback URLs of the Linear app. Open Factoree at the address in `FACTOREE_PUBLIC_URL`. Sign-in fails at any other address.
+
+`a Linear workspace admin must make this change` means that Factoree holds you as a member. It reads your role at each sign-in. After you become an admin in Linear, sign out and sign in again.
+
+## A GitHub permission is missing
+
+### `Not accepted: checks: write`
+
+A new release can ask for a new permission. An installation keeps its old ones until an owner accepts the new ones. Until then Factoree works without the feature, for example without the `Factoree` check on pull requests.
+
+<Shot name="settings-github-access" alt="An installation that did not accept the permission checks: write, with the link to the page that accepts it." />
+
+Open the link **Accept them on the installation page** as an owner of the account, and accept the request. When GitHub shows no request, add the permission to the GitHub App first. [GitHub and Linear access](/reference/github-permissions/) lists each one.
+
+### Factoree could not mint a GitHub credential
+
+The run message gives the status that GitHub answered.
+
+- `422`: a repository is not part of the installation, or a permission is not accepted. The message names the repositories and quotes GitHub. Add the repository to the installation or accept the permission.
+- `404`: the installation does not exist any more. Install the App again. After setup, you bind the new installation through the API: see [Connect GitHub](/guides/connect/github/).
+- `401` or `403`: GitHub refused the App. Check that the App and its installation are active, and check the clock of the server.
+
+Then reply in the Linear thread.
+
+## GitHub limits the rate
+
+**What you see.** The worker logs `the GitHub API rate-limited a discovery call`.
+
+**What it means.** Factoree read the repositories of an installation and used the hourly budget that GitHub gives it.
+
+**What to do.** Nothing. Factoree waits for the time in `retry_after_seconds` and tries again. `a discovery call failed with a client fault no retry can fix` is different: its `status` names an access fault, so check the installation.
+
+## The Linear token stopped
+
+**What you see.** These signs come together:
+
+- New runs stay in `WAITING_FOR_BLOCKERS`, and the run page names no blocker.
+- Factoree posts nothing in Linear.
+- The **Workspaces** page still shows **installed**, with "Token does not expire".
+
+**What it means.** On 2026-04-01 Linear moved every app to tokens that expire. An installation that Factoree stored without a refresh token holds a token that stopped. Linear answers `401` to each call, and Factoree cannot get a new token.
+
+**How to confirm it.** Search the worker log. The lines come again every minute.
+
+```sh
+docker compose logs worker | grep -E "the blocker sweep of a tenant failed|the blockers of the work item were not read"
+```
+
+**What to do.**
+
+<Steps>
+
+1. Stop the runs that wait, so that no issue gets two runs.
+
+2. Ask a Linear workspace admin to remove the Factoree app in the settings of the Linear workspace.
+
+3. Open **Workspaces** in Factoree as an install admin and click **Install in another Linear workspace**. Select the same workspace and approve the app.
+
+4. Read the row of the workspace. "Token expires", with a date and "refreshable", shows that the repair worked.
+
+5. Delegate the open issues again. The removal of the app cleared their delegation.
+
+</Steps>
+
+## The `Factoree` check on a pull request
+
+This check shows what Factoree does now. It never fails, so it cannot block a merge.
+
+| Title starts with | What to do |
+|---|---|
+| `Waits for the reviews of` | Wait. The review apps have at most 30 minutes. |
+| `Waits to start a run:` | The title names the hold, such as drain mode or the budget. |
+| `No commit:` | Read the reason. Factoree acts on the next event. |
+| `Handed over to a human:` | Decide. Mention Factoree on the pull request, request changes, or reply in Linear. |
+| `Factoree does not merge this pull request now:` | The title names the missing condition of the automatic merge. |
+
+## Next
+
+- [Connect Linear](/guides/connect/linear/)
+- [Connect GitHub](/guides/connect/github/)
+- [Manage access](/operate/manage-access/)

@@ -1,0 +1,77 @@
+---
+title: Connect Sayso
+description: "Let Sayso review each verified patch before its pull request opens, so that a run repairs the findings first."
+since: 0.44.0
+specs: [sayso-early-review]
+sidebar:
+  order: 11
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Sayso is a separate product that reviews pull requests. When you connect it, Factoree sends it each [verified patch](/reference/glossary/) before the pull request opens. This is the [early review](/reference/glossary/). The run repairs what blocks, and people see a pull request without those defects.
+
+The early review does not replace the reviewer of Factoree. Both read the patch. Without this connection, Sayso works like any other [review app](/guides/connect/review-apps/) after the pull request opens.
+
+## What you need
+
+- Sayso 0.5.0 or later, at a URL that the API and the worker of Factoree reach.
+- A service key of Sayso.
+- The repository in Sayso, in the mode `comment` or `gate`. Factoree does nothing for a repository in the mode `off` or `shadow`.
+- A Linear admin of the setup workspace, who changes the install settings.
+
+## Connect it
+
+<Steps>
+
+1. Open **Install settings > Sayso**.
+
+2. Enter **Sayso URL**, the address of the Sayso web page, and the **Service key**.
+
+3. Click **Save the connection**.
+
+4. Click **Test connection**. You see "The connection works" with the version of Sayso.
+
+</Steps>
+
+<Shot name="settings-sayso" alt="The connection to Sayso with its URL and its stored service key." />
+
+The switch **Early Sayso review** in **Review apps** of each product is on by default. Turn it off for a product that does not want the early review.
+
+## What a run does
+
+After the verification passes, Factoree sends Sayso the patch, the base commit and the title. It pushes no commit to GitHub for this. In a [change set](/concepts/beyond/change-sets/), each repository gets its own review. The run waits at most 30 minutes from the request.
+
+| Finding | What the run does |
+|---|---|
+| Blocker: Sayso marks it as blocking | Repairs it. If it is still open when the repair budget ends, the run fails with `REVIEW_BLOCKING_FINDINGS`. |
+| Confirmed major: severity major or higher, with evidence from a test, a trace or a call path, and confirmed by the challenge of Sayso | Repairs it. If it is still open when the repair budget ends, the pull request opens, the [proof pack](/concepts/run/publish-and-proof-pack/) names it first under "Needs your attention", and auto-merge stays off. |
+| Each other finding, and each finding that was in the code before | Lists it in the proof pack. It does not block. |
+
+One [repair](/concepts/run/repair/) takes the Sayso findings together with the blockers of the validator and the reviewer. The next patch gets a new review.
+
+At [autonomy level](/concepts/system/autonomy-levels/) L4, the merge waits for a finished Sayso review of the published commit. An override in Sayso counts as passed. A minor finding does not hold the merge.
+
+## When Sayso gives no verdict
+
+The run does not fail. It publishes without the early review, and Linear and the proof pack say that the review is missing, with the reason:
+
+| Reason | Repair |
+|---|---|
+| "Sayso gave no verdict within 30 minutes of the request" | Check the queue of Sayso. |
+| "Sayso refused the service key" | Enter a new key. |
+| "the Sayso service key does not allow this" | Check the rights of the service key in Sayso. |
+| "Sayso does not know the repository" | Add the repository in Sayso. |
+| "the answer is not from the service API of Sayso 0.5.0 or later" | Update Sayso, or correct the URL. |
+
+## Replace or remove it
+
+- **New key.** Enter the new **Service key** and click **Save the connection**. A new URL also needs its key.
+- **Stop it for one product.** Turn off **Early Sayso review**. If you name the Sayso app in **Muted review apps**, Factoree ignores its early review and its reviews on pull requests.
+- **Remove it.** Click **Remove the connection**. New patches go to no early review.
+
+## Related
+
+- [Review apps](/guides/connect/review-apps/)
+- [Validate and review](/concepts/run/validate-and-review/)
+- [Review, merge and deploy](/concepts/run/review-merge-deploy/)

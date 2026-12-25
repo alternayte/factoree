@@ -1,0 +1,103 @@
+---
+title: Queues and limits
+description: "What makes a run wait, in which order runs start, how Factoree chooses a sandbox provider, and which limits end a run."
+sidebar:
+  order: 7
+---
+
+import Shot from "../../../../components/Shot.astro";
+
+A run can wait at several points. The run page shows the state of the run. The time of a wait does not count as working time.
+
+## The gates before the work
+
+```mermaid
+flowchart TD
+    accTitle: The gates that a new run passes before the work starts
+    accDescr: A run waits for blockers, then for drain mode, then for the monthly budget, then for a run slot, then for sandbox slots.
+    A["Issue delegated"] --> B{"Open blocker?"}
+    B -- "yes: WAITING_FOR_BLOCKERS" --> B
+    B -- no --> C{"Drain mode on?"}
+    C -- "yes: WAITING_FOR_UPDATE" --> C
+    C -- no --> D{"Monthly budget spent?"}
+    D -- "yes: WAITING_FOR_BUDGET" --> D
+    D -- no --> E{"Run slot free?"}
+    E -- "no: QUEUED" --> E
+    E -- yes --> F{"Three sandbox slots free?"}
+    F -- "no: waits in PREPARING" --> F
+    F -- yes --> G["Work starts"]
+```
+
+| Wait | Why | What ends it |
+|---|---|---|
+| `WAITING_FOR_BLOCKERS` | A Linear issue that blocks this one is open. | The blocker is completed or canceled, or you remove the relation. |
+| `WAITING_FOR_UPDATE` | [Drain mode](/operate/drain-mode/) is on. | An admin turns it off, or a worker of a newer release starts. |
+| `WAITING_FOR_BUDGET` | The product spent its monthly budget. | An admin raises the budget, or the next month starts in UTC. |
+| `QUEUED` | The product runs its largest number of parallel runs. | A run of the product ends, or an admin raises **Parallel runs**. |
+| `PREPARING` | No sandbox provider has room for the run. | A sandbox slot becomes free. |
+
+Factoree reads the issue and freezes the context before the run waits in `QUEUED`. An `L0` run ends before that gate, so it needs no run slot and no sandbox.
+
+Factoree can also wait for an answer in Linear. It waits 24 hours for each answer, and asks in at most 5 rounds. Without an answer, the run ends.
+
+## Run slots
+
+A product has 2 run slots by default. **Parallel runs** on the product page sets 1 to 100. A run takes a slot before `PREPARING` and holds it until it ends. A wait for an answer after that point also holds the slot.
+
+The queue follows the order in which the runs were created. Each product has its own queue. Linear shows the position, for example `Queued: 2 runs ahead.`
+
+<Shot
+  name="run-queued"
+  alt="A queued run. The product already has its largest number of parallel runs."
+  caption="A run that waits for a run slot."
+/>
+
+## Sandbox slots
+
+A run reserves 3 sandbox slots at its start, because it can have 3 live sandboxes: the work sandbox and two check sandboxes. It keeps them until it ends, so it never stops in the middle for a slot.
+
+A provider has two optional limits:
+
+- **Live sandbox limit** is a number of sandboxes. A limit of 6 gives room for 2 runs.
+- **Memory budget in MB** is the memory of all live sandboxes. A run counts 3 times its sandbox memory.
+
+Without these limits, Factoree reserves without a bound, and only the provider can refuse a sandbox.
+
+A retained sandbox of an ended run counts against the limit. When a run needs the room, Factoree deletes the oldest one first.
+
+## How Factoree chooses a provider
+
+1. It takes the providers that are enabled, that the product allows and that can give the size of the repository.
+2. It prefers a provider with Docker when the repository needs Docker.
+3. It prefers a provider where the last build of the warm snapshot did not fail.
+4. It skips a provider for 5 minutes after a failed create.
+5. It starts with the best priority. `1` is the best. With equal priority, it takes the provider with the most free slots.
+6. When that provider has no 3 free slots, it tries the next one. This is [spillover](/guides/connect/spillover/).
+
+A run stays on its provider until it ends.
+
+## Background work
+
+Test reviews, error watch, QA sweeps and benchmarks also use sandboxes. They wait while a run needs the slot. When no other room is left, a run takes the sandbox of such work.
+
+## The limits that end a run
+
+| Limit | Default | What happens |
+|---|---|---|
+| **Run time limit (minutes)** | 90 | The run ends. Waits for an answer, a run slot or a sandbox do not count. |
+| **Repair budget (attempts)** | 2 | The next failed check ends the run. |
+| **Cost cap per run (USD)** | None | The run ends as `COST_CAP_REACHED`. |
+| **Silence limit (minutes)** | 10 | Factoree stops the session and tries once more. A second hang ends the run as `AGENT_HUNG`. |
+
+One repair budget covers the whole run: verification, validation and review together. A retry after an unreachable model provider does not use it.
+
+Claude Code gets the rest of the cost cap as a limit of its own session. Factoree checks the cost of opencode only between sessions, so one session can go above the cap.
+
+The monthly budget counts all agent sessions of the product, also those of background work. At 80 percent, the UI shows a warning. Open runs finish when the budget is spent.
+
+## Related
+
+- [Runs that wait](/troubleshoot/runs-that-wait/): find out why a run does not start.
+- [Limits and costs](/guides/configure/limits-and-costs/): change the limits of a product.
+- [Size an install](/operate/size-an-install/): choose limits for your providers.
+- [Limits and defaults](/reference/limits/): each limit with its range.

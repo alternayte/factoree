@@ -1,0 +1,123 @@
+---
+title: Connect Linear
+description: "Register the Linear app of your install, set its URLs, scopes and webhook, install it in a workspace, and repair an expired token."
+sidebar:
+  order: 1
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+You register one OAuth application in Linear for your [install](/reference/glossary/). It does three things:
+
+- It installs Factoree in a Linear workspace, so people can delegate issues to it and mention it.
+- It sends the agent session events of that workspace to Factoree.
+- It signs people in to the Factoree web UI.
+
+One Linear workspace is one [tenant](/reference/glossary/). One Linear app serves every workspace of the install.
+
+## What you need
+
+- A Linear workspace admin. Linear asks an admin to approve the app.
+- A public URL of Factoree that Linear can reach. It is the value of `FACTOREE_PUBLIC_URL`.
+- The setup page `/setup`, or **Install settings** when setup is complete. After setup, only a Linear admin of the setup workspace changes the install settings.
+
+## Register the app
+
+The step **Linear app** of the setup shows the three URLs. The examples use `https://factoree.example.com`.
+
+| Field in Factoree | URL | Where it goes in Linear |
+|---|---|---|
+| **Callback URL for the install** | `https://factoree.example.com/api/linear/callback` | Callback URLs |
+| **Callback URL for sign-in** | `https://factoree.example.com/api/auth/callback/linear` | Callback URLs |
+| **Webhook URL** | `https://factoree.example.com/webhooks/linear` | Webhook |
+
+<Steps>
+
+1. In Linear, open **Settings > API > OAuth applications** and create an application.
+
+2. Add both callback URLs. Without the second one, sign-in fails.
+
+3. Turn on webhooks. Set the webhook URL and select the agent session events. Factoree uses no other Linear event.
+
+4. Keep the client ID, the client secret and the webhook signing secret for the next part.
+
+</Steps>
+
+<Shot name="setup-linear-urls" alt="The three URLs to register in the Linear app: the install callback, the sign-in callback and the webhook URL." />
+
+You set no scopes in Linear. Factoree asks for `read`, `write`, `app:assignable` and `app:mentionable` when it installs the app. [GitHub and Linear access](/reference/github-permissions/) gives the reason for each scope.
+
+## Install it in the first workspace
+
+<Steps>
+
+1. In the Linear step of the setup, enter **Client ID**, **Client secret** and **Webhook signing secret**.
+
+2. Click **Store the credentials**. The button **Install in Linear** is off until they are stored.
+
+3. Click **Install in Linear**. A workspace admin approves the app in Linear. Linear then returns to Factoree.
+
+</Steps>
+
+<Shot name="setup-linear-stored" alt="The Linear step with stored credentials. The next action is the button Install in Linear." />
+
+This workspace becomes the setup workspace. Its Linear admins administer Factoree. To add another workspace later, read [Run several workspaces](/operate/several-workspaces/).
+
+If the database already holds an installation, the step shows **Use the installation in** with the name of the workspace. Use it, because Linear does not install an app again in a workspace that has it. Factoree first tests the stored token.
+
+## Test the connection
+
+1. Open **Workspaces**. The workspace shows the badge **installed**.
+2. Delegate an issue to Factoree in a team that a [product](/reference/glossary/) owns. A run starts, and Factoree posts in the agent session. See [Delegate work](/guides/work/delegate-work/).
+3. Open **Install settings** and read **Webhook health**. Linear shows the time of the **Last accepted delivery**.
+
+The badge **installed** says that Factoree stored a token. It does not say that Linear still accepts the token.
+
+## When it breaks
+
+| Symptom | Cause and repair |
+|---|---|
+| **Webhook secret mismatch** in **Webhook health** | The stored secret is not the secret of the Linear app. Copy the webhook signing secret again and save it in **Install settings > Linear app**. |
+| Linear gets `401` from the webhook URL | The signature is missing or wrong, or the delivery is more than 60 seconds old. Check the secret and the clock of the server. |
+| Linear gets `503` from the webhook URL | Factoree holds no webhook signing secret. Store it. |
+| **No Linear delivery in 24 hours** | Check that the webhook of the app is on. Linear can turn off a webhook after failed deliveries. Factoree does not fetch what Linear did not deliver, so delegate the missed issues again. |
+| A delegated issue gets an answer but no run | No product owns the team, or the routing found no repository. See [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/). |
+
+## Linear refuses the stored token
+
+You see these signs together:
+
+- Factoree posts nothing in Linear, and Linear answers `401` to each call.
+- New runs stay in `WAITING_FOR_BLOCKERS`, because Factoree cannot read the blockers of the issue.
+- The **Workspaces** page still shows **installed** and **Token does not expire**.
+
+Since 2026-04-01, Linear gives every app tokens that expire. An installation that Factoree stored without a refresh token keeps its old token, and that token no longer works. Factoree cannot refresh it.
+
+The button **Install in another Linear workspace** does not repair this. It does not replace the token of a workspace that has the app already.
+
+<Steps>
+
+1. Open the run page of each run that waits, and stop the run.
+
+2. In Linear, a workspace admin opens **Settings**, finds the list of applications, and removes the Factoree app.
+
+3. In Factoree, open **Workspaces** and click **Install in another Linear workspace**. Choose the same workspace and approve the app.
+
+4. Read the row of the workspace. It now shows the date on which the token expires, followed by "refreshable".
+
+5. Delegate the open issues to Factoree again. The removal of the app cleared their delegation.
+
+</Steps>
+
+With a refresh token, Factoree gets a new token 5 minutes before the old one expires. It needs the client ID and the client secret in **Install settings** for that.
+
+## Replace or remove the app
+
+- **New credentials.** Open **Install settings > Linear app**, enter the new value and click **Save Linear app**. An empty field keeps the stored value.
+- **Remove Factoree from a workspace.** A Linear workspace admin removes the app in Linear. The delegations of open issues end. Factoree keeps its data of the workspace.
+
+## Next
+
+- [Connect GitHub](/guides/connect/github/)
+- [Map Linear teams to products](/guides/configure/products-and-teams/)
+- [Runs that wait](/troubleshoot/runs-that-wait/)

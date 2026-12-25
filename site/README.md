@@ -39,7 +39,7 @@ sidebar:
 - Say "Factoree does X", not "X is done". Say "you" for the reader.
 - Start a page with the fact that the reader came for. Do not announce what the page will say.
 - Use the domain words of `AGENTS.md` and link a word to `/reference/glossary/` at its first use.
-- Name a control as the UI names it, in bold: **Settings > Install**. Name a value as the code names it: `READY_FOR_HUMAN`.
+- Name a control as the UI names it, in bold: **Install settings**. Name a value as the code names it: `READY_FOR_HUMAN`.
 - State each default, limit and unit. Check it in the code, not in a spec: a later spec can have changed it.
 - Say what the reader sees when a step works, and what to do when it does not.
 - Never name a decision id, a spec section or a source file of Factoree. The reader has no checkout.

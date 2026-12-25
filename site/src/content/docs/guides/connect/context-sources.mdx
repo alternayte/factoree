@@ -1,0 +1,193 @@
+---
+title: Add context sources
+description: "Give the refiner access to a Backstage catalog, an MCP server, an llms.txt site or another GitHub repository, and choose the authority of each one."
+specs: [external-context-delivery, github-repository-context-source, refiner-context-search]
+sidebar:
+  order: 9
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A context source lets a [run](/reference/glossary/) read documents that are not in its repository. You add sources per product. Two sources are always on and need no setup: Linear and the repository itself.
+
+| Source | What it gives | Default authority |
+|---|---|---|
+| Linear, always on | The issue, its comments and images, and each human answer of the run | `work_item_decision`, the highest |
+| Repository, always on | ADRs, docs, the README, OpenAPI, AsyncAPI, proto and GraphQL contracts, source and tests | Set by the file kind |
+| Backstage | The catalog entity of the repository and its neighbours one hop away: owner, system, dependencies, provided and consumed APIs. At most 50 entities by default. | `declarative_catalog` |
+| MCP server | The items that the discover tool of your server returns | `prose_documentation`. You can change it. |
+| llms.txt | The pages of one docs site whose title, description or path match the search | `prose_documentation`. You can change it. |
+| GitHub repository | The ADRs, docs and contracts of one other repository whose path or text match the search | Set by the file kind |
+
+## Choose a source
+
+- **The built-in sources only.** The repository holds the code, the tests and the docs that the agent needs. Start here. Put architecture decisions in `docs/adr/` with a `Status: Accepted` line, and Factoree finds them.
+- **Backstage.** A change crosses service boundaries. For example, an issue changes a field in an API, and the agent must know which components consume it and who owns them. Backstage does not give the code of the other services.
+- **llms.txt.** The team builds on a library, a vendor SDK or a platform whose docs site publishes an `llms.txt` file. The agent gets the pages that apply, not the whole site.
+- **GitHub repository.** The team keeps ADRs, policies and standards in a separate repository, which can be private.
+- **MCP server.** Product specs or decisions live in a wiki, a spec tool or a decision log. A server with semantic search finds documents by meaning.
+
+## How a run uses a source
+
+Before the [refiner](/reference/glossary/) starts, Linear and the repository give their items: the issue, its comments, images and followed links, and the ADRs and docs. Factoree freezes them in the [context contract](/concepts/run/context-contract/). Factoree also runs a keyword pass over the sources that you added, and the refiner prompt lists the hits as [context suggestions](/reference/glossary/).
+
+The refiner then searches every added source through the [context gateway](/reference/glossary/) and reads what applies. The issue does not have to name a guideline. The refiner lists each document that the implementer needs, with a reason.
+
+Factoree freezes a listed document only when the gateway recorded the read. It writes the document as a file in the work sandbox. A suggestion that the refiner does not list never reaches the implementer.
+
+The implementer reads the frozen files and cannot search. The user validator and the reviewer never get the files, because they judge the result fresh.
+
+## Add a source
+
+Open the product and go to **Context sources**.
+
+<Shot name="products-context-sources" alt="The context sources of a product: an architecture repository, a Backstage catalog and an MCP server with a handbook." />
+
+<Steps>
+
+1. Click **Add MCP server**, **Add llms.txt**, **Add GitHub repository** or **Add Backstage**.
+
+2. Enter a **Source id**: lower case letters, digits, dot, colon, underscore and dash. The ids `linear`, `repository` and `production-error` are reserved.
+
+3. Enter the **URL**. Factoree refuses a URL with a user name, a query string or a fragment.
+
+4. Fill in the fields of the source from the table below.
+
+5. If the source needs a credential, enter it in **Credential (optional)**. Factoree stores it as the product secret in **Secret name** and sends it as a bearer token. Never put a credential in the URL.
+
+6. Click **Test** and read the answer. Then click **Add source**.
+
+</Steps>
+
+<Shot name="products-context-source-new" alt="The form for an MCP server as a context source: the authority, the URL, the tools and the credential." />
+
+| Source | URL | Fields |
+|---|---|---|
+| MCP server | The streamable HTTP endpoint | **Discover tool**, **Fetch tool**, **Authority** |
+| llms.txt | The full URL of the `llms.txt` file | **Pages per run**: 5, at most 20. **Page cap (KiB)**: 256, at most 1024. **Authority**. |
+| GitHub repository | `https://github.com/acme/framework` | **Ref (optional)**: empty reads the default branch. **Paths (optional)**: globs, empty reads every file. **Architecture documentation (optional)**: globs such as `policies/**`. **Files per run** and **File cap (KiB)**: as for llms.txt. |
+| Backstage | The URL of the Backstage backend | **Start entity (optional)**, as `component:default/name`. Empty finds the component of the primary repository. |
+
+Two sources need one more step:
+
+- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, a run does not read the catalog.
+- **GitHub repository:** install the GitHub App on that repository. The installation must belong to this workspace. Factoree reads with a read-only token for that repository only, so you add no credential.
+
+The files that **Architecture documentation (optional)** names get architecture authority. A `context.authority` list in the `.factoree/config.yaml` of that repository adds to them.
+
+## What an MCP server must offer
+
+The server must offer two tools, and you enter their names in the form:
+
+- The discover tool takes `{ goal, topics, repository }` and returns JSON `{ "items": [...] }`. Each item has a `ref` and a `sourceVersion`. It can also have `title`, `reason` and `sizeBytes`.
+- The fetch tool takes `{ ref }` and returns the text of that item.
+
+A normal MCP server does not fit as it is. For a server such as Notion or Confluence, write a thin wrapper with these two tools.
+
+## Test and check
+
+**Test** shows "The source answered" with the first items, or "The test failed" with the reason. "The answer is not JSON with an "items" list" means that the discover tool does not follow the contract above.
+
+After a run, open its page. **Context search** lists each suggestion, each search and each read. The row of the source on the product page shows when a run last read it.
+
+## Authority classes
+
+An authority class says which item wins when two items disagree. It does not change what the agents read.
+
+The classes sit in five groups. A class wins only against a class of the same group. A product spec and an OpenAPI file never conflict, because they answer different questions. When the refiner quotes two items that disagree:
+
+- If one class is higher in its group, that item wins, and Factoree records the result.
+- If both items have the same class, Factoree asks a human in Linear which one governs.
+
+For an MCP or llms.txt source, you choose one class for the whole source:
+
+| The source holds | Class |
+|---|---|
+| Signed-off product specs | `approved_product_specification` |
+| Product briefs, drafts or user docs | `product_documentation` |
+| Signed-off architecture designs | `approved_architecture_specification` |
+| The API reference of a vendor or an internal service | `api_documentation` |
+| Guides or tutorials | `prose_documentation`, the default |
+
+Do not set a class higher than the content deserves. If a draft wiki has `approved_product_specification`, a draft wins against each `product_documentation` item, such as a page that the issue links, and Factoree does not ask you.
+
+### Product intent: what must the product do?
+
+Highest first.
+
+| Class | Where it comes from |
+|---|---|
+| `work_item_decision` | Linear: the issue, its comments and images, and human answers. Nothing outranks it. |
+| `approved_product_specification` | Only an MCP or llms.txt source that you set to it. |
+| `product_documentation` | A link in the Linear issue, or an MCP or llms.txt source that you set to it. |
+
+### Architecture intent: how must the system be built?
+
+Highest first.
+
+| Class | Where it comes from |
+|---|---|
+| `accepted_adr` | A `.md` file in `adr/`, `adrs/`, `decisions/` or `architecture/`, or named `adr-NNN`, with the status Accepted. Factoree drops a Superseded, Deprecated or Rejected ADR. An ADR with no status, or Proposed or Draft, becomes `documentation`. |
+| `approved_architecture_specification` | Only an MCP or llms.txt source that you set to it. |
+| `architecture_documentation` | A `.md` file that `context.authority` in `.factoree/config.yaml` names. |
+| `repository_readme` | `README.md` at the root of the repository only. |
+| `documentation` | A `.md` file under `doc/` or `docs/` that `context.authority` does not name. The agents read it, but it never enters a conflict. |
+
+`docs/` often holds plans, notes and old reports. An old plan must not override a current design, so name only the files that you trust in `context.authority`. See [Write config.yaml](/guides/configure/write-config-yaml/).
+
+### Interface contract: what does an API accept and return?
+
+Highest first.
+
+| Class | Where it comes from |
+|---|---|
+| `machine_readable_contract` | `openapi.yaml`, `openapi.json`, `asyncapi.yaml`, `.proto` and `.graphql` files. |
+| `contract_tests` | Tests of a service against its contract, such as Pact. Only an MCP or llms.txt source that you set to it. |
+| `api_documentation` | Only an MCP or llms.txt source that you set to it. |
+| `prose_documentation` | MCP and llms.txt sources, by default. |
+
+### Current implementation: what does the code do now?
+
+These classes are equal and never conflict with each other.
+
+| Class | Where it comes from |
+|---|---|
+| `source_code` | The source files of the repository. |
+| `executable_tests` | Files in `test/`, `tests/`, `spec/` or `__tests__/`, or named `*.test.*` or `*.spec.*`. |
+| `runtime_behavior` | What the running app does. Only an MCP or llms.txt source that you set to it. |
+
+### System topology: what exists, and how does it connect?
+
+These classes are equal and never conflict with each other.
+
+| Class | Where it comes from |
+|---|---|
+| `declarative_catalog` | Backstage. |
+| `repository_configuration` | `.factoree/config.yaml` of a repository. |
+
+## Limits
+
+- The work sandbox gets at most 50 context files and 4 MiB in total.
+- Each refiner session has 20 searches and 30 reads. A read returns at most 256 KiB.
+- The gateway opens only a document that a search or a suggestion of the run returned.
+- llms.txt follows links on its own host only. It skips the `## Optional` section and never reads `llms-full.txt`.
+- A GitHub repository source is on the host of the GitHub App. It never offers source code, and it leaves out a superseded or rejected ADR.
+- A Backstage search uses the full-text filter of the catalog on the name, the title and the description of an entity.
+
+## When it breaks
+
+A source that fails or times out never fails a run. The run goes on without its items.
+
+If **Context search** on the run page shows **Gateway unreachable**, the sandbox did not reach the API of Factoree. The refiner then works without a search, and the suggestions freeze as keyword hits. Set [`FACTOREE_SANDBOX_URL`](/reference/environment/) to a URL that a sandbox reaches.
+
+## Change or remove a source
+
+You cannot edit a source. Delete it and add it again with the same id.
+
+After **Delete**, new runs do not read the source. A run that already froze its context contract keeps its items. The secret stays: delete it under **Secrets**.
+
+## Related
+
+- [The context contract](/concepts/run/context-contract/)
+- [Signal and error sources](/guides/connect/signal-and-error-sources/), which never feed the context search of a run
+- [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/)

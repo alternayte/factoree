@@ -1,0 +1,89 @@
+---
+title: Answer questions
+description: "Reply to Factoree in Linear, know the exact replies it understands, and know what happens with no answer."
+sidebar:
+  order: 2
+---
+Factoree asks in the agent session of the Linear issue. Reply in the same session. The run waits as `WAITING_FOR_INPUT`, or as `BLOCKED_TARGET` when the question is about the repository.
+
+## The rules of a question
+
+- Factoree asks one question at a time.
+- One [run](/reference/glossary/#run) asks at most 5 times.
+- Each question waits at most 24 hours. Then the run ends.
+- The wait does not use the run time limit.
+- Your last reply is the answer.
+- Write visible text. Factoree does not use a reply that holds only a hidden comment.
+
+After a run ends without an answer, a reply starts a [follow-up run](/reference/glossary/#follow-up-run).
+
+## The questions and their answers
+
+### An open question of the issue
+
+Factoree asks each item under `Open questions`, and each line of the goal, the constraints or the acceptance criteria that ends with a question mark.
+
+Reply with the decision in one or two sentences, for example "Count only the titles in the search result." With no answer, the run ends with `REFINEMENT_UNRESOLVED`.
+
+The [refiner](/reference/glossary/#refiner) asks no question of its own. It takes the proposal that the issue or the code supports, and Factoree lists each decision. When a decision is wrong, reply with the correct one.
+
+### Which repository
+
+"Factoree found several repositories in this Product, and no rule decides which ones this issue changes."
+
+Reply with the exact name of each repository from the list, for example `alternayte/anthology`. A short name works when only one repository of the product has it. When Factoree finds no known name in the reply, it asks again. With no answer, the run ends with `TARGET_UNRESOLVED`.
+
+### Which source governs
+
+`Two context items disagree on "<subject>"`, then the two items, then `Which one governs this change? Reply with one of them, or "neither".`
+
+Reply with one of the two items, or with `neither`. With no answer, the run ends with `CONTEXT_UNRESOLVED`.
+
+### What proves the work
+
+"What observable behavior proves this work is done?"
+
+The issue gives nothing that a check can observe. Reply with a page state, an HTTP response or the exit code of a command. For example: "The library page shows `1 title` for one title." With no answer, the run ends with `VALIDATION_UNRESOLVED`.
+
+### What the outcome is
+
+"What is the required outcome of this work?"
+
+The issue has no goal. Reply with one sentence that states the result.
+
+## Replies with a special meaning
+
+| Reply | When | Effect |
+|---|---|---|
+| `publish as draft` | The last run failed | Opens a draft pull request from its last patch. The whole reply must be these words. Upper case and one final period do not matter. |
+| `ignore the images` | The run failed because the model of a role cannot read images | Starts a follow-up run without the images. The words can be a part of a longer reply. |
+| Any other text | The last run failed | Starts a follow-up run. Your text is a decision with the highest authority. |
+| Any other text | The run has an open pull request | A decision on that pull request. See [Review a pull request](/guides/work/review-a-pull-request/). |
+| Any text | The run was stopped | Nothing starts. Delegate the issue again. |
+
+You can also stop the session with the stop control of Linear. See [Stop, draft or retry](/guides/work/stop-draft-retry/).
+
+## Correct a failed run
+
+A reply after a failure outranks each other sentence of the issue. State one clear decision. These forms work well:
+
+| You want | Reply |
+|---|---|
+| To remove a criterion | `Drop AC-2.` |
+| To check a criterion in another way | `Replace AC-2: check the change in the source, not in a browser.` |
+| To protect a file | `Do not change src/search/index.ts.` |
+| To change the behavior | "The count must include hidden titles." |
+
+Use the key of the criterion that the message in Linear names. The follow-up run gets a new sandbox, a new repair budget and its own cost cap.
+
+## Write to a run at work
+
+You can write in the session while a run works and asks nothing. Factoree records the message as a decision. The next implementer session of the run reads it. The session that works at that moment does not. When no more implementer session starts, the message changes nothing in this run.
+
+To change the direction at once, [stop the run](/guides/work/stop-draft-retry/#stop-a-run), correct the issue and delegate it again.
+
+## Next
+
+- [Runs that wait](/troubleshoot/runs-that-wait/)
+- [End reasons](/reference/end-reasons/)
+- [Refine](/concepts/run/refine/)

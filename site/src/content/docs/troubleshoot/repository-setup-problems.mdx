@@ -1,0 +1,131 @@
+---
+title: Repository setup problems
+description: "Repair a repository that does not register, a setup run that fails or proves only a part, and an invalid config file."
+sidebar:
+  order: 7
+---
+import Shot from "../../../components/Shot.astro";
+
+Open the product page and find the repository under **Repositories**. The column **State** says where it stands, and **Report** opens the message and the setup report.
+
+<Shot name="products-setup-report" alt="The report of a setup run, with the result of each part, the denied hosts and the app changes." />
+
+## The repository does not take issues
+
+### The repository is not in the list
+
+The GitHub App cannot read it. Open the installation of the App in GitHub and add the repository. A setup that loses this access ends with "The GitHub App installation does not grant" and the name.
+
+### `waits for acceptance`
+
+The config file of the repository claims this product, and no admin decided yet. The runs of an accepted repository use the settings and the secrets of the product. Check the commit and the secret names in the row, then click **Accept** or **Reject**.
+
+<Shot name="products-repository-accept" alt="A repository that claims the product and waits for an admin to accept or reject it." />
+
+### `needs setup` or `no config`
+
+`no config` means that Factoree registered no config of the repository and ran no setup. Click **Set up**. `needs setup` shows its reason below the name of the repository.
+
+### `repository discovery did not register`
+
+This line is in the API log or the worker log. It names the reason:
+
+| Reason | What to do |
+|---|---|
+| `carries no .factoree/config.yaml at` | Merge the setup pull request, or start a setup. |
+| `sets … The Product owns it.` | Remove the key from the file. Set it on the product page. |
+| `names the Linear team …, which does not exist.` | Correct `identity.linear.teamKey`. |
+| `claims the team … already claims it.` | Two product slugs name one Linear team. Correct `identity.product`. |
+
+## The setup run fails
+
+No pull request opened. The message says why.
+
+### `The bootstrap failed, so Factoree could prove nothing.`
+
+Open the report and read the end of the output under the bootstrap. Three causes have a direct repair:
+
+- **A denied host.** Click **Add … to product allow list** in the report. Factoree adds the host and starts the setup again.
+- **A private package feed.** Add a [host credential](/guides/configure/secrets-and-host-credentials/) or a [registry mapping](/guides/configure/registry-mappings/).
+- **A slow bootstrap.** It stops after 30 minutes. Remove the steps that no check needs.
+
+<Shot name="products-setup-hosts" alt="The hosts that the committed files name and that the product does not allow yet, with the actions to add them." />
+
+### `No verify command passed, so the config would be invalid.`
+
+Factoree needs one [verify command](/reference/config-yaml/) that passes on the default branch. Run the test command of the repository in a clean checkout and repair it there. Then click **Run setup again**.
+
+A test that pulls an image during the verify commands fails, because the verify commands reach only `sandbox.allowedDomains`. Pull the image in the bootstrap.
+
+### `The setup agent wrote no .factoree/config.yaml.`
+
+The rest of the message holds the error of the agent session. Correct the model, the runner credential or the provider that it names. Then start the setup again.
+
+### `The setup agent changed files outside .factoree/`
+
+Factoree refuses such a setup. Start it again. If it repeats, write the file by hand: see [Write config.yaml](/guides/configure/write-config-yaml/).
+
+### `The setup patch holds a secret`
+
+The message names the place. If it is a real secret in the repository, replace it at its provider and remove it from the code.
+
+### `refused the host credential of this product`
+
+Replace the secret of the named host in **Host credentials**. Then run the setup again.
+
+### `Another setup of this repository runs, from another product.`
+
+One repository runs one setup at a time. Wait for the other one.
+
+## The setup proves only a part
+
+The badge `partial pull request` means that the pull request holds only the parts that passed. You can merge it, correct the rest and click **Run setup again**. A new setup closes the older open pull request.
+
+### `the compose stack did not become healthy`
+
+Read the container that the output names. Each healthcheck must pass within the wait time, 180 seconds by default. `services.waitTimeoutSeconds` takes at most 600.
+
+### `the preview did not become ready`
+
+| Text | What to do |
+|---|---|
+| `Nothing listens on port` | Make `preview.command` listen on the port of `preview.readyUrl`. |
+| `The last poll of … returned` | The app answers with an error. Select a path that answers 200 to 399 with no sign-in. |
+| `it must listen on 0.0.0.0 or [::]` | Bind the server to all addresses. |
+| `exited before it answered` | Read the log below the message. The command stopped. |
+| `carries no explicit port` | Write the port in `preview.readyUrl`. |
+| `did not answer within` | Raise `preview.timeoutSeconds`, at most 600. |
+
+### `the sign-in failed at step`
+
+The number is the step of the account in the config. Check its selector and that the seed creates the account. See [Accounts](/guides/configure/accounts/).
+
+### `After a warm restore`
+
+The part passed in a new sandbox and failed after a restore from a snapshot. Every run starts from such a snapshot. Make the bootstrap safe to run twice.
+
+## The setup does not do what you expect
+
+### It stays `running`
+
+The agent session has at most 60 minutes, and the proof at most 2 hours. A setup also waits for a free sandbox, at most 6 hours. Check **Install settings > Sandbox providers**.
+
+### `no change (skipped)`
+
+The default branch and the inputs of the setup did not change since the last setup with no change, so Factoree started no agent. A new host on the product allow list is not one of these inputs. Push a commit to the default branch, then run the setup again.
+
+**History** shows each setup of the repository with its report, its cost and its events.
+
+<Shot name="products-setup-history" alt="The setup history of a repository, with the status, the duration and the cost of each setup run." />
+
+## The config file is invalid
+
+A run ends with `.factoree/config.yaml is invalid:`, the path of the key and the rule. Factoree refuses each unknown key, so a spelling error is a fault too. `Unrecognized key` names the key in brackets. `.factoree/config.yaml is not valid YAML` gives the line. Correct the file on the default branch.
+
+Factoree ignores an `agents` block. Select the runner of each role on the product page.
+
+## Next
+
+- [Set up a repository](/guides/configure/set-up-a-repository/)
+- [Services and fakes](/guides/configure/services-and-fakes/)
+- [Config.yaml](/reference/config-yaml/)

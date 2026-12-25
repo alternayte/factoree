@@ -41,7 +41,7 @@ export const RUN_STATUS_DOCS: Record<RunStatus, RunStatusDoc> = {
   },
   PREPARING: {
     meaning: "Factoree creates the work sandbox, checks out the code and runs the bootstrap. It also waits here when no sandbox provider has room.",
-    action: `${WAIT} When it stays here, check the sandbox providers in **Settings > Install**.`,
+    action: `${WAIT} When it stays here, check the sandbox providers in **Install settings**.`,
     holds: SLOTS,
   },
   IMPLEMENTING: { meaning: "The implementer changes the code in the work sandbox.", action: WAIT, holds: SLOTS },

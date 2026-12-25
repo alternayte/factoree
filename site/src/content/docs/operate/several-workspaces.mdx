@@ -1,0 +1,96 @@
+---
+title: Serve several workspaces
+description: "Add a second Linear workspace to one install, connect its GitHub account, and know what the workspaces share."
+sidebar:
+  order: 8
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+One install can serve several Linear workspaces. Each workspace is a [tenant](/reference/glossary/#tenant) with its own products, repositories, runs and secrets. A person sees only the workspaces where they are a member.
+
+For several teams in **one** Linear workspace, you need no second workspace. Create one [product](/guides/configure/products-and-teams/) for each team.
+
+## What the workspaces share
+
+| Shared by the install | Separate for each workspace |
+|---|---|
+| The GitHub App and the Linear application | The installation of each one |
+| The sandbox providers and their limits | The products with their limits and budgets |
+| The object store | The repositories, runs and evidence |
+| The release, drain mode and the master key | The secrets, sources and retros |
+
+The admins of the setup workspace are the admins of the install. The admins of any other workspace change only their own products. See [Manage access](/operate/manage-access/).
+
+<Aside type="caution">
+The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. When the workspaces belong to different companies, turn it off or run one install for each company.
+</Aside>
+
+## Add a workspace
+
+You need to be an install admin, and an admin of the new workspace must approve the app.
+
+<Steps>
+
+1. Let other workspaces install your Linear application. In Linear, open the OAuth application of Factoree in the setup workspace and make it public. The URLs stay the same.
+
+2. In Factoree, open **Workspaces** and select **Install in another Linear workspace**.
+
+   <Shot name="workspaces-list" alt="The Linear workspace Acme with its GitHub installations and the button that installs Factoree in another workspace." />
+
+3. On the page of Linear, choose the new workspace and approve the app.
+
+   Linear returns you to **Workspaces**. You see the new workspace only when your own Linear account is a member of it and you signed in with it. A message "The Linear install did not finish" names the reason from Linear.
+
+4. Ask an admin of the new workspace to sign in. The **Workspaces** page shows them the workspace with the badge **installed** and no GitHub installation.
+
+</Steps>
+
+## Connect a GitHub account
+
+The setup wizard connects GitHub only for the setup workspace. For another workspace, you use the API. One installation of the GitHub App belongs to one workspace, so two workspaces cannot share one GitHub organization.
+
+<Steps>
+
+1. Let other accounts install your GitHub App. GitHub installs a private App only on the account that owns it. On GitHub, open the settings of the App, then **Advanced**, and make the App public.
+
+2. In Factoree, open **Install settings > GitHub App** and select **Install the App on an account**. On GitHub, choose the account of the new workspace and its repositories.
+
+   GitHub opens a page of Factoree that says "Setup is complete". This is correct.
+
+3. Copy the installation id. It is the number at the end of the address of the installation page on GitHub: `…/settings/installations/<id>`.
+
+4. As an admin of the new workspace, create an API key on the page **API keys**. Copy the id of the workspace from **Workspaces**, where it stands below the name.
+
+5. Bind the installation to the workspace.
+
+   ```sh
+   curl -s -X PUT https://factoree.example.com/admin/github-installations \
+     -H "Authorization: Bearer $FACTOREE_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"linearWorkspaceId": "<workspace id>", "githubInstallationId": "<installation id>", "accountLogin": "<GitHub account>"}'
+   ```
+
+   The answer holds `tenantId` and `githubInstallationId`. **Workspaces** then shows the account.
+
+</Steps>
+
+| Answer | Meaning |
+|---|---|
+| `400` | A field is missing. The installation id must be a string, in quotes. |
+| `403` | The key belongs to a person who is not an admin of the workspace. |
+| `404` `tenant not found` | Factoree is not installed in this Linear workspace. |
+| `409` `the installation is bound to another tenant` | A different workspace already has this installation. |
+
+Use the same call when somebody removes the GitHub App and installs it again. The new installation has a new id, and the setup wizard is closed.
+
+## Create the first product
+
+As an admin of the new workspace, open **Products** and create a product for a Linear team. Add its model key as a secret, and [set up the first repository](/start/first-repository/).
+
+## Related
+
+- [Products and teams](/guides/configure/products-and-teams/)
+- [Manage access](/operate/manage-access/)
+- [Size an install](/operate/size-an-install/)

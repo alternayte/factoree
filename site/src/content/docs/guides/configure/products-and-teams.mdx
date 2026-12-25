@@ -1,0 +1,108 @@
+---
+title: Create a product
+description: "Bind a Linear team to its repositories, activate the product, accept a repository, and copy or delete a product."
+specs: [repository-membership, product-copy]
+sidebar:
+  order: 1
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [product](/reference/glossary/#product) binds one Linear team to the repositories that its issues change. It also holds the secrets, the limits, the agents and the autonomy of its runs.
+
+One Linear team belongs to one product. One product can have several repositories. Acme has two products: Shop for the team `SHOP`, and Payments for the team `PAY`.
+
+Every member of the Linear workspace can read a product. Only a workspace admin can change it.
+
+<Shot name="products-list" alt="The products of the workspace: Anthology, Shop and Payments, each with its Linear team, autonomy level and model." />
+
+## Create a product
+
+<Steps>
+
+1. Open **Products** and click **New product**.
+2. Select the **Linear team**. Factoree fills in **Slug** and **Name**.
+3. Check the slug. Each repository names it in `identity.product`, so use only lower case letters, digits and hyphens.
+4. Click **Create product**.
+
+   <Shot name="products-new" alt="The form for a new product. The Linear team Warehouse gives the slug and the name." />
+
+5. On the product page, select the coding agent and the model in **Agents per role**. See [Models and runners](/guides/connect/models-and-runners/).
+6. Add the key of the model provider in **Secrets**. See [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/).
+7. Add the host of the model provider to **Allowed domains** in **Policy**.
+8. Click **Save product**.
+
+</Steps>
+
+When another product already has the team, Factoree refuses the new product and names the other one. Delete that product, or select a different team.
+
+A product can also start from a repository. When the GitHub App finds a `.factoree/config.yaml` with a new slug and a team that no product has, Factoree creates a pending product for it.
+
+## Activate the product
+
+A new product is **pending**. It takes delegated issues, but each run works at level `L0`: it reads and reports, and changes no code.
+
+<Steps>
+
+1. Open the product page.
+2. In the box **This product is pending**, check the repositories. Click **Reject** beside a repository that does not belong here.
+3. Select **Default autonomy**. `L2` is preselected.
+4. Click **Activate**.
+
+</Steps>
+
+Each repository that stays in the list becomes a member. Its runs get the secrets of the product.
+
+## Accept a repository
+
+A repository joins a product through `identity` in its `.factoree/config.yaml`. The file can name any product, so an active product does not trust it by itself. The repository waits until an admin accepts it, and no run changes it before.
+
+<Steps>
+
+1. Open **Repositories** on the product page. The repository has the badge **waits for acceptance**.
+2. Read the commit of the config and the names of the secrets that it asks for.
+3. Click **Accept** or **Reject**.
+
+</Steps>
+
+<Shot name="products-repository-accept" alt="A repository that claims the product and waits, with the buttons Accept and Reject." />
+
+A later push does not open a rejected claim again. Factoree accepts a repository by itself in two cases:
+
+- The product is still pending.
+- An admin started the setup of that repository from this product page.
+
+### The repository does not show
+
+| What you see | Cause | What to do |
+|---|---|---|
+| No repository at all | The GitHub App has no access | Install the App on the repository. See [GitHub](/guides/connect/github/) |
+| The badge **no config** | The default branch has no `.factoree/config.yaml` | [Set up the repository](/guides/configure/set-up-a-repository/) |
+| A repository with a config that joins no product | The slug and the team in `identity` belong to different products | Correct `identity.product` or `identity.linear.teamKey` |
+
+## Copy a product
+
+Use a copy when a second team needs the same settings.
+
+<Steps>
+
+1. Open the product and click **Copy product**.
+2. Select a Linear team that has no product.
+3. Check the slug and the name, and confirm.
+4. Activate the copy.
+
+</Steps>
+
+<Shot name="products-copy" alt="The form that copies the product Shop to the Linear team Warehouse, with its settings, secrets and context sources." />
+
+The copy gets every setting, secret, host credential and context source. It gets no repository and no run. A later change to one product does not change the other.
+
+## Delete a product
+
+Factoree refuses to delete a product that has runs, because the evidence of those runs would go too. To stop the use of such a product, set **Default autonomy** to `L0`, or remove the GitHub App from its repositories.
+
+## Next
+
+- [Set up a repository](/guides/configure/set-up-a-repository/)
+- [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/)
+- [Product settings](/reference/product-settings/)

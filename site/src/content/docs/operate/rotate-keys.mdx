@@ -1,0 +1,149 @@
+---
+title: Rotate the master key
+description: "Change the key that encrypts the stored credentials, without a gap in service, and see what the change ends and keeps."
+since: 0.29.0
+specs: [operations-and-key-rotation]
+sidebar:
+  order: 4
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+`factoree rotate-key` encrypts every stored credential again, from the old master key to the new one, in one transaction. It reads the new key from `FACTOREE_MASTER_KEY` and the old key from `FACTOREE_MASTER_KEY_PREVIOUS`. It prints a count for each table and column, and never a value.
+
+While the old key is set, the API and the worker try the new key first and the old key second. Do the steps in this order, so that no process meets a credential that it cannot read.
+
+<Aside type="caution">
+Every person must sign in again after the rotation. [Back up](/operate/back-up-and-restore/) the database first.
+</Aside>
+
+## Rotate
+
+<Tabs syncKey="install">
+<TabItem label="Docker Compose">
+
+<Steps>
+
+1. Generate a new key.
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+2. In `.env`, set `FACTOREE_MASTER_KEY` to the new key and add `FACTOREE_MASTER_KEY_PREVIOUS` with the old key. Restart the API and the worker.
+
+   ```sh
+   docker compose up -d api worker
+   ```
+
+3. Run the rotation.
+
+   ```sh
+   docker compose run --rm --no-deps api rotate-key
+   ```
+
+4. Run the same command again. It must print `0 change(s) in total`.
+
+5. Remove `FACTOREE_MASTER_KEY_PREVIOUS` from `.env`. Restart the API and the worker again.
+
+   ```sh
+   docker compose up -d api worker
+   ```
+
+6. Store the new key apart from the database dumps. Delete the old key when no backup needs it: a dump from before the rotation opens with the old key only.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Helm">
+
+<Steps>
+
+1. Put the new key under `key` and the old key under `previous` in the Secret.
+
+   ```sh
+   OLD="$(kubectl -n factoree get secret factoree-master-key -o jsonpath='{.data.key}' | base64 -d)"
+   NEW="$(openssl rand -hex 32)"
+   echo "$NEW"
+   kubectl -n factoree create secret generic factoree-master-key \
+     --from-literal=key="$NEW" --from-literal=previous="$OLD" \
+     --dry-run=client -o yaml | kubectl apply -f -
+   ```
+
+   Store the printed key apart from the database dumps.
+
+2. Set `previousKey: previous` below `masterKey` in `values.yaml`. Run `helm upgrade` with the version that you have. The pods restart with both keys.
+
+   ```sh
+   helm upgrade factoree oci://ghcr.io/alternayte/charts/factoree --version <version> \
+     --namespace factoree --values values.yaml
+   kubectl -n factoree rollout status deploy/factoree-api
+   kubectl -n factoree rollout status deploy/factoree-worker
+   ```
+
+3. Run the rotation.
+
+   ```sh
+   kubectl -n factoree exec deploy/factoree-api -- factoree rotate-key
+   ```
+
+4. Run the same command again. It must print `0 change(s) in total`.
+
+5. Set `previousKey: ""` in `values.yaml` and run the same `helm upgrade` again.
+
+6. Remove the old key from the Secret.
+
+   ```sh
+   kubectl -n factoree patch secret factoree-master-key --type=json \
+     -p '[{"op": "remove", "path": "/data/previous"}]'
+   ```
+
+</Steps>
+
+Do step 5 before step 6. A new pod cannot start when the chart names a key that the Secret does not hold.
+
+</TabItem>
+</Tabs>
+
+## When the command fails
+
+| Exit code | Meaning | What you do |
+|---|---|---|
+| `0` | Each credential uses the new key. | Continue. |
+| `78` | A key is missing or not valid, or both keys are equal. | Correct the two variables. |
+| `1` | A credential opens with neither key, or the database does not answer. No row changed. | Read the message. It names the table, the column, the row and the id of each key. Find the key that belongs to that id. |
+
+The command also exits with `1` and changes no row when the old key does not match the links to screenshots and videos that Factoree posted before 0.29.0. The message names the number of links. Then `FACTOREE_MASTER_KEY_PREVIOUS` is not the key that signed them.
+
+## What the rotation changes
+
+| Item | After the rotation |
+|---|---|
+| Browser sessions | Each one ends. Each person signs in with Linear again. The secret of the session cookie comes from the master key, and the rotation also deletes the stored sessions and the sign-in tokens. |
+| API keys | They keep working. Factoree stores only their SHA-256. |
+| Links to screenshots and videos in Linear and on pull requests | They keep working. A link carries a random token. A link from before 0.29.0 carries a code that comes from the old key, and the rotation stores that code with the file. |
+| The keys of the GitHub App and the secrets of the Linear app | They stay the same, encrypted with the new key. To change them, make new ones at GitHub or Linear and store them in **Install settings**. |
+
+The code of a link from before 0.29.0 depends on upper case and lower case in the old key. The rotation reads the links that Factoree posted, and tries the old key as you gave it, in lower case and in upper case. It uses the form that matches every link.
+
+## Find out which key a row needs
+
+A credential that no configured key opens fails with the id of its key and the id of each configured key:
+
+```txt
+no configured master key opens this credential: it was encrypted under key id 6f0be50b, and the configured key ids are bc4f531f.
+```
+
+A key id is the first 8 hexadecimal characters of the SHA-256 of the key. Compute the id of a key that you hold:
+
+```sh
+printf '%s' "<key>" | xxd -r -p | shasum -a 256 | cut -c1-8
+```
+
+Linux without `shasum` has `sha256sum`, which takes no `-a 256`.
+
+## Related
+
+- [Commands](/reference/commands/#rotate-key)
+- [Back up and restore](/operate/back-up-and-restore/)
+- [Security model](/concepts/system/security-model/)

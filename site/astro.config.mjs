@@ -75,7 +75,8 @@ export default defineConfig({
             "Factoree is a self-hosted control plane for coding agents: a Temporal worker and an HTTP API with PostgreSQL, a web UI, a Linear app and a GitHub App. It takes a Linear issue, runs a coding agent in an isolated sandbox, checks the change itself and opens a GitHub pull request.",
           details: pageIndex(site),
         }),
-        starlightLinksValidator({ exclude: ["/llms.txt", "/llms-full.txt", "/openapi.json"] }),
+        // The validator does not see the pages of starlight-openapi.
+        starlightLinksValidator({ exclude: ["/llms.txt", "/llms-full.txt", "/openapi.json", "/reference/api/**"] }),
       ],
     }),
   ],

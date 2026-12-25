@@ -1,0 +1,107 @@
+---
+title: Sandboxes
+description: "The sandboxes of a run, how Factoree builds each one, how long it lives, its size, and what each sandbox provider supports."
+sidebar:
+  order: 5
+---
+
+import Shot from "../../../../components/Shot.astro";
+
+Agents and checks run only in sandboxes. A sandbox is an isolated Linux machine at a sandbox provider. It never runs on the machine of the worker.
+
+A run has a work sprite, check sprites and a base sprite. A sprite is a sandbox of a run. The UI also uses the names work sandbox and check sandbox.
+
+## The sandboxes of a run
+
+| Sandbox | What is in it | Who uses it | How long it lives |
+|---|---|---|---|
+| Work sprite | The repository at the base commit, installed and started | The refiner and the implementer | The whole run, and 24 hours after it by default |
+| Check sprite | The base commit plus the captured patch | Factoree and the user validator, or the reviewer | One attempt |
+| Base sprite | The base commit plus the new test files of the patch | Factoree only | One base run. Factoree deletes it at once. |
+
+Each attempt gets two new check sprites. The first one runs the verify commands and the user validation. The second one hosts the reviewer.
+
+```mermaid
+flowchart LR
+    accTitle: How the sandboxes of a run relate to each other
+    accDescr: A warm snapshot or a cold start gives the work sprite. The patch of the work sprite goes to two check sprites. The base sprite gets only the test files of the patch.
+    S["Warm snapshot, or a cold start"] --> W["Work sprite: refiner, implementer"]
+    W --> P["Captured patch"]
+    P --> C1["Check sprite: verify, user validation"]
+    P --> C2["Check sprite: review"]
+    P -- "test files only" --> B["Base sprite: base run"]
+```
+
+The implementer controls the work sprite, so nothing in that sandbox can prove the change. Only the patch leaves it.
+
+## How Factoree builds a sandbox
+
+1. It reserves a slot at the provider and creates the machine.
+2. It checks out the repository, with a read-only credential for the git command only.
+3. In a check sprite, it applies the patch.
+4. It runs the bootstrap command. The limit is 30 minutes.
+5. It starts the compose services and runs the seed, when the repository has them.
+6. It closes the network to the hosts of the bootstrap.
+7. It starts the agent session or the checks.
+
+The network differs in each step. See [Egress and credentials](/concepts/system/egress-and-credentials/).
+
+## Warm snapshots
+
+A cold start clones and installs everything. On Kiln and E2B, Factoree saves a warm snapshot after the clone, the bootstrap, the services and the warm command, and before an agent starts. Later sandboxes start from it. No agent ever touched it.
+
+A snapshot belongs to one repository or one set of repositories, one sandbox image and one size. Factoree makes a new one when something that affects the bootstrap changes, such as:
+
+- the bootstrap command, the warm command or their allowed hosts
+- the services
+- the sandbox image or the sandbox size
+
+A push that changes the configuration starts a build-ahead. It makes the new snapshot before a run needs it. When a restore fails, Factoree starts cold.
+
+## Size
+
+| | Default | Where you change it |
+|---|---|---|
+| vCPUs | 4 | The sandbox provider, or `sandbox.vcpus` for one repository |
+| Memory | 4096 MB | The sandbox provider, or `sandbox.memoryMb` for one repository |
+| Disk | 16384 MB | `sandbox.diskMb` for one repository |
+
+The value of a repository is a minimum. When a provider does not allow that size, the run uses another provider. When no provider allows it, the run cannot start.
+
+A check that the kernel stopped because of memory, or that hit a full disk, is a sandbox fault. It uses no repair.
+
+## The sandbox providers
+
+| | Kiln | E2B | Fly Sprites |
+|---|---|---|---|
+| Limits the hosts outside the sandbox | Yes | Yes | Yes |
+| Factoree sandbox image | Yes | Yes | No |
+| Docker and compose services | Yes | Yes | No |
+| Warm snapshots | Yes | Yes | No |
+| Host credentials | Yes, by method and path | Yes, by host | No |
+| vCPUs and memory from Factoree | Yes | Yes | No |
+| Disk size from Factoree | Yes | No, your E2B plan sets it | No |
+
+On Kiln and E2B, the coding agents in the image belong to root, so a session cannot replace them. On Fly Sprites, they do not.
+
+One install can have several providers, each with a priority and its own limit. A run stays on one provider. [Queues and limits](/concepts/system/queues-and-limits/) explains the choice.
+
+<Shot
+  name="settings-sandbox-providers"
+  alt="Two sandbox providers: Kiln with priority 1 and E2B with priority 2, each with its live sandboxes and its limit."
+  caption="The sandbox providers in Install settings."
+/>
+
+## The preview
+
+When the repository has a preview command, Factoree starts the app in the check sprite. The browser of the worker opens it for the screenshots. For this, the provider gives the port a public address with a random name. Any person who knows the address can open the app while the sandbox lives. Use test data only.
+
+## After the run
+
+Factoree deletes the check sprites. The work sprite stays for **Sandbox retention (hours)**, 24 by default and 0 to 720. Factoree looks for old sandboxes every 15 minutes. At the limit of a provider, it deletes the oldest retained sandbox first to make room.
+
+## Related
+
+- [Kiln](/guides/connect/kiln/), [E2B](/guides/connect/e2b/) and [Fly Sprites](/guides/connect/sprites/): connect a provider.
+- [Services and fakes](/guides/configure/services-and-fakes/): what runs beside the app.
+- [Sandbox problems](/troubleshoot/sandbox-problems/): what to do when a sandbox does not start.

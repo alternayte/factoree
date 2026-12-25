@@ -1,0 +1,106 @@
+---
+title: Stop, draft or retry
+description: "Stop a run, publish the patch of a failed run as a draft, or start a new run with a reply."
+since: 0.10.0
+specs: [draft-of-failed-run, run-recovery, unattended-runs]
+sidebar:
+  order: 5
+---
+import { Steps, Aside } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+| You want | Do this | Who can do it |
+|---|---|---|
+| To end a run that works or waits | Use the stop control in Linear, or **Stop run** on the run page | In Linear, a user of the agent session. On the run page, a workspace admin |
+| To continue the work of a failed run yourself | Reply `publish as draft`, or click **Publish as draft** | The same |
+| To try again with a decision | Reply in the Linear agent session | A user of the agent session |
+
+## Stop a run
+
+<Steps>
+
+1. Open the run page.
+2. Click **Stop run**.
+3. Read the dialog and confirm.
+
+</Steps>
+
+<Shot name="run-stop-dialog" alt="The dialog that stops a run. It says what Factoree keeps and what it deletes." />
+
+Factoree stops the agents and the checks. The run ends as `CANCELLED` with the reason `STOPPED_BY_HUMAN`. Linear shows who stopped it, and if a change was already published. The work sandbox stays for the time in **Sandbox retention (hours)**.
+
+A stopped run takes no reply. Delegate the issue again to start a new one.
+
+## Publish a failed run as a draft
+
+A failed run keeps its last patch. You can get it as a draft pull request and finish the work by hand.
+
+<Steps>
+
+1. Reply `publish as draft` in the Linear agent session. The reply must hold only these words. Linear also offers the option **Publish as draft**.
+2. As a workspace admin, you can click **Publish as draft** on the run page instead.
+3. Open the draft that Factoree links.
+
+</Steps>
+
+<Shot name="run-draft-dialog" alt="The dialog that publishes the last patch of a failed run as a draft pull request." />
+
+<Aside type="caution">
+The pull request starts with "Factoree did not prove this change." Below it are the criteria that did not pass and the open findings. Factoree never marks this pull request as ready.
+</Aside>
+
+The run changes to `DRAFT_PUBLISHED` and keeps its end reason. The Linear issue keeps its state.
+
+Factoree refuses the draft in these cases, and says why:
+
+- The run did not fail, or it made no patch.
+- The run already opened a pull request, or it was a [PR follow-up run](/reference/glossary/#pr-follow-up-run).
+- The run is a [change set](/reference/glossary/#change-set).
+- The run ended with `PATCH_HASH_MISMATCH`.
+- The review has a finding that blocks the change.
+- A recovery run works at that moment. Stop it first.
+
+## Start a follow-up run
+
+Reply in the agent session of a failed run. Say what must be different. Each reply on one of these states starts a [follow-up run](/reference/glossary/#follow-up-run): `FAILED`, `FAILED_REVIEW`, `STALE_BASE`, `FAILED_CONFIGURATION`.
+
+The new run:
+
+- treats your reply as a decision that outranks the issue text;
+- reads the last patch and the facts of the failed run as a reference;
+- starts from the present base branch, with a new sandbox;
+- gets a new repair budget and its own cost cap;
+- keeps the same repositories.
+
+Correct a wrong setting before you reply. For example, add the denied host to **Allowed domains** first. [End reasons](/reference/end-reasons/) names the step for each reason.
+
+| State of the last run | Effect of a reply |
+|---|---|
+| `READY_FOR_HUMAN` with an open pull request | A decision on the [pull request](/guides/work/review-a-pull-request/) |
+| `READY_FOR_HUMAN` with no open pull request | No run starts. Delegate a new issue. After a failed deploy, a reply starts a follow-up run |
+| `CANCELLED` | No run starts. Delegate the issue again |
+| `BLOCKED_ROUTING` | No run starts. Correct the configuration and delegate the issue again |
+
+## The recovery run
+
+<Aside>This part is a preview. It exists since 0.44.0.</Aside>
+
+When a run fails for a reason outside the issue, the configuration and the change, Factoree starts one [recovery run](/reference/glossary/#recovery-run) by itself. You do not need to reply.
+
+| End reason | Start |
+|---|---|
+| `PROVIDER_UNREACHABLE` | 10 minutes after the failure |
+| `INTERNAL_ERROR`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` | At once |
+| `PUBLICATION_FAILED`, when no pull request opened | At once |
+
+The run waits as `WAITING_FOR_RECOVERY` until it starts. Its cost cap is the money that the failed run did not spend. Some causes return in each new run, such as an issue with too many criteria. Factoree starts no recovery run for them.
+
+A reply or a request for a draft cancels a recovery run that did not start yet, and takes its place. A stop also cancels it.
+
+If the recovery run fails too, Linear shows "The run failed, and its recovery run failed too. Factoree starts no third run." Read the diagnosis, correct the cause and reply.
+
+## Next
+
+- [Runs that fail](/troubleshoot/runs-that-fail/)
+- [Answer questions](/guides/work/answer-questions/)
+- [Repair](/concepts/run/repair/)

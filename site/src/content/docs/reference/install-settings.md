@@ -15,10 +15,10 @@ When one of these variables is set, it wins and the UI shows the control as lock
 
 | Control | Variables |
 |---|---|
-| **Settings > Install > Evidence store** | `FACTOREE_EVIDENCE_STORAGE` |
-| **Settings > Install > Object store** | `FACTOREE_S3_ENDPOINT`, `FACTOREE_S3_BUCKET`, `FACTOREE_S3_REGION`, `FACTOREE_S3_ACCESS_KEY`, `FACTOREE_S3_SECRET_KEY`, `FACTOREE_TRANSCRIPT_S3_ENDPOINT`, `FACTOREE_TRANSCRIPT_S3_BUCKET`, `FACTOREE_TRANSCRIPT_S3_REGION`, `FACTOREE_TRANSCRIPT_S3_ACCESS_KEY`, `FACTOREE_TRANSCRIPT_S3_SECRET_KEY` |
-| **Settings > Install > Web search** | `FACTOREE_WEB_SEARCH_EXA_API_KEY` |
-| **Settings > Install > Self retro**, the credential fields | `FACTOREE_SELF_RETRO_CREDENTIAL` |
+| **Install settings > Evidence store** | `FACTOREE_EVIDENCE_STORAGE` |
+| **Install settings > Object store** | `FACTOREE_S3_ENDPOINT`, `FACTOREE_S3_BUCKET`, `FACTOREE_S3_REGION`, `FACTOREE_S3_ACCESS_KEY`, `FACTOREE_S3_SECRET_KEY`, `FACTOREE_TRANSCRIPT_S3_ENDPOINT`, `FACTOREE_TRANSCRIPT_S3_BUCKET`, `FACTOREE_TRANSCRIPT_S3_REGION`, `FACTOREE_TRANSCRIPT_S3_ACCESS_KEY`, `FACTOREE_TRANSCRIPT_S3_SECRET_KEY` |
+| **Install settings > Web search** | `FACTOREE_WEB_SEARCH_EXA_API_KEY` |
+| **Install settings > Self retro**, the credential fields | `FACTOREE_SELF_RETRO_CREDENTIAL` |
 
 ## GitHub App
 

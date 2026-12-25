@@ -1,0 +1,124 @@
+---
+title: Connect an object store
+description: "Give Factoree one S3-compatible bucket for transcripts and evidence, choose the evidence store, and understand open links and retention."
+since: 0.25.0
+specs: [s3-object-store]
+sidebar:
+  order: 8
+---
+import { Steps, Tabs, TabItem } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+The [object store](/reference/glossary/) is one S3-compatible bucket for the whole install. It is optional. It can hold two things:
+
+- **Kept transcripts.** They go to the bucket as soon as it is complete. Without a bucket, they go to PostgreSQL. A product keeps transcripts only when **Keep transcripts** is on.
+- **Evidence.** Screenshots, videos, traces, logs and documents go to the bucket when you choose it as the [evidence store](/reference/glossary/). The default evidence store is Linear.
+
+Use a bucket when videos and traces fill the storage of Linear, when you want to delete them after some days, or when evidence must stay in your own account.
+
+## What you need
+
+- A bucket on AWS S3, MinIO, Cloudflare R2, Backblaze B2 or another store with the S3 API. Factoree uses path-style URLs: `<endpoint>/<bucket>/<key>`.
+- An access key that can write, read and delete objects in the bucket. Factoree does not list the bucket.
+- An endpoint that the API, the worker and the browsers of your people reach. A reader gets a file straight from the bucket.
+
+Keep the bucket private. Factoree signs each link. Do not set a lifecycle rule that deletes objects earlier than the retention you want.
+
+## Connect the bucket
+
+<Tabs>
+<TabItem label="In the UI">
+
+<Steps>
+
+1. Open **Install settings > Object store**.
+
+2. Enter **Endpoint**, for example `https://s3.eu-west-2.amazonaws.com`, then **Bucket**, **Region**, **Access key** and **Secret key**. An empty region means `us-east-1`.
+
+3. Click **Save the bucket**. The badge says that transcripts go to the bucket.
+
+4. Click **Test object store**.
+
+</Steps>
+
+</TabItem>
+<TabItem label="With environment variables">
+
+<Steps>
+
+1. Set `FACTOREE_S3_ENDPOINT`, `FACTOREE_S3_BUCKET`, `FACTOREE_S3_REGION`, `FACTOREE_S3_ACCESS_KEY` and `FACTOREE_S3_SECRET_KEY` on the API and on the worker, with the same values.
+
+2. Start both again. The UI shows each field as **locked**.
+
+3. Open **Install settings > Object store** and click **Test object store**.
+
+</Steps>
+
+</TabItem>
+</Tabs>
+
+<Shot name="settings-object-store" alt="The object store of the install. The bucket is tested, and transcripts go to it." />
+
+The test writes, reads and deletes one small object below `factoree-probe/`. When it works, you see "The object store works". When it fails, you see the answer of the store, such as `403 SignatureDoesNotMatch` or `404 NoSuchBucket`. A change of any field needs a new test.
+
+## Choose the evidence store
+
+<Steps>
+
+1. Test the object store first. Until then, the choice **Object store (S3)** is off.
+
+2. Open **Install settings > Evidence store** and choose a value.
+
+3. Click **Save the evidence store**. The next artifact goes to the new store.
+
+</Steps>
+
+<Shot name="settings-evidence-store" alt="The choice where Factoree puts new evidence: the object store, Linear or the filesystem." />
+
+| Choice | Where new evidence goes |
+|---|---|
+| **Linear** (default) | The private file storage of the Linear workspace |
+| **Object store (S3)** | The bucket |
+| **Filesystem** | The directory of `FACTOREE_EVIDENCE_LOCAL_ROOT` on the worker, `/tmp/factoree-evidence` by default. Use it for development. |
+
+`FACTOREE_EVIDENCE_STORAGE` with `linear`, `s3` or `filesystem` wins over this setting and locks it. Old artifacts stay where they are.
+
+## Who can open a file
+
+| Kind | Link | Access |
+|---|---|---|
+| Screenshot, video | [Open link](/reference/glossary/) `/artifacts/<id>/<token>` | Everyone who has the link, with no sign-in. It does not expire. GitHub and Linear need it to show the picture. |
+| Log, trace, document | `/artifacts/<id>` | A signed-in member of the workspace |
+
+Each link sends the reader to a signed URL of the bucket that lasts 5 minutes.
+
+Treat an open link like the picture itself: a person who can read the pull request or the issue can pass it on. A trace never gets an open link, because it holds request data. A change of the master key does not break a link. See [Rotate the keys](/operate/rotate-keys/).
+
+## Retention
+
+| Data | Setting on the product page | Default |
+|---|---|---|
+| Videos and traces in the bucket | **Evidence retention (days)**, 1 to 3650 | Empty: Factoree keeps them |
+| Kept transcripts | **Retro data retention (days)**, 7 to 365 | 30 |
+
+Screenshots, logs and documents have no retention. After the retention, a sign-in link answers "The product's Evidence retention deleted this artifact." and an open link answers "No such artifact."
+
+## When it breaks
+
+| Symptom | Repair |
+|---|---|
+| "The object store in Install settings is not complete." on a link | A field is missing. Enter it again and test. |
+| The test works, but a person cannot open a file | Their browser does not reach the endpoint. Use an endpoint with a name that the browser resolves. |
+| The badge **Not tested since the last change** | Click **Test object store**. |
+
+## Move or remove the bucket
+
+A link names an object by its key, and Factoree reads it from the bucket that the settings name now. To move, copy all objects with the same keys to the new bucket first. Then save the new values and test.
+
+Before you click **Remove the bucket**, choose another evidence store. After the removal, links to evidence in the bucket stop, and new transcripts go to PostgreSQL. Factoree does not delete the objects.
+
+## Next
+
+- [Evidence](/concepts/system/evidence/)
+- [Back up and restore](/operate/back-up-and-restore/)
+- [Environment variables](/reference/environment/)

@@ -1,0 +1,89 @@
+---
+title: When to use it
+description: "When Factoree fits and when it does not, what it needs, what costs money, its licence, and the services and models that it supports."
+sidebar:
+  order: 3
+---
+
+import Shot from "../../../components/Shot.astro";
+
+## It fits when
+
+- Your team plans its work in Linear, and the code is on GitHub.
+- You want a checked change before a person reads it.
+- The repository has commands that build it and test it.
+- You must run the control plane on your own infrastructure.
+- You want a limit on the hosts that a coding agent can reach.
+
+## It does not fit when
+
+- Your issues are in Jira, GitHub Issues or another tracker. Factoree takes work from Linear only.
+- Your code is on GitLab, Bitbucket or Azure DevOps. Factoree publishes to GitHub only.
+- You want to edit code together with an agent. A run works from an issue and has no editor.
+- The change needs macOS or Windows. A sandbox is Linux.
+- You cannot run a service. No hosted Factoree exists.
+
+## What it needs
+
+| Part | Requirement |
+|---|---|
+| Control plane | The API, the worker, PostgreSQL and Temporal. The Compose file starts all four. The Helm chart starts the API and the worker, and uses your PostgreSQL and your Temporal. |
+| Address | A URL for the API that Linear, GitHub and your browser can reach. Linear and GitHub send webhooks to it. |
+| Accounts | A Linear workspace, a GitHub account or organization, a sandbox provider and a model provider. |
+| Repository | A `.factoree/config.yaml`. A setup run can write it and propose it as a pull request. |
+
+[Requirements](/start/requirements/) has the details.
+
+## What it supports
+
+| Kind | Supported |
+|---|---|
+| Tracker | Linear |
+| Code host | GitHub.com and GitHub Enterprise Server |
+| Sandbox provider | [Kiln](/guides/connect/kiln/), [E2B](/guides/connect/e2b/) and [Fly Sprites](/guides/connect/sprites/) |
+| Coding agent | opencode and Claude Code |
+| Model | With opencode: a model in the form `provider/model`. With Claude Code: `opus`, `sonnet`, `haiku`, `fable` or a full `claude-` id. |
+
+You choose the coding agent, the model and the effort for each role. See [Models and runners](/guides/connect/models-and-runners/).
+
+Fly Sprites runs no Docker, so a repository with compose services needs Kiln or E2B. [Sandboxes](/concepts/system/sandboxes/) compares the providers.
+
+## What costs money
+
+Factoree has no price and no licence key. You pay these parties:
+
+- **The model provider**, for the tokens of each agent session. A run that passes with no repair has at least 4 sessions: the refiner, the implementer, the user validator and the reviewer. Each repair adds an implementer session and the checks after it.
+- **The sandbox provider.** A run reserves 3 sandboxes. The work sandbox stays for 24 hours after the run by default.
+- **The host of the control plane**, for the API, the worker, PostgreSQL and Temporal.
+
+The run page and the page **Results** show the cost of the agent sessions. They do not show the cost of the sandboxes.
+
+<Shot
+  name="results-cost"
+  alt="The Cost section of the Results page: the cost per run, per merged pull request, per model and per role."
+  caption="The cost of the agent sessions on the Results page."
+/>
+
+These settings limit the cost. A new product has no cost cap and no budget until you set one.
+
+| Setting on the product page | Default | At the limit |
+|---|---|---|
+| **Cost cap per run (USD)** | None | The run ends as `COST_CAP_REACHED`. |
+| **Monthly budget (USD)** | None | A new run waits as `WAITING_FOR_BUDGET`. Open runs finish. |
+| **Repair budget (attempts)** | 2 | The run fails with the last failure. |
+| **Run time limit (minutes)** | 90 | The run ends. |
+| **Parallel runs** | 2 | A new run waits as `QUEUED`. |
+
+A session of opencode can pass the cost cap, because Factoree reads its cost only when the session ends. Claude Code gets the rest of the cap as its own limit. See [Limits and costs](/guides/configure/limits-and-costs/).
+
+## The licence
+
+Factoree is free software under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`). You can use it at work without a fee. When you change Factoree and let people use the changed version over a network, you must offer them its source code.
+
+Only the latest release gets support.
+
+## Next
+
+- [Comparison](/overview/comparison/): Factoree beside four hosted coding agents.
+- [Security model](/concepts/system/security-model/): what an agent can read and reach.
+- [Requirements](/start/requirements/): what to prepare before you install.

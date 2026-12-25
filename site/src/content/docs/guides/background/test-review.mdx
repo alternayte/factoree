@@ -1,0 +1,84 @@
+---
+title: Review your tests
+description: "Measure the tests of a repository, read the proposed speed-ups and removals, and decide which ones a run makes."
+since: 0.44.0
+specs: [test-review]
+sidebar:
+  order: 5
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [test review](/reference/glossary/) measures the tests of one repository and checks proposals that make them faster. It changes nothing by itself. [Test reviews](/concepts/beyond/test-reviews/) explains the checks behind a proposal.
+
+## Before you start
+
+- The repository is registered and accepted in the product.
+- Its `.factoree/config.yaml` has a verify command with the name `test`, and the tests pass on the default branch.
+- `verify.testReport` is set. This is optional, but without it a review costs a second agent session. See [Write config.yaml](/guides/configure/write-config-yaml/).
+- When the retro agent runs on Claude Code, the product holds an Anthropic credential.
+
+## Start one
+
+A test review uses the runner, the model, the effort and the cost cap of the [retro settings](/guides/background/retro/).
+
+<Steps>
+
+1. Open the product page and go to **Repositories**.
+
+2. Click **Start test review** in the row of the repository.
+
+3. Open **Retro** and go to **Test reviews**. The new review is in the list.
+
+</Steps>
+
+One review runs at a time per repository. It uses at most 3 sandboxes and ends after 4 hours. It waits while runs need the room.
+
+## Start them by themselves
+
+Turn on **Automatic test reviews** in the section "Retro data" of the product page. It is off by default. A retro then starts a review of a repository when both of these are true:
+
+- the median time of its `test` command is over 5 minutes, across at least 5 runs of the last 30 days
+- no review of it started in the last 30 days.
+
+This needs a [retro](/guides/background/retro/) that runs. It starts no review for a product that spent its monthly budget.
+
+## Read the measurement
+
+Open the review. **Measurement** has the times of the 3 runs with no change, the number of tests, and the slowest tests.
+
+<Shot name="retro-test-review" alt="A test review of acme/shop-api: three measured runs of the tests and the slowest tests." />
+
+Look at **Time no test explains** first. When it is large, the slow part is the start of the runner, a build or a service. A removal of tests does not help there.
+
+If the review failed because the tests failed, repair the tests first. Factoree measures only a suite that passes.
+
+## Decide about the proposals
+
+<Shot name="retro-test-review-proposals" alt="A speed-up of 58 percent, a removal with its fault check, and a removal that Factoree dropped." />
+
+| Status | Meaning |
+|---|---|
+| stands | Every check passed. It waits for your decision. |
+| dropped | A check failed. The reason is below it. |
+| not checked | The review ended before Factoree finished the check. |
+
+For a speed-up, compare the times before and after. For a removal, also open the list of removed tests and read the line **Fault check**. A fault check lowers the risk of a removal. It does not end it.
+
+Then choose:
+
+- **Create issue** creates a Linear issue and delegates it, with the checked patch as a reference. A run starts and costs money.
+- **Dismiss** closes the proposal.
+
+A run that removes tests changes the checks of the repository. The setting **Changes to checks** of the product decides if it can open a pull request. See [Check file policy](/guides/configure/check-file-policy/).
+
+## Limit the cost and turn it off
+
+A review costs one or two agent sessions. The runs of the tests cost sandbox time and no model tokens. The **Cost cap (USD)** of the retro settings applies to each review, and the cost counts toward the monthly budget of the product.
+
+To stop automatic reviews, turn off **Automatic test reviews**. You can still start one by hand.
+
+## Related
+
+- [Run a retro](/guides/background/retro/)
+- [Limits of a test review](/reference/limits/#test-review-preview)

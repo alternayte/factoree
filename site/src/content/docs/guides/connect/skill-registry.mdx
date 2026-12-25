@@ -1,0 +1,80 @@
+---
+title: Connect a skill registry
+description: "Give the implementer reviewed, versioned skills from a Skael server, and choose the set that the runs of a product use."
+since: 0.2.0
+specs: [skill-registry]
+sidebar:
+  order: 10
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [skill registry](/reference/glossary/) holds skills that your team reviewed and released, each with a version. With a registry, the implementer of each run gets those skills. No other agent role gets them.
+
+A Skael server is the one kind of registry that Factoree supports. You connect it per product. A repository can also hold its own skills, and they need no registry.
+
+## What you need
+
+- A Skael server that the API and the worker of Factoree reach. A sandbox does not need to reach it.
+- A service key of the registry. A key that is limited to one set needs that set in the settings.
+- A set, when the registry holds many skills.
+
+## Connect it
+
+<Steps>
+
+1. Open the product and go to **Skill registry**.
+
+2. Enter the **Registry URL**.
+
+3. Enter the **Set**. When it is empty, a run gets every released skill.
+
+4. Enter the **Service key**. Factoree stores it as the product secret `SKILL_REGISTRY_KEY`. It never reaches a sandbox.
+
+5. Click **Save product**. Factoree asks the registry for the skills before it saves the new setting.
+
+</Steps>
+
+<Shot name="products-skill-registry" alt="The settings of the skill registry: its URL, the set and the service key." />
+
+The prompt of the implementer lists the first 50 skills. If the set is empty and the registry holds more than 50, Factoree warns you. Name a set then.
+
+## What a run does
+
+1. The worker resolves the set to exact versions and downloads them.
+2. It compares the SHA-256 digest of each skill with the one that the registry names.
+3. It puts the skills in the work sandbox as read-only files, outside the checkout, so they never enter the patch.
+4. The run records the set, the resolution id, and the version and digest of each skill.
+
+If the run needs a second work sandbox, it gets the same versions. During and after the run, Factoree reports to the registry which skills the implementer loaded and how the run ended.
+
+## Skill proposals
+
+The implementer can write a [skill proposal](/reference/glossary/) when it learns something that other runs need. Factoree takes it out of the patch and sends at most one per run. It goes to the registry as a submission that waits for a person. Factoree never applies a proposal itself. The [proof pack](/concepts/run/publish-and-proof-pack/) names it.
+
+Without a registry, a proposal can go to a GitHub repository as a pull request. Set **Organization skills repository** of the product to `owner/repository` for that.
+
+## Test it
+
+The save is the test: it fails when the registry does not answer or refuses the key. After the next run, the proof pack lists the skills that the implementer loaded.
+
+## When it breaks
+
+| Message or symptom | Repair |
+|---|---|
+| "Store the service key of the registry as the secret SKILL_REGISTRY_KEY first." | Enter the **Service key** and save again. |
+| "The skill registry did not resolve" with a reason | Check the URL, the key and the name of the set. The old setting stays. |
+| A run ends with `FAILED_CONFIGURATION` and names the skill registry | The key or the set is no longer valid, or a skill does not match its digest. Repair it, and reply in the Linear thread to start a follow-up run. |
+
+A fault of the registry after the preparation never fails a run. Factoree tries a report 3 times and then writes it to the log.
+
+## Replace or remove it
+
+- **New key.** Enter a new **Service key** and click **Save product**.
+- **Remove it.** Empty **Registry URL** and click **Save product**. Then delete the secret `SKILL_REGISTRY_KEY` under **Secrets**.
+
+## Related
+
+- [Agent roles](/concepts/system/agent-roles/)
+- [How the implementer works](/concepts/run/implement/)
+- [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/)

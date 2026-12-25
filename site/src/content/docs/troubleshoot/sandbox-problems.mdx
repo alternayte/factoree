@@ -1,0 +1,124 @@
+---
+title: Sandbox problems
+description: "Repair a full provider, a hung session, a sandbox that is too small, a blocked host and a failed template build."
+sidebar:
+  order: 5
+---
+import Shot from "../../../components/Shot.astro";
+
+Open **Install settings > Sandbox providers** first. Each provider shows its badges, its live sandboxes and its last failure.
+
+<Shot name="settings-sandbox-providers" alt="The list of sandbox providers with the type, the priority, the state and the number of live sandboxes of each one." />
+
+## A run gets no sandbox
+
+### Every provider is full
+
+**What you see.** A run stays in `PREPARING`, and Linear shows "Every sandbox provider this run may use runs its limit of live sandboxes".
+
+**What it means.** A run reserves 3 slots of its provider, and 3 times its sandbox memory when the provider has a memory budget. A provider with a limit below 3 never takes a run. Factoree already deletes retained sandboxes, the oldest first, to make room.
+
+**What to do.** Wait for a run to end, or raise **Live sandbox limit** or **Memory budget in MB** when the host has room. Or add a second provider: see [Spillover](/guides/connect/spillover/).
+
+### `down until`
+
+**What you see.** A provider has the badge `down until` with a time, and "The last work sprite create failed:" with the reason.
+
+**What it means.** The provider refused a new sandbox. Factoree skips it for 5 minutes, then tries it again. New runs go to the next provider that has room.
+
+**What to do.** Read the reason. Check that the worker reaches the URL of the provider, that the API key is valid and that the provider runs.
+
+### `No sandbox provider. Runs cannot start.`
+
+Add a provider. When providers exist and a run says that the install settings hold no enabled provider, enable one and correct the problem that its row shows.
+
+### `The repository needs sandboxes of at least …`
+
+The `sandbox` block of `.factoree/config.yaml` asks for more than any provider allows. Raise **Largest sandbox** or the memory budget of a provider, or lower the block.
+
+## The template or the image fails
+
+**What you see.** The reason is `the Kiln template … failed:` or `the E2B template … failed:`.
+
+**What it means.** The provider builds one template from the [sandbox image](/reference/glossary/) for each sandbox size. The build stopped, so no sandbox can start.
+
+**What to do.**
+
+1. Open **Install settings > Sandbox image** and check the name. An image must be named by its digest, as `<name>@sha256:<hex>`.
+2. For a private image, store the registry username and the registry token.
+3. Check that the provider reaches the registry.
+4. Reply to the run. Factoree deletes a failed Kiln template, so the next run builds it again.
+
+`… is still building` means that the build took longer than the wait, 20 minutes on Kiln and 30 minutes on E2B. Look at the build on the provider before you start again.
+
+`its Kiln template was built before credential injection` means that an old template cannot hold [host credentials](/reference/glossary/). Rebuild the template on the Kiln host.
+
+## A session wrote no output
+
+**What you see.** Linear shows "The Implementer session wrote no output for", with the limit. Another role can stand in its place. The run page shows the event `session_hung` with the open tool call.
+
+**What it means.** The agent session wrote nothing for the [silence limit](/reference/glossary/), 10 minutes by default. Factoree stopped it and starts one fresh session. A second hang ends the run with `AGENT_HUNG`.
+
+**What to do.** Read the open tool call. If it is a slow command, raise **Silence limit (minutes)** on the product page or make the command write progress. If no tool call is open, select a different model for the role.
+
+## Out of memory or a full disk
+
+**What you see.** "The kernel stopped the verify command … out of memory: it killed …" or "… hit a full disk." The run ends as `FAILED_CONFIGURATION` and spends no repair.
+
+**What it means.** The sandbox was too small for the check. The code is not the cause. The box "Why it ended" shows the peak memory or disk and the lines of the kernel log.
+
+**What to do.**
+
+1. Read the failure message. Factoree starts a setup run with this fault as input, unless a setup of the repository runs already.
+2. Merge the pull request of that setup. It proposes a sandbox size or a memory limit for a service.
+3. Reply to the issue after the merge.
+
+If no setup started, set `sandbox.memoryMb` or `sandbox.diskMb` in `.factoree/config.yaml` by hand. The default is 4096 MB of memory and 16384 MB of disk. Factoree sets no disk size on E2B: your E2B plan sets it.
+
+"The kernel log is not available, so Factoree did not check for an out-of-memory kill." means that a check ended with exit code 137 and Factoree has no proof of the cause. Raise the memory and try again.
+
+## A host is not on the allow list
+
+**What you see.** "Factoree stopped the Run, because the egress allow list of this Run does not hold a host the work needs." Or a command fails to resolve or connect to a host, and the run page lists it as denied.
+
+**What it means.** A sandbox reaches only the hosts that the product allows. A repository can narrow this list and cannot widen it.
+
+**What to do.**
+
+1. Decide whether you trust the host with the code of the repository.
+2. Add it to **Allowed domains** in **Policy** on the product page, one domain per line.
+3. If the repository has a list in `sandbox.allowedDomains`, add the host there too.
+4. Reply to the run.
+
+`bootstrap.allowedDomains` does not help an agent or a verify command. Only the bootstrap uses it.
+
+### `… does not resolve or connect from the sandbox provider …`
+
+A sandbox reaches hosts on the public internet only. For a package source on a private network, point it to a public one with [Registry mappings](/guides/configure/registry-mappings/).
+
+### `… cannot bind host credentials`
+
+Fly Sprites has no support for host credentials. Run the product on Kiln or E2B, or remove its host credentials.
+
+### `Gateway unreachable`
+
+This badge is in **Context search** on the run page. The sandbox could not reach the API, so the refiner worked without a search. Set `FACTOREE_SANDBOX_URL` to a URL that a sandbox reaches, and start the API and the worker again. This variable is a preview.
+
+## A sandbox starts cold
+
+**What you see.** The worker logs `the warm snapshot did not restore, so the sandbox starts cold`. Or the product page shows "Build-ahead failed on" with the name of the provider.
+
+**What it means.** Factoree could not use or build the [warm snapshot](/reference/glossary/) of the repository. The run is correct but slower, because it clones and bootstraps again.
+
+**What to do.** After one failed restore, nothing: Factoree forgets the snapshot. After a failed build-ahead, read its reason on the product page. When the bootstrap failed, repair it first, because the next run uses the same command.
+
+## A sandbox stays after its run
+
+A retained sandbox is normal. The product keeps it for **Sandbox retention (hours)**, 24 by default. When the log says `a sandbox whose delete failed is still not deleted`, Factoree tries again every 15 minutes. If the message stays, delete the sandbox at the provider.
+
+## Related
+
+- [Sandboxes](/concepts/system/sandboxes/)
+- [Egress and credentials](/concepts/system/egress-and-credentials/)
+- [Hosts](/reference/hosts/)
+- [Size an install](/operate/size-an-install/)

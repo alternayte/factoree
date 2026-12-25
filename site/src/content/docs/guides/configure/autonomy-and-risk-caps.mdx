@@ -1,0 +1,102 @@
+---
+title: Set autonomy and risk caps
+description: "Choose how far a run goes by itself, and lower the level for risky work with Linear labels."
+specs: [autonomy-levels]
+sidebar:
+  order: 6
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+The [autonomy level](/reference/glossary/#autonomy-level) sets where a run stops and a person continues. Each product has a default level. A label on the issue can lower it, and nothing can raise it.
+
+## The levels
+
+| Level | Name in the UI | What a run does |
+|---|---|---|
+| `L0` | Investigate | Reads and reports. Changes no code |
+| `L1` | Implement | Implements and checks. Opens no pull request |
+| `L2` | Verified PR | Runs every check. Opens a draft pull request |
+| `L3` | Reviewed PR | Runs every check. Opens a pull request that is ready for review |
+| `L4` | Auto-merge | Runs every check. Turns on GitHub auto-merge |
+
+A run needs the same checks at `L2`, `L3` and `L4`. The level changes only what happens after they pass.
+
+## Choose the default level
+
+<Steps>
+
+1. Open the product page and go to **Policy**.
+2. Select **Default autonomy**.
+3. Click **Save product**.
+
+</Steps>
+
+<Shot name="products-policy" alt="The policy of a product: the default autonomy, a risk cap per Linear label, the changes to checks and the allowed domains." />
+
+Start with `L2`. Go to `L3` when your reviewers rarely change the pull requests. Go to `L4` only when the checks and the branch rules of the repository are enough to protect the base branch.
+
+A run keeps the level that it started with. A change applies to the runs that start after it. A pending product always works at `L0`.
+
+## Limit a label
+
+A [risk cap](/reference/glossary/#risk-cap) is the highest level for an issue with a certain Linear label.
+
+<Steps>
+
+1. In **Policy**, find **Risk caps**.
+2. Click **Add risk cap**.
+3. Write the name of the Linear label and select the level.
+4. Click **Save product**.
+
+</Steps>
+
+The case of a label does not matter. A new product starts with the cap `L2` for each of these labels: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure`, `secrets`. You can change or remove them.
+
+Two features add a cap when you turn them on: the first error source adds `production-error` with `L3`, and the first QA sweep adds `qa-sweep` with `L3`. You can change both.
+
+The label `self-improvement` has the fixed cap `L2`. Factoree refuses a higher one.
+
+### An example
+
+The product Payments has the default `L3` and the cap `L2` for `billing`.
+
+| Labels of the issue | Level of the run | Why |
+|---|---|---|
+| None | `L3` | The default of the product |
+| `billing` | `L2` | The cap is lower than the default |
+| `billing`, `factoree:l0` | `L0` | The lowest rule applies |
+
+## Lower one issue
+
+Add one of these labels to the issue before you delegate it: `factoree:l0`, `factoree:l1`, `factoree:l2`. They work in every product with no setting. There is no label for `L3` or `L4`.
+
+Use `factoree:l0` to get an answer or an analysis with no change.
+
+When Factoree cannot read the labels of an issue, the run gets `L2` at most.
+
+## Prepare a repository for L4
+
+Factoree does not merge. It turns on auto-merge, and GitHub merges when its rules allow it. The repository needs:
+
+1. The GitHub setting **Allow auto-merge**.
+2. A ruleset or a branch protection rule on the base branch that requires a review or a status check.
+
+Without them, the product page shows "Needs your attention: L4 pull requests without auto-merge" and names the missing setting.
+
+Factoree leaves the merge to a person when one of these holds:
+
+- A person or an app pushed a commit that Factoree did not verify.
+- A review app has an open finding, or its check did not pass.
+- A review requests a change.
+- A check of the head commit failed.
+- The change edits a file that defines a check. See [Changes to checks](/guides/configure/check-file-policy/).
+- A person turned auto-merge off.
+
+The merge method is squash when the repository allows it. Otherwise it is a merge commit, then a rebase.
+
+## Next
+
+- [Autonomy levels](/concepts/system/autonomy-levels/)
+- [Review a pull request](/guides/work/review-a-pull-request/)
+- [Changes to checks](/guides/configure/check-file-policy/)

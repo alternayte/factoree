@@ -1,0 +1,90 @@
+---
+title: Manage access
+description: "Who can sign in to Factoree, what a member, a workspace admin and an install admin can do, and how to remove a person."
+sidebar:
+  order: 7
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+Linear decides who can use Factoree. A person signs in with Linear, and the role in the Linear workspace is the role in Factoree. Factoree has no list of users to maintain and no password.
+
+## Roles
+
+| Role | Who has it | What it can do |
+|---|---|---|
+| Member | Each member of a Linear workspace that has Factoree | Read the runs, products, results and settings of that workspace. Change nothing. |
+| Workspace admin | An admin of that Linear workspace | Also change its products, secrets and limits, start setup runs, accept repositories, stop runs, and create API keys. |
+| Install admin | An admin of the setup workspace, the Linear workspace that ran the first setup | Also change **Install settings**, turn drain mode on or off, manage the sandbox providers, run the self retro, and install Factoree in another workspace. |
+
+A page shows a member the same data as an admin, with the controls off. A refused change answers `403` with `a Linear workspace admin must make this change`.
+
+No role shows a stored secret. Factoree says only that a value exists.
+
+<Aside type="note">
+Factoree does not check the role when a person delegates an issue. Every person who can delegate an issue in Linear can start a run. Use the [risk caps](/guides/configure/autonomy-and-risk-caps/) and the [cost limits](/guides/configure/limits-and-costs/) to bound what a run can do.
+</Aside>
+
+On GitHub, the rights of the repository apply. Factoree takes a request in a pull request comment only from a person with write access.
+
+## Give a person access
+
+Invite the person to the Linear workspace. The person opens Factoree and selects **Sign in with Linear**. To make the person an admin in Factoree, make the person an admin in Linear.
+
+<Shot name="sign-in" alt="The sign-in page with the button Sign in with Linear." />
+
+A person who is in no workspace with Factoree sees this:
+
+<Shot name="sign-in-refused" alt="The sign-in page after Factoree refused a person who is not a member of the Linear workspace." />
+
+A person with accounts in two Linear workspaces must choose the correct workspace on the page of Linear.
+
+## Change a role or remove a person
+
+Factoree reads the role from Linear at each sign-in, and at no other time. So a change in Linear applies when the person signs in the next time.
+
+<Aside type="caution">
+A person who leaves the Linear workspace keeps access through an open session and through their API keys. Remove the person from Factoree too.
+</Aside>
+
+Factoree has no page for this. Delete the membership in the database:
+
+```sh
+docker compose exec -T postgres psql -U factoree -c '
+  DELETE FROM "LinearMember" m USING auth_account a, auth_user u
+  WHERE a."accountId" = m."linearUserId" AND a."userId" = u.id
+    AND u.email = $$person@example.com$$'
+```
+
+`DELETE 1` means that it worked. The next call of each session and each API key of that person gets `401`. A person who is still in the Linear workspace can sign in again and gets the role that Linear has now. So the same command applies a changed role at once.
+
+To end every session of every person, [rotate the master key](/operate/rotate-keys/). API keys survive a rotation.
+
+## API keys
+
+An API key is for a script. A workspace admin creates it on the page **API keys**.
+
+<Shot name="api-keys-list" alt="The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." />
+
+- A key acts as the person who made it, with the same role in the same workspaces. When the person loses a role, the key loses it too.
+- **Expires in days (optional)** takes 1 to 365. Empty never expires.
+- Factoree shows the key one time and stores only a hash of it.
+- A key cannot create another key.
+- You see and revoke only your own keys.
+
+For a script that must outlive a job change, make the key with a service account that is a member of the Linear workspace. [API keys and scripts](/guides/background/api-keys-and-scripts/) shows how to use a key.
+
+## What people do without a sign-in
+
+The link to a screenshot or a video in Linear or on a pull request opens with no sign-in when the evidence is in the object store. The link does not expire, and nobody can guess it. A person who has the link can see the picture.
+
+## See who changed what
+
+Factoree records each call to its administration API with the person and the API key. [Audit records](/operate/monitor/#audit-records) shows the query.
+
+## Related
+
+- [Several workspaces](/operate/several-workspaces/)
+- [Security model](/concepts/system/security-model/)
+- [Setup problems](/troubleshoot/setup-problems/)

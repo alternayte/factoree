@@ -1,0 +1,85 @@
+---
+title: Use OpenSpec
+description: "Keep a specification in the repository that each run reads, and that each run updates with what it proved."
+since: 0.42.0
+specs: [openspec, openspec-design-record]
+sidebar:
+  order: 12
+---
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) keeps the requirements of an app as Markdown files in the folder `openspec/`. With it, Factoree reads the present requirements before a run, and writes the new ones into the same pull request as the code.
+
+It is optional. A repository without the folder works as before, and Factoree adds nothing to it.
+
+## Turn it on
+
+<Steps>
+
+1. Open **Repositories** on the product page.
+2. Click **Use OpenSpec** beside the repository. This starts a setup run.
+3. Review the pull request of the setup and merge it.
+
+</Steps>
+
+The pull request adds the [Factoree schema](/reference/glossary/#factoree-schema) in `openspec/schemas/factoree/`. When the repository has no `openspec/config.yaml`, it also adds that file and the empty folders for the specs and the archive. The setup writes no first specification. Each requirement comes later, from a run that proved it.
+
+A repository that already uses OpenSpec uses the same button. Your own changes keep their schema.
+
+## What each run does
+
+1. The [refiner](/reference/glossary/#refiner) reads `openspec/specs/**/spec.md` as documentation with authority. When a specification disagrees with another source of the same authority, Factoree asks which one governs.
+2. The refiner proposes a [spec delta](/reference/glossary/#spec-delta): the requirements that this change adds, changes or removes. Each scenario names one criterion of the validation contract.
+3. The delta freezes with the contract, before the implementer starts.
+4. After the implementer ends, Factoree writes the change and moves it into the specifications.
+5. The pull request holds the code, the updated `openspec/specs/` and one folder in `openspec/changes/archive/`.
+
+No agent writes these files. The proof pack lists each scenario with the criterion that proved it, under **OpenSpec**. A run that changes no behavior shows "No spec change."
+
+### The files of one change
+
+| File | Content |
+|---|---|
+| `proposal.md` | The link to the issue, one sentence with the reason, and the list of requirements |
+| `specs/<capability>/spec.md` | The requirements that the change adds, modifies or removes |
+| `design.md` | The context, the goals and non-goals, the decisions and the risks. It exists only when the run decided something beyond the proposal |
+
+A follow-up run on the pull request updates the same change. One pull request gives one entry in the archive.
+
+## Write your own rules
+
+Set `context` and `rules` in `openspec/config.yaml`. The refiner follows them.
+
+```yaml
+schema: factoree
+context: |
+  The app is a reading library. A "title" is one book.
+rules:
+  specs:
+    - Name the page in each scenario.
+```
+
+Do not edit the files in `openspec/schemas/factoree/`. Factoree writes the files itself, so an edit there changes nothing in the result, and it stops the writing.
+
+Factoree also applies fixed limits. A requirement is one sentence with at most 25 words. It has at most 4 scenarios, and a scenario has at most 5 steps of 20 words. Factoree drops a requirement that breaks a limit after one correction, and lists it in the decisions of the run.
+
+## When Factoree only reads
+
+| State of the repository | What Factoree does |
+|---|---|
+| No `openspec/` folder | Nothing |
+| The folder without the Factoree schema | Reads the specifications, writes no change |
+| The Factoree schema with an edit, or from an older release | Reads the specifications, writes no change, and records the event "OpenSpec schema changed" |
+| The Factoree schema of the running release | Reads and writes |
+
+After an upgrade of Factoree, the schema can be from an older release. Click **Run setup again** and merge the pull request. It holds the new schema.
+
+<Aside type="caution">
+The implementer must not change a file in `openspec/`. An attempt that does fails its verification, and Factoree starts a repair. To change a requirement by hand, open your own pull request.
+</Aside>
+
+## Next
+
+- [Refine](/concepts/run/refine/)
+- [Validation contract](/concepts/run/validation-contract/)
+- [Set up a repository](/guides/configure/set-up-a-repository/)

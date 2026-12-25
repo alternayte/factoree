@@ -1,0 +1,104 @@
+---
+title: Protect your checks
+description: "Decide what happens when a change edits a file that defines a check, or makes a test weaker."
+since: 0.44.0
+specs: [check-file-policy]
+sidebar:
+  order: 11
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+An agent can make a check pass in two ways: it corrects the code, or it changes the check. Factoree finds the second case by itself. The [check file policy](/reference/glossary/#check-file-policy) decides what it does then.
+
+## Set the policy
+
+<Steps>
+
+1. Open the product page and go to **Policy**.
+2. Select a value in **Changes to checks**.
+3. Click **Save product**.
+
+</Steps>
+
+<Shot name="products-policy" alt="The policy of a product: the default autonomy, a risk cap per Linear label, the changes to checks and the allowed domains." />
+
+| Choice | Value | What happens |
+|---|---|---|
+| **Hold the merge** | `hold` | The pull request opens ready for review and lists the files first. Factoree never turns on auto-merge for it. This is the default |
+| **Open a draft** | `draft` | The pull request opens as a draft |
+| **Allow** | `allow` | Factoree only lists the files. At `L4`, the pull request can merge with no person |
+
+Keep **Hold the merge** at `L4`. At `L2` each pull request is a draft in all cases. A repository cannot set this policy, because an agent can write to the repository.
+
+When a later commit changes a check on an open pull request, that pull request does not become a draft again. The choice `draft` then works like `hold`.
+
+## Which files define a check
+
+| Group | Files |
+|---|---|
+| Factoree | `.factoree/**` |
+| Test runners | The configuration of Vitest, Jest, Playwright, Cypress, Karma and Mocha |
+| JavaScript and TypeScript | `package.json`, `tsconfig*.json`, `eslint.config.*`, `.eslintrc*` |
+| Python | `pyproject.toml`, `setup.cfg`, `pytest.ini`, `tox.ini`, `conftest.py` |
+| Commands and CI | `justfile`, `Makefile`, `.github/**` |
+| Containers | Compose files, `Dockerfile*`, `Containerfile*`, `.dockerignore` |
+| Toolchains | `mise.toml`, `.mise.toml`, `.tool-versions`, `global.json` |
+| Git | `.gitmodules` |
+
+So a change that adds a dependency to `package.json` also falls under the policy.
+
+## How Factoree finds a weaker test
+
+A new test file is never a problem. For the test files that exist on the base branch, Factoree does two things:
+
+- **A deleted test file** falls under the policy. A test file that gets a name which is no test name counts as deleted.
+- **An edited test file** starts the [original tests run](/reference/glossary/#original-tests-run). Factoree puts the old version of the file back, keeps the new code, and runs the verify commands again, up to the one with the name `test`. When no command has this name, it runs all of them.
+
+When the old tests pass with the new code, the edit is harmless. When they do not pass, the file falls under the policy.
+
+A correct change can also break an old test. For example, a new text on a page breaks the test of the old text. Factoree cannot know if this is correct, so a person decides.
+
+### Count the tests that no longer run
+
+An agent can also skip a test. Add a test report, so that Factoree can compare the names of the tests:
+
+```yaml
+verify:
+  commands:
+    - name: test
+      run: npm test
+  testReport:
+    run: npx vitest run --reporter=junit --outputFile=reports/junit.xml
+    report: reports/junit.xml
+```
+
+Factoree reads JUnit XML, TRX and the output of `go test -json`. A setup run proposes this block when the test runner can write a report.
+
+## Review a held pull request
+
+<Steps>
+
+1. Read **Edited and deleted tests** in the pull request. It gives each file and the reason of the reviewer.
+2. Read **Needs your attention** in the proof pack. It names the files that hold the merge.
+3. Compare each named file with the issue. Did the issue ask for this change?
+4. Merge the pull request yourself, or ask for a correction with a **Request changes** review.
+
+</Steps>
+
+The messages mean:
+
+| Message | Meaning |
+|---|---|
+| "the change edits files that define a check" | One of the files in the table above changed |
+| "the change deletes the test file" | The file is gone, or its name is no test name now |
+| "the original test files do not pass on this change" | The old tests fail with the new code |
+| "tests that run from the original test files do not run in this change" | The change skips or removes tests |
+
+To keep an agent away from a file, say it in the issue: "Do not change `vitest.config.ts`."
+
+## Next
+
+- [Review a pull request](/guides/work/review-a-pull-request/)
+- [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/)
+- [Verify](/concepts/run/verify/)

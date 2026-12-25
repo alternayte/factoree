@@ -1,0 +1,84 @@
+---
+title: Drain mode
+description: "Hold new runs while the open ones finish, so that you can upgrade or repair an install with no run at work."
+since: 0.17.0
+specs: [drain-mode]
+sidebar:
+  order: 2
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+[Drain mode](/reference/glossary/#drain-mode) stops the start of new runs in the whole install. Each open run finishes as normal. Nobody loses work: Factoree accepts each new delegation and starts it when drain mode ends.
+
+Use it before a release that open runs cannot continue on, before you go back to an old release, and before maintenance of the sandbox provider. A normal [upgrade](/operate/upgrade/) does not need it.
+
+Only an admin of the setup workspace can turn it on or off.
+
+## Drain the install
+
+<Steps>
+
+1. Open **Install settings** and go to **Drain mode**. The list shows each open run with its state and its release.
+
+   <Shot name="settings-drain-off" alt="Drain mode is off. The list names each open run with the release that it runs on." />
+
+2. Turn the switch **On**. Each page now shows the banner "Drain mode is on" with the number of runs that wait.
+
+   <Shot name="settings-drain-on" alt="Drain mode is on. New runs wait, and the list shows the runs that must finish before the update." />
+
+3. Wait until the section says "No run is open, so the deploy is safe." The page reads the list again each minute.
+
+   A run that waits for an answer can hold the drain for 24 hours. Answer it in Linear, or open the run and select **Stop run**.
+
+4. Do the upgrade or the maintenance.
+
+5. Check that the waiting runs start.
+
+   A worker of a newer release turns drain mode off when it starts, and starts the waiting runs. After maintenance on the same release, turn the switch **Off** yourself. The waiting runs then start at the next pass, which happens each minute, the oldest first.
+
+</Steps>
+
+A restart on the same release does not end drain mode.
+
+## What waits and what goes on
+
+| Work | While drain mode is on |
+|---|---|
+| A new delegation, or a reply that starts a follow-up run | Waits as `WAITING_FOR_UPDATE`. Linear says: "Factoree is updating to a new release. It starts this run when the update ends." |
+| A run whose blockers close | Moves from `WAITING_FOR_BLOCKERS` to `WAITING_FOR_UPDATE`. |
+| A follow-up run for a pull request | Waits. The pull request keeps its place, and the run starts within a minute after drain mode ends. The number in the banner does not count it. |
+| A trial of a benchmark, or a new session of a QA sweep | Does not start. |
+| An open run, also one in `QUEUED` | Runs to its end. |
+| Setup runs, retros and draft publications | Go on. They do not block an upgrade, so the list does not show them. |
+
+You can stop a waiting run from its run page or in Linear. It ends as `CANCELLED`.
+
+When drain mode ends and a product has spent its monthly budget, its waiting runs move to `WAITING_FOR_BUDGET`.
+
+## Use the API
+
+A deploy script can do the same with the [API key](/guides/background/api-keys-and-scripts/) of an install admin.
+
+```sh
+curl -s -X PUT https://factoree.example.com/admin/install/drain \
+  -H "Authorization: Bearer $FACTOREE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"on": true}'
+```
+
+`GET /admin/install/drain` answers `on`, `heldCount` and `openRuns`. The deploy is safe when `openRuns` is empty:
+
+```sh
+curl -s https://factoree.example.com/admin/install/drain \
+  -H "Authorization: Bearer $FACTOREE_API_KEY" | jq '.openRuns | length'
+```
+
+Send `{"on": false}` to end it. Any other person gets `403`.
+
+## Related
+
+- [Upgrade Factoree](/operate/upgrade/)
+- [Runs that wait](/troubleshoot/runs-that-wait/)
+- [Run states](/reference/run-states/)

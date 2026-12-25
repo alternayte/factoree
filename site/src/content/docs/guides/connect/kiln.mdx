@@ -1,0 +1,124 @@
+---
+title: Connect Kiln
+description: "Run the sandboxes of Factoree on your own Kiln host: the fields, the size and memory limits, the sandbox image, warm snapshots and faults."
+specs: [kiln-sandbox-provider, kiln-sandbox-size, sandbox-memory-and-size]
+sidebar:
+  order: 3
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+Kiln is a sandbox server that you run on your own host. With Kiln, the code, the secrets and the agent processes of a [run](/reference/glossary/) stay on hardware that you control.
+
+Factoree supports each sandbox feature on Kiln:
+
+| Feature | On Kiln |
+|---|---|
+| Egress allow list | Kiln enforces it at the host, outside the sandbox. A change also cuts the connections that are open. |
+| Docker and compose services | Yes, as rootless Docker in the sandbox. |
+| Host credentials | Kiln adds them outside the sandbox. They can be limited to paths and methods. |
+| Warm snapshots | Yes, per repository. |
+| Own sandbox image | Yes. |
+| Size and memory budget | Yes. |
+
+[Sandboxes](/concepts/system/sandboxes/) explains what runs in each sandbox. [Egress and credentials](/concepts/system/egress-and-credentials/) explains the allow list.
+
+## What you need
+
+- A Kiln server that the API and the worker of Factoree can reach. Docker in a sandbox needs Kiln v0.16.2 or later.
+- An API key of that server.
+- Room for 3 sandboxes for each run at the same time. A run reserves 3. With the default size, one run needs 12 vCPUs and 12288 MB.
+- A public host name for previews. The browser of the worker and the people who open a preview use it.
+
+A sandbox reaches public-internet hosts only. It does not reach a registry or a server on your private network. A [registry mapping](/guides/configure/registry-mappings/) points a private package source to a reachable one.
+
+A sandbox must also reach the API of Factoree for context search and retros. If your public URL is private, set [`FACTOREE_SANDBOX_URL`](/reference/environment/) to a public host.
+
+## Connect it
+
+In the setup, use the step for the sandbox provider. Later, use **Install settings > Sandbox providers**.
+
+<Steps>
+
+1. Click **Add a provider**, enter a **Name** and set **Provider** to **Kiln**.
+
+2. Enter the **Kiln URL** and the **API key**.
+
+3. Set **Live sandbox limit (optional)** to the number of sandboxes that the host can run at the same time. Use 3 or more: with less, no run starts. When it is empty, there is no limit.
+
+4. Set the size of each sandbox, or keep the defaults.
+
+5. Set **Memory budget in MB (optional)** to the memory that Kiln may give to all sandboxes together, for example `24576` on a host with 32 GB. Kiln does not report the memory of its host.
+
+6. Keep **Runs can use this provider** on, and click **Add the provider**.
+
+</Steps>
+
+<Shot name="setup-sandbox-kiln" alt="Step 5, sandbox provider, with Kiln: the Kiln URL, the API key, the live sandbox limit and the sandbox size." />
+
+| Field | Default | Range |
+|---|---|---|
+| **vCPUs per sandbox (optional)** | 4 | 1 to 32 |
+| **Memory per sandbox in MB (optional)** | 4096 | 1024 to 1048576 |
+| **Memory budget in MB (optional)** | No budget | |
+| **Largest sandbox: vCPUs (optional)** | 32 | |
+| **Largest sandbox: memory in MB (optional)** | The memory budget | |
+| **Priority** | 1 | 1 to 100. 1 is the best. |
+
+A repository can ask for more with `sandbox.vcpus`, `sandbox.memoryMb` and `sandbox.diskMb` in `.factoree/config.yaml`. For each field, Factoree takes the larger value of the provider and the repository. The disk is 16384 MB by default. **Largest sandbox** limits what a repository can get. [Size an install](/operate/size-an-install/) helps you choose the numbers.
+
+<Shot name="settings-sandbox-provider-edit" alt="The form of the Kiln provider: its limit, its sandbox size, its memory budget, its largest sandbox and its priority." />
+
+## The sandbox image and its template
+
+Every sandbox starts from one image. A release pins the image that matches it, so you set nothing. To use your own copy or an extended one:
+
+1. Build your image from the Factoree sandbox image, and keep its tools and its users. Factoree runs commands in it as the user `agent`.
+2. Open **Install settings > Sandbox image**.
+3. Enter **Sandbox image override (optional)** as `name@sha256:<digest>`. A tag is not accepted.
+4. For a private registry, enter **Registry username (optional)** and **Registry token (optional)** together.
+5. Click **Save the image**.
+
+<Shot name="settings-sandbox-image" alt="The sandbox image. An empty override uses the image that the release pins." />
+
+Kiln builds a [Kiln template](/reference/glossary/) from the image, one for each image digest and size. Factoree starts the build at the first need and waits at most 20 minutes for it. If a build fails, Factoree deletes the failed template, so the next try builds it again.
+
+A Factoree that you build from a checkout pins no image. Set the override then.
+
+## Warm snapshots
+
+For each repository, Factoree keeps a [warm snapshot](/reference/glossary/): the clone and the result of the bootstrap, taken before an agent runs. Runs and check sandboxes start from it.
+
+A new image, a new size or a new bootstrap needs a new snapshot. Factoree builds it ahead in the background. Until it is ready, the repository starts cold.
+
+## Test the connection
+
+No button tests a sandbox provider. Do this:
+
+1. Start a setup run of a repository. See [Set up a repository](/guides/configure/set-up-a-repository/).
+2. Open **Install settings > Sandbox providers**. The row shows the number of live sandboxes.
+3. Open the run page of a later run. It names the sandbox provider.
+
+## When it breaks
+
+| Symptom | Cause and repair |
+|---|---|
+| The badge **down until** with a time | A work sandbox did not start. For 5 minutes, Factoree chooses this provider for no new run. The row shows "The last work sprite create failed" with the reason. |
+| A run stays in `PREPARING` | The provider has no room for 3 more sandboxes or for their memory. Factoree asks again every 30 seconds. Raise the limit, or wait for a run to end. |
+| "no sandbox provider it may use takes that size" | The repository asks for more than **Largest sandbox** or the memory budget allows. Raise the limit, or lower the `sandbox` block. |
+| Docker does not start | Update Kiln to v0.16.2 or later. |
+| Kiln restarts or answers with a short fault | Factoree tries its calls again for about 2 minutes. |
+
+An idle sandbox sleeps after 10 minutes and wakes at the next command. It never sleeps while a command runs. [Sandbox problems](/troubleshoot/sandbox-problems/) has more faults.
+
+## Replace or remove it
+
+- **Change the key or the size.** Click **Edit**, enter the new value and click **Save the provider**. A new size builds a new template and new warm snapshots.
+- **Stop new runs.** Click **Disable**. Runs that hold a sandbox there continue to their end.
+- **Remove it.** Click **Disable**, wait until no sandbox is live, and then click **Delete**. You cannot change the type of a provider that has live sandboxes.
+
+## Next
+
+- [Use several providers with priority](/guides/connect/spillover/)
+- [Connect E2B](/guides/connect/e2b/) or [Fly Sprites](/guides/connect/sprites/)
+- [Host credentials](/guides/configure/secrets-and-host-credentials/)

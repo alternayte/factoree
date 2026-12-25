@@ -1,0 +1,68 @@
+---
+title: What Factoree is
+description: "What goes into Factoree, what comes out, what it does by itself, what stays with a person and what it does not do."
+sidebar:
+  order: 1
+---
+
+import Shot from "../../../components/Shot.astro";
+
+Factoree is a self-hosted control plane for coding agents. A person delegates a Linear issue to it. Factoree runs a coding agent in a sandbox, checks the change in a second sandbox, and opens a GitHub pull request with the evidence.
+
+One execution for one issue is a [run](/reference/glossary/).
+
+## The problem
+
+A coding agent reports that its change works. That report is text from the same agent that wrote the change. A reviewer who does not trust it must build the change, run the tests and try the feature.
+
+Factoree does those steps before the pull request opens, and it records each result. It does not use the report of the agent as a result. [Evidence](/concepts/system/evidence/) explains the rule.
+
+## What goes in and what comes out
+
+| In | Out |
+|---|---|
+| A Linear issue, with its comments, images and links | A GitHub pull request with one verified commit |
+| The repository and its `.factoree/config.yaml` | A [proof pack](/reference/glossary/) in the Linear thread, and the file `proof-pack.json` |
+| The settings of the [product](/reference/glossary/): models, limits, allowed hosts | A run page with the stages, the events, the cost and the evidence |
+
+At the autonomy levels `L0` and `L1`, the output is a report in Linear and no pull request. A run that fails posts the reason in Linear.
+
+<Shot
+  name="run-page"
+  alt="The run page of FAC-107 with the status READY_FOR_HUMAN, the facts at the left and the stages at the right."
+  caption="The page of one run that ended with a pull request."
+/>
+
+## What Factoree does by itself
+
+1. It reads the issue, selects the repositories and collects the context.
+2. It lets an agent propose the acceptance criteria and a check for each one. It takes a proposal only when a rule or a cited source supports it.
+3. It freezes the criteria before the implementer starts.
+4. It runs the implementer in a sandbox with an allow list of hosts.
+5. It runs the verify commands of the repository, the check of each criterion and an independent review.
+6. It gives a failure back to the implementer, 2 times by default.
+7. It runs the checks once more on the base commit, to see whether they depend on the change.
+8. It publishes the patch that it checked.
+9. It follows the pull request: review apps, failed CI checks, requests of a person and conflicts with the base branch.
+
+## What stays with a person
+
+- **The work.** A person writes the issue and delegates it. [Error watch](/concepts/beyond/error-watch/) and [QA sweeps](/concepts/beyond/qa-sweeps/) can also create issues, when you set them up.
+- **Open questions.** Factoree asks in the Linear thread when no rule and no cited source decides. It waits 24 hours for an answer.
+- **The merge.** At `L2` and `L3`, a person merges. At `L4`, Factoree turns on GitHub auto-merge, or merges the pull request itself when GitHub can merge it at once. See [Autonomy levels](/concepts/system/autonomy-levels/).
+- **The limits.** An admin sets the autonomy level, the risk caps, the allowed hosts and the cost limits.
+- **The deploy.** Your CI deploys.
+
+## What Factoree does not do
+
+- It takes work from Linear only, and it publishes to GitHub only.
+- It has no model of its own. You bring the key of a model provider.
+- It has no sandboxes of its own. You connect Kiln, E2B or Fly Sprites.
+- It does not deploy, approve a deploy or roll one back. It reports the deploys of a merged pull request for 14 days.
+- It does not replace your CI. It runs the commands that the repository names, in its own sandbox, before the pull request opens.
+
+## Next
+
+- [Tour](/overview/tour/): one issue from Linear to the merge, in pictures.
+- [When to use it](/overview/when-to-use-it/): what it needs, supports and costs.
+- [How a run works](/concepts/run/overview/): each step in order.

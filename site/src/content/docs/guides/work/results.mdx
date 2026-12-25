@@ -1,0 +1,90 @@
+---
+title: Read the results
+description: "See the throughput, the time, the quality, the cost and the human touches of your runs for a period."
+since: 0.31.0
+specs: [results-page]
+sidebar:
+  order: 7
+---
+import Shot from "../../../../components/Shot.astro";
+
+Open **Results**. The page answers one question: how well does Factoree work for this workspace?
+
+<Shot name="results-page" alt="The results of 30 days: the throughput, the time and the quality of all products, with one bar per week." />
+
+Select a **Product** and a period of 7, 30 or 90 days. The default is 30 days. A week starts on Monday, in UTC.
+
+Click a number, or the bar of a week, to see the list behind it. A rate over fewer than 5 items shows the count and no rate, because the rate would say nothing.
+
+## Throughput
+
+| Number | Meaning |
+|---|---|
+| **Work items delegated** | The issues that Factoree got as work |
+| **Runs ended** | Every run that ended, with the split by end state |
+| **Pull requests opened** | The pull requests that Factoree published |
+| **Merged**, **Closed unmerged** | How they ended |
+| **Merge rate** | Merged, divided by merged and closed unmerged. An open pull request does not count |
+
+## Time
+
+**Delegation to PR** is the time from the delegation to the pull request, as the median and as p90. The page splits it into four parts:
+
+| Part | What it holds | How to make it shorter |
+|---|---|---|
+| **Factory time** | The work of the run | A faster bootstrap and faster checks |
+| **Human time** | The wait for an answer, and the time between a failed run and the next one | Issues with no open question |
+| **Slot time** | The wait for a run slot or a sandbox slot | **Parallel runs**, when the sandbox providers have room |
+| **Blocker or release time** | The wait for blockers, for a release, for the budget or for a recovery run | The order of the issues, or the budget |
+
+The four parts are averages, so they do not add up to the median. **PR open to merge** is the median time that your team needs to merge.
+
+## Quality
+
+| Number | Meaning |
+|---|---|
+| **First-pass rate** | The runs that ended well with no [repair](/reference/glossary/#repair) |
+| **Repairs per run** | How often the implementer had to correct its work |
+| **Failed runs** | The failed runs, with the split by category |
+| **PR follow-up runs** | How often a pull request needed one more run |
+| **Recovery runs** | The runs that Factoree started by itself after a fault, and how many of them succeeded |
+| **Failed-deploy share** | The merged work whose deploy failed |
+
+Start with the largest category of **Failed runs by category**. The category names the kind of action. [End reasons](/reference/end-reasons/) gives the steps.
+
+## Cost
+
+<Shot name="results-cost" alt="The cost of the agent sessions: per run, per merged pull request and on work that did not merge." />
+
+- **Cost per run** holds the agent sessions of one run.
+- **Cost per merged PR** holds all sessions of the work item until the merge. Failed runs and follow-up runs count too.
+- **Spent on work that did not merge** is the money with no merged result.
+
+The section counts the agent sessions of runs only. Setup runs, retros and the cost of the sandboxes are not in it. When a session reported no cost, the page says how many. A missing cost is not zero.
+
+To put a limit on the cost, see [Limits and costs](/guides/configure/limits-and-costs/).
+
+## Human touches
+
+<Shot name="results-human-touches" alt="The number of human touches and the touches per run." />
+
+A touch is one action of a person on the work of a run. These actions count:
+
+- An answer in Linear, or a reply that starts a follow-up run
+- A stop, or a request for a draft
+- A reply in Linear on an open pull request
+- A change request or a mention on GitHub
+
+**Touches per run** shows how much a run works alone.
+
+## Pull requests
+
+Click **Pull requests opened** to see the pull requests of the period, then **Show every pull request** to remove the filter. The list shows its state, the time from the delegation with its split, the time from open to merge and the cost to merge.
+
+<Shot name="pull-requests-list" alt="The pull requests that Factoree published, with the state, the time from delegation and the cost to merge." />
+
+## Next
+
+- [Limits and costs](/guides/configure/limits-and-costs/)
+- [Retro](/guides/background/retro/)
+- [Monitor](/operate/monitor/)

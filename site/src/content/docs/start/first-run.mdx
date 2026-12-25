@@ -1,0 +1,98 @@
+---
+title: Delegate the first issue
+description: "Choose a good first issue, delegate it to Factoree in Linear, follow the run and judge its pull request."
+sidebar:
+  order: 6
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Shot from '../../../components/Shot.astro';
+
+You start a [run](/reference/glossary/#run) when you delegate a Linear issue to Factoree. At the end, a pull request is open and Linear holds a [proof pack](/reference/glossary/#proof-pack) that shows how Factoree checked it.
+
+## Choose a good first issue
+
+Take a small issue whose result a test, a command, an HTTP call or a browser can check.
+
+| Good | Not yet |
+|---|---|
+| One repository | A change across several repositories |
+| A result that you can see or measure | "Make the page better" |
+| Every decision is in the text | An open question about design or scope |
+| The issue names what is wrong and what is right | A link to a document that Factoree cannot read |
+
+This example is a good one. It is issue FAC-107 of the product Anthology, a small web app for a reading library:
+
+> **Library count is wrong for one title and for a search**
+>
+> The page says "1 titles" for one title. The count also does not follow a search.
+
+Both faults are visible on the page. The issue has one repository and few requirements, and nobody has to decide anything.
+
+When an issue needs a different one first, add a "blocked by" relation in Linear. Factoree waits until the blocker is completed or canceled.
+
+## Delegate the issue
+
+<Steps>
+
+1. Open the issue in Linear. It must be in the team of your product.
+
+2. Open the menu of the assignee and select your Factoree app.
+
+   <Shot name="live/linear-delegate" alt="The delegate menu of a Linear issue with Factoree." />
+
+3. Read the agent session that opens in the issue. Factoree posts there while it works.
+
+   <Shot name="live/linear-progress" alt="The agent session of Factoree in the Linear issue while the run works." />
+
+</Steps>
+
+When nothing appears, open **Install settings > Webhook health**. It shows the last delivery from Linear. When Factoree says that the product has no repository, [set one up](/start/first-repository/) and delegate the issue again.
+
+## Watch the run
+
+Factoree posts its progress in Linear. **Runs** in the Factoree UI shows more: the state, the stages with their attempts, the cost and the evidence.
+
+<Shot name="run-implementing" alt="A run at work in the stage IMPLEMENTING, with the button Stop run." />
+
+Watch for three things:
+
+- **A question.** The state is `WAITING_FOR_INPUT`. Answer in the Linear thread. Without an answer in 24 hours, the run ends.
+- **A repair.** The state is `REPAIRING`. A check failed, and the agent gets the failure and tries again. This is normal. A run has 2 repairs by default.
+- **A wait.** `QUEUED` means that the product already runs its maximum, which is 2 by default. A run that stays in `PREPARING` waits for a sandbox. See [Runs that wait](/troubleshoot/runs-that-wait/).
+
+An admin of the workspace can select **Stop run** on the run page.
+
+## A good end
+
+The run ends as `READY_FOR_HUMAN`. This means:
+
+- A new sandbox, not the one of the agent, ran your verify commands and the checks of the issue on the final change.
+- A second agent that did not write the change reviewed it.
+- The pull request holds exactly the change that passed.
+
+<Shot name="run-page" alt="The page of the run for FAC-107, ready for a human: the facts at the left and the stages at the right." />
+
+At `L2`, the pull request is a draft. At `L3`, it is ready for review.
+
+<Steps>
+
+1. Open the proof pack in the Linear issue. Compare each criterion with what you meant, and look at the evidence of each one.
+
+   <Shot name="live/linear-proof-pack" alt="The proof pack in Linear." />
+
+2. Read the pull request as you read the work of a colleague.
+
+3. Merge it. When something is wrong, request changes on GitHub or mention Factoree there. Factoree then starts a follow-up run on the same pull request.
+
+</Steps>
+
+## When the run fails
+
+The run page names the end reason, and Linear gets the same message. Reply in the Linear thread with the missing fact to start a new attempt. A reply of `publish as draft` asks for the last change as a draft pull request. [End reasons](/reference/end-reasons/) says what to do for each reason.
+
+## Next
+
+- [What happens in a run](/concepts/run/overview/)
+- [Review a pull request](/guides/work/review-a-pull-request/)
+- [Runs that fail](/troubleshoot/runs-that-fail/)

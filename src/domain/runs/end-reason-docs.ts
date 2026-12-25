@@ -33,7 +33,7 @@ export const END_REASON_DOCS: Record<RunFailureReason, EndReasonDoc> = {
       "The configuration of the repository, the product or the install stopped the run. Examples are a config file that is not valid, a bootstrap that fails, a host that is not on the allow list, and a sandbox with too little memory or disk. The run ends as `FAILED_CONFIGURATION`.",
     steps: [
       "Read the message. It names the fault, and each missing host with the place to add it.",
-      "Repair what it names: `.factoree/config.yaml`, the product page or **Settings > Install**.",
+      "Repair what it names: `.factoree/config.yaml`, the product page or **Install settings**.",
       "If the message names memory or disk, wait for the setup run that Factoree starts, and merge its pull request.",
       "Reply in the Linear thread to start a follow-up run.",
     ],

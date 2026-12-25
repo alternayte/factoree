@@ -48,7 +48,7 @@ Category: `CONFIGURATION`.
 The configuration of the repository, the product or the install stopped the run. Examples are a config file that is not valid, a bootstrap that fails, a host that is not on the allow list, and a sandbox with too little memory or disk. The run ends as `FAILED_CONFIGURATION`.
 
 1. Read the message. It names the fault, and each missing host with the place to add it.
-2. Repair what it names: `.factoree/config.yaml`, the product page or **Settings > Install**.
+2. Repair what it names: `.factoree/config.yaml`, the product page or **Install settings**.
 3. If the message names memory or disk, wait for the setup run that Factoree starts, and merge its pull request.
 4. Reply in the Linear thread to start a follow-up run.
 

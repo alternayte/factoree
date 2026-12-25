@@ -1,0 +1,89 @@
+---
+title: Use several sandbox providers
+description: "Connect more than one Kiln host or cloud account, give each one a priority, and choose which ones a product may use."
+since: 0.9.0
+specs: [sandbox-provider-spillover]
+sidebar:
+  order: 6
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+One [install](/reference/glossary/) can hold several [sandbox providers](/reference/glossary/): for example two Kiln hosts and one E2B account. You need more than one when:
+
+- One host does not have room for your runs. A run that starts on a worse provider because the better ones are full is a [spillover](/reference/glossary/).
+- You want runs to continue while one host is down.
+- One product must stay on your own hosts, and another may use a cloud.
+
+## Set the priorities
+
+<Steps>
+
+1. Connect each provider. See [Kiln](/guides/connect/kiln/), [E2B](/guides/connect/e2b/) and [Fly Sprites](/guides/connect/sprites/).
+
+2. In **Install settings > Sandbox providers**, click **Edit** on each one and set **Priority** from 1 to 100. 1 is the best. Providers with the same priority share the runs.
+
+3. Set a **Live sandbox limit (optional)** on each better provider. Without a limit or a memory budget, a provider is never full and nothing spills over.
+
+</Steps>
+
+<Shot name="settings-sandbox-providers" alt="Two sandbox providers: Kiln with priority 1 and E2B with priority 2, each with its live sandboxes and its limit." />
+
+Example: a Kiln host with priority 1 and the limit 6, and E2B with priority 2. A run reserves 3 sandboxes. Two runs use Kiln. The third run uses E2B. When a run on Kiln ends, the next new run uses Kiln again.
+
+## How a run gets its provider
+
+A run chooses one provider before it prepares its first sandbox. It keeps that provider to its end, for its work sandbox and for every check sandbox.
+
+1. Factoree takes the providers that are enabled, that the product allows, and that can give the size the repository needs.
+2. If the repository needs Docker, Factoree prefers the providers that run Docker.
+3. Factoree prefers a provider where the last warm snapshot of the repository did not fail.
+4. Factoree leaves out a provider that is marked down.
+5. It tries the rest by priority. Among equal priorities, the provider with the most free sandboxes comes first.
+6. The run holds 3 sandboxes on the first provider that has room. This is the [held slot](/reference/glossary/). On a provider with a memory budget, the run also holds 3 times the memory of its sandbox size.
+
+A sandbox that Factoree keeps after an ended run counts as free. At the limit, Factoree deletes the oldest one.
+
+If no provider has room, the run stays in `PREPARING`. Linear gets one line: "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
+
+Setup runs and background work hold no 3 sandboxes. On a provider with a limit above 1, they leave the last free sandbox to runs.
+
+## When a provider fails
+
+If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last work sprite create failed" with the reason.
+
+A run that already holds a provider does not move to another one.
+
+Factoree keeps one warm snapshot per repository on each provider that its product may use. The first run on a provider with no snapshot starts cold.
+
+## Limit a product to some providers
+
+<Steps>
+
+1. Open the product and go to **Sandbox providers**. With nothing chosen, the section shows **Every provider**.
+
+2. Turn on each provider that the runs of this product may use.
+
+3. Click **Save product**.
+
+</Steps>
+
+<Shot name="products-sandbox-providers" alt="The sandbox providers that the runs of this product may use. Every enabled provider is on." />
+
+Use this to keep the code and the secrets of a product off a cloud service. The product does not get a provider that you add later until you turn it on here.
+
+If every chosen provider is disabled or incomplete, a run ends with `FAILED_CONFIGURATION` and the message "none of them is enabled and complete". Change the choice of the product, or repair the provider.
+
+## Test it
+
+The run page and the [proof pack](/concepts/run/publish-and-proof-pack/) name the sandbox provider of each run. To test the spillover, start more runs than the better provider has room for, and read the provider on the last run page. **Parallel runs** of the product also limits the runs. See [Limits and costs](/guides/configure/limits-and-costs/).
+
+## Remove a provider
+
+Click **Disable**. New runs use the other providers. When no sandbox is live, click **Delete**. If a product named the provider, its page says "The install no longer lists" with the id. Click **Drop it from the choice**.
+
+## Next
+
+- [Size an install](/operate/size-an-install/)
+- [Queues and limits](/concepts/system/queues-and-limits/)
+- [Sandbox problems](/troubleshoot/sandbox-problems/)

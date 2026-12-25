@@ -1,0 +1,107 @@
+---
+title: Evidence
+description: "Why Factoree does not trust a statement of an agent, how it proves that a check depends on the change, and where the evidence is stored."
+sidebar:
+  order: 4
+---
+
+import Shot from "../../../../components/Shot.astro";
+
+Evidence is a result that Factoree produced itself: an exit code, an HTTP answer, a screenshot, a hash. A statement of an agent is not evidence. An agent can say that the tests pass and be wrong, or the change can make the tests pass without a fix.
+
+## The rules
+
+1. **The criteria come first.** Factoree freezes the criteria and the way to prove each one before the implementer starts. It stores a hash of them.
+2. **The checks run in a different place.** Factoree captures the patch from the work sandbox and builds a new sandbox from the base commit and the patch. No agent that wrote the change worked there.
+3. **Factoree runs the checks.** The user validator writes a plan. Factoree runs each entry of the plan and records the result.
+4. **The commands come from the base commit.** Factoree reads the bootstrap and verify commands in `.factoree/config.yaml` at the base commit. A patch that edits this file does not change the commands of its own run.
+5. **The published patch is the checked patch.** Factoree applies the patch to a clean checkout and compares the SHA-256. A different hash ends the run as `PATCH_HASH_MISMATCH`, and Factoree publishes nothing.
+
+The scripts that a verify command calls are part of the repository, so they come from the patch. That is why Factoree marks a change to such a file. See [A change to a check](#a-change-to-a-check).
+
+```mermaid
+flowchart LR
+    accTitle: How Factoree proves a change
+    accDescr: Factoree captures the patch, checks it in a check sandbox, runs the same checks on the base commit, compares both results, and publishes the same patch.
+    A["Patch of the implementer"] --> B["Check sandbox: base and patch"]
+    B --> C{"All checks pass?"}
+    C -- no --> R["Repair, or the run fails"]
+    C -- yes --> D["Base sandbox: base and new tests"]
+    D --> E["Label for each check"]
+    E --> F["Same hash in a clean checkout"]
+    F --> G["Pull request and proof pack"]
+```
+
+## The base run
+
+A check that passes on the change can also pass without the change. Such a check proves little. After the last attempt passes, Factoree runs the same checks once more on the base commit. No agent runs there.
+
+For each criterion, the frozen contract says whether its check fails or passes on the base commit. Factoree compares:
+
+| Label | Meaning |
+|---|---|
+| `Proven` | The check failed on the base commit, as predicted, and passes on the change. |
+| `Holds` | The check passes on both, as predicted. The change did not break it. |
+| `Not proven` | The result on the base commit is not the predicted one. |
+| `Base did not run` | Factoree has no result for the base commit. |
+
+For a check that is `Not proven`, the validator gets one more round to write a better check. A run has one such round. If the check stays `Not proven`, the pull request is a draft at each level, and the proof pack says why.
+
+A failed base run never fails the run. It also does not start when too little of the run time is left. The setting **Base run** on the product page turns it off. A run that changes several repositories has no base run.
+
+## An unstable assertion
+
+A check that fails only sometimes proves nothing. Factoree marks an assertion as `UNSTABLE` in two cases:
+
+- A browser check failed, and passed when Factoree ran it again in the same sandbox.
+- A check passed in an earlier attempt and fails now with the same plan entry, while the reviewer has no blocking finding.
+
+An unstable assertion has not passed and has not failed. It starts no repair, because a code change cannot fix it. The pull request is a draft, and the proof pack names the assertion.
+
+## A change to a check
+
+A change can pass because it made a check weaker. Factoree looks for this in two ways. (Preview)
+
+- **Check-defining files.** Factoree lists each changed file that can define a check, such as `.factoree/**`, `package.json`, the configuration of a test runner, a `Makefile`, a compose file or a workflow in `.github/`.
+- **The original tests run.** When the patch edits or deletes a test file, Factoree runs the version of the base commit against the new code. A test that the change weakened is marked. A deleted test file is also marked. This run starts no repair.
+
+**Changes to checks** on the product page decides what follows. The default, **Hold the merge**, keeps auto-merge off. See [Check file policy](/guides/configure/check-file-policy/).
+
+## Where you see the evidence
+
+The proof pack in Linear shows the evidence in this order: what needs your attention, the visual evidence, the checks. Its file `proof-pack.json` holds all facts. The body of the pull request shows each criterion with its result. The run page shows each attempt, also of a failed run.
+
+<Shot
+  name="run-artifacts"
+  alt="The Artifacts section of a run: each screenshot, video, trace and log with its size and its link."
+  caption="The stored evidence of one run."
+/>
+
+## Where the evidence is stored
+
+**Install settings > Evidence store** decides where new evidence goes:
+
+| Store | Behaviour |
+|---|---|
+| `linear` (default) | Factoree uploads the files to the private file storage of your Linear workspace. |
+| `s3` | Factoree puts the files in your [object store](/guides/connect/object-store/). The object store must pass **Test object store** first. |
+| `filesystem` | Factoree writes the files to a directory of the worker. A link in Linear or GitHub cannot open them. |
+
+Old evidence stays where it is when you change the store. The variable `FACTOREE_EVIDENCE_STORAGE` locks the choice.
+
+With the object store, a screenshot or a video has an open link. Any person with this link can open the file without a sign-in, and the link does not expire. GitHub and Linear need such a link to show the picture. A trace or a log needs a sign-in.
+
+**Evidence retention (days)** on the product page deletes only videos and traces, and only from the object store. Without a value, Factoree keeps everything.
+
+## Limits of the evidence
+
+- A check proves only its own criterion. A behaviour that no criterion names has no check.
+- A [fake](/guides/configure/services-and-fakes/) is a service that answers for an external API. The proof pack names each fake, because its data is not real.
+- Coverage of the added lines is information. It never fails a run.
+- A criterion that only a person can judge has a screenshot and no result. The proof pack lists it for your eye.
+
+## Related
+
+- [Verify](/concepts/run/verify/) and [Validate and review](/concepts/run/validate-and-review/): the steps that produce the evidence.
+- [Publish and proof pack](/concepts/run/publish-and-proof-pack/): the parts of the proof pack.
+- [Sandboxes](/concepts/system/sandboxes/): where each check runs.

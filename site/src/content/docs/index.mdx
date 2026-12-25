@@ -1,0 +1,66 @@
+---
+title: Factoree documentation
+description: "Factoree takes a Linear issue, runs a coding agent in a sandbox, checks the change itself and opens a GitHub pull request with the evidence."
+template: splash
+hero:
+  title: Factoree
+  tagline: A self-hosted control plane that turns a Linear issue into a checked GitHub pull request, with the evidence in Linear.
+  image:
+    file: ../../assets/shots/runs-list.png
+    alt: "The runs of the workspace Acme, with the status, product, repairs, cost, duration and repository of each run."
+  actions:
+    - text: Install Factoree
+      link: /start/requirements/
+      icon: right-arrow
+      variant: primary
+    - text: How it works
+      link: /concepts/run/overview/
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+## What Factoree does
+
+<CardGrid>
+  <Card title="It runs its own checks">
+    A coding agent writes the change. Factoree builds a new sandbox from the base commit and the captured patch, and runs the checks there. A statement of the agent is not a check result.
+  </Card>
+  <Card title="It fixes the goal first">
+    Factoree freezes the criteria and the checks before the implementer starts. The implementer cannot change what success means.
+  </Card>
+  <Card title="It publishes the patch that it checked">
+    Factoree compares the SHA-256 of the patch before it pushes. A different patch does not become a pull request.
+  </Card>
+  <Card title="It shows the evidence">
+    The proof pack in Linear lists each check with its result, the screenshots, the cost and the items that need a person.
+  </Card>
+  <Card title="It runs on your infrastructure">
+    You run one image, PostgreSQL and Temporal. You choose the sandbox provider, and you bring the model key.
+  </Card>
+</CardGrid>
+
+## Where to go next
+
+<CardGrid>
+  <LinkCard
+    title="You evaluate Factoree"
+    description="Read what it needs, what it supports, what it costs and when it does not fit."
+    href="/overview/when-to-use-it/"
+  />
+  <LinkCard
+    title="You operate an install"
+    description="Install it with Docker Compose or on Kubernetes, and complete the setup wizard."
+    href="/start/requirements/"
+  />
+  <LinkCard
+    title="You work with its pull requests"
+    description="Delegate an issue, answer a question and review the result."
+    href="/guides/work/delegate-work/"
+  />
+  <LinkCard
+    title="You are a coding agent"
+    description="Read the index of these pages as plain text. The full text is at /llms-full.txt."
+    href="/llms.txt"
+  />
+</CardGrid>

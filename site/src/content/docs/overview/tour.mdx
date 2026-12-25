@@ -1,0 +1,98 @@
+---
+title: Tour
+description: "One issue from the delegation in Linear to the merge on GitHub, in eight pictures."
+sidebar:
+  order: 2
+---
+
+import Shot from "../../../components/Shot.astro";
+
+The example is the issue FAC-107, "Library count is wrong for one title and for a search". The product is Anthology, a web app for a reading library. Its repository is `alternayte/anthology`. The page of the library says "1 titles" for one title, and the count does not follow a search.
+
+## 1. A person delegates the issue
+
+A person opens the issue in Linear and delegates it to Factoree. Factoree answers in the thread of the issue: "Factoree accepted the work and started a Run." It then moves the issue to the first started status of the team. An issue in triage stays where it is.
+
+<Shot
+  name="live/linear-delegate"
+  alt="The issue FAC-107 in Linear, delegated to Factoree."
+  caption="The delegation in Linear starts the run."
+/>
+
+## 2. Factoree reports its progress in Linear
+
+Factoree reads the issue and the code, and freezes the criteria before the implementer starts. It posts each step in the same thread. It also asks there, when only a person can decide.
+
+<Shot
+  name="live/linear-progress"
+  alt="The Linear thread of FAC-107 with the progress of the run."
+  caption="The thread shows each step of the run."
+/>
+
+## 3. The run page shows the work
+
+An agent changes the code in a sandbox. Factoree then checks the change in a new sandbox that the agent did not touch. The run page shows the facts of the run and each stage. This run needed no repair and cost $0.04 in model fees.
+
+<Shot
+  name="run-page"
+  alt="The run page of FAC-107 with the status READY_FOR_HUMAN, the facts at the left and the stages at the right."
+  caption="The run page of FAC-107."
+/>
+
+## 4. Each criterion has a result
+
+Factoree runs the check of each criterion and records the result per attempt. In this run, all five criteria passed in attempt 1. Factoree runs the same checks on the base commit too. Four of them failed there, so they prove the change. The fifth passed there, because the text "2 titles" was correct before. When a check fails after the change, Factoree gives the failure to the implementer for a [repair](/concepts/run/repair/).
+
+<Shot
+  name="run-criteria"
+  alt="The five assertions of the run for FAC-107, each with its statement and the result PASS."
+  caption="Each criterion has a result and evidence."
+/>
+
+## 5. Factoree opens the pull request
+
+When all checks pass, Factoree publishes the patch that it checked. The body of the pull request says what changed, where to look first, each criterion with its result, and what Factoree did not prove.
+
+<Shot
+  name="live/github-pr"
+  alt="The pull request of Factoree on GitHub, with the summary and the criteria in its body."
+  caption="The pull request on GitHub."
+/>
+
+## 6. The proof pack arrives in Linear
+
+The proof pack starts with the items that need your attention. The visual evidence and the checks follow. A link opens `proof-pack.json`, which holds all facts.
+
+<Shot
+  name="live/linear-proof-pack"
+  alt="The proof pack of the run in the Linear thread."
+  caption="The proof pack is the delivery record of the run."
+/>
+
+## 7. Factoree follows the pull request
+
+The check `Factoree` on the pull request says what Factoree does now, why, and what comes next. It never fails, so it never blocks a merge. A finding of a review app, a failed CI check, a request of a person or a conflict with the base branch can start a follow-up run. That run pushes a new verified commit to the same pull request, or it answers and pushes nothing.
+
+<Shot
+  name="live/github-state-check"
+  alt="The Factoree check on the pull request, with its state and the next step."
+  caption="The state check on GitHub."
+/>
+
+## 8. A person merges
+
+A person reviews the pull request and merges it. Factoree then moves the issue to a completed status, if nobody changed the status in the meantime. It reports the deploys of the merged change for 14 days.
+
+The page **Pull requests** lists the pull requests that Factoree published.
+
+<Shot
+  name="pull-requests-list"
+  alt="The Pull requests page, with the state, the checks, the review and the next step of each pull request."
+  caption="All pull requests of the workspace on one page."
+/>
+
+## Next
+
+- [How a run works](/concepts/run/overview/): the same path with each rule.
+- [First run](/start/first-run/): do it on your own install.
+- [Review a pull request](/guides/work/review-a-pull-request/): what to read before you merge.

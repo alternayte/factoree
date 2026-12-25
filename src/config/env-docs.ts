@@ -15,7 +15,7 @@ export interface EnvDoc {
 }
 
 const GATEWAYS = "the context gateway and the retro gateway";
-const OBJECT_STORE = "**Settings > Install > Object store**";
+const OBJECT_STORE = "**Install settings > Object store**";
 const objectStore = (field: string): EnvDoc => ({
   purpose: `The ${field} of the object store. It wins over the install setting.`,
   readBy: ["api", "worker"],
@@ -85,7 +85,7 @@ export const ENV_DOCS: Record<keyof typeof ENV_FIELDS, EnvDoc> = {
     purpose:
       "Where Factoree puts new evidence. It wins over the install setting. When it is not set, the install setting decides.",
     readBy: ["api", "worker"],
-    locks: "**Settings > Install > Evidence store**",
+    locks: "**Install settings > Evidence store**",
   },
   FACTOREE_EVIDENCE_LOCAL_ROOT: {
     purpose: "The directory of the evidence when the evidence store is `filesystem`.",
@@ -104,12 +104,12 @@ export const ENV_DOCS: Record<keyof typeof ENV_FIELDS, EnvDoc> = {
   FACTOREE_WEB_SEARCH_EXA_API_KEY: {
     purpose: "The Exa API key for the web research of the retro agent. It wins over the install setting.",
     readBy: ["api", "worker"],
-    locks: "**Settings > Install > Web search**",
+    locks: "**Install settings > Web search**",
   },
   FACTOREE_SELF_RETRO_CREDENTIAL: {
     purpose: "The model credential of the self retro. It wins over the install setting.",
     readBy: ["api", "worker"],
-    locks: "**Settings > Install > Self retro**, the credential fields",
+    locks: "**Install settings > Self retro**, the credential fields",
   },
   FACTOREE_SELF_RETRO_CREDENTIAL_NAME: {
     purpose:

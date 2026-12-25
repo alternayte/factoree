@@ -1,0 +1,109 @@
+---
+title: Map private registries
+description: "Point a package source on a private network to a registry that the sandbox can reach, with no change to the repository."
+since: 0.33.0
+specs: [registry-mapping]
+sidebar:
+  order: 9
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A sandbox reaches only hosts on the public internet. When a lockfile names a feed on your private network, the bootstrap fails. A [registry mapping](/reference/glossary/#registry-mapping) replaces the address of that feed inside each sandbox. The repository and the pull request keep the private address.
+
+## Select the correct tool
+
+| Your registry | Use |
+|---|---|
+| Public address, no login | **Allowed domains** |
+| Public address, with a login | A [host credential](/guides/configure/secrets-and-host-credentials/#add-a-host-credential) |
+| Private network | A registry mapping to a public copy, and a host credential for that copy when it needs a login |
+
+The public copy can be GitHub Packages, a cloud feed such as Azure Artifacts or JFrog Cloud, or a proxy with a public address. It must serve the same packages with the same versions. A lockfile holds a hash for each package, so a different file fails.
+
+## Add a mapping
+
+<Steps>
+
+1. Make the packages available on a registry with a public address.
+2. Open **Registry mappings** on the product page and click **Add mapping**.
+3. Select the **Kind** and fill in the two fields.
+4. Save the mapping.
+5. Make the target host reachable. Add a host credential for it, or add it to **Allowed domains**. A mapping itself opens no host.
+6. Click **Run setup again** for each repository that uses the feed. The report lists each mapping and the number of files that it changed.
+
+</Steps>
+
+<Shot name="products-registry-mappings" alt="Two registry mappings: a URL prefix and a Go module path that point a private source to a host the sandbox can reach." />
+
+### npm
+
+Kind **URL prefix**:
+
+| Field | Value |
+|---|---|
+| **Private URL prefix** | `https://npm.acme.internal/repository/npm/` |
+| **Target URL prefix** | `https://acme.jfrog.io/artifactory/api/npm/npm/` |
+
+Factoree changes the address in `.npmrc` and in each `resolved` line of `package-lock.json`. The target host `acme.jfrog.io` needs a login, so add a host credential of the kind Header for it, with the path prefix `/artifactory/api/npm/npm/`.
+
+### NuGet
+
+Kind **URL prefix**:
+
+| Field | Value |
+|---|---|
+| **Private URL prefix** | `https://nuget.acme.internal/v3/` |
+| **Target URL prefix** | `https://nuget.pkg.github.com/acme/` |
+
+The source `https://nuget.acme.internal/v3/index.json` in `nuget.config` becomes `https://nuget.pkg.github.com/acme/index.json`. Add the host credential for `nuget.pkg.github.com` with its redirect hosts.
+
+### Go
+
+Kind **Go module path**:
+
+| Field | Value |
+|---|---|
+| **Module path prefix** | `git.acme.example/team` |
+| **GOPROXY URL** | `https://goproxy.acme.example` |
+
+Factoree sets `GOPROXY`, `GOPRIVATE`, `GONOSUMDB` and `GONOPROXY` in the sandbox, and changes no file. `go.sum` still checks each module.
+
+### Container images
+
+A mapping replaces URLs that start with `https://`. An image name, such as `registry.acme.internal/app:1`, is not a URL, so no mapping changes it. Push the image to a registry with a public address, use that name in `.factoree/compose.yaml`, and add a host credential of the kind Registry login. See [Services and fakes](/guides/configure/services-and-fakes/#change-a-service-for-factoree-only).
+
+## The rules for a URL prefix
+
+- Both prefixes start with `https://` and end with `/`.
+- A prefix holds no user name, no password and no space.
+- The host has a dot in its name.
+- No private prefix is the start of another private prefix.
+- Each target is used one time.
+- A product has at most 16 mappings.
+
+Factoree refuses the save and names the rule, for example: `Registry mapping 1: the source "https://npm.acme.internal" must end with "/", so it matches no other host or path.`
+
+## How it works in a run
+
+1. After the checkout and before the bootstrap, Factoree replaces each private prefix in the text files of the repository. This includes the lockfiles, the registry files, the scripts and the commands of `.factoree/config.yaml`.
+2. The agents and the checks work with the target addresses.
+3. When Factoree captures the patch, it puts the private addresses back. A package that the agent added also gets the private address.
+
+A run keeps the mappings that it started with. A change of a mapping applies to the next run.
+
+## When it fails
+
+| What you see | What to do |
+|---|---|
+| The message names a file that already holds the target prefix | The repository uses the target address itself. Factoree could not put the correct address back. Select a different target path |
+| "The Go registry mapping of … cannot apply" | A pattern in `GOPRIVATE` or `GONOPROXY` is wider than the mapping. Map the wider prefix, or make the pattern narrower |
+| The bootstrap gets a `401` from the target | Add or correct the host credential |
+| The bootstrap cannot reach the target | Add the host to **Allowed domains**, or check that it has a public address |
+| A hash in the lockfile does not match | The public copy holds a different file for this version |
+
+## Next
+
+- [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/)
+- [Egress and credentials](/concepts/system/egress-and-credentials/)
+- [Repository setup problems](/troubleshoot/repository-setup-problems/)
