@@ -10,13 +10,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The documentation site https://factoree-docs.pages.dev. It says what Factoree is, how it works stage by stage, and how to install, connect, run and repair it, with screenshots and diagrams. A coding agent reads the same pages as Markdown from `/llms.txt` (docs/specs/docs-site.md, DI-21.635 to DI-21.647).
 - Each operation of the HTTP API has a summary and says who may call it.
+
+### Changed
+
+- `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
+
+### Fixed
+
+- The Install settings page no longer says that a change of the master key breaks every open link. Each link has its own token since 0.29.0.
+- The table Repositories of a product wraps its buttons on a narrow screen, so no button is cut off.
+
+## [0.48.1] - 2026-12-25
+
+Upgrade soon. This release holds a security repair for an install with two or more Linear workspaces. It needs no drain mode. The advisory with the details follows on GitHub.
+
+### Added
+
 - "Reconnect" on the Workspaces page gets a new Linear token for a workspace. Factoree checks every 15 minutes whether Linear accepts the token of each workspace, and the Workspaces, Products and Runs pages warn when it does not (#273, DI-21.652). Migration `20261231172200_linear_token_refused` adds one nullable column.
 - "Add installation" on the Workspaces page binds a GitHub App installation that was made after setup.
 - Install settings takes a new GitHub webhook secret.
 
 ### Changed
 
-- `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
 - Only an admin of the setup workspace opens the Temporal UI (DI-21.649).
 - An administration call that names two Linear workspaces gets 400, and the key routes of the sign-in library are closed. Factoree's own API key page and routes do not change (DI-21.650).
 - A person who leaves the Linear workspace loses access to Factoree within 15 minutes, also through an API key. A changed admin role applies in the same time (DI-21.658).
@@ -24,8 +39,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The Install settings page no longer says that a change of the master key breaks every open link. Each link has its own token since 0.29.0.
-- The table Repositories of a product wraps its buttons on a narrow screen, so no button is cut off.
 - The product page shows the nine default risk caps of a product, and a save no longer removes them (#274, DI-21.651). **Check each product that you saved before this release:** if Policy says "No risk caps." and you want them, add `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure` and `secrets` with L2.
 - Error watch and QA sweeps start their check sandboxes only on the sandbox providers that the product allows (DI-21.648).
 - A setup that starts after a change of the product allow list runs, and no longer ends as "no change" (DI-21.655).
