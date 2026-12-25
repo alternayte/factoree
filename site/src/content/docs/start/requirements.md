@@ -37,7 +37,7 @@ One URL serves the UI, the API and the webhooks, for example `https://factoree.e
 
 Linear and GitHub must reach their webhook path from the internet. Each webhook carries a signature, and Factoree refuses a wrong one.
 
-You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. This variable is in **Preview**.
+You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. When the variable is empty, the sandboxes use the public URL. This variable is in **Preview**.
 
 ## Accounts and rights
 

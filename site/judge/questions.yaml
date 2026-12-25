@@ -878,7 +878,7 @@
     - "Run the rotate-key command of the image. It re-encrypts every stored credential in one transaction."
     - "Run it again: it must report 0 changes. Then remove FACTOREE_MASTER_KEY_PREVIOUS and roll again."
     - "Every browser session ends. API keys keep working."
-    - "It does not change the GitHub App key or the Linear secrets. Change those at the provider if the person saw them."
+    - "It does not change the GitHub App key or the Linear secrets. Install settings has fields for new Linear secrets, and no field for a new GitHub App key."
   wrong:
     - "Replace FACTOREE_MASTER_KEY and restart."
     - "Remove the old key before rotate-key runs."

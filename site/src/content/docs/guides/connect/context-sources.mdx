@@ -15,7 +15,7 @@ A context source lets a [run](/reference/glossary/) read documents that are not 
 | Linear, always on | The issue, its comments and images, and each human answer of the run | `work_item_decision`, the highest |
 | Repository, always on | ADRs, docs, the README, OpenAPI, AsyncAPI, proto and GraphQL contracts, source and tests | Set by the file kind |
 | Backstage | The catalog entity of the repository and its neighbours one hop away: owner, system, dependencies, provided and consumed APIs. At most 50 entities by default. | `declarative_catalog` |
-| MCP server | The items that the discover tool of your server returns | `prose_documentation`. You can change it. |
+| MCP server | The items that the discover tool of your server returns | `prose_documentation`, a low class that loses against a machine-readable contract. You can change it. |
 | llms.txt | The pages of one docs site whose title, description or path match the search | `prose_documentation`. You can change it. |
 | GitHub repository | The ADRs, docs and contracts of one other repository whose path or text match the search | Set by the file kind |
 

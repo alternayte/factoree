@@ -37,7 +37,7 @@ The refiner can add a repository when it cites the file and the line that prove 
 
 When one repository calls an interface of another, the first is the consumer and the second is the provider. Factoree records the link only with a file and a line in the consumer that show the call.
 
-The check sandbox verifies every repository of the set. It adds two checks for a linked pair:
+The check sandbox verifies every repository of the set. It does no [base run](/concepts/run/validate-and-review/#the-base-run). It adds two checks for a linked pair:
 
 - **The wired pair.** The provider and the consumer run together. The preview of the provider answers in place of the [fake](/reference/glossary/) that the consumer normally uses. This needs a label on the fake: `factoree.fake.repository` with the full name of the provider repository.
 - **The in-between check.** The consumer without its change runs against the changed provider. This is the state after you merge the provider and before you merge the consumer.

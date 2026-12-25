@@ -97,7 +97,7 @@ Merge the pull requests in the order that Factoree gives. The provider of an int
 
 ## Delegate a blocked issue
 
-You can delegate an issue before its blockers are done. The run waits as `WAITING_FOR_BLOCKERS` and uses no sandbox. Linear shows "Waiting for FAC-106 to complete. Factoree starts this issue when it does."
+You can delegate an issue before its blockers are done. The run waits as `WAITING_FOR_BLOCKERS`. It holds no run slot and no sandbox. Linear shows "Waiting for FAC-106 to complete. Factoree starts this issue when it does."
 
 The run starts when each blocker is completed or canceled. Factoree reads the blockers each minute. To start now, remove the relation in Linear. When the pull request of a blocker closes without a merge, Factoree says so and continues to wait.
 

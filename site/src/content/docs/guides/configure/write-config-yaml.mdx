@@ -77,7 +77,7 @@ preview:
 - The command must start every process that the app needs, and keep running.
 - `timeoutSeconds` is required, and 600 is the maximum.
 - The app sees each request as `localhost:3000`, so it needs no allowed host for Factoree.
-- Set `readySelector` when the page shows its markup before its buttons work.
+- `readyUrl` proves only that the server answers. When the page shows its markup before its buttons work, let the app add a marker element after it is ready, and name it in `readySelector`.
 
 Without a preview, Factoree cannot check a page or an HTTP route.
 

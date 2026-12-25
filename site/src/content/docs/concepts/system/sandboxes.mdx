@@ -19,7 +19,7 @@ A run has a work sprite, check sprites and a base sprite. A sprite is a sandbox 
 | Check sprite | The base commit plus the captured patch | Factoree and the user validator, or the reviewer | One attempt |
 | Base sprite | The base commit plus the test files of the patch that a criterion names | Factoree only | One base run. Factoree deletes it at once. |
 
-Each attempt gets two new check sprites. The first one runs the verify commands and the user validation. The second one hosts the reviewer.
+An agent can leave state in its sandbox: changed files, installed packages, running processes. A check that passes there proves nothing about the patch alone. So each attempt gets two new check sprites, which hold the base commit and the captured patch, and nothing else of the agent. The first one runs the verify commands and the user validation. The second one hosts the reviewer.
 
 ```mermaid
 flowchart LR

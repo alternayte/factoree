@@ -23,7 +23,7 @@ An upgrade replaces the image of the API and the worker, and migrates the databa
 
 3. [Back up](/operate/back-up-and-restore/) the databases. A backup is the only way back over more than one release.
 
-4. When the notes say that open runs cannot continue, turn on [drain mode](/operate/drain-mode/) and wait until no run is open.
+4. Decide about the open runs. The safe order for every upgrade: turn on [drain mode](/operate/drain-mode/), wait until no run is open, and then upgrade. New runs wait as `WAITING_FOR_UPDATE`, and the worker of the new release starts them. You need this order when the notes say that open runs cannot continue.
 
 </Steps>
 

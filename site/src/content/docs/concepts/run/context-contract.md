@@ -9,7 +9,7 @@ The [context contract](/reference/glossary/#context-contract) is the frozen list
 
 Factoree builds the contract itself, before a sandbox starts. It reads the files through GitHub and runs no code of the repository.
 
-**In:** the goal and the target repositories. **Out:** a contract with a SHA-256, and a pinned base commit for each repository.
+**In:** the goal and the target repositories. **Out:** a contract with a SHA-256, and a pinned base commit for each repository. An edit of the issue after this point changes nothing in the run. The set of repositories closes with the [validation contract](/concepts/run/validation-contract/).
 
 ```mermaid
 flowchart TD
