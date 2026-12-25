@@ -234,7 +234,7 @@ function ProviderRow({
       </p>
       {provider.problem ? <Alert tone="danger">{provider.problem}</Alert> : null}
       {provider.downUntil && provider.downReason ? (
-        <Alert tone="warning">The last work sprite create failed: {provider.downReason}</Alert>
+        <Alert tone="warning">The last sandbox create failed: {provider.downReason}</Alert>
       ) : null}
       <ErrorAlert error={remove.error} />
       <ErrorAlert error={toggle.error} />

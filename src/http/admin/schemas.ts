@@ -282,6 +282,7 @@ export const installSettingsUpdateSchema = z
       .object({
         baseUrl: z.string().url(),
         apiBaseUrl: z.string().url(),
+        webhookSecret: z.string().min(1),
       })
       .partial()
       .strict(),
@@ -597,6 +598,8 @@ export const apiKeySchema = z.object({
 });
 
 export const membershipSchema = z.object({
+  /** Issue #273. Linear refuses the stored token of this workspace, so an admin must reconnect it. */
+  linearTokenRefused: z.boolean(),
   tenantId: z.string(),
   linearWorkspaceId: z.string(),
   workspaceName: z.string(),
@@ -621,7 +624,7 @@ export const workspaceSchema = z.object({
   name: z.string(),
   admin: z.boolean(),
   linearInstallation: z
-    .object({ expiresAt: z.string().nullable(), refreshable: z.boolean(), scopes: z.array(z.string()) })
+    .object({ expiresAt: z.string().nullable(), refreshable: z.boolean(), refusedAt: z.string().nullable(), scopes: z.array(z.string()) })
     .nullable(),
   githubInstallations: z.array(z.object({ githubInstallationId: z.string(), accountLogin: z.string() })),
   productCount: z.number(),

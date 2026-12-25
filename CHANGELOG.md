@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-25
+
+Upgrade soon. This release holds a security repair for an install with two or more Linear workspaces. It needs no drain mode. The advisory with the details follows on GitHub.
+
+### Added
+
+- "Reconnect" on the Workspaces page gets a new Linear token for a workspace. Factoree checks every 15 minutes whether Linear accepts the token of each workspace, and the Workspaces, Products and Runs pages warn when it does not (#273, DI-21.652). Migration `20261231172200_linear_token_refused` adds one nullable column.
+- "Add installation" on the Workspaces page binds a GitHub App installation that was made after setup.
+- Install settings takes a new GitHub webhook secret.
+
+### Changed
+
+- Only an admin of the setup workspace opens the Temporal UI (DI-21.649).
+- An administration call that names two Linear workspaces gets 400, and the key routes of the sign-in library are closed. Factoree's own API key page and routes do not change (DI-21.650).
+- A person who leaves the Linear workspace loses access to Factoree within 15 minutes, also through an API key. A changed admin role applies in the same time (DI-21.658).
+- A member with no admin role can revoke the member's own API key.
+
+### Fixed
+
+- The product page shows the nine default risk caps of a product, and a save no longer removes them (#274, DI-21.651). **Check each product that you saved before this release:** if Policy says "No risk caps." and you want them, add `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure` and `secrets` with L2.
+- Error watch and QA sweeps start their check sandboxes only on the sandbox providers that the product allows (DI-21.648).
+- A setup that starts after a change of the product allow list runs, and no longer ends as "no change" (DI-21.655).
+- Two sandbox providers with one priority and no limit share the runs (DI-21.656).
+- `PUT /admin/github-installations` reads the repositories of the installation at once, so a known repository leaves a removed installation.
+- A Linear delivery with an old timestamp no longer shows as a webhook secret mismatch.
+- The pull request body keeps `<n>` in a criterion (DI-21.657).
+- Error messages and hints name the page that repairs the fault: a runner is chosen on the product page, not in `.factoree/config.yaml`.
+
 ## [0.48.0] - 2026-12-24
 
 ### Added

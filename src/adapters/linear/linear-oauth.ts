@@ -1,4 +1,4 @@
-import type { LinearOAuthPort, RefreshedLinearToken } from "~/domain/products/linear-token-provider.js";
+import { RefreshRefusedError, type LinearOAuthPort, type RefreshedLinearToken } from "~/domain/products/linear-token-provider.js";
 
 /** SDD section 59. The Linear token endpoint. */
 const TOKEN_URL = "https://api.linear.app/oauth/token";
@@ -49,7 +49,8 @@ export const createLinearOAuthClient = (options: LinearOAuthOptions): LinearOAut
 
       if (!response.ok) {
         // The status alone. A body from a token endpoint can carry a credential.
-        throw new Error(`the Linear token endpoint answered ${response.status}`);
+        const message = `the Linear token endpoint answered ${response.status}`;
+        throw response.status === 400 || response.status === 401 ? new RefreshRefusedError(message) : new Error(message);
       }
 
       const parsed = (await response.json()) as TokenResponse;

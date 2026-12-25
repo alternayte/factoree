@@ -149,11 +149,12 @@ export type PreparedSetup =
 
 /**
  * docs/specs/setup-speed-and-history.md. The setup input key: the SHA-256 of the head SHA and the
- * rendered setup prompt, with fixed text where the sandbox paths go.
+ * rendered setup prompt, with fixed text where the sandbox paths go, and the product allow list, so
+ * a setup after a denied host was allowed is not skipped.
  */
-export const setupInputKeyOf = (headSha: string, prompt: SetupPromptInputs): string =>
+export const setupInputKeyOf = (headSha: string, prompt: SetupPromptInputs, allowedDomains: readonly string[] = []): string =>
   createHash("sha256")
-    .update(JSON.stringify({ headSha, prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: "<repository>", appChangesPath: "<app changes file>", sourcesPath: "<sources file>", leftOutPath: "<left-out file>", probeInputsPath: "<probe inputs file>" }) }))
+    .update(JSON.stringify({ headSha, ...(allowedDomains.length === 0 ? {} : { allowedDomains: [...allowedDomains].sort() }), prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: "<repository>", appChangesPath: "<app changes file>", sourcesPath: "<sources file>", leftOutPath: "<left-out file>", probeInputsPath: "<probe inputs file>" }) }))
     .digest("hex");
 
 /** The agent session of one setup, and what it wrote. */
@@ -1231,7 +1232,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         // new shipped schema changes the setup input key.
         ...(openSpecFiles === null ? {} : { openSpecFiles: openSpecFilesPromptOf(openSpecFiles) }),
       };
-      const inputKey = setupInputKeyOf(headSha, prompt);
+      const inputKey = setupInputKeyOf(headSha, prompt, product.allowedDomains);
       await dependencies.setups.update(setup.id, { inputKey });
 
       const latest = await dependencies.setups.latestEnded(setup.productId, setup.repositoryFullName, setup.createdAt);

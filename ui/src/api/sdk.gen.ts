@@ -273,6 +273,9 @@ import type {
   PutContextSourceData,
   PutContextSourceErrors,
   PutContextSourceResponses,
+  PutGitHubInstallationData,
+  PutGitHubInstallationErrors,
+  PutGitHubInstallationResponses,
   PutHostCredentialsData,
   PutHostCredentialsErrors,
   PutHostCredentialsResponses,
@@ -1344,6 +1347,33 @@ export const listBudgetWarnings = <ThrowOnError extends boolean = false>(
     ],
     url: "/admin/budget-warnings",
     ...options,
+  });
+
+/**
+ * Binds a GitHub App installation to a workspace and reads its repositories
+ */
+export const putGitHubInstallation = <ThrowOnError extends boolean = false>(
+  options: Options<PutGitHubInstallationData, ThrowOnError>,
+): RequestResult<PutGitHubInstallationResponses, PutGitHubInstallationErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutGitHubInstallationResponses, PutGitHubInstallationErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/github-installations",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 export const listRepositorySetups = <ThrowOnError extends boolean = false>(

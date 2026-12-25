@@ -29,6 +29,7 @@ Live checks outside a spec line. They have no row, and no feature waits for them
 Passes before a spec change. The spec changed after the pass, so the row is `not run`:
 
 - run-recovery line 3: the FAC-73 follow-up run 81d9ae73 on 0.4.1 dropped a criterion and published alternayte/c-dash#25. The spec changed on 2026-11-10.
+- run-visibility lines 1 to 4: signed off by the operator of the client install on 0.38.0, 2026-12-09. The spec changed on 2026-12-25.
 
 ## agent-reattach
 
@@ -970,10 +971,10 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
-| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
-| 3 | An admin opens `/temporal` and sees the run's workflow history. A member who is not an admin gets 404. A request with no session gets 404. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
-| 4 | The Temporal UI shows no terminate or signal action. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | dfcd45c95fffe07d47dccfedfd9f1eb67da9ab9c |
+| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
+| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | not run | by hand |  |  |  |  |  |
+| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
 
 ## run-workflow-structure
 

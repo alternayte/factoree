@@ -11,6 +11,8 @@ export interface Membership {
   tenantId: string;
   linearWorkspaceId: string;
   workspaceName: string;
+  /** Issue #273. Linear refuses the stored token of this workspace. */
+  linearTokenRefused: boolean;
   /** A Linear workspace admin is a Factoree admin of that workspace. */
   admin: boolean;
 }
@@ -36,7 +38,8 @@ export class NotAMemberError extends Error {
 /**
  * docs/specs/release-0-1-0.md. Records what Linear reported at sign-in. A viewer of a workspace
  * that holds no Factoree installation loses any membership it had, so a user who left the
- * workspace, or moved to another one, is refused at the hook.
+ * workspace, or moved to another one, is refused at the hook. Between two sign-ins the check of the
+ * app token keeps the memberships current (DI-21.658).
  */
 export const recordLinearMember = async (prisma: FactoreePrismaClient, viewer: LinearViewer): Promise<void> => {
   const tenant = await prisma.tenant.findUnique({ where: { linearWorkspaceId: viewer.organizationId } });
@@ -79,13 +82,14 @@ export const principalFor = async (
   if (accounts.length === 0) return null;
   const members = await prisma.linearMember.findMany({
     where: { linearUserId: { in: accounts.map((account) => account.accountId) } },
-    include: { tenant: true },
+    include: { tenant: { include: { installations: { select: { tokenRefusedAt: true } } } } },
   });
   if (members.length === 0) return null;
   const memberships = members.map((member) => ({
     tenantId: member.tenantId,
     linearWorkspaceId: member.tenant.linearWorkspaceId,
     workspaceName: member.tenant.name,
+    linearTokenRefused: member.tenant.installations.some((installation) => installation.tokenRefusedAt !== null),
     admin: member.admin,
   }));
   return {

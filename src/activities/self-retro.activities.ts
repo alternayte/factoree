@@ -111,7 +111,7 @@ export const createSelfRetroActivities = (dependencies: SelfRetroActivityDepende
     const credential = effectiveSelfRetroCredential(settings, dependencies.credentialEnv);
     const runnerName = settings.runner ?? SELF_RETRO_DEFAULT_RUNNER;
     if (credential === null) {
-      return { costUsd: 0, failure: await recordFailure(selfRetroId, `The self retro holds no runner credential. Add one in Settings > Install > Self retro, or set FACTOREE_SELF_RETRO_CREDENTIAL.`) };
+      return { costUsd: 0, failure: await recordFailure(selfRetroId, `The self retro holds no runner credential. Add one in Install settings > Self retro, or set FACTOREE_SELF_RETRO_CREDENTIAL.`) };
     }
     dependencies.redactor.addSecret(credential.value);
     assertRunnerCredential(credential.name, credential.value);

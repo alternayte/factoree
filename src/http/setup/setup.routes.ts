@@ -137,7 +137,7 @@ const installationSchema = z.object({ installationId: z.string().regex(/^\d+$/) 
 
 /**
  * docs/specs/sandbox-provider-spillover.md. The setup step names the first sandbox provider and the
- * image settings of the install. More providers are added in Settings > Install.
+ * image settings of the install. More providers are added in Install settings.
  */
 const sandboxSchema = installSettingsUpdateSchema.shape.sandbox
   .unwrap()
@@ -634,7 +634,7 @@ export const registerSetupRoutes = (app: FastifyInstance, dependencies: SetupRou
           maxLive: maxLive === undefined ? (same?.maxLive ?? null) : maxLive,
           vcpus: vcpus === undefined ? (same?.vcpus ?? null) : vcpus,
           memoryMb: memoryMb === undefined ? (same?.memoryMb ?? null) : memoryMb,
-          // docs/specs/sandbox-memory-and-size.md. Settings > Install sets the budget and the maximum.
+          // docs/specs/sandbox-memory-and-size.md. Install settings sets the budget and the maximum.
           memoryBudgetMb: same?.memoryBudgetMb ?? null,
           maxVcpus: same?.maxVcpus ?? null,
           maxMemoryMb: same?.maxMemoryMb ?? null,

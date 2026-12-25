@@ -85,6 +85,13 @@ describe("the pull request body (AT-29, docs/specs/pr-body-for-humans.md)", () =
   });
 });
 
+describe("a criterion with angle brackets", () => {
+  it("keeps <n> visible on GitHub, and leaves a code span as it is", () => {
+    const body = buildPullRequestBody(facts({ proof: { ...facts().proof!, notBuilt: ["Shows <n> titles in `<b>`"] } }));
+    expect(body).toContain("- Shows \\<n> titles in `<b>`");
+  });
+});
+
 describe("the owned block (DI-21.217)", () => {
   it("replaces only the owned block and keeps a human's text outside it", () => {
     const first = `Human note above.\n\n${renderOwnedBlock(facts({ repairCount: 0 }))}\n\nHuman note below.`;

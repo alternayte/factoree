@@ -7,6 +7,7 @@ import { Select } from "@/components/form";
 import { Alert, Badge, Empty, ErrorAlert, PageHeader, SkeletonTable, TableCard } from "@/components/layout";
 import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import { LinearTokenAlert } from "@/features/workspaces/linear-token-alert";
 import { pickWorkspace } from "@/lib/workspace";
 import { WorkspacePicker } from "@/features/products/workspace-picker";
 import { BudgetWarnings } from "@/features/products/cost-limits";
@@ -120,6 +121,7 @@ export function RunsPage({ search }: { search: RunsSearch }) {
         title={<PreviewTitle features={["run-visibility", "blocked-by-wait"]}>Runs</PreviewTitle>}
         description="Every run of the workspace, newest first: what it worked on, how it ended, how long it took and what it cost."
       />
+      <LinearTokenAlert workspace={workspace} />
       <BudgetWarnings linearWorkspaceId={linearWorkspaceId} />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <WorkspacePicker memberships={memberships} current={workspace} />

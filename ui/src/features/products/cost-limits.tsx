@@ -154,7 +154,7 @@ export function CostLimitsSection({
               />
             )}
           </Field>
-          <Field label="Monthly budget (USD)" hint="Empty for no monthly budget. Runs, setup runs and retros count.">
+          <Field label="Monthly budget (USD)" hint="Empty for no monthly budget. Runs, setup runs, retros, test reviews, error investigations and QA sweeps count.">
             {(props) => (
               <Input
                 {...props}

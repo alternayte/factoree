@@ -114,6 +114,16 @@ const oneLine = (text: string, limit = 400): string => {
   return flat.length <= limit ? flat : `${flat.slice(0, limit - 1)}…`;
 };
 
+/**
+ * One line of prose. GitHub drops `<n>` as an unknown HTML tag, so the reader would see a sentence
+ * with a hole. A backslash keeps it. A code span in the text is literal already.
+ */
+const prose = (text: string, limit?: number): string =>
+  oneLine(text, limit)
+    .split(/(`[^`]*`)/)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/<(?=[a-z/!?])/gi, "\\<")))
+    .join("");
+
 /** The web URL of the repository of a pull request URL, such as `https://github.com/acme/app`. */
 export const repositoryUrlOf = (pullRequestUrl: string): string | null => {
   const match = /^(https:\/\/[^/]+\/[^/]+\/[^/]+)\/pull\/\d+\/?$/.exec(pullRequestUrl);
@@ -140,23 +150,23 @@ const lineRange = (entry: WhereToLookEntry): string =>
 
 const whereToLookLine = (entry: WhereToLookEntry, target: PullRequestBodyFacts["linkTarget"]): string => {
   const label = `\`${entry.path}${lineRange(entry)}\``;
-  if (target === null) return `- ${label}: ${oneLine(entry.reason, 300)}`;
+  if (target === null) return `- ${label}: ${prose(entry.reason, 300)}`;
   const anchor = entry.startLine === null ? "" : `#L${String(entry.startLine)}${entry.endLine === null || entry.endLine === entry.startLine ? "" : `-L${String(entry.endLine)}`}`;
   const url = `${target.repositoryUrl}/blob/${target.commitSha}/${entry.path.split("/").map(encodeURIComponent).join("/")}${anchor}`;
-  return `- [${label}](${url}): ${oneLine(entry.reason, 300)}`;
+  return `- [${label}](${url}): ${prose(entry.reason, 300)}`;
 };
 
 const criterionLine = (criterion: BodyCriterion): string => {
   const evidence = criterion.evidence.length === 0 ? "" : ` (${criterion.evidence.map((item) => `[${item.label}](${item.url})`).join(", ")})`;
-  const reason = criterion.result === "PASS" || criterion.reason.trim() === "" ? "" : ` ${oneLine(criterion.reason, 300)}`;
-  const implied = criterion.impliedBy == null ? "" : ` Implied by the ticket sentence "${oneLine(criterion.impliedBy, 300)}".`;
-  return `- **${RESULT_WORDS[criterion.result]}:** ${oneLine(criterion.statement, 300)}${evidence}${reason}${implied}`;
+  const reason = criterion.result === "PASS" || criterion.reason.trim() === "" ? "" : ` ${prose(criterion.reason, 300)}`;
+  const implied = criterion.impliedBy == null ? "" : ` Implied by the ticket sentence "${prose(criterion.impliedBy, 300)}".`;
+  return `- **${RESULT_WORDS[criterion.result]}:** ${prose(criterion.statement, 300)}${evidence}${reason}${implied}`;
 };
 
 const forYourEyeLines = (item: BodyForYourEye): string[] => {
-  const head = `- On \`${oneLine(item.route, 200)}\`: ${oneLine(item.statement, 300)}`;
-  if (item.screenshotUrl === null) return [`${head} Factoree has no screenshot: ${oneLine(item.reason ?? "no reason was recorded.", 300)}`];
-  return [head, "", `  ![screenshot of ${oneLine(item.route, 80)}](${item.screenshotUrl})`];
+  const head = `- On \`${oneLine(item.route, 200)}\`: ${prose(item.statement, 300)}`;
+  if (item.screenshotUrl === null) return [`${head} Factoree has no screenshot: ${prose(item.reason ?? "no reason was recorded.", 300)}`];
+  return [head, "", `  ![screenshot of ${prose(item.route, 80)}](${item.screenshotUrl})`];
 };
 
 const sinceLines = (since: BodySinceLastCommit): string[] => [
@@ -164,9 +174,9 @@ const sinceLines = (since: BodySinceLastCommit): string[] => [
   "",
   `${oneLine(since.startedBy, 400)} started this commit.${since.decided ? " A human decision outranks every other request." : ""}`,
   ...(since.fixed.length + since.dropped.length + since.ciFailures.length === 0 ? [] : [""]),
-  ...since.ciFailures.map((check) => `- Fixed the failed check ${oneLine(check, 200)}.`),
-  ...since.fixed.map((item) => `- Fixed at \`${oneLine(item.place, 200)}\`: ${oneLine(item.change, 400)}`),
-  ...since.dropped.map((item) => `- Did not change \`${oneLine(item.place, 200)}\`: ${oneLine(item.reason, 400)}`),
+  ...since.ciFailures.map((check) => `- Fixed the failed check ${prose(check, 200)}.`),
+  ...since.fixed.map((item) => `- Fixed at \`${oneLine(item.place, 200)}\`: ${prose(item.change, 400)}`),
+  ...since.dropped.map((item) => `- Did not change \`${oneLine(item.place, 200)}\`: ${prose(item.reason, 400)}`),
   "",
 ];
 
@@ -194,7 +204,7 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
     const edits = proof.testEdits ?? [];
     if (edits.length > 0) {
       lines.push("### Edited and deleted tests", "", "The independent reviewer says which criterion each edit serves. It is a guide, not evidence.", "");
-      lines.push(...edits.map((edit) => `- \`${oneLine(edit.path, 200)}\`: ${oneLine(edit.reason, 300)}`), "");
+      lines.push(...edits.map((edit) => `- \`${oneLine(edit.path, 200)}\`: ${prose(edit.reason, 300)}`), "");
     }
     if (proof.sinceLastCommit !== null) lines.push(...sinceLines(proof.sinceLastCommit));
     if (proof.criteria.length + proof.implied.length + proof.notBuilt.length > 0) {
@@ -204,12 +214,12 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
         lines.push(
           "Factoree also took these criteria, because a ticket sentence implies them:",
           "",
-          ...proof.implied.map((item) => `- ${oneLine(item.statement, 300)} (the ticket says "${oneLine(item.quote, 300)}")`),
+          ...proof.implied.map((item) => `- ${prose(item.statement, 300)} (the ticket says "${prose(item.quote, 300)}")`),
           "",
         );
       }
       if (proof.notBuilt.length > 0) {
-        lines.push("Not built, because no ticket sentence states or implies it:", "", ...proof.notBuilt.map((item) => `- ${oneLine(item, 300)}`), "");
+        lines.push("Not built, because no ticket sentence states or implies it:", "", ...proof.notBuilt.map((item) => `- ${prose(item, 300)}`), "");
       }
     }
     if (proof.forYourEye.length > 0 || proof.previewUrl !== null) {
@@ -221,7 +231,7 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
         lines.push("Factoree does not check these. Look at each one and judge it yourself.", "", ...proof.forYourEye.flatMap(forYourEyeLines), "");
       }
     }
-    lines.push("### What Factoree did not prove", "", ...(proof.notProven.length === 0 ? ["Nothing."] : proof.notProven.map((item) => `- ${oneLine(item, 500)}`)), "");
+    lines.push("### What Factoree did not prove", "", ...(proof.notProven.length === 0 ? ["Nothing."] : proof.notProven.map((item) => `- ${prose(item, 500)}`)), "");
   }
   const links = [
     ...(key === null ? [] : [`Fixes ${key}`]),
@@ -232,7 +242,7 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
     "<details>",
     "<summary>Run metadata</summary>",
     "",
-    `- Work item: ${facts.workItemUrl === null ? `${facts.workItemTitle} (no Work Item URL)` : `[${oneLine(facts.workItemTitle, 200)}](${facts.workItemUrl})`}`,
+    `- Work item: ${facts.workItemUrl === null ? `${facts.workItemTitle} (no Work Item URL)` : `[${prose(facts.workItemTitle, 200)}](${facts.workItemUrl})`}`,
     `- Run ID: ${facts.runId}`,
     `- Base SHA: ${facts.baseSha}`,
     `- Patch SHA-256: ${facts.patchSha256}`,
@@ -240,7 +250,7 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
     `- Repair count: ${String(facts.repairCount)}`,
     `- Contract version: ${String(facts.contractRevision)}`,
     "- Verification:",
-    ...facts.verification.map((item) => `  - ${oneLine(item, 300)}`),
+    ...facts.verification.map((item) => `  - ${prose(item, 300)}`),
     "",
     "Factoree applied the patch to a clean trusted checkout and proved its hash again before it pushed.",
     "",

@@ -9,6 +9,7 @@ import { projectDefaultsOf } from "~/domain/runs/build-ahead.js";
 import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";
 import type { ReadinessProbe } from "~/domain/runs/preview.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
+import type { SandboxProviderSelector } from "~/domain/runs/provider-selection.js";
 import { SandboxFaultError } from "~/domain/runs/sandbox-fault.js";
 import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-manager.js";
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
@@ -29,6 +30,7 @@ export interface FreshSandboxDependencies {
   registryMappings?: RegistryMappingReader | undefined;
   sandboxManager: Pick<SandboxManager, "prepare">;
   sandbox: Sandbox;
+  providerSelector?: SandboxProviderSelector | undefined;
   redactor: Redactor;
   logger: Logger;
 }
@@ -74,6 +76,15 @@ export const prepareFreshSandbox = async (dependencies: FreshSandboxDependencies
     credential = await dependencies.tokens.tokenForInstallation(repository.githubInstallationId, { contents: "read" }, mergeRepositoryNames([url], own));
     redactor.addSecret(credential);
   }
+  // docs/specs/sandbox-provider-spillover.md. The code of a product stays on the providers it allows.
+  const provider = await dependencies.providerSelector?.selectForSetup({
+    runId,
+    tenantId,
+    allowedProviderIds: product.sandboxProviderIds,
+    repositoryUrl: url,
+    needsDocker: true,
+    minimum: repository.sandboxMinimum ?? null,
+  });
   let refused: string | null = null;
   try {
     const prepared = await dependencies.sandboxManager.prepare(
@@ -86,6 +97,7 @@ export const prepareFreshSandbox = async (dependencies: FreshSandboxDependencies
         defaults: projectDefaultsOf(product),
         environment: { ...input.environment, ...goEnvironmentOf(mappings, input.environment) },
         registryMappings: mappings,
+        ...(provider === undefined ? {} : { provider }),
         ...(input.agentHosts === undefined ? {} : { agentHosts: input.agentHosts }),
         ...(input.browserTools === true ? { browserTools: true } : {}),
         ...(credential === null ? {} : { repositoryCredential: credential }),

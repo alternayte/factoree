@@ -20,6 +20,8 @@ export const linearInstallUrl = (input: { clientId: string; redirectUri: string;
     response_type: "code",
     scope: LINEAR_APP_SCOPES.join(","),
     actor: "app",
+    // Issue #273. Without it, Linear keeps the token of an existing installation and returns no new one.
+    update_scopes_on_existing_token: "true",
     state: input.state,
   }).toString()}`;
 
@@ -69,6 +71,42 @@ const graphql = async <T>(accessToken: string, query: string, call: typeof fetch
     throw new Error(`the Linear API answered ${response.status}`);
   }
   return body.data;
+};
+
+/** Issue #273. False when Linear refuses the token. Another fault throws, because it says nothing about the token. */
+export const linearAcceptsToken = async (accessToken: string, call: typeof fetch = fetch): Promise<boolean> => {
+  const response = await call(GRAPHQL_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ query: "{ viewer { id } }" }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (response.status === 401) return false;
+  const text = await response.text();
+  if (/AUTHENTICATION_ERROR/.test(text)) return false;
+  if (!response.ok) throw new Error(`the Linear API answered ${response.status}`);
+  return true;
+};
+
+/**
+ * DI-21.658. Every active person of the workspace of a token, with the admin role. Linear leaves out a
+ * suspended person and a person who left. It throws unless it read every page, because a missing
+ * person loses access.
+ */
+export const listLinearPeople = async (accessToken: string, call: typeof fetch = fetch): Promise<Array<{ id: string; admin: boolean }>> => {
+  const people: Array<{ id: string; admin: boolean }> = [];
+  let after: string | null = null;
+  do {
+    const data: { users: { nodes: Array<{ id: string; admin: boolean; active: boolean }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } = await graphql(
+      accessToken,
+      `{ users(first: 250${after === null ? "" : `, after: ${JSON.stringify(after)}`}) { nodes { id admin active } pageInfo { hasNextPage endCursor } } }`,
+      call,
+    );
+    people.push(...data.users.nodes.filter((user) => user.active).map(({ id, admin }) => ({ id, admin })));
+    after = data.users.pageInfo.hasNextPage ? data.users.pageInfo.endCursor : null;
+  } while (after !== null);
+  if (people.length === 0) throw new Error("the Linear API named no active person");
+  return people;
 };
 
 export const readLinearOrganization = async (

@@ -30,6 +30,19 @@ export interface InstallationRecord {
   scopes: string[];
 }
 
+/** Issue #273. The state of the Linear token of each workspace. */
+export interface AppTokenStates {
+  /** Every workspace that holds a Linear installation. */
+  installedWorkspaces(): Promise<string[]>;
+  /** Records whether Linear refuses the stored token. A new token clears it. */
+  markAppToken(linearWorkspaceId: string, state: "accepted" | "refused"): Promise<void>;
+  /**
+   * DI-21.658. Takes the active people of the workspace as the only members, with their admin role. A
+   * person who signed in after `readAt` stays, because the list can be older than the sign-in.
+   */
+  syncMembers(linearWorkspaceId: string, people: ReadonlyArray<{ id: string; admin: boolean }>, readAt: Date): Promise<{ removed: number }>;
+}
+
 export interface TenantRegistry {
   ensureTenant(linearWorkspaceId: string, name: string): Promise<TenantRecord>;
   findByWorkspace(linearWorkspaceId: string): Promise<TenantRecord | null>;
