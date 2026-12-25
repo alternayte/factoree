@@ -15,10 +15,6 @@ A named sign-in identity in the config that the seed creates and Factoree signs 
 
 The permissions of an agent session, by role and by product.
 
-### Answer sheet
-
-The test count and the services of one exam repository, confirmed by a person before the pass.
-
 ### App change
 
 A change to the app code that a setup part needs and the setup agent may not make, named in the setup report.
@@ -74,10 +70,6 @@ The product setting that decides what a change to a check-defining file or a wea
 ### Check sprite
 
 A new sprite per attempt, built from the base SHA plus the captured patch, where verification, user validation and review run.
-
-### Cloud runner
-
-A runner whose agent runs outside Factoree's sandboxes, such as cursor-cloud, so Factoree takes its branch into the work sprite to capture the patch.
 
 ### Consumer
 
@@ -142,10 +134,6 @@ The scheduled workflow per product that reads production errors, finds the cause
 ### Evidence store
 
 Where Factoree puts new evidence: Linear, the object store or the filesystem, chosen in Install settings.
-
-### Exam pass
-
-One run of the setup exam on one release and one sandbox provider.
 
 ### Explorer
 
@@ -451,10 +439,6 @@ The wait until no review app check on the head is pending and no new review has 
 
 The fresh agent role in a setup run. It writes .factoree/\*\* only.
 
-### Setup exam
-
-A setup of 40 public repositories through a real install, scored against answer sheets.
-
 ### Setup history
 
 The page per repository that lists every setup run with its time, cost and report.
@@ -534,10 +518,6 @@ A signal source tool that the operator allows the retro agent to call live throu
 ### Trial
 
 One try of one configuration at one past run in a benchmark.
-
-### Unenforced egress
-
-The product switch that lets a cloud runner serve the implementer, whose egress Factoree cannot limit.
 
 ### Unstable assertion
 

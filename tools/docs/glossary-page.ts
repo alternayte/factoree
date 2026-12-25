@@ -3,6 +3,19 @@ import { blocks, plain, readRepositoryFile, type Page } from "./markdown.js";
 /** The words of a definition that a reader without the source does not need. A phrase that is gone fails. */
 const LEFT_OUT = new Map([["sandbox image", " that sandbox/Dockerfile builds"]]);
 
+/** The terms of a spec that nobody has built. They stay out while the live matrix says "Not built." for it. */
+const UNBUILT = new Map([
+  ["cursor-cloud-agent-runner", ["cloud runner", "unenforced egress"]],
+  ["setup-exam", ["setup exam", "answer sheet", "exam pass"]],
+]);
+
+const unbuiltTerms = (): Set<string> => {
+  const sections = readRepositoryFile("docs/build/live-matrix.md").split(/^## /m);
+  return new Set(
+    [...UNBUILT].flatMap(([slug, terms]) => (sections.some((part) => part.startsWith(`${slug}\n`) && /^Not built\.$/m.test(part)) ? terms : [])),
+  );
+};
+
 const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 /** Lists of two or more terms that share one definition. */
@@ -12,10 +25,12 @@ export const glossaryPage = (): Page => {
   const section = readRepositoryFile("AGENTS.md").split(/^## /m).find((part) => part.startsWith("Domain words\n"));
   if (section === undefined) throw new Error('AGENTS.md has no "## Domain words" section');
   const lines = section.split("\n").slice(1).filter((line) => line.trim() !== "");
+  const unbuilt = unbuiltTerms();
   const entries = lines.flatMap((line) => {
     const match = /^- ([^:]+): (.+)$/.exec(line);
     if (match === null) throw new Error(`this line of the domain words is no "- term: definition": ${line}`);
     const name = match[1]!;
+    if (unbuilt.has(name)) return [];
     let definition = match[2]!.replace(/\s*Avoid: .*$/, "").trim();
     const phrase = LEFT_OUT.get(name);
     if (phrase !== undefined) {
