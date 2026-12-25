@@ -247,6 +247,20 @@ docs-dev:
 docs-judge *ARGS: docs
     PATH="{{node_path}}:$PATH" node --experimental-strip-types --no-warnings tools/docs/judge.ts {{ARGS}}
 
+# Take the screenshots of the Factoree UI for the docs site, all of them or only the named ones, from
+# invented demo data in a throwaway install. `--list` prints each name and what the picture shows. It
+# needs Docker, the temporal CLI and agent-browser. It reads neither .env nor the local database.
+docs-shots *NAMES:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    if [[ "{{NAMES}}" != *--list* ]]; then
+        [ -d site/node_modules ] || npm ci --prefix site
+        npm run build
+        npm run ui:build
+    fi
+    node --experimental-transform-types --no-warnings --import ./tests/live/register-loader.mjs tools/docs/docs-shots.ts {{NAMES}}
+
 # Deploy site/dist to the Cloudflare Pages project factoree-docs with the signed-in wrangler.
 # main is the production branch: https://factoree-docs.pages.dev.
 docs-deploy: docs
