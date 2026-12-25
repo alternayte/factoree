@@ -190,7 +190,7 @@ export const permissionsPage = (): Page => ({
   title: "GitHub and Linear access",
   description: "Each permission and event of the GitHub App and each scope of the Linear app, with the reason why Factoree needs it.",
   body: blocks(
-    "Setup creates the GitHub App with these permissions and events. When a release adds one, an owner of the GitHub organization accepts it on the page of the installation. **Settings > Install** names what an installation did not accept.",
+    "Setup creates the GitHub App with these permissions and events. When a release adds one, an owner of the GitHub organization accepts it on the page of the installation. **Install settings** names what an installation did not accept.",
     "## GitHub App permissions",
     table(
       ["Permission", "Access", "Reason"],
@@ -224,7 +224,7 @@ export const hostsPage = (): Page => ({
         ["An agent in a run", "None of them, unless **Allowed domains** of the product names the host."],
       ],
     ),
-    "To give a repository a host that is not on the list, add it to **Allowed domains** on the product page.",
+    "To give a host that is not on the list, add it to **Allowed domains** on the product page for each repository of the product, or to `sandbox.allowedDomains` in `.factoree/config.yaml` for one repository.",
     "## Hosts",
     ...ECOSYSTEM_HOST_GROUPS.flatMap((group) => [`### ${group.name}`, plain(group.covers), list(group.hosts.map(code))]),
   ),
@@ -296,7 +296,7 @@ export const metricsPage = async (): Promise<Page> => {
           ["API", "`/metrics` on `FACTOREE_PORT`", "An API key as a bearer token, or a signed-in session."],
         ],
       ),
-      "Scrape the worker for the runs. A counter starts at zero when its process starts. `factoree_active_runs` reads the database at each scrape.",
+      "Scrape the worker for the runs. A counter starts again when its process starts, and a series with labels first appears with its first event. `factoree_active_runs` reads the database at each scrape.",
       "## Counters and gauges",
       table(
         ["Metric", "Type", "Labels", "Recorded by", "Meaning"],

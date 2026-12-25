@@ -47,10 +47,10 @@ The word "Fixed" means that no setting changes the limit. The [product settings]
 
 | Limit | Value | Where you change it |
 |---|---|---|
-| Size of a sandbox on Kiln and E2B | 4 vCPUs, 4096 MB of memory | **Settings > Install > Sandbox providers**. For one repository, `sandbox.vcpus` and `sandbox.memoryMb` in `.factoree/config.yaml` |
+| Size of a sandbox on Kiln and E2B | 4 vCPUs, 4096 MB of memory | **Install settings > Sandbox providers**. For one repository, `sandbox.vcpus` and `sandbox.memoryMb` in `.factoree/config.yaml` |
 | Disk of a sandbox | 16384 MB | `sandbox.diskMb` in `.factoree/config.yaml` |
 | Sandboxes that a run reserves | 3 | Fixed |
-| Time that the work sandbox of an ended run stays | 24 hours. Range: 0 to 720 | **Sandbox retention (hours)** on the product page |
+| Age at which Factoree deletes the work sandbox of an ended run | 24 hours. Range: 0 to 720 | **Sandbox retention (hours)** on the product page |
 | Time that Factoree skips a provider after a failed create | 5 minutes | Fixed |
 | Time of the bootstrap | 30 minutes | Fixed |
 | System packages of a repository | 50, installed in at most 10 minutes **Preview.** | Fixed |

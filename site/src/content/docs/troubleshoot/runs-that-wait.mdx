@@ -35,10 +35,10 @@ A new run meets the first three holds in this order: blockers, update, budget. W
 
 ### No blocker is named
 
-The run page says "Factoree has not read the blockers of this issue from Linear yet. It reads them again every minute." After some minutes, the cause is a fault and not a blocker. Search the worker log for these messages:
+The run page says "Factoree has not read the blockers of this issue from Linear yet. It reads them again every minute." After some minutes, the cause is a fault and not a blocker. Two log lines confirm it:
 
-- `the blockers of the work item were not read; the run waits`
-- `the blocker sweep of a tenant failed; its runs keep waiting`
+- In the worker log, each minute: `the blocker sweep of a tenant failed; its runs keep waiting`
+- In the API log, once for the delegation: `the blockers of the work item were not read; the run waits`
 
 Read the `error` field of the line. When it names an expired token or a `401`, every new run of the workspace waits. Follow [The Linear token stopped](/troubleshoot/linear-and-github-problems/#the-linear-token-stopped).
 
@@ -50,13 +50,13 @@ When Linear shows "Factoree cannot read this issue in Linear, so it keeps waitin
 
 **What it means.** [Drain mode](/operate/drain-mode/) is on. New runs wait while the open runs finish.
 
-**What to do.** Open **Install settings > Drain mode**. It shows the held runs and the open runs. Finish the upgrade, or turn drain mode off. A restart of the same release does not turn it off. The held runs start within a minute.
+**What to do.** Open **Install settings > Drain mode**. It shows how many runs wait. An install admin also sees the list of open runs. Finish the upgrade, or turn drain mode off. A restart of the same release does not turn it off. The held runs start within a minute.
 
 ## `WAITING_FOR_BUDGET`
 
 **What you see.** Linear names the budget and the last day of the month.
 
-**What it means.** The product spent its **Monthly budget (USD)**. Runs, setup runs and retros count toward it.
+**What it means.** The product spent its **Monthly budget (USD)**. All agent sessions of the product count toward it: runs, setup runs, retros, test reviews, error watch and QA sweeps.
 
 **What to do.** Raise the budget in **Cost limits** on the product page, or wait for the new month in UTC. See [Limits and costs](/guides/configure/limits-and-costs/).
 

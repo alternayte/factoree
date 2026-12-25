@@ -20,11 +20,11 @@ You give Factoree work when you delegate a Linear issue to it. Factoree builds t
 
    <Shot name="live/linear-delegate" alt="The issue FAC-107 in Linear with the menu that delegates it to Factoree." />
 
-5. Read the first messages in the agent session. Factoree names the repository that it chose and the reason.
+5. Read the first messages in the agent session. When the product has several repositories, Factoree names the one that it chose from the issue and the reason.
 
 </Steps>
 
-Factoree moves the issue to the first started state of the team. It does not move an issue that is in triage, completed or canceled.
+Factoree moves the issue to the first started state of the team. It does not move an issue that is already started, or that is in triage, completed or canceled.
 
 ## What a good issue holds
 
@@ -35,7 +35,7 @@ Factoree moves the issue to the first started state of the team. It does not mov
 - **One repository**, when the work allows it.
 - **No open question.** Each open question stops the run until a person answers.
 
-Factoree freezes a criterion only when a sentence of the issue states it or directly implies it. It drops a criterion that adds new behavior, and lists it in the pull request as not built. So write each behavior that you want. It also drops a criterion that no automatic check can prove.
+Factoree freezes a criterion only when a sentence of the issue states it or directly implies it. It drops a criterion that adds new behavior, and lists it in the pull request as not built. So write each behavior that you want. It also drops a criterion that no automatic check can prove. It keeps one kind for a person: a criterion about the look of a page. The pull request shows a screenshot of that page.
 
 Use these headings. Factoree reads each one as a section:
 
@@ -54,9 +54,9 @@ The library page shows the wrong count of titles.
 - docs/library.md, section "Count"
 ```
 
-The section `Open questions` also exists. Factoree asks each item of it in Linear. It also asks each line that ends with a question mark in the goal, the constraints or the acceptance criteria. Remove a question that already has an answer.
+The section `Open questions` also exists. Factoree asks each item of it in Linear. It also asks each line that ends with a question mark in the goal section, the constraints or the acceptance criteria. Remove a question that already has an answer.
 
-Without a section for acceptance criteria, Factoree makes a criterion from each sentence of the goal.
+Without a section for acceptance criteria, the refiner derives the criteria from the goal, and each one must still come from a sentence of the issue.
 
 Factoree reads the images, the links and the comments that exist when you delegate. It removes HTML comments and invisible characters from the text first. Write each requirement as visible text.
 
@@ -91,7 +91,7 @@ An issue that names a repository which still waits for acceptance fails with `TA
 
 ## Change several repositories
 
-Name each repository in the issue. Factoree then makes a [change set](/reference/glossary/#change-set): one run, and one linked pull request for each repository that changes. It publishes all of them or none. The refiner can also add a repository of the same product when it can cite the code that needs the change. One run changes at most 10 repositories.
+Name each repository in the issue. Factoree then makes a [change set](/reference/glossary/#change-set): one run, and one linked pull request for each repository that changes. It publishes all of them or none. The refiner can also add a repository of the same product when it can cite the code that needs the change.
 
 Merge the pull requests in the order that Factoree gives. The provider of an interface comes before its consumer. See [Change sets](/concepts/beyond/change-sets/).
 

@@ -9,7 +9,7 @@ sidebar:
 import { Steps } from "@astrojs/starlight/components";
 import Shot from "../../../../components/Shot.astro";
 
-Sayso is a separate product that reviews pull requests. When you connect it, Factoree sends it each [verified patch](/reference/glossary/) before the pull request opens. This is the [early review](/reference/glossary/). The run repairs what blocks, and people see a pull request without those defects.
+Sayso is a separate product that reviews pull requests. When you connect it, Factoree sends it the [verified patch](/reference/glossary/) before the pull request opens. This is the [early review](/reference/glossary/). The run repairs what blocks, and people see a pull request without those defects.
 
 The early review does not replace the reviewer of Factoree. Both read the patch. Without this connection, Sayso works like any other [review app](/guides/connect/review-apps/) after the pull request opens.
 
@@ -17,7 +17,7 @@ The early review does not replace the reviewer of Factoree. Both read the patch.
 
 - Sayso 0.5.0 or later, at a URL that the API and the worker of Factoree reach.
 - A service key of Sayso.
-- The repository in Sayso, in the mode `comment` or `gate`. Factoree does nothing for a repository in the mode `off` or `shadow`.
+- The repository in Sayso, in the mode `comment` or `gate`. In the mode `off` or `shadow`, or when Sayso does not know the repository, there is no early review, and Factoree reports nothing about it.
 - A Linear admin of the setup workspace, who changes the install settings.
 
 ## Connect it
@@ -45,7 +45,7 @@ After the verification passes, Factoree sends Sayso the patch, the base commit a
 | Finding | What the run does |
 |---|---|
 | Blocker: Sayso marks it as blocking | Repairs it. If it is still open when the repair budget ends, the run fails with `REVIEW_BLOCKING_FINDINGS`. |
-| Confirmed major: severity major or higher, with evidence from a test, a trace or a call path, and confirmed by the challenge of Sayso | Repairs it. If it is still open when the repair budget ends, the pull request opens, the [proof pack](/concepts/run/publish-and-proof-pack/) names it first under "Needs your attention", and auto-merge stays off. |
+| Confirmed major: severity major or higher, with evidence from a test, a trace or a call path, and confirmed or downgraded by the challenge of Sayso | Repairs it. If it is still open when the repair budget ends, the pull request opens, the [proof pack](/concepts/run/publish-and-proof-pack/) names it first under "Needs your attention", and auto-merge stays off. |
 | Each other finding, and each finding that was in the code before | Lists it in the proof pack. It does not block. |
 
 One [repair](/concepts/run/repair/) takes the Sayso findings together with the blockers of the validator and the reviewer. The next patch gets a new review.
@@ -61,13 +61,13 @@ The run does not fail. It publishes without the early review, and Linear and the
 | "Sayso gave no verdict within 30 minutes of the request" | Check the queue of Sayso. |
 | "Sayso refused the service key" | Enter a new key. |
 | "the Sayso service key does not allow this" | Check the rights of the service key in Sayso. |
-| "Sayso does not know the repository" | Add the repository in Sayso. |
+| "the patch is larger than the 10 MiB that Sayso takes" | Split the issue into smaller ones. |
 | "the answer is not from the service API of Sayso 0.5.0 or later" | Update Sayso, or correct the URL. |
 
 ## Replace or remove it
 
 - **New key.** Enter the new **Service key** and click **Save the connection**. A new URL also needs its key.
-- **Stop it for one product.** Turn off **Early Sayso review**. If you name the Sayso app in **Muted review apps**, Factoree ignores its early review and its reviews on pull requests.
+- **Stop it for one product.** Turn off **Early Sayso review**. To ignore its reviews on pull requests too, name its app in **Muted review apps**. Its failed checks then count as CI checks.
 - **Remove it.** Click **Remove the connection**. New patches go to no early review.
 
 ## Related

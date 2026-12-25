@@ -12,9 +12,9 @@ A [setup run](/reference/glossary/) writes the `.factoree/config.yaml` of one re
 ```mermaid
 flowchart TD
     accTitle: The stages of a setup run
-    A["Setup starts"] --> B{"Inputs changed?"}
-    B -->|no| C["Skipped: copies the last report"]
-    B -->|yes| D["Setup agent writes .factoree/"]
+    A["Setup starts"] --> B{"Last setup unchanged, same inputs?"}
+    B -->|yes| C["Skipped: copies the last report"]
+    B -->|no| D["Setup agent writes .factoree/"]
     D --> E["Factoree proves each part in a fresh sandbox"]
     E --> F{"Bootstrap and a verify command passed?"}
     F -->|no| G["Failed: report, no pull request"]
@@ -41,7 +41,7 @@ The agent gets the names of the test secrets of the product, never their values.
 
 ## Factoree proves
 
-The run of the agent is not evidence. Factoree creates a new sandbox, applies the proposal, and allows only the proposed hosts, the GitHub host and the hosts of your [host credentials](/reference/glossary/). It then checks each part:
+The run of the agent is not evidence. Factoree creates a new sandbox, applies the proposal, and limits the network to what a run would reach. A host that the proposal does not name can make a part fail. It then checks each part:
 
 | Part | What proves it |
 |---|---|
@@ -68,7 +68,7 @@ Factoree opens no pull request in these cases:
 
 The body of the pull request is the [setup report](/reference/glossary/). It lists the proven parts, the parts left out, the fakes, the app changes, and the hosts that the sandbox reached or that Factoree denied. E2B records no network traffic, so a setup on E2B has no such host list.
 
-A newer setup closes the open setup pull request of the same repository.
+When a newer setup opens its pull request, it closes the older open one of the same repository.
 
 ## App changes
 
@@ -82,7 +82,7 @@ When all these issues ended and at least one pull request merged, a follow-up se
 
 Factoree computes a [setup input key](/reference/glossary/) from the head commit of the default branch and the setup prompt. When the key matches the last ended setup and that setup was `unchanged`, Factoree starts no sandbox and no agent. It copies the last report.
 
-Any other setup costs one session of the setup agent. The session ends after 60 minutes at the latest. The cost counts toward the monthly budget of the product. By default, the setup agent uses the runner, the model and the effort of the implementer.
+Any other setup usually costs one session of the setup agent. A session that hangs can start once more. Both end after 60 minutes in total. The cost counts toward the monthly budget of the product. You choose the setup agent in **Agents per role**. By default, it uses the default runner and model of the product, and the effort of the implementer.
 
 ## Related
 

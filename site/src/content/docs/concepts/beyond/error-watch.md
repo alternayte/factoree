@@ -57,7 +57,7 @@ The agent can propose a [reproduction](/reference/glossary/). Its own result doe
 | It fails at the deployed commit and passes at the head | Marks the error **Fixed on the default branch**. It creates no issue. |
 | Anything else | Creates the issue and does not delegate it. A person decides. |
 
-The issue has the label `production-error`. When you add the first error source, Factoree caps this label at L3 unless you already have a cap for it. So a person merges the fix. You can change the cap in [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/).
+The issue has the label `production-error`. When you add the first error source, Factoree caps this label at L3 unless you already have a cap for it. So by default, a person merges the fix. You can change the cap in [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/).
 
 ## How it measures the fix
 
@@ -66,7 +66,7 @@ Factoree waits until every merged pull request of the issue is deployed to an en
 | Result | Rule | What follows |
 |---|---|---|
 | Stopped | At most 10 percent of the events are left. | Nothing |
-| Continues | More than 10 percent are left. | Factoree reopens the issue and starts one follow-up run. After a second **Continues**, a person must act. |
+| Continues | More than 10 percent are left. | Factoree reopens the issue and starts one follow-up run. A person must act after a second **Continues**, or when no run of Factoree worked on the issue. |
 | Not enough data | Fewer than 5 events before the deploy. | Nothing |
 | Not checked | No deploy in 14 days. | Nothing |
 
@@ -74,7 +74,7 @@ Factoree writes the result as a comment on the Linear issue.
 
 ## What limits it
 
-One investigation runs at a time per product, with one agent session of at most 45 minutes. By default, error watch creates at most 5 issues and spends at most 10 USD per product and day. A spent monthly budget or [drain mode](/reference/glossary/) also holds it. An error that waits shows its reason. A run that needs the sandbox of an investigation takes it.
+One investigation runs at a time per product, with one agent session of at most 45 minutes. By default, error watch creates at most 5 issues per product and day, and starts no investigation after it spent 10 USD that day. A spent monthly budget or [drain mode](/reference/glossary/) also holds it. The error then shows the reason. A run that needs the sandbox of an investigation takes it.
 
 The daily limit does not include the runs that fix the errors. Each delegated issue costs a normal run.
 

@@ -39,7 +39,7 @@ flowchart TD
 | [Implement](/concepts/run/implement/) | `IMPLEMENTING` | Implementer | A patch with a hash |
 | [Verify](/concepts/run/verify/) | `VERIFYING` | Factoree | The exit code of each command |
 | [Validate and review](/concepts/run/validate-and-review/) | `USER_VALIDATING`, `REVIEWING` | User validator, reviewer and Factoree | A result per criterion, and the findings |
-| [Repair](/concepts/run/repair/) | `REPAIRING` | Implementer | A new attempt, only after a failed check |
+| [Repair](/concepts/run/repair/) | `REPAIRING` | Implementer | A new attempt after a failed check or a silent session |
 | [Publish](/concepts/run/publish-and-proof-pack/) | `PUBLISHING`, then `READY_FOR_HUMAN` | Factoree | The pull request and the proof pack |
 | [Review, merge and deploy](/concepts/run/review-merge-deploy/) | The run has ended | People, GitHub and Factoree | A merged change and a completed issue |
 
@@ -49,15 +49,15 @@ A run can also wait, for example for a blocker, a free slot or your answer. [Run
 
 | Record | What it fixes | When it freezes |
 |---|---|---|
-| [Context contract](/concepts/run/context-contract/) | The base commit, and each source with its version, authority and reason | Before the work sandbox starts. A new version replaces it when the refiner adds a source or a repository. |
+| [Context contract](/concepts/run/context-contract/) | The base commit, and each source with its version, authority and reason | Before the work sandbox starts. A new version replaces it when the refiner adds a source or a repository, or cites a conflict. |
 | [Validation contract](/concepts/run/validation-contract/) | Each criterion and the way to prove it | Before the implementer starts |
 | [Verified patch](/reference/glossary/#verified-patch) | The exact difference to the base commit | When Factoree captures it from the work sandbox, once per attempt |
 
-Factoree names each record by its SHA-256. A pull request opens only when the published patch has the hash of the patch that passed the checks.
+Factoree names each record by its SHA-256. When the checks pass, the published patch must have the hash of the patch that passed them. After a failed run, a person can ask for the last patch as a [draft pull request](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
 
 ## What ends a run early
 
-- **The level.** A run at `L0` ends with a report after the context contract and starts no sandbox. A run at `L1` passes all checks and opens no pull request. Both end as `REPORTED`.
+- **The level.** A run at `L0` ends with a report after the context contract and starts no sandbox. A run at `L1` runs all checks and opens no pull request. Both end as `REPORTED`.
 - **The time limit.** **Run time limit (minutes)** is 90 by default. The clock stops while the run waits for a run slot, a sandbox or your answer. At the limit the run ends with `RUN_TIMEOUT`.
 - **A stop.** You stop a run in Linear or with **Stop run** on its page. Factoree stops the agent, deletes the check sandboxes and ends the run as `CANCELLED`. A pull request that is already open stays open.
 - **A failure.** Factoree posts the reason and the next step in Linear, and moves the issue back to its earlier status, unless a person moved it. [End reasons](/reference/end-reasons/) explains each one.

@@ -14,8 +14,8 @@ The run page and the message in Linear name the reason. The category groups the 
 | Action | Effect |
 |---|---|
 | Reply in the Linear thread | Starts a follow-up run. The refiner reads your reply as a decision. The run gets a new sandbox and a new repair budget. |
-| Reply `publish as draft`, or select **Publish as draft** on the run page | Opens a draft pull request from the last patch. The run page tells you when the run has no patch to publish. |
-| Wait | After a fault outside the issue, the configuration and the change, Factoree starts one recovery run by itself. It starts at once, or after 10 minutes when the model provider was unreachable. **Preview.** |
+| Reply `publish as draft`, or select **Publish as draft** on the run page | Opens a draft pull request from the last patch. Factoree refuses, and says why, when the run has no patch, when the review found a `blocker`, or when the patch did not reproduce its hash. |
+| Wait | After a fault outside the issue, the configuration and the change, Factoree starts one recovery run by itself. It starts at once, or after 10 minutes when the model provider was unreachable. A change set, a follow-up run on a pull request and a run at its cost cap get none. **Preview.** |
 
 A question in Linear waits 24 hours for its answer. Then the run ends.
 
@@ -66,10 +66,10 @@ The session of the implementer ended before it completed its work. The message h
 
 Category: `AGENT`.
 
-An agent session wrote no output for the silence limit, two times in the same step.
+An agent session wrote no output for the silence limit, and so did the second session of the step. The implementer gets a second session only with a repair left.
 
 1. Open the run page and read the last command of the session.
-2. If a slow command is the cause, raise **Silence limit (minutes)** on the product page.
+2. If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session with an open command already gets 35 minutes.
 3. If the model is the cause, select a different model for the role on the product page.
 4. Reply in the Linear thread with guidance. The reply starts a follow-up run.
 
@@ -182,7 +182,7 @@ The reviewer, or Sayso, reported a finding that blocks the change, and the repai
 
 1. Read the finding on the run page.
 2. Reply in the Linear thread with guidance. The reply starts a follow-up run.
-3. To get the last patch as it is, reply `publish as draft`.
+3. To get the last patch as it is, reply `publish as draft`. Factoree refuses the draft while the review names a finding with the severity `blocker`.
 
 ### `REVIEW_UNAVAILABLE`
 

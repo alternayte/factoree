@@ -29,7 +29,7 @@ flowchart TD
 1. It collects the findings: each failed command with its log, each failed assertion, and each blocking finding of the review. When user validation fails, it waits for the reviewer, so one repair gets both.
 2. It counts the repair and says so in Linear.
 3. It starts a new implementer session in the same work sandbox. The files of the last attempt are still there. The contracts stay frozen.
-4. It captures a new patch, builds new check sandboxes and runs everything again: verify commands, a new validation plan, a new review and the base run. A result of an earlier attempt never counts.
+4. It captures a new patch, builds new check sandboxes and runs every check again: the verify commands, a new validation plan and a new review. A pass of an earlier attempt does not carry over.
 
 ## What starts a repair
 
@@ -42,11 +42,11 @@ flowchart TD
 | The patch holds a secret | "the patch adds a secret" |
 | The implementer changed `openspec/` (Preview) | "the implementer changed openspec/, which Factoree writes itself" |
 
-An implementer session that hangs also spends one repair: Factoree resumes it once.
+An implementer session that hangs also spends one repair, when one is left: Factoree resumes it once.
 
 ## What a repair cannot fix
 
-These failures end the run at once, because new code does not help:
+On its own, each of these problems ends the run without a repair, because new code does not help:
 
 - A check that Factoree could not run, or that needs a person.
 - A review report that Factoree cannot use.
@@ -55,18 +55,20 @@ These failures end the run at once, because new code does not help:
 - An implementer that did not finish.
 - A model provider that does not answer after 3 sessions.
 
-An unstable assertion starts no repair either. The run continues to a draft pull request.
+An [unstable assertion](/concepts/run/validate-and-review/#user-validation) on its own starts no repair either. The run continues to a draft pull request.
 
 ## The budget
 
-Set **Repair budget (attempts)** on the product page, from 0 to 10. A repository can set `repair.maxAttempts` in `.factoree/config.yaml`, which wins over the product. With 0, the first failure ends the run.
+Set **Repair budget (attempts)** on the product page, from 0 to 10. A repository can set `repair.maxAttempts` in `.factoree/config.yaml`, which wins over the product. With 0, no repair starts.
 
-When the budget is spent, the run ends and publishes nothing. The end reason names the check that failed last: [`VERIFICATION_FAILED`](/reference/end-reasons/#verification_failed), [`VALIDATION_FAILED`](/reference/end-reasons/#validation_failed), [`REVIEW_BLOCKING_FINDINGS`](/reference/end-reasons/#review_blocking_findings) or [`SECRET_IN_PATCH`](/reference/end-reasons/#secret_in_patch).
+When a check fails and the budget is spent, the run ends and publishes nothing by itself. The end reason names the check that failed last: [`VERIFICATION_FAILED`](/reference/end-reasons/#verification_failed), [`VALIDATION_FAILED`](/reference/end-reasons/#validation_failed), [`REVIEW_BLOCKING_FINDINGS`](/reference/end-reasons/#review_blocking_findings) or [`SECRET_IN_PATCH`](/reference/end-reasons/#secret_in_patch).
 
-You then have two ways to continue in Linear:
+One case differs: a confirmed major finding of the early Sayso review does not end the run. It goes to **Needs your attention**. (Preview)
+
+After a failed run, you have two ways to continue in Linear:
 
 - Reply with guidance. A [follow-up run](/reference/glossary/#follow-up-run) starts with your reply as a decision, a new work sandbox and a new budget.
-- Reply `publish as draft`. Factoree opens a draft pull request from the last patch.
+- Reply `publish as draft`. Factoree opens a draft pull request from the last patch. It refuses this when the review found a blocker, and for a change set. [Stop, draft or retry](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft) has the rules.
 
 ## In FAC-107
 

@@ -95,7 +95,7 @@ For these reasons, a person must read the change. Keep the default level at `L2`
 - **The model key is readable in the sandbox.** Use a separate key with a spending limit.
 - **An allowed host is a way out.** Do not allow a host where any person can upload data, unless you need it.
 - **The preview is public.** The address of a preview has a random name and no sign-in while the sandbox lives. Use test data.
-- **An open link does not expire.** With the object store, a screenshot or a video opens for each person who has its link.
+- **An open link has no end date.** With the object store, a screenshot or a video opens for each person who has its link. Evidence retention deletes videos, and never screenshots.
 - **On Fly Sprites, the coding agents are not owned by root.** A session there can change them in its own sandbox. On Kiln and E2B it cannot.
 - **The scripts of a check come from the patch.** Factoree marks a change to such a file and holds the automatic merge. (Preview)
 - **At `L4`, a change can merge with no person.** Your branch rules are then the last gate. See [Autonomy levels](/concepts/system/autonomy-levels/).

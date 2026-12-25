@@ -42,10 +42,10 @@ export const endReasonsPage = (): Page => ({
       ["Action", "Effect"],
       [
         ["Reply in the Linear thread", "Starts a follow-up run. The refiner reads your reply as a decision. The run gets a new sandbox and a new repair budget."],
-        ["Reply `publish as draft`, or select **Publish as draft** on the run page", "Opens a draft pull request from the last patch. The run page tells you when the run has no patch to publish."],
+        ["Reply `publish as draft`, or select **Publish as draft** on the run page", "Opens a draft pull request from the last patch. Factoree refuses, and says why, when the run has no patch, when the review found a `blocker`, or when the patch did not reproduce its hash."],
         [
           "Wait",
-          `After a fault outside the issue, the configuration and the change, Factoree starts one recovery run by itself. It starts at once, or after ${minutes(RECOVERY_DELAY_MS)} when the model provider was unreachable.${previewNote("unattended-runs")}`,
+          `After a fault outside the issue, the configuration and the change, Factoree starts one recovery run by itself. It starts at once, or after ${minutes(RECOVERY_DELAY_MS)} when the model provider was unreachable. A change set, a follow-up run on a pull request and a run at its cost cap get none.${previewNote("unattended-runs")}`,
         ],
       ],
     ),

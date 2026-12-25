@@ -82,9 +82,11 @@ Then reply in the Linear thread.
 
 **What you see.** The worker logs `the GitHub API rate-limited a discovery call`.
 
-**What it means.** Factoree read the repositories of an installation and used the hourly budget that GitHub gives it.
+**What it means.** GitHub refused a call, because the installation used its budget of API calls.
 
-**What to do.** Nothing. Factoree waits for the time in `retry_after_seconds` and tries again. `a discovery call failed with a client fault no retry can fix` is different: its `status` names an access fault, so check the installation.
+**What to do.** Nothing at first. Factoree makes at most 5 attempts, and it waits as long as GitHub asks when GitHub names a time. If the worker then logs `a repository sync failed after every retry`, Factoree did not read the config of a repository. When the limit is over, push a change to `.factoree/config.yaml` on its default branch, and Factoree reads the file again.
+
+`a discovery call failed with a client fault no retry can fix` is different: its `status` names an access fault, so check the installation.
 
 ## The Linear token stopped
 
@@ -96,17 +98,17 @@ Then reply in the Linear thread.
 
 **What it means.** On 2026-04-01 Linear moved every app to tokens that expire. An installation that Factoree stored without a refresh token holds a token that stopped. Linear answers `401` to each call, and Factoree cannot get a new token.
 
-**How to confirm it.** Search the worker log. The lines come again every minute.
+**How to confirm it.** Search the worker log. While a run waits, this line comes again every minute, and its `error` field names the token.
 
 ```sh
-docker compose logs worker | grep -E "the blocker sweep of a tenant failed|the blockers of the work item were not read"
+docker compose logs worker | grep "the blocker sweep of a tenant failed"
 ```
 
 **What to do.**
 
 <Steps>
 
-1. Stop the runs that wait, so that no issue gets two runs.
+1. Open the run page of each run that waits and click **Stop run**, so that no issue gets two runs.
 
 2. Ask a Linear workspace admin to remove the Factoree app in the settings of the Linear workspace.
 

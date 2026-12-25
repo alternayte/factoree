@@ -32,9 +32,9 @@ flowchart TD
 1. **It pins the commit.** Each repository gets the commit SHA of its default branch. The whole run works from this commit, also when the branch moves.
 2. **It collects the sources:** the issue, `.factoree/config.yaml`, the root README, Markdown in `docs/`, accepted decision records, API contracts such as OpenAPI, AsyncAPI, Protocol Buffers and GraphQL files, tests, and OpenSpec specs. It takes a source file only when its path contains a topic word of the issue. It leaves out a decision record that is superseded, deprecated or rejected.
 3. **It adds reference repositories.** It can select at most 3 other repositories by itself, to read only.
-4. **It classifies each item.** At most 20 items and 64 KiB are `required`: the agents get them first. The others are `reference`: the agents get their names and can open them. The repository itself is `discoverable`.
+4. **It classifies each item.** The first items, up to 20 and 64 KiB, are `required`: the agents get them first. Images of the issue, and documents that the refiner selects, are `required` on top of this limit. The others are `reference`: the agents get their names and can open them. The repository itself is `discoverable`.
 5. **It checks the identity.** `.factoree/config.yaml` at the pinned commit must name the product of the run.
-6. **It freezes the contract.** The contract holds the hash of each required item and no file text.
+6. **It freezes the contract.** The contract holds the hash of each required item and not its text. Only the quotes of a conflict are stored.
 
 A run at `L0` ends here with a report.
 
@@ -54,7 +54,7 @@ Factoree compares sources of the same kind only. The first one in each row wins:
 | How the system is built | An accepted decision record, an approved architecture spec, architecture documents, the README |
 | What an interface looks like | The machine-readable contract, contract tests, API documents, other text |
 
-Architecture documents are the Markdown files that `context.authority` in `.factoree/config.yaml` names. The agents read other files in `docs/` too, but such a file is never one side of a conflict. Source code and tests are never one side either. They are evidence of what the code does now.
+Architecture documents are the Markdown files that `context.authority` in `.factoree/config.yaml` names, and the OpenSpec specs of the repository. The agents can read the other files in `docs/`, but such a file is never one side of a conflict. Source code and tests are never one side either. They are evidence of what the code does now.
 
 A [conflict](/reference/glossary/#context-conflict) exists only when the refiner quotes both items and Factoree finds both quotes in the pinned files. An opinion of the refiner is not enough. When both have the same authority, Factoree asks you which one governs.
 

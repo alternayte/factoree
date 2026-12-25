@@ -15,7 +15,7 @@ Evidence is a result that Factoree produced itself: an exit code, an HTTP answer
 2. **The checks run in a different place.** Factoree captures the patch from the work sandbox and builds a new sandbox from the base commit and the patch. No agent that wrote the change worked there.
 3. **Factoree runs the checks.** The user validator writes a plan. Factoree runs each entry of the plan and records the result.
 4. **The commands come from the base commit.** Factoree reads the bootstrap and verify commands in `.factoree/config.yaml` at the base commit. A patch that edits this file does not change the commands of its own run.
-5. **The published patch is the checked patch.** Factoree applies the patch to a clean checkout and compares the SHA-256. A different hash ends the run as `PATCH_HASH_MISMATCH`, and Factoree publishes nothing.
+5. **The published patch is the checked patch.** Factoree applies the patch to a clean checkout and compares the SHA-256. A different hash ends the run as `PATCH_HASH_MISMATCH`, and Factoree publishes nothing. The draft that a person asks for after a failed run is the exception: it holds the last patch, and it says what did not pass.
 
 The scripts that a verify command calls are part of the repository, so they come from the patch. That is why Factoree marks a change to such a file. See [A change to a check](#a-change-to-a-check).
 
@@ -26,7 +26,7 @@ flowchart LR
     A["Patch of the implementer"] --> B["Check sandbox: base and patch"]
     B --> C{"All checks pass?"}
     C -- no --> R["Repair, or the run fails"]
-    C -- yes --> D["Base sandbox: base and new tests"]
+    C -- yes --> D["Base sandbox: base and named tests"]
     D --> E["Label for each check"]
     E --> F["Same hash in a clean checkout"]
     F --> G["Pull request and proof pack"]
@@ -89,7 +89,7 @@ The proof pack in Linear shows the evidence in this order: what needs your atten
 
 Old evidence stays where it is when you change the store. The variable `FACTOREE_EVIDENCE_STORAGE` locks the choice.
 
-With the object store, a screenshot or a video has an open link. Any person with this link can open the file without a sign-in, and the link does not expire. GitHub and Linear need such a link to show the picture. A trace or a log needs a sign-in.
+With the object store, a screenshot or a video has an open link. Any person with this link can open the file without a sign-in, and the link itself has no end date. Evidence retention deletes a video after its time. GitHub and Linear need such a link to show the picture. A trace or a log needs a sign-in.
 
 **Evidence retention (days)** on the product page deletes only videos and traces, and only from the object store. Without a value, Factoree keeps everything.
 

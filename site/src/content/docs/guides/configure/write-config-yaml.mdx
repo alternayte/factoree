@@ -59,7 +59,7 @@ verify:
 - `bootstrap.allowedDomains` holds package hosts for the bootstrap only. Factoree accepts only hosts of the [ecosystem host list](/reference/hosts/) there. Put each other host in **Allowed domains** on the product page.
 - `systemPackages` names Debian packages, for example `[libvips42]`. Factoree installs them as root before the bootstrap. The bootstrap command itself has no root access, so `apt-get` and `sudo` fail in it.
 
-The verify commands cannot reach the hosts of the bootstrap. Download everything in the bootstrap.
+The verify commands cannot reach the hosts of `bootstrap.allowedDomains`. Download everything in the bootstrap.
 
 ## 3. Start the app for browser checks
 
@@ -139,14 +139,16 @@ An agent can write to the repository, so the file cannot raise a permission. A f
 
 ## When the file is invalid
 
-The message starts with ".factoree/config.yaml is invalid:" and names the key and the rule. Frequent causes:
+The message starts with `.factoree/config.yaml` and names the fault. Frequent causes:
 
-| Message names | Cause |
+| Message | Cause |
 |---|---|
-| An unknown key | A spelling error, or a key at the wrong level |
-| `preview.timeoutSeconds` | It is missing, or it is over 600 |
-| `verify.commands` | The list is empty |
-| `identity.product` | The slug has an upper case letter or a space |
+| "is not valid YAML" | An error in the indentation or in a quote |
+| "must not set" with a key | The key belongs to the product. Set it on the product page |
+| "is invalid" with an unknown key | A spelling error, or a key at the wrong level |
+| "is invalid" with `preview.timeoutSeconds` | It is missing, or it is over 600 |
+| "is invalid" with `verify.commands` | The list is empty |
+| "is invalid" with `identity.product` | The slug has an upper case letter or a space |
 
 <Aside>
 A run reads the file from the commit that it starts from. A change to the file has an effect on the runs that start after its merge.

@@ -122,7 +122,7 @@ The command also exits with `1` and changes no row when the old key does not mat
 | Browser sessions | Each one ends. Each person signs in with Linear again. The secret of the session cookie comes from the master key, and the rotation also deletes the stored sessions and the sign-in tokens. |
 | API keys | They keep working. Factoree stores only their SHA-256. |
 | Links to screenshots and videos in Linear and on pull requests | They keep working. A link carries a random token. A link from before 0.29.0 carries a code that comes from the old key, and the rotation stores that code with the file. |
-| The keys of the GitHub App and the secrets of the Linear app | They stay the same, encrypted with the new key. To change them, make new ones at GitHub or Linear and store them in **Install settings**. |
+| The keys of the GitHub App and the secrets of the Linear app | They stay the same, encrypted with the new key. To change a Linear secret, make a new one at Linear and store it in **Install settings > Linear app**. **Install settings** has no field for a key of the GitHub App, so do not delete these keys at GitHub. |
 
 The code of a link from before 0.29.0 depends on upper case and lower case in the old key. The rotation reads the links that Factoree posted, and tries the old key as you gave it, in lower case and in upper case. It uses the form that matches every link.
 

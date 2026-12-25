@@ -17,7 +17,7 @@ The ecosystem host list is the same for each install. No setting changes it.
 | The bootstrap of a run | Only the hosts that `bootstrap.allowedDomains` in `.factoree/config.yaml` names, and the allowed domains of the product. |
 | An agent in a run | None of them, unless **Allowed domains** of the product names the host. |
 
-To give a repository a host that is not on the list, add it to **Allowed domains** on the product page.
+To give a host that is not on the list, add it to **Allowed domains** on the product page for each repository of the product, or to `sandbox.allowedDomains` in `.factoree/config.yaml` for one repository.
 
 ## Hosts
 

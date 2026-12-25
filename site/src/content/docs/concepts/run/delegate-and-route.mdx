@@ -40,7 +40,7 @@ Factoree finds the product by the Linear team of the issue. When no product owns
 
 Then the run passes three gates, in this order: open issues that block it, drain mode, and the monthly budget. [Queues and limits](/concepts/system/queues-and-limits/) describes each wait.
 
-When the run starts, Factoree moves the issue to the first started state of the team. An issue in triage, completed or canceled stays where it is.
+When the run starts, Factoree moves the issue to the first started state of the team. An issue that is already started, in triage, completed or canceled stays where it is.
 
 ## 2. Read the issue
 
@@ -58,9 +58,9 @@ When Factoree cannot read the comments, images and links, it says so in Linear a
 
 ## 3. Find the goal and the level
 
-Factoree reads five sections: `Goal`, `Acceptance criteria`, `Constraints`, `References` and `Open questions`. The title, and the text before the first of these sections, belong to the goal. Without acceptance criteria, it makes one from each sentence of the goal. These are first criteria: the [refiner](/concepts/run/refine/) replaces them later.
+Factoree reads five sections: `Goal`, `Acceptance criteria`, `Constraints`, `References` and `Open questions`. The title, and the text before the first of these sections, belong to the goal. Without acceptance criteria, it makes one from each sentence of the goal. These are first criteria. The [refiner](/concepts/run/refine/) proposes better ones later.
 
-Factoree asks you each open question in Linear, one at a time. An open question is an item under `Open questions`, or a line that ends with a question mark in the goal, the constraints or the criteria. Without an answer in 24 hours, the run ends with [`REFINEMENT_UNRESOLVED`](/reference/end-reasons/#refinement_unresolved).
+Factoree asks you each open question in Linear, one at a time. An open question is an item under `Open questions`, or a line of the description that ends with a question mark in the goal, the constraints or the criteria. A question mark in the title does not count. A run asks at most 5 questions. With more open questions, or without an answer in 24 hours, the run ends with [`REFINEMENT_UNRESOLVED`](/reference/end-reasons/#refinement_unresolved).
 
 The level starts at the default of the product. Labels can only lower it. See [Autonomy levels](/concepts/system/autonomy-levels/).
 

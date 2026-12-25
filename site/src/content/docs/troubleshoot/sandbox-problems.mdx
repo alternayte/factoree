@@ -55,11 +55,11 @@ The `sandbox` block of `.factoree/config.yaml` asks for more than any provider a
 
 ## A session wrote no output
 
-**What you see.** Linear shows "The Implementer session wrote no output for", with the limit. Another role can stand in its place. The run page shows the event `session_hung` with the open tool call.
+**What you see.** Linear shows "The Implementer session wrote no output for", with the limit. Another role can stand in its place. The run page shows the event `session_hung`. For Claude Code, it also names the open tool call.
 
-**What it means.** The agent session wrote nothing for the [silence limit](/reference/glossary/), 10 minutes by default. Factoree stopped it and starts one fresh session. A second hang ends the run with `AGENT_HUNG`.
+**What it means.** The agent session wrote nothing for the [silence limit](/reference/glossary/), 10 minutes by default. While Claude Code has an open tool call, or a process of the session still uses the CPU, Factoree waits at least 35 minutes. Factoree stops the session and tries once more. For the implementer, this try costs one repair. A second hang in the same step ends the run with `AGENT_HUNG`.
 
-**What to do.** Read the open tool call. If it is a slow command, raise **Silence limit (minutes)** on the product page or make the command write progress. If no tool call is open, select a different model for the role.
+**What to do.** Read the event. If it names a slow command, make the command faster or run a smaller part of it. **Silence limit (minutes)** on the product page helps such a command only above 35. If it names none, select a different model for the role.
 
 ## Out of memory or a full disk
 
@@ -114,7 +114,7 @@ This badge is in **Context search** on the run page. The sandbox could not reach
 
 ## A sandbox stays after its run
 
-A retained sandbox is normal. The product keeps it for **Sandbox retention (hours)**, 24 by default. When the log says `a sandbox whose delete failed is still not deleted`, Factoree tries again every 15 minutes. If the message stays, delete the sandbox at the provider.
+A retained sandbox is normal. The product keeps it until its age passes **Sandbox retention (hours)**, 24 by default. The age counts from the preparation of the sandbox. When the log says `a sandbox whose delete failed is still not deleted`, Factoree tries again every 15 minutes. If the message stays, delete the sandbox at the provider.
 
 ## Related
 

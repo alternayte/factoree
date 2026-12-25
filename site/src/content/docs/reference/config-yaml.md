@@ -244,7 +244,7 @@ Optional.
 | Key | Type and limits | Default | Meaning |
 |---|---|---|---|
 | `context.backstage` | block | — | The Backstage catalog. |
-| `context.backstage.enabled` | `true` or `false` | `false` | `true` lets a run read the Backstage source of the product. |
+| `context.backstage.enabled` | `true` or `false` | `false` | `true` lets Factoree suggest entries of the Backstage source to the refiner. The refiner can also search the source by itself. |
 | `context.referenceRepositories` | block | — | Other repositories that a run can read. |
 | `context.referenceRepositories.automaticDiscovery` | `true` or `false` | `false` | `true` lets Factoree select up to 3 related repositories by itself. A run reads them and never changes them. |
 | `context.authority` | list of text; at most 100; each: at most 300 characters | Empty | Globs of the Markdown files that state the architecture. With none, no file in `docs/` has authority in a conflict. |

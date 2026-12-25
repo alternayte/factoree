@@ -51,7 +51,13 @@ A [risk cap](/reference/glossary/#risk-cap) is the highest level for an issue wi
 
 </Steps>
 
-The case of a label does not matter. A new product starts with the cap `L2` for each of these labels: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure`, `secrets`. You can change or remove them.
+The case of a label does not matter.
+
+### The caps of a new product
+
+A new product caps these labels at `L2`: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure`, `secrets`. The product page does not show them. It shows "No risk caps."
+
+The first **Save product** replaces them with the list on the page, also when you change another setting. An empty list removes them all. Add a row for each label that you want to keep before you save.
 
 Two features add a cap when you turn them on: the first error source adds `production-error` with `L3`, and the first QA sweep adds `qa-sweep` with `L3`. You can change both.
 
@@ -77,7 +83,7 @@ When Factoree cannot read the labels of an issue, the run gets `L2` at most.
 
 ## Prepare a repository for L4
 
-Factoree does not merge. It turns on auto-merge, and GitHub merges when its rules allow it. The repository needs:
+Factoree turns on auto-merge, and GitHub merges when its rules allow it. When the rules already allow it, Factoree merges the pull request itself. The repository needs:
 
 1. The GitHub setting **Allow auto-merge**.
 2. A ruleset or a branch protection rule on the base branch that requires a review or a status check.
@@ -87,10 +93,10 @@ Without them, the product page shows "Needs your attention: L4 pull requests wit
 Factoree leaves the merge to a person when one of these holds:
 
 - A person or an app pushed a commit that Factoree did not verify.
-- A review app has an open finding, or its check did not pass.
+- The check of a review app did not pass, or an app with no check has an open thread that Factoree did not answer.
 - A review requests a change.
-- A check of the head commit failed.
-- The change edits a file that defines a check. See [Changes to checks](/guides/configure/check-file-policy/).
+- A check of the head commit failed, and the same check does not fail on the base branch.
+- The change edits a file that defines a check, and **Changes to checks** is not **Allow**. See [Changes to checks](/guides/configure/check-file-policy/).
 - A person turned auto-merge off.
 
 The merge method is squash when the repository allows it. Otherwise it is a merge commit, then a rebase.

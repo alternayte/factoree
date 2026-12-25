@@ -42,7 +42,7 @@ The check sandbox verifies every repository of the set. It adds two checks for a
 - **The wired pair.** The provider and the consumer run together. The preview of the provider answers in place of the [fake](/reference/glossary/) that the consumer normally uses. This needs a label on the fake: `factoree.fake.repository` with the full name of the provider repository.
 - **The in-between check.** The consumer without its change runs against the changed provider. This is the state after you merge the provider and before you merge the consumer.
 
-Factoree runs the repositories alone, and says why, when it cannot connect a pair. That happens when the provider has no enabled preview with a port, when the fake publishes no port, or when two ports clash.
+Factoree runs the repositories alone, and says why, when it cannot connect a pair. That happens when the provider has no enabled preview with a port, when Factoree cannot reach the port of the fake, or when two ports clash.
 
 [Services and fakes](/guides/configure/services-and-fakes/) explains the label.
 
@@ -50,7 +50,7 @@ Factoree runs the repositories alone, and says why, when it cannot connect a pai
 
 Factoree checks every repository of the set before any push. Then it pushes and opens the pull requests, one after the other. A repository with no change gets no pull request.
 
-If one publication fails for good, Factoree closes the pull requests that it opened, deletes their branches, and ends the run as `PUBLICATION_FAILED`. A comment on each closed pull request names the repository that failed.
+If one publication fails for good, Factoree closes the pull requests that it opened, deletes their branches, and ends the run as `PUBLICATION_FAILED`. When a patch holds a secret, the reason is `SECRET_IN_PATCH`. A comment on each closed pull request names the repository that failed.
 
 ## The merge order
 

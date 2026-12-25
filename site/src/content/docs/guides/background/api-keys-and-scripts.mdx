@@ -25,7 +25,7 @@ The web UI and your scripts use the same HTTP API. An API key acts as you: it se
 
 <Shot name="api-keys-created" alt="A new API key, which Factoree shows only once, with an example call." />
 
-Store the key as a secret of your script. Anyone who has it can do what you can do. If the script needs only to read, sign in as a person who is no workspace admin and create the key there.
+Store the key as a secret of your script. Anyone who has it can do what you can do. You need admin rights in a Linear workspace to create or revoke a key, so each key can also change data. Set an expiry, and revoke a key that no script needs.
 
 An API key cannot create another API key.
 
@@ -70,16 +70,17 @@ This takes your first workspace. With several workspaces, choose the right one b
 
 | Answer | Meaning |
 |---|---|
-| 400 | A parameter is missing or wrong. The body names it. |
+| 400 or 422 | A parameter or a field is missing or wrong. The body says what. |
 | 401 | The key is wrong, revoked or expired. |
 | 403 | You are not a member of the workspace, or the call needs an admin. The body says which. |
 | 404 | The object does not exist in this workspace. |
+| 409 | The call conflicts with the current state. The body says why. |
 
 Factoree writes each call to `/admin` to its audit log, with the key that made it.
 
 ## Script: failed runs of the last 7 days
 
-This script reads only. It prints one line per failed run: the time, the product, the end reason, the title and the link of the issue. The list is newest first, so it stops at the first run that is older. [End reasons](/reference/end-reasons/) explains each reason.
+This script reads only. It prints one line for each run that started in the last 7 days and failed: the time, the product, the end reason, the title and the link of the issue. The list is newest first, so it stops at the first run that is older. [End reasons](/reference/end-reasons/) explains each reason.
 
 ```bash
 #!/usr/bin/env bash

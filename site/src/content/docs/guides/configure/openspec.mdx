@@ -17,7 +17,7 @@ It is optional. A repository without the folder works as before, and Factoree ad
 <Steps>
 
 1. Open **Repositories** on the product page.
-2. Click **Use OpenSpec** beside the repository. This starts a setup run.
+2. Click **Use OpenSpec** beside the repository. This starts a setup run. The button shows after the first setup, so [set up a new repository](/guides/configure/set-up-a-repository/) first.
 3. Review the pull request of the setup and merge it.
 
 </Steps>
@@ -75,7 +75,7 @@ Factoree also applies fixed limits. A requirement is one sentence with at most 2
 After an upgrade of Factoree, the schema can be from an older release. Click **Run setup again** and merge the pull request. It holds the new schema.
 
 <Aside type="caution">
-The implementer must not change a file in `openspec/`. An attempt that does fails its verification, and Factoree starts a repair. To change a requirement by hand, open your own pull request.
+In a repository where Factoree writes the specifications, the implementer must not change a file in `openspec/`. An attempt that does fails, and Factoree starts a repair. To change a requirement by hand, open your own pull request.
 </Aside>
 
 ## Next

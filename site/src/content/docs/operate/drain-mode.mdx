@@ -53,7 +53,7 @@ A restart on the same release does not end drain mode.
 | An open run, also one in `QUEUED` | Runs to its end. |
 | Setup runs, retros and draft publications | Go on. They do not block an upgrade, so the list does not show them. |
 
-You can stop a waiting run from its run page or in Linear. It ends as `CANCELLED`.
+You can stop a run in `WAITING_FOR_UPDATE` from its run page or in Linear. It ends as `CANCELLED`. A follow-up run for a pull request has no run page while it waits. To prevent it, close the pull request.
 
 When drain mode ends and a product has spent its monthly budget, its waiting runs move to `WAITING_FOR_BUDGET`.
 
@@ -68,14 +68,16 @@ curl -s -X PUT https://factoree.example.com/admin/install/drain \
   -d '{"on": true}'
 ```
 
-`GET /admin/install/drain` answers `on`, `heldCount` and `openRuns`. The deploy is safe when `openRuns` is empty:
+`GET /admin/install/drain` answers `on` and `heldCount`, and for an install admin also `openRuns`. The deploy is safe when this command prints `true`:
 
 ```sh
 curl -s https://factoree.example.com/admin/install/drain \
-  -H "Authorization: Bearer $FACTOREE_API_KEY" | jq '.openRuns | length'
+  -H "Authorization: Bearer $FACTOREE_API_KEY" | jq '.on and .openRuns == []'
 ```
 
-Send `{"on": false}` to end it. Any other person gets `403`.
+With the key of any other person, the answer has no `openRuns`, and the command prints `false`. The `PUT` answers `403` to them.
+
+Send `{"on": false}` to end drain mode.
 
 ## Related
 

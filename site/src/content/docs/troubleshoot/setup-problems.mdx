@@ -69,7 +69,7 @@ The worker lost Temporal after its start. After 60 seconds without a good check,
 
 ### `the sandbox provider is not configured yet`
 
-This warning of the worker is normal before the setup is complete. Do nothing.
+The worker could not read the install settings or the sandbox providers at its start. A new install with no provider does not log this line. Read its `error` field. It names a database fault, or a master key that does not open a stored credential.
 
 ### `open runs need an earlier release, so the worker does not start`
 
@@ -83,7 +83,7 @@ An upgrade met open runs that the new release cannot continue. The exit code is 
 
 ### `The API refused that token. Copy the token again from the API log.`
 
-The API makes a new [setup token](/reference/glossary/) at each start, and the old one stops working. Search the API log for the newest line that starts with `setup is not complete. Open`, and copy the token at its end.
+The API makes a new [setup token](/reference/glossary/) at each start, and the old one stops working. Find the newest line of the API log whose `message` starts with `setup is not complete. Open`. The token is the last word of that message.
 
 ```sh
 docker compose logs api | grep "setup is not complete" | tail -n 1
@@ -114,7 +114,10 @@ Also: `the state GitHub returned is not one this setup issued`. The link to Line
 
 ### `The Linear install did not finish`
 
-"install failed" means that Linear refused the exchange. Search the API log for `the Linear app install failed`. Its field `error` holds the answer of Linear. Compare the client ID and the client secret with the Linear app. Enter them again, click **Replace the credentials**, then **Install in Linear**.
+"install failed" means that Factoree could not finish the install after Linear returned. Search the API log for `the Linear app install failed` and read its `error` field.
+
+- An answer of Linear: compare the client ID and the client secret with the Linear app. Enter them again, click **Replace the credentials**, then **Install in Linear**.
+- A database error: repair the database, then click **Install in Linear** again.
 
 ### `The installation on … must accept new permissions`
 

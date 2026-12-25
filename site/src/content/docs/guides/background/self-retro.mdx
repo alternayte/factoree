@@ -20,7 +20,7 @@ Each workspace decides for itself. With no shared workspace, the self retro star
 1. Open **Retro** as an admin of the workspace.
 2. In the section **Self retro**, turn on **Share runs with the self retro**.
 
-The agent then reads the ended runs of this workspace. The model provider of the self retro gets that data. Before text goes to the Factoree project, Factoree removes the names, ids and copied sentences of the workspace.
+The agent then reads the ended runs of this workspace. The model provider of the self retro gets that data, and an install admin can read the findings with the names in them. Before text goes to the Factoree project, Factoree removes the names, ids and copied sentences of the workspace.
 
 ## Turn it on
 
@@ -85,12 +85,12 @@ To forbid reports for the whole install, turn off **Allow reports to the Factore
 
 ## Other decisions
 
-- **Dismiss** asks why. The next self retro reads the reason and does not propose the change again.
+- **Dismiss** asks why. The next self retro gets the reason, and Factoree tells the agent not to propose the change again. If it still does, dismiss it again.
 - **Create issue** shows only when a product of your install owns the repository that your build came from. It creates an issue with the label `self-improvement` and delegates it. The run opens a draft pull request, and a person merges it. For a protected part of Factoree, the button says **Create issue, not delegated**.
 
 ## Limit the cost and turn it off
 
-A self retro costs one agent session of at most 30 minutes, paid with the credential of the install. It counts toward no product budget. On Claude Code, the session stops at the cost cap.
+A self retro usually costs one agent session, of at most 30 minutes, paid with the credential of the install. It counts toward no product budget. On Claude Code, the session stops at the cost cap.
 
 To stop it, set **Schedule** to **Off** and save. A workspace stops sharing when its admin turns off the switch on the **Retro** page.
 

@@ -28,7 +28,9 @@ E2B is a cloud service for sandboxes. With E2B you run no sandbox host. Your cod
 
 ## Connect it
 
-In the setup, use the step for the sandbox provider. Later, use **Install settings > Sandbox providers**.
+In the setup, the step **Sandbox provider** has the connection, the limit, the size and the image. Fill it in and click **Save the sandbox provider**.
+
+The name, the priority and the largest sandbox are only in **Install settings > Sandbox providers**. Use that section to add a provider after the setup:
 
 <Steps>
 
@@ -58,7 +60,7 @@ Factoree also keeps one [warm snapshot](/reference/glossary/) per repository, ta
 
 ## Pauses
 
-A sandbox with no command pauses after 10 minutes, and the next command resumes it. It does not pause while a command runs. The sandbox of an ended run stays for the **Sandbox retention (hours)** of the product, 24 hours by default. Then Factoree deletes it.
+A sandbox with no command pauses after 10 minutes, and the next command resumes it. It does not pause while a command runs. Factoree keeps the work sandbox of an ended run for inspection. It deletes it when **Sandbox retention (hours)** of the product is over, 24 hours by default. The time starts when Factoree prepares the sandbox, and starts again after a wait for a human answer. At the live limit, Factoree deletes the oldest one earlier.
 
 ## Test the connection
 

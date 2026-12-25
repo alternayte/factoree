@@ -70,7 +70,7 @@ The check **Factoree** on the pull request names the present state, for example 
 
 ## Review apps and failed CI
 
-Factoree also reads other [review apps](/reference/glossary/#review-app). It acts only on a finding with a concrete defect, and it answers each other finding with the reason. To make it act on one finding, mention the app and the label, for example `@factoree-acme fix S-1`.
+Factoree also reads other [review apps](/reference/glossary/#review-app). It acts only on a finding with a concrete defect, and it answers each finding that it drops with the reason. When the check of the app passed, Factoree does not answer its findings. To make it act on one finding, mention the app and the label, for example `@factoree-acme fix S-1`.
 
 A failed CI check starts a follow-up run when the same check does not fail on the base branch.
 
@@ -82,7 +82,7 @@ When GitHub reports a conflict, Factoree merges the base branch into the branch,
 
 Factoree does this only when it verified the head commit. If you push a commit to the branch yourself, resolve a later conflict yourself. When Factoree cannot prepare the merge, it posts a notice, and a person resolves the conflict.
 
-If you push while a follow-up run works, that run stops. One new run starts from your commit.
+If you push while a follow-up run works, Factoree keeps your commit and the run stops. When a person asked for the change, one new run starts from your commit. When a review app or a failed check started the run, Factoree waits for the next review or check.
 
 ## Merge
 
@@ -90,13 +90,13 @@ If you push while a follow-up run works, that run stops. One new run starts from
 |---|---|
 | `L2` | You mark the draft as ready and merge |
 | `L3` | You merge |
-| `L4` | GitHub merges, after Factoree turns on auto-merge |
+| `L4` | No person. GitHub merges through auto-merge, or Factoree merges when GitHub allows it at once |
 
-At `L4`, Factoree turns on auto-merge only when each of these is true:
+At `L4`, this happens only when each of these is true:
 
 - Factoree verified the head commit.
-- The checks of the head commit passed.
-- The review apps have no open finding.
+- The checks of the head commit passed. A check that also fails on the base branch does not count.
+- The check of each review app passed. An app with no check has no thread that Factoree did not answer.
 - No change request is open.
 
 A [change to a check](/guides/configure/check-file-policy/) can also hold the merge. If you turn auto-merge off, Factoree does not turn it on again.

@@ -18,7 +18,7 @@ Linear decides who can use Factoree. A person signs in with Linear, and the role
 | Workspace admin | An admin of that Linear workspace | Also change its products, secrets and limits, start setup runs, accept repositories, stop runs, and create API keys. |
 | Install admin | An admin of the setup workspace, the Linear workspace that ran the first setup | Also change **Install settings**, turn drain mode on or off, manage the sandbox providers, run the self retro, and install Factoree in another workspace. |
 
-A page shows a member the same data as an admin, with the controls off. A refused change answers `403` with `a Linear workspace admin must make this change`.
+A member sees most pages as an admin does, with the controls off. On **API keys**, the buttons stay on for a member. The API refuses the change with `403` and `a Linear workspace admin must make this change`. Only an install admin sees the open runs under **Drain mode** and the self retro.
 
 No role shows a stored secret. Factoree says only that a value exists.
 
@@ -77,7 +77,7 @@ For a script that must outlive a job change, make the key with a service account
 
 ## What people do without a sign-in
 
-The link to a screenshot or a video in Linear or on a pull request opens with no sign-in when the evidence is in the object store. The link does not expire, and nobody can guess it. A person who has the link can see the picture.
+The link to a screenshot or a video in Linear or on a pull request opens with no sign-in when the evidence is in the object store. Nobody can guess the link, but each person who has it can open the file. The link has no end date. A video link stops when **Evidence retention (days)** of the product deletes the video. This setting is empty by default, so Factoree keeps the videos.
 
 ## See who changed what
 

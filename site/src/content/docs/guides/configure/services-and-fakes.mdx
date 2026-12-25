@@ -120,7 +120,7 @@ bootstrap:
     - production.cloudfront.docker.com
 ```
 
-Pull each image in the bootstrap, with the exact tag that the tests use. The verify commands cannot reach a registry, unless **Allowed domains** holds it. `DOCKER_HOST` is set in the sandbox, and Ryuk is off, because Factoree deletes the whole sandbox.
+Pull each image in the bootstrap, with the exact tag that the tests use. The verify commands reach a registry only when **Allowed domains** or a [host credential](/guides/configure/secrets-and-host-credentials/) covers it. `DOCKER_HOST` is set in the sandbox, and Ryuk is off, because Factoree deletes the whole sandbox.
 
 A `services` block already starts Docker, so it needs no `docker: true`.
 

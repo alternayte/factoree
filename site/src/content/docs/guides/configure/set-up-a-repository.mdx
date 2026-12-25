@@ -12,11 +12,12 @@ Factoree verifies a change with the checks of the repository. A [setup run](/ref
 
 ## What the repository must have
 
-Without these three items, the setup opens no pull request:
+The setup opens a pull request only when the install and one check pass in a new sandbox. Prepare these items:
 
-- A committed lockfile for each package manager.
-- A toolchain that `mise install` can install, for example from `mise.toml` or `.tool-versions`.
+- A toolchain that `mise install` can install. Name the versions in `mise.toml` or `.tool-versions`. Without such a file, the setup agent writes `.factoree/mise.toml`.
 - One verify command that passes on a fresh clone, for example a lint, a typecheck or one test.
+
+Commit a lockfile for each package manager too. The setup does not need it, but each install then gives the same packages.
 
 The other parts are optional. When the app cannot give one of them, the report names an [app change](/reference/glossary/#app-change).
 
@@ -51,12 +52,12 @@ Keep features out of the skeleton. Each feature is an issue. See [Delegate work]
 
 1. Install the GitHub App on the repository. It then shows in **Repositories** on the product page with the badge **no config**.
 2. Add each test secret that the checks need to **Secrets**. See [Secrets](/guides/configure/secrets-and-host-credentials/).
-3. Click **Set up** beside the repository. Factoree lists the hosts that the files of the repository name and that no setting covers.
+3. Click **Set up** beside the repository. When the files of the repository name hosts that no setting covers, Factoree lists them first. Without such a host, the setup starts at once, and you continue with step 6.
 
    <Shot name="products-setup-hosts" alt="The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list." />
 
 4. For a public host, add it to the allow list of the product. For a private registry, click **Add host credential**. For a private git dependency, add the repository to the GitHub credential.
-5. Click **Start setup of** with the name of the repository.
+5. Below the list, click **Start setup of** with the name of the repository.
 6. Read the report when the setup ends. Click **Report** beside the repository.
 
    <Shot name="products-setup-report" alt="The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes." />
@@ -81,7 +82,7 @@ The setup agent takes its commands from the CI workflows first, then from the de
 | "No verify command passed, so the config would be invalid." | Make one check pass on a fresh clone with no local setup |
 | A denied host | Click **Add … to product allow list** in the report. This also starts the setup again |
 | "The setup patch holds a secret" | Remove the value from the file that the message names. Use a product secret |
-| The badge **no change** | The configuration on the default branch is already correct |
+| The badge **configured**, or **no change** in the setup history | The configuration on the default branch is already correct |
 
 A failed service also removes the Docker part. A failed preview also removes the accounts, because Factoree proves the sign-in on the preview.
 

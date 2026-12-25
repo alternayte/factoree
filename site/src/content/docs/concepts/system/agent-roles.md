@@ -61,7 +61,7 @@ A reviewer session also does the triage of a pull request. It reads the findings
 
 ## The settings of a role
 
-You set the runner, the model and the effort of each role in **Agents per role** on the product page. A role with no setting uses the default of the product.
+You set the runner, the model and the effort of each role in **Agents per role** on the product page. A role with no setting uses the default of the product. The refuter is different: with no runner and no model of its own, it takes a model of another family than the explorer when the product has a key for one.
 
 - The runner is opencode or Claude Code. A new product uses opencode.
 - The setup agent uses the effort of the implementer, when it has none.
@@ -72,13 +72,15 @@ A product that uses Claude Code for a role needs `ANTHROPIC_API_KEY` or `ANTHROP
 
 ## When a session stops
 
-A session that writes no output for 10 minutes is hung. You can change this **Silence limit (minutes)** for each product. An open tool call of Claude Code gets 35 minutes. Factoree stops a hung session and tries once more. A second hang in the same step ends the run as `AGENT_HUNG`.
+A session that writes no output for 10 minutes is hung. You can change this **Silence limit (minutes)** for each product. A silent session that still works, for example on a long test, gets at least 35 minutes.
+
+Factoree stops a hung session and tries once more. A second hang in the same step ends the run as `AGENT_HUNG`. For the implementer, the second try uses one repair. With no repair left, the first hang ends the run.
 
 When the model provider does not answer, Factoree starts at most 3 sessions for the step. After the third, the run ends as `PROVIDER_UNREACHABLE`.
 
 ## Read what a session did
 
-Turn on **Keep transcripts** in the section **Retro data** of the product page. It is off by default. Factoree then stores a redacted transcript at the end of each session, for 30 days by default. The section **Transcripts** of the run page lists them. A transcript shows each message, each tool call with its input, and each result. Each member of the workspace can read it. A session that ended before you turned on the setting has none.
+Turn on **Keep transcripts** in the section **Retro data** of the product page. It is off by default. Factoree then stores a redacted transcript of each agent session in a run, for 30 days by default. The section **Transcripts** of the run page lists them. The roles outside a run keep no transcript. A transcript shows each message, each tool call with its input, and each result. Each member of the workspace can read it. A session that ended before you turned on the setting has none.
 
 The API gives the same data at `GET /admin/runs/:id/transcripts` and `GET /admin/runs/:id/transcripts/:role/:attempt`.
 

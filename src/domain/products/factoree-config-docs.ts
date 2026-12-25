@@ -72,7 +72,7 @@ export const CONFIG_DOCS: Record<ConfigPath, string> = {
   "sandbox.diskMb": "The least disk in MB.",
   context: "Where Factoree looks for context.",
   "context.backstage": "The Backstage catalog.",
-  "context.backstage.enabled": "`true` lets a run read the Backstage source of the product.",
+  "context.backstage.enabled": "`true` lets Factoree suggest entries of the Backstage source to the refiner. The refiner can also search the source by itself.",
   "context.referenceRepositories": "Other repositories that a run can read.",
   "context.referenceRepositories.automaticDiscovery": "`true` lets Factoree select up to 3 related repositories by itself. A run reads them and never changes them.",
   "context.authority": "Globs of the Markdown files that state the architecture. With none, no file in `docs/` has authority in a conflict.",

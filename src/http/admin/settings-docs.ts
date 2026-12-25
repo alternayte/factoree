@@ -69,12 +69,12 @@ export const PRODUCT_SETTING_DOCS: Record<ProductSetting, SettingDoc> = {
   silenceMinutes: {
     label: "Silence limit (minutes)",
     section: "Limits",
-    meaning: "The minutes without output after which Factoree stops an agent session and tries again.",
+    meaning: "The minutes without output after which Factoree stops an agent session and tries again. A session that still works, such as one with an open command, gets at least 35 minutes.",
   },
   sandboxRetentionHours: {
     label: "Sandbox retention (hours)",
     section: "Limits",
-    meaning: "The hours that the work sandbox of an ended run stays. Factoree looks for old sandboxes every 15 minutes.",
+    meaning: "The age, from its preparation, at which Factoree deletes the work sandbox of an ended run. Factoree looks for old sandboxes every 15 minutes.",
   },
   refinerCriteriaLimit: { label: "Refiner criteria limit", section: "Limits", meaning: "The most criteria of one run. An issue that needs more criteria fails and asks for a split." },
   repairMaxAttempts: {
@@ -142,7 +142,7 @@ export const PRODUCT_SETTING_DOCS: Record<ProductSetting, SettingDoc> = {
   keepTranscripts: {
     label: "Keep transcripts",
     section: RETRO_DATA,
-    meaning: "Keeps the redacted output and the tool inputs of each agent session. Each member of the workspace can read them, and the retro agent reads them.",
+    meaning: "Keeps the redacted output and the tool inputs of each agent session of a run or a benchmark trial. Each member of the workspace can read them, and the retro agent reads them.",
   },
   webResearch: {
     label: "Web research",
@@ -226,7 +226,7 @@ export const ERROR_WATCH_DOCS: Record<KeyPath<z.infer<typeof errorWatchSettingsS
   dailyCostCapUsd: {
     label: "Cost per day, USD",
     section: "Error sources",
-    meaning: "The most that the investigations cost in one UTC day. The cost counts toward the monthly budget.",
+    meaning: "When the investigations of one UTC day cost this much, no new one starts until the next day. An investigation that runs can go over it. The cost counts toward the monthly budget.",
     preview: "error-watch",
   },
 };

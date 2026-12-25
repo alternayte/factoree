@@ -21,7 +21,7 @@ Click a number, or the bar of a week, to see the list behind it. A rate over few
 | Number | Meaning |
 |---|---|
 | **Work items delegated** | The issues that Factoree got as work |
-| **Runs ended** | Every run that ended, with the split by end state |
+| **Runs ended** | The runs of work items that ended, with the split by end state |
 | **Pull requests opened** | The pull requests that Factoree published |
 | **Merged**, **Closed unmerged** | How they ended |
 | **Merge rate** | Merged, divided by merged and closed unmerged. An open pull request does not count |
@@ -33,7 +33,7 @@ Click a number, or the bar of a week, to see the list behind it. A rate over few
 | Part | What it holds | How to make it shorter |
 |---|---|---|
 | **Factory time** | The work of the run | A faster bootstrap and faster checks |
-| **Human time** | The wait for an answer, and the time between a failed run and the next one | Issues with no open question |
+| **Human time** | The wait for an answer, and the time between the end of a run and the start of the next one | Issues with no open question |
 | **Slot time** | The wait for a run slot or a sandbox slot | **Parallel runs**, when the sandbox providers have room |
 | **Blocker or release time** | The wait for blockers, for a release, for the budget or for a recovery run | The order of the issues, or the budget |
 
@@ -57,7 +57,7 @@ Start with the largest category of **Failed runs by category**. The category nam
 <Shot name="results-cost" alt="The cost of the agent sessions: per run, per merged pull request and on work that did not merge." />
 
 - **Cost per run** holds the agent sessions of one run.
-- **Cost per merged PR** holds all sessions of the work item until the merge. Failed runs and follow-up runs count too.
+- **Cost per merged PR** holds the sessions of the work item until the merge. Failed runs and follow-up runs count too. When a work item has several merged pull requests, each session counts for one of them only.
 - **Spent on work that did not merge** is the money with no merged result.
 
 The section counts the agent sessions of runs only. Setup runs, retros and the cost of the sandboxes are not in it. When a session reported no cost, the page says how many. A missing cost is not zero.

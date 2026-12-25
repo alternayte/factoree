@@ -33,7 +33,7 @@ Example: a Kiln host with priority 1 and the limit 6, and E2B with priority 2. A
 
 ## How a run gets its provider
 
-A run chooses one provider before it prepares its first sandbox. It keeps that provider to its end, for its work sandbox and for every check sandbox.
+A run chooses one provider before it prepares its first sandbox. When its work sandbox is ready, it keeps that provider to its end, also for its check sandboxes.
 
 1. Factoree takes the providers that are enabled, that the product allows, and that can give the size the repository needs.
 2. If the repository needs Docker, Factoree prefers the providers that run Docker.
@@ -46,15 +46,15 @@ A sandbox that Factoree keeps after an ended run counts as free. At the limit, F
 
 If no provider has room, the run stays in `PREPARING`. Linear gets one line: "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
 
-Setup runs and background work hold no 3 sandboxes. On a provider with a limit above 1, they leave the last free sandbox to runs.
+A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs, test reviews, error investigations, QA sweeps and benchmark trials leave the last free sandbox to runs.
 
 ## When a provider fails
 
 If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last work sprite create failed" with the reason.
 
-A run that already holds a provider does not move to another one.
+A run whose work sandbox is ready does not move to another provider.
 
-Factoree keeps one warm snapshot per repository on each provider that its product may use. The first run on a provider with no snapshot starts cold.
+Factoree keeps one warm snapshot per repository on each Kiln and E2B provider that its product may use. A run on a provider with no snapshot starts cold, so every run on Fly Sprites does.
 
 ## Limit a product to some providers
 

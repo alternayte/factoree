@@ -33,7 +33,7 @@ One URL serves the UI, the API and the webhooks, for example `https://factoree.e
 | `/context-gateway/mcp`, `/retro-gateway/mcp` | Agents in the sandboxes, for the search in context sources and for the retro |
 | `/artifacts/` | Readers of a screenshot or video link in Linear or on a pull request |
 | `/webhooks/errors/` | New Relic, Sentry or Datadog, only when you give one of them an alert URL for error watch |
-| Each other path | The browsers of your people |
+| Each other path | The browsers of your people, and your scripts |
 
 Linear and GitHub must reach their webhook path from the internet. Each webhook carries a signature, and Factoree refuses a wrong one.
 
@@ -58,11 +58,11 @@ Factoree works with one GitHub server per install. The setup wizard has two fiel
 
 ## A repository
 
-The first repository needs these items. Without them, the setup run opens no pull request.
+The setup run opens a pull request when the dependencies install and at least one check passes in a new sandbox. Prepare the first repository for that:
 
-- A committed lockfile for each package manager.
-- A toolchain that [mise](https://mise.jdx.dev) can install, for example a `.tool-versions` file.
-- One check that passes on a fresh clone: a lint, a typecheck or a test.
+- Commit the lockfile of each package manager, so that each sandbox installs the same packages.
+- Name the toolchain in a file that [mise](https://mise.jdx.dev) can read, for example `.tool-versions`.
+- Have one check that passes on a fresh clone: a lint, a typecheck or a test.
 
 ## Hosts to open
 

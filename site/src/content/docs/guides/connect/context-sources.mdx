@@ -22,7 +22,7 @@ A context source lets a [run](/reference/glossary/) read documents that are not 
 ## Choose a source
 
 - **The built-in sources only.** The repository holds the code, the tests and the docs that the agent needs. Start here. Put architecture decisions in `docs/adr/` with a `Status: Accepted` line, and Factoree finds them.
-- **Backstage.** A change crosses service boundaries. For example, an issue changes a field in an API, and the agent must know which components consume it and who owns them. Backstage does not give the code of the other services.
+- **Backstage.** A change crosses service boundaries. For example, an issue changes a field in an API, and the agent must know which components consume it and who owns them. Backstage names the other services. To give the agent the code of up to 3 of them, set `context.referenceRepositories.automaticDiscovery: true` in `.factoree/config.yaml`.
 - **llms.txt.** The team builds on a library, a vendor SDK or a platform whose docs site publishes an `llms.txt` file. The agent gets the pages that apply, not the whole site.
 - **GitHub repository.** The team keeps ADRs, policies and standards in a separate repository, which can be private.
 - **MCP server.** Product specs or decisions live in a wiki, a spec tool or a decision log. A server with semantic search finds documents by meaning.
@@ -33,7 +33,7 @@ Before the [refiner](/reference/glossary/) starts, Linear and the repository giv
 
 The refiner then searches every added source through the [context gateway](/reference/glossary/) and reads what applies. The issue does not have to name a guideline. The refiner lists each document that the implementer needs, with a reason.
 
-Factoree freezes a listed document only when the gateway recorded the read. It writes the document as a file in the work sandbox. A suggestion that the refiner does not list never reaches the implementer.
+Factoree freezes a listed document only when the gateway recorded the read. It writes the document as a file in the work sandbox. A suggestion that the refiner does not list does not reach the implementer.
 
 The implementer reads the frozen files and cannot search. The user validator and the reviewer never get the files, because they judge the result fresh.
 
@@ -70,7 +70,7 @@ Open the product and go to **Context sources**.
 
 Two sources need one more step:
 
-- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, a run does not read the catalog.
+- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, Factoree suggests nothing from the catalog. The refiner can still search the catalog when the product also has a source of another kind.
 - **GitHub repository:** install the GitHub App on that repository. The installation must belong to this workspace. Factoree reads with a read-only token for that repository only, so you add no credential.
 
 The files that **Architecture documentation (optional)** names get architecture authority. A `context.authority` list in the `.factoree/config.yaml` of that repository adds to them.
@@ -88,7 +88,7 @@ A normal MCP server does not fit as it is. For a server such as Notion or Conflu
 
 **Test** shows "The source answered" with the first items, or "The test failed" with the reason. "The answer is not JSON with an "items" list" means that the discover tool does not follow the contract above.
 
-After a run, open its page. **Context search** lists each suggestion, each search and each read. The row of the source on the product page shows when a run last read it.
+After a run, open its page. **Context search** lists each suggestion, each search and each read. The row of the source on the product page shows when a document of the source last entered a context contract. A source that runs only searched can show "No run read it yet".
 
 ## Authority classes
 
@@ -109,7 +109,7 @@ For an MCP or llms.txt source, you choose one class for the whole source:
 | The API reference of a vendor or an internal service | `api_documentation` |
 | Guides or tutorials | `prose_documentation`, the default |
 
-Do not set a class higher than the content deserves. If a draft wiki has `approved_product_specification`, a draft wins against each `product_documentation` item, such as a page that the issue links, and Factoree does not ask you.
+Do not set a class higher than the content deserves. If a draft wiki has `approved_product_specification`, a draft wins against each `product_documentation` item, such as a Linear issue that the issue links, and Factoree does not ask you.
 
 ### Product intent: what must the product do?
 
@@ -119,7 +119,7 @@ Highest first.
 |---|---|
 | `work_item_decision` | Linear: the issue, its comments and images, and human answers. Nothing outranks it. |
 | `approved_product_specification` | Only an MCP or llms.txt source that you set to it. |
-| `product_documentation` | A link in the Linear issue, or an MCP or llms.txt source that you set to it. |
+| `product_documentation` | Another Linear issue that the issue links, or an MCP or llms.txt source that you set to it. |
 
 ### Architecture intent: how must the system be built?
 
@@ -144,7 +144,7 @@ Highest first.
 | `machine_readable_contract` | `openapi.yaml`, `openapi.json`, `asyncapi.yaml`, `.proto` and `.graphql` files. |
 | `contract_tests` | Tests of a service against its contract, such as Pact. Only an MCP or llms.txt source that you set to it. |
 | `api_documentation` | Only an MCP or llms.txt source that you set to it. |
-| `prose_documentation` | MCP and llms.txt sources, by default. |
+| `prose_documentation` | MCP and llms.txt sources, by default. Also a GitHub issue or pull request that the issue links. |
 
 ### Current implementation: what does the code do now?
 
@@ -152,7 +152,7 @@ These classes are equal and never conflict with each other.
 
 | Class | Where it comes from |
 |---|---|
-| `source_code` | The source files of the repository. |
+| `source_code` | The source files of the repository, and a GitHub file that the issue links. |
 | `executable_tests` | Files in `test/`, `tests/`, `spec/` or `__tests__/`, or named `*.test.*` or `*.spec.*`. |
 | `runtime_behavior` | What the running app does. Only an MCP or llms.txt source that you set to it. |
 

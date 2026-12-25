@@ -31,13 +31,13 @@ The run page names the end reason, the stage and the fault that caused it, above
 
 6. **Read the agent sessions.** Each row is one session of one role. Compare **Outcome**, **Model time**, **Tool time** and **Cost**. A high tool time points at a slow command. A high model time points at the model.
 
-7. **Open the transcript** of the session when the events do not explain the result. Factoree keeps transcripts only when **Keep transcripts** is on in **Retro data** on the product page. The setting applies to new sessions only, so turn it on before you try again.
+7. **Open the transcript** of the session when the events do not explain the result. Factoree keeps transcripts only when **Keep transcripts** is on in **Retro data** on the product page. Factoree does not keep the sessions that ended before, so turn it on before you try again.
 
 </Steps>
 
 The sections **Assertions** and **Review findings** show which check or which finding rejected the change. Read them for `VALIDATION_FAILED` and `REVIEW_BLOCKING_FINDINGS`.
 
-A workspace admin also sees the link **Workflow in Temporal**. A run that never started has no workflow, so it has no link.
+A workspace admin also sees the link **Workflow in Temporal**. The link is not there while a run waits and has no workflow yet.
 
 ## Diagnose through the API
 

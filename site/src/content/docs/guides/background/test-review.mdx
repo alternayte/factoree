@@ -14,7 +14,7 @@ A [test review](/reference/glossary/) measures the tests of one repository and c
 ## Before you start
 
 - The repository is registered and accepted in the product.
-- Its `.factoree/config.yaml` has a verify command with the name `test`, and the tests pass on the default branch.
+- It has a `.factoree/config.yaml`, and the tests pass on the default branch.
 - `verify.testReport` is set. This is optional, but without it a review costs a second agent session. See [Write config.yaml](/guides/configure/write-config-yaml/).
 - When the retro agent runs on Claude Code, the product holds an Anthropic credential.
 
@@ -38,7 +38,7 @@ One review runs at a time per repository. It uses at most 3 sandboxes and ends a
 
 Turn on **Automatic test reviews** in the section "Retro data" of the product page. It is off by default. A retro then starts a review of a repository when both of these are true:
 
-- the median time of its `test` command is over 5 minutes, across at least 5 runs of the last 30 days
+- the median time of its verify command with the name `test` is over 5 minutes, across at least 5 runs of the last 30 days
 - no review of it started in the last 30 days.
 
 This needs a [retro](/guides/background/retro/) that runs. It starts no review for a product that spent its monthly budget.
@@ -61,7 +61,7 @@ If the review failed because the tests failed, repair the tests first. Factoree 
 |---|---|
 | stands | Every check passed. It waits for your decision. |
 | dropped | A check failed. The reason is below it. |
-| not checked | The review ended before Factoree finished the check. |
+| not checked | Factoree could not finish the check, for example because the review ended. The reason is below it. |
 
 For a speed-up, compare the times before and after. For a removal, also open the list of removed tests and read the line **Fault check**. A fault check lowers the risk of a removal. It does not end it.
 
@@ -74,7 +74,7 @@ A run that removes tests changes the checks of the repository. The setting **Cha
 
 ## Limit the cost and turn it off
 
-A review costs one or two agent sessions. The runs of the tests cost sandbox time and no model tokens. The **Cost cap (USD)** of the retro settings applies to each review, and the cost counts toward the monthly budget of the product.
+A review usually costs one or two agent sessions. The runs of the tests cost sandbox time and no model tokens. The **Cost cap (USD)** of the retro settings applies to each review, and the cost counts toward the monthly budget of the product.
 
 To stop automatic reviews, turn off **Automatic test reviews**. You can still start one by hand.
 

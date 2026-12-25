@@ -1,13 +1,13 @@
 ---
 title: QA sweeps
-description: "How agents use your running product to find defects, and how Factoree repeats each finding before it becomes an issue."
+description: "How agents use your running product to find defects, and how Factoree repeats a finding before it starts a fix."
 since: 0.47.0
 specs: [qa-sweep]
 sidebar:
   order: 6
 ---
 
-In a [QA sweep](/reference/glossary/), agents use the running product in a browser and look for defects. Factoree then repeats each finding itself. Only a fault that fails 3 of 3 times, and that a second agent confirms in the code, becomes a delegated issue by itself.
+In a [QA sweep](/reference/glossary/), agents use the running product in a browser and look for defects. Factoree then repeats the findings that a check can prove. Only a fault that fails 3 of 3 times, and that a second agent confirms in the code, becomes a delegated issue by itself.
 
 A sweep starts on a schedule or when a workspace admin clicks **Run now**. The schedule is off by default. The explorers use the [preview](/reference/config-yaml/) of the product in a sandbox, not your production system.
 
@@ -15,9 +15,10 @@ A sweep starts on a schedule or when a workspace admin clicks **Run now**. The s
 flowchart TD
     accTitle: From the code to a delegated issue
     A["Mapper lists the areas of the code"] --> B["Explorers use the running product"]
-    B --> C["Factoree repeats each finding 3 times"]
+    B --> C["Factoree repeats faults and expectations 3 times"]
+    B -->|"only looks wrong"| E["A person decides"]
     C -->|"fails 3 of 3"| D["Refuter reads the code"]
-    C -->|"other result"| E["A person decides"]
+    C -->|"other result"| E
     D -->|"Real, and a fault"| F["Issue, delegated"]
     D -->|"any other verdict, or an expectation"| E
     F --> G["A run must first fail, then pass, the same steps"]
@@ -33,9 +34,9 @@ flowchart TD
 
 The explorer does not see the code, so it judges the product by what a person sees. If a sandbox provider cannot hide the code, no explorer starts.
 
-The refuter starts fresh. When the product holds a key for another model family, and you set no model for the refuter, it uses that other family.
+The refuter starts fresh. When you set no model for it, Factoree prefers a model of another family than the explorer, if the product holds a suitable key.
 
-At most 3 explorers work at the same time. Areas that no explorer has tested come first, then changed areas, then the area that waited longest. A sweep explores an area once per commit.
+At most 3 explorers work at the same time. New and changed areas usually come first. Every third explorer takes the area that waited longest. A sweep explores an area once per commit.
 
 ## Three kinds of finding
 
@@ -48,13 +49,13 @@ At most 3 explorers work at the same time. Areas that no explorer has tested com
 The result of the three runs is one of these:
 
 - **Failed 3 of 3**: every run failed in the same way. The finding is proven.
-- **Flaky**: some runs failed.
-- **Not reproduced**: no run failed.
+- **Flaky**: the runs did not agree.
+- **Not reproduced**: no run showed the defect.
 - **Not checked**: Factoree could not finish the runs.
 
 The refuter answers **Real**, **Not a bug** or **Unsure**. It must cite lines of code. When no cited line exists, Factoree records **Unsure**.
 
-A defect that an earlier sweep already found counts on the earlier finding.
+When a sweep finds the same defect again, Factoree keeps one finding for it. A defect that comes back after its fix is a new finding.
 
 ## What starts by itself
 
@@ -64,7 +65,7 @@ A person decides about every other finding. The page of the finding has **Create
 
 The run that fixes the defect gets the proven steps as a frozen criterion. The steps must fail on the old code and pass on the new code.
 
-Issues of a sweep have the label `qa-sweep`. The first sweep of a product caps this label at L3, so a person merges the fix.
+Issues of a sweep have the label `qa-sweep`. The first sweep of a product caps this label at L3 unless you already have a cap for it. So by default, a person merges the fix.
 
 ## What a sweep costs
 

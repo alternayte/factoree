@@ -41,7 +41,7 @@ An agent changes the code in a sandbox. Factoree then checks the change in a new
 
 ## 4. Each criterion has a result
 
-Factoree runs the check of each criterion and records the result per attempt. In this run, all five criteria passed in attempt 1. Factoree runs the same checks on the base commit too. Four of them failed there, so they prove the change. The fifth passed there, because the text "2 titles" was correct before. When a check fails after the change, Factoree gives the failure to the implementer for a [repair](/concepts/run/repair/).
+Factoree runs the check of each criterion and records the result per attempt. In this run, all five criteria passed in attempt 1. Factoree also ran the same checks on the base commit. Four of them failed there, so they prove the change. The fifth passed there, because the text "2 titles" was correct before. When a check fails after the change, Factoree gives the failure to the implementer for a [repair](/concepts/run/repair/).
 
 <Shot
   name="run-criteria"
@@ -83,11 +83,11 @@ The check `Factoree` on the pull request says what Factoree does now, why, and w
 
 A person reviews the pull request and merges it. Factoree then moves the issue to a completed status, if nobody changed the status in the meantime. It reports the deploys of the merged change for 14 days.
 
-The page **Pull requests** lists the pull requests that Factoree published.
+The page **Pull requests** lists the pull requests that Factoree published, with the state, the time from the delegation and the cost up to the merge.
 
 <Shot
   name="pull-requests-list"
-  alt="The Pull requests page, with the state, the checks, the review and the next step of each pull request."
+  alt="The Pull requests page, with the state, the time from delegation and the cost to merge of each pull request."
   caption="All pull requests of the workspace on one page."
 />
 

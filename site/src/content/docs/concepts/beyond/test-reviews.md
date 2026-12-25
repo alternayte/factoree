@@ -31,7 +31,7 @@ flowchart TD
 
 A workspace admin starts a test review on the product page. A [retro](/concepts/beyond/retro/) starts one by itself only when **Automatic test reviews** is on for the product. The switch is off by default. The retro then takes a repository whose `test` command had a median time over 5 minutes, across at least 5 runs in the last 30 days. It starts none when the repository had a review in the last 30 days.
 
-The repository needs a verify command with the name `test`.
+A review that you start needs no command with this name. When the configuration names no test report, the agent finds a command that writes one.
 
 ## The measurement comes first
 
@@ -72,9 +72,9 @@ Each proposal that stands is a finding. **Create issue** creates a Linear issue 
 
 ## What it costs
 
-A test review costs one or two agent sessions. The second one happens when the repository has no test report in its configuration, and the agent must find the command. The measurements cost no model tokens. The cost counts toward the monthly budget of the product.
+A test review usually costs one or two agent sessions. The second one happens when the agent must find the command of the test report. A session that hangs, or that loses its sandbox to a run, can start once more. The measurements cost no model tokens. The cost counts toward the monthly budget of the product.
 
-A review uses at most 3 sandboxes and ends after 4 hours. A proposal that Factoree could not check in that time is "not checked" and becomes no finding. When a run needs a sandbox and no other room is left, it takes one from the review.
+A review uses at most 3 sandboxes and ends after 4 hours. A proposal that Factoree could not finish checking is "not checked" and becomes no finding. When a run needs a sandbox and no other room is left, it takes one from the review.
 
 ## Related
 

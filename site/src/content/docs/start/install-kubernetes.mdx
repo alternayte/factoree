@@ -163,7 +163,7 @@ The Helm chart installs the API, the worker, the Temporal UI and a job that migr
    kubectl -n factoree logs deploy/factoree-api | grep "enter the setup token"
    ```
 
-   The line ends with the token.
+   The line is JSON. The token stands after the words `setup token` and ends before the next quotation mark.
 
 9. Open `https://factoree.example.com/setup`.
 

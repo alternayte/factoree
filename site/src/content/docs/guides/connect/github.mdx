@@ -36,7 +36,7 @@ The App is private. GitHub lets you install a private App only on the account th
 
 4. Keep **GitHub URL** and **GitHub API URL** for github.com. For your own server, read [GitHub Enterprise Server](#github-enterprise-server).
 
-5. Click **Create the App on GitHub** and confirm on GitHub. GitHub returns to Factoree. Factoree then stores the App id, the private key and the webhook secret encrypted.
+5. Click **Create the App on GitHub** and confirm on GitHub. GitHub returns to Factoree. Factoree then stores the identity of the App. It encrypts the private key and the secrets.
 
 </Steps>
 
@@ -97,7 +97,7 @@ After setup, change the URLs in **Install settings > GitHub App** with **Save Gi
 |---|---|
 | **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Factoree does not show the stored secret, and after setup no page changes it. Do not change the webhook secret of the App on GitHub. |
 | Deliveries failed while Factoree was down | Do nothing. Every 15 minutes Factoree asks GitHub for the failed deliveries and has GitHub send them again: at most 3 times each, within 3 days. |
-| An event did not arrive | Factoree reads each open pull request again every 6 hours. |
+| GitHub never sent an event | After 6 hours with no event, Factoree reads an open pull request again. It then sees a merge, a close or a new commit. It does not see a missed review, comment or check, so mention Factoree on the pull request. |
 | No `Factoree` check on pull requests | The installation did not accept `checks: write`. Accept it. |
 | "the installation is bound to another tenant" | Another Linear workspace of this install holds this GitHub installation. One installation belongs to one workspace. |
 | "GitHub reports no such installation of this App" | The number is wrong, or it belongs to another App. |

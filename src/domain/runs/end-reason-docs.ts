@@ -47,10 +47,10 @@ export const END_REASON_DOCS: Record<RunFailureReason, EndReasonDoc> = {
     ],
   },
   AGENT_HUNG: {
-    meaning: "An agent session wrote no output for the silence limit, two times in the same step.",
+    meaning: "An agent session wrote no output for the silence limit, and so did the second session of the step. The implementer gets a second session only with a repair left.",
     steps: [
       "Open the run page and read the last command of the session.",
-      "If a slow command is the cause, raise **Silence limit (minutes)** on the product page.",
+      "If a slow command is the cause, make the command write output, or raise **Silence limit (minutes)** on the product page above 35. A session with an open command already gets 35 minutes.",
       "If the model is the cause, select a different model for the role on the product page.",
       REPLY,
     ],
@@ -131,7 +131,7 @@ export const END_REASON_DOCS: Record<RunFailureReason, EndReasonDoc> = {
   },
   REVIEW_BLOCKING_FINDINGS: {
     meaning: "The reviewer, or Sayso, reported a finding that blocks the change, and the repair budget is spent. The run ends as `FAILED_REVIEW`.",
-    steps: ["Read the finding on the run page.", REPLY, DRAFT],
+    steps: ["Read the finding on the run page.", REPLY, `${DRAFT} Factoree refuses the draft while the review names a finding with the severity \`blocker\`.`],
   },
   REVIEW_UNAVAILABLE: {
     meaning: "Factoree got no usable review, so it proved nothing about the change.",

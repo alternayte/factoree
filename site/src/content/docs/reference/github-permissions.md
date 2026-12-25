@@ -7,7 +7,7 @@ sidebar:
   order: 10
 ---
 
-Setup creates the GitHub App with these permissions and events. When a release adds one, an owner of the GitHub organization accepts it on the page of the installation. **Settings > Install** names what an installation did not accept.
+Setup creates the GitHub App with these permissions and events. When a release adds one, an owner of the GitHub organization accepts it on the page of the installation. **Install settings** names what an installation did not accept.
 
 ## GitHub App permissions
 

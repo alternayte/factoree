@@ -127,10 +127,10 @@ export const limitsPage = (): Page => {
       ]),
       "## Sandboxes",
       limits([
-        ["Size of a sandbox on Kiln and E2B", `${String(size.vcpus)} vCPUs, ${String(size.memoryMb)} MB of memory`, `**Settings > Install > Sandbox providers**. For one repository, \`sandbox.vcpus\` and ${config("sandbox.memoryMb")}`],
+        ["Size of a sandbox on Kiln and E2B", `${String(size.vcpus)} vCPUs, ${String(size.memoryMb)} MB of memory`, `**Install settings > Sandbox providers**. For one repository, \`sandbox.vcpus\` and ${config("sandbox.memoryMb")}`],
         ["Disk of a sandbox", `${String(DEFAULT_SANDBOX_DISK_MB)} MB`, config("sandbox.diskMb")],
         ["Sandboxes that a run reserves", String(RUN_HELD_SLOTS), FIXED],
-        setting("sandboxRetentionHours", "Time that the work sandbox of an ended run stays", " hours"),
+        setting("sandboxRetentionHours", "Age at which Factoree deletes the work sandbox of an ended run", " hours"),
         ["Time that Factoree skips a provider after a failed create", time(PROVIDER_DOWN_MS), FIXED],
         ["Time of the bootstrap", time(BOOTSTRAP_TIMEOUT_MS), FIXED],
         ["System packages of a repository", `${String(SYSTEM_PACKAGES_MAX)}, installed in at most ${time(SYSTEM_PACKAGES_TIMEOUT_MS)}${previewNote("system-packages")}`, FIXED],

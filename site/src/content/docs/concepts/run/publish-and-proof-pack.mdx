@@ -7,7 +7,7 @@ sidebar:
 
 import Shot from "../../../../components/Shot.astro";
 
-Factoree publishes exactly the patch that passed the checks, or nothing. It opens a pull request on GitHub and posts the [proof pack](/reference/glossary/#proof-pack) in Linear. No agent takes part, and no agent ever holds the credential that can write to GitHub.
+After the checks pass, Factoree publishes exactly the patch that passed them. It opens a pull request on GitHub and posts the [proof pack](/reference/glossary/#proof-pack) in Linear. No agent takes part, and no agent ever holds the credential that can write to GitHub.
 
 **In:** the [verified patch](/reference/glossary/#verified-patch) and all results. **Out:** a pull request, a proof pack, and the state `READY_FOR_HUMAN`.
 
@@ -67,7 +67,7 @@ The reviewer agent writes the summary and the places. They are a guide and not e
 
 ## The proof pack
 
-The proof pack is the record of the run in Linear. It starts with the summary and the link to the pull request. **Needs your attention** follows: each decision that Factoree took for you. Then it shows the visual evidence and each check with its label, its result on the base commit and links to its evidence. It ends with the tokens and the cost per agent role, the autonomy level and the number of repairs. The full data is in `proof-pack.json`, which the proof pack links.
+The proof pack is the record of the run in Linear. It starts with the summary and the link to the pull request. **Needs your attention** follows: each decision that Factoree took for you. Then it shows the visual evidence and each check with its label, its result on the base commit and links to its evidence. It ends with the total cost and tokens of the run, the autonomy level and the number of repairs. The full data, with the cost per agent role, is in `proof-pack.json`, which the proof pack links.
 
 <Shot
   name="live/linear-proof-pack"
@@ -86,6 +86,8 @@ The proof pack is the record of the run in Linear. It starts with the summary an
 | The proof pack cannot be posted | [`COMPLETION_INVARIANT_UNMET`](/reference/end-reasons/#completion_invariant_unmet). The pull request is open, and the message names it. |
 
 A retry of this step finds the pull request that exists and opens no second one.
+
+A failed run publishes nothing by itself. A person can ask for its last patch as a draft pull request, which says that the checks did not pass. See [Stop, draft or retry](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
 
 ## In FAC-107
 

@@ -63,7 +63,7 @@ A run at `L3` or `L4` opens a draft in these cases:
 - An assertion is unstable: its result changed with no change of the check.
 - The change edits a file that defines a check, or weakens a test, and **Changes to checks** is **Open a draft**. The default is **Hold the merge**, which keeps the pull request ready and auto-merge off. (Preview)
 
-The proof pack names the reason under "Needs your attention". Factoree does not merge such a pull request.
+The proof pack names the reason under "Needs your attention". Factoree does not merge a draft. At `L4`, when a person marks the pull request ready, Factoree can merge it under the conditions below. With a check that is Not proven, a person must merge.
 
 ## What L4 does
 
@@ -81,7 +81,7 @@ Factoree keeps auto-merge off, or turns it off again, while one of these is true
 
 - The head commit is not the commit that Factoree verified.
 - The pull request is a draft.
-- A review app still reviews, did not pass, or has an open thread that Factoree did not answer.
+- A review app still reviews, or its check did not pass. For an app with no check: it has an open thread that Factoree did not answer.
 - A "request changes" review is open.
 - Another check on the head is pending, or it failed and does not fail on the base commit.
 - The change edits a file that defines a check, or weakens a test, unless **Changes to checks** is **Allow**. (Preview)

@@ -7,7 +7,7 @@ sidebar:
   order: 6
 ---
 
-You find the settings in **Settings > Install**. Only an install admin can change them: an admin of the Linear workspace that set up the install. A change applies with no restart.
+You find the settings in **Install settings**. Only an install admin can change them: an admin of the Linear workspace that set up the install. A change applies with no restart.
 
 ## Settings that the environment locks
 

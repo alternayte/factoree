@@ -12,7 +12,7 @@ export interface RunStatusDoc {
 const NOTHING = "Nothing";
 const SLOTS = "A run slot and its sandbox slots";
 /** `slotGrantedAt` on an open run holds the run slot. The end of the run releases it with the sandbox slots. */
-const RETAINED = "No slot. The work sandbox stays for the sandbox retention of the product.";
+const RETAINED = "No slot. The work sandbox stays until its age passes the sandbox retention of the product.";
 const WAIT = "Nothing. Factoree continues by itself.";
 
 /**
@@ -82,7 +82,7 @@ export const RUN_STATUS_DOCS: Record<RunStatus, RunStatusDoc> = {
   },
   FAILED_REVIEW: {
     meaning: "The review still has a blocking finding, and the repair budget is spent.",
-    action: "Read the finding. Reply with guidance to start a follow-up run, or reply `publish as draft` to get the last patch.",
+    action: "Read the finding. Reply with guidance to start a follow-up run, or reply `publish as draft` to get the last patch. Factoree publishes no draft while the review names a `blocker`.",
     holds: RETAINED,
   },
   CANCELLED: { meaning: "A person stopped the run.", action: "Delegate the issue again to start a new run.", holds: RETAINED },

@@ -8,7 +8,7 @@ sidebar:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 
-One install can serve several Linear workspaces. Each workspace is a [tenant](/reference/glossary/#tenant) with its own products, repositories, runs and secrets. A person sees only the workspaces where they are a member.
+One install can serve several Linear workspaces. Each workspace is a [tenant](/reference/glossary/#tenant) with its own products, repositories, runs and secrets. A person sees the products and the runs of their own workspaces. The caution below names two exceptions.
 
 For several teams in **one** Linear workspace, you need no second workspace. Create one [product](/guides/configure/products-and-teams/) for each team.
 
@@ -24,7 +24,7 @@ For several teams in **one** Linear workspace, you need no second workspace. Cre
 The admins of the setup workspace are the admins of the install. The admins of any other workspace change only their own products. See [Manage access](/operate/manage-access/).
 
 <Aside type="caution">
-The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. When the workspaces belong to different companies, turn it off or run one install for each company.
+Two pages cross the border between workspaces. The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. **Drain mode** shows an install admin the issue title of each open run. When the workspaces belong to different companies, run one install for each company.
 </Aside>
 
 ## Add a workspace
@@ -79,8 +79,8 @@ The setup wizard connects GitHub only for the setup workspace. For another works
 | Answer | Meaning |
 |---|---|
 | `400` | A field is missing. The installation id must be a string, in quotes. |
-| `403` | The key belongs to a person who is not an admin of the workspace. |
-| `404` `tenant not found` | Factoree is not installed in this Linear workspace. |
+| `403` `a Linear workspace admin must make this change` | The person of the key is a member of the workspace and not an admin. |
+| `403` `not a member of this Linear workspace` | The person of the key is not in the workspace, the workspace id is wrong, or Factoree is not installed there. |
 | `409` `the installation is bound to another tenant` | A different workspace already has this installation. |
 
 Use the same call when somebody removes the GitHub App and installs it again. The new installation has a new id, and the setup wizard is closed.

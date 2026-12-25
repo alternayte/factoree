@@ -41,7 +41,7 @@ At the autonomy levels `L0` and `L1`, the output is a report in Linear and no pu
 4. It runs the implementer in a sandbox with an allow list of hosts.
 5. It runs the verify commands of the repository, the check of each criterion and an independent review.
 6. It gives a failure back to the implementer, 2 times by default.
-7. It runs the checks once more on the base commit, to see whether they depend on the change.
+7. For a change in one repository, it runs the checks once more on the base commit, to see whether they depend on the change.
 8. It publishes the patch that it checked.
 9. It follows the pull request: review apps, failed CI checks, requests of a person and conflicts with the base branch.
 

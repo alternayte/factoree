@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-The sandbox provider sets how many runs work at one time, not the machine of Factoree. Each run reserves 3 sandboxes from its start to its end. Size the provider first, then the product limits, then the worker.
+The sandbox provider sets how many runs work at one time, not the machine of Factoree. A run reserves 3 sandboxes while it works. Size the provider first, then the product limits, then the worker.
 
 ## Runs at one time
 
@@ -70,7 +70,7 @@ docker compose exec -T postgres psql -U factoree \
   -c 'SELECT datname, pg_size_pretty(pg_database_size(datname)) FROM pg_database'
 ```
 
-Screenshots, videos and transcripts do not go into the database. They go to Linear or to the [object store](/guides/connect/object-store/).
+Screenshots and videos go to Linear or to the [object store](/guides/connect/object-store/), not into the database. Kept transcripts go to the object store. Without an object store, they go into the `factoree` database and make it grow.
 
 ## Do more at one time
 

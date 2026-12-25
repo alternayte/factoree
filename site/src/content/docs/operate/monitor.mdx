@@ -70,15 +70,23 @@ groups:
   - name: factoree
     rules:
       - alert: FactoreeRunsFailed
-        expr: sum by (tenant_id, product_id, category) (increase(factoree_runs_failed_total[1h])) > 0
+        expr: |
+          sum by (tenant_id, product_id, category) (
+            (factoree_runs_failed_total unless factoree_runs_failed_total offset 1h)
+            or increase(factoree_runs_failed_total[1h])
+          ) > 0
         labels: { severity: warning }
         annotations:
           summary: "Runs of product {{ $labels.product_id }} failed with category {{ $labels.category }}"
 
       - alert: FactoreeNoRunEnded
         expr: |
-          (sum(increase(factoree_run_duration_seconds_count[6h])) or vector(0)) == 0
+          (sum(
+            (factoree_run_duration_seconds_count unless factoree_run_duration_seconds_count offset 6h)
+            or increase(factoree_run_duration_seconds_count[6h])
+          ) or vector(0)) == 0
           and on () sum(max by (tenant_id, product_id) (factoree_active_runs)) > 0
+        for: 2h
         labels: { severity: critical }
         annotations:
           summary: "No run ended in 6 hours while runs are active"
@@ -94,8 +102,8 @@ groups:
 
 Read two metrics with care:
 
-- `factoree_active_runs` comes from the database, so each worker reports the full number. Use `max`, not `sum`, over the workers. It also counts a run that waits for an answer or a blocker, so `FactoreeNoRunEnded` can fire when each open run waits for a person.
-- A counter starts at zero after a restart. `increase()` and `rate()` handle that.
+- `factoree_active_runs` comes from the database, so each worker reports the full number. Use `max`, not `sum`, over the workers. It also counts a run that waits for an answer or a blocker, so `FactoreeNoRunEnded` can fire when each open run waits for a person. The `for: 2h` gives the first run after a quiet time room to end.
+- A counter with labels does not exist until its first event, and then it starts at 1. `increase()` alone misses that first event, for example the first failure after a restart. The `unless` part of the two rules counts it.
 
 [Metrics](/reference/metrics/) lists every metric with its labels.
 
@@ -107,7 +115,7 @@ Read two metrics with care:
 
 - **GitHub.** Each 15 minutes, Factoree asks GitHub which deliveries failed, and has GitHub send each one again, at most 3 times. The section lists the failed deliveries of the last 24 hours.
 - **Linear.** Factoree can only watch. It warns after 24 hours with no delivery. A quiet day is a normal cause.
-- **Webhook secret mismatch.** The stored secret is not the secret of the sender. Copy the secret again from GitHub or Linear into **Install settings**.
+- **Webhook secret mismatch.** The stored secret is not the secret of the sender. For Linear, copy the webhook signing secret again into **Install settings > Linear app**. For GitHub, Factoree has no field for a new secret. See [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/).
 
 **Host credential health** (**Preview**) lists each private host that refuses a stored credential. Factoree tests the credentials every 6 hours.
 
@@ -125,7 +133,7 @@ Watch for these messages:
 |---|---|
 | `the worker cannot reach Temporal` | Runs stand still. They continue when `the worker reaches Temporal again` follows. |
 | `open runs need an earlier release, so the worker does not start` | The [upgrade check](/operate/upgrade/#the-check-refuses) failed. |
-| `the sandbox reaper failed` | Factoree could not delete old sandboxes. Look at the sandbox provider. |
+| `a sandbox whose delete failed is still not deleted` | The sandbox still uses room at the provider. Factoree tries again every 15 minutes. When the message repeats, delete the sandbox at the provider. |
 
 `FACTOREE_LOG_LEVEL` sets the lowest level: `debug`, `info` (the default), `warn` or `error`. Factoree does not keep its own logs. Send them to your log store.
 

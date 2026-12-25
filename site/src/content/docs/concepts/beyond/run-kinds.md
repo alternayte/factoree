@@ -14,7 +14,7 @@ One rule covers all of them: an agent claim is never evidence. Factoree runs the
 | Kind | What starts it | What it leaves when it succeeds |
 |---|---|---|
 | New run | A person delegates a Linear issue to Factoree. | A new pull request. At L0 and L1, a report. |
-| Follow-up run | A person replies in the agent session of a failed run. | The same as a new run. |
+| Follow-up run | A person replies in the agent session of a failed run, or after a failed deploy. Also error watch, when an error continues after its fix. | The same as a new run. |
 | Recovery run (Preview) | Factoree starts it by itself, once, after a fault outside the issue, the configuration and the change. | The same as a new run. |
 | PR follow-up run | A finding of a review app, a failed CI check, a human decision, or a base conflict on an open Factoree pull request. | One new verified commit on that pull request, or an answer. |
 | Bring-current run | GitHub reports a merge conflict, or an L4 merge needs an up-to-date branch. | A merge commit of the base. No agent runs. |
@@ -39,9 +39,11 @@ flowchart TD
 
 ## Follow-up run
 
-A reply starts a follow-up run only after `FAILED`, `FAILED_REVIEW`, `STALE_BASE` or `FAILED_CONFIGURATION`. The reply becomes a decision. The follow-up run refines again, with a new sandbox, a new repair budget and its own cost cap. It reads the last findings and the last patch of the failed run as reference.
+A reply starts a follow-up run after `FAILED`, `FAILED_REVIEW`, `STALE_BASE` or `FAILED_CONFIGURATION`. It also starts one when the deploy of the merged change failed. The reply becomes a decision. The follow-up run refines again, with a new sandbox, a new repair budget and its own cost cap. After a failed run, it reads the last findings and the last patch as reference.
 
-After any other end state, a reply starts nothing. While a pull request is open, a reply in Linear is a human decision on that pull request.
+Factoree starts one by itself in one case: [error watch](/concepts/beyond/error-watch/) measures that a production error continues after its fix.
+
+Otherwise, a reply to an ended run starts nothing. While a pull request is open, a reply in Linear is a human decision on that pull request.
 
 ## Recovery run
 
@@ -67,7 +69,7 @@ A PR follow-up run keeps the pull request and starts from its head. Three things
 
 Factoree first waits until the pull request is quiet for 2 minutes, and at most 30 minutes after the first event. It can start earlier, when each review app has finished.
 
-A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. When it keeps none, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
+A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. When nothing is left to repair, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
 
 The run stops when a person pushes to the branch, or when the pull request merges or closes. One runs at a time per pull request.
 
@@ -105,7 +107,7 @@ Each agent session costs model tokens. The sessions of runs, trials, setup runs,
 
 ## Read what a session did
 
-Turn on **Keep transcripts** in the "Retro data" section of the product page. It is off by default, and it applies to later sessions only. The **Transcripts** section of the run page then lists each kept transcript with its role, attempt, size and time. A transcript shows each message, each tool call with its input and duration, and each tool result. **Download text** gives the whole text.
+Turn on **Keep transcripts** in the "Retro data" section of the product page. It is off by default, and it applies to later sessions only. The **Transcripts** section of the run page then lists each kept transcript with its role, attempt, size and time. A transcript shows each message, each tool call with its input and duration, and each tool result. **Download text** gives the text, up to 32 MiB.
 
 Factoree redacts a transcript before it stores it, and keeps it for 30 days by default. Every member of the workspace can read it, in the UI or with the [API](/guides/background/api-keys-and-scripts/).
 

@@ -34,7 +34,7 @@ The page reads the state every 5 seconds. It needs WebGL in the browser. Without
 | PR yard | Has an open pull request that waits for a review or a merge |
 | Deploy gate | Is merged |
 
-A failed crate goes to the reject bin. An ended crate stays for 24 hours. A merged crate stays at the deploy gate for 1 hour, or for 1 minute after a successful deploy.
+A failed crate goes to the reject bin. A crate with an open pull request stays until the pull request closes. Another ended crate stays for 24 hours. A merged crate stays at the deploy gate for 1 hour, or for 1 minute after a successful deploy.
 
 <Shot name="floor-line" alt="One line of the factory floor, close. The agents at work show their role and their last tool." />
 
@@ -44,7 +44,7 @@ A failed crate goes to the reject bin. An ended crate stays for 24 hours. A merg
 
 1. Read **Needs a human** at the top. It counts the runs with an open question and the open pull requests.
 2. Click it. The view moves to the next one. Click again for the one after it.
-3. Click the crate. A bubble shows the issue, the status, the attempt and the time at this station.
+3. Click the crate. A bubble shows the issue, the status, the attempt and the time in this status.
 4. Click **Details**.
 
 </Steps>
@@ -64,8 +64,8 @@ You can click other parts too:
 <Steps>
 
 1. Click **Replay** in the bottom bar.
-2. Select the window **24h** or **7d**.
-3. Click play.
+2. Select the window **24h** or **7d**. The replay starts.
+3. Click the pause button to stop it, and click it again to continue.
 4. Set the speed: 1×, 10×, 60× or 120×. The default is 10×.
 5. Drag the slider, or use the buttons for the previous and the next work item.
 
@@ -73,7 +73,7 @@ You can click other parts too:
 
 <Shot name="floor-replay" alt="The factory floor in a replay of the last day, with the play button, the speed and one mark per run on the time bar." />
 
-The replay skips the time in which nothing happened. The time bar has one mark for each run. To replay one run only, click its crate, then **Details**, then **Replay this run**. Click **Live** to go back.
+The replay skips the time in which nothing happened. The time bar has one mark for each run that started in the window. To replay the time of one run, click its crate, then **Details**, then **Replay this run**. Other runs of that time also show. Click **Live** to go back.
 
 The replay of an older run can show "Approximate times on older runs", because those runs stored fewer times.
 

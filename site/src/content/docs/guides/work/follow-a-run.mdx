@@ -35,7 +35,7 @@ Click the work item to open the run. **Load older runs** shows the next rows.
 | Section | What it answers |
 |---|---|
 | **Run** | How long the run took, how long it waited, its cost, its repairs, its autonomy level and its [targets](/reference/glossary/#run-target) |
-| **Stages** | Which stage runs now, and how often each stage ran |
+| **Stages** | Which stages ended, how long each one took and how often it ran. The badge at the top shows the present stage |
 | **Events** | Each fault and each decision of Factoree, such as a failed command, a rejected plan, a retry or a repair |
 | **Agent sessions** | The model, the tokens, the time and the cost of each session. `cost unknown` means that the runner reported no cost |
 | **Transcripts** | The full output of each session, when the product keeps it |
@@ -47,9 +47,9 @@ Click the work item to open the run. **Load older runs** shows the next rows.
 
 A run at `L0` shows **Report**. A run that only answered a question shows **Answer**.
 
-The page does not refresh by itself. Load it again to see the newest state. The [factory floor](/guides/work/factory-floor/) shows the state live.
+While a run works, load the page again to see the newest state. The page refreshes by itself only after you stop the run or ask for a draft. The [factory floor](/guides/work/factory-floor/) shows the state live.
 
-Click **Linear issue** to go to the issue. A workspace admin also sees **Workflow in Temporal**.
+Click **Linear issue** to go to the issue. A workspace admin also sees **Workflow in Temporal** when the run has started.
 
 ## Read a transcript
 

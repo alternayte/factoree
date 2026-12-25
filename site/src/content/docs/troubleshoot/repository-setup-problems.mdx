@@ -14,7 +14,12 @@ Open the product page and find the repository under **Repositories**. The column
 
 ### The repository is not in the list
 
-The GitHub App cannot read it. Open the installation of the App in GitHub and add the repository. A setup that loses this access ends with "The GitHub App installation does not grant" and the name.
+The list leaves out two kinds of repository:
+
+- **The GitHub App cannot read it.** Open the installation of the App in GitHub and add the repository.
+- **Another product has it.** A repository belongs to one product. Look for it on the pages of the other products.
+
+A setup that loses the access of the App ends with "The GitHub App installation does not grant" and the name.
 
 ### `waits for acceptance`
 
@@ -28,14 +33,14 @@ The config file of the repository claims this product, and no admin decided yet.
 
 ### `repository discovery did not register`
 
-This line is in the API log or the worker log. It names the reason:
+This line is in the API log. It names the reason:
 
 | Reason | What to do |
 |---|---|
 | `carries no .factoree/config.yaml at` | Merge the setup pull request, or start a setup. |
 | `sets … The Product owns it.` | Remove the key from the file. Set it on the product page. |
 | `names the Linear team …, which does not exist.` | Correct `identity.linear.teamKey`. |
-| `claims the team … already claims it.` | Two product slugs name one Linear team. Correct `identity.product`. |
+| `claims the team … already claims it.` | One team belongs to one product. If the message names another product, correct `identity.product`. If it names the same product two times, correct `identity.linear.teamKey`. |
 
 ## The setup run fails
 
@@ -59,7 +64,9 @@ A test that pulls an image during the verify commands fails, because the verify 
 
 ### `The setup agent wrote no .factoree/config.yaml.`
 
-The rest of the message holds the error of the agent session. Correct the model, the runner credential or the provider that it names. Then start the setup again.
+When the agent session failed, the rest of the message holds its error. Correct the model, the runner credential or the provider that it names. Then start the setup again.
+
+When nothing follows, the agent ended without a file. Start the setup again, or [write the file by hand](/guides/configure/write-config-yaml/).
 
 ### `The setup agent changed files outside .factoree/`
 
@@ -79,7 +86,7 @@ One repository runs one setup at a time. Wait for the other one.
 
 ## The setup proves only a part
 
-The badge `partial pull request` means that the pull request holds only the parts that passed. You can merge it, correct the rest and click **Run setup again**. A new setup closes the older open pull request.
+The badge `partial pull request` means that the pull request holds only the parts that passed. You can merge it, correct the rest and click **Run setup again**. When the new setup opens its pull request, Factoree closes the older one.
 
 ### `the compose stack did not become healthy`
 
@@ -98,17 +105,17 @@ Read the container that the output names. Each healthcheck must pass within the 
 
 ### `the sign-in failed at step`
 
-The number is the step of the account in the config. Check its selector and that the seed creates the account. See [Accounts](/guides/configure/accounts/).
+The number counts the `steps` of the account from 1. Check the selector of that step and that the seed creates the account. A number one higher than the last step means that the `check` of the account failed, so the app did not show the signed-in page. See [Accounts](/guides/configure/accounts/).
 
 ### `After a warm restore`
 
-The part passed in a new sandbox and failed after a restore from a snapshot. Every run starts from such a snapshot. Make the bootstrap safe to run twice.
+The part passed in a new sandbox and failed after a restore from a snapshot. Runs start from such a snapshot when one exists. Make the bootstrap safe to run twice.
 
 ## The setup does not do what you expect
 
 ### It stays `running`
 
-The agent session has at most 60 minutes, and the proof at most 2 hours. A setup also waits for a free sandbox, at most 6 hours. Check **Install settings > Sandbox providers**.
+The agent session has at most 60 minutes, and the proof at most 2 hours. Before each of the two, a setup can wait at most 6 hours for a free sandbox. Check **Install settings > Sandbox providers**.
 
 ### `no change (skipped)`
 

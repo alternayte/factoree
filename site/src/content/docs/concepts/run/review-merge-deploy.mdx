@@ -37,15 +37,15 @@ Factoree writes one check named `Factoree` on each head commit: the [state check
 
 ## Reviews and failed checks
 
-**Settle.** After a review or a failed check, Factoree waits until no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event, at most 30 minutes. So one run answers all findings together.
+**Settle.** After a review or a failed check, Factoree waits until no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event. It waits at most 30 minutes. It skips the 2 minutes when every review app is done and nothing else is pending or failed. So one run can answer the findings together.
 
 | Event | What Factoree does |
 |---|---|
-| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. |
+| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. A finding that Sayso proved, or that a person names, needs no triage. |
 | A failed CI check | The run gets the output of the check. A check that also fails on the base starts nothing. |
 | A [human decision](/reference/glossary/#human-decision) | It goes to the run without triage and has no limit. |
 
-A human decision is a review that requests changes, a mention of Factoree by a person with write access, or a reply in Linear while the pull request is open.
+A human decision is a review that requests changes, a mention of Factoree, or a reply in Linear while the pull request is open. On GitHub it counts only from a person with write access.
 
 A [PR follow-up run](/reference/glossary/#pr-follow-up-run) then works on the branch of the pull request. It freezes a new contract, passes every check of a normal run and pushes one new commit. It never force-pushes. When a comment only asks a question, the run answers and ends as `ANSWERED`.
 
@@ -53,7 +53,7 @@ A [PR follow-up run](/reference/glossary/#pr-follow-up-run) then works on the br
 
 ## Conflicts with the base branch
 
-When GitHub reports a conflict with the base branch, Factoree first tries a merge without an agent, and runs the stored checks on the result. When both succeed, it pushes the merge commit. When one fails, a PR follow-up run resolves it. At `L4`, Factoree does the same when a rule asks for a branch that is up to date. It updates the branch only while the head is a commit that Factoree verified.
+When GitHub reports a conflict with the base branch, Factoree first tries a merge without an agent, and runs the stored checks on the result. When both succeed, it pushes the merge commit. When one fails, a PR follow-up run starts to resolve it. At `L4`, Factoree does the same when a rule asks for a branch that is up to date. It updates the branch only while the head is a commit that Factoree verified.
 
 ## Merge
 
@@ -64,12 +64,12 @@ When GitHub reports a conflict with the base branch, Factoree first tries a merg
 
 | Event | Status of the issue |
 |---|---|
-| The run starts | The first started state of the team |
+| The run starts | The first started state of the team. An issue that is already started, in triage, completed or canceled does not move. |
 | All pull requests of the run are merged | The first completed state of the team |
 | All are closed without a merge | Back to the status before the run |
 | Some are merged and some are closed | Factoree leaves it. You decide. |
 
-Factoree moves an issue only while it still has the status that Factoree gave it. A status that you set stays. A merge also starts the runs that waited for this issue.
+Factoree moves an issue only while it still has the status that Factoree gave it. A status that you set stays. A run that waited only for this issue can then start.
 
 ## Deploys
 
@@ -84,8 +84,8 @@ A deployment of the open pull request gives a [preview link](/reference/glossary
 
 | Event | What happens |
 |---|---|
-| A follow-up run fails | The pull request keeps its last verified commit. Factoree posts the reason. |
-| Someone pushes to the branch during a follow-up run | The run stops, and a new one takes the new head. |
+| A follow-up run fails | It pushes nothing. Factoree posts the reason. |
+| Someone pushes to the branch during a follow-up run | The run stops. Factoree looks at the new head, and starts a new run when there is still something to answer. |
 | The pull request closes during a follow-up run | Factoree stops the run. |
 | A webhook is lost | Factoree reads the pull request again after 6 hours without an event. |
 

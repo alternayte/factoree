@@ -561,32 +561,7 @@ The worker serves `/healthz` and `/readyz` on the same port:
 - `/readyz` answers 200 when `/healthz` does and PostgreSQL answers.
 - `docker compose ps` shows `api` and `worker` as healthy.
 
-Three starter alerts:
-
-```yaml
-groups:
-  - name: factoree
-    rules:
-      - alert: FactoreeRunsFailed
-        expr: sum by (tenant_id, product_id, category) (increase(factoree_runs_failed_total[1h])) > 0
-        labels: { severity: warning }
-        annotations:
-          summary: "Runs of product {{ $labels.product_id }} failed with category {{ $labels.category }}"
-      - alert: FactoreeNoRunEnded
-        expr: |
-          (sum(increase(factoree_run_duration_seconds_count[6h])) or vector(0)) == 0
-          and on () sum(max by (tenant_id, product_id) (factoree_active_runs)) > 0
-        labels: { severity: critical }
-        annotations:
-          summary: "No run ended in 6 hours while runs are active"
-      # Needs kube-state-metrics. Use the worker deployment name of the release.
-      - alert: FactoreeWorkerNotReady
-        expr: kube_deployment_status_replicas_unavailable{deployment="factoree-worker"} > 0
-        for: 5m
-        labels: { severity: critical }
-        annotations:
-          summary: "A Factoree worker is not ready for 5 minutes"
-```
+[Monitor an install](https://factoree-docs.pages.dev/operate/monitor/) gives starter alert rules.
 
 ## Troubleshooting
 

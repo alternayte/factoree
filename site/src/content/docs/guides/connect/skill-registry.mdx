@@ -31,7 +31,7 @@ A Skael server is the one kind of registry that Factoree supports. You connect i
 
 4. Enter the **Service key**. Factoree stores it as the product secret `SKILL_REGISTRY_KEY`. It never reaches a sandbox.
 
-5. Click **Save product**. Factoree asks the registry for the skills before it saves the new setting.
+5. Click **Save product**. When the URL or the set is new, Factoree asks the registry for the skills before it saves the setting.
 
 </Steps>
 
@@ -56,7 +56,7 @@ Without a registry, a proposal can go to a GitHub repository as a pull request. 
 
 ## Test it
 
-The save is the test: it fails when the registry does not answer or refuses the key. After the next run, the proof pack lists the skills that the implementer loaded.
+A save that changes the URL or the set is the test: it fails when the registry does not answer or refuses the key. After the next run, the proof pack lists the skills that the implementer loaded.
 
 ## When it breaks
 
@@ -66,12 +66,12 @@ The save is the test: it fails when the registry does not answer or refuses the 
 | "The skill registry did not resolve" with a reason | Check the URL, the key and the name of the set. The old setting stays. |
 | A run ends with `FAILED_CONFIGURATION` and names the skill registry | The key or the set is no longer valid, or a skill does not match its digest. Repair it, and reply in the Linear thread to start a follow-up run. |
 
-A fault of the registry after the preparation never fails a run. Factoree tries a report 3 times and then writes it to the log.
+After the preparation, a run needs the registry again only when it must replace its work sandbox. It then asks for the same versions, and ends with `FAILED_CONFIGURATION` when the registry cannot give them. A report that does not arrive never fails a run. Factoree writes it to the log.
 
 ## Replace or remove it
 
-- **New key.** Enter a new **Service key** and click **Save product**.
-- **Remove it.** Empty **Registry URL** and click **Save product**. Then delete the secret `SKILL_REGISTRY_KEY` under **Secrets**.
+- **New key.** Enter a new **Service key** and click **Save product**. Factoree does not test a new key alone. The next run uses it.
+- **Remove it.** Empty **Registry URL** and **Set**, and click **Save product**. Then delete the secret `SKILL_REGISTRY_KEY` under **Secrets**.
 
 ## Related
 

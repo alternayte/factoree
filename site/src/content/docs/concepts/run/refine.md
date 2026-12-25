@@ -12,14 +12,14 @@ The [refiner](/reference/glossary/#refiner) turns the issue into acceptance crit
 ```mermaid
 flowchart TD
     accTitle: What Factoree does with a proposed criterion
-    accDescr: A criterion with an exact quote of the issue and a check that Factoree can run is accepted. A new criterion is not built. A visible one without a check becomes a picture for a person.
+    accDescr: A criterion with an exact quote of the issue and a check that Factoree can run is accepted. A new criterion is not built. One that a person must judge on a page becomes a screenshot. Any other one is dropped.
     A["Criterion from the refiner"] --> B{"Quote found in the issue text?"}
     B -- no --> N["Not built"]
     B -- yes --> C{"Stated or implied?"}
     C -- "neither: new" --> N
     C -- yes --> D{"Factoree can run its check?"}
     D -- yes --> F["Accepted"]
-    D -- "no, but visible on a page" --> E["Needs your eye"]
+    D -- "no: a person must judge a page" --> E["Needs your eye"]
     D -- no --> X["Dropped, with the reason"]
 ```
 
@@ -36,8 +36,8 @@ Each criterion carries its origin and an exact quote of the issue.
 
 | Origin | Meaning | What Factoree does |
 |---|---|---|
-| Stated | A sentence of the issue says it. | Accepts it. |
-| [Implied](/reference/glossary/#implied-criterion) | No sentence says it, but the quoted sentence directly implies it. | Accepts it, and names it under **Needs your attention**. |
+| Stated | A sentence of the issue says it. | Accepts it when a check can prove it. |
+| [Implied](/reference/glossary/#implied-criterion) | No sentence says it, but the quoted sentence directly implies it. | The same, and names it under **Needs your attention**. |
 | [New](/reference/glossary/#new-criterion) | It adds behaviour that no sentence implies. | Does not build it. The pull request lists it as not built. |
 
 Factoree looks for the quote in the title, the description and the comments. When it does not find the quote, the criterion counts as new.

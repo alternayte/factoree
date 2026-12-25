@@ -203,7 +203,7 @@ export const installSettingsPage = (): Page => {
     title: "Install settings",
     description: "Every setting of a Factoree install, of its sandbox providers and of the self retro, with the API field, type, default and limits.",
     body: blocks(
-      "You find the settings in **Settings > Install**. Only an install admin can change them: an admin of the Linear workspace that set up the install. A change applies with no restart.",
+      "You find the settings in **Install settings**. Only an install admin can change them: an admin of the Linear workspace that set up the install. A change applies with no restart.",
       "## Settings that the environment locks",
       "When one of these variables is set, it wins and the UI shows the control as locked.",
       table(["Control", "Variables"], [...locks].map(([control, names]) => [control, names.join(", ")])),

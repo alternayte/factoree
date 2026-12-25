@@ -15,9 +15,9 @@ A run has a work sprite, check sprites and a base sprite. A sprite is a sandbox 
 
 | Sandbox | What is in it | Who uses it | How long it lives |
 |---|---|---|---|
-| Work sprite | The repository at the base commit, installed and started | The refiner and the implementer | The whole run, and 24 hours after it by default |
+| Work sprite | The repository at the base commit, installed and started | The refiner and the implementer | 24 hours by default. See [After the run](#after-the-run). |
 | Check sprite | The base commit plus the captured patch | Factoree and the user validator, or the reviewer | One attempt |
-| Base sprite | The base commit plus the new test files of the patch | Factoree only | One base run. Factoree deletes it at once. |
+| Base sprite | The base commit plus the test files of the patch that a criterion names | Factoree only | One base run. Factoree deletes it at once. |
 
 Each attempt gets two new check sprites. The first one runs the verify commands and the user validation. The second one hosts the reviewer.
 
@@ -39,8 +39,8 @@ The implementer controls the work sprite, so nothing in that sandbox can prove t
 1. It reserves a slot at the provider and creates the machine.
 2. It checks out the repository, with a read-only credential for the git command only.
 3. In a check sprite, it applies the patch.
-4. It runs the bootstrap command. The limit is 30 minutes.
-5. It starts the compose services and runs the seed, when the repository has them.
+4. It starts the compose services, when the repository has them.
+5. It runs the bootstrap command, and then the seed. The limit of the bootstrap is 30 minutes.
 6. It closes the network to the hosts of the bootstrap.
 7. It starts the agent session or the checks.
 
@@ -48,7 +48,7 @@ The network differs in each step. See [Egress and credentials](/concepts/system/
 
 ## Warm snapshots
 
-A cold start clones and installs everything. On Kiln and E2B, Factoree saves a warm snapshot after the clone, the bootstrap, the services and the warm command, and before an agent starts. Later sandboxes start from it. No agent ever touched it.
+A cold start clones and installs everything. On Kiln and E2B, Factoree saves a warm snapshot after the clone, the services, the bootstrap and the warm command, and before an agent starts. Later sandboxes start from it. No agent ever touched it.
 
 A snapshot belongs to one repository or one set of repositories, one sandbox image and one size. Factoree makes a new one when something that affects the bootstrap changes, such as:
 
@@ -56,7 +56,7 @@ A snapshot belongs to one repository or one set of repositories, one sandbox ima
 - the services
 - the sandbox image or the sandbox size
 
-A push that changes the configuration starts a build-ahead. It makes the new snapshot before a run needs it. When a restore fails, Factoree starts cold.
+A push to the default branch starts a build-ahead when it changes something that the bootstrap depends on. It makes the new snapshot in the background, so that later runs can start from it. When a restore fails, Factoree starts cold.
 
 ## Size
 
@@ -98,7 +98,9 @@ When the repository has a preview command, Factoree starts the app in the check 
 
 ## After the run
 
-Factoree deletes the check sprites. The work sprite stays for **Sandbox retention (hours)**, 24 by default and 0 to 720. Factoree looks for old sandboxes every 15 minutes. At the limit of a provider, it deletes the oldest retained sandbox first to make room.
+Factoree deletes the check sprites. The work sprite can stay longer. **Sandbox retention (hours)** sets its lifetime, 24 by default and 0 to 720. The time counts from the moment when the sandbox is ready, not from the end of the run. It starts again when a person answers a question of the run. Do not set it below the run time limit, because Factoree can then delete the sandbox during a run.
+
+Factoree looks for old sandboxes every 15 minutes. At the limit of a provider, it deletes the oldest retained sandbox first to make room.
 
 ## Related
 

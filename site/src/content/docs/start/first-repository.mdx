@@ -14,7 +14,7 @@ Factoree can change a repository after its default branch holds `.factoree/confi
 
 - You are an admin of the Linear workspace. A member sees the page and cannot start a setup.
 - The GitHub App is installed on the repository.
-- The repository has a lockfile, a toolchain that mise can install, and one check that passes on a fresh clone.
+- The repository [meets the requirements](/start/requirements/#a-repository): above all, one check that passes on a fresh clone.
 
 Start with a small repository that has tests. This page uses `alternayte/anthology`, a small web app for a reading library.
 
@@ -82,8 +82,8 @@ Select **Accept** or **Reject**. Runs change only an accepted repository. A repo
 
 | The row shows | Do this |
 |---|---|
-| **failed** | Open **Report** and read the message. The usual causes are a missing lockfile, a bootstrap that needs a host or a secret, or no check that passes. Correct the cause and select **Run setup again**. |
-| **no change** | The repository already has the proven configuration. Do nothing. |
+| **failed** | Open **Report** and read the message. The usual causes are a bootstrap that needs a host or a secret, or no check that passes. Correct the cause and select **Run setup again**. |
+| **configured**, and no new pull request | The repository already has the proven configuration. **History** shows the setup as **no change**. Do nothing. |
 | **running** for a long time | The setup can wait for a free sandbox for at most 6 hours before each of its two parts. See [Runs that wait](/troubleshoot/runs-that-wait/). |
 | **queued** for a long time | No worker takes the work. Check the [health of the worker](/operate/monitor/). |
 | The repository is not in the list | Give the GitHub App access to it on the page of the installation on GitHub. |

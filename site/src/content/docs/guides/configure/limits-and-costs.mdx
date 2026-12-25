@@ -26,7 +26,7 @@ A new product has no cost cap and no budget. Look at **Cost per run** in [Result
 
 ### The cost cap of one run
 
-Factoree checks the cost before each agent session. At the cap, it starts no further session, ends the run with `COST_CAP_REACHED` and publishes nothing. It keeps the last patch, so you can [publish it as a draft](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
+Factoree checks the cost before each agent session. At the cap, it starts no further session, ends the run with `COST_CAP_REACHED` and publishes nothing. When the run already made a patch, you can [publish it as a draft](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
 
 The section shows how exact the cap is for each role:
 
@@ -40,7 +40,7 @@ A [follow-up run](/reference/glossary/#follow-up-run) has its own cap. A [recove
 
 ### The monthly budget
 
-The budget counts the runs, the setup runs and the retros of the product in one calendar month, in UTC. The cost of the sandboxes is not in it.
+The budget counts the agent sessions of the product in one calendar month, in UTC. These are the runs, the setup runs and the background work: retros, test reviews, error watch and QA sweeps. The page shows all background work under retros. The cost of the sandboxes is not in the budget.
 
 | Spend | What happens |
 |---|---|
@@ -57,10 +57,10 @@ The waiting runs start when an admin raises the budget, or when the next month s
 |---|---|---|
 | **Parallel runs** | 2 | The next run waits as `QUEUED`, in the order of delegation |
 | **Run time limit (minutes)** | 90 | The run ends with `RUN_TIMEOUT`. Waits for a person, a run slot or a sandbox do not count |
-| **Silence limit (minutes)** | 10 | Factoree stops the silent session and starts it once more. If that session is silent too, the run ends with `AGENT_HUNG` |
+| **Silence limit (minutes)** | 10 | Factoree stops the silent session and tries once more. A session that still works, such as one with an open command, gets at least 35 minutes. A second silence ends the run with `AGENT_HUNG`. For the implementer, the second try uses one repair, so with no repair left the run ends at once |
 | **Refiner criteria limit** | 20 | The run ends with `REFINEMENT_UNAVAILABLE` and asks you to split the issue |
 | **Repair budget (attempts)** | 2 | The next failed check, validation or review ends the run |
-| **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox of the ended run |
+| **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox. The time counts from the preparation of the sandbox, so keep the value above **Run time limit (minutes)** |
 | **Automatic follow-ups per PR** | 3 | Factoree posts "Needs your attention" and starts no more automatic runs on the pull request |
 
 A silent session that uses the processor or waits for an open tool call is not hung before 35 minutes. So a long test does not end it.

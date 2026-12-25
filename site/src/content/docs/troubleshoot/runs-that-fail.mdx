@@ -6,20 +6,23 @@ sidebar:
 ---
 import Shot from "../../../components/Shot.astro";
 
-First decide what must change before you start again: the installation, the configuration, the issue or the code. A new run on the same input fails the same way. [Diagnose a run](/troubleshoot/diagnose-a-run/) shows where to read the end reason. [End reasons](/reference/end-reasons/) lists every reason with its action.
+First decide what must change before you start again: the installation, the configuration, the issue or the code. Except after an outside fault, a new run on the same input usually fails the same way. [Diagnose a run](/troubleshoot/diagnose-a-run/) shows where to read the end reason. [End reasons](/reference/end-reasons/) lists every reason with its action.
 
 | Family | End reasons | What must change |
 |---|---|---|
 | Outside fault | `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` | Nothing at first |
 | Configuration | `CONFIGURATION_INVALID`, `HOST_CREDENTIAL_REFUSED` | The product, the repository or the install |
 | Failed check | `VERIFICATION_FAILED`, `VALIDATION_FAILED`, `REVIEW_BLOCKING_FINDINGS` | The code, or the criterion |
-| No answer | `REFINEMENT_UNRESOLVED`, `CONTEXT_UNRESOLVED`, `VALIDATION_UNRESOLVED`, `TARGET_UNRESOLVED` | The issue |
+| Open question | `REFINEMENT_UNRESOLVED`, `CONTEXT_UNRESOLVED`, `VALIDATION_UNRESOLVED`, `TARGET_UNRESOLVED` | The issue, or the repositories of the product |
 | Limit | `RUN_TIMEOUT`, `COST_CAP_REACHED`, `AGENT_HUNG` | The size of the issue, or the limit |
 | Publication | `SECRET_IN_PATCH`, `EMPTY_PATCH`, `PUBLICATION_FAILED` | The patch, or the GitHub App |
 
 ## Start again
 
-Reply in the Linear thread of the failed run. The reply starts a [follow-up run](/reference/glossary/) with a new sandbox and a new repair budget, and the refiner reads your reply as a decision. Say what you changed or what the run must do differently. A run that a person stopped takes no reply: delegate the issue again.
+Reply in the Linear thread of the failed run. The reply starts a [follow-up run](/reference/glossary/) with a new sandbox and a new repair budget, and the refiner reads your reply as a decision. Say what you changed or what the run must do differently. Two kinds of run take no reply:
+
+- A run that a person stopped. Delegate the issue again.
+- A failed run that followed up a pull request, after that pull request closed. Create a new issue. While the pull request is open, your reply is a decision on it, and Factoree acts on the pull request.
 
 To keep the work of the failed run, reply `publish as draft` or click **Publish as draft** on the run page. A draft is not possible when the run captured no patch, already has a pull request or changes several repositories, or when the review found a blocker.
 
@@ -29,9 +32,9 @@ To keep the work of the failed run, reply `publish as draft` or click **Publish 
 
 **What you see.** Linear says that Factoree starts one recovery run and that you do not need to reply.
 
-**What it means.** The fault is not in the issue, the configuration or the change. This feature is a preview.
+**What it means.** The fault is outside the issue, the configuration and the change. This feature is a preview. When Linear names no recovery run, the message says what a person must change. For example, the refiner proposed more criteria than the limit of the product, or the configuration blocked a check.
 
-**What to do.** Wait for the recovery run. When it fails too, Linear says "The run failed, and its recovery run failed too. Factoree starts no third run." Then read the cause on the run page:
+**What to do.** Wait for the recovery run if Linear names one. When it fails too, Linear says "The run failed, and its recovery run failed too. Factoree starts no third run." Then read the cause on the run page:
 
 - `PROVIDER_UNREACHABLE`: the model provider did not answer. Check the status page of the provider and the credit of your account, then reply.
 - `VALIDATION_BLOCKED`: Factoree could not run a check, so it proved nothing. Read the reason of the assertion.
@@ -39,7 +42,7 @@ To keep the work of the failed run, reply `publish as draft` or click **Publish 
 
 ## The configuration is invalid
 
-These runs end as `FAILED_CONFIGURATION`. A retry gives the same result until you repair what the message names.
+Runs with the end reason `CONFIGURATION_INVALID` have the status `FAILED_CONFIGURATION`. A retry gives the same result until you repair what the message names.
 
 ### `The Product runs the … on Claude Code, and it holds no Anthropic credential.`
 
@@ -63,11 +66,11 @@ The GitHub App lost access or a permission. See [Linear and GitHub problems](/tr
 
 ### `The kernel stopped … out of memory`, `… hit a full disk`
 
-The sandbox was too small. Factoree started a setup run that proposes a new size. See [Sandbox problems](/troubleshoot/sandbox-problems/#out-of-memory-or-a-full-disk).
+The sandbox was too small. Factoree starts a setup run to propose a new size, unless a setup of the repository is open already. See [Sandbox problems](/troubleshoot/sandbox-problems/#out-of-memory-or-a-full-disk).
 
 ### A host refused a host credential
 
-The end reason is `HOST_CREDENTIAL_REFUSED`, and the message quotes the line of the log. Replace the secret in **Host credentials** on the product page, then reply. See [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/).
+The status is `FAILED`, the end reason is `HOST_CREDENTIAL_REFUSED`, and the message quotes the line of the log. Replace the secret in **Host credentials** on the product page, then reply. See [Secrets and host credentials](/guides/configure/secrets-and-host-credentials/).
 
 ## A check failed
 
@@ -80,9 +83,13 @@ The implementer got each failure and tried again until the repair budget was spe
    - The check fails on the base branch too: repair the base branch first.
 3. If the same check fails in every run of the repository, repair the check or its environment, not the issue.
 
-## No answer
+## An open question
 
-Factoree asked a question, and nobody answered in 24 hours, or five rounds of questions did not settle it. Reply in the thread with the answer. When the same product asks often, write the missing rule in the issue template or in the repository instructions. See [Answer questions](/guides/work/answer-questions/).
+In most cases Factoree asked a question, and nobody answered in 24 hours, or five rounds of questions did not settle it. Reply in the thread with the answer.
+
+A run can also end with no question. For `TARGET_UNRESOLVED`, the issue can name a repository that no admin accepted: accept it under **Repositories** on the product page, then reply. For `VALIDATION_UNRESOLVED`, reply with a result that a person can observe.
+
+When the same product asks often, write the missing rule in the issue template or in the repository instructions. See [Answer questions](/guides/work/answer-questions/).
 
 ## A limit ended the run
 

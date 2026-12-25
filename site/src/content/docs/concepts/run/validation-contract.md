@@ -7,7 +7,7 @@ sidebar:
 
 The [validation contract](/reference/glossary/#validation-contract) says what success means, and it freezes before the implementer starts. No agent can change it afterwards. So the agent that writes the code cannot also lower the bar.
 
-Factoree builds the contract itself from the accepted criteria of the [refiner](/concepts/run/refine/). No agent works in this stage (`BUILDING_VALIDATION_CONTRACT`).
+Factoree builds the contract itself from the accepted criteria of the [refiner](/concepts/run/refine/). When none was accepted, it uses the first criteria of the issue. No agent works in this stage (`BUILDING_VALIDATION_CONTRACT`).
 
 **In:** the accepted criteria. **Out:** one assertion per criterion, stored with the SHA-256 of the whole contract.
 
@@ -55,23 +55,24 @@ Two more methods exist, `code_review` and `manual`. Factoree cannot run them. A 
 
 **Frozen before.** The assertions: the statement, the method, the target, the predicted base result, the evidence. With OpenSpec on, also the spec delta. (Preview) The implementer receives all of it, with this rule: "This contract is frozen. You must not change it, and you must not weaken an assertion".
 
-**Planned after.** The exact steps. The code must exist before someone can say which button to press. So the [user validator](/reference/glossary/#user-validator), a fresh agent, writes the validation plan after the [verify commands](/concepts/run/verify/) pass. It sees the frozen contract, the repository and the running app. The implementer never sees this plan.
+**Planned after.** The exact steps. The code must exist before someone can say which button to press. So the [user validator](/reference/glossary/#user-validator), a fresh agent, writes the validation plan after the [verify commands](/concepts/run/verify/) pass. It sees the frozen contract, the repository and the address of the app, which can still be starting. The implementer does not receive this plan.
 
 The plan cannot change the contract. Factoree refuses a plan when one of these rules fails:
 
-- Each assertion has exactly one entry, and the entry uses the method of the assertion.
-- A browser entry opens a page first and checks at least one result.
+- Each entry belongs to an assertion of the contract, and no assertion has two entries.
+- The entry uses the method of the assertion.
+- A browser entry opens a page before it uses it, and checks at least one result.
 - A browser entry uses no CSS class to find an element.
 - Addresses are relative to the running app.
 - Accounts and probes exist in `.factoree/config.yaml`.
 
-The validator gets all errors at once and one chance to correct them.
+The validator gets all errors at once and one chance to correct them. An assertion with no entry does not cause a correction: its result is `BLOCKED`.
 
 ## What can go wrong
 
 | Event | Result |
 |---|---|
-| No criterion has a check | Factoree asks you in Linear for a result that it can observe. Without an answer in 24 hours: [`VALIDATION_UNRESOLVED`](/reference/end-reasons/#validation_unresolved). |
+| The contract has no assertion at all | Factoree asks you in Linear for a result that it can observe. Without an answer in 24 hours: [`VALIDATION_UNRESOLVED`](/reference/end-reasons/#validation_unresolved). |
 | An assertion needs a person | [`VALIDATION_MANUAL_REQUIRED`](/reference/end-reasons/#validation_manual_required), before any code changes |
 | The second plan also breaks a rule | [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked) |
 

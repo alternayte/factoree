@@ -21,11 +21,11 @@ You find the settings on the page of the product. Each member of the Linear work
 | Setting | API field | Type and limits | Default | Meaning |
 |---|---|---|---|---|
 | **Run time limit (minutes)** | `maxRunMinutes` | whole number; 1 to 600 | `90` | The working time of one run. Waits for an answer, a run slot or a sandbox do not count. |
-| **Silence limit (minutes)** | `silenceMinutes` | whole number; 1 to 240 | `10` | The minutes without output after which Factoree stops an agent session and tries again. |
+| **Silence limit (minutes)** | `silenceMinutes` | whole number; 1 to 240 | `10` | The minutes without output after which Factoree stops an agent session and tries again. A session that still works, such as one with an open command, gets at least 35 minutes. |
 | **Refiner criteria limit** | `refinerCriteriaLimit` | whole number; 1 to 50 | `20` | The most criteria of one run. An issue that needs more criteria fails and asks for a split. |
 | **Base run** | `baseRun` | `true` or `false` | `true` | Runs the checks of a passed run one time against the base commit, to show whether each check depends on the change. |
 | **Repair budget (attempts)** | `repairMaxAttempts` | whole number; 0 to 10 | `2` | The most repairs of one run. `repair.maxAttempts` in `.factoree/config.yaml` replaces it. |
-| **Sandbox retention (hours)** | `sandboxRetentionHours` | whole number; 0 to 720 | `24` | The hours that the work sandbox of an ended run stays. Factoree looks for old sandboxes every 15 minutes. |
+| **Sandbox retention (hours)** | `sandboxRetentionHours` | whole number; 0 to 720 | `24` | The age, from its preparation, at which Factoree deletes the work sandbox of an ended run. Factoree looks for old sandboxes every 15 minutes. |
 | **Parallel runs** | `maxConcurrentRuns` | whole number; 1 to 100 | `2` | The most runs at one time. More runs wait as `QUEUED`, in the order of delegation. |
 | **Automatic follow-ups per PR** | `automaticFollowUpLimit` | whole number; 1 to 20 | `3` | The most follow-up runs that review apps and failed CI checks start on one pull request. A decision of a person has no limit. |
 
@@ -94,7 +94,7 @@ The skill registry as one object. Send `null` to remove it. Store the service ke
 
 | Setting | API field | Type and limits | Default | Meaning |
 |---|---|---|---|---|
-| **Keep transcripts** | `keepTranscripts` | `true` or `false` | `false` | Keeps the redacted output and the tool inputs of each agent session. Each member of the workspace can read them, and the retro agent reads them. |
+| **Keep transcripts** | `keepTranscripts` | `true` or `false` | `false` | Keeps the redacted output and the tool inputs of each agent session of a run or a benchmark trial. Each member of the workspace can read them, and the retro agent reads them. |
 | **Retro data retention (days)** | `retroRetentionDays` | whole number; 7 to 365 | `30` | The days that kept transcripts, signal results and web results stay. |
 | **Web research** | `webResearch` | `true` or `false` | `false` | Lets the retro agent search the web. The install needs an Exa API key. |
 | **Automatic test reviews** | `automaticTestReviews` | `true` or `false` | `false` | Lets a retro start a test review of a repository with a slow test command. **Preview.** |
@@ -122,7 +122,7 @@ Each role can have its own runner, model and effort. In the API, the key of the 
 |---|---|---|---|---|
 | **Minimum events** | `minEvents` | whole number; 1 to 100000 | `10` | The events in 14 days that an error needs before Factoree investigates it. **Preview.** |
 | **Issues per day** | `dailyIssueCap` | whole number; 0 to 100 | `5` | The most Linear issues that error watch creates in one UTC day. More errors wait for the next day. **Preview.** |
-| **Cost per day, USD** | `dailyCostCapUsd` | number; 0 to 10000 | `10` | The most that the investigations cost in one UTC day. The cost counts toward the monthly budget. **Preview.** |
+| **Cost per day, USD** | `dailyCostCapUsd` | number; 0 to 10000 | `10` | When the investigations of one UTC day cost this much, no new one starts until the next day. An investigation that runs can go over it. The cost counts toward the monthly budget. **Preview.** |
 
 ## QA sweep
 

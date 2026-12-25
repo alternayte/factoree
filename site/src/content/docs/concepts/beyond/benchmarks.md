@@ -46,7 +46,7 @@ By default, each configuration tries each run 3 times. One try says little, beca
 
 ## What judges a trial
 
-The [stored checks](/reference/glossary/) of the past run judge every trial of that run. No agent writes new checks. A fresh reviewer then reads the change.
+The [stored checks](/reference/glossary/) of the past run judge every trial of that run. No agent chooses new checks. When a browser check fails only because an element has a new selector, an agent may correct the selector. A fresh reviewer then reads the change.
 
 | Result | Meaning |
 |---|---|

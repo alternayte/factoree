@@ -41,7 +41,7 @@ While the commands run, Factoree already builds a second check sandbox for the [
 | Shell | `sh -c`, in the root of the repository |
 | Environment | A clean one: `LANG=C.UTF-8`, the variables of the command, and the test secrets that the product marks for injection |
 | Credentials | The credentials of the model runner are not visible to it. |
-| Pass | Exit code 0. A command has no time limit of its own: it can use the time that the run has left. |
+| Pass | Exit code 0. All commands together have at most 60 minutes, and never more than the time that the run has left. |
 | Record | The command, start, end, exit code, and the SHA-256 of both outputs |
 | Log | Only for a failed command, at most 32 KiB, with secrets removed |
 

@@ -45,7 +45,7 @@ Factoree measures the numbers of each product itself: the first-pass rate, the r
 | Idea | A change to the product | An analytics result or a web result |
 | Test | A faster test suite. Only a [test review](/concepts/beyond/test-reviews/) writes it. | The measurements of that review |
 
-Factoree drops a finding that cites something outside the input of the session, or that names another product. It lists each dropped finding with its reason under **Events**. One session can propose at most 20 findings. A finding with the same title as an open one is not listed twice.
+Factoree drops a finding that cites something outside the input of the session, or that names another product. It lists each dropped finding with its reason under **Events**. One session can propose at most 20 findings. A finding with the same title as an open one is marked "already proposed", and you decide about the first one.
 
 When [error watch](/concepts/beyond/error-watch/) covers a product, a retro proposes no error findings for it.
 
@@ -57,7 +57,7 @@ A citation proves that the source exists. It does not prove that the conclusion 
 - **Create issue, not delegated** is the button of an idea finding. A person decides later if someone builds it.
 - **Dismiss** closes the finding.
 
-A retro costs one agent session per product in scope. A product with no ended run, no signal result and no live tool gets no session, so it costs nothing. The [guide](/guides/background/retro/) shows how to limit the cost.
+A retro usually costs one agent session per product in scope. A product with no ended run, no signal result and no live tool gets no session, so it costs nothing. The [guide](/guides/background/retro/) shows how to limit the cost.
 
 A retro starts test reviews by itself when a product has **Automatic test reviews** on. That switch is off by default.
 
@@ -79,7 +79,7 @@ Sharing is off by default. With no shared run, no session starts.
 
 Each self finding must cite a run, a line of the running source, a known class of failure, and a prediction. The prediction names a number, a direction and an amount. After a change is merged and released, Factoree measures that number again, after 20 runs or 14 days. The page then shows if the prediction held. If it did not, Factoree proposes to revert the change.
 
-Before any text leaves the workspaces it came from, Factoree replaces names, ids, URLs and copied sentences with `[removed]`. You can report a finding to the Factoree project: Factoree opens a filled GitHub issue form in your browser. It sends nothing itself, and you submit the form with your own GitHub account.
+An install admin sees the full text of each self finding, except secrets. Before the text goes into a Linear issue or a report, Factoree replaces names, ids, URLs and copied sentences with `[removed]`. You can report a finding to the Factoree project: Factoree opens a filled GitHub issue form in your browser. It sends nothing itself, and you submit the form with your own GitHub account.
 
 An install that owns the source repository of its build can create an issue instead. Runs from such an issue are limited to L2, so they open a draft pull request and a person merges it.
 

@@ -32,11 +32,11 @@ The [user validator](/reference/glossary/#user-validator) is a fresh agent in th
 | Result | Meaning | What follows |
 |---|---|---|
 | `PASS` | Every step passed, and the required evidence exists. | The run continues. |
-| `FAIL` | A step failed, or required evidence is missing. A browser check must fail twice. | [Repair](/concepts/run/repair/) |
+| `FAIL` | A step failed, or required evidence is missing. Factoree usually runs a failed browser check a second time first. | [Repair](/concepts/run/repair/) |
 | `UNSTABLE` | A browser check failed, then passed in the same sandbox. | No repair. When nothing else failed, the pull request opens as a draft. |
-| `BLOCKED` | Factoree could not run the check. | [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked). A repair cannot help. |
+| `BLOCKED` | Factoree could not run the check. | When no assertion failed, the run ends with [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked). |
 
-An [unstable assertion](/reference/glossary/#unstable-assertion) proves nothing. An assertion is also unstable when the same check passed in an earlier attempt and the reviewer passes the change.
+An [unstable assertion](/reference/glossary/#unstable-assertion) proves nothing. After a repair, Factoree also looks at the earlier attempts. When every failed assertion passed before with the same check, and the reviewer passes the change, these assertions are unstable too.
 
 **Selector re-check.** A browser check can fail only because its selector names the wrong element. Then a [selector re-check](/reference/glossary/#selector-re-check) starts: the validator gets one chance to change the selectors of that check, and nothing else. Factoree runs it once more. This spends no repair.
 
@@ -48,14 +48,14 @@ The reviewer reports findings. Factoree decides which ones block. A finding bloc
 
 - Its severity is `blocker` or `high`.
 - Its category is not style.
-- It cites an assertion of the contract.
+- It names the requirement that the change breaks: an assertion of the contract, a repository rule or a constraint. An assertion id that does not exist does not count.
 - Its evidence names a file that the patch changes.
 
 Every other finding goes to the proof pack, and the run continues. The reviewer also writes the summary of the change and the list of places to look at.
 
 **Early review.** (Preview) With a [Sayso connection](/guides/connect/sayso/), Sayso reads the patch at the same time, before a pull request exists. A blocker starts a repair. Factoree waits at most 30 minutes. When the review is missing, the proof pack says so.
 
-**Changes to checks.** (Preview) A patch can change a test or another file that defines a check. Factoree marks it, and runs the original tests against the new code. The [check file policy](/guides/configure/check-file-policy/) of the product decides what follows. A mark never starts a repair.
+**Changes to checks.** (Preview) A patch can change a test or another file that defines a check. Factoree marks it. When the patch edits an existing test file and the review passes, Factoree also runs the original tests against the new code. The [check file policy](/guides/configure/check-file-policy/) of the product decides what follows. A mark never starts a repair.
 
 ## The base run
 

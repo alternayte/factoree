@@ -14,7 +14,7 @@ Both processes serve metrics in the Prometheus text format.
 | Worker | `/metrics` on `FACTOREE_WORKER_PORT` | None. Do not expose the port. |
 | API | `/metrics` on `FACTOREE_PORT` | An API key as a bearer token, or a signed-in session. |
 
-Scrape the worker for the runs. A counter starts at zero when its process starts. `factoree_active_runs` reads the database at each scrape.
+Scrape the worker for the runs. A counter starts again when its process starts, and a series with labels first appears with its first event. `factoree_active_runs` reads the database at each scrape.
 
 ## Counters and gauges
 

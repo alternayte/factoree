@@ -58,7 +58,7 @@ When the change also needs a repository outside the run, the implementer names i
 3. It scans the patch for secrets. A patch with a secret never reaches a check sandbox. The implementer gets a repair to remove it.
 4. It builds a new sandbox from the base commit and applies the patch there. [Verify](/concepts/run/verify/) starts.
 
-The work sandbox stays the same for the whole run, so a repair continues from the current files.
+A repair uses the same work sandbox, so it continues from the current files.
 
 ## What can go wrong
 
@@ -66,8 +66,8 @@ The work sandbox stays the same for the whole run, so a repair continues from th
 |---|---|
 | The agent does not finish the change | [`IMPLEMENTATION_FAILED`](/reference/end-reasons/#implementation_failed), with the last output of the agent. No repair starts. |
 | The work needs a host that the sandbox refuses | [`CONFIGURATION_INVALID`](/reference/end-reasons/#configuration_invalid), with the host. Allow it, then reply in Linear. |
-| No output for the [silence limit](/reference/glossary/#silence-limit) | Factoree stops the session and resumes it once. This costs one repair. A second silence ends the run with [`AGENT_HUNG`](/reference/end-reasons/#agent_hung). |
-| The model provider does not answer | Factoree tries 3 sessions. This costs no repair. Then [`PROVIDER_UNREACHABLE`](/reference/end-reasons/#provider_unreachable). |
+| No output for the [silence limit](/reference/glossary/#silence-limit) | Factoree stops the session and resumes it once. This costs one repair. After a second silence, or with no repair left, the run ends with [`AGENT_HUNG`](/reference/end-reasons/#agent_hung). |
+| The model provider does not answer | Factoree tries 3 sessions, and can use a new work sandbox for the last one. This costs no repair. Then [`PROVIDER_UNREACHABLE`](/reference/end-reasons/#provider_unreachable). |
 | The run reaches its cost cap | [`COST_CAP_REACHED`](/reference/end-reasons/#cost_cap_reached) |
 | The patch still holds a secret and no repair is left | [`SECRET_IN_PATCH`](/reference/end-reasons/#secret_in_patch) |
 
