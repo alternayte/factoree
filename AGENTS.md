@@ -154,6 +154,7 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - Factoree schema: the OpenSpec schema in openspec/schemas/factoree/ that Factoree owns, with proposal.md and spec deltas only. Avoid: lean schema, Factoree template.
 - design record: the design.md that Factoree renders from frozen data into an OpenSpec change, under the spec-driven section names. Avoid: design doc, rendered design, decision log.
 - early review: a Sayso review of a captured patch before its pull request opens. Avoid: pre-review, pre-PR review.
+- contested finding: a Sayso finding that the implementer answers with a reason and code lines instead of a repair, and that Sayso then withdraws or keeps. Avoid: disputed finding, rejected finding, false positive.
 - recovery run: the one new run that Factoree starts by itself after a fault outside the ticket, the configuration and the change. Avoid: auto-retry, restart, rerun.
 - check file policy: the product setting that decides what a change to a check-defining file or a weakened test does: hold, draft or allow. Avoid: draft rule, safety toggle.
 - original tests run: the run of the base version of edited test files against the new code. Avoid: old tests check, test replay.

@@ -79,6 +79,10 @@ A new sprite per attempt, built from the base SHA plus the captured patch, where
 
 Provider and consumer: in a change set, the target whose interface changes, and the target that calls it, linked by a cited edge.
 
+### Contested finding
+
+A Sayso finding that the implementer answers with a reason and code lines instead of a repair, and that Sayso then withdraws or keeps.
+
 ### Context conflict
 
 Two context items that disagree. Authority resolves it, or a human answers.
