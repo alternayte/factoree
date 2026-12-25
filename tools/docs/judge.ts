@@ -61,8 +61,15 @@ const withSlot = async <T>(work: () => Promise<T>): Promise<T> => {
   }
 };
 
+/** The CLI refuses a schema that names its own dialect. */
+const cliSchema = (schema: z.ZodType): object =>
+  Object.fromEntries(Object.entries(z.toJSONSchema(schema)).filter(([key]) => key !== "$schema"));
+
+/** The sessions that gave no verdict after a second try. What they had to check is not checked, so the judge fails. */
+const lost: string[] = [];
+
 /** One fresh read-only session of the claude CLI. It loads no user setting, memory, plugin or MCP server. */
-const ask = async <T>(input: { system: string; prompt: string; tools: string; cwd: string; schema: z.ZodType<T> }): Promise<T> => {
+const ask = async <T>(input: { system: string; prompt: string; tools: string; cwd: string; schema: z.ZodType<T>; what: string }): Promise<T | null> => {
   const args = [
     "-p",
     "--model", MODEL,
@@ -72,7 +79,7 @@ const ask = async <T>(input: { system: string; prompt: string; tools: string; cw
     "--no-session-persistence",
     "--system-prompt", input.system,
     "--output-format", "json",
-    "--json-schema", JSON.stringify(z.toJSONSchema(input.schema)),
+    "--json-schema", JSON.stringify(cliSchema(input.schema)),
   ];
   const run = (): Promise<T> =>
     new Promise((resolve, reject) => {
@@ -94,7 +101,10 @@ const ask = async <T>(input: { system: string; prompt: string; tools: string; cw
       child.stdin.end(input.prompt);
     });
   // One more try: a rate limit or a malformed answer is no verdict on the docs.
-  return withSlot(() => run().catch(run));
+  return withSlot(() => run().catch(run)).catch((error: unknown) => {
+    lost.push(`${input.what}: ${String(error)}`);
+    return null;
+  });
 };
 
 const inParallel = async <A, B>(items: A[], work: (item: A) => Promise<B>): Promise<B[]> => {
@@ -143,6 +153,7 @@ const answersCheck = async (only: string[]): Promise<Section> => {
     }
     const answers = await inParallel(chunks(questions, 4), async (batch) =>
       ask({
+        what: `answers to ${batch.map((question) => question.id).join(", ")}`,
         cwd: reader,
         tools: "Read,Grep,Glob",
         system:
@@ -155,9 +166,10 @@ const answersCheck = async (only: string[]): Promise<Section> => {
         }),
       }),
     );
-    const byId = new Map(answers.flatMap((batch) => batch.answers).map((answer) => [answer.id, answer]));
+    const byId = new Map(answers.flatMap((batch) => batch?.answers ?? []).map((answer) => [answer.id, answer]));
     const marks = await inParallel(chunks(questions, 8), async (batch) =>
       ask({
+        what: `marks of ${batch.map((question) => question.id).join(", ")}`,
         cwd: reader,
         tools: "",
         system:
@@ -172,7 +184,7 @@ const answersCheck = async (only: string[]): Promise<Section> => {
         schema: z.object({ marks: z.array(z.object({ id: z.string(), mark: z.enum(["right", "partial", "wrong", "not-found"]), why: z.string() })) }),
       }),
     );
-    const markOf = new Map(marks.flatMap((batch) => batch.marks).map((mark) => [mark.id, mark]));
+    const markOf = new Map(marks.flatMap((batch) => batch?.marks ?? []).map((mark) => [mark.id, mark]));
     const mark = (question: Question): string => markOf.get(question.id)?.mark ?? "not-found";
     const answerable = questions.filter((question) => question.answerable);
     const right = answerable.filter((question) => mark(question) === "right").length;
@@ -197,6 +209,7 @@ const truthCheck = async (only: string[]): Promise<Section> => {
   const ids = only.length === 0 ? pageIds({ generated: false }) : only;
   const results = await inParallel(chunks(ids, 2), async (batch) =>
     ask({
+      what: `truth of ${batch.join(", ")}`,
       cwd: ROOT,
       tools: "Read,Grep,Glob",
       system:
@@ -209,7 +222,7 @@ const truthCheck = async (only: string[]): Promise<Section> => {
       }),
     }),
   );
-  const disproved = results.flatMap((result) => result.disproved);
+  const disproved = results.flatMap((result) => result?.disproved ?? []);
   return {
     title: "Truth against the code",
     passed: disproved.length === 0,
@@ -279,10 +292,11 @@ const pagesCheck = async (only: string[]): Promise<Section> => {
     const peers = new Map<string, string[]>();
     for (const [index, [, url]] of PEERS.entries()) peers.set(url, await picture(browser, url, join(shots, `peer-${String(index)}`)));
     const marks = z.enum(["good", "fair", "poor"]);
-    const results = await inParallel(ids, async (id) => {
+    const judged = await inParallel(ids, async (id) => {
       const ours = await picture(browser, `http://127.0.0.1:${String(port)}/${id === "index" ? "" : `${id}/`}`, join(shots, id.replaceAll("/", "_")));
       const peer = peers.get((PEERS.find(([prefix]) => id.startsWith(prefix)) as [string, string])[1]) ?? [];
       const result = await ask({
+        what: `look of ${id}`,
         cwd: shots,
         tools: "Read",
         system:
@@ -294,8 +308,9 @@ const pagesCheck = async (only: string[]): Promise<Section> => {
         prompt: `The page is "${id}".\nIts pictures, top to bottom: ${ours.join(", ")}\nThe page of the other product: ${peer.join(", ")}`,
         schema: z.object({ structure: marks, clarity: marks, choice: marks, quality: marks, fixes: z.array(z.object({ mark: marks, place: z.string(), fix: z.string() })) }),
       });
-      return { id, ...result };
+      return result === null ? null : { id, ...result };
     });
+    const results = judged.filter((result) => result !== null);
     const isPoor = (result: (typeof results)[number]): boolean => [result.structure, result.clarity, result.choice, result.quality].includes("poor");
     return {
       title: "Pages as a reader sees them",
@@ -336,6 +351,8 @@ const sections = await Promise.all(
   }),
 );
 const report = sections.map((section) => `## ${section.title}: ${section.passed ? "pass" : "fail"}\n\n${section.lines.join("\n")}`).join("\n\n");
-writeFileSync(join(ROOT, "site/judge/report.md"), `# Docs judge\n\nModel: ${MODEL}. Cost: $${spent.toFixed(2)}.\n\n${report}\n`);
+const unchecked = lost.length === 0 ? "" : `\n## Not checked\n\n${lost.map((line) => `- ${line}`).join("\n")}\n`;
+writeFileSync(join(ROOT, "site/judge/report.md"), `# Docs judge\n\nModel: ${MODEL}. Cost: $${spent.toFixed(2)}.\n\n${report}\n${unchecked}`);
+if (lost.length > 0) process.stdout.write(`FAIL ${String(lost.length)} sessions gave no verdict.\n`);
 process.stdout.write(`The report is in site/judge/report.md. Cost: $${spent.toFixed(2)}.\n`);
-process.exitCode = sections.every((section) => section.passed) ? 0 : 1;
+process.exitCode = lost.length === 0 && sections.every((section) => section.passed) ? 0 : 1;

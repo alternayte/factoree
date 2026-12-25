@@ -1,0 +1,106 @@
+---
+title: Publish and proof pack
+description: "How the verified patch becomes a pull request, what the pull request and the proof pack show, and when Factoree publishes nothing."
+sidebar:
+  order: 10
+---
+
+import Shot from "../../../../components/Shot.astro";
+
+Factoree publishes exactly the patch that passed the checks, or nothing. It opens a pull request on GitHub and posts the [proof pack](/reference/glossary/#proof-pack) in Linear. No agent takes part, and no agent ever holds the credential that can write to GitHub.
+
+**In:** the [verified patch](/reference/glossary/#verified-patch) and all results. **Out:** a pull request, a proof pack, and the state `READY_FOR_HUMAN`.
+
+```mermaid
+flowchart TD
+    accTitle: From the verified patch to the pull request
+    accDescr: Factoree applies the patch in a clean checkout and compares the hash. When it is equal and holds no secret, Factoree pushes a branch, opens the pull request and posts the proof pack.
+    A["Patch from the check sandbox"] --> B["Clean checkout of the base commit"]
+    B --> C{"Same SHA-256?"}
+    C -- no --> X["PATCH_HASH_MISMATCH"]
+    C -- yes --> D{"Secret or empty?"}
+    D -- yes --> Y["Nothing published"]
+    D -- no --> E["Push the branch"]
+    E --> F["Open the pull request"]
+    F --> G["Post the proof pack in Linear"]
+    G --> H["READY_FOR_HUMAN"]
+```
+
+## What Factoree does
+
+1. It confirms that each condition holds: both contracts are frozen, the verify commands passed, and no finding blocks.
+2. At `L1` it stops here and posts a report in Linear. The run ends as `REPORTED`.
+3. It captures the patch from the check sandbox and applies it in a clean checkout outside every sandbox (`PUBLISHING`).
+4. It compares the SHA-256 with the hash of the verified patch, and scans for secrets again.
+5. It pushes one commit to a new branch, `factoree/run-` plus the id of the run, and opens the pull request.
+6. It links the pull request to the Linear issue and starts to [follow it](/concepts/run/review-merge-deploy/).
+7. It posts the proof pack in Linear and completes the text of the pull request.
+
+If the base branch moved during the run, Factoree still publishes. The proof pack says that the branch moved.
+
+## Draft or ready
+
+The pull request opens ready for review at `L3` and `L4`. It opens as a draft in these cases:
+
+- The level is `L2`.
+- An assertion is unstable, or a check is **Not proven**.
+- The patch changes a file that defines a check, and the [check file policy](/guides/configure/check-file-policy/) is `draft`. (Preview)
+
+## The pull request
+
+The title is the title of the issue with its key. A repository can set another [commit format](/guides/configure/commit-format/). (Preview) The text answers what a reviewer asks first:
+
+| Section | Content |
+|---|---|
+| **Summary** | What the change does |
+| **Where to look** | At most 8 places in the changed files, in reading order |
+| **What was asked** | Each criterion with its result, the implied criteria, and what Factoree did not build |
+| **Needs your eye** | Screenshots of what only a person can judge |
+| **What Factoree did not prove** | Each open point, or "Nothing." |
+
+The reviewer agent writes the summary and the places. They are a guide and not evidence. Factoree writes the rest from its records. Text that you add outside the block of Factoree stays.
+
+<Shot
+  name="live/github-pr"
+  alt="The pull request that Factoree opened for FAC-107 on GitHub."
+/>
+
+## The proof pack
+
+The proof pack is the record of the run in Linear. It starts with the summary and the link to the pull request. **Needs your attention** follows: each decision that Factoree took for you. Then it shows the visual evidence and each check with its label, its result on the base commit and links to its evidence. It ends with the tokens and the cost per agent role, the autonomy level and the number of repairs. The full data is in `proof-pack.json`, which the proof pack links.
+
+<Shot
+  name="live/linear-proof-pack"
+  alt="The proof pack of FAC-107 as Factoree posted it in the Linear issue."
+/>
+
+## What can go wrong
+
+| Event | Result |
+|---|---|
+| The hash differs | [`PATCH_HASH_MISMATCH`](/reference/end-reasons/#patch_hash_mismatch) |
+| The patch holds a secret | [`SECRET_IN_PATCH`](/reference/end-reasons/#secret_in_patch) |
+| The checks passed and no file changed | [`EMPTY_PATCH`](/reference/end-reasons/#empty_patch). The base commit can already hold the behaviour. |
+| GitHub refuses the push or the pull request | [`PUBLICATION_FAILED`](/reference/end-reasons/#publication_failed) |
+| The GitHub App may not write | [`CONFIGURATION_INVALID`](/reference/end-reasons/#configuration_invalid). Repair the installation or its permissions. |
+| The proof pack cannot be posted | [`COMPLETION_INVARIANT_UNMET`](/reference/end-reasons/#completion_invariant_unmet). The pull request is open, and the message names it. |
+
+A retry of this step finds the pull request that exists and opens no second one.
+
+## In FAC-107
+
+Publication took 7 seconds. The clean checkout gave the same hash as the check sandbox, `2ec788022c2e…`. The level was `L3`, so the pull request opened ready for review. Its title:
+
+> Library count is wrong for one title and for a search (FAC-107)
+
+The reviewer agent named one place to read, lines 131 to 135 of the library page:
+
+> Check that the count renders filtered.length with singular/plural wording while still appearing whenever the unfiltered library has items.
+
+The proof pack followed two seconds after the publication ended. **Needs your attention** held four lines: the choice of the repository, two implied criteria, and the answer about "0 titles". Under **Checks** it listed three verify commands and five assertions, four **Proven** and one **Holds**.
+
+## Next
+
+- [Review, merge and deploy](/concepts/run/review-merge-deploy/): what Factoree does after the run.
+- [Review a pull request](/guides/work/review-a-pull-request/): how to read and answer it.
+- [Autonomy levels](/concepts/system/autonomy-levels/): what each level publishes.
