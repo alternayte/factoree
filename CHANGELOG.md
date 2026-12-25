@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-25
+
 It needs no drain mode. It holds one expand-only migration, which adds a column to `pull_request`. The new parts need Sayso 0.6.0. Sayso 0.5.0 works as before.
 
 ### Added
