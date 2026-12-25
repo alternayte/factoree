@@ -111,14 +111,15 @@ api:
     node dist/bin/api.js
 
 # Write the OpenAPI document from the route schemas, the UI client from the document, and the
-# preview features of the UI and the README from docs/build/live-matrix.md.
+# preview features of the UI and the README from docs/build/live-matrix.md, and the reference pages of
+# the docs site from the code.
 gen:
     #!/usr/bin/env bash
     set -euo pipefail
     export PATH="{{node_path}}:$PATH"
     npm run gen
 
-# Fail when api/openapi.json, the UI client or the preview features differ from what `just gen` writes.
+# Fail when api/openapi.json, the UI client, the preview features or the reference pages differ from what `just gen` writes.
 gen-check:
     #!/usr/bin/env bash
     set -euo pipefail
