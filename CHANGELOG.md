@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
 
+### Fixed
+
+- The Install settings page no longer says that a change of the master key breaks every open link. Each link has its own token since 0.29.0.
+
 ## [0.48.0] - 2026-12-24
 
 ### Added
