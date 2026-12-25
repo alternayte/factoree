@@ -9,7 +9,7 @@ import type {
   ReviewOfPullRequest,
 } from "~/domain/pull-requests/pr-follow-up.js";
 import type { DecisionEvent } from "~/domain/pull-requests/pr-follow-up.js";
-import { decisionOutcomeOf, isProven, keptProvenFinding, neutralizeMentions, renderPrFollowUpDescription } from "~/domain/pull-requests/pr-follow-up.js";
+import { decisionOutcomeOf, decisionOutcomeReply, isProven, keptProvenFinding, neutralizeMentions, renderPrFollowUpDescription } from "~/domain/pull-requests/pr-follow-up.js";
 import type { CheckOnCommit, ReviewThreadOnGitHub } from "~/domain/pull-requests/review-apps.js";
 import { unthreadedFindingFingerprintText } from "~/domain/pull-requests/review-apps.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -753,6 +753,16 @@ describe("decisionOutcomeOf with the criteria of the refiner", () => {
       kind: "no_change",
       reason: 'Factoree dropped the criterion as a new criterion: "The page shows a spinner."',
     });
+  });
+
+  // requirements-without-a-check.md, DI-21.670. c-dash PR 27 got "No change" for a border that the commit holds.
+  it("names the pushed commit, and claims no proof, when only requirements with no check cite the decision", () => {
+    const border = { statement: "The button has a visible border.", decisions: ["issue-comment-1"], fate: "for_your_eye" as const };
+    const pushed = outcome([{ statement: "The page shows a spinner.", decisions: ["issue-comment-1"], fate: "not_built" }, border]);
+    expect(decisionOutcomeReply(pushed)).toBe(
+      `Factoree pushed ${"a".repeat(12)} for this request. No check proves this, so look at it yourself: "The button has a visible border."`,
+    );
+    expect(decisionOutcomeReply(outcome([border], null))).toMatch(/^No change: the run pushed no commit/);
   });
 
   it("is no change when no criterion cites the decision, though the run pushed", () => {

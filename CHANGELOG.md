@@ -6,8 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.49.3] - 2026-12-25
+
+It needs no drain mode and holds no migration.
+
 ### Fixed
 
+- A request on a pull request that only a person can judge, such as "give the button a border", gets a reply that names the pushed commit and asks the person to look at it (DI-21.670). Before, the reply said "No change", though the commit held the change.
 - The label of a step says "Check that the button "Hide ID" is visible" when the selector already holds the checked text.
 
 ## [0.49.2] - 2026-12-25
