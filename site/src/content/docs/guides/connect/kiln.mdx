@@ -111,7 +111,7 @@ No button tests a sandbox provider. Do this:
 | A run stays in `PREPARING` | The provider has no room for 3 more sandboxes or for their memory. Factoree asks again every 30 seconds. Raise the limit, or wait for a run to end. |
 | "no sandbox provider it may use takes that size" | The repository asks for more than **Largest sandbox** or the memory budget allows. Raise the limit, or lower the `sandbox` block. |
 | Docker does not start | Update Kiln to v0.16.2 or later. |
-| Kiln restarts or answers with a short fault | Factoree tries its calls again for about 2 minutes. |
+| Kiln restarts or answers with a short fault | Factoree repeats most reads for about 2 minutes. It repeats a start of a sandbox or a command only after a 502. Any other fault there fails the step. |
 
 An idle sandbox sleeps after 10 minutes and wakes at the next command. It never sleeps while a command runs. [Sandbox problems](/troubleshoot/sandbox-problems/) has more faults.
 

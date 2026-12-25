@@ -47,7 +47,7 @@ Otherwise, a reply to an ended run starts nothing. While a pull request is open,
 
 ## Recovery run
 
-A recovery run starts after these end reasons: `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` and `PUBLICATION_FAILED`. It starts at once, or 10 minutes later after `PROVIDER_UNREACHABLE`. While it waits, its state is `WAITING_FOR_RECOVERY` and it holds no slot.
+A recovery run starts after these end reasons: `INTERNAL_ERROR`, `PROVIDER_UNREACHABLE`, `REFINEMENT_UNAVAILABLE`, `REVIEW_UNAVAILABLE`, `VALIDATION_BLOCKED` and `PUBLICATION_FAILED`. It does not start when a new run would meet the same refusal: GitHub or the repository refused the push, the configuration blocked the checks, or the change touched a protected file of Factoree. It starts at once, or 10 minutes later after `PROVIDER_UNREACHABLE`. While it waits, its state is `WAITING_FOR_RECOVERY` and it holds no slot.
 
 It takes the human answers of the failed run and what is left of its cost cap. Factoree starts none when:
 

@@ -38,7 +38,7 @@ The [user validator](/reference/glossary/#user-validator) is a fresh agent in th
 | `UNSTABLE` | A browser check failed, then passed in the same sandbox. | No repair. When nothing else failed, the pull request opens as a draft at every autonomy level. |
 | `BLOCKED` | Factoree could not run the check. | When no assertion failed, the run ends with [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked). |
 
-An [unstable assertion](/reference/glossary/#unstable-assertion) proves nothing. After a repair, Factoree also looks at the earlier attempts. When every failed assertion passed before with the same check, and the reviewer passes the change, these assertions are unstable too.
+An [unstable assertion](/reference/glossary/#unstable-assertion) proves nothing. After a repair, Factoree also looks at the earlier attempts. When every failed assertion is a browser or HTTP check that passed before with the same steps, and the reviewer passes the change, these assertions are unstable too. This does not apply to a change set.
 
 **Selector re-check.** A browser check can fail only because its selector names the wrong element. Then a [selector re-check](/reference/glossary/#selector-re-check) starts: the validator gets one chance to change the selectors of that check, and nothing else. Factoree runs it once more. This spends no repair.
 
@@ -76,7 +76,7 @@ It compares each result with the prediction that the contract froze:
 | Either | The other one | **Not proven** |
 | Either | No result | **Base did not run** |
 
-For a check that is **Not proven**, the validator rewrites the check once in a run, and Factoree runs it on both versions. If it fails on the change, a repair starts. If it is still **Not proven**, the pull request opens as a draft at every autonomy level.
+For a check that is **Not proven**, the validator rewrites the check once in a run, and Factoree runs it on both versions. A check that Factoree froze before the run, such as the reproduction of a production error, is never rewritten. If it fails on the change, a repair starts. If it is still **Not proven**, the pull request opens as a draft at every autonomy level.
 
 A base run that cannot start never fails the run. You turn it off with **Base run** on the product page. A change set has none.
 

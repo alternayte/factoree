@@ -115,7 +115,7 @@ curl -X PUT https://factoree.example.com/admin/github-installations \
   -d '{"linearWorkspaceId":"<workspace id>","githubInstallationId":"<installation id>","accountLogin":"acme"}'
 ```
 
-The **Workspaces** page shows the workspace id below the name. The call only binds. Factoree reads the repositories at the next event of the installation, such as a push that changes `.factoree/config.yaml` or a repository that you add.
+The **Workspaces** page shows the workspace id below the name. The call only binds. Factoree reads all repositories when you add a repository to the installation, or suspend and unsuspend it on GitHub. A push that changes `.factoree/config.yaml` reads only that repository.
 
 ## Replace or remove the App
 

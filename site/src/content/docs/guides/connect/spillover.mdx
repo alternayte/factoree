@@ -44,7 +44,7 @@ A run chooses one provider before it prepares its first sandbox. When its work s
 
 A sandbox that Factoree keeps after an ended run counts as free. At the limit, Factoree deletes the oldest one.
 
-If no provider has room, the run stays in `PREPARING`. Linear gets one line: "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
+If no provider has room, the run stays in `PREPARING`, or in `REVIEWING` when it follows up the findings of a review app. Linear gets one line: "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
 
 A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs, test reviews, error investigations, QA sweeps and benchmark trials leave the last free sandbox to runs.
 
@@ -70,7 +70,7 @@ Factoree keeps one warm snapshot per repository on each Kiln and E2B provider th
 
 <Shot name="products-sandbox-providers" alt="The sandbox providers that the runs of this product may use. None is chosen, so the runs may use every enabled provider." />
 
-Use this to keep the code and the secrets of a product off a cloud service. The [self retro](/guides/background/self-retro/) does not follow this choice: when the workspace shares its runs, it copies their transcripts to any enabled provider of the install. The product does not get a provider that you add later until you turn it on here.
+Use this to keep the code and the secrets of a product off a cloud service. The [self retro](/guides/background/self-retro/) does not follow this choice: when the workspace shares its runs, it copies their transcripts to any enabled provider of the install. The sandboxes in which error watch and QA sweeps repeat a finding do not follow it either: they use the best enabled provider of the install, and they hold the code of the product. To keep the code off a cloud service, turn both off for the product, or enable no cloud provider in the install. The product does not get a provider that you add later until you turn it on here.
 
 If every chosen provider is disabled or incomplete, a run ends with `FAILED_CONFIGURATION` and the message "none of them is enabled and complete". Change the choice of the product, or repair the provider.
 

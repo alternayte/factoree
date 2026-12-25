@@ -67,7 +67,7 @@ Factoree does not load the settings of the coding agent that a repository contai
 | Sayso, Exa, a skill registry, context sources, error tools | Only after you connect them. Sayso gets the patch before the pull request opens, and Exa gets search text. |
 | models.dev | A request for the public model catalog. It holds no data of your install. |
 
-Factoree redacts the secrets that it knows from logs, transcripts and evidence in text form. It cannot redact a picture or a video. The [self retro](/guides/background/self-retro/) can prepare a report for the Factoree project. Factoree does not send it. An install admin opens a prefilled GitHub form and submits it.
+Factoree redacts the secrets that it knows from logs, transcripts and evidence in text form. It cannot redact a picture or a video. The [self retro](/guides/background/self-retro/) can prepare a report for the Factoree project. Factoree sends nothing to its maintainers by itself. An install admin opens a prefilled GitHub form and submits it.
 
 ## An attacker in an issue
 
@@ -75,7 +75,7 @@ A person who can write in an issue, a comment or a linked page can try to give i
 
 **What the attacker cannot do**
 
-- Reach a host that is not on the allow list.
+- Reach a host from the sandbox that is not on the allow list.
 - Push to GitHub, or publish a patch that the checks did not see.
 - Change the frozen criteria after the implementer starts.
 - Raise the autonomy level with a label or a text.
@@ -87,6 +87,7 @@ A person who can write in an issue, a comment or a linked page can try to give i
 - Influence the criteria. A false requirement in an issue looks like a requirement.
 - Make the agent write a harmful change that passes the checks. The reviewer looks for defects, but it is also a model.
 - Make the agent send data that it can read to a host on the allow list.
+- Reach other hosts from a page. The browser of a check runs on the worker and opens the changed app. The allow list does not cover this browser, so the script of a page can call each host that the worker reaches. Limit the outbound network of the worker when that matters to you.
 
 For these reasons, a person must read the change. Keep the default level at `L2` or `L3` when people outside your team can write in the issues.
 

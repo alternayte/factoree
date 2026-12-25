@@ -48,7 +48,7 @@ On GitHub, the author must be a person with write, maintain or admin access to t
 
 ### What happens next
 
-Factoree waits until the review is quiet for 2 minutes, and for at most 30 minutes. Then one [PR follow-up run](/reference/glossary/#pr-follow-up-run) takes everything together. It runs the checks again and pushes one new commit.
+Factoree waits until the review is quiet for 2 minutes. Each new comment starts the 2 minutes again. It waits at most 30 minutes for a check of a review app that is still pending. Then one [PR follow-up run](/reference/glossary/#pr-follow-up-run) takes everything together. It runs the checks again and pushes one new commit.
 
 | Sign | Meaning |
 |---|---|
@@ -80,7 +80,7 @@ These automatic runs have a limit: **Automatic follow-ups per PR**, with the def
 
 ## Conflicts
 
-When GitHub reports a conflict, Factoree merges the base branch into the branch, runs the checks and pushes the merge commit. At `L4` it also does this when the base branch requires an up-to-date branch. When the merge leaves a conflict, or a check fails after it, a follow-up run repairs the code. This run does not count toward the limit.
+A conflict with the base branch can also start a follow-up run. When GitHub reports a conflict, Factoree merges the base branch into the branch, runs the checks and pushes the merge commit. At `L4` it also does this when the base branch requires an up-to-date branch. When the merge leaves a conflict, or a check fails after it, a follow-up run repairs the code. This run does not count toward the limit.
 
 Factoree does this only when it verified the head commit. If you push a commit to the branch yourself, resolve a later conflict yourself. When Factoree cannot prepare the merge, it posts a notice, and a person resolves the conflict.
 

@@ -72,6 +72,7 @@ The API and the worker make these outbound calls on port 443. Open them when you
 |---|---|
 | `api.linear.app`, and the upload host that Linear names for a file | Issues, agent sessions and evidence |
 | `github.com` and `api.github.com`, or your GitHub Enterprise Server | Clones, pushes and pull requests |
+| `*.blob.core.windows.net` | The log of a failed CI job on github.com. GitHub sends the download there |
 | The URL of your Kiln host, `e2b.app` with its subdomains, or `api.sprites.dev` and `*.sprites.app` | Sandboxes and their previews |
 | `models.dev` | The list of models with their prices |
 | `ghcr.io` and `docker.io` | The images. The machine or the cluster pulls them |

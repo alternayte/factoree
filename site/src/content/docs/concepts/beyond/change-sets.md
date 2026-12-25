@@ -40,7 +40,7 @@ When one repository calls an interface of another, the first is the consumer and
 The check sandbox verifies every repository of the set. It does no [base run](/concepts/run/validate-and-review/#the-base-run). It adds two checks for a linked pair:
 
 - **The wired pair.** The provider and the consumer run together. The preview of the provider answers in place of the [fake](/reference/glossary/) that the consumer normally uses. This needs a label on the fake: `factoree.fake.repository` with the full name of the provider repository.
-- **The in-between check.** The consumer without its change runs against the changed provider. This is the state after you merge the provider and before you merge the consumer.
+- **The in-between check.** The consumer without its change runs its verify commands. When the pair runs together, it also runs against the changed provider. This is the state after you merge the provider and before you merge the consumer.
 
 Factoree runs the repositories alone, and says why, when it cannot connect a pair. That happens when the provider has no enabled preview with a port, when Factoree cannot reach the port of the fake, or when two ports clash.
 
