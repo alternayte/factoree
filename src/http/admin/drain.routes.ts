@@ -73,6 +73,8 @@ export const registerDrainRoutes = (app: FastifyInstance, dependencies: DrainRou
       schema: {
         tags: ["install"],
         operationId: "getDrainMode",
+        summary: "Read the drain mode",
+        description: "An install admin also gets the open runs.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(drainViewSchema) },
       },
@@ -86,6 +88,9 @@ export const registerDrainRoutes = (app: FastifyInstance, dependencies: DrainRou
       schema: {
         tags: ["install"],
         operationId: "setDrainMode",
+        summary: "Turn drain mode on or off",
+        description: "While it is on, new runs wait as `WAITING_FOR_UPDATE`. When you turn it off, Factoree starts them.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         body: schemaOf(drainUpdateSchema),
         response: { 200: schemaOf(drainViewSchema), 403: errorSchema, 422: errorSchema },

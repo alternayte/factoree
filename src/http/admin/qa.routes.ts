@@ -198,7 +198,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/products/:id/qa-sweep",
-    { schema: { tags: TAGS, operationId: "readQaSettings", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(settingsSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readQaSettings", summary: "Read the QA sweep settings", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(settingsSchema), 404: errorSchema } } },
     async (request, reply) => {
       const product = await productOf(request.query.linearWorkspaceId, request.params.id);
       if (product === null) return reply.code(404).send({ error: "product not found" });
@@ -208,7 +208,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
 
   app.put<{ Params: { id: string } }>(
     "/admin/products/:id/qa-sweep",
-    { schema: { tags: TAGS, operationId: "updateQaSettings", security: SESSION_SECURITY, params: idParams, body: schemaOf(settingsBodySchema), response: { 200: schemaOf(savedSettingsSchema), 400: errorSchema, 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "updateQaSettings", summary: "Change the QA sweep settings", description: "Also updates the schedule.", security: SESSION_SECURITY, params: idParams, body: schemaOf(settingsBodySchema), response: { 200: schemaOf(savedSettingsSchema), 400: errorSchema, 404: errorSchema } } },
     async (request, reply) => {
       const body = settingsBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
@@ -231,7 +231,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
   app.post<{ Params: { id: string } }>(
     "/admin/products/:id/qa-sweep/run",
     {
-      schema: { tags: TAGS, operationId: "startQaSweep", summary: "Starts a QA sweep now", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ workflowId: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "startQaSweep", summary: "Start a QA sweep", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ workflowId: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } },
     },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
@@ -258,6 +258,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       schema: {
         tags: TAGS,
         operationId: "listQaSweeps",
+        summary: "List the QA sweeps",
         security: SESSION_SECURITY,
         querystring: schemaOf(pageQuerySchema),
         response: {
@@ -286,6 +287,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       schema: {
         tags: TAGS,
         operationId: "listQaAreas",
+        summary: "List the areas of a product",
         security: SESSION_SECURITY,
         querystring: schemaOf(pageQuerySchema.required({ productId: true })),
         response: { 200: schemaOf(z.object({ areas: z.array(areaSchema) })), 400: errorSchema, 404: errorSchema },
@@ -309,6 +311,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       schema: {
         tags: TAGS,
         operationId: "listQaFindings",
+        summary: "List the QA findings",
         security: SESSION_SECURITY,
         querystring: schemaOf(listQuerySchema),
         response: { 200: schemaOf(z.object({ findings: z.array(findingSummarySchema), total: z.number(), pageSize: z.number() })), 400: errorSchema, 404: errorSchema },
@@ -327,7 +330,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/qa/findings/:id",
-    { schema: { tags: TAGS, operationId: "readQaFinding", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(findingDetailSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readQaFinding", summary: "Read a QA finding", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(findingDetailSchema), 404: errorSchema } } },
     async (request, reply) => {
       const finding = await viewOf(request.query.linearWorkspaceId, request.params.id);
       return finding === null ? reply.code(404).send({ error: "finding not found" }) : reply.send(toDetail(finding));
@@ -336,7 +339,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/qa/findings/:id/image",
-    { schema: { tags: TAGS, operationId: "readQaFindingImage", summary: "The screenshot of a finding, as a PNG", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readQaFindingImage", summary: "Read the screenshot of a finding", description: "Answers a PNG.", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 404: errorSchema } } },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
       const image = tenant ? await sweeps.image(tenant.id, request.params.id) : null;
@@ -350,7 +353,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
   app.post<{ Params: { id: string } }>(
     "/admin/qa/findings/:id/issue",
     {
-      schema: { tags: TAGS, operationId: "createQaFindingIssue", summary: "Creates the Linear issue of a finding. A proven one starts a run", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "createQaFindingIssue", summary: "Create an issue from a QA finding", description: "A proven finding also starts a run.", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema } },
     },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
@@ -375,7 +378,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
 
   app.post<{ Params: { id: string } }>(
     "/admin/qa/findings/:id/dismiss",
-    { schema: { tags: TAGS, operationId: "dismissQaFinding", summary: "Dismisses a finding. A later sweep does not show it again", security: SESSION_SECURITY, params: idParams, body: schemaOf(dismissBodySchema), response: changed } },
+    { schema: { tags: TAGS, operationId: "dismissQaFinding", summary: "Dismiss a QA finding", description: "A later sweep does not show the finding again.", security: SESSION_SECURITY, params: idParams, body: schemaOf(dismissBodySchema), response: changed } },
     async (request, reply) => {
       const body = dismissBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });

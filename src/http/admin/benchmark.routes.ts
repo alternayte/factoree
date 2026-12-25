@@ -189,7 +189,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/products/:id/benchmark-setup",
     {
-      schema: { tags: TAGS, operationId: "readBenchmarkSetup", summary: "What a new benchmark of the product can compare", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(setupSchema), 404: errorSchema, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "readBenchmarkSetup", summary: "Read the options for a benchmark", description: "Answers the past runs and the configurations that a new benchmark can use.", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(setupSchema), 404: errorSchema, 502: errorSchema } },
     },
     async (request, reply) => {
       const product = await productOf(request.query.linearWorkspaceId, request.params.id);
@@ -227,7 +227,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
   app.post<{ Params: { id: string } }>(
     "/admin/products/:id/benchmark-check",
     {
-      schema: { tags: TAGS, operationId: "checkPastRuns", summary: "Reads the input of the past runs again", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ started: z.boolean() })), 400: errorSchema, 404: errorSchema, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "checkPastRuns", summary: "Check the past runs again", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ started: z.boolean() })), 400: errorSchema, 404: errorSchema, 502: errorSchema } },
     },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
@@ -248,7 +248,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
   app.post<{ Params: { id: string } }>(
     "/admin/products/:id/benchmarks",
     {
-      schema: { tags: TAGS, operationId: "startBenchmark", summary: "Starts a benchmark of the implementer", security: SESSION_SECURITY, params: idParams, body: schemaOf(startBodySchema), response: { 202: schemaOf(z.object({ id: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "startBenchmark", summary: "Start a benchmark", description: "Refuses while a benchmark of the product runs. The trials cost model tokens.", security: SESSION_SECURITY, params: idParams, body: schemaOf(startBodySchema), response: { 202: schemaOf(z.object({ id: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } },
     },
     async (request, reply) => {
       const body = startBodySchema.safeParse(request.body);
@@ -295,7 +295,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
 
   app.get<{ Querystring: { linearWorkspaceId: string; productId?: string } }>(
     "/admin/benchmarks",
-    { schema: { tags: TAGS, operationId: "listBenchmarks", security: SESSION_SECURITY, querystring: schemaOf(listQuerySchema), response: { 200: schemaOf(z.object({ benchmarks: z.array(summarySchema) })), 400: errorSchema, 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "listBenchmarks", summary: "List the benchmarks", security: SESSION_SECURITY, querystring: schemaOf(listQuerySchema), response: { 200: schemaOf(z.object({ benchmarks: z.array(summarySchema) })), 400: errorSchema, 404: errorSchema } } },
     async (request, reply) => {
       const query = listQuerySchema.safeParse(request.query);
       if (!query.success) return reply.code(400).send({ error: query.error.flatten() });
@@ -307,7 +307,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/benchmarks/:id",
-    { schema: { tags: TAGS, operationId: "readBenchmark", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(detailSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readBenchmark", summary: "Read a benchmark", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(detailSchema), 404: errorSchema } } },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
       const view = tenant ? await benchmarks.view(tenant.id, request.params.id) : null;
@@ -317,7 +317,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
 
   app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
     "/admin/benchmark-trials/:id",
-    { schema: { tags: TAGS, operationId: "readBenchmarkTrial", summary: "The patch and the failed checks of one trial", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(trialSchema), 404: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "readBenchmarkTrial", summary: "Read a benchmark trial", description: "Answers the patch and the failed checks.", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(trialSchema), 404: errorSchema } } },
     async (request, reply) => {
       const tenant = await tenantOf(request.query.linearWorkspaceId);
       const trial = tenant ? await benchmarks.trialDetail(tenant.id, request.params.id) : null;
@@ -328,7 +328,7 @@ export const registerBenchmarkRoutes = (app: FastifyInstance, dependencies: Benc
 
   app.post<{ Params: { id: string } }>(
     "/admin/benchmarks/:id/stop",
-    { schema: { tags: TAGS, operationId: "stopBenchmark", summary: "Stops a benchmark and its running trials", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ stoppedBy: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } } },
+    { schema: { tags: TAGS, operationId: "stopBenchmark", summary: "Stop a benchmark", description: "Also stops its running trials.", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { 202: schemaOf(z.object({ stoppedBy: z.string() })), 400: errorSchema, 404: errorSchema, 409: errorSchema, 502: errorSchema } } },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });

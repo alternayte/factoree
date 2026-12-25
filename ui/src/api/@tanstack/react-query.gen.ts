@@ -586,6 +586,11 @@ const createQueryKey = <TOptions extends Options>(
 
 export const getSetupStateQueryKey = (options?: Options<GetSetupStateData>) => createQueryKey("getSetupState", options);
 
+/**
+ * Read the setup state
+ *
+ * Answers only whether setup is complete. It needs no authentication.
+ */
 export const getSetupStateOptions = (options?: Options<GetSetupStateData>) =>
   queryOptions<GetSetupStateResponse, DefaultError, GetSetupStateResponse, ReturnType<typeof getSetupStateQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -603,6 +608,11 @@ export const getSetupStateOptions = (options?: Options<GetSetupStateData>) =>
 export const getSetupStatusQueryKey = (options?: Options<GetSetupStatusData>) =>
   createQueryKey("getSetupStatus", options);
 
+/**
+ * Read the setup steps
+ *
+ * Answers each step of setup and whether it is done. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const getSetupStatusOptions = (options?: Options<GetSetupStatusData>) =>
   queryOptions<
     GetSetupStatusResponse,
@@ -622,6 +632,11 @@ export const getSetupStatusOptions = (options?: Options<GetSetupStatusData>) =>
     queryKey: getSetupStatusQueryKey(options),
   });
 
+/**
+ * Create the GitHub App manifest
+ *
+ * Stores the GitHub URLs. Answers the manifest, and the GitHub page to which the browser posts it. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const createGitHubAppManifestMutation = (
   options?: Partial<Options<CreateGitHubAppManifestData>>,
 ): UseMutationOptions<
@@ -646,6 +661,11 @@ export const createGitHubAppManifestMutation = (
   return mutationOptions;
 };
 
+/**
+ * Store the new GitHub App
+ *
+ * Exchanges the code from GitHub for the identity and the keys of the App, and stores them. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const convertGitHubAppManifestMutation = (
   options?: Partial<Options<ConvertGitHubAppManifestData>>,
 ): UseMutationOptions<
@@ -670,6 +690,11 @@ export const convertGitHubAppManifestMutation = (
   return mutationOptions;
 };
 
+/**
+ * Store the Linear app credentials
+ *
+ * It needs the setup token, and answers 410 after setup is complete.
+ */
 export const putLinearAppMutation = (
   options?: Partial<Options<PutLinearAppData>>,
 ): UseMutationOptions<PutLinearAppResponse, PutLinearAppError, Options<PutLinearAppData>> => {
@@ -686,6 +711,11 @@ export const putLinearAppMutation = (
   return mutationOptions;
 };
 
+/**
+ * Start the Linear app installation
+ *
+ * Answers the Linear URL that the browser opens. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const startSetupLinearInstallMutation = (
   options?: Partial<Options<StartSetupLinearInstallData>>,
 ): UseMutationOptions<
@@ -710,6 +740,11 @@ export const startSetupLinearInstallMutation = (
   return mutationOptions;
 };
 
+/**
+ * Use a stored Linear installation
+ *
+ * Reads the teams with the stored token first. It also unbinds each GitHub installation that belongs to a different App. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const adoptSetupLinearInstallMutation = (
   options?: Partial<Options<AdoptSetupLinearInstallData>>,
 ): UseMutationOptions<
@@ -734,6 +769,11 @@ export const adoptSetupLinearInstallMutation = (
   return mutationOptions;
 };
 
+/**
+ * Bind a GitHub App installation
+ *
+ * Asks GitHub to confirm the installation. Then it starts the discovery of its repositories. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const bindGitHubInstallationMutation = (
   options?: Partial<Options<BindGitHubInstallationData>>,
 ): UseMutationOptions<
@@ -758,6 +798,11 @@ export const bindGitHubInstallationMutation = (
   return mutationOptions;
 };
 
+/**
+ * Store the first sandbox provider
+ *
+ * Creates or changes the first provider and starts new warm snapshots. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const putSandboxMutation = (
   options?: Partial<Options<PutSandboxData>>,
 ): UseMutationOptions<PutSandboxResponse, PutSandboxError, Options<PutSandboxData>> => {
@@ -777,6 +822,11 @@ export const putSandboxMutation = (
 export const listSetupLinearTeamsQueryKey = (options?: Options<ListSetupLinearTeamsData>) =>
   createQueryKey("listSetupLinearTeams", options);
 
+/**
+ * List the Linear teams for setup
+ *
+ * It needs the setup token, and answers 410 after setup is complete.
+ */
 export const listSetupLinearTeamsOptions = (options?: Options<ListSetupLinearTeamsData>) =>
   queryOptions<
     ListSetupLinearTeamsResponse,
@@ -796,6 +846,11 @@ export const listSetupLinearTeamsOptions = (options?: Options<ListSetupLinearTea
     queryKey: listSetupLinearTeamsQueryKey(options),
   });
 
+/**
+ * Create the first product
+ *
+ * Creates and activates the product, and stores its model key. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const createSetupProductMutation = (
   options?: Partial<Options<CreateSetupProductData>>,
 ): UseMutationOptions<CreateSetupProductResponse, CreateSetupProductError, Options<CreateSetupProductData>> => {
@@ -816,6 +871,11 @@ export const createSetupProductMutation = (
   return mutationOptions;
 };
 
+/**
+ * Complete the setup
+ *
+ * Refuses while a step is not done. After it, the setup token opens nothing. It needs the setup token, and answers 410 after setup is complete.
+ */
 export const completeSetupMutation = (
   options?: Partial<Options<CompleteSetupData>>,
 ): UseMutationOptions<CompleteSetupResponse, CompleteSetupError, Options<CompleteSetupData>> => {
@@ -834,6 +894,11 @@ export const completeSetupMutation = (
 
 export const listProductsQueryKey = (options: Options<ListProductsData>) => createQueryKey("listProducts", options);
 
+/**
+ * List the products of a workspace
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listProductsOptions = (options: Options<ListProductsData>) =>
   queryOptions<ListProductsResponse, ListProductsError, ListProductsResponse, ReturnType<typeof listProductsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -848,6 +913,11 @@ export const listProductsOptions = (options: Options<ListProductsData>) =>
     queryKey: listProductsQueryKey(options),
   });
 
+/**
+ * Create a product
+ *
+ * The new product is pending until you activate it. You must be an admin of the Linear workspace.
+ */
 export const createProductMutation = (
   options?: Partial<Options<CreateProductData>>,
 ): UseMutationOptions<CreateProductResponse, CreateProductError, Options<CreateProductData>> => {
@@ -864,6 +934,11 @@ export const createProductMutation = (
   return mutationOptions;
 };
 
+/**
+ * Copy a product
+ *
+ * The copy is pending. It takes the settings, the secrets, the host credentials and the sources, and no repository and no run. You must be an admin of the Linear workspace.
+ */
 export const copyProductMutation = (
   options?: Partial<Options<CopyProductData>>,
 ): UseMutationOptions<CopyProductResponse, CopyProductError, Options<CopyProductData>> => {
@@ -880,6 +955,11 @@ export const copyProductMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete a product
+ *
+ * Refuses while the product has runs, because their evidence would go with it. You must be an admin of the Linear workspace.
+ */
 export const deleteProductMutation = (
   options?: Partial<Options<DeleteProductData>>,
 ): UseMutationOptions<DeleteProductResponse, DeleteProductError, Options<DeleteProductData>> => {
@@ -898,6 +978,11 @@ export const deleteProductMutation = (
 
 export const getProductQueryKey = (options: Options<GetProductData>) => createQueryKey("getProduct", options);
 
+/**
+ * Read a product
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getProductOptions = (options: Options<GetProductData>) =>
   queryOptions<GetProductResponse, GetProductError, GetProductResponse, ReturnType<typeof getProductQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -912,6 +997,11 @@ export const getProductOptions = (options: Options<GetProductData>) =>
     queryKey: getProductQueryKey(options),
   });
 
+/**
+ * Change the product settings
+ *
+ * Changes only the fields that the body holds. A change of the policy or of a cost limit goes into the policy history. You must be an admin of the Linear workspace.
+ */
 export const updateProductMutation = (
   options?: Partial<Options<UpdateProductData>>,
 ): UseMutationOptions<UpdateProductResponse, UpdateProductError, Options<UpdateProductData>> => {
@@ -928,6 +1018,11 @@ export const updateProductMutation = (
   return mutationOptions;
 };
 
+/**
+ * Activate a product
+ *
+ * Sets the default autonomy. The product then takes work. You must be an admin of the Linear workspace.
+ */
 export const activateProductMutation = (
   options?: Partial<Options<ActivateProductData>>,
 ): UseMutationOptions<ActivateProductResponse, ActivateProductError, Options<ActivateProductData>> => {
@@ -951,6 +1046,11 @@ export const activateProductMutation = (
 export const getProductGitHubAccessQueryKey = (options: Options<GetProductGitHubAccessData>) =>
   createQueryKey("getProductGitHubAccess", options);
 
+/**
+ * Check the GitHub App access
+ *
+ * Reads each installation of the product from GitHub and names each missing permission and event. You must be a member of the Linear workspace.
+ */
 export const getProductGitHubAccessOptions = (options: Options<GetProductGitHubAccessData>) =>
   queryOptions<
     GetProductGitHubAccessResponse,
@@ -973,6 +1073,11 @@ export const getProductGitHubAccessOptions = (options: Options<GetProductGitHubA
 export const getProductAutoMergeAttentionQueryKey = (options: Options<GetProductAutoMergeAttentionData>) =>
   createQueryKey("getProductAutoMergeAttention", options);
 
+/**
+ * List pull requests without auto-merge
+ *
+ * Lists the `L4` pull requests for which Factoree could not turn on auto-merge, with the reason. You must be a member of the Linear workspace.
+ */
 export const getProductAutoMergeAttentionOptions = (options: Options<GetProductAutoMergeAttentionData>) =>
   queryOptions<
     GetProductAutoMergeAttentionResponse,
@@ -995,6 +1100,11 @@ export const getProductAutoMergeAttentionOptions = (options: Options<GetProductA
 export const listProductSecretsQueryKey = (options: Options<ListProductSecretsData>) =>
   createQueryKey("listProductSecrets", options);
 
+/**
+ * List the product secrets
+ *
+ * Answers names and kinds, never a value. You must be a member of the Linear workspace.
+ */
 export const listProductSecretsOptions = (options: Options<ListProductSecretsData>) =>
   queryOptions<
     ListProductSecretsResponse,
@@ -1014,6 +1124,11 @@ export const listProductSecretsOptions = (options: Options<ListProductSecretsDat
     queryKey: listProductSecretsQueryKey(options),
   });
 
+/**
+ * Delete a product secret
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteProductSecretMutation = (
   options?: Partial<Options<DeleteProductSecretData>>,
 ): UseMutationOptions<DeleteProductSecretResponse, DeleteProductSecretError, Options<DeleteProductSecretData>> => {
@@ -1034,6 +1149,11 @@ export const deleteProductSecretMutation = (
   return mutationOptions;
 };
 
+/**
+ * Store a product secret
+ *
+ * Creates or replaces the secret. No call reads the value back. You must be an admin of the Linear workspace.
+ */
 export const putProductSecretMutation = (
   options?: Partial<Options<PutProductSecretData>>,
 ): UseMutationOptions<PutProductSecretResponse, PutProductSecretError, Options<PutProductSecretData>> => {
@@ -1057,6 +1177,11 @@ export const putProductSecretMutation = (
 export const listHostCredentialsQueryKey = (options: Options<ListHostCredentialsData>) =>
   createQueryKey("listHostCredentials", options);
 
+/**
+ * List the host credentials
+ *
+ * Answers whether each secret is stored, never its value. You must be a member of the Linear workspace.
+ */
 export const listHostCredentialsOptions = (options: Options<ListHostCredentialsData>) =>
   queryOptions<
     ListHostCredentialsResponse,
@@ -1076,6 +1201,11 @@ export const listHostCredentialsOptions = (options: Options<ListHostCredentialsD
     queryKey: listHostCredentialsQueryKey(options),
   });
 
+/**
+ * Replace the host credentials
+ *
+ * Replaces the whole list. Factoree tests a new or changed credential first and refuses the save when the test fails. You must be an admin of the Linear workspace.
+ */
 export const putHostCredentialsMutation = (
   options?: Partial<Options<PutHostCredentialsData>>,
 ): UseMutationOptions<PutHostCredentialsResponse, PutHostCredentialsError, Options<PutHostCredentialsData>> => {
@@ -1099,6 +1229,11 @@ export const putHostCredentialsMutation = (
 export const listRegistryMappingsQueryKey = (options: Options<ListRegistryMappingsData>) =>
   createQueryKey("listRegistryMappings", options);
 
+/**
+ * List the registry mappings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRegistryMappingsOptions = (options: Options<ListRegistryMappingsData>) =>
   queryOptions<
     ListRegistryMappingsResponse,
@@ -1118,6 +1253,11 @@ export const listRegistryMappingsOptions = (options: Options<ListRegistryMapping
     queryKey: listRegistryMappingsQueryKey(options),
   });
 
+/**
+ * Replace the registry mappings
+ *
+ * Replaces the whole list, or refuses it as a whole. You must be an admin of the Linear workspace.
+ */
 export const putRegistryMappingsMutation = (
   options?: Partial<Options<PutRegistryMappingsData>>,
 ): UseMutationOptions<PutRegistryMappingsResponse, PutRegistryMappingsError, Options<PutRegistryMappingsData>> => {
@@ -1141,6 +1281,11 @@ export const putRegistryMappingsMutation = (
 export const getModelCatalogQueryKey = (options: Options<GetModelCatalogData>) =>
   createQueryKey("getModelCatalog", options);
 
+/**
+ * List the models of a runner
+ *
+ * You must be signed in.
+ */
 export const getModelCatalogOptions = (options: Options<GetModelCatalogData>) =>
   queryOptions<
     GetModelCatalogResponse,
@@ -1163,7 +1308,9 @@ export const getModelCatalogOptions = (options: Options<GetModelCatalogData>) =>
 export const getFloorQueryKey = (options: Options<GetFloorData>) => createQueryKey("getFloor", options);
 
 /**
- * The live factory floor of a workspace
+ * Read the live factory floor
+ *
+ * You must be a member of the Linear workspace.
  */
 export const getFloorOptions = (options: Options<GetFloorData>) =>
   queryOptions<GetFloorResponse, GetFloorError, GetFloorResponse, ReturnType<typeof getFloorQueryKey>>({
@@ -1183,7 +1330,9 @@ export const getFloorReplayQueryKey = (options: Options<GetFloorReplayData>) =>
   createQueryKey("getFloorReplay", options);
 
 /**
- * The factory floor of a workspace over a past window of at most 7 days
+ * Replay the factory floor
+ *
+ * Reads a past window of at most 7 days. You must be a member of the Linear workspace.
  */
 export const getFloorReplayOptions = (options: Options<GetFloorReplayData>) =>
   queryOptions<
@@ -1207,7 +1356,9 @@ export const getFloorReplayOptions = (options: Options<GetFloorReplayData>) =>
 export const getResultsQueryKey = (options: Options<GetResultsData>) => createQueryKey("getResults", options);
 
 /**
- * The numbers of the Results page, each with its count, its weekly buckets and its list filter
+ * Read the results
+ *
+ * Answers each number of the Results page with its count and its weekly values. You must be a member of the Linear workspace.
  */
 export const getResultsOptions = (options: Options<GetResultsData>) =>
   queryOptions<GetResultsResponse, GetResultsError, GetResultsResponse, ReturnType<typeof getResultsQueryKey>>({
@@ -1227,7 +1378,9 @@ export const listPullRequestsQueryKey = (options: Options<ListPullRequestsData>)
   createQueryKey("listPullRequests", options);
 
 /**
- * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ * List the pull requests
+ *
+ * Newest first. With a metric, it lists the pull requests behind that number. You must be a member of the Linear workspace.
  */
 export const listPullRequestsOptions = (options: Options<ListPullRequestsData>) =>
   queryOptions<
@@ -1285,7 +1438,9 @@ export const listPullRequestsInfiniteQueryKey = (
 ): QueryKey<Options<ListPullRequestsData>> => createQueryKey("listPullRequests", options, true);
 
 /**
- * The pull requests of the workspace, newest first, or the pull requests behind one Results number
+ * List the pull requests
+ *
+ * Newest first. With a metric, it lists the pull requests behind that number. You must be a member of the Linear workspace.
  */
 export const listPullRequestsInfiniteOptions = (options: Options<ListPullRequestsData>) => {
   const opts = infiniteQueryOptions<
@@ -1324,6 +1479,11 @@ export const listPullRequestsInfiniteOptions = (options: Options<ListPullRequest
 
 export const listRunsQueryKey = (options: Options<ListRunsData>) => createQueryKey("listRuns", options);
 
+/**
+ * List the runs
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRunsOptions = (options: Options<ListRunsData>) =>
   queryOptions<ListRunsResponse, ListRunsError, ListRunsResponse, ReturnType<typeof listRunsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1341,6 +1501,11 @@ export const listRunsOptions = (options: Options<ListRunsData>) =>
 export const listRunsInfiniteQueryKey = (options: Options<ListRunsData>): QueryKey<Options<ListRunsData>> =>
   createQueryKey("listRuns", options, true);
 
+/**
+ * List the runs
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRunsInfiniteOptions = (options: Options<ListRunsData>) => {
   const opts = infiniteQueryOptions<
     ListRunsResponse,
@@ -1378,6 +1543,11 @@ export const listRunsInfiniteOptions = (options: Options<ListRunsData>) => {
 
 export const getRunQueryKey = (options: Options<GetRunData>) => createQueryKey("getRun", options);
 
+/**
+ * Read a run
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRunOptions = (options: Options<GetRunData>) =>
   queryOptions<GetRunResponse, GetRunError, GetRunResponse, ReturnType<typeof getRunQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1396,7 +1566,9 @@ export const listRunArtifactsQueryKey = (options: Options<ListRunArtifactsData>)
   createQueryKey("listRunArtifacts", options);
 
 /**
- * The stored evidence of a run, with its store, size and retention delete
+ * List the evidence of a run
+ *
+ * Answers the store and the size of each artifact, and when retention deleted it. You must be a member of the Linear workspace.
  */
 export const listRunArtifactsOptions = (options: Options<ListRunArtifactsData>) =>
   queryOptions<
@@ -1421,7 +1593,9 @@ export const listRunContextSearchQueryKey = (options: Options<ListRunContextSear
   createQueryKey("listRunContextSearch", options);
 
 /**
- * The context suggestions, searches and reads of the refiner of a run
+ * List the context searches
+ *
+ * Lists the suggestions, the searches and the reads of the refiner. You must be a member of the Linear workspace.
  */
 export const listRunContextSearchOptions = (options: Options<ListRunContextSearchData>) =>
   queryOptions<
@@ -1445,7 +1619,9 @@ export const listRunContextSearchOptions = (options: Options<ListRunContextSearc
 export const listRunEventsQueryKey = (options: Options<ListRunEventsData>) => createQueryKey("listRunEvents", options);
 
 /**
- * The faults and Factoree decisions of a run, in order
+ * List the events of a run
+ *
+ * Lists the faults and the decisions of the run, in order. You must be a member of the Linear workspace.
  */
 export const listRunEventsOptions = (options: Options<ListRunEventsData>) =>
   queryOptions<
@@ -1471,7 +1647,9 @@ export const listRunEventsInfiniteQueryKey = (
 ): QueryKey<Options<ListRunEventsData>> => createQueryKey("listRunEvents", options, true);
 
 /**
- * The faults and Factoree decisions of a run, in order
+ * List the events of a run
+ *
+ * Lists the faults and the decisions of the run, in order. You must be a member of the Linear workspace.
  */
 export const listRunEventsInfiniteOptions = (options: Options<ListRunEventsData>) => {
   const opts = infiniteQueryOptions<
@@ -1508,6 +1686,11 @@ export const listRunEventsInfiniteOptions = (options: Options<ListRunEventsData>
   return opts as Omit<typeof opts, "initialData">;
 };
 
+/**
+ * Stop a run
+ *
+ * Refuses a run that already ended. You must be an admin of the Linear workspace.
+ */
 export const stopRunMutation = (
   options?: Partial<Options<StopRunData>>,
 ): UseMutationOptions<StopRunResponse, StopRunError, Options<StopRunData>> => {
@@ -1524,6 +1707,11 @@ export const stopRunMutation = (
   return mutationOptions;
 };
 
+/**
+ * Publish a failed run as draft
+ *
+ * Opens a draft pull request from the last patch of the run. It answers 409 with the reason when it cannot. You must be an admin of the Linear workspace.
+ */
 export const publishRunDraftMutation = (
   options?: Partial<Options<PublishRunDraftData>>,
 ): UseMutationOptions<PublishRunDraftResponse, PublishRunDraftError, Options<PublishRunDraftData>> => {
@@ -1548,7 +1736,9 @@ export const listRunTranscriptsQueryKey = (options: Options<ListRunTranscriptsDa
   createQueryKey("listRunTranscripts", options);
 
 /**
- * The kept transcripts of the agent sessions of a run
+ * List the transcripts of a run
+ *
+ * Lists the kept transcripts. A product keeps none unless **Keep transcripts** is on. You must be a member of the Linear workspace.
  */
 export const listRunTranscriptsOptions = (options: Options<ListRunTranscriptsData>) =>
   queryOptions<
@@ -1573,7 +1763,9 @@ export const getRunTranscriptQueryKey = (options: Options<GetRunTranscriptData>)
   createQueryKey("getRunTranscript", options);
 
 /**
- * One kept transcript as a timeline, or with format=text as a text/plain file
+ * Read a transcript
+ *
+ * Answers a timeline, or plain text with `format=text`. You must be a member of the Linear workspace.
  */
 export const getRunTranscriptOptions = (options: Options<GetRunTranscriptData>) =>
   queryOptions<
@@ -1599,7 +1791,9 @@ export const getRunTranscriptInfiniteQueryKey = (
 ): QueryKey<Options<GetRunTranscriptData>> => createQueryKey("getRunTranscript", options, true);
 
 /**
- * One kept transcript as a timeline, or with format=text as a text/plain file
+ * Read a transcript
+ *
+ * Answers a timeline, or plain text with `format=text`. You must be a member of the Linear workspace.
  */
 export const getRunTranscriptInfiniteOptions = (options: Options<GetRunTranscriptData>) => {
   const opts = infiniteQueryOptions<
@@ -1639,6 +1833,11 @@ export const getRunTranscriptInfiniteOptions = (options: Options<GetRunTranscrip
 export const listProductAgentSessionsQueryKey = (options: Options<ListProductAgentSessionsData>) =>
   createQueryKey("listProductAgentSessions", options);
 
+/**
+ * List the newest agent sessions
+ *
+ * Answers the model and the effort of each session. You must be a member of the Linear workspace.
+ */
 export const listProductAgentSessionsOptions = (options: Options<ListProductAgentSessionsData>) =>
   queryOptions<
     ListProductAgentSessionsResponse,
@@ -1661,6 +1860,11 @@ export const listProductAgentSessionsOptions = (options: Options<ListProductAgen
 export const getProductCostQueryKey = (options: Options<GetProductCostData>) =>
   createQueryKey("getProductCost", options);
 
+/**
+ * Read the product spend
+ *
+ * Answers the spend of the current UTC month and the history of the limits. You must be a member of the Linear workspace.
+ */
 export const getProductCostOptions = (options: Options<GetProductCostData>) =>
   queryOptions<
     GetProductCostResponse,
@@ -1683,6 +1887,11 @@ export const getProductCostOptions = (options: Options<GetProductCostData>) =>
 export const listBudgetWarningsQueryKey = (options: Options<ListBudgetWarningsData>) =>
   createQueryKey("listBudgetWarnings", options);
 
+/**
+ * List the products near their budget
+ *
+ * Lists each product that spent at least 80% of its monthly budget. You must be a member of the Linear workspace.
+ */
 export const listBudgetWarningsOptions = (options: Options<ListBudgetWarningsData>) =>
   queryOptions<
     ListBudgetWarningsResponse,
@@ -1705,6 +1914,11 @@ export const listBudgetWarningsOptions = (options: Options<ListBudgetWarningsDat
 export const listRepositorySetupsQueryKey = (options: Options<ListRepositorySetupsData>) =>
   createQueryKey("listRepositorySetups", options);
 
+/**
+ * List repositories and their setups
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRepositorySetupsOptions = (options: Options<ListRepositorySetupsData>) =>
   queryOptions<
     ListRepositorySetupsResponse,
@@ -1724,6 +1938,11 @@ export const listRepositorySetupsOptions = (options: Options<ListRepositorySetup
     queryKey: listRepositorySetupsQueryKey(options),
   });
 
+/**
+ * Start setup runs
+ *
+ * Starts one setup run for each repository. It also accepts the claim of the repository on the product. You must be an admin of the Linear workspace.
+ */
 export const startRepositorySetupsMutation = (
   options?: Partial<Options<StartRepositorySetupsData>>,
 ): UseMutationOptions<
@@ -1749,7 +1968,9 @@ export const startRepositorySetupsMutation = (
 };
 
 /**
- * Accept or reject the claim of a repository on this product
+ * Accept or reject a repository
+ *
+ * Decides the claim of the repository on this product. Runs change only an accepted repository. You must be an admin of the Linear workspace.
  */
 export const decideRepositoryMembershipMutation = (
   options?: Partial<Options<DecideRepositoryMembershipData>>,
@@ -1779,7 +2000,9 @@ export const listRepositorySetupEventsQueryKey = (options: Options<ListRepositor
   createQueryKey("listRepositorySetupEvents", options);
 
 /**
- * The faults and Factoree decisions of a setup run, in order
+ * List the events of a setup
+ *
+ * Lists the faults and the decisions of the setup run, in order. You must be a member of the Linear workspace.
  */
 export const listRepositorySetupEventsOptions = (options: Options<ListRepositorySetupEventsData>) =>
   queryOptions<
@@ -1805,7 +2028,9 @@ export const listRepositorySetupEventsInfiniteQueryKey = (
 ): QueryKey<Options<ListRepositorySetupEventsData>> => createQueryKey("listRepositorySetupEvents", options, true);
 
 /**
- * The faults and Factoree decisions of a setup run, in order
+ * List the events of a setup
+ *
+ * Lists the faults and the decisions of the setup run, in order. You must be a member of the Linear workspace.
  */
 export const listRepositorySetupEventsInfiniteOptions = (options: Options<ListRepositorySetupEventsData>) => {
   const opts = infiniteQueryOptions<
@@ -1845,6 +2070,11 @@ export const listRepositorySetupEventsInfiniteOptions = (options: Options<ListRe
 export const listRepositorySetupHistoryQueryKey = (options: Options<ListRepositorySetupHistoryData>) =>
   createQueryKey("listRepositorySetupHistory", options);
 
+/**
+ * List the setup history
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRepositorySetupHistoryOptions = (options: Options<ListRepositorySetupHistoryData>) =>
   queryOptions<
     ListRepositorySetupHistoryResponse,
@@ -1867,6 +2097,11 @@ export const listRepositorySetupHistoryOptions = (options: Options<ListRepositor
 export const listSetupDerivedHostsQueryKey = (options: Options<ListSetupDerivedHostsData>) =>
   createQueryKey("listSetupDerivedHosts", options);
 
+/**
+ * List the hosts a setup needs
+ *
+ * Reads the repository and lists each host that no allow list and no host credential covers. You must be a member of the Linear workspace.
+ */
 export const listSetupDerivedHostsOptions = (options: Options<ListSetupDerivedHostsData>) =>
   queryOptions<
     ListSetupDerivedHostsResponse,
@@ -1889,6 +2124,11 @@ export const listSetupDerivedHostsOptions = (options: Options<ListSetupDerivedHo
 export const listContextSourcesQueryKey = (options: Options<ListContextSourcesData>) =>
   createQueryKey("listContextSources", options);
 
+/**
+ * List the context sources
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listContextSourcesOptions = (options: Options<ListContextSourcesData>) =>
   queryOptions<
     ListContextSourcesResponse,
@@ -1908,6 +2148,11 @@ export const listContextSourcesOptions = (options: Options<ListContextSourcesDat
     queryKey: listContextSourcesQueryKey(options),
   });
 
+/**
+ * Save a context source
+ *
+ * Creates the source or replaces the one with the same id. You must be an admin of the Linear workspace.
+ */
 export const putContextSourceMutation = (
   options?: Partial<Options<PutContextSourceData>>,
 ): UseMutationOptions<PutContextSourceResponse, PutContextSourceError, Options<PutContextSourceData>> => {
@@ -1928,6 +2173,11 @@ export const putContextSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Test a context source
+ *
+ * Reads the source with the settings of the body. It saves nothing. You must be an admin of the Linear workspace.
+ */
 export const testContextSourceMutation = (
   options?: Partial<Options<TestContextSourceData>>,
 ): UseMutationOptions<TestContextSourceResponse, TestContextSourceError, Options<TestContextSourceData>> => {
@@ -1948,6 +2198,11 @@ export const testContextSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete a context source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteContextSourceMutation = (
   options?: Partial<Options<DeleteContextSourceData>>,
 ): UseMutationOptions<DeleteContextSourceResponse, DeleteContextSourceError, Options<DeleteContextSourceData>> => {
@@ -1971,6 +2226,11 @@ export const deleteContextSourceMutation = (
 export const listSandboxProvidersQueryKey = (options?: Options<ListSandboxProvidersData>) =>
   createQueryKey("listSandboxProviders", options);
 
+/**
+ * List the sandbox providers
+ *
+ * Answers whether each key is stored, never its value. You must be signed in.
+ */
 export const listSandboxProvidersOptions = (options?: Options<ListSandboxProvidersData>) =>
   queryOptions<
     ListSandboxProvidersResponse,
@@ -1990,6 +2250,11 @@ export const listSandboxProvidersOptions = (options?: Options<ListSandboxProvide
     queryKey: listSandboxProvidersQueryKey(options),
   });
 
+/**
+ * Add a sandbox provider
+ *
+ * An enabled provider starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const createSandboxProviderMutation = (
   options?: Partial<Options<CreateSandboxProviderData>>,
 ): UseMutationOptions<
@@ -2014,6 +2279,11 @@ export const createSandboxProviderMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete a sandbox provider
+ *
+ * Refuses while the provider has live sandboxes. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const deleteSandboxProviderMutation = (
   options?: Partial<Options<DeleteSandboxProviderData>>,
 ): UseMutationOptions<
@@ -2038,6 +2308,11 @@ export const deleteSandboxProviderMutation = (
   return mutationOptions;
 };
 
+/**
+ * Change a sandbox provider
+ *
+ * A change of the size or the type starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const updateSandboxProviderMutation = (
   options?: Partial<Options<UpdateSandboxProviderData>>,
 ): UseMutationOptions<
@@ -2064,6 +2339,11 @@ export const updateSandboxProviderMutation = (
 
 export const getMeQueryKey = (options?: Options<GetMeData>) => createQueryKey("getMe", options);
 
+/**
+ * Read your account
+ *
+ * Answers your workspaces, and whether you are an install admin. You must be signed in.
+ */
 export const getMeOptions = (options?: Options<GetMeData>) =>
   queryOptions<GetMeResponse, DefaultError, GetMeResponse, ReturnType<typeof getMeQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2081,6 +2361,11 @@ export const getMeOptions = (options?: Options<GetMeData>) =>
 export const getInstallGitHubAccessQueryKey = (options?: Options<GetInstallGitHubAccessData>) =>
   createQueryKey("getInstallGitHubAccess", options);
 
+/**
+ * List the GitHub App installations
+ *
+ * Names each permission and event that an installation did not accept. You must be signed in.
+ */
 export const getInstallGitHubAccessOptions = (options?: Options<GetInstallGitHubAccessData>) =>
   queryOptions<
     GetInstallGitHubAccessResponse,
@@ -2103,6 +2388,11 @@ export const getInstallGitHubAccessOptions = (options?: Options<GetInstallGitHub
 export const getInstallSettingsQueryKey = (options?: Options<GetInstallSettingsData>) =>
   createQueryKey("getInstallSettings", options);
 
+/**
+ * Read the install settings
+ *
+ * Answers whether each secret is stored, never its value. You must be signed in.
+ */
 export const getInstallSettingsOptions = (options?: Options<GetInstallSettingsData>) =>
   queryOptions<
     GetInstallSettingsResponse,
@@ -2122,6 +2412,11 @@ export const getInstallSettingsOptions = (options?: Options<GetInstallSettingsDa
     queryKey: getInstallSettingsQueryKey(options),
   });
 
+/**
+ * Change the install settings
+ *
+ * Changes only the fields that the body holds. It refuses a field that an environment variable sets. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const updateInstallSettingsMutation = (
   options?: Partial<Options<UpdateInstallSettingsData>>,
 ): UseMutationOptions<
@@ -2146,6 +2441,11 @@ export const updateInstallSettingsMutation = (
   return mutationOptions;
 };
 
+/**
+ * Test the object store
+ *
+ * Writes, reads and deletes one object in the bucket. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const testObjectStoreMutation = (
   options?: Partial<Options<TestObjectStoreData>>,
 ): UseMutationOptions<TestObjectStoreResponse, TestObjectStoreError, Options<TestObjectStoreData>> => {
@@ -2166,6 +2466,11 @@ export const testObjectStoreMutation = (
   return mutationOptions;
 };
 
+/**
+ * Test the Sayso connection
+ *
+ * Reads the version of Sayso with the stored key. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const testSaysoConnectionMutation = (
   options?: Partial<Options<TestSaysoConnectionData>>,
 ): UseMutationOptions<TestSaysoConnectionResponse, TestSaysoConnectionError, Options<TestSaysoConnectionData>> => {
@@ -2189,6 +2494,11 @@ export const testSaysoConnectionMutation = (
 export const listWorkspacesQueryKey = (options?: Options<ListWorkspacesData>) =>
   createQueryKey("listWorkspaces", options);
 
+/**
+ * List your workspaces
+ *
+ * You must be signed in.
+ */
 export const listWorkspacesOptions = (options?: Options<ListWorkspacesData>) =>
   queryOptions<ListWorkspacesResponse, DefaultError, ListWorkspacesResponse, ReturnType<typeof listWorkspacesQueryKey>>(
     {
@@ -2205,6 +2515,11 @@ export const listWorkspacesOptions = (options?: Options<ListWorkspacesData>) =>
     },
   );
 
+/**
+ * Add a Linear workspace
+ *
+ * Answers the Linear URL that the browser opens. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const startLinearInstallMutation = (
   options?: Partial<Options<StartLinearInstallData>>,
 ): UseMutationOptions<StartLinearInstallResponse, StartLinearInstallError, Options<StartLinearInstallData>> => {
@@ -2228,6 +2543,11 @@ export const startLinearInstallMutation = (
 export const listLinearTeamsQueryKey = (options: Options<ListLinearTeamsData>) =>
   createQueryKey("listLinearTeams", options);
 
+/**
+ * List the Linear teams
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listLinearTeamsOptions = (options: Options<ListLinearTeamsData>) =>
   queryOptions<
     ListLinearTeamsResponse,
@@ -2249,6 +2569,11 @@ export const listLinearTeamsOptions = (options: Options<ListLinearTeamsData>) =>
 
 export const listApiKeysQueryKey = (options?: Options<ListApiKeysData>) => createQueryKey("listApiKeys", options);
 
+/**
+ * List your API keys
+ *
+ * Answers the first characters of each key, never the key. You must be signed in.
+ */
 export const listApiKeysOptions = (options?: Options<ListApiKeysData>) =>
   queryOptions<ListApiKeysResponse, DefaultError, ListApiKeysResponse, ReturnType<typeof listApiKeysQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2263,6 +2588,11 @@ export const listApiKeysOptions = (options?: Options<ListApiKeysData>) =>
     queryKey: listApiKeysQueryKey(options),
   });
 
+/**
+ * Create an API key
+ *
+ * Answers the key one time. The key has your access. An API key cannot create an API key. You must be an admin of a Linear workspace.
+ */
 export const createApiKeyMutation = (
   options?: Partial<Options<CreateApiKeyData>>,
 ): UseMutationOptions<CreateApiKeyResponse, CreateApiKeyError, Options<CreateApiKeyData>> => {
@@ -2279,6 +2609,11 @@ export const createApiKeyMutation = (
   return mutationOptions;
 };
 
+/**
+ * Revoke an API key
+ *
+ * You can revoke only your own keys. You must be an admin of a Linear workspace.
+ */
 export const revokeApiKeyMutation = (
   options?: Partial<Options<RevokeApiKeyData>>,
 ): UseMutationOptions<RevokeApiKeyResponse, RevokeApiKeyError, Options<RevokeApiKeyData>> => {
@@ -2298,6 +2633,11 @@ export const revokeApiKeyMutation = (
 export const getRetroSettingsQueryKey = (options: Options<GetRetroSettingsData>) =>
   createQueryKey("getRetroSettings", options);
 
+/**
+ * Read the retro settings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRetroSettingsOptions = (options: Options<GetRetroSettingsData>) =>
   queryOptions<
     GetRetroSettingsResponse,
@@ -2317,6 +2657,11 @@ export const getRetroSettingsOptions = (options: Options<GetRetroSettingsData>) 
     queryKey: getRetroSettingsQueryKey(options),
   });
 
+/**
+ * Change the retro settings
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const putRetroSettingsMutation = (
   options?: Partial<Options<PutRetroSettingsData>>,
 ): UseMutationOptions<PutRetroSettingsResponse, PutRetroSettingsError, Options<PutRetroSettingsData>> => {
@@ -2338,7 +2683,9 @@ export const putRetroSettingsMutation = (
 };
 
 /**
- * Saves the Temporal Schedule from the stored retro settings again
+ * Save the retro schedule again
+ *
+ * Use it after Temporal was unreachable during a save. You must be an admin of the Linear workspace.
  */
 export const retryRetroScheduleMutation = (
   options?: Partial<Options<RetryRetroScheduleData>>,
@@ -2360,6 +2707,11 @@ export const retryRetroScheduleMutation = (
   return mutationOptions;
 };
 
+/**
+ * Start a retro
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const runRetroNowMutation = (
   options?: Partial<Options<RunRetroNowData>>,
 ): UseMutationOptions<RunRetroNowResponse, RunRetroNowError, Options<RunRetroNowData>> => {
@@ -2378,6 +2730,11 @@ export const runRetroNowMutation = (
 
 export const listRetrosQueryKey = (options: Options<ListRetrosData>) => createQueryKey("listRetros", options);
 
+/**
+ * List the retros
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRetrosOptions = (options: Options<ListRetrosData>) =>
   queryOptions<ListRetrosResponse, ListRetrosError, ListRetrosResponse, ReturnType<typeof listRetrosQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2395,6 +2752,11 @@ export const listRetrosOptions = (options: Options<ListRetrosData>) =>
 export const listRetrosInfiniteQueryKey = (options: Options<ListRetrosData>): QueryKey<Options<ListRetrosData>> =>
   createQueryKey("listRetros", options, true);
 
+/**
+ * List the retros
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listRetrosInfiniteOptions = (options: Options<ListRetrosData>) => {
   const opts = infiniteQueryOptions<
     ListRetrosResponse,
@@ -2432,6 +2794,11 @@ export const listRetrosInfiniteOptions = (options: Options<ListRetrosData>) => {
 
 export const getRetroQueryKey = (options: Options<GetRetroData>) => createQueryKey("getRetro", options);
 
+/**
+ * Read a retro
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getRetroOptions = (options: Options<GetRetroData>) =>
   queryOptions<GetRetroResponse, GetRetroError, GetRetroResponse, ReturnType<typeof getRetroQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2449,6 +2816,11 @@ export const getRetroOptions = (options: Options<GetRetroData>) =>
 export const getSignalResultQueryKey = (options: Options<GetSignalResultData>) =>
   createQueryKey("getSignalResult", options);
 
+/**
+ * Read a signal result
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getSignalResultOptions = (options: Options<GetSignalResultData>) =>
   queryOptions<
     GetSignalResultResponse,
@@ -2470,6 +2842,11 @@ export const getSignalResultOptions = (options: Options<GetSignalResultData>) =>
 
 export const getWebResultQueryKey = (options: Options<GetWebResultData>) => createQueryKey("getWebResult", options);
 
+/**
+ * Read a web result
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getWebResultOptions = (options: Options<GetWebResultData>) =>
   queryOptions<GetWebResultResponse, GetWebResultError, GetWebResultResponse, ReturnType<typeof getWebResultQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -2485,7 +2862,9 @@ export const getWebResultOptions = (options: Options<GetWebResultData>) =>
   });
 
 /**
- * Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.
+ * Create an issue from a finding
+ *
+ * Factoree delegates the issue to itself, except for an idea finding. You must be an admin of the Linear workspace.
  */
 export const createRetroFindingIssueMutation = (
   options?: Partial<Options<CreateRetroFindingIssueData>>,
@@ -2511,6 +2890,11 @@ export const createRetroFindingIssueMutation = (
   return mutationOptions;
 };
 
+/**
+ * Dismiss a retro finding
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const dismissRetroFindingMutation = (
   options?: Partial<Options<DismissRetroFindingData>>,
 ): UseMutationOptions<DismissRetroFindingResponse, DismissRetroFindingError, Options<DismissRetroFindingData>> => {
@@ -2534,6 +2918,11 @@ export const dismissRetroFindingMutation = (
 export const listSignalSourcesQueryKey = (options: Options<ListSignalSourcesData>) =>
   createQueryKey("listSignalSources", options);
 
+/**
+ * List the signal sources
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listSignalSourcesOptions = (options: Options<ListSignalSourcesData>) =>
   queryOptions<
     ListSignalSourcesResponse,
@@ -2553,6 +2942,11 @@ export const listSignalSourcesOptions = (options: Options<ListSignalSourcesData>
     queryKey: listSignalSourcesQueryKey(options),
   });
 
+/**
+ * Add a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const createSignalSourceMutation = (
   options?: Partial<Options<CreateSignalSourceData>>,
 ): UseMutationOptions<CreateSignalSourceResponse, CreateSignalSourceError, Options<CreateSignalSourceData>> => {
@@ -2573,6 +2967,11 @@ export const createSignalSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteSignalSourceMutation = (
   options?: Partial<Options<DeleteSignalSourceData>>,
 ): UseMutationOptions<DeleteSignalSourceResponse, DeleteSignalSourceError, Options<DeleteSignalSourceData>> => {
@@ -2593,6 +2992,11 @@ export const deleteSignalSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Change a signal source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const updateSignalSourceMutation = (
   options?: Partial<Options<UpdateSignalSourceData>>,
 ): UseMutationOptions<UpdateSignalSourceResponse, UpdateSignalSourceError, Options<UpdateSignalSourceData>> => {
@@ -2614,7 +3018,9 @@ export const updateSignalSourceMutation = (
 };
 
 /**
- * Runs each query of an unsaved signal source and shows its size and its first 500 characters
+ * Test a signal source
+ *
+ * Runs each query of the body and shows its size and its first 500 characters. It saves nothing. You must be an admin of the Linear workspace.
  */
 export const testSignalSourceMutation = (
   options?: Partial<Options<TestSignalSourceData>>,
@@ -2637,7 +3043,9 @@ export const testSignalSourceMutation = (
 };
 
 /**
- * Starts a test review of one repository of the product. It needs no product switch.
+ * Start a test review
+ *
+ * Reviews the tests of one repository. It does not need **Automatic test reviews**. You must be an admin of the Linear workspace.
  */
 export const startTestReviewMutation = (
   options?: Partial<Options<StartTestReviewData>>,
@@ -2662,6 +3070,11 @@ export const startTestReviewMutation = (
 export const listTestReviewsQueryKey = (options: Options<ListTestReviewsData>) =>
   createQueryKey("listTestReviews", options);
 
+/**
+ * List the test reviews
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listTestReviewsOptions = (options: Options<ListTestReviewsData>) =>
   queryOptions<
     ListTestReviewsResponse,
@@ -2685,6 +3098,11 @@ export const listTestReviewsInfiniteQueryKey = (
   options: Options<ListTestReviewsData>,
 ): QueryKey<Options<ListTestReviewsData>> => createQueryKey("listTestReviews", options, true);
 
+/**
+ * List the test reviews
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listTestReviewsInfiniteOptions = (options: Options<ListTestReviewsData>) => {
   const opts = infiniteQueryOptions<
     ListTestReviewsResponse,
@@ -2722,6 +3140,11 @@ export const listTestReviewsInfiniteOptions = (options: Options<ListTestReviewsD
 
 export const getTestReviewQueryKey = (options: Options<GetTestReviewData>) => createQueryKey("getTestReview", options);
 
+/**
+ * Read a test review
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getTestReviewOptions = (options: Options<GetTestReviewData>) =>
   queryOptions<
     GetTestReviewResponse,
@@ -2744,6 +3167,11 @@ export const getTestReviewOptions = (options: Options<GetTestReviewData>) =>
 export const readErrorWatchQueryKey = (options: Options<ReadErrorWatchData>) =>
   createQueryKey("readErrorWatch", options);
 
+/**
+ * Read the error watch settings
+ *
+ * Answers the limits and the error sources. You must be a member of the Linear workspace.
+ */
 export const readErrorWatchOptions = (options: Options<ReadErrorWatchData>) =>
   queryOptions<
     ReadErrorWatchResponse,
@@ -2763,6 +3191,11 @@ export const readErrorWatchOptions = (options: Options<ReadErrorWatchData>) =>
     queryKey: readErrorWatchQueryKey(options),
   });
 
+/**
+ * Change the error watch limits
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const updateErrorWatchMutation = (
   options?: Partial<Options<UpdateErrorWatchData>>,
 ): UseMutationOptions<UpdateErrorWatchResponse, UpdateErrorWatchError, Options<UpdateErrorWatchData>> => {
@@ -2783,6 +3216,11 @@ export const updateErrorWatchMutation = (
   return mutationOptions;
 };
 
+/**
+ * Add an error source
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const createErrorSourceMutation = (
   options?: Partial<Options<CreateErrorSourceData>>,
 ): UseMutationOptions<CreateErrorSourceResponse, CreateErrorSourceError, Options<CreateErrorSourceData>> => {
@@ -2804,7 +3242,9 @@ export const createErrorSourceMutation = (
 };
 
 /**
- * Reads the services of an unsaved error source, and the repository of each
+ * Test an error source
+ *
+ * Reads the services with the settings of the body and matches each one to a repository. It saves nothing. You must be an admin of the Linear workspace.
  */
 export const testErrorSourceMutation = (
   options?: Partial<Options<TestErrorSourceData>>,
@@ -2826,6 +3266,11 @@ export const testErrorSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete an error source
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteErrorSourceMutation = (
   options?: Partial<Options<DeleteErrorSourceData>>,
 ): UseMutationOptions<DeleteErrorSourceResponse, DeleteErrorSourceError, Options<DeleteErrorSourceData>> => {
@@ -2846,6 +3291,11 @@ export const deleteErrorSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Change an error source
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const updateErrorSourceMutation = (
   options?: Partial<Options<UpdateErrorSourceData>>,
 ): UseMutationOptions<UpdateErrorSourceResponse, UpdateErrorSourceError, Options<UpdateErrorSourceData>> => {
@@ -2866,6 +3316,11 @@ export const updateErrorSourceMutation = (
   return mutationOptions;
 };
 
+/**
+ * Delete the alert URL
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const deleteErrorAlertUrlMutation = (
   options?: Partial<Options<DeleteErrorAlertUrlData>>,
 ): UseMutationOptions<DeleteErrorAlertUrlResponse, DeleteErrorAlertUrlError, Options<DeleteErrorAlertUrlData>> => {
@@ -2887,7 +3342,9 @@ export const deleteErrorAlertUrlMutation = (
 };
 
 /**
- * Makes a new alert URL, which this answer shows once. The old one stops working
+ * Create an alert URL
+ *
+ * Answers the URL one time. The old URL stops working. You must be an admin of the Linear workspace.
  */
 export const createErrorAlertUrlMutation = (
   options?: Partial<Options<CreateErrorAlertUrlData>>,
@@ -2912,6 +3369,11 @@ export const createErrorAlertUrlMutation = (
 export const listProductionErrorsQueryKey = (options: Options<ListProductionErrorsData>) =>
   createQueryKey("listProductionErrors", options);
 
+/**
+ * List the production errors
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listProductionErrorsOptions = (options: Options<ListProductionErrorsData>) =>
   queryOptions<
     ListProductionErrorsResponse,
@@ -2935,6 +3397,11 @@ export const listProductionErrorsInfiniteQueryKey = (
   options: Options<ListProductionErrorsData>,
 ): QueryKey<Options<ListProductionErrorsData>> => createQueryKey("listProductionErrors", options, true);
 
+/**
+ * List the production errors
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listProductionErrorsInfiniteOptions = (options: Options<ListProductionErrorsData>) => {
   const opts = infiniteQueryOptions<
     ListProductionErrorsResponse,
@@ -2973,6 +3440,11 @@ export const listProductionErrorsInfiniteOptions = (options: Options<ListProduct
 export const readProductionErrorQueryKey = (options: Options<ReadProductionErrorData>) =>
   createQueryKey("readProductionError", options);
 
+/**
+ * Read a production error
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readProductionErrorOptions = (options: Options<ReadProductionErrorData>) =>
   queryOptions<
     ReadProductionErrorResponse,
@@ -2992,6 +3464,11 @@ export const readProductionErrorOptions = (options: Options<ReadProductionErrorD
     queryKey: readProductionErrorQueryKey(options),
   });
 
+/**
+ * Set the repository of an error
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const chooseErrorRepositoryMutation = (
   options?: Partial<Options<ChooseErrorRepositoryData>>,
 ): UseMutationOptions<
@@ -3017,7 +3494,9 @@ export const chooseErrorRepositoryMutation = (
 };
 
 /**
- * Creates the Linear issue of an inconclusive error, and delegates nothing
+ * Create an issue from an error
+ *
+ * Creates the Linear issue of an inconclusive error. It does not delegate it. You must be an admin of the Linear workspace.
  */
 export const createErrorIssueMutation = (
   options?: Partial<Options<CreateErrorIssueData>>,
@@ -3039,6 +3518,11 @@ export const createErrorIssueMutation = (
   return mutationOptions;
 };
 
+/**
+ * Dismiss a production error
+ *
+ * You must be an admin of the Linear workspace.
+ */
 export const dismissProductionErrorMutation = (
   options?: Partial<Options<DismissProductionErrorData>>,
 ): UseMutationOptions<
@@ -3067,7 +3551,9 @@ export const readBenchmarkSetupQueryKey = (options: Options<ReadBenchmarkSetupDa
   createQueryKey("readBenchmarkSetup", options);
 
 /**
- * What a new benchmark of the product can compare
+ * Read the options for a benchmark
+ *
+ * Answers the past runs and the configurations that a new benchmark can use. You must be a member of the Linear workspace.
  */
 export const readBenchmarkSetupOptions = (options: Options<ReadBenchmarkSetupData>) =>
   queryOptions<
@@ -3089,7 +3575,9 @@ export const readBenchmarkSetupOptions = (options: Options<ReadBenchmarkSetupDat
   });
 
 /**
- * Reads the input of the past runs again
+ * Check the past runs again
+ *
+ * You must be an admin of the Linear workspace.
  */
 export const checkPastRunsMutation = (
   options?: Partial<Options<CheckPastRunsData>>,
@@ -3108,7 +3596,9 @@ export const checkPastRunsMutation = (
 };
 
 /**
- * Starts a benchmark of the implementer
+ * Start a benchmark
+ *
+ * Refuses while a benchmark of the product runs. The trials cost model tokens. You must be an admin of the Linear workspace.
  */
 export const startBenchmarkMutation = (
   options?: Partial<Options<StartBenchmarkData>>,
@@ -3133,6 +3623,11 @@ export const startBenchmarkMutation = (
 export const listBenchmarksQueryKey = (options: Options<ListBenchmarksData>) =>
   createQueryKey("listBenchmarks", options);
 
+/**
+ * List the benchmarks
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listBenchmarksOptions = (options: Options<ListBenchmarksData>) =>
   queryOptions<
     ListBenchmarksResponse,
@@ -3154,6 +3649,11 @@ export const listBenchmarksOptions = (options: Options<ListBenchmarksData>) =>
 
 export const readBenchmarkQueryKey = (options: Options<ReadBenchmarkData>) => createQueryKey("readBenchmark", options);
 
+/**
+ * Read a benchmark
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readBenchmarkOptions = (options: Options<ReadBenchmarkData>) =>
   queryOptions<
     ReadBenchmarkResponse,
@@ -3177,7 +3677,9 @@ export const readBenchmarkTrialQueryKey = (options: Options<ReadBenchmarkTrialDa
   createQueryKey("readBenchmarkTrial", options);
 
 /**
- * The patch and the failed checks of one trial
+ * Read a benchmark trial
+ *
+ * Answers the patch and the failed checks. You must be a member of the Linear workspace.
  */
 export const readBenchmarkTrialOptions = (options: Options<ReadBenchmarkTrialData>) =>
   queryOptions<
@@ -3199,7 +3701,9 @@ export const readBenchmarkTrialOptions = (options: Options<ReadBenchmarkTrialDat
   });
 
 /**
- * Stops a benchmark and its running trials
+ * Stop a benchmark
+ *
+ * Also stops its running trials. You must be an admin of the Linear workspace.
  */
 export const stopBenchmarkMutation = (
   options?: Partial<Options<StopBenchmarkData>>,
@@ -3220,6 +3724,11 @@ export const stopBenchmarkMutation = (
 export const readQaSettingsQueryKey = (options: Options<ReadQaSettingsData>) =>
   createQueryKey("readQaSettings", options);
 
+/**
+ * Read the QA sweep settings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readQaSettingsOptions = (options: Options<ReadQaSettingsData>) =>
   queryOptions<
     ReadQaSettingsResponse,
@@ -3239,6 +3748,11 @@ export const readQaSettingsOptions = (options: Options<ReadQaSettingsData>) =>
     queryKey: readQaSettingsQueryKey(options),
   });
 
+/**
+ * Change the QA sweep settings
+ *
+ * Also updates the schedule. You must be an admin of the Linear workspace.
+ */
 export const updateQaSettingsMutation = (
   options?: Partial<Options<UpdateQaSettingsData>>,
 ): UseMutationOptions<UpdateQaSettingsResponse, UpdateQaSettingsError, Options<UpdateQaSettingsData>> => {
@@ -3260,7 +3774,9 @@ export const updateQaSettingsMutation = (
 };
 
 /**
- * Starts a QA sweep now
+ * Start a QA sweep
+ *
+ * You must be an admin of the Linear workspace.
  */
 export const startQaSweepMutation = (
   options?: Partial<Options<StartQaSweepData>>,
@@ -3280,6 +3796,11 @@ export const startQaSweepMutation = (
 
 export const listQaSweepsQueryKey = (options: Options<ListQaSweepsData>) => createQueryKey("listQaSweeps", options);
 
+/**
+ * List the QA sweeps
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaSweepsOptions = (options: Options<ListQaSweepsData>) =>
   queryOptions<ListQaSweepsResponse, ListQaSweepsError, ListQaSweepsResponse, ReturnType<typeof listQaSweepsQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -3296,6 +3817,11 @@ export const listQaSweepsOptions = (options: Options<ListQaSweepsData>) =>
 
 export const listQaAreasQueryKey = (options: Options<ListQaAreasData>) => createQueryKey("listQaAreas", options);
 
+/**
+ * List the areas of a product
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaAreasOptions = (options: Options<ListQaAreasData>) =>
   queryOptions<ListQaAreasResponse, ListQaAreasError, ListQaAreasResponse, ReturnType<typeof listQaAreasQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -3313,6 +3839,11 @@ export const listQaAreasOptions = (options: Options<ListQaAreasData>) =>
 export const listQaFindingsQueryKey = (options: Options<ListQaFindingsData>) =>
   createQueryKey("listQaFindings", options);
 
+/**
+ * List the QA findings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaFindingsOptions = (options: Options<ListQaFindingsData>) =>
   queryOptions<
     ListQaFindingsResponse,
@@ -3336,6 +3867,11 @@ export const listQaFindingsInfiniteQueryKey = (
   options: Options<ListQaFindingsData>,
 ): QueryKey<Options<ListQaFindingsData>> => createQueryKey("listQaFindings", options, true);
 
+/**
+ * List the QA findings
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const listQaFindingsInfiniteOptions = (options: Options<ListQaFindingsData>) => {
   const opts = infiniteQueryOptions<
     ListQaFindingsResponse,
@@ -3373,6 +3909,11 @@ export const listQaFindingsInfiniteOptions = (options: Options<ListQaFindingsDat
 
 export const readQaFindingQueryKey = (options: Options<ReadQaFindingData>) => createQueryKey("readQaFinding", options);
 
+/**
+ * Read a QA finding
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const readQaFindingOptions = (options: Options<ReadQaFindingData>) =>
   queryOptions<
     ReadQaFindingResponse,
@@ -3396,7 +3937,9 @@ export const readQaFindingImageQueryKey = (options: Options<ReadQaFindingImageDa
   createQueryKey("readQaFindingImage", options);
 
 /**
- * The screenshot of a finding, as a PNG
+ * Read the screenshot of a finding
+ *
+ * Answers a PNG. You must be a member of the Linear workspace.
  */
 export const readQaFindingImageOptions = (options: Options<ReadQaFindingImageData>) =>
   queryOptions<unknown, ReadQaFindingImageError, unknown, ReturnType<typeof readQaFindingImageQueryKey>>({
@@ -3413,7 +3956,9 @@ export const readQaFindingImageOptions = (options: Options<ReadQaFindingImageDat
   });
 
 /**
- * Creates the Linear issue of a finding. A proven one starts a run
+ * Create an issue from a QA finding
+ *
+ * A proven finding also starts a run. You must be an admin of the Linear workspace.
  */
 export const createQaFindingIssueMutation = (
   options?: Partial<Options<CreateQaFindingIssueData>>,
@@ -3436,7 +3981,9 @@ export const createQaFindingIssueMutation = (
 };
 
 /**
- * Dismisses a finding. A later sweep does not show it again
+ * Dismiss a QA finding
+ *
+ * A later sweep does not show the finding again. You must be an admin of the Linear workspace.
  */
 export const dismissQaFindingMutation = (
   options?: Partial<Options<DismissQaFindingData>>,
@@ -3461,6 +4008,11 @@ export const dismissQaFindingMutation = (
 export const getSelfRetroSettingsQueryKey = (options?: Options<GetSelfRetroSettingsData>) =>
   createQueryKey("getSelfRetroSettings", options);
 
+/**
+ * Read the self retro settings
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const getSelfRetroSettingsOptions = (options?: Options<GetSelfRetroSettingsData>) =>
   queryOptions<
     GetSelfRetroSettingsResponse,
@@ -3480,6 +4032,11 @@ export const getSelfRetroSettingsOptions = (options?: Options<GetSelfRetroSettin
     queryKey: getSelfRetroSettingsQueryKey(options),
   });
 
+/**
+ * Change the self retro settings
+ *
+ * Also updates the schedule. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const putSelfRetroSettingsMutation = (
   options?: Partial<Options<PutSelfRetroSettingsData>>,
 ): UseMutationOptions<PutSelfRetroSettingsResponse, PutSelfRetroSettingsError, Options<PutSelfRetroSettingsData>> => {
@@ -3501,7 +4058,9 @@ export const putSelfRetroSettingsMutation = (
 };
 
 /**
- * Saves the Temporal Schedule from the stored self retro settings again
+ * Save the self retro schedule again
+ *
+ * Use it after Temporal was unreachable during a save. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const retrySelfRetroScheduleMutation = (
   options?: Partial<Options<RetrySelfRetroScheduleData>>,
@@ -3527,6 +4086,11 @@ export const retrySelfRetroScheduleMutation = (
   return mutationOptions;
 };
 
+/**
+ * Start a self retro
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const runSelfRetroNowMutation = (
   options?: Partial<Options<RunSelfRetroNowData>>,
 ): UseMutationOptions<RunSelfRetroNowResponse, RunSelfRetroNowError, Options<RunSelfRetroNowData>> => {
@@ -3550,6 +4114,11 @@ export const runSelfRetroNowMutation = (
 export const listSelfRetrosQueryKey = (options?: Options<ListSelfRetrosData>) =>
   createQueryKey("listSelfRetros", options);
 
+/**
+ * List the self retros
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const listSelfRetrosOptions = (options?: Options<ListSelfRetrosData>) =>
   queryOptions<
     ListSelfRetrosResponse,
@@ -3573,6 +4142,11 @@ export const listSelfRetrosInfiniteQueryKey = (
   options?: Options<ListSelfRetrosData>,
 ): QueryKey<Options<ListSelfRetrosData>> => createQueryKey("listSelfRetros", options, true);
 
+/**
+ * List the self retros
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const listSelfRetrosInfiniteOptions = (options?: Options<ListSelfRetrosData>) => {
   const opts = infiniteQueryOptions<
     ListSelfRetrosResponse,
@@ -3610,6 +4184,11 @@ export const listSelfRetrosInfiniteOptions = (options?: Options<ListSelfRetrosDa
 
 export const getSelfRetroQueryKey = (options: Options<GetSelfRetroData>) => createQueryKey("getSelfRetro", options);
 
+/**
+ * Read a self retro
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const getSelfRetroOptions = (options: Options<GetSelfRetroData>) =>
   queryOptions<GetSelfRetroResponse, GetSelfRetroError, GetSelfRetroResponse, ReturnType<typeof getSelfRetroQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -3625,7 +4204,9 @@ export const getSelfRetroOptions = (options: Options<GetSelfRetroData>) =>
   });
 
 /**
- * Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.
+ * Create an issue from a self finding
+ *
+ * Creates the issue in the team of the product that owns Factoree. Factoree does not delegate a finding about its protected core. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const createSelfFindingIssueMutation = (
   options?: Partial<Options<CreateSelfFindingIssueData>>,
@@ -3655,7 +4236,9 @@ export const getSelfFindingReportQueryKey = (options: Options<GetSelfFindingRepo
   createQueryKey("getSelfFindingReport", options);
 
 /**
- * The rendered upstream report of a self finding, scrubbed, for the review dialog
+ * Preview the upstream report
+ *
+ * Answers the report with the data of the install removed. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const getSelfFindingReportOptions = (options: Options<GetSelfFindingReportData>) =>
   queryOptions<
@@ -3677,7 +4260,9 @@ export const getSelfFindingReportOptions = (options: Options<GetSelfFindingRepor
   });
 
 /**
- * Records "Report opened" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.
+ * Open the upstream report
+ *
+ * Answers the GitHub URL that the browser opens. Factoree sends nothing to GitHub. You must be an install admin: an admin of the Linear workspace that set up the install.
  */
 export const openSelfFindingReportMutation = (
   options?: Partial<Options<OpenSelfFindingReportData>>,
@@ -3703,6 +4288,11 @@ export const openSelfFindingReportMutation = (
   return mutationOptions;
 };
 
+/**
+ * Dismiss a self finding
+ *
+ * You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const dismissSelfFindingMutation = (
   options?: Partial<Options<DismissSelfFindingData>>,
 ): UseMutationOptions<DismissSelfFindingResponse, DismissSelfFindingError, Options<DismissSelfFindingData>> => {
@@ -3726,6 +4316,11 @@ export const dismissSelfFindingMutation = (
 export const getSelfRetroShareQueryKey = (options: Options<GetSelfRetroShareData>) =>
   createQueryKey("getSelfRetroShare", options);
 
+/**
+ * Read the self retro share switch
+ *
+ * You must be a member of the Linear workspace.
+ */
 export const getSelfRetroShareOptions = (options: Options<GetSelfRetroShareData>) =>
   queryOptions<
     GetSelfRetroShareResponse,
@@ -3745,6 +4340,11 @@ export const getSelfRetroShareOptions = (options: Options<GetSelfRetroShareData>
     queryKey: getSelfRetroShareQueryKey(options),
   });
 
+/**
+ * Change the self retro share switch
+ *
+ * Decides whether the self retro reads the runs of the workspace. You must be an admin of the Linear workspace.
+ */
 export const putSelfRetroShareMutation = (
   options?: Partial<Options<PutSelfRetroShareData>>,
 ): UseMutationOptions<PutSelfRetroShareResponse, PutSelfRetroShareError, Options<PutSelfRetroShareData>> => {
@@ -3767,6 +4367,11 @@ export const putSelfRetroShareMutation = (
 
 export const getDrainModeQueryKey = (options?: Options<GetDrainModeData>) => createQueryKey("getDrainMode", options);
 
+/**
+ * Read the drain mode
+ *
+ * An install admin also gets the open runs. You must be signed in.
+ */
 export const getDrainModeOptions = (options?: Options<GetDrainModeData>) =>
   queryOptions<GetDrainModeResponse, DefaultError, GetDrainModeResponse, ReturnType<typeof getDrainModeQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -3781,6 +4386,11 @@ export const getDrainModeOptions = (options?: Options<GetDrainModeData>) =>
     queryKey: getDrainModeQueryKey(options),
   });
 
+/**
+ * Turn drain mode on or off
+ *
+ * While it is on, new runs wait as `WAITING_FOR_UPDATE`. When you turn it off, Factoree starts them. You must be an install admin: an admin of the Linear workspace that set up the install.
+ */
 export const setDrainModeMutation = (
   options?: Partial<Options<SetDrainModeData>>,
 ): UseMutationOptions<SetDrainModeResponse, SetDrainModeError, Options<SetDrainModeData>> => {
@@ -3800,6 +4410,11 @@ export const setDrainModeMutation = (
 export const getWebhookHealthQueryKey = (options?: Options<GetWebhookHealthData>) =>
   createQueryKey("getWebhookHealth", options);
 
+/**
+ * Read the webhook health
+ *
+ * Answers the last accepted delivery of GitHub and Linear, and the failed deliveries of GitHub. You must be signed in.
+ */
 export const getWebhookHealthOptions = (options?: Options<GetWebhookHealthData>) =>
   queryOptions<
     GetWebhookHealthResponse,
@@ -3822,6 +4437,11 @@ export const getWebhookHealthOptions = (options?: Options<GetWebhookHealthData>)
 export const getHostCredentialHealthQueryKey = (options?: Options<GetHostCredentialHealthData>) =>
   createQueryKey("getHostCredentialHealth", options);
 
+/**
+ * List the refused host credentials
+ *
+ * An install admin sees the whole install. Other people see the products of their workspaces. You must be signed in.
+ */
 export const getHostCredentialHealthOptions = (options?: Options<GetHostCredentialHealthData>) =>
   queryOptions<
     GetHostCredentialHealthResponse,

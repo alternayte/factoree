@@ -55,6 +55,8 @@ export const registerSandboxProviderRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["install"],
         operationId: "listSandboxProviders",
+        summary: "List the sandbox providers",
+        description: "Answers whether each key is stored, never its value.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.array(sandboxProviderViewSchema)) },
       },
@@ -71,6 +73,9 @@ export const registerSandboxProviderRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["install"],
         operationId: "createSandboxProvider",
+        summary: "Add a sandbox provider",
+        description: "An enabled provider starts new warm snapshots.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         body: schemaOf(sandboxProviderCreateSchema),
         response: { 201: schemaOf(sandboxProviderViewSchema), 403: errorSchema, 422: errorSchema },
@@ -111,6 +116,9 @@ export const registerSandboxProviderRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["install"],
         operationId: "updateSandboxProvider",
+        summary: "Change a sandbox provider",
+        description: "A change of the size or the type starts new warm snapshots.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: schemaOf(idParams),
         body: schemaOf(sandboxProviderUpdateSchema),
@@ -149,6 +157,9 @@ export const registerSandboxProviderRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["install"],
         operationId: "deleteSandboxProvider",
+        summary: "Delete a sandbox provider",
+        description: "Refuses while the provider has live sandboxes.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         params: schemaOf(idParams),
         response: { 204: { type: "null" }, 403: errorSchema, 404: errorSchema, 409: errorSchema },

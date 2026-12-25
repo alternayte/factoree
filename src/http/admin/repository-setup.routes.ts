@@ -232,6 +232,7 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "listRepositorySetups",
+        summary: "List repositories and their setups",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(workspaceQuery),
@@ -268,7 +269,8 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "decideRepositoryMembership",
-        summary: "Accept or reject the claim of a repository on this product",
+        summary: "Accept or reject a repository",
+        description: "Decides the claim of the repository on this product. Runs change only an accepted repository.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string(), repositoryId: z.string() })),
         body: schemaOf(decisionSchema),
@@ -302,7 +304,8 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "listRepositorySetupEvents",
-        summary: "The faults and Factoree decisions of a setup run, in order",
+        summary: "List the events of a setup",
+        description: "Lists the faults and the decisions of the setup run, in order.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(eventsQuerySchema),
@@ -333,6 +336,7 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "listRepositorySetupHistory",
+        summary: "List the setup history",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(historyQuery),
@@ -391,6 +395,8 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "listSetupDerivedHosts",
+        summary: "List the hosts a setup needs",
+        description: "Reads the repository and lists each host that no allow list and no host credential covers.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(historyQuery),
@@ -427,6 +433,8 @@ export const registerRepositorySetupRoutes = (app: FastifyInstance, dependencies
       schema: {
         tags: ["products"],
         operationId: "startRepositorySetups",
+        summary: "Start setup runs",
+        description: "Starts one setup run for each repository. It also accepts the claim of the repository on the product.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         body: schemaOf(startSchema),

@@ -46,6 +46,7 @@ export const registerModelCatalogRoutes = (app: FastifyInstance, dependencies: {
       schema: {
         tags: ["products"],
         operationId: "getModelCatalog",
+        summary: "List the models of a runner",
         security: SESSION_SECURITY,
         querystring: schemaOf(querySchema),
         response: { 200: schemaOf(modelCatalogSchema), 400: errorSchema },

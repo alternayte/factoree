@@ -71,6 +71,8 @@ export const registerWebhookHealthRoutes = (app: FastifyInstance, dependencies: 
       schema: {
         tags: ["install"],
         operationId: "getWebhookHealth",
+        summary: "Read the webhook health",
+        description: "Answers the last accepted delivery of GitHub and Linear, and the failed deliveries of GitHub.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(webhookHealthSchema) },
       },

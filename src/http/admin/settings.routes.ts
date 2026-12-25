@@ -81,7 +81,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
   useSchemasAsDocumentation(app);
   app.get(
     "/admin/me",
-    { schema: { tags: ["session"], operationId: "getMe", security: SESSION_SECURITY, response: { 200: schemaOf(meSchema) } } },
+    { schema: { tags: ["session"], operationId: "getMe", summary: "Read your account", description: "Answers your workspaces, and whether you are an install admin.", security: SESSION_SECURITY, response: { 200: schemaOf(meSchema) } } },
     async (request) => {
       // The guard admitted the caller, so the principal and its user exist.
       const principal = principalOf(request);
@@ -107,6 +107,8 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["install"],
         operationId: "getInstallGitHubAccess",
+        summary: "List the GitHub App installations",
+        description: "Names each permission and event that an installation did not accept.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(githubAccessSchema), 503: errorSchema },
       },
@@ -148,6 +150,8 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["install"],
         operationId: "getInstallSettings",
+        summary: "Read the install settings",
+        description: "Answers whether each secret is stored, never its value.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(installSettingsViewSchema) },
       },
@@ -162,6 +166,9 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["install"],
         operationId: "updateInstallSettings",
+        summary: "Change the install settings",
+        description: "Changes only the fields that the body holds. It refuses a field that an environment variable sets.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         body: schemaOf(installSettingsUpdateSchema),
         response: { 200: schemaOf(installSettingsViewSchema), 403: errorSchema, 422: errorSchema },
@@ -215,6 +222,9 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["install"],
         operationId: "testObjectStore",
+        summary: "Test the object store",
+        description: "Writes, reads and deletes one object in the bucket.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.object({ ok: z.boolean(), error: z.string().nullable() })), 403: errorSchema },
       },
@@ -252,6 +262,9 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["install"],
         operationId: "testSaysoConnection",
+        summary: "Test the Sayso connection",
+        description: "Reads the version of Sayso with the stored key.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.object({ ok: z.boolean(), version: z.string().nullable(), error: z.string().nullable() })), 403: errorSchema },
       },
@@ -278,6 +291,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["workspaces"],
         operationId: "listWorkspaces",
+        summary: "List your workspaces",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.array(workspaceSchema)) },
       },
@@ -321,6 +335,9 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["workspaces"],
         operationId: "startLinearInstall",
+        summary: "Add a Linear workspace",
+        description: "Answers the Linear URL that the browser opens.",
+        access: "install-admin",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.object({ url: z.string() })), 403: errorSchema, 409: errorSchema },
       },
@@ -347,6 +364,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["workspaces"],
         operationId: "listLinearTeams",
+        summary: "List the Linear teams",
         security: SESSION_SECURITY,
         querystring: schemaOf(workspaceQuerySchema),
         response: { 200: schemaOf(z.array(linearTeamSchema)), 400: errorSchema },
@@ -365,6 +383,8 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["api-keys"],
         operationId: "listApiKeys",
+        summary: "List your API keys",
+        description: "Answers the first characters of each key, never the key.",
         security: SESSION_SECURITY,
         response: { 200: schemaOf(z.array(apiKeySchema)) },
       },
@@ -391,6 +411,8 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["api-keys"],
         operationId: "createApiKey",
+        summary: "Create an API key",
+        description: "Answers the key one time. The key has your access. An API key cannot create an API key.",
         security: SESSION_SECURITY,
         body: schemaOf(createKeySchema),
         response: {
@@ -425,6 +447,8 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
       schema: {
         tags: ["api-keys"],
         operationId: "revokeApiKey",
+        summary: "Revoke an API key",
+        description: "You can revoke only your own keys.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         response: { 204: { type: "null" }, 404: errorSchema },

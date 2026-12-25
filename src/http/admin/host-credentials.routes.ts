@@ -159,6 +159,8 @@ export const registerHostCredentialRoutes = (app: FastifyInstance, dependencies:
       schema: {
         tags: TAGS,
         operationId: "listHostCredentials",
+        summary: "List the host credentials",
+        description: "Answers whether each secret is stored, never its value.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,
@@ -182,6 +184,8 @@ export const registerHostCredentialRoutes = (app: FastifyInstance, dependencies:
       schema: {
         tags: TAGS,
         operationId: "putHostCredentials",
+        summary: "Replace the host credentials",
+        description: "Replaces the whole list. Factoree tests a new or changed credential first and refuses the save when the test fails.",
         security: SESSION_SECURITY,
         params: idParams,
         querystring: workspaceQuery,

@@ -266,6 +266,7 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listRuns",
+        summary: "List the runs",
         security: SESSION_SECURITY,
         querystring: schemaOf(listQuerySchema),
         response: {
@@ -332,6 +333,7 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "getRun",
+        summary: "Read a run",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(detailQuerySchema),
@@ -356,7 +358,8 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listRunArtifacts",
-        summary: "The stored evidence of a run, with its store, size and retention delete",
+        summary: "List the evidence of a run",
+        description: "Answers the store and the size of each artifact, and when retention deleted it.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(detailQuerySchema),
@@ -381,7 +384,8 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listRunContextSearch",
-        summary: "The context suggestions, searches and reads of the refiner of a run",
+        summary: "List the context searches",
+        description: "Lists the suggestions, the searches and the reads of the refiner.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(detailQuerySchema),
@@ -420,7 +424,8 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listRunEvents",
-        summary: "The faults and Factoree decisions of a run, in order",
+        summary: "List the events of a run",
+        description: "Lists the faults and the decisions of the run, in order.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(eventsQuerySchema),
@@ -450,6 +455,8 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "stopRun",
+        summary: "Stop a run",
+        description: "Refuses a run that already ended.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         body: schemaOf(stopBodySchema),
@@ -494,6 +501,8 @@ export const registerRunRoutes = (
       schema: {
         tags: TAGS,
         operationId: "publishRunDraft",
+        summary: "Publish a failed run as draft",
+        description: "Opens a draft pull request from the last patch of the run. It answers 409 with the reason when it cannot.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         body: schemaOf(stopBodySchema),

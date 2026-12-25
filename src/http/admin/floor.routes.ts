@@ -138,7 +138,7 @@ export const registerFloorRoutes = (app: FastifyInstance, dependencies: { tenant
       schema: {
         tags: TAGS,
         operationId: "getFloor",
-        summary: "The live factory floor of a workspace",
+        summary: "Read the live factory floor",
         security: SESSION_SECURITY,
         querystring: schemaOf(liveQuerySchema),
         response: { 200: schemaOf(floorSchema), 400: errorSchema, 404: errorSchema },
@@ -159,7 +159,8 @@ export const registerFloorRoutes = (app: FastifyInstance, dependencies: { tenant
       schema: {
         tags: TAGS,
         operationId: "getFloorReplay",
-        summary: "The factory floor of a workspace over a past window of at most 7 days",
+        summary: "Replay the factory floor",
+        description: "Reads a past window of at most 7 days.",
         security: SESSION_SECURITY,
         querystring: schemaOf(replayQuerySchema),
         response: { 200: schemaOf(floorSchema), 400: errorSchema, 404: errorSchema },

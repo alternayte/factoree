@@ -106,7 +106,8 @@ export const registerRunTranscriptRoutes = (
       schema: {
         tags: TAGS,
         operationId: "listRunTranscripts",
-        summary: "The kept transcripts of the agent sessions of a run",
+        summary: "List the transcripts of a run",
+        description: "Lists the kept transcripts. A product keeps none unless **Keep transcripts** is on.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(listQuerySchema),
@@ -139,7 +140,8 @@ export const registerRunTranscriptRoutes = (
       schema: {
         tags: TAGS,
         operationId: "getRunTranscript",
-        summary: "One kept transcript as a timeline, or with format=text as a text/plain file",
+        summary: "Read a transcript",
+        description: "Answers a timeline, or plain text with `format=text`.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string(), role: z.string(), attempt: z.string() })),
         querystring: schemaOf(readQuerySchema),

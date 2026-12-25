@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Factoree",
-    "version": "0.48.0"
+    "version": "0.48.0",
+    "description": "The HTTP API of one Factoree install. The web UI uses the same API. Send an API key as `Authorization: Bearer <key>`. You create a key in the UI, and it has the access of the person who created it. Factoree records each call to `/admin` in its audit log."
   },
   "components": {
     "securitySchemes": {
@@ -14,7 +15,8 @@
       "session": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "better-auth.session_token"
+        "name": "better-auth.session_token",
+        "description": "The session of a person who signed in with Linear."
       },
       "setupToken": {
         "type": "http",
@@ -28,9 +30,11 @@
     "/api/setup/state": {
       "get": {
         "operationId": "getSetupState",
+        "summary": "Read the setup state",
         "tags": [
           "setup"
         ],
+        "description": "Answers only whether setup is complete. It needs no authentication.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -56,9 +60,11 @@
     "/api/setup/status": {
       "get": {
         "operationId": "getSetupStatus",
+        "summary": "Read the setup steps",
         "tags": [
           "setup"
         ],
+        "description": "Answers each step of setup and whether it is done. It needs the setup token, and answers 410 after setup is complete.",
         "security": [
           {
             "setupToken": []
@@ -348,9 +354,11 @@
     "/api/setup/github/manifest": {
       "post": {
         "operationId": "createGitHubAppManifest",
+        "summary": "Create the GitHub App manifest",
         "tags": [
           "setup"
         ],
+        "description": "Stores the GitHub URLs. Answers the manifest, and the GitHub page to which the browser posts it. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -458,9 +466,11 @@
     "/api/setup/github/conversion": {
       "post": {
         "operationId": "convertGitHubAppManifest",
+        "summary": "Store the new GitHub App",
         "tags": [
           "setup"
         ],
+        "description": "Exchanges the code from GitHub for the identity and the keys of the App, and stores them. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -791,9 +801,11 @@
     "/api/setup/linear": {
       "put": {
         "operationId": "putLinearApp",
+        "summary": "Store the Linear app credentials",
         "tags": [
           "setup"
         ],
+        "description": "It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1113,9 +1125,11 @@
     "/api/setup/linear/install": {
       "post": {
         "operationId": "startSetupLinearInstall",
+        "summary": "Start the Linear app installation",
         "tags": [
           "setup"
         ],
+        "description": "Answers the Linear URL that the browser opens. It needs the setup token, and answers 410 after setup is complete.",
         "security": [
           {
             "setupToken": []
@@ -1178,9 +1192,11 @@
     "/api/setup/linear/adopt": {
       "post": {
         "operationId": "adoptSetupLinearInstall",
+        "summary": "Use a stored Linear installation",
         "tags": [
           "setup"
         ],
+        "description": "Reads the teams with the stored token first. It also unbinds each GitHub installation that belongs to a different App. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1507,9 +1523,11 @@
     "/api/setup/github/installation": {
       "post": {
         "operationId": "bindGitHubInstallation",
+        "summary": "Bind a GitHub App installation",
         "tags": [
           "setup"
         ],
+        "description": "Asks GitHub to confirm the installation. Then it starts the discovery of its repositories. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1851,9 +1869,11 @@
     "/api/setup/sandbox": {
       "put": {
         "operationId": "putSandbox",
+        "summary": "Store the first sandbox provider",
         "tags": [
           "setup"
         ],
+        "description": "Creates or changes the first provider and starts new warm snapshots. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2252,9 +2272,11 @@
     "/api/setup/linear-teams": {
       "get": {
         "operationId": "listSetupLinearTeams",
+        "summary": "List the Linear teams for setup",
         "tags": [
           "setup"
         ],
+        "description": "It needs the setup token, and answers 410 after setup is complete.",
         "security": [
           {
             "setupToken": []
@@ -2328,9 +2350,11 @@
     "/api/setup/product": {
       "post": {
         "operationId": "createSetupProduct",
+        "summary": "Create the first product",
         "tags": [
           "setup"
         ],
+        "description": "Creates and activates the product, and stores its model key. It needs the setup token, and answers 410 after setup is complete.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3042,9 +3066,11 @@
     "/api/setup/complete": {
       "post": {
         "operationId": "completeSetup",
+        "summary": "Complete the setup",
         "tags": [
           "setup"
         ],
+        "description": "Refuses while a step is not done. After it, the setup token opens nothing. It needs the setup token, and answers 410 after setup is complete.",
         "security": [
           {
             "setupToken": []
@@ -3334,9 +3360,11 @@
     "/admin/products": {
       "post": {
         "operationId": "createProduct",
+        "summary": "Create a product",
         "tags": [
           "products"
         ],
+        "description": "The new product is pending until you activate it. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3996,9 +4024,11 @@
       },
       "get": {
         "operationId": "listProducts",
+        "summary": "List the products of a workspace",
         "tags": [
           "products"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -4602,9 +4632,11 @@
     "/admin/products/{id}/copy": {
       "post": {
         "operationId": "copyProduct",
+        "summary": "Copy a product",
         "tags": [
           "products"
         ],
+        "description": "The copy is pending. It takes the settings, the secrets, the host credentials and the sources, and no repository and no run. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5259,9 +5291,11 @@
     "/admin/products/{id}": {
       "get": {
         "operationId": "getProduct",
+        "summary": "Read a product",
         "tags": [
           "products"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -5884,9 +5918,11 @@
       },
       "put": {
         "operationId": "updateProduct",
+        "summary": "Change the product settings",
         "tags": [
           "products"
         ],
+        "description": "Changes only the fields that the body holds. A change of the policy or of a cost limit goes into the policy history. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7109,9 +7145,11 @@
       },
       "delete": {
         "operationId": "deleteProduct",
+        "summary": "Delete a product",
         "tags": [
           "products"
         ],
+        "description": "Refuses while the product has runs, because their evidence would go with it. You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -7181,9 +7219,11 @@
     "/admin/products/{id}/activate": {
       "post": {
         "operationId": "activateProduct",
+        "summary": "Activate a product",
         "tags": [
           "products"
         ],
+        "description": "Sets the default autonomy. The product then takes work. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7834,9 +7874,11 @@
     "/admin/products/{id}/github-access": {
       "get": {
         "operationId": "getProductGitHubAccess",
+        "summary": "Check the GitHub App access",
         "tags": [
           "products"
         ],
+        "description": "Reads each installation of the product from GitHub and names each missing permission and event. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -8009,9 +8051,11 @@
     "/admin/products/{id}/auto-merge-attention": {
       "get": {
         "operationId": "getProductAutoMergeAttention",
+        "summary": "List pull requests without auto-merge",
         "tags": [
           "products"
         ],
+        "description": "Lists the `L4` pull requests for which Factoree could not turn on auto-merge, with the reason. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -8123,9 +8167,11 @@
     "/admin/products/{id}/secrets": {
       "get": {
         "operationId": "listProductSecrets",
+        "summary": "List the product secrets",
         "tags": [
           "products"
         ],
+        "description": "Answers names and kinds, never a value. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -8212,9 +8258,11 @@
     "/admin/products/{id}/secrets/{name}": {
       "put": {
         "operationId": "putProductSecret",
+        "summary": "Store a product secret",
         "tags": [
           "products"
         ],
+        "description": "Creates or replaces the secret. No call reads the value back. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8325,9 +8373,11 @@
       },
       "delete": {
         "operationId": "deleteProductSecret",
+        "summary": "Delete a product secret",
         "tags": [
           "products"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -8405,9 +8455,11 @@
     "/admin/products/{id}/host-credentials": {
       "get": {
         "operationId": "listHostCredentials",
+        "summary": "List the host credentials",
         "tags": [
           "products"
         ],
+        "description": "Answers whether each secret is stored, never its value. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -8608,9 +8660,11 @@
       },
       "put": {
         "operationId": "putHostCredentials",
+        "summary": "Replace the host credentials",
         "tags": [
           "products"
         ],
+        "description": "Replaces the whole list. Factoree tests a new or changed credential first and refuses the save when the test fails. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8906,9 +8960,11 @@
     "/admin/products/{id}/registry-mappings": {
       "get": {
         "operationId": "listRegistryMappings",
+        "summary": "List the registry mappings",
         "tags": [
           "products"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -9015,9 +9071,11 @@
       },
       "put": {
         "operationId": "putRegistryMappings",
+        "summary": "Replace the registry mappings",
         "tags": [
           "products"
         ],
+        "description": "Replaces the whole list, or refuses it as a whole. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9186,9 +9244,11 @@
     "/admin/model-catalog": {
       "get": {
         "operationId": "getModelCatalog",
+        "summary": "List the models of a runner",
         "tags": [
           "products"
         ],
+        "description": "You must be signed in.",
         "parameters": [
           {
             "schema": {
@@ -9343,10 +9403,11 @@
     "/admin/floor": {
       "get": {
         "operationId": "getFloor",
-        "summary": "The live factory floor of a workspace",
+        "summary": "Read the live factory floor",
         "tags": [
           "floor"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -9938,10 +9999,11 @@
     "/admin/floor/replay": {
       "get": {
         "operationId": "getFloorReplay",
-        "summary": "The factory floor of a workspace over a past window of at most 7 days",
+        "summary": "Replay the factory floor",
         "tags": [
           "floor"
         ],
+        "description": "Reads a past window of at most 7 days. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -10553,10 +10615,11 @@
     "/admin/results": {
       "get": {
         "operationId": "getResults",
-        "summary": "The numbers of the Results page, each with its count, its weekly buckets and its list filter",
+        "summary": "Read the results",
         "tags": [
           "results"
         ],
+        "description": "Answers each number of the Results page with its count and its weekly values. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -14449,10 +14512,11 @@
     "/admin/pull-requests": {
       "get": {
         "operationId": "listPullRequests",
-        "summary": "The pull requests of the workspace, newest first, or the pull requests behind one Results number",
+        "summary": "List the pull requests",
         "tags": [
           "results"
         ],
+        "description": "Newest first. With a metric, it lists the pull requests behind that number. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -14741,9 +14805,11 @@
     "/admin/runs": {
       "get": {
         "operationId": "listRuns",
+        "summary": "List the runs",
         "tags": [
           "runs"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -15125,9 +15191,11 @@
     "/admin/runs/{id}": {
       "get": {
         "operationId": "getRun",
+        "summary": "Read a run",
         "tags": [
           "runs"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -17776,10 +17844,11 @@
     "/admin/runs/{id}/artifacts": {
       "get": {
         "operationId": "listRunArtifacts",
-        "summary": "The stored evidence of a run, with its store, size and retention delete",
+        "summary": "List the evidence of a run",
         "tags": [
           "runs"
         ],
+        "description": "Answers the store and the size of each artifact, and when retention deleted it. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -17925,10 +17994,11 @@
     "/admin/runs/{id}/context-search": {
       "get": {
         "operationId": "listRunContextSearch",
-        "summary": "The context suggestions, searches and reads of the refiner of a run",
+        "summary": "List the context searches",
         "tags": [
           "runs"
         ],
+        "description": "Lists the suggestions, the searches and the reads of the refiner. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -18124,10 +18194,11 @@
     "/admin/runs/{id}/events": {
       "get": {
         "operationId": "listRunEvents",
-        "summary": "The faults and Factoree decisions of a run, in order",
+        "summary": "List the events of a run",
         "tags": [
           "runs"
         ],
+        "description": "Lists the faults and the decisions of the run, in order. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -20144,9 +20215,11 @@
     "/admin/runs/{id}/stop": {
       "post": {
         "operationId": "stopRun",
+        "summary": "Stop a run",
         "tags": [
           "runs"
         ],
+        "description": "Refuses a run that already ended. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -20260,9 +20333,11 @@
     "/admin/runs/{id}/draft": {
       "post": {
         "operationId": "publishRunDraft",
+        "summary": "Publish a failed run as draft",
         "tags": [
           "runs"
         ],
+        "description": "Opens a draft pull request from the last patch of the run. It answers 409 with the reason when it cannot. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -20383,10 +20458,11 @@
     "/admin/runs/{id}/transcripts": {
       "get": {
         "operationId": "listRunTranscripts",
-        "summary": "The kept transcripts of the agent sessions of a run",
+        "summary": "List the transcripts of a run",
         "tags": [
           "runs"
         ],
+        "description": "Lists the kept transcripts. A product keeps none unless **Keep transcripts** is on. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -20506,10 +20582,11 @@
     "/admin/runs/{id}/transcripts/{role}/{attempt}": {
       "get": {
         "operationId": "getRunTranscript",
-        "summary": "One kept transcript as a timeline, or with format=text as a text/plain file",
+        "summary": "Read a transcript",
         "tags": [
           "runs"
         ],
+        "description": "Answers a timeline, or plain text with `format=text`. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -20790,9 +20867,11 @@
     "/admin/products/{id}/agent-sessions": {
       "get": {
         "operationId": "listProductAgentSessions",
+        "summary": "List the newest agent sessions",
         "tags": [
           "products"
         ],
+        "description": "Answers the model and the effort of each session. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -20952,9 +21031,11 @@
     "/admin/products/{id}/cost": {
       "get": {
         "operationId": "getProductCost",
+        "summary": "Read the product spend",
         "tags": [
           "products"
         ],
+        "description": "Answers the spend of the current UTC month and the history of the limits. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -21189,9 +21270,11 @@
     "/admin/budget-warnings": {
       "get": {
         "operationId": "listBudgetWarnings",
+        "summary": "List the products near their budget",
         "tags": [
           "products"
         ],
+        "description": "Lists each product that spent at least 80% of its monthly budget. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -21291,9 +21374,11 @@
     "/admin/products/{id}/repository-setups": {
       "get": {
         "operationId": "listRepositorySetups",
+        "summary": "List repositories and their setups",
         "tags": [
           "products"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -21579,9 +21664,11 @@
       },
       "post": {
         "operationId": "startRepositorySetups",
+        "summary": "Start setup runs",
         "tags": [
           "products"
         ],
+        "description": "Starts one setup run for each repository. It also accepts the claim of the repository on the product. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21713,10 +21800,11 @@
     "/admin/products/{id}/repositories/{repositoryId}/membership": {
       "post": {
         "operationId": "decideRepositoryMembership",
-        "summary": "Accept or reject the claim of a repository on this product",
+        "summary": "Accept or reject a repository",
         "tags": [
           "products"
         ],
+        "description": "Decides the claim of the repository on this product. Runs change only an accepted repository. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21861,10 +21949,11 @@
     "/admin/repository-setups/{id}/events": {
       "get": {
         "operationId": "listRepositorySetupEvents",
-        "summary": "The faults and Factoree decisions of a setup run, in order",
+        "summary": "List the events of a setup",
         "tags": [
           "products"
         ],
+        "description": "Lists the faults and the decisions of the setup run, in order. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -23881,9 +23970,11 @@
     "/admin/products/{id}/repository-setups/history": {
       "get": {
         "operationId": "listRepositorySetupHistory",
+        "summary": "List the setup history",
         "tags": [
           "products"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -26173,9 +26264,11 @@
     "/admin/products/{id}/repository-setups/derived-hosts": {
       "get": {
         "operationId": "listSetupDerivedHosts",
+        "summary": "List the hosts a setup needs",
         "tags": [
           "products"
         ],
+        "description": "Reads the repository and lists each host that no allow list and no host credential covers. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -26312,9 +26405,11 @@
     "/admin/products/{id}/context-sources": {
       "post": {
         "operationId": "putContextSource",
+        "summary": "Save a context source",
         "tags": [
           "context sources"
         ],
+        "description": "Creates the source or replaces the one with the same id. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -26906,9 +27001,11 @@
       },
       "get": {
         "operationId": "listContextSources",
+        "summary": "List the context sources",
         "tags": [
           "context sources"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -27256,9 +27353,11 @@
     "/admin/products/{id}/context-sources/test": {
       "post": {
         "operationId": "testContextSource",
+        "summary": "Test a context source",
         "tags": [
           "context sources"
         ],
+        "description": "Reads the source with the settings of the body. It saves nothing. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -27630,9 +27729,11 @@
     "/admin/products/{id}/context-sources/{sourceId}": {
       "delete": {
         "operationId": "deleteContextSource",
+        "summary": "Delete a context source",
         "tags": [
           "context sources"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -27710,9 +27811,11 @@
     "/admin/sandbox-providers": {
       "get": {
         "operationId": "listSandboxProviders",
+        "summary": "List the sandbox providers",
         "tags": [
           "install"
         ],
+        "description": "Answers whether each key is stored, never its value. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -27847,9 +27950,11 @@
       },
       "post": {
         "operationId": "createSandboxProvider",
+        "summary": "Add a sandbox provider",
         "tags": [
           "install"
         ],
+        "description": "An enabled provider starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -28148,9 +28253,11 @@
     "/admin/sandbox-providers/{id}": {
       "put": {
         "operationId": "updateSandboxProvider",
+        "summary": "Change a sandbox provider",
         "tags": [
           "install"
         ],
+        "description": "A change of the size or the type starts new warm snapshots. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -28470,9 +28577,11 @@
       },
       "delete": {
         "operationId": "deleteSandboxProvider",
+        "summary": "Delete a sandbox provider",
         "tags": [
           "install"
         ],
+        "description": "Refuses while the provider has live sandboxes. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "parameters": [
           {
             "schema": {
@@ -28550,9 +28659,11 @@
     "/admin/me": {
       "get": {
         "operationId": "getMe",
+        "summary": "Read your account",
         "tags": [
           "session"
         ],
+        "description": "Answers your workspaces, and whether you are an install admin. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -28643,9 +28754,11 @@
     "/admin/github-access": {
       "get": {
         "operationId": "getInstallGitHubAccess",
+        "summary": "List the GitHub App installations",
         "tags": [
           "install"
         ],
+        "description": "Names each permission and event that an installation did not accept. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -28767,9 +28880,11 @@
     "/admin/install-settings": {
       "get": {
         "operationId": "getInstallSettings",
+        "summary": "Read the install settings",
         "tags": [
           "install"
         ],
+        "description": "Answers whether each secret is stored, never its value. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -29096,9 +29211,11 @@
       },
       "put": {
         "operationId": "updateInstallSettings",
+        "summary": "Change the install settings",
         "tags": [
           "install"
         ],
+        "description": "Changes only the fields that the body holds. It refuses a field that an environment variable sets. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29667,9 +29784,11 @@
     "/admin/install-settings/object-store/test": {
       "post": {
         "operationId": "testObjectStore",
+        "summary": "Test the object store",
         "tags": [
           "install"
         ],
+        "description": "Writes, reads and deletes one object in the bucket. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -29726,9 +29845,11 @@
     "/admin/install-settings/sayso/test": {
       "post": {
         "operationId": "testSaysoConnection",
+        "summary": "Test the Sayso connection",
         "tags": [
           "install"
         ],
+        "description": "Reads the version of Sayso with the stored key. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -29792,9 +29913,11 @@
     "/admin/workspaces": {
       "get": {
         "operationId": "listWorkspaces",
+        "summary": "List your workspaces",
         "tags": [
           "workspaces"
         ],
+        "description": "You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -29899,9 +30022,11 @@
     "/admin/workspaces/linear-install": {
       "post": {
         "operationId": "startLinearInstall",
+        "summary": "Add a Linear workspace",
         "tags": [
           "workspaces"
         ],
+        "description": "Answers the Linear URL that the browser opens. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -29967,9 +30092,11 @@
     "/admin/linear-teams": {
       "get": {
         "operationId": "listLinearTeams",
+        "summary": "List the Linear teams",
         "tags": [
           "workspaces"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -30041,9 +30168,11 @@
     "/admin/api-keys": {
       "get": {
         "operationId": "listApiKeys",
+        "summary": "List your API keys",
         "tags": [
           "api-keys"
         ],
+        "description": "Answers the first characters of each key, never the key. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -30110,9 +30239,11 @@
       },
       "post": {
         "operationId": "createApiKey",
+        "summary": "Create an API key",
         "tags": [
           "api-keys"
         ],
+        "description": "Answers the key one time. The key has your access. An API key cannot create an API key. You must be an admin of a Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -30215,9 +30346,11 @@
     "/admin/api-keys/{id}": {
       "delete": {
         "operationId": "revokeApiKey",
+        "summary": "Revoke an API key",
         "tags": [
           "api-keys"
         ],
+        "description": "You can revoke only your own keys. You must be an admin of a Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -30262,9 +30395,11 @@
     "/admin/retro/settings": {
       "get": {
         "operationId": "getRetroSettings",
+        "summary": "Read the retro settings",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -30558,9 +30693,11 @@
       },
       "put": {
         "operationId": "putRetroSettings",
+        "summary": "Change the retro settings",
         "tags": [
           "retro"
         ],
+        "description": "Also updates the schedule. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -30961,10 +31098,11 @@
     "/admin/retro/settings/schedule": {
       "post": {
         "operationId": "retryRetroSchedule",
-        "summary": "Saves the Temporal Schedule from the stored retro settings again",
+        "summary": "Save the retro schedule again",
         "tags": [
           "retro"
         ],
+        "description": "Use it after Temporal was unreachable during a save. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -31285,9 +31423,11 @@
     "/admin/retro/run": {
       "post": {
         "operationId": "runRetroNow",
+        "summary": "Start a retro",
         "tags": [
           "retro"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -31405,9 +31545,11 @@
     "/admin/retros": {
       "get": {
         "operationId": "listRetros",
+        "summary": "List the retros",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -31552,9 +31694,11 @@
     "/admin/retros/{id}": {
       "get": {
         "operationId": "getRetro",
+        "summary": "Read a retro",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -32119,9 +32263,11 @@
     "/admin/retro/signal-results/{id}": {
       "get": {
         "operationId": "getSignalResult",
+        "summary": "Read a signal result",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -32249,9 +32395,11 @@
     "/admin/retro/web-results/{id}": {
       "get": {
         "operationId": "getWebResult",
+        "summary": "Read a web result",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -32377,10 +32525,11 @@
     "/admin/retro/findings/{id}/issue": {
       "post": {
         "operationId": "createRetroFindingIssue",
-        "summary": "Creates the Linear issue of a finding. A factory, error or test finding is delegated to Factoree, an idea finding is not.",
+        "summary": "Create an issue from a finding",
         "tags": [
           "retro"
         ],
+        "description": "Factoree delegates the issue to itself, except for an idea finding. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -32639,9 +32788,11 @@
     "/admin/retro/findings/{id}/dismiss": {
       "post": {
         "operationId": "dismissRetroFinding",
+        "summary": "Dismiss a retro finding",
         "tags": [
           "retro"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -32884,9 +33035,11 @@
     "/admin/products/{id}/signal-sources": {
       "get": {
         "operationId": "listSignalSources",
+        "summary": "List the signal sources",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -33053,9 +33206,11 @@
       },
       "post": {
         "operationId": "createSignalSource",
+        "summary": "Add a signal source",
         "tags": [
           "retro"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -33350,9 +33505,11 @@
     "/admin/products/{id}/signal-sources/{sourceId}": {
       "put": {
         "operationId": "updateSignalSource",
+        "summary": "Change a signal source",
         "tags": [
           "retro"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -33653,9 +33810,11 @@
       },
       "delete": {
         "operationId": "deleteSignalSource",
+        "summary": "Delete a signal source",
         "tags": [
           "retro"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -33717,10 +33876,11 @@
     "/admin/products/{id}/signal-sources/test": {
       "post": {
         "operationId": "testSignalSource",
-        "summary": "Runs each query of an unsaved signal source and shows its size and its first 500 characters",
+        "summary": "Test a signal source",
         "tags": [
           "retro"
         ],
+        "description": "Runs each query of the body and shows its size and its first 500 characters. It saves nothing. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -33994,10 +34154,11 @@
     "/admin/products/{id}/test-reviews": {
       "post": {
         "operationId": "startTestReview",
-        "summary": "Starts a test review of one repository of the product. It needs no product switch.",
+        "summary": "Start a test review",
         "tags": [
           "retro"
         ],
+        "description": "Reviews the tests of one repository. It does not need **Automatic test reviews**. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -34130,9 +34291,11 @@
     "/admin/test-reviews": {
       "get": {
         "operationId": "listTestReviews",
+        "summary": "List the test reviews",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -34319,9 +34482,11 @@
     "/admin/test-reviews/{id}": {
       "get": {
         "operationId": "getTestReview",
+        "summary": "Read a test review",
         "tags": [
           "retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -34792,9 +34957,11 @@
     "/admin/products/{id}/error-watch": {
       "get": {
         "operationId": "readErrorWatch",
+        "summary": "Read the error watch settings",
         "tags": [
           "errors"
         ],
+        "description": "Answers the limits and the error sources. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -34990,9 +35157,11 @@
       },
       "put": {
         "operationId": "updateErrorWatch",
+        "summary": "Change the error watch limits",
         "tags": [
           "errors"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -35120,9 +35289,11 @@
     "/admin/products/{id}/error-sources": {
       "post": {
         "operationId": "createErrorSource",
+        "summary": "Add an error source",
         "tags": [
           "errors"
         ],
+        "description": "Also updates the schedule. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -35654,10 +35825,11 @@
     "/admin/products/{id}/error-sources/test": {
       "post": {
         "operationId": "testErrorSource",
-        "summary": "Reads the services of an unsaved error source, and the repository of each",
+        "summary": "Test an error source",
         "tags": [
           "errors"
         ],
+        "description": "Reads the services with the settings of the body and matches each one to a repository. It saves nothing. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -36124,9 +36296,11 @@
     "/admin/products/{id}/error-sources/{sourceId}": {
       "put": {
         "operationId": "updateErrorSource",
+        "summary": "Change an error source",
         "tags": [
           "errors"
         ],
+        "description": "Also updates the schedule. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -36664,9 +36838,11 @@
       },
       "delete": {
         "operationId": "deleteErrorSource",
+        "summary": "Delete an error source",
         "tags": [
           "errors"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -36728,10 +36904,11 @@
     "/admin/products/{id}/error-sources/{sourceId}/alert-url": {
       "post": {
         "operationId": "createErrorAlertUrl",
-        "summary": "Makes a new alert URL, which this answer shows once. The old one stops working",
+        "summary": "Create an alert URL",
         "tags": [
           "errors"
         ],
+        "description": "Answers the URL one time. The old URL stops working. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -36833,9 +37010,11 @@
       },
       "delete": {
         "operationId": "deleteErrorAlertUrl",
+        "summary": "Delete the alert URL",
         "tags": [
           "errors"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -36897,9 +37076,11 @@
     "/admin/errors": {
       "get": {
         "operationId": "listProductionErrors",
+        "summary": "List the production errors",
         "tags": [
           "errors"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -37209,9 +37390,11 @@
     "/admin/errors/{id}": {
       "get": {
         "operationId": "readProductionError",
+        "summary": "Read a production error",
         "tags": [
           "errors"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -37824,9 +38007,11 @@
     "/admin/errors/{id}/repository": {
       "post": {
         "operationId": "chooseErrorRepository",
+        "summary": "Set the repository of an error",
         "tags": [
           "errors"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -38487,10 +38672,11 @@
     "/admin/errors/{id}/issue": {
       "post": {
         "operationId": "createErrorIssue",
-        "summary": "Creates the Linear issue of an inconclusive error, and delegates nothing",
+        "summary": "Create an issue from an error",
         "tags": [
           "errors"
         ],
+        "description": "Creates the Linear issue of an inconclusive error. It does not delegate it. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -39162,9 +39348,11 @@
     "/admin/errors/{id}/dismiss": {
       "post": {
         "operationId": "dismissProductionError",
+        "summary": "Dismiss a production error",
         "tags": [
           "errors"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -39820,10 +40008,11 @@
     "/admin/products/{id}/benchmark-setup": {
       "get": {
         "operationId": "readBenchmarkSetup",
-        "summary": "What a new benchmark of the product can compare",
+        "summary": "Read the options for a benchmark",
         "tags": [
           "benchmark"
         ],
+        "description": "Answers the past runs and the configurations that a new benchmark can use. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -40058,10 +40247,11 @@
     "/admin/products/{id}/benchmark-check": {
       "post": {
         "operationId": "checkPastRuns",
-        "summary": "Reads the input of the past runs again",
+        "summary": "Check the past runs again",
         "tags": [
           "benchmark"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -40173,10 +40363,11 @@
     "/admin/products/{id}/benchmarks": {
       "post": {
         "operationId": "startBenchmark",
-        "summary": "Starts a benchmark of the implementer",
+        "summary": "Start a benchmark",
         "tags": [
           "benchmark"
         ],
+        "description": "Refuses while a benchmark of the product runs. The trials cost model tokens. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -40374,9 +40565,11 @@
     "/admin/benchmarks": {
       "get": {
         "operationId": "listBenchmarks",
+        "summary": "List the benchmarks",
         "tags": [
           "benchmark"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -40620,9 +40813,11 @@
     "/admin/benchmarks/{id}": {
       "get": {
         "operationId": "readBenchmark",
+        "summary": "Read a benchmark",
         "tags": [
           "benchmark"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -40956,10 +41151,11 @@
     "/admin/benchmark-trials/{id}": {
       "get": {
         "operationId": "readBenchmarkTrial",
-        "summary": "The patch and the failed checks of one trial",
+        "summary": "Read a benchmark trial",
         "tags": [
           "benchmark"
         ],
+        "description": "Answers the patch and the failed checks. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -41057,10 +41253,11 @@
     "/admin/benchmarks/{id}/stop": {
       "post": {
         "operationId": "stopBenchmark",
-        "summary": "Stops a benchmark and its running trials",
+        "summary": "Stop a benchmark",
         "tags": [
           "benchmark"
         ],
+        "description": "Also stops its running trials. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -41188,9 +41385,11 @@
     "/admin/products/{id}/qa-sweep": {
       "get": {
         "operationId": "readQaSettings",
+        "summary": "Read the QA sweep settings",
         "tags": [
           "qa"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -41316,9 +41515,11 @@
       },
       "put": {
         "operationId": "updateQaSettings",
+        "summary": "Change the QA sweep settings",
         "tags": [
           "qa"
         ],
+        "description": "Also updates the schedule. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -41536,10 +41737,11 @@
     "/admin/products/{id}/qa-sweep/run": {
       "post": {
         "operationId": "startQaSweep",
-        "summary": "Starts a QA sweep now",
+        "summary": "Start a QA sweep",
         "tags": [
           "qa"
         ],
+        "description": "You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -41667,9 +41869,11 @@
     "/admin/qa/sweeps": {
       "get": {
         "operationId": "listQaSweeps",
+        "summary": "List the QA sweeps",
         "tags": [
           "qa"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -41889,9 +42093,11 @@
     "/admin/qa/areas": {
       "get": {
         "operationId": "listQaAreas",
+        "summary": "List the areas of a product",
         "tags": [
           "qa"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -42036,9 +42242,11 @@
     "/admin/qa/findings": {
       "get": {
         "operationId": "listQaFindings",
+        "summary": "List the QA findings",
         "tags": [
           "qa"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -42292,9 +42500,11 @@
     "/admin/qa/findings/{id}": {
       "get": {
         "operationId": "readQaFinding",
+        "summary": "Read a QA finding",
         "tags": [
           "qa"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -42649,10 +42859,11 @@
     "/admin/qa/findings/{id}/image": {
       "get": {
         "operationId": "readQaFindingImage",
-        "summary": "The screenshot of a finding, as a PNG",
+        "summary": "Read the screenshot of a finding",
         "tags": [
           "qa"
         ],
+        "description": "Answers a PNG. You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -42703,10 +42914,11 @@
     "/admin/qa/findings/{id}/issue": {
       "post": {
         "operationId": "createQaFindingIssue",
-        "summary": "Creates the Linear issue of a finding. A proven one starts a run",
+        "summary": "Create an issue from a QA finding",
         "tags": [
           "qa"
         ],
+        "description": "A proven finding also starts a run. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -43120,10 +43332,11 @@
     "/admin/qa/findings/{id}/dismiss": {
       "post": {
         "operationId": "dismissQaFinding",
-        "summary": "Dismisses a finding. A later sweep does not show it again",
+        "summary": "Dismiss a QA finding",
         "tags": [
           "qa"
         ],
+        "description": "A later sweep does not show the finding again. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -43530,9 +43743,11 @@
     "/admin/self-retro/settings": {
       "get": {
         "operationId": "getSelfRetroSettings",
+        "summary": "Read the self retro settings",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -43948,9 +44163,11 @@
       },
       "put": {
         "operationId": "putSelfRetroSettings",
+        "summary": "Change the self retro settings",
         "tags": [
           "self-retro"
         ],
+        "description": "Also updates the schedule. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -44505,10 +44722,11 @@
     "/admin/self-retro/settings/schedule": {
       "post": {
         "operationId": "retrySelfRetroSchedule",
-        "summary": "Saves the Temporal Schedule from the stored self retro settings again",
+        "summary": "Save the self retro schedule again",
         "tags": [
           "self-retro"
         ],
+        "description": "Use it after Temporal was unreachable during a save. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -44926,9 +45144,11 @@
     "/admin/self-retro/run": {
       "post": {
         "operationId": "runSelfRetroNow",
+        "summary": "Start a self retro",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be an install admin: an admin of the Linear workspace that set up the install.",
         "security": [
           {
             "bearer": []
@@ -45010,9 +45230,11 @@
     "/admin/self-retros": {
       "get": {
         "operationId": "listSelfRetros",
+        "summary": "List the self retros",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be an install admin: an admin of the Linear workspace that set up the install.",
         "parameters": [
           {
             "schema": {
@@ -45164,9 +45386,11 @@
     "/admin/self-retros/{id}": {
       "get": {
         "operationId": "getSelfRetro",
+        "summary": "Read a self retro",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be an install admin: an admin of the Linear workspace that set up the install.",
         "parameters": [
           {
             "schema": {
@@ -45824,10 +46048,11 @@
     "/admin/self-retro/findings/{id}/issue": {
       "post": {
         "operationId": "createSelfFindingIssue",
-        "summary": "Creates the Linear issue of a self finding in the Factoree product's team, labelled self-improvement. A finding that cites the protected core is not delegated.",
+        "summary": "Create an issue from a self finding",
         "tags": [
           "self-retro"
         ],
+        "description": "Creates the issue in the team of the product that owns Factoree. Factoree does not delegate a finding about its protected core. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "parameters": [
           {
             "schema": {
@@ -46214,10 +46439,11 @@
     "/admin/self-retro/findings/{id}/report": {
       "get": {
         "operationId": "getSelfFindingReport",
-        "summary": "The rendered upstream report of a self finding, scrubbed, for the review dialog",
+        "summary": "Preview the upstream report",
         "tags": [
           "self-retro"
         ],
+        "description": "Answers the report with the data of the install removed. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "parameters": [
           {
             "schema": {
@@ -46323,10 +46549,11 @@
       },
       "post": {
         "operationId": "openSelfFindingReport",
-        "summary": "Records \"Report opened\" and answers the upstream new-issue URL that the browser opens. Factoree sends nothing to GitHub.",
+        "summary": "Open the upstream report",
         "tags": [
           "self-retro"
         ],
+        "description": "Answers the GitHub URL that the browser opens. Factoree sends nothing to GitHub. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -46739,9 +46966,11 @@
     "/admin/self-retro/findings/{id}/dismiss": {
       "post": {
         "operationId": "dismissSelfFinding",
+        "summary": "Dismiss a self finding",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -47117,9 +47346,11 @@
     "/admin/retro/share": {
       "get": {
         "operationId": "getSelfRetroShare",
+        "summary": "Read the self retro share switch",
         "tags": [
           "self-retro"
         ],
+        "description": "You must be a member of the Linear workspace.",
         "parameters": [
           {
             "schema": {
@@ -47178,9 +47409,11 @@
       },
       "put": {
         "operationId": "putSelfRetroShare",
+        "summary": "Change the self retro share switch",
         "tags": [
           "self-retro"
         ],
+        "description": "Decides whether the self retro reads the runs of the workspace. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -47270,9 +47503,11 @@
     "/admin/install/drain": {
       "get": {
         "operationId": "getDrainMode",
+        "summary": "Read the drain mode",
         "tags": [
           "install"
         ],
+        "description": "An install admin also gets the open runs. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -47387,9 +47622,11 @@
       },
       "put": {
         "operationId": "setDrainMode",
+        "summary": "Turn drain mode on or off",
         "tags": [
           "install"
         ],
+        "description": "While it is on, new runs wait as `WAITING_FOR_UPDATE`. When you turn it off, Factoree starts them. You must be an install admin: an admin of the Linear workspace that set up the install.",
         "requestBody": {
           "required": true,
           "content": {
@@ -47556,9 +47793,11 @@
     "/admin/install/webhook-health": {
       "get": {
         "operationId": "getWebhookHealth",
+        "summary": "Read the webhook health",
         "tags": [
           "install"
         ],
+        "description": "Answers the last accepted delivery of GitHub and Linear, and the failed deliveries of GitHub. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -47749,9 +47988,11 @@
     "/admin/install/host-credential-health": {
       "get": {
         "operationId": "getHostCredentialHealth",
+        "summary": "List the refused host credentials",
         "tags": [
           "install"
         ],
+        "description": "An install admin sees the whole install. Other people see the products of their workspaces. You must be signed in.",
         "security": [
           {
             "bearer": []
@@ -47833,5 +48074,78 @@
         }
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "https://{host}",
+      "description": "Your install.",
+      "variables": {
+        "host": {
+          "default": "factoree.example.com"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "setup",
+      "description": "The first setup of an install, with the setup token."
+    },
+    {
+      "name": "products",
+      "description": "Products, their settings, secrets, repositories and setup runs."
+    },
+    {
+      "name": "floor",
+      "description": "The factory floor, live and as a replay."
+    },
+    {
+      "name": "results",
+      "description": "The numbers of the Results page and the pull requests."
+    },
+    {
+      "name": "runs",
+      "description": "Runs, their evidence, events and transcripts."
+    },
+    {
+      "name": "context sources",
+      "description": "The external context sources of a product."
+    },
+    {
+      "name": "install",
+      "description": "The settings and the health of the whole install."
+    },
+    {
+      "name": "session",
+      "description": "The person behind the call."
+    },
+    {
+      "name": "workspaces",
+      "description": "The Linear workspaces of the install."
+    },
+    {
+      "name": "api-keys",
+      "description": "Your API keys."
+    },
+    {
+      "name": "retro",
+      "description": "Retros, their findings, signal sources and test reviews."
+    },
+    {
+      "name": "errors",
+      "description": "Error watch: error sources and production errors."
+    },
+    {
+      "name": "benchmark",
+      "description": "Benchmarks of the implementer."
+    },
+    {
+      "name": "qa",
+      "description": "QA sweeps and their findings."
+    },
+    {
+      "name": "self-retro",
+      "description": "The self retro of the install."
+    }
+  ]
 }

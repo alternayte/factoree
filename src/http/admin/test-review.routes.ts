@@ -159,7 +159,8 @@ export const registerTestReviewRoutes = (app: FastifyInstance, dependencies: Tes
       schema: {
         tags: TAGS,
         operationId: "startTestReview",
-        summary: "Starts a test review of one repository of the product. It needs no product switch.",
+        summary: "Start a test review",
+        description: "Reviews the tests of one repository. It does not need **Automatic test reviews**.",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         body: schemaOf(startBodySchema),
@@ -206,6 +207,7 @@ export const registerTestReviewRoutes = (app: FastifyInstance, dependencies: Tes
       schema: {
         tags: TAGS,
         operationId: "listTestReviews",
+        summary: "List the test reviews",
         security: SESSION_SECURITY,
         querystring: schemaOf(listQuerySchema),
         response: { 200: schemaOf(z.object({ reviews: z.array(reviewSummarySchema), nextCursor: z.string().nullable() })), 404: errorSchema },
@@ -225,6 +227,7 @@ export const registerTestReviewRoutes = (app: FastifyInstance, dependencies: Tes
       schema: {
         tags: TAGS,
         operationId: "getTestReview",
+        summary: "Read a test review",
         security: SESSION_SECURITY,
         params: schemaOf(z.object({ id: z.string() })),
         querystring: schemaOf(workspaceQuerySchema),
