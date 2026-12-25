@@ -242,6 +242,11 @@ docs-dev:
     [ -d site/node_modules ] || npm ci --prefix site
     npm run --prefix site dev
 
+# Let fresh agents mark the docs site: answers, truth and pages, or one of them, and only the named
+# questions or pages. It runs the local claude CLI and spends model money. DOCS_JUDGE_MODEL names the model.
+docs-judge *ARGS: docs
+    PATH="{{node_path}}:$PATH" node --experimental-strip-types --no-warnings tools/docs/judge.ts {{ARGS}}
+
 # Deploy site/dist to the Cloudflare Pages project factoree-docs with the signed-in wrangler.
 # main is the production branch: https://factoree-docs.pages.dev.
 docs-deploy: docs
