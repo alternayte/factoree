@@ -49,55 +49,78 @@ export interface RunPlan {
   assertions?: number;
 }
 
-interface Span {
+interface Step {
   status: RunStatus;
   stage: RunStageName | null;
   role: AgentSessionRole | null;
+  share: number;
+  /** The step starts with the step before it. */
+  beside?: boolean;
+}
+
+interface Span extends Omit<Step, "share"> {
   attempt: number;
   from: Date;
   to: Date;
+  /** The step where a live run is now. */
+  running: boolean;
 }
 
-const SHARE: Array<{ status: RunStatus; stage: RunStageName | null; role: AgentSessionRole | null; share: number }> = [
+const PREPARATION: Step[] = [
   { status: "PREPARING", stage: "prepare_sandbox", role: null, share: 3 },
   { status: "REFINING", stage: "refiner", role: "refiner", share: 14 },
   { status: "RESOLVING_CONTEXT", stage: null, role: null, share: 1 },
   { status: "BUILDING_VALIDATION_CONTRACT", stage: null, role: null, share: 1 },
 ];
-const ATTEMPT: typeof SHARE = [
+/** The check sprite of the reviewer builds beside verify, and the reviewer works beside the validator. */
+const ATTEMPT: Step[] = [
   { status: "IMPLEMENTING", stage: "implementer", role: "implementer", share: 38 },
+  { status: "IMPLEMENTING", stage: "prepare_check_sprite", role: null, share: 2 },
   { status: "VERIFYING", stage: "verify", role: null, share: 12 },
+  { status: "VERIFYING", stage: "prepare_check_sprite", role: null, share: 2, beside: true },
   { status: "USER_VALIDATING", stage: "validator", role: "validator", share: 16 },
-  { status: "REVIEWING", stage: "reviewer", role: "reviewer", share: 12 },
+  { status: "USER_VALIDATING", stage: "reviewer", role: "reviewer", share: 12, beside: true },
+];
+/** What follows the attempt that passed. */
+const PROOF: Step[] = [
+  { status: "REVIEWING", stage: null, role: null, share: 1 },
+  { status: "REVIEWING", stage: "base_run", role: null, share: 5 },
+  { status: "PUBLISHING", stage: "publish", role: null, share: 2 },
 ];
 
-/** The stages of a run, one after the other, cut where the run ended or where a live run is now. */
+/** The stages of a run, cut where the run ended or where a live run is now. */
 const spansOf = (plan: RunPlan, startedAt: Date): Span[] => {
   const attempts = (plan.repairs ?? 0) + 1;
-  const last = plan.failure?.stage ?? (ACTIVE.includes(plan.status) ? plan.status : "PUBLISHING");
+  const live = plan.failure === undefined && ACTIVE.includes(plan.status);
+  const last = plan.failure?.stage ?? (live ? plan.status : "PUBLISHING");
   const steps = [
-    ...SHARE.map((step) => ({ ...step, attempt: 1 })),
-    // A repair is shorter than the first attempt, and only the last attempt reaches the later stages.
+    ...PREPARATION.map((step) => ({ ...step, attempt: 1 })),
+    // A repair is shorter than the first attempt.
     ...Array.from({ length: attempts }, (_, index) =>
-      (index + 1 < attempts ? ATTEMPT.slice(0, 3) : ATTEMPT).map((step) => ({
-        ...step,
-        status: index > 0 && step.status === "IMPLEMENTING" ? ("REPAIRING") : step.status,
-        attempt: index + 1,
-        share: step.share * (index === 0 ? 1 : 0.5),
-      })),
+      ATTEMPT.map((step) => ({ ...step, status: index > 0 && step.status === "IMPLEMENTING" ? ("REPAIRING" as const) : step.status, attempt: index + 1, share: step.share * (index === 0 ? 1 : 0.5) })),
     ).flat(),
-    { status: "PUBLISHING" as RunStatus, stage: "publish" as RunStageName, role: null, share: 2, attempt: attempts },
+    ...PROOF.map((step) => ({ ...step, attempt: attempts })),
   ];
-  const end = steps.findLastIndex((step) => step.status === last || (last === "IMPLEMENTING" && step.status === "REPAIRING"));
-  const taken = steps.slice(0, end + 1).map((step, index) => ({ ...step, share: step.share * vary(`${plan.key}-${index}`) }));
-  const total = taken.reduce((sum, step) => sum + step.share, 0);
-  let from = startedAt.getTime();
-  return taken.map((step) => {
-    const to = from + (step.share / total) * plan.minutes * MINUTE;
-    const span = { ...step, from: new Date(from), to: new Date(to) };
-    from = to;
-    return span;
+  const isLast = (step: Step): boolean => step.beside !== true && step.stage !== "prepare_check_sprite" && step.stage !== "base_run" && (step.status === last || (last === "IMPLEMENTING" && step.status === "REPAIRING"));
+  const end = steps.findLastIndex(isLast);
+  const taken = steps.slice(0, steps[end + 1]?.beside === true ? end + 2 : end + 1);
+  // The times first count in shares. The minutes of the plan then set their length.
+  let clock = 0;
+  let previous = 0;
+  const parts = taken.map((step, index) => {
+    const from = step.beside === true ? previous + 0.01 : clock;
+    const to = from + step.share * vary(`${plan.key}-${index}`);
+    previous = from;
+    clock = Math.max(clock, to);
+    return { ...step, from, to, running: live && index === end };
   });
+  if (live && last === "REVIEWING") {
+    // The reviewer still works after the validator ended.
+    const reviewer = parts.findLast((part) => part.stage === "reviewer");
+    if (reviewer !== undefined) Object.assign(reviewer, { to: clock, running: true });
+  }
+  const dateOf = (share: number): Date => new Date(startedAt.getTime() + (share / clock) * plan.minutes * MINUTE);
+  return parts.map(({ from, to, ...part }) => ({ ...part, from: dateOf(from), to: part.running ? dateOf(clock) : dateOf(to) }));
 };
 
 const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
@@ -169,7 +192,7 @@ export const seedRun = async (world: World, products: Products, plan: RunPlan): 
     const waitAt = spans.findIndex((span) => span.status === status);
     if (wait > 0 && waitAt >= 0) for (const span of spans.slice(waitAt)) Object.assign(span, { from: new Date(span.from.getTime() + wait), to: new Date(span.to.getTime() + wait) });
   }
-  const end = spans.at(-1)?.to ?? plan.start;
+  const end = new Date(Math.max(plan.start.getTime(), ...spans.map((span) => span.to.getTime())));
   const provider = plan.provider ?? "kiln";
   const reached = (status: RunStatus): boolean => spans.some((span) => span.status === status);
   const published = plan.pullRequest;
@@ -220,7 +243,8 @@ export const seedRun = async (world: World, products: Products, plan: RunPlan): 
   // The status history, as the trigger of the database writes it.
   const changes: Array<[RunStatus, Date]> = [["RECEIVED", plan.start]];
   if (plan.status === "WAITING_FOR_BLOCKERS" || plan.status === "QUEUED") changes.push([plan.status, plan.start]);
-  for (const span of spans) {
+  for (const [index, span] of spans.entries()) {
+    if (span.status === spans[index - 1]?.status) continue;
     if (span.status === "PREPARING" && slotWait > 0) changes.push(["QUEUED", plan.start]);
     if (span.status === "RESOLVING_CONTEXT" && answerWait > 0) changes.push(["WAITING_FOR_INPUT", new Date(span.from.getTime() - answerWait)]);
     changes.push([span.status, span.from]);
@@ -230,16 +254,16 @@ export const seedRun = async (world: World, products: Products, plan: RunPlan): 
     data: changes.map(([toStatus, createdAt], index) => ({ tenantId, runId, fromStatus: changes[index - 1]?.[0] ?? null, toStatus, createdAt: new Date(createdAt.getTime() + index) })),
   });
 
-  const done = spans.filter((span) => !(live && span === spans.at(-1)));
-  const recorded = done.flatMap((span) =>
-    span.stage === null ? [] : [{ tenantId, runId, stage: span.stage, attempt: span.attempt, sandboxId: `sbx-${sha(`${plan.key}-${span.stage}`).slice(0, 12)}`, startedAt: span.from, endedAt: span.to }],
+  const done = spans.filter((span) => !span.running);
+  const recorded = done.flatMap((span, index) =>
+    span.stage === null ? [] : [{ tenantId, runId, stage: span.stage, attempt: span.attempt, sandboxId: `sbx-${sha(`${plan.key}-${index}`).slice(0, 12)}`, startedAt: span.from, endedAt: span.to }],
   );
   await prisma.runStage.createMany({ data: recorded });
 
   const sessions = spans.filter((span) => span.role !== null);
   const weight = sessions.reduce((sum, span) => sum + (COST_SHARE[span.role!] ?? 1) * (span.attempt > 1 ? 0.5 : 1), 0);
   for (const span of sessions) {
-    const running = live && span === spans.at(-1);
+    const running = span.running;
     const role = span.role as "refiner" | "implementer" | "validator" | "reviewer";
     const { model, effort } = MODELS[product.name]![role];
     const durationMs = span.to.getTime() - span.from.getTime();
@@ -477,7 +501,7 @@ export const seedRuns = async (world: World, products: Products): Promise<void> 
     await world.prisma.sessionPulse.create({ data: { tenantId: world.tenantId, runId: runIdOf(key), role, toolKind, lastOutputAt: ago(2_000), createdAt: ago(2_000) } });
   }
   // The live sandboxes of each provider, with the held slots of each run.
-  for (const [adapter, key, live] of [["kiln", "SHOP-231", 1], ["kiln", "SHOP-233", 2], ["kiln", "FAC-118", 2], ["e2b", "PAY-57", 2]] as const) {
+  for (const [adapter, key, live] of [["kiln", "SHOP-231", 1], ["kiln", "SHOP-233", 3], ["kiln", "FAC-118", 3], ["e2b", "PAY-57", 3]] as const) {
     for (let slot = 0; slot < 3; slot += 1) {
       await world.prisma.sandboxLease.create({ data: { adapter, runId: runIdOf(key), held: slot >= live, memoryMb: 4096, sandboxId: slot < live ? `sbx-${sha(`${key}-${slot}`).slice(0, 12)}` : null, createdAt: ago(8 * MINUTE) } });
     }

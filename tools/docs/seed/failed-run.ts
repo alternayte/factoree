@@ -68,20 +68,25 @@ export const FAILED_RUN: DetailedRun = {
     },
   ],
   search: [],
+  // The check sprite of the reviewer builds beside each verification, and a failed one ends before the
+  // reviewer starts. The build has no stop, so its stage stays.
   steps: [
     { status: "PREPARING", stage: "prepare_sandbox", attempt: 1, seconds: 26 },
     { status: "REFINING", stage: "refiner", attempt: 1, seconds: 142, session: { role: "refiner", model: "claude-sonnet-5-6", effort: "medium", input: 14_210, output: 6_044, cacheRead: 182_400, cacheWrite: 41_020, costUsd: 0.23, turns: 9, modelSeconds: 118, toolSeconds: 14 } },
     { status: "RESOLVING_CONTEXT", attempt: 1, seconds: 5 },
     { status: "BUILDING_VALIDATION_CONTRACT", attempt: 1, seconds: 2 },
     { status: "IMPLEMENTING", stage: "implementer", attempt: 1, seconds: 388, session: { ...OPUS, input: 31_044, output: 21_870, cacheRead: 911_300, cacheWrite: 96_200, costUsd: 1.41, turns: 26, modelSeconds: 271, toolSeconds: 98 } },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, seconds: 17 },
+    { status: "IMPLEMENTING", stage: "prepare_check_sprite", attempt: 1, seconds: 17 },
     { status: "VERIFYING", stage: "verify", attempt: 1, seconds: 74, events: [failure(), repair(1)] },
+    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, beside: true, seconds: 19 },
     { status: "REPAIRING", stage: "implementer", attempt: 2, seconds: 176, session: { ...OPUS, input: 12_310, output: 8_920, cacheRead: 604_200, cacheWrite: 33_800, costUsd: 0.64, turns: 12, modelSeconds: 109, toolSeconds: 58 } },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 2, seconds: 16 },
+    { status: "REPAIRING", stage: "prepare_check_sprite", attempt: 2, seconds: 16 },
     { status: "VERIFYING", stage: "verify", attempt: 2, seconds: 71, events: [failure(), repair(2)] },
+    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 2, beside: true, seconds: 18 },
     { status: "REPAIRING", stage: "implementer", attempt: 3, seconds: 131, session: { ...OPUS, input: 9_840, output: 6_105, cacheRead: 588_000, cacheWrite: 21_400, costUsd: 0.5, turns: 9, modelSeconds: 82, toolSeconds: 41 } },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 3, seconds: 16 },
+    { status: "REPAIRING", stage: "prepare_check_sprite", attempt: 3, seconds: 16 },
     { status: "VERIFYING", stage: "verify", attempt: 3, seconds: 72, events: [failure()] },
+    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 3, beside: true, seconds: 18 },
   ],
   end: {
     status: "FAILED",
