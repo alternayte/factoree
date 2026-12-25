@@ -58,7 +58,7 @@ Factoree asks GitHub every 15 minutes for failed deliveries and has GitHub send 
 
 When Linear itself reports a wrong redirect URL, add `https://factoree.example.com/api/auth/callback/linear` with your host to the callback URLs of the Linear app. Open Factoree at the address in `FACTOREE_PUBLIC_URL`. Sign-in fails at any other address.
 
-`a Linear workspace admin must make this change` means that Factoree holds you as a member. It reads your role at each sign-in. After you become an admin in Linear, sign out and sign in again.
+`a Linear workspace admin must make this change` means that Factoree holds you as a member. It reads your role at each sign-in and every 15 minutes. After you become an admin in Linear, wait, or sign out and sign in again.
 
 ## A GitHub permission is missing
 

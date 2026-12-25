@@ -42,13 +42,12 @@ A person with accounts in two Linear workspaces must choose the correct workspac
 
 ## Change a role or remove a person
 
-Factoree reads the role from Linear at each sign-in, and at no other time. So a change in Linear applies when the person signs in the next time.
+Change the person in Linear. Factoree reads the role at each sign-in, and it reads the people of each workspace every 15 minutes:
 
-<Aside type="caution">
-A person who leaves the Linear workspace keeps access through an open session and through their API keys. Remove the person from Factoree too.
-</Aside>
+- A person who left the workspace, or whose account is suspended, loses access. The next call of each session and each API key of that person gets `401`.
+- A person who became an admin, or stopped being one, gets the new role.
 
-Factoree has no page for this. Delete the membership in the database:
+While [Linear refuses the token](/guides/connect/linear/) of the workspace, Factoree cannot read the people, and the last known roles stay. To remove a person at once, delete the membership in the database after you remove the person in Linear:
 
 ```sh
 docker compose exec -T postgres psql -U factoree -c '
@@ -57,7 +56,7 @@ docker compose exec -T postgres psql -U factoree -c '
     AND u.email = $$person@example.com$$'
 ```
 
-`DELETE 1` means that it worked. The command removes the person from every workspace, so a person in two workspaces gives `DELETE 2`. The next call of each session and each API key of that person gets `401`. A person who is still in the Linear workspace can sign in again and gets the role that Linear has now. So the same command applies a changed role at once.
+`DELETE 1` means that it worked. A person in two workspaces gives `DELETE 2`.
 
 To end every session of every person, [rotate the master key](/operate/rotate-keys/). API keys survive a rotation.
 
