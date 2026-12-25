@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-25
+
+It needs no drain mode and holds no migration.
+
 ### Added
 
 - The documentation site https://factoree-docs.pages.dev. It says what Factoree is, how it works stage by stage, and how to install, connect, run and repair it, with screenshots and diagrams. A coding agent reads the same pages as Markdown from `/llms.txt` (docs/specs/docs-site.md, DI-21.635 to DI-21.647).

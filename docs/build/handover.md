@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.49.0 holds `docs/specs/clear-visual-evidence.md` (#277) and the documentation site (#276). No live check of the spec ran.
+
 `docs/specs/clear-visual-evidence.md` is built (DI-21.659 to DI-21.664, no migration, no prompt change, no workflow change). `src/adapters/browser/playwright/evidence-camera.ts` holds the waits, the marks and the video, `src/domain/validation/step-words.ts` the words of a step, `src/domain/qa-sweep/finding-words.ts` the verdict and the steps of a finding, and `visualSection` in `src/domain/evidence/proof-pack.ts` the before and after pair.
 
 Release 0.48.1 holds the faults that the review of the documentation site found (#275, issues 273 and 274, DI-21.648 to DI-21.657). The Reconnect of a workspace did not run against a real Linear consent page.

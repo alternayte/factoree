@@ -134,7 +134,7 @@ The Helm chart installs the API, the worker, the Temporal UI and a job that migr
 5. Install the chart.
 
    ```sh
-   helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.48.1 \
+   helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.49.0 \
      --namespace factoree --values values.yaml
    ```
 
@@ -188,7 +188,7 @@ Keep `api.replicas` at 1 until setup is complete. Each API pod makes a new setup
 
 The names on this page belong to a release with the name `factoree`. A release name that contains `factoree` is the prefix of each name. For any other name, the prefix is `<release>-factoree`.
 
-`helm show values oci://ghcr.io/alternayte/charts/factoree --version 0.48.1` prints each value of the chart. [Helm values](/reference/helm-values/) explains them. Set `extraEnv` for a variable that has no value of its own.
+`helm show values oci://ghcr.io/alternayte/charts/factoree --version 0.49.0` prints each value of the chart. [Helm values](/reference/helm-values/) explains them. Set `extraEnv` for a variable that has no value of its own.
 
 ## Next
 
