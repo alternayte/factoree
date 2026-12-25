@@ -143,6 +143,8 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - PR yard: the part of a line that holds open pull requests that wait for a review or a merge. Avoid: PR queue, review area.
 - base run: the run of the validation plan of the last passed attempt, once, in a base sprite with no agent, to see whether each check depends on the change. Avoid: baseline run, control run.
 - base sprite: a check sprite built from the base SHA plus only the test paths that a test criterion names. Avoid: base sandbox, baseline sprite.
+- base picture: a screenshot of the old version, taken in the base run. It is never proof of the change. Avoid: before screenshot, baseline image.
+- lead check: the one check that the proof pack shows with pictures. Avoid: main check, hero check.
 - probe: a named read-only command in .factoree/config.yaml that a plan entry polls to look at service state, proven by the setup run. Avoid: state query, observer, inspector.
 - not proven: the label of a criterion whose base result differs from the result the contract froze. Avoid: unproven, weak check, false pass.
 - registry mapping: a product setting that points a private package source the sandbox cannot reach to a reachable target, applied in every sandbox and mapped back at patch capture, never committed. Avoid: registry swap, feed swap, registry rewrite.
