@@ -44,7 +44,7 @@ A run chooses one provider before it prepares its first sandbox. When its work s
 
 A sandbox that Factoree keeps after an ended run counts as free. At the limit, Factoree deletes the oldest one.
 
-If no provider has room, the run stays in `PREPARING`, or in `REVIEWING` when it follows up the findings of a review app. Linear gets one line: "No sandbox provider this run may use can start a sandbox now: each one is at its limit of live sandboxes or did not answer. Factoree tries again until one can." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
+If no provider has room, the run stays in `PREPARING`, or in `REVIEWING` when it follows up the findings of a review app. Linear gets one line: "No sandbox provider this run may use can start a sandbox now: each one is at its limit of live sandboxes or did not answer. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
 
 A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs, test reviews, error investigations, QA sweeps and benchmark trials leave the last free sandbox to runs.
 
