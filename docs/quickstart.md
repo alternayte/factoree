@@ -35,7 +35,7 @@ holds a working local default.
 
 | Variable | Value |
 | --- | --- |
-| `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. To change the key, follow "Rotate the master key" in `docs/operations.md`. |
+| `FACTOREE_MASTER_KEY` | The output of `openssl rand -hex 32`. Factoree refuses the placeholder. Keep the key. A new key makes every stored credential unreadable. To change the key, follow [Rotate the master key](https://factoree-docs.pages.dev/operate/rotate-keys/). |
 | `FACTOREE_PUBLIC_URL` | The URL that `just tunnel` prints. Section 3 starts the tunnel. |
 | `FACTOREE_SANDBOX_URL` | Optional. The base URL at which a sandbox reaches the API, for the context gateway and the retro gateway. Empty means `FACTOREE_PUBLIC_URL`. Set it when the public URL is private: point it at a public host that serves only `/context-gateway/mcp` and `/retro-gateway/mcp`. The per-session bearer token is the only credential on those paths. `docs/specs/sandbox-url.md`. |
 | `LIVE_FACTOREE_URL` | The URL of this install, `http://localhost:3000`. The test driver calls its API. |
@@ -218,8 +218,8 @@ Select one provider.
 - `local`: setup offers it only when `FACTOREE_UNSAFE_LOCAL_SANDBOX=1`.
 
 The sandbox limit (`sandboxMaxLive`) is optional. At the limit Factoree deletes
-its oldest retained sandbox, or the run waits for a free one. One run holds two
-live sandboxes: the work sprite and its check sprite.
+its oldest retained sandbox, or the run waits for a free one. One run holds three
+slots: the work sprite, its check sprite and the base sprite.
 
 For `kiln` and `e2b`, the vCPUs and the memory of each sandbox are optional. Empty fields
 use 4 vCPUs and 4096 MB. Kiln does not refuse a size the host cannot hold, so

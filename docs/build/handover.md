@@ -6,7 +6,9 @@ This file records where the build stopped. `decisions.md` is the authoritative r
 
 Release 0.44.0 holds four specs: `docs/specs/check-file-policy.md` (#245), `docs/specs/unattended-runs.md` (#246), `docs/specs/test-review.md` (#247) and `docs/specs/sayso-early-review.md` (#251). No live check of the four ran: their rows of `docs/build/live-matrix.md` are `not run`, and the features stay in Preview until they pass. Release 0.44.1 corrects the original tests run (#253, DI-21.569) and adds no migration. No deploy was made for either.
 
-Release 0.45.0 holds five changes: the token and turn totals of a Claude Code session (#240), `docs/specs/session-progress.md` (#242), `docs/specs/hidden-ticket-text.md`, `docs/specs/host-credential-health.md` (#238) and `docs/specs/read-transcripts.md` (#241). The first three are in #256, the others in #257 and #255. No live check of them ran: their rows of `docs/build/live-matrix.md` are `not run`. No deploy was made. Next: deploy 0.48.0 as `docs/operations.md` says, then run the rows of 0.44.0, 0.45.0, 0.45.1, 0.46.0, 0.47.0 and 0.48.0.
+Release 0.45.0 holds five changes: the token and turn totals of a Claude Code session (#240), `docs/specs/session-progress.md` (#242), `docs/specs/hidden-ticket-text.md`, `docs/specs/host-credential-health.md` (#238) and `docs/specs/read-transcripts.md` (#241). The first three are in #256, the others in #257 and #255. No live check of them ran: their rows of `docs/build/live-matrix.md` are `not run`. The test install runs 0.48.0 since 2026-12-25. Next: run the rows of 0.44.0, 0.45.0, 0.45.1, 0.46.0, 0.47.0 and 0.48.0.
+
+`docs/specs/docs-site.md` (#272) is built on `feat/docs-site` (DI-21.635 to DI-21.642): the site in `site/`, the generated reference pages and `just docs`, `docs-shots`, `docs-judge` and `docs-deploy`. The workflow `docs.yml` deploys nothing until the repository has the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. After each UI change, run `just docs-shots`. After each change of a feature, change its page and run `just docs-judge truth <page>`.
 
 Release 0.45.1 holds `docs/specs/signal-source-headers.md` (#260, issues 217 and 218).
 

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The documentation site https://factoree-docs.pages.dev. It says what Factoree is, how it works stage by stage, and how to install, connect, run and repair it, with screenshots and diagrams. A coding agent reads the same pages as Markdown from `/llms.txt` (docs/specs/docs-site.md, DI-21.635 to DI-21.642).
+- Each operation of the HTTP API has a summary and says who may call it.
+
+### Changed
+
+- `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
+
 ## [0.48.0] - 2026-12-24
 
 ### Added

@@ -6,6 +6,8 @@ An agent claim is never evidence. Factoree runs the checks itself and decides fr
 
 Factoree is a Temporal worker and an HTTP API in TypeScript on Node 24, with PostgreSQL for its state. One image, `ghcr.io/alternayte/factoree`, holds both.
 
+**Documentation: https://factoree-docs.pages.dev.** It says what Factoree is, how it works, and how to install, connect, run and repair it. A coding agent can start from [llms.txt](https://factoree-docs.pages.dev/llms.txt).
+
 ## Requirements
 
 Factoree needs a Linear workspace and a GitHub organisation or user account. You delegate work and answer Factoree's questions in Linear. GitHub holds the code and the pull requests. Factoree does not support other work sources.
@@ -34,64 +36,7 @@ helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.48.0 
   --set publicURL=https://factoree.example.com
 ```
 
-[`deploy/helm/factoree/values.yaml`](deploy/helm/factoree/values.yaml) lists every value: the Temporal namespace, task queue and API key, resources, the ingress and the image tag.
-
-[docs/operations.md](docs/operations.md) tells you what to back up, how to restore, how to rotate the master key, and what to size.
-
-## Environment
-
-The environment holds only infrastructure. Factoree keeps every other setting in its database, and you change it in the web UI.
-
-| Variable | Purpose |
-|---|---|
-| `FACTOREE_DATABASE_URL` | The PostgreSQL URL. |
-| `FACTOREE_MASTER_KEY` | 32 bytes of hexadecimal. It encrypts the stored credentials. |
-| `FACTOREE_MASTER_KEY_PREVIOUS` | The old master key during a key rotation. Leave it empty otherwise. [docs/operations.md](docs/operations.md) gives the steps. |
-| `FACTOREE_TEMPORAL_ADDRESS` | The Temporal frontend, for example `temporal:7233`. |
-| `FACTOREE_TEMPORAL_NAMESPACE` | The Temporal namespace. The default is `default`. |
-| `FACTOREE_TEMPORAL_TASK_QUEUE` | The Temporal task queue. The default is `factoree`. |
-| `FACTOREE_TEMPORAL_API_KEY` | The API key of a Temporal Cloud namespace. Leave it empty for a self-hosted Temporal. |
-| `FACTOREE_PUBLIC_URL` | The external base URL of the API. |
-| `FACTOREE_PORT` | The port of the API. The default is `3000`. |
-| `FACTOREE_WORKER_PORT` | The port of the worker `/healthz`, `/readyz` and `/metrics`. The default is `3001`. It has no auth, so publish it to no public network. |
-| `FACTOREE_LOG_LEVEL` | `debug`, `info`, `warn` or `error`. |
-
-## Quickstart
-
-1. Read the setup token from the API log. On a database with no finished setup, each start of the API writes one line with a new token:
-
-   ```sh
-   docker compose logs api | grep "enter the setup token"
-   ```
-
-   The line reads `setup is not complete. Open <FACTOREE_PUBLIC_URL>/setup and enter the setup token <token>`. A restart of the API replaces the token.
-
-2. Open `<FACTOREE_PUBLIC_URL>/setup` and enter the token.
-3. **GitHub App.** Factoree creates its GitHub App from a manifest. GitHub asks you to confirm and returns to setup.
-4. **Linear app.** In Linear, create an OAuth application (Settings, API, OAuth applications) with the two callback URLs and the webhook URL that the step shows. Enter its client ID, client secret and webhook signing secret, then install the app in your Linear workspace.
-5. **GitHub App install.** Install the App on the accounts that own the repositories that Factoree changes.
-6. **Sandbox provider.** Choose Kiln, E2B or Fly Sprites and enter its URL and key. A released image pins its sandbox image, so the image field can stay empty. Set the live sandbox limit to the limit of your provider account.
-7. **First product.** Choose a Linear team. Enter the model and, if the model needs one, its API key. The product starts at L2 unless you choose another level.
-8. **Finish.** The setup token stops working. From then on, sign in with Linear. A Linear workspace admin is a Factoree admin and changes the install and product settings in the UI. Scripts send an API key from the API keys screen as `Authorization: Bearer <key>`.
-9. Add a `.factoree/config.yaml` to a repository that the GitHub App can reach. Start from [`examples/node-web-app`](examples/node-web-app/.factoree/config.yaml) or [`examples/go-service`](examples/go-service/.factoree/config.yaml).
-10. Delegate a Linear issue of the product's team to Factoree. Factoree posts its progress on the issue. When the change passes every check, it links the pull request and posts the proof pack.
-
-A product runs at most `maxConcurrentRuns` runs at one time, 2 by default. A run over the limit waits in the state `QUEUED`, and the issue shows `Queued: N runs ahead.` Factoree never starts more live sandboxes than the live sandbox limit. At the limit it deletes its oldest retained sandbox, or it waits for a free one.
-
-## The image
-
-The image has these commands:
-
-| Command | Purpose |
-|---|---|
-| `api` | Start the HTTP API. |
-| `worker` | Start the Temporal worker. |
-| `migrate` | Apply the database migrations. |
-| `upgrade-check` | Exit 78 when an open run cannot replay on this release. |
-| `rotate-key` | Re-encrypt every stored credential from `FACTOREE_MASTER_KEY_PREVIOUS` to `FACTOREE_MASTER_KEY`. |
-| `--version` | Print the version, the commit and the build date. |
-
-`GET /version` on the API returns the same values. Each release pins the digest of its sandbox image, `ghcr.io/alternayte/factoree-sandbox`, in the image.
+Then open `<FACTOREE_PUBLIC_URL>/setup` with the setup token from the API log. [Get started](https://factoree-docs.pages.dev/start/requirements/) gives every step: TLS in front, the first setup, the first repository and the first run.
 
 ## Preview features
 
@@ -117,20 +62,18 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `unattended-runs`: [Unattended runs](docs/specs/unattended-runs.md)
 <!-- preview-features:end -->
 
-## Documentation
+## Develop Factoree
 
 | Document | What it holds |
 |---|---|
-| [docs/factoree-sdd.md](docs/factoree-sdd.md) | The design. |
-| [docs/specs/](docs/specs/) | The specs that amend the design. |
-| [docs/architecture.md](docs/architecture.md) | The architecture. |
-| [docs/operations.md](docs/operations.md) | Backup, restore, master key rotation and sizing. |
-| [docs/build/live-matrix.md](docs/build/live-matrix.md) | Each live check of each spec, with its state and evidence. |
-| [docs/quickstart.md](docs/quickstart.md) | One live run from a checkout, for development. |
-| [docs/repository-readiness.md](docs/repository-readiness.md) | What a repository needs before setup, and how a new app goes from a design doc to pull requests. |
-| [examples/](examples/) | `.factoree/config.yaml` files to start from. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to build, test and submit a change. |
 | [TESTING.md](TESTING.md) | The test layers and the release checks. |
+| [docs/quickstart.md](docs/quickstart.md) | One live run from a checkout. |
+| [docs/factoree-sdd.md](docs/factoree-sdd.md) | The design. |
+| [docs/specs/](docs/specs/) | The specs that amend the design. |
+| [docs/build/live-matrix.md](docs/build/live-matrix.md) | Each live check of each spec, with its state and evidence. |
+| [site/README.md](site/README.md) | How to change the documentation site. |
+| [examples/](examples/) | `.factoree/config.yaml` files to start from. |
 | [SECURITY.md](SECURITY.md) | How to report a security defect. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed. |
 
