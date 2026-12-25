@@ -15,11 +15,11 @@ The run page names the end reason, the stage and the fault that caused it, above
 
 1. **Read the status and the end reason in the header.** A status such as `WAITING_FOR_BLOCKERS` means that the run did not start yet: see [Runs that wait](/troubleshoot/runs-that-wait/). For an end reason such as `VERIFICATION_FAILED`, [End reasons](/reference/end-reasons/) gives the action.
 
-   <Shot name="run-header" alt="The header of a run page with the title of the issue, the status, the product and the button of an admin." />
+   <Shot name="run-header" alt="The header of a run page with the title of the issue, the status and the product." />
 
 2. **Read the box "Why it ended".** Its title names the stage and the attempt. The box holds the failure message and the [run event](/reference/glossary/) that caused the end. For a command, it shows the command, the exit code and the end of its output. When Factoree recorded no fault, the box says "Factoree recorded no fault event for this end."
 
-   <Shot name="run-failed-diagnosis" alt="The diagnosis of a failed run: the message, the cause, the failed command with its exit code and the end of its output." />
+   <Shot name="run-failed-diagnosis" alt="The diagnosis of a failed run: the message, the cause, the failed command with its exit code and the denied host." />
 
 3. **Read the hosts in that box.** "Denied by the egress log" is a fact: the sandbox tried the host and the allow list refused it. "Hosts in the output that the allow list does not hold" is a guess from the text of the output. Kiln and E2B record the hosts. Fly Sprites records none, and the box then says "This sandbox provider records no egress, so no denied host is known."
 
