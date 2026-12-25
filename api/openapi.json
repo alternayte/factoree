@@ -21288,6 +21288,124 @@
         }
       }
     },
+    "/admin/github-installations": {
+      "put": {
+        "operationId": "putGitHubInstallation",
+        "summary": "Binds a GitHub App installation to a workspace and reads its repositories",
+        "tags": [
+          "workspaces"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "linearWorkspaceId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "githubInstallationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "accountLogin": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "linearWorkspaceId",
+                  "githubInstallationId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tenantId": {
+                      "type": "string"
+                    },
+                    "githubInstallationId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tenantId",
+                    "githubInstallationId"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/products/{id}/repository-setups": {
       "get": {
         "operationId": "listRepositorySetups",
@@ -28595,6 +28713,9 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "linearTokenRefused": {
+                            "type": "boolean"
+                          },
                           "tenantId": {
                             "type": "string"
                           },
@@ -28609,6 +28730,7 @@
                           }
                         },
                         "required": [
+                          "linearTokenRefused",
                           "tenantId",
                           "linearWorkspaceId",
                           "workspaceName",
@@ -29116,6 +29238,10 @@
                       "apiBaseUrl": {
                         "type": "string",
                         "format": "uri"
+                      },
+                      "webhookSecret": {
+                        "type": "string",
+                        "minLength": 1
                       }
                     },
                     "additionalProperties": false
@@ -29839,6 +29965,12 @@
                               "refreshable": {
                                 "type": "boolean"
                               },
+                              "refusedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
                               "scopes": {
                                 "type": "array",
                                 "items": {
@@ -29849,6 +29981,7 @@
                             "required": [
                               "expiresAt",
                               "refreshable",
+                              "refusedAt",
                               "scopes"
                             ]
                           },

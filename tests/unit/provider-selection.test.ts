@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   SandboxProviderSelector,
+  selectionOrder,
   type ProviderSelectionPorts,
   type ProviderSelectionRequest,
   type ProviderUsage,
@@ -187,5 +188,12 @@ describe("SandboxProviderSelector.selectForSetup", () => {
     });
     expect(await new SandboxProviderSelector(value).selectForSetup(request(), NOW)).toBe("e2b");
     expect(holds).toEqual([]);
+  });
+});
+
+describe("the order of providers with one priority", () => {
+  it("shares the load between providers that have no limit", () => {
+    const providers = [provider("a", { maxLive: null }), provider("b", { maxLive: null })];
+    expect(selectionOrder(providers, { a: { live: 3, retained: 0 } }).map(({ id }) => id)).toEqual(["b", "a"]);
   });
 });

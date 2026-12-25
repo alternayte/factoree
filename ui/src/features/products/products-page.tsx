@@ -9,6 +9,7 @@ import { Field, FieldGrid, Input, Select } from "@/components/form";
 import { Alert, Badge, Empty, ErrorAlert, PageHeader, Section, SkeletonTable, TableCard } from "@/components/layout";
 import { ApiError } from "@/lib/api";
 import { useMe, type Membership } from "@/lib/session";
+import { LinearTokenAlert } from "@/features/workspaces/linear-token-alert";
 import { pickWorkspace } from "@/lib/workspace";
 import { WorkspacePicker } from "./workspace-picker";
 
@@ -41,6 +42,7 @@ export function ProductsPage({ ws }: { ws?: string }) {
           ) : null
         }
       />
+      <LinearTokenAlert workspace={workspace} />
       <div className="mb-5">
         <WorkspacePicker memberships={memberships} current={workspace} />
       </div>

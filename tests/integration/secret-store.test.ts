@@ -105,6 +105,10 @@ describe("a product copy", () => {
       linearTeamId: "team-src",
     });
     await products.activate(tenant.id, source.id, "L2");
+    // Issue #274. The page shows the caps a run applies, and a save of the page does not remove them.
+    expect(source.riskCaps).toMatchObject({ security: "L2", payments: "L2" });
+    await products.updatePolicy(tenant.id, source.id, { riskCaps: source.riskCaps! });
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: source.id } })).riskCaps).toBeNull();
     await products.updatePolicy(tenant.id, source.id, { riskCaps: { billing: "L1" }, allowedDomains: ["api.example.com"] });
     await products.updateSettings(tenant.id, source.id, { model: "anthropic/claude-sonnet-4-5", maxConcurrentRuns: 3 });
     await secrets.put(tenant.id, source.id, "API_TOKEN", "s3cret", { kind: "test" });

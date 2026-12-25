@@ -36,6 +36,9 @@ const signalStop = vi.fn<(workflowId: string, request?: StopRequest) => Promise<
 // Every workspace the tests name, except the one a test names to prove a stranger is refused.
 const WORKSPACES = ["ws-context", "ws-context-other", "ws-1", "ws-admin", "ws-bad-skills", "ws-claim", "ws-fields", "ws-github-bind", "ws-github-owner", "ws-github-thief", "ws-kind", "ws-other", "ws-owner", "ws-refuse", "ws-remove", "ws-remove-other", "ws-remove-owner", "ws-repos", "ws-run-owner", "ws-run-sessions", "ws-secret", "ws-skills", "ws-sessions", "ws-sessions-other"];
 
+/** The installations whose repositories a route asked Factoree to read. */
+const synced: string[] = [];
+
 // The route resolves a team key through Linear. This test double never calls the network: it
 // answers a team for a key it was told to resolve, and null for one it was told to refuse.
 const fakeLinearTeams = (refuseKeys: string[] = []): LinearTeamLookup => ({
@@ -87,7 +90,7 @@ beforeAll(async () => {
       fakeLinearTeams(["NOPE"]),
       createLogger({ level: "error", redactor: new Redactor(), sink: () => undefined }),
     ),
-    startInstallationSync: () => Promise.reject(new Error("unused")),
+    startInstallationSync: (input) => (synced.push(input.githubInstallationId), Promise.resolve()),
     recordPullRequestPreview: () => Promise.reject(new Error("unused")),
   };
   app = buildServer(serverOptions);
@@ -753,6 +756,7 @@ describe("the GitHub installation binding endpoint", () => {
       payload: { linearWorkspaceId: "ws-github-bind", githubInstallationId: "9001", accountLogin: "acme" },
     });
     expect(bound.statusCode).toBe(200);
+    expect(synced).toContain("9001");
 
     const row = await prisma.gitHubInstallation.findUniqueOrThrow({ where: { githubInstallationId: "9001" } });
     expect(row.accountLogin).toBe("acme");

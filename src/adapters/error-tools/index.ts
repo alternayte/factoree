@@ -30,7 +30,7 @@ export const openErrorTool: OpenErrorTool = async (source, secret) => {
     const values = new Map<string, string | null>();
     for (const name of signalHeaderSecrets(headers)) {
       const value = await secret(name);
-      if (value === null || value.trim() === "") throw new ErrorToolError(`The product holds no secret ${name}. Add it as a service credential for ${TOOL_LABELS[input.tool]}.`, `the product secret ${name}`);
+      if (value === null || value.trim() === "") throw new ErrorToolError(`The product holds no secret ${name}. Enter it again in the ${TOOL_LABELS[input.tool]} source, under Error sources.`, `the product secret ${name}`);
       values.set(name, value);
     }
     try {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   LinearInstallationError,
+  RefreshRefusedError,
   LinearTokenProvider,
 } from "~/domain/products/linear-token-provider.js";
 import type { InstallationInput, InstallationRecord, TenantRegistry } from "~/domain/products/tenant-registry.js";
@@ -114,7 +115,7 @@ describe("LinearTokenProvider", () => {
       clock: () => new Date("2026-08-29T00:00:00Z").getTime(),
     });
 
-    await expect(provider.tokenFor("ws-1")).rejects.toThrow(/Settings > Install/);
+    await expect(provider.tokenFor("ws-1")).rejects.toThrow(/Press Reconnect/);
   });
 
   it("keeps serving a token that still works when the refresh fails", async () => {
@@ -124,5 +125,27 @@ describe("LinearTokenProvider", () => {
     const provider = new LinearTokenProvider({ tenants, oauth, logger });
 
     await expect(provider.tokenFor("ws-1", { force: false })).resolves.toBe("old-access");
+  });
+
+  // Issue #273. A token from before Linear's expiring tokens has no expiry, and Linear refuses it.
+  it("tells a token that Linear refuses from a Linear that does not answer", async () => {
+    const { tenants } = registry(installation({ expiresAt: null, refreshToken: null }));
+    const dead = new LinearTokenProvider({ tenants, oauth: { refresh: vi.fn() }, logger });
+    await expect(dead.check("ws-1", () => Promise.resolve(false))).resolves.toBe("refused");
+    await expect(dead.check("ws-1", () => Promise.resolve(true))).resolves.toBe("accepted");
+    await expect(dead.check("ws-1", () => Promise.reject(new Error("the Linear API answered 503")))).rejects.toThrow("503");
+
+    const expired = registry(installation()).tenants;
+    const down = new LinearTokenProvider({ tenants: expired, oauth: { refresh: vi.fn().mockRejectedValue(new Error("answered 502")) }, logger });
+    await expect(down.check("ws-1", () => Promise.resolve(true))).rejects.toThrow(LinearInstallationError);
+    const ended = new LinearTokenProvider({ tenants: expired, oauth: { refresh: vi.fn().mockRejectedValue(new RefreshRefusedError("answered 400")) }, logger });
+    await expect(ended.check("ws-1", () => Promise.resolve(true))).resolves.toBe("refused");
+  });
+
+  it("takes the pair that another process stored while its own refresh failed", async () => {
+    const reads = [installation(), installation({ accessToken: "new-access" })];
+    const tenants = { ...registry(null).tenants, getInstallation: () => Promise.resolve(reads.shift() ?? null) };
+    const provider = new LinearTokenProvider({ tenants, oauth: { refresh: vi.fn().mockRejectedValue(new RefreshRefusedError("answered 400")) }, logger });
+    await expect(provider.tokenFor("ws-1")).resolves.toBe("new-access");
   });
 });

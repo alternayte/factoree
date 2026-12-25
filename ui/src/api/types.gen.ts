@@ -5016,6 +5016,52 @@ export type ListBudgetWarningsResponses = {
 
 export type ListBudgetWarningsResponse = ListBudgetWarningsResponses[keyof ListBudgetWarningsResponses];
 
+export type PutGitHubInstallationData = {
+  body: {
+    linearWorkspaceId: string;
+    githubInstallationId: string;
+    accountLogin?: string;
+  };
+  path?: never;
+  query?: never;
+  url: "/admin/github-installations";
+};
+
+export type PutGitHubInstallationErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: unknown;
+  };
+};
+
+export type PutGitHubInstallationError = PutGitHubInstallationErrors[keyof PutGitHubInstallationErrors];
+
+export type PutGitHubInstallationResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    tenantId: string;
+    githubInstallationId: string;
+  };
+};
+
+export type PutGitHubInstallationResponse = PutGitHubInstallationResponses[keyof PutGitHubInstallationResponses];
+
 export type ListRepositorySetupsData = {
   body?: never;
   path: {
@@ -6844,6 +6890,7 @@ export type GetMeResponses = {
     image: string | null;
     apiKeyId: string | null;
     memberships: Array<{
+      linearTokenRefused: boolean;
       tenantId: string;
       linearWorkspaceId: string;
       workspaceName: string;
@@ -6979,6 +7026,7 @@ export type UpdateInstallSettingsData = {
     github?: {
       baseUrl?: string;
       apiBaseUrl?: string;
+      webhookSecret?: string;
     };
     linear?: {
       clientId?: string;
@@ -7182,6 +7230,7 @@ export type ListWorkspacesResponses = {
     linearInstallation: {
       expiresAt: string | null;
       refreshable: boolean;
+      refusedAt: string | null;
       scopes: Array<string>;
     } | null;
     githubInstallations: Array<{

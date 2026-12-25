@@ -52,12 +52,6 @@ preview:
 #     stepTimeoutSeconds: 30
 #     scenarioTimeoutSeconds: 180
 
-# The sandbox image ships opencode, so every role runs on it. claude needs a sandbox with Claude Code.
-agents:
-  implementer: opencode
-  validator: opencode
-  reviewer: opencode
-
 # One budget of implementer repairs covers the whole run. Without this block the run takes the
 # repair budget of the product page. A value here replaces it for this repository.
 # repair:

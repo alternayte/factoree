@@ -11,6 +11,8 @@ export interface Membership {
   tenantId: string;
   linearWorkspaceId: string;
   workspaceName: string;
+  /** Issue #273. Linear refuses the stored token of this workspace. */
+  linearTokenRefused: boolean;
   /** A Linear workspace admin is a Factoree admin of that workspace. */
   admin: boolean;
 }
@@ -79,13 +81,14 @@ export const principalFor = async (
   if (accounts.length === 0) return null;
   const members = await prisma.linearMember.findMany({
     where: { linearUserId: { in: accounts.map((account) => account.accountId) } },
-    include: { tenant: true },
+    include: { tenant: { include: { installations: { select: { tokenRefusedAt: true } } } } },
   });
   if (members.length === 0) return null;
   const memberships = members.map((member) => ({
     tenantId: member.tenantId,
     linearWorkspaceId: member.tenant.linearWorkspaceId,
     workspaceName: member.tenant.name,
+    linearTokenRefused: member.tenant.installations.some((installation) => installation.tokenRefusedAt !== null),
     admin: member.admin,
   }));
   return {

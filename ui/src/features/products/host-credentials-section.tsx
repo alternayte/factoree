@@ -129,8 +129,8 @@ export function HostCredentialsSection({
       }
     >
       <p className="t-hint mb-3">
-        Use read-only tokens. Kiln sends a credential on GET and HEAD only, so a publish leaves with no key. E2B cannot
-        narrow by method, so on E2B a write-capable token can publish.
+        Use read-only tokens. Kiln sends a registry login or a header on GET and HEAD only, so a publish leaves with no key. GitHub
+        git access also covers POST, because a git fetch needs it. E2B cannot narrow by method, so on E2B a write-capable token can publish.
       </p>
       {editing !== null ? (
         <CredentialForm

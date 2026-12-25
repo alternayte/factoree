@@ -303,6 +303,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
               : {
                   expiresAt: iso(installation.expiresAt),
                   refreshable: installation.refreshTokenCipher !== null,
+                  refusedAt: iso(installation.tokenRefusedAt),
                   scopes: installation.scopes,
                 },
           githubInstallations: row.githubInstallations.map((github) => ({
@@ -422,6 +423,7 @@ export const registerSettingsRoutes = (app: FastifyInstance, dependencies: Setti
   app.delete<{ Params: { id: string } }>(
     "/admin/api-keys/:id",
     {
+      config: { ownData: true },
       schema: {
         tags: ["api-keys"],
         operationId: "revokeApiKey",

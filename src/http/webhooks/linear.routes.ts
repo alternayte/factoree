@@ -39,7 +39,8 @@ export const registerLinearWebhookRoutes = (
     });
     if (!verified.ok) {
       dependencies.logger.warn("rejected Linear webhook", { step: "receive", reason: verified.reason });
-      await dependencies.webhookHealth?.unauthorized("linear");
+      // A stale timestamp has a valid signature. The clock or the delivery is late, not the secret wrong.
+      if (verified.reason !== "stale_timestamp") await dependencies.webhookHealth?.unauthorized("linear");
       return reply.code(401).send({ error: verified.reason });
     }
     await dependencies.webhookHealth?.accepted("linear");

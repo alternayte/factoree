@@ -228,6 +228,8 @@ describe("the sign-in membership hook", () => {
     expect(authorize(member!, request("GET", "org-admins"))).toBeNull();
     expect(authorize(member!, request("PUT", "org-admins"))?.status).toBe(403);
     expect(authorize(admin!, request("GET", "org-elsewhere"))?.status).toBe(403);
+    // A member without the admin role still revokes the member's own API key.
+    expect(authorize(member!, { method: "DELETE", query: {}, body: undefined, routeOptions: { config: { ownData: true } } } as unknown as FastifyRequest)).toBeNull();
 
     // The guard and the route must read the same workspace, so a call that names two is refused.
     const two = (query: unknown, body: unknown) =>

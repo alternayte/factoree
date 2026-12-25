@@ -19,11 +19,18 @@ export interface LinearOAuthPort {
 }
 
 export class LinearInstallationError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** True when no later try can help. False when the token endpoint gave no answer about the token. */
+    readonly refused = true,
+  ) {
     super(message);
     this.name = "LinearInstallationError";
   }
 }
+
+/** Linear refuses the refresh token itself. Another failure of the endpoint can pass. */
+export class RefreshRefusedError extends Error {}
 
 /**
  * A Linear access token lives for twenty-four hours. A worker runs for weeks, so every Run after
@@ -77,20 +84,34 @@ export class LinearTokenProvider {
     if (!mustRefresh) return installation.accessToken;
 
     const refreshed = await this.refresh(installation, linearWorkspaceId);
-    if (refreshed !== null) return refreshed;
+    if (typeof refreshed === "string") return refreshed;
 
     if (options.force === true || installation.expiresAt !== null) {
       throw new LinearInstallationError(
         `The Linear access token of workspace ${linearWorkspaceId} expired, and Factoree could ` +
-          "not refresh it. Install the Linear app again from the Workspaces screen, and store the " +
-          "Linear client id and secret in Settings > Install, so a later token refreshes on its own.",
+          "not refresh it. Press Reconnect for the workspace on the Workspaces page.",
+        refreshed.refused,
       );
     }
     return installation.accessToken;
   }
 
-  /** Returns the new access token, or null when no refresh was possible. */
-  private async refresh(installation: InstallationRecord, workspaceId: string): Promise<string | null> {
+  /**
+   * Issue #273. One check of the token of a workspace. It refreshes an expired token, so the refresh
+   * token of an idle workspace does not expire, and it answers whether Linear refuses the token.
+   */
+  async check(linearWorkspaceId: string, accepts: (token: string) => Promise<boolean>): Promise<"accepted" | "refused"> {
+    try {
+      const accepted = (await accepts(await this.tokenFor(linearWorkspaceId))) || (await accepts(await this.tokenFor(linearWorkspaceId, { force: true })));
+      return accepted ? "accepted" : "refused";
+    } catch (error) {
+      if (error instanceof LinearInstallationError && error.refused) return "refused";
+      throw error;
+    }
+  }
+
+  /** Returns the new access token, or why no refresh was possible. */
+  private async refresh(installation: InstallationRecord, workspaceId: string): Promise<string | { refused: boolean }> {
     const oauth = this.options.oauth;
     if (oauth === null || installation.refreshToken === null) {
       this.options.logger.warn("the Linear token cannot refresh", {
@@ -99,19 +120,22 @@ export class LinearTokenProvider {
         // The reason names configuration, never a token value. SDD section 60.
         reason: oauth === null ? "no_oauth_client" : "no_refresh_token",
       });
-      return null;
+      return { refused: true };
     }
 
     let result: RefreshedLinearToken;
     try {
       result = await oauth.refresh(installation.refreshToken);
     } catch (error) {
+      // The API and the worker refresh the same row. The loser of a race takes the pair the winner stored.
+      const stored = await this.options.tenants.getInstallation(workspaceId);
+      if (stored !== null && stored.accessToken !== installation.accessToken) return stored.accessToken;
       this.options.logger.warn("the Linear token refresh failed", {
         step: "linear_token",
         linear_workspace_id: workspaceId,
         reason: error instanceof Error ? error.message : String(error),
       });
-      return null;
+      return { refused: error instanceof RefreshRefusedError };
     }
 
     await this.options.tenants.putInstallation({

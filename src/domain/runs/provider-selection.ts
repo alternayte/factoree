@@ -69,6 +69,9 @@ const describeMinimum = (minimum: SandboxMinimum): string =>
 export const roomOf = (provider: Pick<SandboxProviderSettings, "maxLive">, usage: ProviderUsage | undefined): number =>
   provider.maxLive === null ? Number.POSITIVE_INFINITY : provider.maxLive - (usage?.live ?? 0) + (usage?.retained ?? 0);
 
+/** The provider with more room first. Infinity minus Infinity is no number, so equal room answers 0 first. */
+const byRoom = (left: number, right: number): number => (left === right ? 0 : right - left);
+
 /**
  * The order to try providers in: the best priority first, and among equal priorities the one with
  * the most free slots, so fixed hosts of one priority share the load and a worse priority takes
@@ -81,7 +84,9 @@ export const selectionOrder = (
   [...providers].sort(
     (left, right) =>
       left.priority - right.priority ||
-      roomOf(right, usage[right.id]) - roomOf(left, usage[left.id]) ||
+      byRoom(roomOf(left, usage[left.id]), roomOf(right, usage[right.id])) ||
+      // Two providers with no limit have equal room, so the one with fewer live sandboxes goes first.
+      (usage[left.id]?.live ?? 0) - (usage[right.id]?.live ?? 0) ||
       left.name.localeCompare(right.name) ||
       left.id.localeCompare(right.id),
   );
@@ -130,8 +135,8 @@ export class SandboxProviderSelector {
     if (candidates.length === 0) {
       throw new RunConfigurationError(
         request.allowedProviderIds.length === 0
-          ? "The install settings hold no enabled sandbox provider that Factoree can use. Check the sandbox providers in Settings > Install."
-          : `The product allows the sandbox providers ${request.allowedProviderIds.join(", ")}, and none of them is enabled and complete. Change the product's sandbox providers, or the providers in Settings > Install.`,
+          ? "The install settings hold no enabled sandbox provider that Factoree can use. Check the sandbox providers in Install settings."
+          : `The product allows the sandbox providers ${request.allowedProviderIds.join(", ")}, and none of them is enabled and complete. Change the product's sandbox providers, or the providers in Install settings.`,
       );
     }
     // docs/specs/sandbox-memory-and-size.md. A provider below the size the repository needs cannot
@@ -142,7 +147,7 @@ export class SandboxProviderSelector {
       if (fitting.length === 0) {
         throw new RunConfigurationError(
           `The repository needs sandboxes of at least ${describeMinimum(minimum)} (the sandbox block of .factoree/config.yaml), and no sandbox provider it may use takes that size. ` +
-            `Provider maximum: ${candidates.map(describeMaximum).join("; ")}. Raise the maximum or the memory budget of a provider in Settings > Install, or lower the sandbox block.`,
+            `Provider maximum: ${candidates.map(describeMaximum).join("; ")}. Raise the maximum or the memory budget of a provider in Install settings, or lower the sandbox block.`,
         );
       }
       candidates = fitting;

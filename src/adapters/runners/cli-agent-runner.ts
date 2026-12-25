@@ -694,7 +694,7 @@ export abstract class CliAgentRunner implements AgentRunner {
       const said = this.cliOptions.redactor.redact(snapshot.stderr.trim().split("\n").slice(-3).join(" ").slice(-500));
       throw new RunConfigurationError(
         `The ${live.role} session could not start the runner "${this.name}" (exit code 127: ${said}). ` +
-          "The sandbox image does not hold it. Name an installed runner under agents in .factoree/config.yaml.",
+          "The sandbox image does not hold it. Choose an installed runner for this role on the product page.",
       );
     }
     const output = `${snapshot.stdout}\n${snapshot.stderr}`;

@@ -5,6 +5,8 @@ import { startLinearInstall } from "@/api/sdk.gen";
 import { Button } from "@/components/button";
 import { Alert, Badge, Empty, ErrorAlert, PageHeader, SkeletonTable, TableCard } from "@/components/layout";
 import { useMe } from "@/lib/session";
+import { GitHubInstallationForm } from "@/features/workspaces/github-installation-form";
+import { ReconnectButton } from "@/features/workspaces/linear-token-alert";
 import { formatDate } from "@/lib/utils";
 
 export function WorkspacesPage({ linearError }: { linearError?: string }) {
@@ -66,12 +68,15 @@ export function WorkspacesPage({ linearError }: { linearError?: string }) {
                   <td>
                     {w.linearInstallation ? (
                       <div className="flex flex-col items-start gap-1">
-                        <Badge tone="success">installed</Badge>
+                        {w.linearInstallation.refusedAt ? <Badge tone="danger">Linear refuses the token</Badge> : <Badge tone="success">installed</Badge>}
                         <div className="t-hint">
-                          {w.linearInstallation.expiresAt
-                            ? `Token expires ${formatDate(w.linearInstallation.expiresAt)}${w.linearInstallation.refreshable ? ", refreshable" : ""}`
-                            : "Token does not expire"}
+                          {w.linearInstallation.refusedAt
+                            ? `Since ${formatDate(w.linearInstallation.refusedAt)}`
+                            : w.linearInstallation.refreshable
+                              ? "Factoree refreshes the token"
+                              : "No refresh token is stored, so the token stops working when it expires"}
                         </div>
+                        {me.data?.operatorAdmin && (w.linearInstallation.refusedAt || !w.linearInstallation.refreshable) ? <ReconnectButton /> : null}
                       </div>
                     ) : (
                       <Badge tone="warning">not installed</Badge>
@@ -90,6 +95,7 @@ export function WorkspacesPage({ linearError }: { linearError?: string }) {
                     ) : (
                       <span className="text-mute">None</span>
                     )}
+                    {w.admin ? <GitHubInstallationForm linearWorkspaceId={w.linearWorkspaceId} /> : null}
                   </td>
                   <td className="text-right">
                     <Link to="/products" search={{ ws: w.linearWorkspaceId }} className="link t-value">

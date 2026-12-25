@@ -85,6 +85,9 @@ describe("setup input key of the registry mappings", () => {
 
   it("changes when a mapping is added or its target changes, so the next setup is not skipped", () => {
     const none = setupInputKeyOf(head, prompt);
+    // A setup after a denied host was allowed must run.
+    expect(setupInputKeyOf(head, prompt, ["cdn.example.com"])).not.toBe(none);
+    expect(setupInputKeyOf(head, prompt, ["b.example.com", "a.example.com"])).toBe(setupInputKeyOf(head, prompt, ["a.example.com", "b.example.com"]));
     const one = setupInputKeyOf(head, { ...prompt, registryMappings: [URL_MAPPING] });
     const moved = setupInputKeyOf(head, { ...prompt, registryMappings: [{ ...URL_MAPPING, target: "https://pkgs.acme-cloud.example/nuget2/v3/" }] });
     expect(new Set([none, one, moved]).size).toBe(3);

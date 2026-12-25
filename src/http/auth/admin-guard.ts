@@ -10,6 +10,10 @@ declare module "fastify" {
   interface FastifyRequest {
     principal?: Principal;
   }
+  interface FastifyContextConfig {
+    /** The route changes only what the caller owns, so a member needs no admin role for it. */
+    ownData?: boolean;
+  }
 }
 
 export interface AdminGuardDependencies {
@@ -75,7 +79,7 @@ export const authorize = (principal: Principal, request: FastifyRequest): { stat
     if (!isRead(request) && !membership.admin) return { status: 403, error: "a Linear workspace admin must make this change" };
     return null;
   }
-  if (!isRead(request) && !principal.memberships.some((membership) => membership.admin)) {
+  if (!isRead(request) && request.routeOptions?.config?.ownData !== true && !principal.memberships.some((membership) => membership.admin)) {
     return { status: 403, error: "a Linear workspace admin must make this change" };
   }
   return null;

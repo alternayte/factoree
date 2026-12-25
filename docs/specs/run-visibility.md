@@ -25,7 +25,7 @@ The control plane UI gets a Runs list and a Run detail page. They show why a run
 ## How I know it works
 - The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs.
 - The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2.
-- An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. A request with no session gets 404.
+- An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404.
 - The Temporal UI shows no terminate or signal action.
 - On a 1920 px wide window the Runs table and the product page use the width, centered, and no page is capped at 640 px.
 - `just verify` passes.

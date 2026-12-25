@@ -104,6 +104,7 @@ import {
   type Options,
   publishRunDraft,
   putContextSource,
+  putGitHubInstallation,
   putHostCredentials,
   putLinearApp,
   putProductSecret,
@@ -418,6 +419,9 @@ import type {
   PutContextSourceData,
   PutContextSourceError,
   PutContextSourceResponse,
+  PutGitHubInstallationData,
+  PutGitHubInstallationError,
+  PutGitHubInstallationResponse,
   PutHostCredentialsData,
   PutHostCredentialsError,
   PutHostCredentialsResponse,
@@ -1701,6 +1705,33 @@ export const listBudgetWarningsOptions = (options: Options<ListBudgetWarningsDat
     },
     queryKey: listBudgetWarningsQueryKey(options),
   });
+
+/**
+ * Binds a GitHub App installation to a workspace and reads its repositories
+ */
+export const putGitHubInstallationMutation = (
+  options?: Partial<Options<PutGitHubInstallationData>>,
+): UseMutationOptions<
+  PutGitHubInstallationResponse,
+  PutGitHubInstallationError,
+  Options<PutGitHubInstallationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PutGitHubInstallationResponse,
+    PutGitHubInstallationError,
+    Options<PutGitHubInstallationData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await putGitHubInstallation({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
 
 export const listRepositorySetupsQueryKey = (options: Options<ListRepositorySetupsData>) =>
   createQueryKey("listRepositorySetups", options);
