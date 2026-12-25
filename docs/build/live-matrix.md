@@ -184,6 +184,15 @@ Spec: [`docs/specs/claude-code-runner.md`](../specs/claude-code-runner.md).
 | 7 | A repository whose config holds an `agents` block runs, and the run log names the ignored block. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
 | 8 | An implementer `curl https://api.anthropic.com` succeeds in a claude session, and the same call fails in an opencode session. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 33b622c0923b14187ccbb74e5b5362081b5521b8 |
 
+## clear-visual-evidence
+
+Spec: [`docs/specs/clear-visual-evidence.md`](../specs/clear-visual-evidence.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 3 | A FAC run whose page changes gives a proof pack with a picture before, a picture after and one video. | not run | by hand |  |  |  |  |  |
+| 4 | A QA finding opens with its verdict, and a person can repeat it from the numbered steps. The video plays on a phone. | not run | by hand |  |  |  |  |  |
+
 ## commit-format
 
 Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).

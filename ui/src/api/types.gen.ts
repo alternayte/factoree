@@ -10571,6 +10571,12 @@ export type ReadQaFindingResponses = {
       url: string;
     } | null;
     createdAt: string;
+    words: {
+      verdict: string;
+      expected: string | null;
+      actual: string | null;
+      steps: Array<string>;
+    };
     description: string;
     source: {
       kind: "goal" | "doc" | "issue";
@@ -10597,6 +10603,7 @@ export type ReadQaFindingResponses = {
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;
+    hasVideo: boolean;
     countedOnId: string | null;
   };
 };
@@ -10624,6 +10631,28 @@ export type ReadQaFindingImageErrors = {
 };
 
 export type ReadQaFindingImageError = ReadQaFindingImageErrors[keyof ReadQaFindingImageErrors];
+
+export type ReadQaFindingVideoData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/qa/findings/{id}/video";
+};
+
+export type ReadQaFindingVideoErrors = {
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ReadQaFindingVideoError = ReadQaFindingVideoErrors[keyof ReadQaFindingVideoErrors];
 
 export type CreateQaFindingIssueData = {
   body: {
@@ -10689,6 +10718,12 @@ export type CreateQaFindingIssueResponses = {
       url: string;
     } | null;
     createdAt: string;
+    words: {
+      verdict: string;
+      expected: string | null;
+      actual: string | null;
+      steps: Array<string>;
+    };
     description: string;
     source: {
       kind: "goal" | "doc" | "issue";
@@ -10715,6 +10750,7 @@ export type CreateQaFindingIssueResponses = {
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;
+    hasVideo: boolean;
     countedOnId: string | null;
   };
 };
@@ -10780,6 +10816,12 @@ export type DismissQaFindingResponses = {
       url: string;
     } | null;
     createdAt: string;
+    words: {
+      verdict: string;
+      expected: string | null;
+      actual: string | null;
+      steps: Array<string>;
+    };
     description: string;
     source: {
       kind: "goal" | "doc" | "issue";
@@ -10806,6 +10848,7 @@ export type DismissQaFindingResponses = {
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;
+    hasVideo: boolean;
     countedOnId: string | null;
   };
 };

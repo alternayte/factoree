@@ -1,4 +1,5 @@
 import type { Logger } from "~/telemetry/logger.js";
+import { findingWords } from "./finding-words.js";
 import { isDelegable, QA_SWEEP_LABEL, REPLAYS, type QaFindingRecord } from "./qa-sweep.js";
 import { QA_REPRODUCTION_STATEMENT, routeOfEntry } from "./replay.js";
 
@@ -9,6 +10,16 @@ const block = (text: string, language = "text"): string => `\`\`\`${language}\n$
 const span = (text: string): string => `\`${text.replace(/[`\r\n]/g, "'")}\``;
 /** The words of an agent as plain sentences: no heading, no list and no mention that Linear would act on. */
 const plain = (text: string): string => text.replace(/^[\s#>*+-]+/gm, "").replace(/@/g, "@\u200b").replace(/\n{3,}/g, "\n\n").trim();
+
+/** Text of the app in a line of Markdown: no mark-up, no link, no mention and no second line. */
+const inline = (text: string): string =>
+  text
+    .replace(/\s+/g, " ")
+    .replace(/[\\`*_[\]<>#|~]/g, "\\$&")
+    .replace(/@/g, "@\u200b")
+    .replace(/:\/\//g, ":\u200b//")
+    .trim()
+    .slice(0, 600);
 
 const RESULT_LINES: Record<NonNullable<QaFindingRecord["result"]>, string> = {
   proven: `Factoree ran the check below ${String(REPLAYS)} times, each time in a new sandbox. It failed the same way each time.`,
@@ -30,15 +41,27 @@ export interface FindingIssueInput {
   pageUrl: string;
   /** The screenshot in Linear, or null. */
   imageUrl: string | null;
+  /** The video of the first run that failed, in Linear, or null. */
+  videoUrl: string | null;
 }
 
 /** docs/specs/qa-sweep.md. The issue of one finding. The acceptance criteria are the last section, so no other list joins them. */
-export const findingIssueDescription = ({ finding, areaName, pageUrl, imageUrl }: FindingIssueInput): string => {
+export const findingIssueDescription = ({ finding, areaName, pageUrl, imageUrl, videoUrl }: FindingIssueInput): string => {
+  const words = findingWords(finding);
   const route = finding.entry === null ? null : routeOfEntry(finding.entry);
   return [
     "## Goal",
     "",
     `Fix this defect in the repository ${span(finding.repositoryFullName)}.`,
+    "",
+    `**Verdict:** ${inline(words.verdict)}`,
+    "",
+    ...(words.expected === null ? [] : [`**Expected:** ${inline(words.expected)}`, ""]),
+    ...(words.actual === null ? [] : [`**Actual:** ${inline(words.actual)}`, ""]),
+    ...(words.steps.length === 0 ? [] : ["**Steps to reproduce:**", "", ...words.steps.map((step, index) => `${String(index + 1)}. ${inline(step)}`), ""]),
+    ...(videoUrl === null ? [] : [`[Video of the steps](${videoUrl})`, ""]),
+    ...(imageUrl === null ? [] : [`![The page of the finding](${imageUrl})`, ""]),
+    "**What the explorer says:**",
     "",
     plain(finding.description),
     "",
@@ -54,7 +77,6 @@ export const findingIssueDescription = ({ finding, areaName, pageUrl, imageUrl }
     "",
     ...(finding.entry === null ? [] : [block(JSON.stringify(finding.entry, null, 2), "json"), ""]),
     ...(finding.replays.length === 0 ? [] : ["What each run said:", "", block(finding.replays.map((run, index) => `${String(index + 1)}. ${run.reason}`).join("\n")), ""]),
-    ...(imageUrl === null ? [] : [`![The page of the finding](${imageUrl})`, ""]),
     ...(finding.verdict === null
       ? []
       : [
@@ -78,14 +100,15 @@ export interface QaIssuePort {
 
 export interface QaIssueStore {
   image(tenantId: string, findingId: string): Promise<{ contentType: string; bytes: Uint8Array } | null>;
+  video(tenantId: string, findingId: string): Promise<{ contentType: string; bytes: Uint8Array } | null>;
   recordIssue(findingId: string, issue: { id: string; identifier: string; url: string; createdBy: string | null; delegated: boolean }, now: Date): Promise<void>;
 }
 
 export interface QaIssueDependencies {
   findings: QaIssueStore;
   linear: QaIssuePort;
-  /** Puts a screenshot into the workspace and answers its URL. */
-  upload: (tenantId: string, image: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
+  /** Puts a screenshot or a video into the workspace and answers its URL. */
+  upload: (tenantId: string, file: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
   publicUrl: string;
   logger: Logger;
   now: Date;
@@ -104,22 +127,23 @@ export const createFindingIssue = async (
 ): Promise<{ id: string; identifier: string; url: string }> => {
   const { finding } = input;
   const { logger, findings } = dependencies;
-  const image = await findings.image(finding.tenantId, finding.id);
-  let imageUrl: string | null = null;
-  if (image !== null) {
+  const uploaded = async (file: { contentType: string; bytes: Uint8Array } | null, extension: string): Promise<string | null> => {
+    if (file === null) return null;
     try {
-      imageUrl = await dependencies.upload(finding.tenantId, { name: `finding-${finding.id}.png`, ...image });
+      return await dependencies.upload(finding.tenantId, { name: `finding-${finding.id}.${extension}`, ...file });
     } catch (error) {
-      // The issue links the page of the finding, which shows the screenshot too.
-      logger.warn("the screenshot of a finding did not reach Linear", { finding_id: finding.id, error: String(error), step: "qa_sweep" });
+      // The issue links the page of the finding, which shows the file too.
+      logger.warn("a file of a finding did not reach Linear", { finding_id: finding.id, content_type: file.contentType, error: String(error), step: "qa_sweep" });
+      return null;
     }
-  }
+  };
+  const [imageUrl, videoUrl] = [await uploaded(await findings.image(finding.tenantId, finding.id), "png"), await uploaded(await findings.video(finding.tenantId, finding.id), "webm")];
   const delegate = isDelegable(finding);
   const issue = await dependencies.linear.createIssue({
     id: finding.id,
     teamId: input.teamId,
     title: plain(finding.title).slice(0, 160),
-    description: findingIssueDescription({ finding, areaName: input.areaName, pageUrl: findingPageUrl(dependencies.publicUrl, finding.id), imageUrl }),
+    description: findingIssueDescription({ finding, areaName: input.areaName, pageUrl: findingPageUrl(dependencies.publicUrl, finding.id), imageUrl, videoUrl }),
     delegate,
     labels: [QA_SWEEP_LABEL],
   });

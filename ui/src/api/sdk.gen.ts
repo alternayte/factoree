@@ -320,6 +320,8 @@ import type {
   ReadQaFindingImageData,
   ReadQaFindingImageErrors,
   ReadQaFindingResponses,
+  ReadQaFindingVideoData,
+  ReadQaFindingVideoErrors,
   ReadQaSettingsData,
   ReadQaSettingsErrors,
   ReadQaSettingsResponses,
@@ -3493,6 +3495,31 @@ export const readQaFindingImage = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/qa/findings/{id}/image",
+    ...options,
+  });
+
+/**
+ * Read the video of a finding
+ *
+ * Answers a WebM video, or the part that a Range header names. You must be a member of the Linear workspace.
+ */
+export const readQaFindingVideo = <ThrowOnError extends boolean = false>(
+  options: Options<ReadQaFindingVideoData, ThrowOnError>,
+): RequestResult<unknown, ReadQaFindingVideoErrors, ThrowOnError> =>
+  (options.client ?? client).get<unknown, ReadQaFindingVideoErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/qa/findings/{id}/video",
     ...options,
   });
 

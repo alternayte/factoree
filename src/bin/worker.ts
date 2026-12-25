@@ -835,7 +835,7 @@ const worker = await Worker.create({
         }
       },
       linearIssues: linearIssuesOf,
-      uploadImage: async (tenantId, image) => (await new LinearEvidenceStorage(await linearFileUploadApiForTenant(tenantId)).put({ ...image, tenantId, runId: "qa-sweep", kind: "screenshot" })).storageRef,
+      uploadFile: async (tenantId, file) => (await new LinearEvidenceStorage(await linearFileUploadApiForTenant(tenantId)).put({ ...file, tenantId, runId: "qa-sweep", kind: file.contentType.startsWith("video/") ? "video" : "screenshot" })).storageRef,
       publicUrl: env.FACTOREE_PUBLIC_URL,
       redactor,
       logger,

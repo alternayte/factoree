@@ -164,7 +164,7 @@ describe("the Proof Pack body (proof-pack-and-visual-evidence.md)", () => {
   it("shows a screenshot inline and links the video", () => {
     const body = render({ assertions: [uiAssertion] });
     expect(body).toContain("![VAL-UI-001](https://uploads.linear.app/run-1/VAL-UI-001-final.png)");
-    expect(body).toContain("[VAL-UI-001 video](https://uploads.linear.app/run-1/VAL-UI-001.webm)");
+    expect(body).toContain("[Video of the check](https://uploads.linear.app/run-1/VAL-UI-001.webm)");
   });
 
   it("links no evidence a reader cannot open", () => {
@@ -360,5 +360,30 @@ describe("the default model warning (issue 6)", () => {
     expect(
       defaultModelWarning({ productModel: null, hasRunnerCredential: false, sessions: [{ runner: "claude", model: null }] }),
     ).toBeNull();
+  });
+});
+
+describe("the before and after pair (clear-visual-evidence.md)", () => {
+  const url = (name: string): string => `https://uploads.linear.app/run-1/${name}`;
+  const shot = (assertion: string, name: string, file: string) => ({ ...screenshot, source: `browser:${assertion}:screenshot:${name}`, storageRef: url(file) });
+  const base = (outcome: "fails_on_base" | "passes_on_base", pictures: ReturnType<typeof shot>[]) => ({ outcome, reason: "", buildNotChecked: false, evidence: {}, pictures });
+
+  it("leads with the check that failed on base, and links the pictures of the others on their lines", () => {
+    const body = render({
+      assertions: [
+        { ...uiAssertion, evidence: [shot("VAL-UI-001", "final", "one-after.png")], base: base("passes_on_base", [shot("VAL-UI-001", "final", "one-before.png")]) },
+        {
+          ...uiAssertion,
+          id: "VAL-UI-002",
+          evidence: [shot("VAL-UI-002", "form", "two-form.png"), shot("VAL-UI-002", "final", "two-after.png"), { ...screenshot, kind: "video" as const, storageRef: url("two.webm") }],
+          base: base("fails_on_base", [shot("VAL-UI-002", "final", "two-before.png")]),
+        },
+      ],
+    });
+    const [visual, checks] = [body.slice(body.indexOf("### Visual evidence"), body.indexOf("### Checks")), body.slice(body.indexOf("### Checks"))];
+    expect([...visual.matchAll(/\((https[^)]+)\)/g)].map((match) => match[1])).toEqual([url("two-before.png"), url("two-after.png"), url("two.webm")]);
+    expect(visual).toContain("1 of 2 visible changes.");
+    for (const file of ["one-before.png", "one-after.png", "two-form.png"]) expect(checks).toContain(url(file));
+    expect(checks).toContain(`[screenshot form](${url("two-form.png")})`);
   });
 });

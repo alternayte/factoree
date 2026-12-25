@@ -79,23 +79,30 @@ export interface QaSweepView extends QaSweepRecord {
   findings: number;
 }
 
+/** The origin of the video of a finding, beside its screenshots. */
+const VIDEO = "video";
+/** A larger video stays out of the database. */
+const MAX_VIDEO_BYTES = 16 * 1024 * 1024;
+
 export interface QaFindingView extends QaFindingRecord {
   productName: string;
   areaName: string | null;
   hasImage: boolean;
+  hasVideo: boolean;
 }
 
 const findingViewIncludes = {
   product: { select: { name: true } },
   area: { select: { name: true } },
-  images: { select: { id: true }, take: 1 },
+  images: { select: { origin: true } },
 } satisfies Prisma.QaFindingInclude;
 
 const toFindingView = ({ product, area, images, ...row }: Prisma.QaFindingGetPayload<{ include: typeof findingViewIncludes }>): QaFindingView => ({
   ...toFinding(row),
   productName: product.name,
   areaName: area?.name ?? null,
-  hasImage: images.length > 0,
+  hasImage: images.some(({ origin }) => origin !== VIDEO),
+  hasVideo: images.some(({ origin }) => origin === VIDEO),
 });
 
 /** docs/specs/qa-sweep.md. The settings, the sweeps, the areas, the sessions and the findings. */
@@ -354,10 +361,15 @@ export class PrismaQaSweepStore {
     return rows.map((row) => row.id);
   }
 
-  async saveReplays(findingId: string, runs: readonly ReplayRun[], image: Uint8Array | null): Promise<void> {
+  async saveReplays(findingId: string, runs: readonly ReplayRun[], evidence: { image: Uint8Array | null; video: Uint8Array | null }): Promise<void> {
     const { tenantId } = await this.prisma.qaFinding.update({ where: { id: findingId }, data: { replays: json(runs) }, select: { tenantId: true } });
-    if (image === null) return;
-    await this.prisma.qaFindingImage.createMany({ data: [{ tenantId, findingId, origin: "replay", contentType: "image/png", bytes: Uint8Array.from(image) }], skipDuplicates: true });
+    const { image, video } = evidence;
+    // Each origin is unique per finding, so the files of the first run that failed stay.
+    const data = [
+      ...(image === null ? [] : [{ tenantId, findingId, origin: "replay", contentType: "image/png", bytes: Uint8Array.from(image) }]),
+      ...(video === null || video.byteLength > MAX_VIDEO_BYTES ? [] : [{ tenantId, findingId, origin: VIDEO, contentType: "video/webm", bytes: Uint8Array.from(video) }]),
+    ];
+    if (data.length > 0) await this.prisma.qaFindingImage.createMany({ data, skipDuplicates: true });
   }
 
   /**
@@ -397,8 +409,12 @@ export class PrismaQaSweepStore {
 
   async image(tenantId: string, findingId: string): Promise<{ contentType: string; bytes: Uint8Array } | null> {
     // The screenshot of the first run that failed shows the defect itself, so it comes before the explorer's.
-    const row = await this.prisma.qaFindingImage.findFirst({ where: { tenantId, findingId }, orderBy: { origin: "desc" }, select: { contentType: true, bytes: true } });
+    const row = await this.prisma.qaFindingImage.findFirst({ where: { tenantId, findingId, origin: { not: VIDEO } }, orderBy: { origin: "desc" }, select: { contentType: true, bytes: true } });
     return row;
+  }
+
+  async video(tenantId: string, findingId: string): Promise<{ contentType: string; bytes: Uint8Array } | null> {
+    return this.prisma.qaFindingImage.findFirst({ where: { tenantId, findingId, origin: VIDEO }, select: { contentType: true, bytes: true } });
   }
 
   // Issues.

@@ -169,7 +169,7 @@ verify:
           return Promise.resolve({ id: input.id, identifier: `FAC-${String(issues.length)}`, url: "https://linear.invalid/FAC" });
         },
       }),
-    uploadImage: () => Promise.reject(new Error("no upload in this test")),
+    uploadFile: () => Promise.reject(new Error("no upload in this test")),
     publicUrl: "https://factoree.invalid",
     // The namespaces that hide the source need Linux.
     hideSource: () => Promise.resolve(sandbox),

@@ -67,6 +67,22 @@ A change can pass because it made a check weaker. Factoree looks for this in two
 
 **Changes to checks** on the product page decides what follows. The default, **Hold the merge**, keeps auto-merge off. See [Check file policy](/guides/configure/check-file-policy/).
 
+## Screenshots and videos
+
+Factoree takes each screenshot and video itself, while it runs a browser check.
+
+- **It waits for the finished page.** Before a screenshot, Factoree waits until the data, the images and the animations are done. The wait ends after 5 seconds, so a page that never settles does not fail a check.
+- **It shows the right place.** Factoree scrolls to the element that the check looked at and draws an outline around it.
+- **The video explains itself.** A pointer shows where Factoree clicks, and a label names each step. Each result stays long enough to read. Typed text is not in the label, because it can be a password.
+- **It shows both sides.** The [base run](/reference/glossary/#base-run) takes the same screenshots of the old version. So you see the page before and after the change.
+
+A check with two or more actions, such as a click and a text input, has a video. A check with fewer actions has only screenshots.
+
+<Shot
+  name="qa-finding-expectation"
+  alt="A finding whose check failed. The screenshot has an outline around the total that the check looked at."
+/>
+
 ## Where you see the evidence
 
 The proof pack in Linear shows the evidence in this order: what needs your attention, the visual evidence, the checks. Its file `proof-pack.json` holds all facts. The body of the pull request shows each criterion with its result. The run page shows each attempt, also of a failed run.

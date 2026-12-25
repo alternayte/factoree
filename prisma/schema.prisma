@@ -2515,7 +2515,7 @@ model QaFindingImage {
   tenantId    String    @map("tenant_id")
   findingId   String    @map("finding_id")
   finding     QaFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
-  // explorer or replay.
+  // explorer, replay, or video: the video of the first run that failed.
   origin      String
   contentType String    @map("content_type")
   bytes       Bytes

@@ -280,6 +280,28 @@ const input: PublishProofPackActivityInput = {
 };
 
 describe("publishProofPack", () => {
+  it("reads a base screenshot as the base side only, and only the one of the base run that counts (clear-visual-evidence.md)", async () => {
+    const picture = (id: string, source: string, metadata: Record<string, unknown>): EvidenceRecord => ({ ...evidenceRows[0]!, id, validationAssertionId: "row-1", kind: "screenshot", source, storageRef: `https://uploads.linear.app/${id}.png`, metadata });
+    const harness = build({
+      evidence: {
+        listForRun: async () => [
+          ...evidenceRows,
+          picture("after", "browser:VAL-API-001:screenshot:final", { attempt: 2 }),
+          picture("old-base", "base:browser:VAL-API-001:screenshot:final", { attempt: 1, round: 1 }),
+          picture("base", "base:browser:VAL-API-001:screenshot:final", { attempt: 2, round: 1 }),
+        ],
+      } as never,
+      baseOutcomes: {
+        save: async () => undefined,
+        list: async () => [{ assertionKey: "VAL-API-001", validationAssertionId: "row-1", attempt: 2, round: 1, outcome: "fails_on_base", buildNotChecked: false, reason: "", evidence: {} }],
+      },
+    });
+    await harness.activities.publishProofPack(input);
+    const { assertions } = JSON.parse(harness.documents[0]!) as { assertions: Array<{ evidence: Array<{ storageRef: string }>; base: { pictures: Array<{ storageRef: string }> } }> };
+    expect(assertions[0]!.evidence.some((item) => item.storageRef.includes("base"))).toBe(false);
+    expect(assertions[0]!.base.pictures.map((item) => item.storageRef)).toEqual(["https://uploads.linear.app/base.png"]);
+  });
+
   it("posts one Proof Pack as the Linear final response", async () => {
     const harness = build();
     const output = await harness.activities.publishProofPack(input);

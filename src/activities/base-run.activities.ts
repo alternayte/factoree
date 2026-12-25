@@ -282,7 +282,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           if (!(error instanceof SandboxFaultError)) throw error;
           return await didNotRun(`the base sprite stopped on a sandbox fault: ${dependencies.redactor.redactText(error.message)}`);
         }
-        const failedTests = outcome.outcomes.some((result) => result.result === "FAIL" && result.method === "test");        const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
+        const failedTests = outcome.outcomes.some((result) => result.result === "FAIL" && result.method === "test");
+        const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
         let buildFailed: boolean | null = null;
         let buildEvidence: Record<string, unknown> | null = null;
         if (failedTests && build !== undefined) {
@@ -329,6 +330,20 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           };
         });
         await save(results);
+        // docs/specs/clear-visual-evidence.md. The pictures of the old version, for the before and after pair.
+        for (const result of outcome.outcomes) {
+          const validationAssertionId = rowIds.get(result.assertionId);
+          if (validationAssertionId === undefined) continue;
+          await dependencies.evidencePersistence.persistBasePictures({
+            tenantId: input.tenantId,
+            runId: input.runId,
+            validationAssertionId,
+            assertionId: result.assertionId,
+            artifacts: result.artifacts,
+            attempt: input.attempt,
+            round: input.round,
+          });
+        }
         dependencies.logger.info("base checks finished", {
           tenant_id: input.tenantId,
           run_id: input.runId,

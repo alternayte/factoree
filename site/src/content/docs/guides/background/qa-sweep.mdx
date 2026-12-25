@@ -53,11 +53,12 @@ Each sweep shows its cost, the areas that it explored, the commits, and a reason
 
 Open a finding to check it:
 
-- the steps and the screenshot
-- **Runs**: the result of each of the three runs
+- **Verdict**: one line that says whether it is a defect, then the expected result, the actual result and the steps to reproduce it. Factoree writes them from the check that it ran.
+- **Video** and **Screenshot**: the first run that failed. A label names each step.
+- **Runs**: the result of each of the three runs. **Show the check** has the steps as data.
 - **Refuter**: the verdict of the second agent, with the lines of code that Factoree checked.
 
-<Shot name="qa-finding" alt="A QA finding with its summary and the screenshot that the explorer took." />
+<Shot name="qa-finding" alt="A QA finding: the verdict in one line, the expected and the actual result, the steps to reproduce it, and the video of the run." />
 
 <Shot name="qa-finding-proof" alt="The proof of a QA finding: three runs that failed the same way, and the refuter that read the code and says Real." />
 

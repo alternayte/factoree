@@ -119,6 +119,8 @@ export interface UserValidationInput {
    * a run with one target.
    */
   planRules?: PlanTargetRules;
+  /** docs/specs/clear-visual-evidence.md. Each browser entry records a video, also one with a single action. */
+  recordVideo?: boolean;
   /** GitHub issue 93, DI-21.192. The verify commands a command entry must keep the variables of. */
   verifyCommands?: readonly VerifyCommandText[];
   /**
@@ -174,6 +176,8 @@ export interface BrowserAssertionRun {
   signal?: AbortSignal | undefined;
   /** docs/specs/repository-setup-and-services.md. The browser state of a signed-in account. */
   storageState?: string | undefined;
+  /** As in `UserValidationInput`. */
+  recordVideo?: boolean | undefined;
 }
 
 /** docs/specs/repository-setup-and-services.md. The longest one sign-in may take. */
@@ -554,7 +558,7 @@ const runBrowserAssertion = async (
   // docs/specs/proof-pack-and-visual-evidence.md. A plan with more than one interaction step
   // shows a flow, and a screenshot shows only its end, so the driver records a video too.
   const interactionSteps = entry.steps.filter(isInteraction).length;
-  const captureVideo = assertion.evidence.includes("video") || interactionSteps > 1;
+  const captureVideo = options.recordVideo === true || assertion.evidence.includes("video") || interactionSteps > 1;
   const captureTrace = assertion.evidence.includes("trace");
   // Issue #44, DI-21.70. Each step reaches the worker log as it starts, and a timed-out step as a
   // warning, so an operator sees a slow check while it runs.
@@ -960,6 +964,7 @@ const validate = async (
           readySelector: input.preview?.readySelector,
           signal: input.signal,
           storageState,
+          recordVideo: input.recordVideo,
         });
         const first = await runBrowserAssertion(dependencies, assertion, entry, handle!, browserRun());
         outcome = enforceRequiredEvidence(assertion, first.outcome);
@@ -1221,6 +1226,7 @@ const captureForYourEye = async (
       steps,
       captureVideo: false,
       captureTrace: false,
+      markChecks: false,
       timeoutMs: limits.scenarioTimeoutMs,
       stepTimeoutMs: limits.stepTimeoutMs,
       ...(readySelector === undefined ? {} : { readySelector }),
