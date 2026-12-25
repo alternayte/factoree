@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { normalizeNetworkPolicy } from "~/domain/runs/sandbox.js";
 import { z } from "zod";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
+import { isSaysoMode, saysoActs, SaysoError, unknownSaysoMode, type SaysoClient } from "~/domain/review/sayso.js";
 import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
@@ -35,6 +36,7 @@ import {
   githubAccessSchema,
   productSchema,
   productSettingsFields,
+  saysoModesSchema,
   secretDescriptorSchema,
   workspaceQuerySchema,
 } from "./schemas.js";
@@ -167,6 +169,8 @@ export interface ProductRouteDependencies {
   readGitHubAccess?: (installationId: string) => Promise<GitHubAppInstallation | null>;
   /** docs/specs/pr-review-merge-and-deploy.md, D5. The L4 pull requests whose gate failed. */
   pullRequests?: Pick<PullRequestStore, "listAutoMergeUnavailable">;
+  /** docs/specs/sayso-integration.md. The Sayso of the install, or null with no connection. */
+  sayso?: () => Promise<Pick<SaysoClient, "connection"> | null>;
 }
 
 export const registerProductRoutes = (app: FastifyInstance, dependencies: ProductRouteDependencies): void => {
@@ -733,6 +737,49 @@ export const registerProductRoutes = (app: FastifyInstance, dependencies: Produc
           reason: pullRequest.autoMergeReason ?? "",
         })),
       };
+    },
+  );
+
+  // docs/specs/sayso-integration.md. The modes `off` and `shadow` turn the early review off in Sayso, so
+  // the product page shows the mode beside the switch.
+  app.get<{ Params: { id: string } }>(
+    "/admin/products/:id/sayso-modes",
+    {
+      schema: {
+        tags: TAGS,
+        operationId: "getProductSaysoModes",
+        summary: "Read the Sayso modes",
+        description: "Reads the mode of each repository of the product from Sayso. The modes `off` and `shadow` turn the early review off.",
+        security: SESSION_SECURITY,
+        params: idParams,
+        querystring: workspaceQuery,
+        response: { 200: schemaOf(saysoModesSchema), 400: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request, reply) => {
+      const parsed = tenantQuerySchema.safeParse(request.query);
+      if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+      const tenant = await resolveTenant(parsed.data.linearWorkspaceId);
+      if (!tenant) return reply.code(404).send({ error: "tenant not found" });
+      const product = await dependencies.products.findById(tenant.id, request.params.id);
+      if (!product) return reply.code(404).send({ error: "product not found" });
+      const sayso = (await dependencies.sayso?.()) ?? null;
+      if (sayso === null) return { connected: false, repositories: [] };
+      const names = (await dependencies.repositories.listByProduct(product.id)).filter((repository) => repository.absentSince === null).map((repository) => repository.fullName);
+      const repositories = await Promise.all(
+        names.sort().map(async (repositoryFullName) => {
+          const unknown = (problem: string) => ({ repositoryFullName, mode: null, earlyReview: false, problem: problem.slice(0, 500) });
+          try {
+            const { mode } = await sayso.connection(repositoryFullName);
+            if (mode === null) return unknown("Sayso gave no mode for this repository");
+            return { repositoryFullName, mode: mode.slice(0, 60), earlyReview: saysoActs(mode), problem: isSaysoMode(mode) ? null : unknownSaysoMode(mode) };
+          } catch (error) {
+            if (!(error instanceof SaysoError)) throw error;
+            return unknown(error.fault === "unknown_repository" ? "Sayso does not know this repository. Install the Sayso GitHub App on it" : error.message);
+          }
+        }),
+      );
+      return { connected: true, repositories };
     },
   );
 

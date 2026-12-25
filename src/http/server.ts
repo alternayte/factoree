@@ -24,6 +24,8 @@ import type { DelegationService } from "~/domain/runs/delegation-service.js";
 import type { DiscoveryService } from "~/domain/products/discovery-service.js";
 import { verifyGitHubSignature } from "~/adapters/github/webhook-verifier.js";
 import { registerHealthRoutes, registerMetricsRoute } from "./health.routes.js";
+import { HttpSaysoClient } from "~/adapters/sayso/sayso-client.js";
+import { saysoConnectionOf } from "~/domain/settings/install-settings.js";
 import { registerProductRoutes, type ProductRouteDependencies } from "./admin/products.routes.js";
 import { registerHostCredentialRoutes } from "./admin/host-credentials.routes.js";
 import { registerRegistryMappingRoutes } from "./admin/registry-mappings.routes.js";
@@ -386,6 +388,10 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         ...(dependencies.checkSkillRegistry === undefined ? {} : { checkSkillRegistry: dependencies.checkSkillRegistry }),
         ...(dependencies.modelCatalog === undefined ? {} : { modelCatalog: dependencies.modelCatalog }),
         ...(dependencies.readGitHubAccess === undefined ? {} : { readGitHubAccess: dependencies.readGitHubAccess }),
+        sayso: async () => {
+          const connection = saysoConnectionOf((await dependencies.settings.read()).sayso);
+          return connection === null ? null : new HttpSaysoClient(connection);
+        },
         ...(dependencies.pullRequestRecords === undefined ? {} : { pullRequests: dependencies.pullRequestRecords }),
         sandboxProviders,
       });

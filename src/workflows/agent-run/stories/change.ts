@@ -1,5 +1,7 @@
 import type { Run } from "../run.js";
+import type { EarlyFinding } from "~/domain/review/sayso.js";
 import { runAttempts } from "../stages/attempts.js";
+import type { EarlyPullRequest } from "../stages/early-review.js";
 import { pinTargetBases, resolveFirstContext } from "../stages/context.js";
 import { prepareWorkspace, type StartPoint } from "../stages/preparation.js";
 import { publish, type ExistingPullRequest } from "../stages/publication.js";
@@ -31,6 +33,8 @@ export interface ChangePlan {
   edges: Array<{ provider: string; consumer: string }>;
   /** DI-21.303. The conflicted merge a bring-current PR follow-up run starts on. Absent for every other run. */
   mergeConflict?: MergeConflictFacts;
+  /** docs/specs/sayso-integration.md. The Sayso findings among `initialFindings`. Absent when there is none. */
+  saysoFindings?: EarlyFinding[];
   /** Null publishes new pull requests. */
   pullRequest: ExistingPullRequest | null;
   /**
@@ -50,12 +54,13 @@ export interface ChangePlan {
 }
 
 /** docs/specs/sayso-early-review.md. The pull requests a PR follow-up run changes. Any other run opens new ones. */
-const changedPullRequestsOf = (followUp: PrFollowUpInput | undefined): Array<{ repository: string; number: number; merged: boolean }> =>
+const changedPullRequestsOf = (followUp: PrFollowUpInput | undefined): EarlyPullRequest[] =>
   followUp === undefined
     ? []
     : (followUp.changeSet?.members ?? [{ ...followUp, state: "open" }]).map((member) => ({
         repository: member.repositoryFullName,
         number: member.number,
+        pullRequestId: member.pullRequestId,
         merged: member.state === "merged",
       }));
 
@@ -105,7 +110,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
     validation,
     brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: refined.constraints, unchecked: refiner.unchecked, forYourEye: refiner.forYourEye, edges },
     initialFindings: plan.initialFindings,
-    earlyReview: refined.autonomyLevel === "L1" ? null : { pullRequests: changedPullRequestsOf(input.prFollowUp) },
+    earlyReview: refined.autonomyLevel === "L1" ? null : { pullRequests: changedPullRequestsOf(input.prFollowUp), criteria: refiner.contractCriteria.map((criterion) => criterion.statement), findings: plan.saysoFindings ?? [] },
   });
 
   // docs/specs/proof-pack-and-visual-evidence.md and run-recovery.md. The gap the human accepted at

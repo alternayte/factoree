@@ -118,8 +118,10 @@ export interface AgentRunWorkflowResult {
   /**
    * docs/specs/pr-live-state.md, DI-21.404. A PR follow-up run whose triage kept no finding, and that
    * so ended with no commit. The PR workflow shows it on the state check. Absent for every other run.
+   * docs/specs/sayso-integration.md, DI-21.682: `sayso_withdrew` is a run whose implementer contested each
+   * finding, and Sayso withdrew them all, so the code stays as it is.
    */
-  noCommit?: "triage_kept_none";
+  noCommit?: "triage_kept_none" | "sayso_withdrew";
   /**
    * docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions that the refiner of a PR
    * follow-up run read as questions and answered. The PR workflow gives each one the outcome
@@ -133,6 +135,11 @@ export interface AgentRunWorkflowResult {
    * by the verified commit alone.
    */
   decisionCriteria?: DecisionCriterion[];
+  /**
+   * docs/specs/sayso-integration.md, DI-21.679. The keys of the human decisions whose every frozen
+   * check is Not proven. Such a decision never gets "Done". Absent when there is none.
+   */
+  notProvenDecisions?: string[];
 }
 
 export interface RunSnapshot {

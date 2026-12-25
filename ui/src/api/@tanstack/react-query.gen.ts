@@ -54,6 +54,7 @@ import {
   getProductAutoMergeAttention,
   getProductCost,
   getProductGitHubAccess,
+  getProductSaysoModes,
   getResults,
   getRetro,
   getRetroSettings,
@@ -278,6 +279,9 @@ import type {
   GetProductGitHubAccessError,
   GetProductGitHubAccessResponse,
   GetProductResponse,
+  GetProductSaysoModesData,
+  GetProductSaysoModesError,
+  GetProductSaysoModesResponse,
   GetResultsData,
   GetResultsError,
   GetResultsResponse,
@@ -1102,6 +1106,33 @@ export const getProductAutoMergeAttentionOptions = (options: Options<GetProductA
       return data;
     },
     queryKey: getProductAutoMergeAttentionQueryKey(options),
+  });
+
+export const getProductSaysoModesQueryKey = (options: Options<GetProductSaysoModesData>) =>
+  createQueryKey("getProductSaysoModes", options);
+
+/**
+ * Read the Sayso modes
+ *
+ * Reads the mode of each repository of the product from Sayso. The modes `off` and `shadow` turn the early review off. You must be a member of the Linear workspace.
+ */
+export const getProductSaysoModesOptions = (options: Options<GetProductSaysoModesData>) =>
+  queryOptions<
+    GetProductSaysoModesResponse,
+    GetProductSaysoModesError,
+    GetProductSaysoModesResponse,
+    ReturnType<typeof getProductSaysoModesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getProductSaysoModes({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getProductSaysoModesQueryKey(options),
   });
 
 export const listProductSecretsQueryKey = (options: Options<ListProductSecretsData>) =>

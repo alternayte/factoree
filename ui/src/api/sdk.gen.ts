@@ -131,6 +131,9 @@ import type {
   GetProductGitHubAccessErrors,
   GetProductGitHubAccessResponses,
   GetProductResponses,
+  GetProductSaysoModesData,
+  GetProductSaysoModesErrors,
+  GetProductSaysoModesResponses,
   GetResultsData,
   GetResultsErrors,
   GetResultsResponses,
@@ -926,6 +929,31 @@ export const getProductAutoMergeAttention = <ThrowOnError extends boolean = fals
       },
     ],
     url: "/admin/products/{id}/auto-merge-attention",
+    ...options,
+  });
+
+/**
+ * Read the Sayso modes
+ *
+ * Reads the mode of each repository of the product from Sayso. The modes `off` and `shadow` turn the early review off. You must be a member of the Linear workspace.
+ */
+export const getProductSaysoModes = <ThrowOnError extends boolean = false>(
+  options: Options<GetProductSaysoModesData, ThrowOnError>,
+): RequestResult<GetProductSaysoModesResponses, GetProductSaysoModesErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetProductSaysoModesResponses, GetProductSaysoModesErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/sayso-modes",
     ...options,
   });
 

@@ -19,7 +19,7 @@ import type { AgentSessionRole, BackgroundSessionRole } from "~/domain/runs/agen
 import type { SandboxRef } from "~/domain/runs/sandbox.js";
 import type { AuthorityDomain } from "~/domain/context/authority.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
-import { HUMAN_WAIT_LIMIT_MS, MAX_QUESTION_ROUNDS } from "../../domain/runs/run-limits.js";
+import { EARLY_REQUEST_GRACE_MS, HUMAN_WAIT_LIMIT_MS, MAX_QUESTION_ROUNDS } from "../../domain/runs/run-limits.js";
 import { stopResponse, type StopRequest } from "../../domain/runs/run-stop.js";
 import { INTERNAL_ERROR_SENTENCE } from "../../domain/runs/failure-cause.js";
 import { queuedMessage } from "../../domain/runs/run-slots.js";
@@ -178,7 +178,7 @@ export class Run {
   /** docs/specs/check-file-policy.md. The original tests run in the reviewer's check sprite, once it started. */
   liveOriginalTests: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
   /** docs/specs/sayso-early-review.md. The early reviews of the current attempt, until the run read them. */
-  liveEarlyReview: { scope: CancellationScope; branch: Promise<unknown> } | null = null;
+  liveEarlyReview: { scope: CancellationScope; branch: Promise<unknown>; inFlight: number; open: ReadonlySet<string> } | null = null;
   /** docs/specs/hidden-ticket-text.md. What Factoree removed from the ticket, for the context post and the proof pack. */
   readonly hiddenText: HiddenText[];
   skillSources: SkillSources | null = null;
@@ -239,13 +239,22 @@ export class Run {
     await tests.branch;
   }
 
-  /** docs/specs/sayso-early-review.md. Stops the wait for an early review whose run ends. */
+  /**
+   * docs/specs/sayso-early-review.md. Stops the wait for an early review whose run ends.
+   * docs/specs/sayso-integration.md, DI-21.681: it also cancels the review in Sayso, because nobody reads
+   * it. A request that is still on its way gets a moment to name its review, which only its answer does.
+   */
   async cancelEarlyReview(): Promise<void> {
     const early = this.liveEarlyReview;
     this.liveEarlyReview = null;
     if (early === null) return;
+    const cancels = patched(PATCH.earlyReviewCancel);
+    if (cancels && early.inFlight > 0) await condition(() => early.inFlight === 0, EARLY_REQUEST_GRACE_MS);
     early.scope.cancel();
     await early.branch;
+    const ids = [...early.open];
+    if (!cancels || ids.length === 0) return;
+    await notify(() => cancelActivities.cancelEarlyReviews({ tenantId: this.input.tenantId, runId: this.id, ids }));
   }
 
   /** Ends the Run on its deadline when no time remains. */

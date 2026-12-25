@@ -124,10 +124,12 @@ import {
   saysoHoldsOf,
   saysoRecheckAt,
   saysoSlugOf,
+  saysoBlocked,
   saysoStillReviews,
   type SaysoHead,
 } from "~/domain/pull-requests/sayso-head.js";
 import type { InstallSayso } from "~/domain/review/sayso.js";
+import { saysoTakesAnswers, withdrawnOnHeadKey } from "~/domain/review/sayso.js";
 import { readSaysoHead, readSettledSaysoHead } from "./sayso-head.js";
 
 import { heldFilesOfPullRequest } from "~/domain/validation/original-tests.js";
@@ -312,6 +314,7 @@ const reviewStateOf = async (
  */
 const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string, inSet: boolean): string | null => {
   if (result.noCommit === "triage_kept_none") return "triage kept no finding";
+  if (result.noCommit === "sayso_withdrew") return "the implementer contested each Sayso finding, and Sayso withdrew them";
   if (result.status === "ANSWERED") return "Factoree answered the question in its thread";
   if (result.status === "READY_FOR_HUMAN") return inSet ? "the change set pushed no commit to this pull request" : "the run pushed no commit to this pull request";
   const update = result.bringCurrent;
@@ -695,8 +698,15 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
    * D3, DI-21.99. Records the pull request a run published, and names its PR workflow. The agent run
    * starts that workflow with the answer.
    */
-  async recordPullRequest(input: RecordPublishedPullRequestInput): Promise<{ pullRequestId: string; workflowId: string }> {
-    const pullRequest = await dependencies.pullRequests.recordPublished(input);
+  async recordPullRequest(
+    input: RecordPublishedPullRequestInput & {
+      /** docs/specs/sayso-integration.md, DI-21.676. The findings that the run contested before the pull request existed. */
+      contestedFindings?: string[];
+    },
+  ): Promise<{ pullRequestId: string; workflowId: string }> {
+    const { contestedFindings, ...published } = input;
+    const pullRequest = await dependencies.pullRequests.recordPublished(published);
+    if (contestedFindings !== undefined) await dependencies.pullRequests.addContestedFindings(input.tenantId, pullRequest.id, contestedFindings);
     dependencies.logger.info("pull request recorded", {
       run_id: input.runId,
       pull_request: `${pullRequest.repositoryFullName}#${String(pullRequest.number)}`,
@@ -1639,6 +1649,8 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
    * keeps so no later plan triages them again. Factoree never resolves a thread. A failed reply
    * costs only that reply. docs/specs/pr-comments.md, DI-21.463: a decision of another member of the
    * change set gets its outcome at the end of the run, with the commit of its own pull request.
+   * docs/specs/sayso-integration.md, DI-21.677: a finding in `unfixed` gets no reply, and the record keeps
+   * no fingerprint of it, so the next plan takes it while Sayso holds it open.
    */
   async answerHandledThreads(input: {
     tenantId: string;
@@ -1646,10 +1658,14 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     commitSha: string;
     kept: Array<{ finding: PrReviewFinding & { fingerprint?: string }; defect: string }>;
     decisions: HumanDecision[];
+    /** The keys of the kept Sayso findings that Sayso did not close as fixed. Absent when there is none. */
+    unfixed?: string[];
   }): Promise<{ answered: number }> {
+    const unfixed = new Set(input.unfixed ?? []);
     return {
       answered: await answerHandledOn(dependencies, {
         ...input,
+        kept: input.kept.filter(({ finding }) => !unfixed.has(finding.key)),
         decisions: input.decisions.filter((decision) => decision.pullRequestId === undefined || decision.pullRequestId === input.pullRequestId),
       }),
     };
@@ -1790,7 +1806,12 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
     checkFiles?: string[];
     /** DI-21.541. The open majors of this head. Absent in an older history. */
     openMajors?: string[];
+    /** DI-21.682. The contested findings that Sayso withdrew on this content. */
+    withdrawnFindings?: string[];
   }): Promise<{ recorded: boolean }> {
+    if (input.withdrawnFindings !== undefined) {
+      await dependencies.pullRequests.addContestedFindings(input.tenantId, input.pullRequestId, input.withdrawnFindings.map((key) => withdrawnOnHeadKey(input.headSha, key)));
+    }
     const recorded = await dependencies.changeSets.recordCheckedHead(input.tenantId, input.pullRequestId, {
       headSha: input.headSha,
       baseSha: input.baseSha,
@@ -2136,6 +2157,17 @@ export interface SettledPlanInput {
   setDecisions?: boolean;
 }
 
+/** docs/specs/sayso-integration.md. True when the Sayso of the install takes answers to its findings. */
+const takesAnswers = async (dependencies: PullRequestActivityDependencies, log: Record<string, string>): Promise<boolean> => {
+  try {
+    const sayso = (await dependencies.sayso?.()) ?? null;
+    return sayso !== null && saysoTakesAnswers((await sayso.client.connection()).version);
+  } catch (error) {
+    dependencies.logger.warn("the Sayso version was not read, so the run contests no finding", { ...log, error: String(error) });
+    return false;
+  }
+};
+
 /**
  * docs/specs/pr-feedback-loop.md, DI-21.206 to DI-21.210. The plan of `planSettledFollowUp`. Each line
  * comment of a pending review goes into `waiting` (docs/specs/pr-comments.md, DI-21.459).
@@ -2168,10 +2200,11 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       if (record.autonomyLevel !== "L4" || record.verifiedHeadSha !== record.headSha) return;
       const holds = reviewAppHolds({ apps: apps.filter((app) => app !== saysoSlugOf(sayso)), checks, threads, factoreeSlug: self });
       // docs/specs/sayso-early-review.md. A review that did not start or end yet needs no human.
-      const waits = sayso.kind === "read" && (sayso.review.status === "none" || saysoStillReviews(sayso));
+      // DI-21.678. One that a label, a pause, a draft or a spent budget stops does need one.
+      const waits = !saysoBlocked(sayso) && sayso.kind === "read" && (sayso.review.status === "none" || saysoStillReviews(sayso));
       const saysoHolds = waits ? [] : saysoHoldsOf(sayso, openMajorsOf(record));
       if (holds.length === 0 && saysoHolds.length === 0) return;
-      const saysoKey = saysoHolds.length === 0 ? [] : [`sayso=${sayso.kind === "read" ? sayso.review.status : sayso.kind}`];
+      const saysoKey = saysoHolds.length === 0 ? [] : [`sayso=${sayso.kind === "read" ? `${sayso.review.status}${sayso.review.blockedBy === undefined ? "" : `/${sayso.review.blockedBy}`}` : sayso.kind}`];
       const key = `${record.headSha}:${[...holds.map((hold) => `${hold.appSlug}=${hold.reason}`), ...saysoKey].join(",")}`;
       if (record.reviewAppNoticeKey === key || !(await store.markReviewAppNotice(input.tenantId, record.id, key))) return;
       const notice = reviewAppHoldNotice(record.url, holds, saysoHolds);
@@ -2223,7 +2256,13 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
     for (const app of apps) {
       if (app === saysoSlug) {
         // Only a blocker or a confirmed major starts a run. An override and a minor start nothing.
-        const proven = provenSaysoFindings(sayso, threads, self, dependencies.redactText ?? ((text: string) => text));
+        const redact = dependencies.redactText ?? ((text: string) => text);
+        const contested = { contested: record.contestedFindings, headSha: record.headSha };
+        let proven = provenSaysoFindings(sayso, threads, self, redact, { taken: false, ...contested });
+        // docs/specs/sayso-integration.md. Only an early review carries an answer to Sayso.
+        if (proven.length > 0 && product.earlySaysoReview && (await takesAnswers(dependencies, log))) {
+          proven = provenSaysoFindings(sayso, threads, self, redact, { taken: true, ...contested });
+        }
         if (proven.length > 0) actingApps.push(app);
         for (const finding of proven) if (finding.commentId === null) unthreaded(finding); else reviewAppFindings.push(finding);
         continue;
@@ -2346,6 +2385,9 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       ciFindings,
       decisions: carriedDecisions,
     };
+    // DI-21.677. An outage of Sayso names no app, so the stored one stands in.
+    const saysoApp = saysoSlug ?? (sayso.kind === "unread" ? ((await dependencies.sayso?.().catch(() => null))?.appSlug ?? null) : null);
+    if (saysoApp !== null) followUp.saysoApp = saysoApp;
     const setRun = changeSet === null ? null : setRunOf(changeSet);
     if (setRun !== null && "problem" in setRun) {
       dependencies.logger.warn("the change set of the pull request cannot run as a set, so no PR follow-up run starts", { ...log, problem: setRun.problem });

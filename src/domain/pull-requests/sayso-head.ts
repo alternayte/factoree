@@ -1,6 +1,19 @@
-import { actingSaysoFindings, noVerdictReason, saysoActs, saysoMuted, saysoPending, saysoPlace, type SaysoReview } from "../review/sayso.js";
+import {
+  actingSaysoFindings,
+  contestedFindingKey,
+  isSaysoMode,
+  MAX_SAYSO_PROOF_CHARACTERS,
+  noVerdictReason,
+  saysoActs,
+  saysoMuted,
+  saysoPending,
+  saysoPlace,
+  unknownSaysoWord,
+  withdrawnOnHeadKey,
+  type SaysoReview,
+} from "../review/sayso.js";
 import { findingLabelOf, reviewAppVerdict, type CheckOnCommit, type ReviewThreadOnGitHub } from "./review-apps.js";
-import { MAX_FINDING_BODY_CHARACTERS, MAX_FINDINGS, type ReviewAppFinding } from "./pr-follow-up.js";
+import { isFixedReply, MAX_FINDING_BODY_CHARACTERS, MAX_FINDINGS, type ReviewAppFinding } from "./pr-follow-up.js";
 
 /**
  * docs/specs/sayso-early-review.md, "After publication". What the Sayso of the install says about one
@@ -22,9 +35,10 @@ export const saysoAppOf = (checks: readonly CheckOnCommit[], roundId: string | n
 /**
  * The Sayso result of a head, or `absent` where Sayso must not act or the product mutes its app.
  * `storedSlug` is the app of the install settings, which names the app on a head with no Sayso check.
+ * DI-21.674: a mode that Factoree does not know is no `off`, so the head stays read and holds L4.
  */
 export const saysoHeadOf = (review: SaysoReview, checks: readonly CheckOnCommit[], denyList: readonly string[], storedSlug: string | null = null): SaysoHead => {
-  if (!saysoActs(review.mode)) return { kind: "absent" };
+  if (isSaysoMode(review.mode) && !saysoActs(review.mode)) return { kind: "absent" };
   const appSlug = saysoAppOf(checks, review.roundId) ?? storedSlug;
   return saysoMuted(appSlug, denyList) ? { kind: "absent" } : { kind: "read", review, appSlug };
 };
@@ -36,6 +50,24 @@ export const saysoSlugOf = (head: SaysoHead): string | null => (head.kind === "r
 export const saysoStillReviews = (head: SaysoHead): boolean => head.kind === "read" && saysoPending(head.review.status);
 
 /**
+ * docs/specs/sayso-integration.md, DI-21.678. Why Sayso does not review the head, and what a person does
+ * to release the hold. Factoree never merges at L4 without the review: a person chose to skip the
+ * review, and not to merge without one.
+ */
+const BLOCKED_LINES: Record<string, string> = {
+  skip_label:
+    "Sayso does not review the head commit, because the pull request has the label sayso:skip. To release the hold, remove the label, and Sayso then reviews the head. Or merge the pull request yourself.",
+  paused:
+    "Sayso does not review the head commit, because its review of the pull request is paused. To release the hold, comment `/sayso resume` on the pull request, and Sayso then reviews the head. Or merge the pull request yourself.",
+  draft: "Sayso does not review the head commit, because the pull request is a draft. To release the hold, mark the pull request ready for review, and Sayso then reviews the head.",
+  budget:
+    "Sayso does not review the head commit, because its budget is spent. To release the hold, raise the budget in the Sayso settings and comment `/sayso review` on the pull request. Or merge the pull request yourself.",
+};
+
+/** True when a person or a setting stops the Sayso review of the head, so no wait gives it a verdict. */
+export const saysoBlocked = (head: SaysoHead): boolean => head.kind === "read" && (head.review.blockedBy !== undefined || unknownSaysoWord(head.review) !== null);
+
+/**
  * docs/specs/sayso-early-review.md. Why Sayso holds back the L4 merge of the head, or null. A finished
  * review with no acting finding passes, and so does an override. A minor holds nothing. A review with no
  * verdict and a Sayso with no answer hold the merge, because L4 waits for a finished review (DI-21.536).
@@ -45,8 +77,14 @@ export const saysoHoldLine = (head: SaysoHead): string | null => {
   if (head.kind === "unread") return `Factoree could not read the Sayso review of the head commit: ${head.reason}.`;
   const { review } = head;
   if (review.override !== null) return null;
+  if (unknownSaysoWord(review) !== null) return `Sayso gave no verdict on the head commit: ${noVerdictReason(review)}. Upgrade Factoree, or merge the pull request yourself.`;
+  const blocked = review.blockedBy === undefined ? undefined : BLOCKED_LINES[review.blockedBy];
+  if (blocked !== undefined) return blocked;
   if (review.status === "none" || saysoPending(review.status)) return "Sayso did not finish its review of the head commit.";
-  if (review.status !== "done") return `Sayso gave no verdict on the head commit: ${noVerdictReason(review)}.`;
+  if (review.status === "budget_exceeded") {
+    return `Sayso gave no verdict on the head commit: ${noVerdictReason(review)}. To release the hold, raise the round budget in the Sayso settings and comment \`/sayso review\` on the pull request. Or merge the pull request yourself.`;
+  }
+  if (review.status !== "done") return `Sayso gave no verdict on the head commit: ${noVerdictReason(review)}. To start the review again, comment \`/sayso review\` on the pull request.`;
   const acting = actingSaysoFindings(review);
   if (acting.length === 0) return null;
   const shown = acting.slice(0, 5).map(({ finding, rank }) => `${finding.id} (${rank === "blocker" ? "blocker" : "confirmed major"}) at ${saysoPlace(finding)}`);
@@ -84,28 +122,37 @@ const botOf = (slug: string): string => `${slug.toLowerCase()}[bot]`;
 /**
  * The findings of a finished Sayso review that start a PR follow-up run. Each one carries `proven`, so
  * it skips the triage: Sayso proved it. A finding whose thread is resolved, or whose last comment is
- * Factoree's, was handled, as for every review app (DI-21.207). `redact` cleans the text of the API.
+ * Factoree's, was handled, as for every review app (DI-21.207). DI-21.677: a "Fixed in" reply of Factoree
+ * handles nothing while Sayso still holds the finding open. `redact` cleans the text of the API.
+ * `contests` says whether Sayso takes answers, and which findings of the pull request had one already. A
+ * finding that Sayso withdrew on the content of this head starts nothing (DI-21.682).
  */
 export const provenSaysoFindings = (
   head: SaysoHead,
   threads: readonly ReviewThreadOnGitHub[],
   factoreeSlug: string | null,
   redact: (text: string) => string,
+  contests: { taken: boolean; contested: readonly string[]; headSha: string } = { taken: false, contested: [], headSha: "" },
 ): ReviewAppFinding[] => {
-  if (head.kind !== "read" || head.appSlug === null || head.review.status !== "done") return [];
+  if (head.kind !== "read" || head.appSlug === null || head.review.status !== "done" || unknownSaysoWord(head.review) !== null) return [];
   const appSlug = head.appSlug;
   const bot = botOf(appSlug);
   const found: ReviewAppFinding[] = [];
-  for (const { finding } of actingSaysoFindings(head.review).slice(0, MAX_FINDINGS)) {
+  const proof = (text: string | undefined): string => redact(text ?? "").slice(0, MAX_SAYSO_PROOF_CHARACTERS);
+  for (const { finding, rank } of actingSaysoFindings(head.review).slice(0, MAX_FINDINGS)) {
     const thread = threads.findLast((candidate) => {
       const first = candidate.comments[0];
       return first !== undefined && first.authorLogin.toLowerCase() === bot && findingLabelOf(first.body) === finding.id;
     });
     const last = thread?.comments.at(-1);
-    if (thread?.isResolved === true || (factoreeSlug !== null && last?.authorLogin.toLowerCase() === botOf(factoreeSlug))) continue;
+    const answered = factoreeSlug !== null && last?.authorLogin.toLowerCase() === botOf(factoreeSlug) && !isFixedReply(last.body);
+    if (thread?.isResolved === true || answered) continue;
     const title = redact(finding.title).replace(/\s+/g, " ").trim().slice(0, 500);
     const body = redact(finding.body).slice(0, MAX_FINDING_BODY_CHARACTERS);
     const first = thread?.comments[0];
+    const contestKey = contestedFindingKey({ place: redact(finding.path), title });
+    if (contests.contested.includes(withdrawnOnHeadKey(contests.headSha, contestKey))) continue;
+    const contested = finding.answer !== undefined || contests.contested.includes(contestKey);
     found.push({
       key: first === undefined ? `sayso-${finding.id}` : `comment-${String(first.commentId)}`,
       appSlug,
@@ -116,7 +163,16 @@ export const provenSaysoFindings = (
       line: finding.startLine < 1 ? null : finding.startLine,
       body: first === undefined ? `${title}\n\n${body}` : redact(thread?.comments.map((comment) => (comment.authorLogin.toLowerCase() === bot ? comment.body : `${comment.authorLogin}: ${comment.body}`)).join("\n\n") ?? "").slice(0, MAX_FINDING_BODY_CHARACTERS),
       label: finding.id,
-      proven: { title, severity: finding.severity.slice(0, 40), category: redact(finding.category).slice(0, 80) },
+      proven: {
+        title,
+        severity: finding.severity.slice(0, 40),
+        category: redact(finding.category).slice(0, 80),
+        rank,
+        ...(finding.evidenceDetail === undefined ? {} : { evidence: proof(finding.evidenceDetail) }),
+        ...(finding.testPath === undefined ? {} : { testPath: proof(finding.testPath) }),
+        ...(finding.challengeReason === undefined ? {} : { challengeReason: proof(finding.challengeReason) }),
+        ...(contested ? { contested: true } : contests.taken ? { contestable: true } : {}),
+      },
     });
   }
   return found;

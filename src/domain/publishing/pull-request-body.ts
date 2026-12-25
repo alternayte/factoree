@@ -1,6 +1,6 @@
 import { describeDecision } from "~/domain/runs/factoree-decision.js";
 import { evidenceLinksOf, type ProofPackInput } from "~/domain/evidence/proof-pack.js";
-import { listedSaysoLines, missingEarlyReviewLines, openMajorLines } from "~/domain/review/sayso.js";
+import { cleanSaysoLines, contestedSaysoLines, listedSaysoLines, missingEarlyReviewLines, openMajorLines } from "~/domain/review/sayso.js";
 
 /**
  * docs/specs/pr-body-for-humans.md. The body of a Factoree pull request, written for the human who
@@ -338,6 +338,9 @@ export const bodyFactsOfProofPack = (
   const unproven = input.draft === undefined ? input.assertions.filter((assertion) => assertion.result !== "PASS") : [];
   const notProven = [
     ...openMajorLines(input.earlyReview),
+    ...contestedSaysoLines(input.earlyReview?.contests ?? []),
+    // docs/specs/sayso-integration.md, DI-21.677. The commit answers these findings, and Sayso did not close them.
+    ...(input.pullRequestFollowUp?.kept ?? []).filter((kept) => kept.state === "open").map((kept) => `Sayso did not close its finding at ${kept.evidence}: ${kept.defect}`),
     ...(input.draft !== undefined && !input.draft.reviewed ? ["The independent reviewer did not review this patch."] : []),
     ...((input.checkDefiningFiles ?? []).length === 0
       ? []
@@ -373,6 +376,7 @@ export const bodyFactsOfProofPack = (
       ...input.checks.map((check) => `${check.passed ? "Passed" : "Failed"} ${check.name}: \`${check.command}\``),
       `Independent review: ${String(input.reviewPasses)} ${input.reviewPasses === 1 ? "pass" : "passes"}, ` +
         `${String(input.findings.filter((finding) => finding.blocking).length)} blocking ${input.findings.filter((finding) => finding.blocking).length === 1 ? "finding" : "findings"}.`,
+      ...cleanSaysoLines(input.earlyReview),
     ],
     summary: input.changeDescription,
     whereToLook: extras.whereToLook,
@@ -402,7 +406,7 @@ export const bodyFactsOfProofPack = (
           ? null
           : {
               startedBy: followUp.startedBy,
-              fixed: followUp.kept.map((kept) => ({ place: kept.evidence, change: kept.defect })),
+              fixed: followUp.kept.filter((kept) => kept.state === undefined).map((kept) => ({ place: kept.evidence, change: kept.defect })),
               dropped: followUp.droppedFindings ?? [],
               ciFailures: followUp.ciFailures ?? [],
               decided: followUp.trigger === "human",

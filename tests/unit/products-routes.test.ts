@@ -12,6 +12,7 @@ import type {
 } from "~/domain/products/repository-registry.js";
 import type { TenantRecord, TenantRegistry } from "~/domain/products/tenant-registry.js";
 import type { LinearTeamLookup } from "~/adapters/linear/team-lookup.js";
+import { SaysoError, type SaysoClient } from "~/domain/review/sayso.js";
 import type { ProjectSecretDescriptor, PutSecretOptions, SecretStore } from "~/domain/products/secret-store.js";
 import type { RunRepository } from "~/domain/runs/run-repository.js";
 
@@ -308,6 +309,7 @@ const build = (
   options: {
     teamKeyResolves?: boolean;
     checkSkillRegistry?: (settings: { set: string | null }, key: string) => Promise<{ skills: number }>;
+    sayso?: Pick<SaysoClient, "connection">;
   } = {},
 ) => {
   const products = new FakeProductRegistry();
@@ -326,12 +328,41 @@ const build = (
     linearTeams,
     runs: runs as unknown as RunRepository,
     ...(options.checkSkillRegistry === undefined ? {} : { checkSkillRegistry: options.checkSkillRegistry }),
+    sayso: () => Promise.resolve(options.sayso ?? null),
   });
 
   return { app, products, repositories, secrets, runs };
 };
 
 describe("Products administration API", () => {
+  // docs/specs/sayso-integration.md, DI-21.684.
+  it("reads the Sayso mode of each repository, and one fault hides no other repository", async () => {
+    const answers: Record<string, () => Promise<{ version: string; mode: string | null }>> = {
+      "acme/gate": () => Promise.resolve({ version: "0.6.0", mode: "gate" }),
+      "acme/off": () => Promise.resolve({ version: "0.6.0", mode: "off" }),
+      "acme/new": () => Promise.resolve({ version: "0.6.0", mode: "advise" }),
+      "acme/unknown": () => Promise.reject(new SaysoError("unknown_repository", "no repository")),
+    };
+    const { app, products, repositories } = build({ sayso: { connection: (repository) => answers[repository ?? ""]!() } });
+    const product = await products.create({ tenantId: TENANT.id, slug: "web", name: "Web", linearTeamKey: "PAY", linearTeamId: "team-1" });
+    for (const fullName of ["acme/unknown", "acme/off", "acme/new", "acme/gate", "acme/gone"]) {
+      await repositories.upsert({ tenantId: TENANT.id, productId: product.id, fullName, defaultBranch: "main", configSha: "c", linearProjects: [], requestedSecretNames: [], githubInstallationId: "42" });
+    }
+    repositories.rows.at(-1)!.absentSince = new Date();
+
+    const response = await app.inject({ method: "GET", url: `/admin/products/${product.id}/sayso-modes?linearWorkspaceId=ws-1` });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      connected: true,
+      repositories: [
+        { repositoryFullName: "acme/gate", mode: "gate", earlyReview: true, problem: null },
+        { repositoryFullName: "acme/new", mode: "advise", earlyReview: false, problem: 'Sayso answered the mode "advise", which this Factoree does not know' },
+        { repositoryFullName: "acme/off", mode: "off", earlyReview: false, problem: null },
+        { repositoryFullName: "acme/unknown", mode: null, earlyReview: false, problem: "Sayso does not know this repository. Install the Sayso GitHub App on it" },
+      ],
+    });
+  });
+
   it("accepts a team key and never requires a team id", async () => {
     const { app } = build({});
 

@@ -72,6 +72,7 @@ const toRecord = (row: Row): PublishedPullRequest => ({
   checkFilesHeadSha: row.checkFilesHeadSha,
   openMajors: row.openMajors,
   openMajorsHeadSha: row.openMajorsHeadSha,
+  contestedFindings: row.contestedFindings,
   workflowId: row.workflowId,
 });
 
@@ -471,15 +472,24 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
   }
 
   async addAnsweredFingerprints(tenantId: string, pullRequestId: string, fingerprints: readonly string[]): Promise<void> {
-    if (fingerprints.length === 0) return;
+    await this.addToList(tenantId, pullRequestId, "answeredFindingFingerprints", fingerprints);
+  }
+
+  async addContestedFindings(tenantId: string, pullRequestId: string, keys: readonly string[]): Promise<void> {
+    await this.addToList(tenantId, pullRequestId, "contestedFindings", keys);
+  }
+
+  /** Adds values to a list column, each once. */
+  private async addToList(tenantId: string, pullRequestId: string, column: "answeredFindingFingerprints" | "contestedFindings", values: readonly string[]): Promise<void> {
+    if (values.length === 0) return;
     // One transaction: read the list and write the union, so a retry adds nothing twice.
     await this.prisma.$transaction(async (tx) => {
-      const row = await tx.pullRequest.findFirst({ where: { id: pullRequestId, tenantId }, select: { answeredFindingFingerprints: true } });
+      const row = await tx.pullRequest.findFirst({ where: { id: pullRequestId, tenantId }, select: { answeredFindingFingerprints: true, contestedFindings: true } });
       if (row === null) throw new Error(`no pull request "${pullRequestId}" of tenant "${tenantId}"`);
-      const known = new Set(row.answeredFindingFingerprints);
-      const added = [...new Set(fingerprints)].filter((fingerprint) => !known.has(fingerprint));
+      const known = new Set(row[column]);
+      const added = [...new Set(values)].filter((value) => !known.has(value));
       if (added.length === 0) return;
-      await tx.pullRequest.updateMany({ where: { id: pullRequestId, tenantId }, data: { answeredFindingFingerprints: { push: added } } });
+      await tx.pullRequest.updateMany({ where: { id: pullRequestId, tenantId }, data: { [column]: { push: added } } });
     });
   }
 

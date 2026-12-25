@@ -1457,6 +1457,8 @@ model PullRequest {
   // the head they belong to. They hold L4 until Sayso gives a finished review of that head.
   openMajors                  String[]                @default([]) @map("open_majors")
   openMajorsHeadSha           String?                 @map("open_majors_head_sha")
+  // docs/specs/sayso-integration.md, DI-21.676. The key of each Sayso finding that a run contested here.
+  contestedFindings           String[]                @default([]) @map("contested_findings")
   // docs/specs/change-sets.md, DI-21.155. The last factoree/change-set commit status Factoree set on
   // this consumer pull request, as `<sha> <state> <description>`, so an unchanged status is not set again.
   changeSetStatusKey          String?                 @map("change_set_status_key")

@@ -97,6 +97,11 @@ describe("PrismaPullRequestStore", () => {
       // DI-9.8. A second publication of the same pull request keeps the record and its origin run.
       expect((await store.recordPublished(publication)).id).toBe(recorded.id);
 
+      // docs/specs/sayso-integration.md, DI-21.676. A retried activity stores a contested finding once.
+      await store.addContestedFindings(tenantId, recorded.id, ["src/a.ts the parser reads null"]);
+      await store.addContestedFindings(tenantId, recorded.id, ["src/a.ts the parser reads null", "src/b.ts a key leaks"]);
+      expect((await store.find(tenantId, recorded.id))?.contestedFindings).toEqual(["src/a.ts the parser reads null", "src/b.ts a key leaks"]);
+
       const first = await store.recordEvent(tenantId, recorded.id, synchronize("github:d-1", "head-2"));
       expect(first.isNew).toBe(true);
       expect(first.pullRequest.headSha).toBe("head-2");

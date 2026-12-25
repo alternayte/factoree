@@ -58,6 +58,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `run-visibility`: [Run visibility](docs/specs/run-visibility.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
+- `sayso-integration`: [Sayso integration](docs/specs/sayso-integration.md)
 - `session-progress`: [Session progress](docs/specs/session-progress.md)
 - `signal-source-headers`: [Signal source headers](docs/specs/signal-source-headers.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)

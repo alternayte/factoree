@@ -11,6 +11,7 @@ import {
   decisionBodyWithFindings,
   decisionContextLines,
   decisionPlace,
+  earlyFindingOfProven,
   findingPlace,
   followUpParts,
   isProven,
@@ -19,6 +20,8 @@ import {
   namedFindingLines,
   renderPrFollowUpDescription,
 } from "../../../domain/pull-requests/pr-follow-up.js";
+import { saysoFindingKey } from "../../../domain/review/sayso.js";
+import type { PullRequestFollowUpFacts } from "../stages/proof-pack.js";
 import { activities, pullRequestReplyActivities } from "../activities.js";
 import { notify } from "../failures.js";
 import { PATCH } from "../patches.js";
@@ -94,6 +97,19 @@ const referencedFindingOf = (finding: NamedFinding): ReviewAppFinding => ({
   body: finding.body,
 });
 
+/**
+ * docs/specs/sayso-integration.md, DI-21.677. The Sayso findings among the review app findings, each with
+ * its key in the ledger of Sayso.
+ */
+const saysoKeysOf = (followUp: PrFollowUpInput, findings: readonly ReviewAppFinding[]): Record<string, string> =>
+  Object.fromEntries(
+    findings.flatMap((finding) =>
+      isProven(finding) || (followUp.saysoApp !== undefined && finding.appSlug.toLowerCase() === followUp.saysoApp.toLowerCase())
+        ? [[finding.key, saysoFindingKey(finding.label ?? "", followUp.repositoryFullName)]]
+        : [],
+    ),
+  );
+
 /** The place of a triaged finding for the proof pack. */
 const droppedPlaceOf = (source: ReviewAppFinding | undefined): string => `${source?.author ?? "a review app"} at ${findingPlace(source ?? { path: null, line: null })}`;
 
@@ -155,7 +171,8 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     ...ciFindingLines(parts.ciFindings),
   ];
   // docs/specs/sayso-early-review.md. A finding that Sayso proved skips the triage.
-  const proven = parts.reviewAppFindings.filter(isProven).map(keptProvenFinding);
+  const provenFindings = parts.reviewAppFindings.filter(isProven);
+  const proven = provenFindings.map(keptProvenFinding);
   const toTriage = parts.reviewAppFindings.filter((finding) => !isProven(finding));
   // A reviewer run of an open history triages always, as it did before the review apps.
   if (followUp.trigger === "reviewer" || toTriage.length > 0) {
@@ -198,12 +215,13 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       return source === undefined ? [] : [{ finding: source, defect: finding.defect }];
     }),
     decisions,
+    sayso: saysoKeysOf(followUp, parts.reviewAppFindings),
   };
   const proofPack = {
     contractRevision: followUp.contractRevision,
     trigger: followUp.trigger,
     startedBy: followUp.trigger === "base" ? followUp.baseBranch : followUp.trigger === "human" ? deciders(followUp) : automaticSources(followUp),
-    kept: triaged.filter((finding) => finding.kept).map((finding) => ({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule })),
+    kept: triaged.filter((finding) => finding.kept).map((finding): PullRequestFollowUpFacts["kept"][number] => ({ key: finding.key, evidence: finding.evidence, defect: finding.defect, rule: finding.rule })),
     dropped: triaged.filter((finding) => !finding.kept).length,
     droppedFindings: droppedFindingsOf(followUp, triaged),
     ...(parts.ciFindings.length === 0 ? {} : { ciFailures: parts.ciFindings.map((finding) => finding.name) }),
@@ -224,7 +242,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       const source = byKey.get(finding.key);
       if (source !== undefined) handled.kept.push({ finding: source, defect: finding.defect });
       keptFindings.push(finding);
-      proofPack.kept.push({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
+      proofPack.kept.push({ key: finding.key, evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
     }
     const dropped = verdicts.filter((finding) => !finding.kept);
     if (dropped.length === 0) return;
@@ -279,7 +297,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       const source = byKey.get(finding.key);
       if (source !== undefined) handled.kept.push({ finding: source, defect: finding.defect });
       keptFindings.push(finding);
-      proofPack.kept.push({ evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
+      proofPack.kept.push({ key: finding.key, evidence: finding.evidence, defect: finding.defect, rule: finding.rule });
     }
     const dropped = again.filter((finding) => !finding.kept);
     proofPack.dropped += dropped.length;
@@ -360,6 +378,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     startPoint: pullRequestStartPoint(followUp),
     targetsOpen: false,
     initialFindings,
+    ...(provenFindings.length === 0 ? {} : { saysoFindings: provenFindings.map((finding) => earlyFindingOfProven(finding, members === null ? null : followUp.repositoryFullName)) }),
     ...(followUp.baseUpdate === undefined || followUp.baseUpdate.conflicts.length === 0
       ? {}
       : { mergeConflict: { url: followUp.url, baseBranch: followUp.baseBranch, files: followUp.baseUpdate.conflicts } }),
@@ -386,6 +405,8 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
       if (answeredKeys.length > 0) error.result = { ...error.result, answeredDecisions: answeredKeys };
       // DI-21.454. The criteria that cite each decision, so the PR workflow gives `done` only to a cited one.
       if (decisionCriteria !== null) error.result = { ...error.result, decisionCriteria };
+      // docs/specs/sayso-integration.md, DI-21.679. The decisions whose every check proves nothing.
+      if ((handled.notProven ?? []).length > 0) error.result = { ...error.result, notProvenDecisions: handled.notProven ?? [] };
     }
     throw error;
   }

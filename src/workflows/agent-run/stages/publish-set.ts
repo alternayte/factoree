@@ -256,7 +256,7 @@ export const publishSetFollowUp = async (
   checked: PrepareCheckSandboxActivityOutput,
   bases: TargetBase[],
   facts: SetPublicationFacts,
-  pullRequest: { pullRequestId: string; mergesBase: boolean; members: PrSetMember[]; causes?: (mergesBase: boolean) => string[] },
+  pullRequest: { pullRequestId: string; mergesBase: boolean; members: PrSetMember[]; causes?: (mergesBase: boolean) => string[]; allowNone?: boolean },
 ): Promise<SetPublication> => {
   const words: SetWords = { subject: "pull request", nothing: "pushed nothing", everything: "every pull request of the change set", done: "pushed" };
   const set = await preflight(run, checked, bases, facts, pullRequest.members, words);
@@ -336,7 +336,8 @@ export const publishSetFollowUp = async (
       );
     }
   }
-  if (outcome.published.length === 0) {
+  // docs/specs/sayso-integration.md, DI-21.682. Sayso withdrew every finding, so no commit is the result.
+  if (outcome.published.length === 0 && pullRequest.allowNone !== true) {
     return await run.fail(
       "PUBLICATION_FAILED",
       `Every check passed and the run changed no pull request of the change set ${pullRequest.members.map((member) => member.url).join(", ")}, so Factoree pushed nothing.`,

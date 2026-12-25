@@ -127,7 +127,7 @@ export const startStack = async (): Promise<Stack> => {
       demo: await install("demo"),
       fresh: await install("fresh"),
       startApi: async ({ url, databaseUrl: database }) => {
-        const api = start(process.execPath, ["--no-warnings", "--import", "./tools/docs/clock.ts", "dist/bin/api.js"], {
+        const api = start(process.execPath, ["--no-warnings", "--import", "./tools/docs/clock.ts", "--import", "./tools/docs/sayso-stub.ts", "dist/bin/api.js"], {
           PATH: process.env["PATH"],
           TZ: "UTC",
           FACTOREE_DATABASE_URL: database,

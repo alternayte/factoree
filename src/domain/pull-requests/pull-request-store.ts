@@ -70,6 +70,8 @@ export interface PublishedPullRequest {
   /** docs/specs/sayso-early-review.md, DI-21.541. The open majors of the published patch, and the head they belong to. */
   openMajors: string[];
   openMajorsHeadSha: string | null;
+  /** docs/specs/sayso-integration.md, DI-21.676. The key of each Sayso finding that a run contested. Each has one contest. */
+  contestedFindings: string[];
   workflowId: string;
 }
 
@@ -164,6 +166,8 @@ export interface PullRequestStore {
   countReviewerFollowUp(tenantId: string, pullRequestId: string, key: string): Promise<number>;
   /** DI-21.214. Adds the fingerprints of answered review app findings with no thread. A known one is kept once. */
   addAnsweredFingerprints(tenantId: string, pullRequestId: string, fingerprints: readonly string[]): Promise<void>;
+  /** docs/specs/sayso-integration.md, DI-21.676. Adds the keys of contested Sayso findings. A known one is kept once. */
+  addContestedFindings(tenantId: string, pullRequestId: string, keys: readonly string[]): Promise<void>;
   /** DI-21.212. Marks one L4 hold notice as posted. False when this key was the last one posted. */
   markReviewAppNotice(tenantId: string, pullRequestId: string, key: string): Promise<boolean>;
   /** DI-21.118. Records the head of a bring-current update that pushed nothing. */

@@ -167,6 +167,7 @@ const record: PublishedPullRequest = {
   checkFilesHeadSha: null,
   openMajors: [],
   openMajorsHeadSha: null,
+  contestedFindings: [],
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
 };
