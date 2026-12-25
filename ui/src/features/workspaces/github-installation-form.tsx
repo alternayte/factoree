@@ -21,7 +21,7 @@ export function GitHubInstallationForm({ linearWorkspaceId }: { linearWorkspaceI
   });
   if (!open) {
     return (
-      <Button size="sm" variant="ghost" className="mt-1" onClick={() => setOpen(true)}>
+      <Button size="sm" className="mt-2" onClick={() => setOpen(true)}>
         Add installation
       </Button>
     );
