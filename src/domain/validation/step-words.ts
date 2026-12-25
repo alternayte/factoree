@@ -101,8 +101,12 @@ export const describeStep = (step: BrowserStep, options: { values: boolean }): s
       return `Press ${step.key} on ${elementWords(step.selector)}`;
     case "select":
       return `Select "${step.value}" in ${elementWords(step.selector, true)}`;
-    case "expectText":
-      return `Check that ${elementWords(step.selector)} shows "${oneLine(step.text)}"`;
+    case "expectText": {
+      const element = elementWords(step.selector);
+      const text = `"${oneLine(step.text)}"`;
+      // The selector of a button often holds the text that the check looks for.
+      return `Check that ${element} ${element.endsWith(text) ? "is visible" : `shows ${text}`}`;
+    }
     case "expectVisible":
       return `Check that ${elementWords(step.selector)} is visible`;
     case "holdRequest":
