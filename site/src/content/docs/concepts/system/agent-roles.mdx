@@ -37,9 +37,9 @@ flowchart LR
 ### What each role receives
 
 - **The refiner** gets the issue, the frozen context and the code. When the run can take more target repositories, it also reads clones of the other repositories of the product.
-- **The implementer** gets the goal, the frozen criteria, the context, the rules of the repository and the skills. In a repair, it also gets the failures.
+- **The implementer** gets the goal, the frozen criteria, the requirements that no check can prove, the context, the rules of the repository and the skills. In a repair, it also gets the failures.
 - **The user validator** gets the goal, the frozen criteria and the address of the running app. It does not get the transcript or the summary of the implementer, or a finding of the reviewer.
-- **The reviewer** gets the goal, the frozen criteria, the context, the diff and the result of the verify commands. It does not get the transcript or the summary of the implementer, or the results of the user validation.
+- **The reviewer** gets the goal, the frozen criteria, the requirements that no check can prove, the context, the diff and the result of the verify commands. It does not get the transcript or the summary of the implementer, or the results of the user validation.
 
 The verdict of the reviewer does not decide. Factoree decides per finding. A finding blocks when its severity is `blocker` or `high`, it is no style preference, and its evidence names a file that the run changed. A finding that cites a criterion must cite one that is in the frozen contract.
 

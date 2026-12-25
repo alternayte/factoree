@@ -176,6 +176,8 @@ export const runImplementer = async (
     requiredContext: string[];
     /** SDD sections 25 and 34. The frozen Validation Contract, which the store keeps the agent from changing. */
     validationContract: string;
+    /** docs/specs/requirements-without-a-check.md. The constraints and the criteria that no check proves. */
+    requirements: string[];
     /** docs/specs/agent-session-usage-and-hangs.md. The hung session this attempt resumes. */
     continueSession: AgentSessionRef | null;
   },
@@ -195,6 +197,7 @@ export const runImplementer = async (
       goal: attempt.goal,
       contextContract: attempt.contextContract,
       validationContract: attempt.validationContract,
+      ...(attempt.requirements.length === 0 ? {} : { requirements: attempt.requirements }),
       requiredContext: attempt.requiredContext,
       contextFiles: prepared.contextFiles ?? [],
       imageFiles: prepared.imageFiles ?? [],
@@ -300,6 +303,8 @@ export const runReview = async (
     attempt: number;
     contextContract: string | null;
     constraints: string[];
+    /** docs/specs/requirements-without-a-check.md. The criteria that no check proves. */
+    unchecked: string[];
     verificationSummary: string;
     /** Absent beside user validation (docs/specs/run-speed.md), present on the serial path. */
     validationEvidence?: string[];
@@ -322,6 +327,7 @@ export const runReview = async (
       goal: pass.goal,
       contextContract: pass.contextContract,
       constraints: pass.constraints,
+      ...(pass.unchecked.length === 0 ? {} : { requirements: pass.unchecked }),
       verificationSummary: pass.verificationSummary,
       ...(pass.validationEvidence === undefined ? {} : { validationEvidence: pass.validationEvidence }),
       repositoryInstructions: prepared.repositoryInstructions,

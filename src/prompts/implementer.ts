@@ -5,12 +5,14 @@ import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const IMPLEMENTER_PROMPT_VERSION = "implementer/16";
+export const IMPLEMENTER_PROMPT_VERSION = "implementer/17";
 
 export interface ImplementerPromptFields {
   goal: string;
   humanDecisions: string[];
   validationContract: string | null;
+  /** docs/specs/requirements-without-a-check.md. The requirements of the ticket that no check proves. */
+  requirements?: string[];
   contextContract: string | null;
   requiredContext: string[];
   /** docs/specs/external-context-delivery.md. One line per context file of the work sprite. */
@@ -131,6 +133,18 @@ export const renderImplementerPrompt = (fields: ImplementerPromptFields): string
     section("Goal", fields.goal),
     section("Recorded decisions", list(fields.humanDecisions, "None recorded.")),
     section("Validation Contract", fields.validationContract ?? "No Validation Contract exists yet."),
+    section(
+      "Requirements that no check proves",
+      (fields.requirements ?? []).length === 0
+        ? "None recorded."
+        : [
+            list(fields.requirements ?? [], ""),
+            "",
+            "The ticket states each of these, and the Validation Contract does not hold them. You must meet each one.",
+            "When a change of the repository cannot meet one, say so.",
+            "The Reviewer looks for each one in your change, and a person judges how it looks.",
+          ].join("\n"),
+    ),
     section("Context Contract", fields.contextContract ?? "No Context Contract exists yet."),
     section("Required context", list(fields.requiredContext, "None supplied.")),
     section("Images of the Work Item", imageFilesBody(fields.imageFiles ?? [])),

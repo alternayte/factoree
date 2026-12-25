@@ -14,6 +14,8 @@ export interface BuildReviewerInput {
   validationContract: string;
   contextContract: string | null;
   constraints: string[];
+  /** docs/specs/requirements-without-a-check.md. The criteria that no check proves. */
+  requirements?: string[];
   sourceDiff: string;
   diffTruncated: boolean;
   changedFiles: string[];
@@ -48,6 +50,7 @@ export const buildReviewerInput = (input: BuildReviewerInput): ReviewerInput => 
       validationContract: input.validationContract,
       contextContract: input.contextContract,
       constraints: input.constraints,
+      requirements: input.requirements ?? [],
       sourceDiff: input.sourceDiff,
       diffTruncated: input.diffTruncated,
       changedFiles: input.changedFiles,

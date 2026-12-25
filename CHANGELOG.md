@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.49.2] - 2026-12-25
+
+It needs no drain mode and holds no migration.
+
+### Fixed
+
+- The implementer and the reviewer get each requirement of the ticket that no check proves, such as "The button has a visible border" (docs/specs/requirements-without-a-check.md, DI-21.668, DI-21.669). Before, such a requirement reached only the proof pack, and nobody built it.
+- The implementer gets the constraints of the ticket. Before, only the reviewer got them.
+
 ## [0.49.1] - 2026-12-25
 
 It needs no drain mode and holds no migration.

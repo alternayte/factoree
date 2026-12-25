@@ -83,7 +83,7 @@ const runTrial = async (runId: string, control: RunControl): Promise<void> => {
       workspace,
       context: { document: brief.contextDocument, requiredContext: brief.requiredContext, primary: { slug: base.slug, sha: base.sha } },
       validation: { document: brief.validationDocument },
-      brief: { goal, contextContract: brief.contextDocument, constraints: brief.constraints, forYourEye: [], edges: [] },
+      brief: { goal, contextContract: brief.contextDocument, constraints: brief.constraints, unchecked: [], forYourEye: [], edges: [] },
       initialFindings: [],
       earlyReview: null,
       trial: { deniedHosts: [brief.githubHost] },

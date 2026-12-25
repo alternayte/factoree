@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.49.2 gives the implementer and the reviewer each requirement of the ticket that no check proves (`docs/specs/requirements-without-a-check.md`, DI-21.668 and DI-21.669, no migration). FAC-109 on 0.49.1 confirmed the repairs of the proof pack and showed this gap.
+
 Release 0.49.1 repairs the faults that the first live run on 0.49.0 showed (#279).
 
 Release 0.49.0 holds `docs/specs/clear-visual-evidence.md` (#277) and the documentation site (#276). The run of FAC-108 on it (c-dash pull request 26) had the pictures before and after and a video, and showed five faults, which DI-21.665 to DI-21.667 repair. Rows 3 and 4 of the live matrix wait for the next release.

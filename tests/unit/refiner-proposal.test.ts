@@ -214,6 +214,7 @@ describe("by-eye criteria (docs/specs/by-eye-criteria-and-selector-recheck.md)",
     expect(gated.forYourEye).toEqual([{ id: "AC-R1", statement: "The page follows the screenshot's colours.", route: "/events" }]);
     expect(gated.accepted).toEqual([]);
     expect(gated.unverifiable).toEqual([]);
+    expect(gated.unchecked).toEqual(gated.forYourEye.map((criterion) => criterion.statement));
     expect(gated.visualEvidenceGap).toBeNull();
     expect(refinementDecisions(gated)).toEqual([]);
   });
@@ -233,6 +234,8 @@ describe("by-eye criteria (docs/specs/by-eye-criteria-and-selector-recheck.md)",
     );
     expect(gated.forYourEye).toEqual([]);
     expect(gated.unverifiable).toEqual(["Not visible.", "No route.", "Foreign route."]);
+    // requirements-without-a-check.md. The agents get what the ticket says, and never an uncited one.
+    expect(gated.unchecked).toEqual(gated.unverifiable);
     expect(gated.notBuilt).toEqual(["Uncited."]);
   });
 });

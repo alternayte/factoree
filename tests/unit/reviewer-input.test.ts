@@ -48,7 +48,7 @@ describe("buildReviewerInput", () => {
   });
 
   it("carries the prompt version", () => {
-    expect(buildReviewerInput(base).promptVersion).toBe("reviewer@10");
+    expect(buildReviewerInput(base).promptVersion).toBe("reviewer@11");
   });
 
   it("refuses a forbidden credential in the environment", () => {

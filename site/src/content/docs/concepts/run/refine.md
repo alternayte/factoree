@@ -12,7 +12,7 @@ The [refiner](/reference/glossary/#refiner) turns the issue into acceptance crit
 ```mermaid
 flowchart TD
     accTitle: What Factoree does with a proposed criterion
-    accDescr: A criterion with an exact quote of the issue and a check that Factoree can run is accepted. A new criterion is not built. One that a person must judge on a page becomes a screenshot. Any other one is dropped.
+    accDescr: A criterion with an exact quote of the issue and a check that Factoree can run is accepted. A new criterion is not built. One that a person must judge on a page becomes a screenshot. Any other one goes to the implementer and the reviewer without a check.
     A["Criterion from the refiner"] --> B{"Quote found in the issue text?"}
     B -- no --> N["Not built"]
     B -- yes --> C{"Stated or implied?"}
@@ -20,7 +20,7 @@ flowchart TD
     C -- yes --> D{"Factoree can run its check?"}
     D -- yes --> F["Accepted"]
     D -- "no: a person must judge a page" --> E["Needs your eye"]
-    D -- no --> X["Dropped, with the reason"]
+    D -- no --> X["Requirement without a check"]
 ```
 
 ## What happens
@@ -44,7 +44,7 @@ Factoree looks for the quote in the title, the description and the comments. Whe
 
 A criterion also names its check, and what that check must give on the code before the change: fail or pass. The [validation contract](/concepts/run/validation-contract/) freezes both.
 
-A criterion that only a person can judge, for example "the page looks calm", becomes a screenshot under **Needs your eye** when it is visible on a page. It never fails the run while the refiner has at least one other criterion. When it has none, Factoree uses the sentences of the issue as the criteria. If only a person can judge one of them, the run ends with `VALIDATION_MANUAL_REQUIRED` before any code is written.
+A criterion that only a person can judge, for example "the page looks calm", becomes a screenshot under **Needs your eye** when it is visible on a page. The implementer and the reviewer get it as a requirement. The same is true for a criterion that no check can prove at all, for example "do not add a dependency". The reviewer looks for each one in the change, and none of them counts as proven. It never fails the run while the refiner has at least one other criterion. When it has none, Factoree uses the sentences of the issue as the criteria. If only a person can judge one of them, the run ends with `VALIDATION_MANUAL_REQUIRED` before any code is written.
 
 ## Questions
 

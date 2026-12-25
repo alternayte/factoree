@@ -100,6 +100,8 @@ export interface ReviewActivityInput {
   goal: string;
   contextContract: string | null;
   constraints: string[];
+  /** docs/specs/requirements-without-a-check.md. The criteria that no check proves. Absent when there is none. */
+  requirements?: string[];
   verificationSummary: string;
   /**
    * docs/specs/run-speed.md. The reviewer no longer reads it. A Run that began before that change
@@ -552,6 +554,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         validationContract: storedContract.document,
         contextContract: input.contextContract,
         constraints: input.constraints,
+        requirements: input.requirements ?? [],
         sourceDiff: diff.text,
         diffTruncated: diff.truncated,
         changedFiles: diff.changedFiles,

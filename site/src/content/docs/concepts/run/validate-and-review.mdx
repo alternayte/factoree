@@ -50,7 +50,7 @@ The reviewer reports findings. Factoree decides which ones block. A finding bloc
 
 - Its severity is `blocker` or `high`.
 - Its category is not style.
-- It names the requirement that the change breaks: an assertion of the contract, a repository rule or a constraint. An assertion id that does not exist does not count.
+- It names the requirement that the change breaks: an assertion of the contract, a repository rule, a constraint or a requirement that no check can prove. An assertion id that does not exist does not count.
 - Its evidence names a file that the patch changes.
 
 Every other finding goes to the proof pack, and the run continues. The reviewer also writes the summary of the change and the list of places to look at.
