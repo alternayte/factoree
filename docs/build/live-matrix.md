@@ -238,6 +238,18 @@ Not built.
 | 5 | A run whose verify fails sends a follow-up to the same Cursor agent, and the second attempt's patch reaches a new check sprite. | not run | by hand |  |  |  |  |  |
 | 6 | A run without `CURSOR_API_KEY` ends `FAILED_CONFIGURATION` with a message that names the key. | not run | by hand |  |  |  |  |  |
 
+## docs-site
+
+Spec: [`docs/specs/docs-site.md`](../specs/docs-site.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | not run | by hand |  |  |  |  |  |
+| 4 | `just docs-judge` passes its 3 checks. | not run | by hand |  |  |  |  |  |
+| 5 | A person installs Factoree on a clean machine with the site alone, up to the first setup screen. | not run | by hand |  |  |  |  |  |
+
 ## draft-of-failed-run
 
 Spec: [`docs/specs/draft-of-failed-run.md`](../specs/draft-of-failed-run.md).
