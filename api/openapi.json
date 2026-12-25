@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Factoree",
-    "version": "0.49.4",
+    "version": "0.50.0",
     "description": "The HTTP API of one Factoree install. The web UI uses the same API. Send an API key as `Authorization: Bearer <key>`. You create a key in the UI, and it has the access of the person who created it. Factoree records each call to `/admin` in its audit log."
   },
   "components": {
