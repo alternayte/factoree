@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.49.4] - 2026-12-25
+
+It needs no drain mode and holds no migration.
+
+### Fixed
+
+- A requirement about a border, a colour, a font, spacing or a size goes to "Needs your eye" and never to an automatic check (DI-21.671). Before, Factoree could check only that the button shows, and the proof pack said that its border holds.
+- A ticket that asks only for a look gets one check that the page still shows the element, so its run goes on to a pull request (DI-21.672).
+
 ## [0.49.3] - 2026-12-25
 
 It needs no drain mode and holds no migration.

@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@20";
+export const REFINER_PROMPT_VERSION = "refiner@21";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -242,9 +242,14 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
           "A reproduction of a reported defect is `fails`. Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and needs a human.",
         "A criterion that a page action starts, such as a click, a fill or a page load, gets `browser`: no HTTP request can press a button. A criterion that needs earlier requests or a wait and no page action, such as \"after POST /orders, GET /orders lists the order once it is confirmed\", gets `http` with the check request; its plan can send the earlier requests first and poll the check.",
         "A criterion with no automated check does not freeze: Factoree drops it. Use `manual` or `code_review` only when no command, test, HTTP request or page can prove the criterion.",
-        "Set `visible` to true when the criterion names a page, a screen or a UI element a user sees. Give a visible criterion the method `browser` and the route of the page, so Factoree captures a screenshot of it.",
+        "Set `visible` to true when the criterion names a page, a screen or a UI element a user sees. Give a visible criterion the method `browser` and the route of the page, so Factoree captures a screenshot of it, unless a person judges it by eye.",
         "A criterion a person judges by eye, such as \"follows the screenshot\", \"looks like\" or \"is consistent with the brand\", gets the method `manual`, `visible` true, and the route of its page as `target`. " +
           "No automated check can judge a look, and a brittle check burns the repair budget. Factoree does not freeze it: it captures a screenshot of the page and shows it to the human.",
+        "A criterion about a border, a colour, a font, spacing, alignment or the size of an element is judged by eye too, also when the Work Item states it as a plain fact, such as \"The button has a visible border\". Give it `manual` as above, never `browser`, `test` or `command`. " +
+          "A browser check reads only text and whether an element shows, so it passes on a button with no border. " +
+          "When one sentence asks for a behaviour and a look, write one criterion for each and do not merge them.",
+        "When a person judges every criterion of the Work Item by eye, add one `browser` criterion that says the page still shows the element that changes. Set `origin` to \"implied\", quote the sentence that asks for the look, set `onBase` to \"passes\", and leave its `decisions` empty. " +
+          "It claims nothing about the look. Without it nothing freezes, and Factoree stops the Run before any code changes.",
         "When you name an element, name it by its role, label, text or `data-testid`. Never name it by a styling class such as `rounded-full`, `text-xs` or `bg-*`: markup classes change on every repair.",
         `Propose at most ${String(fields.criteriaLimit)} criteria and at most ${String(fields.questionsLimit)} questions. ` +
           "When the Work Item needs more, keep the criteria the Work Item states, merge related ones, and say in a question that the ticket should be split.",

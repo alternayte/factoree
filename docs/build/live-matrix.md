@@ -873,7 +873,8 @@ Spec: [`docs/specs/requirements-without-a-check.md`](../specs/requirements-witho
 |---|---|---|---|---|---|---|---|---|
 | 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | not run | by hand |  |  |  |  |  |
 | 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | not run | by hand |  |  |  |  |  |
-| 3 | A review on a pull request that asks for a visible border gives a commit with the border, and a reply that names the commit and asks the person to look at it. | not run | by hand |  |  |  |  |  |
+| 3 | A ticket that asks only for a look, such as "Give the button a blue border", gives a pull request, and not a run that ends with `VALIDATION_MANUAL_REQUIRED`. | not run | by hand |  |  |  |  |  |
+| 4 | A review on a pull request that asks for a visible border gives a commit with the border, and a reply that names the commit and asks the person to look at it. | not run | by hand |  |  |  |  |  |
 
 ## results-page
 
