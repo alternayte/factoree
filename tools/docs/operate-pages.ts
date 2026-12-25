@@ -272,6 +272,9 @@ interface MetricInternals {
   upperBounds?: number[];
 }
 
+/** prom-client registers these on Linux only. The image runs on Linux, so the page lists them on each machine that generates it. */
+const LINUX_METRICS = ["process_heap_bytes", "process_max_fds", "process_open_fds", "process_virtual_memory_bytes"];
+
 export const metricsPage = async (): Promise<Page> => {
   const types = new Map((await registry.getMetricsAsJSON()).map((metric) => [metric.name, String(metric.type)]));
   const own = (Object.keys(RECORDED_BY) as MetricKey[]).map((key) => {
@@ -279,7 +282,8 @@ export const metricsPage = async (): Promise<Page> => {
     return { metric, type: types.get(metric.name) ?? "", recordedBy: RECORDED_BY[key], buckets: metrics[key] instanceof Histogram ? (metric.upperBounds ?? []) : [] };
   });
   const names = new Set(own.map(({ metric }) => metric.name));
-  const process = [...types].filter(([name]) => !names.has(name));
+  const linux = LINUX_METRICS.map((name): [string, string] => [name, "gauge"]);
+  const process = [...new Map([...types, ...linux])].filter(([name]) => !names.has(name)).sort(([a], [b]) => (a < b ? -1 : 1));
   const strays = process.filter(([name]) => name.startsWith("factoree_"));
   if (strays.length > 0) throw new Error(`metrics outside src/telemetry/metrics.ts have no row: ${strays.map(([name]) => name).join(", ")}`);
   const labels = (metric: MetricInternals): string => metric.labelNames.map(code).join(", ");
