@@ -80,7 +80,7 @@ A person who can write in an issue, a comment or a linked page can try to give i
 - Change the frozen criteria after the implementer starts.
 - Raise the autonomy level with a label or a text.
 - Make Factoree follow a link to any site. It follows only a Linear issue, an issue, pull request or file on GitHub in a repository of the product, and a link to a configured context source.
-- Hide text from you in an issue, a comment or a pull request. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. (Preview) It does not do this for a linked file on GitHub or a document of a context source.
+- Hide text from you in an issue, a comment on it, or an issue or pull request that it links. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. (Preview) It does not do this for a linked file on GitHub, a document of a context source, or a review or comment on a pull request of Factoree.
 
 **What the attacker can do**
 

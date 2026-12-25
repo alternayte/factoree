@@ -135,7 +135,7 @@ The list below that line has each issue and its run page. The worker makes the s
 
 Do this:
 
-1. Keep the old release running. With Docker Compose, put the old image back in `.env`. With Helm, the old pods still run.
+1. Keep the old release running. With Docker Compose, put the old image back in `.env`, and put the old file back with `mv compose.yml.old compose.yml`. With Helm, the old pods still run.
 2. Turn on [drain mode](/operate/drain-mode/), and stop each named run or let it end.
 3. Start the upgrade again.
 

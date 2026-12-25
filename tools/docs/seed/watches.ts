@@ -29,7 +29,7 @@ const fixIds = async (rows: ReadonlyArray<{ id: string }>, name: (index: number)
 
 export const seedErrorWatch = async ({ prisma, tenantId }: World, { shop }: Products): Promise<Record<string, string>> => {
   const store = new PrismaErrorWatchStore(prisma);
-  const settings = { minEvents: 10, dailyIssueCap: 3, dailyCostCapUsd: 15 };
+  const settings = { minEvents: 10, dailyIssueCap: 5, dailyCostCapUsd: 10 };
   await store.updateSettings(tenantId, shop.id, settings);
   const [source] = await store.sources(tenantId, shop.id);
   if (source === undefined) throw new Error("the demo shop has no error source");
@@ -151,7 +151,7 @@ const AREAS: Record<string, MappedArea[]> = {
 
 export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): Promise<Record<string, string>> => {
   const store = new PrismaQaSweepStore(prisma);
-  await store.saveSettings(tenantId, shop.id, { schedule: "daily", weekday: 1, hour: 2, timeZone: "Europe/Berlin", costCapUsd: 12, dailyIssueCap: 3, excludedRepositories: [] });
+  await store.saveSettings(tenantId, shop.id, { schedule: "daily", weekday: 1, hour: 2, timeZone: "Europe/Berlin", costCapUsd: 10, dailyIssueCap: 5, excludedRepositories: [] });
   const owned = { tenantId, productId: shop.id };
   // Each sweep reads a newer commit, so it explores every area again.
   const repositoriesAt = (day: string) => [
@@ -200,7 +200,7 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
 
   const sweep = async (start: Date, trigger: "schedule" | "manual", day: string): Promise<Map<string, string>> => {
     const found = new Map<string, string>();
-    const row = await at(start, () => store.claimSweep({ ...owned, trigger, costCapUsd: 12, held: null, now: start }));
+    const row = await at(start, () => store.claimSweep({ ...owned, trigger, costCapUsd: 10, held: null, now: start }));
     if (row === null) throw new Error("the demo sweep did not start");
     await store.setRepositories(row.id, repositoriesAt(day));
     let time = start.getTime();
@@ -248,7 +248,7 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
 
   // The sweep of this morning, that a person started, and that still runs.
   const start = ago(17 * MINUTE);
-  const live = await at(start, () => store.claimSweep({ ...owned, trigger: "manual", costCapUsd: 12, held: null, now: start }));
+  const live = await at(start, () => store.claimSweep({ ...owned, trigger: "manual", costCapUsd: 10, held: null, now: start }));
   if (live === null) throw new Error("the live demo sweep did not start");
   await store.setRepositories(live.id, repositoriesAt("today"));
   for (const [name, minutes] of [["Product search", 16], ["Order history", 5]] as const) {

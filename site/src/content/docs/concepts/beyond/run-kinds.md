@@ -97,7 +97,7 @@ A person can publish the last patch of a failed run as a draft pull request. Thi
 | [Error watch](/concepts/beyond/error-watch/) (Preview) | Factoree, every 15 minutes, for an active product with an enabled error source | Creates Linear issues. It delegates the reproduced ones. |
 | [QA sweep](/concepts/beyond/qa-sweeps/) (Preview) | A schedule or a person | Creates and delegates Linear issues for proven, confirmed faults |
 | [Test review](/concepts/beyond/test-reviews/) (Preview) | A person, or a retro when the product allows it | Nothing. It proposes findings. |
-| Build-ahead | A new bootstrap key on the default branch | A new warm snapshot. No agent runs. |
+| Build-ahead | A new bootstrap key on the default branch, an accepted repository, a changed allow list or host credential, or a changed sandbox image, size or provider | A new warm snapshot. No agent runs. |
 
 Schedules are off by default. Test reviews, error investigations, QA sweeps and trials give their sandbox to a run when a run needs it and no other room is left.
 

@@ -72,7 +72,7 @@ No button tests a sandbox provider. Start a setup run of a repository and look a
 
 | Symptom | Cause and repair |
 |---|---|
-| The badge **down until** with a time | A work sandbox did not start, for example because the key is wrong or the plan limit is reached. For 5 minutes, Factoree chooses this provider for no new run. The row shows the reason after "The last work sprite create failed". |
+| The badge **down until** with a time | A work sandbox did not start, for example because the key is wrong or the plan limit is reached. For 5 minutes, Factoree chooses this provider for no new run. The row shows the reason after "The last work sprite create failed". A work sprite is the work sandbox, on each provider. |
 | A run stays in `PREPARING` | The provider has no room for 3 more sandboxes. Factoree asks again every 30 seconds. Raise the limit, or add [another provider](/guides/connect/spillover/). |
 | A template build fails for a large size | The plan does not allow the size. Lower the size of the provider or the `sandbox` block of the repository. |
 | A host does not answer in the sandbox | The host is not on the allow list, or it is not on the public internet. The run page names the denied hosts with the fault. Add the host to **Allowed domains** of the product. |

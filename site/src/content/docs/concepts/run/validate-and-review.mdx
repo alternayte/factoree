@@ -17,11 +17,13 @@ flowchart TD
     A["Verify commands pass"] --> B["User validator writes the plan"]
     A --> C["Reviewer reads the patch"]
     B --> D["Factoree runs the checks"]
-    D --> E{"A failed check or a blocking finding?"}
-    C --> E
-    E -->|yes| R["Repair"]
-    E -->|"no, but a check could not run"| X["The run ends: VALIDATION_BLOCKED"]
-    E -->|no| G["Base run"]
+    D --> E{"Result of the checks?"}
+    E -->|"a check could not run, and none failed"| X["The run ends: VALIDATION_BLOCKED"]
+    E -->|"one failed"| R["Repair"]
+    E -->|"all passed"| F{"Blocking finding?"}
+    C --> F
+    F -->|yes| R
+    F -->|no| G["Base run"]
     G --> H["Publish"]
 ```
 

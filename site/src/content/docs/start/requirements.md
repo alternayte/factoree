@@ -37,7 +37,7 @@ One URL serves the UI, the API and the webhooks, for example `https://factoree.e
 
 Linear and GitHub must reach their webhook path from the internet. Each webhook carries a signature, and Factoree refuses a wrong one.
 
-The tools of error watch must reach `/webhooks/errors/`, when you give them an alert URL. You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. When the variable is empty, the sandboxes use the public URL. This variable is in **Preview**.
+The tools of error watch must reach `/webhooks/errors/`, when you give them an alert URL. When evidence goes to the object store, `/artifacts/` must also answer from the internet, because Linear and GitHub load the pictures from it. You can keep the other paths private. Then set `FACTOREE_SANDBOX_URL` to a public URL that serves the two gateway paths only. When the variable is empty, the sandboxes use the public URL. This variable is in **Preview**.
 
 ## Accounts and rights
 

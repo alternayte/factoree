@@ -83,7 +83,7 @@ The setup wizard connects GitHub only for the setup workspace. For another works
 | `403` `not a member of this Linear workspace` | The person of the key is not in the workspace, the workspace id is wrong, or Factoree is not installed there. |
 | `409` `the installation is bound to another tenant` | A different workspace already has this installation. |
 
-Use the same call when somebody removes the GitHub App and installs it again. The new installation has a new id, and the setup wizard is closed.
+Use the same call when somebody removes the GitHub App and installs it again. The new installation has a new id, and the setup wizard is closed. The call does not update the repositories that Factoree knows. After it, open the page of the installation on GitHub, select **Suspend** and then **Unsuspend**. GitHub then tells Factoree to read the repositories again.
 
 ## Create the first product
 

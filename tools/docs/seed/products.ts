@@ -246,7 +246,7 @@ export const seedProducts = async ({ prisma, masterKey, tenantId }: World): Prom
     maxConcurrentRuns: 1,
     repairMaxAttempts: 3,
   });
-  await at(ago(55 * DAY), () => products.updatePolicy(tenantId, payments, { riskCaps: { ...DEFAULT_RISK_CAPS, payments: "L2" }, allowedDomains: [], maxRunCostUsd: 15, monthlyBudgetUsd: 60, checkFilePolicy: "hold" }, PEOPLE.mina.name));
+  await at(ago(55 * DAY), () => products.updatePolicy(tenantId, payments, { riskCaps: { ...DEFAULT_RISK_CAPS }, allowedDomains: ["registry.npmjs.org", "psp-sandbox.example"], maxRunCostUsd: 15, monthlyBudgetUsd: 60, checkFilePolicy: "hold" }, PEOPLE.mina.name));
   const paymentsRepository = await repository(payments, "acme/payments", "accepted", 43 * DAY);
   await secrets.put(tenantId, payments, "ANTHROPIC_API_KEY", "demo-value", { kind: "runner_credential" });
 

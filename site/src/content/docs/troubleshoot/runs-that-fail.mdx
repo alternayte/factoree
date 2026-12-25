@@ -74,7 +74,7 @@ The status is `FAILED`, the end reason is `HOST_CREDENTIAL_REFUSED`, and the mes
 
 ## A check failed
 
-The implementer got each failure and tried again until the repair budget was spent. The default budget is 2 repairs.
+The implementer got each failure and tried again until the repair budget was spent. The default budget is 2 repairs. A run that only merged the base branch into an open pull request has no implementer. It fails at once, and Factoree starts a follow-up run that repairs it.
 
 1. Open the failed command, assertion or finding on the run page.
 2. Decide which side is wrong.
@@ -107,7 +107,7 @@ The message names the file and the kind of secret. If the secret is real, replac
 
 ### `GitHub lets an App push a workflow file only with the Workflows permission`
 
-The change edits a file under `.github/workflows/`. Set **Workflows** to **Read and write** in the GitHub App, accept the new permission on the installation, then reply.
+This run ends with `CONFIGURATION_INVALID`. The change edits a file under `.github/workflows/`. Set **Workflows** to **Read and write** in the GitHub App, accept the new permission on the installation, then reply.
 
 ### `Every check passed and the change holds no file`
 

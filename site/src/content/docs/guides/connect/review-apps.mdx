@@ -52,13 +52,13 @@ A human decision has no limit and skips the triage: a "request changes" review, 
 
 ## Auto-merge
 
-At [autonomy level](/concepts/system/autonomy-levels/) L4, a review app can hold the merge. Factoree does not merge while a check of the app is pending or did not pass. If the app has no check, an open thread that has no answer holds the merge. The threads and comments of a muted app hold nothing. Its open "request changes" review still holds the merge, and its checks count as CI checks: a pending or failed one still holds the merge. The branch rules of GitHub also apply.
+At [autonomy level](/concepts/system/autonomy-levels/) L4, a review app can hold the merge. Factoree does not merge while a check of the app is pending or did not pass. If the app has no check, an open thread that has no answer holds the merge. The threads and comments of a muted app hold nothing. Its open "request changes" review still holds the merge, and its checks count as CI checks: a pending one holds the merge, and so does a failed one, unless it also failed on the base commit. For Sayso in the mode `comment` or `gate`, its review decides and not its check: an open blocker or confirmed major holds the merge. The branch rules of GitHub also apply.
 
 ## Sayso
 
 Sayso can review a patch before its pull request opens. That needs a connection. See [Connect Sayso](/guides/connect/sayso/).
 
-With the connection, Factoree acts only on a blocker or a confirmed major after the pull request opens. These findings skip the triage. Factoree does not answer the other findings of Sayso, and a review that a person overrode starts nothing.
+With the connection, and with the mode `comment` or `gate` for the repository in Sayso, Factoree acts only on a blocker or a confirmed major after the pull request opens. These findings skip the triage. Factoree does not answer the other findings of Sayso, and a review that a person overrode starts nothing. With the mode `off` or `shadow`, or for a repository that Sayso does not know, Factoree treats Sayso as any other review app.
 
 ## Test it
 

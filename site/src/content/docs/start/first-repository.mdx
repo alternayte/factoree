@@ -50,7 +50,7 @@ The [setup report](/reference/glossary/#setup-report) says what Factoree proved.
 | Not proven, so left out | The parts that failed, each with its reason. The file does not hold them. |
 | Fakes | The services that answer in place of an external API. |
 | App changes | The changes to your code that a part needs. The setup agent can write below `.factoree/` only, so it names them. |
-| Network | Each host that the bootstrap reached, and each host that the sandbox of the setup agent refused. |
+| Network | Each package host that the setup agent reached, and each host that its sandbox refused. |
 
 A partial result is useful. A repository with a bootstrap and one verify command can take issues. A preview lets Factoree also check a page in a browser, so it is the most useful part to add next.
 
@@ -83,7 +83,7 @@ Select **Accept** or **Reject**. Runs change only an accepted repository. A repo
 | The row shows | Do this |
 |---|---|
 | **failed** | Open **Report** and read the message. The usual causes are a bootstrap that needs a host or a secret, or no check that passes. Correct the cause and select **Run setup again**. |
-| **configured**, and no new pull request | The repository already has the proven configuration. **History** shows the setup as **no change**. Do nothing. |
+| **configured**, and no new pull request | Open **History**. **no change** means that the repository already has the proven configuration, so do nothing. **failed** means that the new setup failed. Open its report, correct the cause and select **Run setup again**. |
 | **running** for a long time | The setup can wait for a free sandbox for at most 6 hours before each of its two parts. See [Runs that wait](/troubleshoot/runs-that-wait/). |
 | **queued** for a long time | No worker takes the work. Check the [health of the worker](/operate/monitor/). |
 | The repository is not in the list | Give the GitHub App access to it on the page of the installation on GitHub. If it has access, another product owns the repository. |

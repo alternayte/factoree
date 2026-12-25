@@ -141,7 +141,7 @@ Watch for these messages:
 
 ## Audit records
 
-Factoree writes one row for each call to the administration API: the person, the API key when there is one, the method, the route, the status code and the time. Reads count too. The UI uses the same API, so the rows cover the UI, except the setup wizard and the sign-in. No page shows them. Read them with SQL:
+Factoree writes one row for each call to the administration API: the person, the API key when there is one, the method, the route, the status code and the time. Reads count too. The UI uses the same API, so the rows cover the UI, except the setup wizard, the sign-in, the opened evidence at `/artifacts/` and the Temporal UI. No page shows them. Read them with SQL:
 
 ```sh
 docker compose exec -T postgres psql -U factoree -c '

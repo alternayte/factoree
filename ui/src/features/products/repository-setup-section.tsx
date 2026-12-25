@@ -449,7 +449,7 @@ function RepositoryRow(props: {
             <span className="text-mute">never</span>
           )}
         </td>
-        <td className="whitespace-nowrap text-right">
+        <td className="min-w-64 text-right">
           {undecided && props.canEdit ? (
             <>
               <Button

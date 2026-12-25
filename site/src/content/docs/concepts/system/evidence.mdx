@@ -17,7 +17,7 @@ Evidence is a result that Factoree produced itself: an exit code, an HTTP answer
 4. **The commands come from the base commit.** Factoree reads the bootstrap and verify commands in `.factoree/config.yaml` at the base commit. A patch that edits this file does not change the commands of its own run.
 5. **The published patch is the checked patch.** Factoree applies the patch to a clean checkout and compares the SHA-256. A different hash ends the run as `PATCH_HASH_MISMATCH`, and Factoree publishes nothing. The draft that a person asks for after a failed run is the exception: it holds the last patch, and it says what did not pass.
 
-The scripts that a verify command calls are part of the repository, so they come from the patch. That is why Factoree marks a change to such a file. See [A change to a check](#a-change-to-a-check).
+The scripts that a verify command calls are part of the repository, so they come from the patch. Factoree marks a change to the files that define checks, such as `package.json`, `Makefile`, `.github/` and the test configuration. It does not follow a command into your own scripts, so read a change to `scripts/check.sh` yourself. See [A change to a check](#a-change-to-a-check).
 
 ```mermaid
 flowchart LR

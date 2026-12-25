@@ -42,7 +42,7 @@ Reply with one of the two items, or with `neither`. With no answer, the run ends
 
 "What observable behavior proves this work is done?"
 
-This question is rare: Factoree asks it when no criterion at all came out of the issue. Reply with a page state, an HTTP response or the exit code of a command. For example: "The library page shows `1 title` for one title." With no answer, the run ends with `VALIDATION_UNRESOLVED`. When the issue has criteria, Factoree does not ask this. If no check can prove one of them, the run ends with `VALIDATION_MANUAL_REQUIRED`.
+This question is rare: Factoree asks it when no criterion at all came out of the issue. Reply with a page state, an HTTP response or the exit code of a command. For example: "The library page shows `1 title` for one title." With no answer, the run ends with `VALIDATION_UNRESOLVED`. When the issue has criteria, Factoree does not ask this. Factoree drops a criterion that no check can prove. When no criterion is left, the run ends with `VALIDATION_MANUAL_REQUIRED`.
 
 ### What the outcome is
 
@@ -54,7 +54,7 @@ The issue has no title and no goal. Reply with one sentence that states the resu
 
 | Reply | When | Effect |
 |---|---|---|
-| `publish as draft` | The last run failed | Opens a draft pull request from its last patch. The whole reply must be these words. Upper case and one final period do not matter. |
+| `publish as draft` | The last run failed | Opens a draft pull request from its last patch. Factoree refuses when there is no patch, when the review found a blocker, for a change set, and for a follow-up run on an open pull request. The whole reply must be these words. Upper case and one final period do not matter. |
 | `ignore the images` | The run failed because the model of a role cannot read images | Starts a follow-up run that does not check if the models read images. The images stay in the run. The words can be a part of a longer reply. |
 | Any other text | The last run failed | Starts a follow-up run. Your text is a decision with the highest authority. |
 | Any other text | The run has an open pull request | A decision on that pull request. See [Review a pull request](/guides/work/review-a-pull-request/). |

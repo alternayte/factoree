@@ -44,7 +44,7 @@ Factoree looks for the quote in the title, the description and the comments. Whe
 
 A criterion also names its check, and what that check must give on the code before the change: fail or pass. The [validation contract](/concepts/run/validation-contract/) freezes both.
 
-A criterion that only a person can judge, for example "the page looks calm", becomes a screenshot under **Needs your eye** when it is visible on a page. It never fails the run.
+A criterion that only a person can judge, for example "the page looks calm", becomes a screenshot under **Needs your eye** when it is visible on a page. It never fails the run while the refiner has at least one other criterion. When it has none, the run ends with `VALIDATION_MANUAL_REQUIRED` before any code is written.
 
 ## Questions
 

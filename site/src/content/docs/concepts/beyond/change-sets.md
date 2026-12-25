@@ -78,7 +78,7 @@ At [L4](/concepts/system/autonomy-levels/), a consumer merges by itself only aft
 
 A PR follow-up run on one pull request of a set works on the whole set. It takes the decisions of all open pull requests of the set. The limit of automatic follow-up runs counts per set.
 
-Factoree cannot change a repository of the set that is already merged. A further change to it needs a new issue. A failed change set gets no recovery run. A reply starts a follow-up run as for any failed run.
+Factoree cannot change a repository of the set that is already merged. A further change to it needs a new issue. A change set has no base run, and a failed one gets no recovery run and no draft. A reply starts a follow-up run as for any failed run.
 
 ## Related
 

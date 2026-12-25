@@ -104,7 +104,7 @@ When the app signs in through an external provider, add an OIDC mock server as a
 
 ## Use Testcontainers
 
-Set `docker: true` when the tests start their own containers and the app needs no Compose stack:
+Set `docker: true` when the tests start their own containers and the app needs no Compose stack. A `services` block already implies it:
 
 ```yaml
 docker: true

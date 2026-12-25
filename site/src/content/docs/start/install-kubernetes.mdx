@@ -15,7 +15,7 @@ The Helm chart installs the API, the worker, the Temporal UI and a job that migr
 - `kubectl` and Helm 3 work with your cluster.
 - PostgreSQL is reachable from the cluster. Factoree is tested with PostgreSQL 16.
 - A Temporal service is reachable from the cluster. Use the [Temporal Helm chart](https://github.com/temporalio/helm-charts) or Temporal Cloud.
-- An Ingress controller serves HTTPS for a DNS name. This page uses `factoree.example.com`.
+- An Ingress controller serves HTTPS for a DNS name. The chart leaves the Ingress off until you turn it on in step 4. This page uses `factoree.example.com`.
 - Read the [requirements](/start/requirements/) for the accounts that the setup asks for.
 
 ## Install

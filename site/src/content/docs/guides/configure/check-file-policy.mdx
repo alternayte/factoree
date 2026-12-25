@@ -57,7 +57,7 @@ A new test file is never a problem. For the test files that exist on the base br
 
 When the old tests pass with the new code, the edit is usually harmless. One case differs: in a run that removes tests after a [test review](/guides/background/test-review/), the changed test files always fall under the policy.
 
-The file also falls under the policy when the old tests do not pass. With `verify.testReport`, the same holds when a test of the old files did not run in the change, or when Factoree could not compare the two reports.
+The file also falls under the policy when the old tests do not pass. With `verify.testReport`, the same holds when a test of the old files did not run in the change, or when the report of the change could not be read. When Factoree cannot read the report of the old files, it compares no tests and the file does not fall under the policy for this reason.
 
 A correct change can also break an old test. For example, a new text on a page breaks the test of the old text. Factoree cannot know if this is correct, so a person decides.
 

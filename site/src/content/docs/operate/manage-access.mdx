@@ -57,7 +57,7 @@ docker compose exec -T postgres psql -U factoree -c '
     AND u.email = $$person@example.com$$'
 ```
 
-`DELETE 1` means that it worked. The next call of each session and each API key of that person gets `401`. A person who is still in the Linear workspace can sign in again and gets the role that Linear has now. So the same command applies a changed role at once.
+`DELETE 1` means that it worked. The command removes the person from every workspace, so a person in two workspaces gives `DELETE 2`. The next call of each session and each API key of that person gets `401`. A person who is still in the Linear workspace can sign in again and gets the role that Linear has now. So the same command applies a changed role at once.
 
 To end every session of every person, [rotate the master key](/operate/rotate-keys/). API keys survive a rotation.
 
@@ -73,7 +73,7 @@ An API key is for a script. The page **API keys** creates one only for a workspa
 - A key cannot create another key.
 - You see and revoke only your own keys.
 
-For a script that must outlive a job change, make the key with a service account that is a member of the Linear workspace. [API keys and scripts](/guides/background/api-keys-and-scripts/) shows how to use a key.
+For a script that must outlive a job change, make the key with a service account that is an admin of the Linear workspace. Only a workspace admin can make a key. [API keys and scripts](/guides/background/api-keys-and-scripts/) shows how to use a key.
 
 ## What people do without a sign-in
 

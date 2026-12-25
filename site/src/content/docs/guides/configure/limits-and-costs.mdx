@@ -26,7 +26,7 @@ A new product has no cost cap and no budget. Look at **Cost per run** in [Result
 
 ### The cost cap of one run
 
-Factoree checks the cost before each agent session. At the cap, it starts no further session, ends the run with `COST_CAP_REACHED` and publishes nothing. When the run already made a patch, you can [publish it as a draft](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft).
+Factoree checks the cost before each agent session. At the cap, it starts no further session, ends the run with `COST_CAP_REACHED` and publishes nothing. When the run already made a patch, you can [publish it as a draft](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft), unless the review found a blocker, the run changed several repositories, or it followed up an open pull request.
 
 The section shows how exact the cap is for each role:
 
@@ -35,6 +35,7 @@ The section shows how exact the cap is for each role:
 | **enforced in session** | Claude Code | The session itself stops at the remaining amount |
 | **checked between sessions** | opencode | Factoree checks after each session, so one session can spend more than the cap |
 | **cost unknown** | Each runner | The newest session reported no cost. Factoree counts it as 0 |
+| **no cap per setup run** | Each runner | The role is Setup, Investigator, Mapper, Explorer or Refuter. The cost cap of a run does not cover it |
 
 A [follow-up run](/reference/glossary/#follow-up-run) has its own cap. A [recovery run](/reference/glossary/#recovery-run) gets only the amount that the failed run did not spend.
 

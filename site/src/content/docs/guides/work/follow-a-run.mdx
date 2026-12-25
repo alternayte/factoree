@@ -2,7 +2,7 @@
 title: Follow a run
 description: "See what a run does now, read its checks, sessions and transcripts, and find why it ended."
 since: 0.3.0
-specs: [run-visibility, run-diagnostics, session-progress, read-transcripts]
+specs: [run-visibility]
 sidebar:
   order: 3
 ---
@@ -12,13 +12,13 @@ You can follow a [run](/reference/glossary/#run) in Linear, on its page in Facto
 
 ## In Linear
 
-The agent session of the issue shows each stage as it starts, the decisions that Factoree took and the result.
+The agent session of the issue shows the result of each stage after it ends, the decisions that Factoree took and the result of the run. A long agent session also posts a line every 15 minutes.
 
 <Shot name="live/linear-progress" alt="The agent session of FAC-107 in Linear with the lines that Factoree writes while the run works." />
 
 A long agent session writes one line every 15 minutes. The line names the role, the minutes and what the agent does now. When the agent has been silent for 2 minutes or more, the line also gives the time since its last output.
 
-The run ends with a [proof pack](/reference/glossary/#proof-pack) or with the reason for the failure and the step that you can take.
+The run ends with a [proof pack](/reference/glossary/#proof-pack) or with the reason for the failure and the step that you can take. A question gets an answer, the levels `L0` and `L1` give a report, and a stopped run says so.
 
 ## The list of runs
 
@@ -47,13 +47,13 @@ Click the work item to open the run. **Load older runs** shows the next rows.
 
 A run at `L0` shows **Report**. A run that only answered a question shows **Answer**.
 
-While a run works, load the page again to see the newest state. The page refreshes by itself only after you stop the run or ask for a draft. The [factory floor](/guides/work/factory-floor/) shows the state live.
+While a run works, load the page again to see the newest state. The page refreshes by itself only when somebody stopped the run or asked for a draft. The [factory floor](/guides/work/factory-floor/) shows the state live.
 
 Click **Linear issue** to go to the issue. A workspace admin also sees **Workflow in Temporal** when the run has started.
 
 ## Read a transcript
 
-Transcripts are off by default. A workspace admin turns on **Keep transcripts** in **Retro data** on the product page. Factoree then keeps the transcripts of new sessions. It removes secrets first. Every member of the workspace can read them.
+(Preview) Transcripts are off by default. A workspace admin turns on **Keep transcripts** in **Retro data** on the product page. Factoree then keeps the transcripts of new sessions. It removes secrets first. Every member of the workspace can read them.
 
 Click a transcript to open it. The page shows the text of the agent, each tool call and its output. **Download text** gives the text file.
 

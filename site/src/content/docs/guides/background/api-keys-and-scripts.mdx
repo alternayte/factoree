@@ -96,9 +96,12 @@ for status in FAILED FAILED_REVIEW FAILED_CONFIGURATION; do
       ${cursor:+--data-urlencode "cursor=$cursor"} \
       "$FACTOREE_URL/admin/runs")
     jq -r --arg since "$since" '.items[] | select(.createdAt >= $since)
-      | [.createdAt, .productName, .failureReason, .workItemTitle, .workItemUrl] | @tsv' <<<"$page"
-    cursor=$(jq -r --arg since "$since" \
-      'if (.items | length) > 0 and .items[-1].createdAt >= $since then .nextCursor // "" else "" end' <<<"$page")
+      | [.createdAt, .productName, .failureReason, .workItemTitle, .workItemUrl]
+      | @tsv' <<<"$page"
+    cursor=$(jq -r --arg since "$since" '
+      if (.items | length) > 0 and .items[-1].createdAt >= $since
+      then .nextCursor // ""
+      else "" end' <<<"$page")
     [ -n "$cursor" ] || break
   done
 done

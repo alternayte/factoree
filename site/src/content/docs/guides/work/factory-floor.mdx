@@ -36,18 +36,16 @@ The page reads the state every 5 seconds. It needs WebGL in the browser. Without
 
 A failed crate goes to the reject bin. A crate with an open pull request stays until the pull request closes. Another ended crate stays for 24 hours. A merged crate stays at the deploy gate for 1 hour, or for 1 minute after a successful deploy. When the run ended more than 24 hours before the merge, its crate leaves the live floor at once.
 
-<Shot name="floor-line" alt="The factory floor, close. The agents at work show their role and their last tool." />
-
 ## Find work that needs a person
 
 <Steps>
 
-1. Read **Needs a human** at the top. It counts the runs with an open question and the open pull requests.
+1. Read **Needs a human** at the top. It counts the runs with an open question and the runs with an open pull request.
 2. Click it. The view moves to the next one and opens its details. Click again for the one after it.
 
 </Steps>
 
-<Shot name="floor-run" alt="The panel of one run on the factory floor, with its stages, its agent sessions and its events." />
+<Shot name="floor-run" alt="The panel of a run that needs a person: its pull request is open. The panel shows the facts, the stages and the sessions." />
 
 The panel shows the status, the diagnosis, the cost, the repairs, the stages, the sessions and the events. It changes nothing. Click **Open page** for the [run page](/guides/work/follow-a-run/), where an admin can stop the run.
 

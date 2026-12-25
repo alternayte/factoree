@@ -16,11 +16,12 @@ flowchart TD
     accDescr: A failure in verification, user validation or review leads to a repair while the budget lasts. The implementer then works again and every check runs again. With no budget left, the run fails.
     A["Implementer changes the code"] --> B["Verify commands"]
     B -- pass --> C["User validation"]
-    C -- pass --> D["Review"]
-    D -- pass --> E["Publish"]
-    B -- fail --> F{"Repair left?"}
-    C -- fail --> F
-    D -- blocking finding --> F
+    B -- pass --> D["Review"]
+    C --> J{"Both pass?"}
+    D --> J
+    J -- yes --> E["Publish"]
+    J -- no --> F{"Repair left?"}
+    B -- fail --> F
     F -- yes --> A
     F -- no --> G["The run fails"]
 ```
@@ -69,7 +70,7 @@ One case differs: a confirmed major finding of the early Sayso review does not e
 After a failed run, you have two ways to continue in Linear:
 
 - Reply with guidance. A [follow-up run](/reference/glossary/#follow-up-run) starts with your reply as a decision, a new work sandbox and a new budget.
-- Reply `publish as draft`. Factoree opens a draft pull request from the last patch. It refuses this when the review found a blocker, and for a change set. [Stop, draft or retry](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft) has the rules.
+- Reply `publish as draft`. Factoree opens a draft pull request from the last patch. It refuses this when the review found a blocker, for a change set, and for a follow-up run on an open pull request. [Stop, draft or retry](/guides/work/stop-draft-retry/#publish-a-failed-run-as-a-draft) has the rules.
 
 ## In FAC-107
 

@@ -107,6 +107,7 @@ const step = (place: number): Before => click(`nav ol li:nth-child(${place}) but
 const run = sections("/runs/$runId", page("/runs", "story"));
 const repaired = sections("/runs/$runId", page("/runs", "repaired"));
 const shop = sections("/products/$productId", page("/products", "shop"));
+const payments = sections("/products/$productId", page("/products", "payments"));
 const anthology = sections("/products/$productId", page("/products", "anthology"));
 const install = sections("/settings/install", "/settings/install");
 const retro = sections("/retro/$retroId", page("/retro", "retro"));
@@ -123,6 +124,10 @@ const SETUP: Shot[] = [
   wizard("setup-linear", "githubApp", "Step 3, Linear app: the callback URLs, the credentials form and the install button, which is off until the credentials are stored.", {
     before: fill({ "field:Client ID": "f0c17a2b4c9e8d10b356", "field:Client secret": "docs-client-secret", "field:Webhook signing secret": "docs-webhook-secret" }),
     marks: ["section:1. Register", "field:Client ID", "field:Client secret", "field:Webhook signing secret", "button:Store the credentials"],
+  }),
+  wizard("setup-linear-form", "githubApp", "The credentials form of the Linear step, filled in, with the button Store the credentials. Install in Linear is still off.", {
+    before: fill({ "field:Client ID": "f0c17a2b4c9e8d10b356", "field:Client secret": "demo-client-secret", "field:Webhook signing secret": "demo-signing-secret" }),
+    crop: ["section:2. Store", "section:3. Install"],
   }),
   wizard("setup-linear-stored", "linearApp", "The Linear step with stored credentials. The next action is the button Install in Linear.", { crop: ["section:2. Store", "section:3. Install"] }),
   wizard("setup-linear-done", "linearInstall", "The Linear step after the install in the Linear workspace Acme.", { before: step(3), crop: ["section:3. Install"] }),
@@ -183,7 +188,7 @@ const PRODUCTS: Shot[] = [
   anthology("products-general", "General", "The general settings of a product: its name and the repository with the skills of the organization."),
   shop("products-agents", "Agents per role", "The coding agent, the model and the effort of each role. The implementer uses Claude Opus 5.6, and other roles keep the default."),
   { name: "products-model-picker", route: "/products/$productId", path: page("/products", "shop"), dialog: true, before: click("section:Agents per role >> li:nth-child(2) button"), crop: ["dialog[open]"], shows: "The dialog for the implementer agent: the runner, the model with its context size and price, and the effort." },
-  shop("products-policy", "Policy", "The policy of a product: the default autonomy, a risk cap per Linear label, the changes to checks and the allowed domains."),
+  payments("products-policy", "Policy", "The policy of a product: the default autonomy, a risk cap per Linear label, the changes to checks and the allowed domains."),
   shop("products-goal", "Product goal", "The product goal in markdown, which only the retro agent, the mapper and the explorer read."),
   shop("products-limits", "Limits", "The limits of a product: parallel runs, run time, silence limit, sandbox retention, refiner criteria and repair budget."),
   shop("products-cost", "Cost limits", "The cost cap per run, the monthly budget and the spend of this month, with the runner that enforces each cap."),
@@ -192,8 +197,8 @@ const PRODUCTS: Shot[] = [
   shop("products-review-apps", "Review apps", "The muted review apps of a product and the switch for the early Sayso review."),
   shop("products-skill-registry", "Skill registry", "The settings of the skill registry: its URL, the set and the service key."),
   shop("products-retro-data", "Retro data", "The switches for kept transcripts, web research and automatic test reviews, with the two retention times."),
-  shop("products-repositories", "Repositories", "The repositories of a product: one waits for acceptance, two are configured, and one has no config.", { width: 1040, columns: 4, before: lift }),
-  shop("products-repository-accept", "Repositories", "A repository that claims the product and waits, with the buttons Accept and Reject.", { width: 1240, padding: 0, crop: ["section:Repositories >> row:acme/storefront-theme"] }),
+  shop("products-repositories", "Repositories", "The repositories of a product: one waits for acceptance, two are configured, and one has no config.", { width: 860, before: lift }),
+  shop("products-repository-accept", "Repositories", "A repository that claims the product and waits, with the buttons Accept and Reject.", { width: 860, padding: 0, crop: ["section:Repositories >> row:acme/storefront-theme"] }),
   shop("products-setup-report", "Repositories", "The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes.", { width: 900, crop: ["section:Repositories >> button:Add telemetry.nextjs.org to product allow list", "section:Repositories >> pre"], height: 545, before: then(click("section:Repositories >> row:acme/shop-web >> button:Report"), lift) }),
   shop("products-setup-hosts", "Repositories", "The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list.", { crop: ["section:Repositories >> text:The repository's committed files", "section:Repositories >> button:Start setup of acme/warehouse-sync"], answers: answerDerivedHosts, before: then(click("section:Repositories >> row:acme/warehouse-sync >> button:Set up"), lift) }),
   { name: "products-setup-history", route: "/products/$productId/setups", path: (ids) => `/products/${ids["anthology"]}/setups?repository=alternayte%2Fanthology`, width: 1100, columns: 7, crop: ["section:Setup history"], shows: "Every setup run of alternayte/anthology with its state, its times, its cost and its tokens. The newest one skipped its session." },
@@ -238,14 +243,13 @@ const PRODUCTS: Shot[] = [
 ];
 
 const OBSERVE: Shot[] = [
-  { name: "pull-requests-list", route: "/pull-requests", path: "/pull-requests", width: 1040, columns: 5, crop: ["main table"], end: "main tbody tr:nth-child(6)", shows: "The pull requests that Factoree published, with the state, the checks, the review and the next step of each one." },
+  { name: "pull-requests-list", route: "/pull-requests", path: "/pull-requests", width: 1040, columns: 5, crop: ["main table"], end: "main tbody tr:nth-child(12)", shows: "The pull requests that Factoree published, with the state, the checks, the review and the next step of each one." },
   { name: "results-page", route: "/results", path: "/results", end: "section:Throughput", shows: "The results of 30 days: the throughput, the time and the quality of all products, with one bar per week." },
   { name: "results-product", route: "/results", path: (ids) => `/results?product=${ids["shop"]}`, end: "section:Throughput", shows: "The results of the product Shop only, with the product filter and the period." },
   { name: "results-cost", route: "/results", path: "/results", crop: ["section:Cost"], shows: "The cost of the agent sessions: per run, per merged pull request, per model and per role." },
   { name: "results-human-touches", route: "/results", path: "/results", crop: ["section:Human touches"], shows: "How often a human touched a run, by kind." },
   { name: "floor-live", route: "/floor", path: "/floor", dialog: true, width: 1000, before: click("button:Zoom in"), shows: "The factory floor, live. Each product is one line from the intake to the deploy gate, and each crate is one run." },
-  { name: "floor-line", route: "/floor", path: "/floor", dialog: true, padding: 0, crop: ["main"], before: click("button:Zoom in", "button:Zoom in", "button:Zoom in"), shows: "The lines of the factory floor, close. The agents at work show their role and their last tool." },
-  { name: "floor-run", route: "/floor", path: (ids) => `/floor?run=${ids["implementing"]}`, dialog: true, width: 1100, shows: "The panel of one run on the factory floor, with its stages, its agent sessions and its events." },
+  { name: "floor-run", route: "/floor", path: (ids) => `/floor?run=${ids["story"]}`, dialog: true, width: 1100, shows: "The panel of a run that needs a person: its pull request is open. The panel shows the facts, the stages and the sessions." },
   { name: "floor-replay", route: "/floor", path: "/floor", dialog: true, before: then(click("button:Replay", "button:Zoom in"), async ({ browser }) => { await browser.run(`const at = window.__shots.need("[aria-label='Replay position']"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(at, String(Number(at.min) + (Number(at.max) - Number(at.min)) * 0.985)); at.dispatchEvent(new Event("input", { bubbles: true })); return null;`); await browser.settle(); }), width: 1000, shows: "The factory floor in a replay of the last day, with the play button, the speed and one mark per run on the time bar." },
 ];
 
@@ -282,7 +286,7 @@ const FINDINGS: Shot[] = [
 
 const OPERATE: Shot[] = [
   { name: "workspaces-list", route: "/workspaces", path: "/workspaces", shows: "The Linear workspace Acme with its GitHub installations and the button that installs Factoree in another workspace." },
-  { name: "api-keys-list", route: "/api-keys", path: "/api-keys", shows: "The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." },
+  { name: "api-keys-list", route: "/api-keys", path: "/api-keys", width: 920, shows: "The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." },
   { name: "api-keys-created", route: "/api-keys", path: "/api-keys", before: then(answerNewKey, fill({ "field:Name": "deploy script", "field:Expires in days": "90" }), click("button:Create key")), crop: ["section:Key"], shows: "A new API key, which Factoree shows only once, with an example call." },
   { name: "settings-install", route: "/settings/install", path: "/settings/install", answers: answerGitHubUrl, end: "section:GitHub App", shows: "The install settings: the GitHub App, its installations, the Linear app and the sandbox image." },
   install("settings-github-app", "GitHub App", "The GitHub App of the install with its webhook URL, its stored credentials and the GitHub URLs.", { answers: answerGitHubUrl }),

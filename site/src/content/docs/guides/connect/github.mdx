@@ -95,7 +95,7 @@ After setup, change the URLs in **Install settings > GitHub App** with **Save Gi
 
 | Symptom | Cause and repair |
 |---|---|
-| **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Factoree does not show the stored secret, and after setup no page changes it. So nothing in Factoree repairs this. Set the App on GitHub back to the secret that it had, and never change it there. |
+| **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Factoree does not show the stored secret, and after setup no page changes it. If you changed the secret on GitHub and still have the old one, put it back. Without the old one, Factoree has no repair for this: the install takes no event from GitHub, so no pull request gets an answer. [Open an issue](https://github.com/alternayte/factoree/issues) with your release. |
 | Deliveries failed while Factoree was down | Do nothing. Every 15 minutes Factoree asks GitHub for the failed deliveries and has GitHub send them again: at most 3 times each, within 3 days. |
 | GitHub never sent an event | After 6 hours with no event, Factoree reads an open pull request again. It then sees a merge, a close or a new commit. At `L4` it also reads the reviews and the checks before it decides about the merge. It starts no follow-up run for a missed review, comment or check, so mention Factoree on the pull request. |
 | No `Factoree` check on pull requests | The installation did not accept `checks: write`. Accept it. |
