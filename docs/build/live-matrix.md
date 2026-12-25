@@ -871,10 +871,10 @@ Spec: [`docs/specs/requirements-without-a-check.md`](../specs/requirements-witho
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | not run | by hand |  |  |  |  |  |
-| 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | not run | by hand |  |  |  |  |  |
-| 3 | A ticket that asks only for a look, such as "Give the button a blue border", gives a pull request, and not a run that ends with `VALIDATION_MANUAL_REQUIRED`. | not run | by hand |  |  |  |  |  |
-| 4 | A review on a pull request that asks for a visible border gives a commit with the border, and a reply that names the commit and asks the person to look at it. | not run | by hand |  |  |  |  |  |
+| 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | passed | by hand |  | 2026-12-25 | 0.49.4 | FAC-112, c-dash PR 30 | a2ce83aa6be529788479d54fde64469ddd54a5eb |
+| 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | passed | by hand |  | 2026-12-25 | 0.49.4 | FAC-112, c-dash PR 30 | a2ce83aa6be529788479d54fde64469ddd54a5eb |
+| 3 | A ticket that asks only for a look, such as "Give the button a blue border", gives a pull request, and not a run that ends with `VALIDATION_MANUAL_REQUIRED`. | passed | by hand |  | 2026-12-25 | 0.49.4 | FAC-112, c-dash PR 30 | a2ce83aa6be529788479d54fde64469ddd54a5eb |
+| 4 | A review on a pull request that asks for a visible border gives a commit with the border, and a reply that names the commit and asks the person to look at it. | passed | by hand |  | 2026-12-25 | 0.49.4 | FAC-111, c-dash PR 29 | a2ce83aa6be529788479d54fde64469ddd54a5eb |
 
 ## results-page
 
