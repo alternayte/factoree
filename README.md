@@ -55,7 +55,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `qa-sweep`: [QA sweep](docs/specs/qa-sweep.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
-- `requirements-without-a-check`: [Requirements without a check](docs/specs/requirements-without-a-check.md)
 - `run-visibility`: [Run visibility](docs/specs/run-visibility.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
