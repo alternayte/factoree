@@ -1,0 +1,201 @@
+/* The tokens of ui/DESIGN.md: near-black surfaces, one electric cyan accent, Geist Sans for
+   sentences and Geist Mono for identity. The app is dark only. The docs also have a light theme,
+   whose accent is the same hue at a contrast that text needs. */
+:root {
+  --sl-font: "Geist Sans", system-ui, sans-serif;
+  --sl-font-mono: "Geist Mono", ui-monospace, monospace;
+  --sl-content-width: 48rem;
+  --sl-nav-height: 3.5rem;
+  --sl-line-height: 1.7;
+
+  --sl-color-accent-low: #06343b;
+  --sl-color-accent: #00b8cc;
+  --sl-color-accent-high: #5ff0ff;
+  --sl-color-white: #e8fbfe;
+  --sl-color-gray-1: #cfe0e4;
+  --sl-color-gray-2: #b9cdd2;
+  --sl-color-gray-3: #8aa1a7;
+  --sl-color-gray-4: #4a6067;
+  --sl-color-gray-5: #24343a;
+  --sl-color-gray-6: #131a1d;
+  --sl-color-black: #0b0d0e;
+  --sl-color-text-accent: #5ff0ff;
+  --sl-color-text-invert: #00191d;
+  --sl-color-bg-nav: rgb(9 11 12 / 85%);
+  --sl-color-bg-sidebar: #090b0c;
+  --sl-color-hairline: #1a2427;
+  --sl-color-hairline-light: #24343a;
+  --sl-color-hairline-shade: #0b0d0e;
+
+  --diagram-ground: #0f1315;
+  --diagram-node: #131a1d;
+  --diagram-node-2: #06343b;
+  --diagram-border: #2f6670;
+  --diagram-line: #6f878d;
+  --diagram-cluster: #0b0d0e;
+
+  --radius: 6px;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #d3f5f9;
+  --sl-color-accent: #007886;
+  --sl-color-accent-high: #00525c;
+  --sl-color-white: #0f1a1d;
+  --sl-color-gray-1: #1f2e32;
+  --sl-color-gray-2: #37484d;
+  --sl-color-gray-3: #54686e;
+  --sl-color-gray-4: #8b9da2;
+  --sl-color-gray-5: #c3d0d3;
+  --sl-color-gray-6: #eaf0f1;
+  --sl-color-gray-7: #f5f8f9;
+  --sl-color-black: #ffffff;
+  --sl-color-text-accent: #006a77;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-bg-nav: rgb(255 255 255 / 85%);
+  --sl-color-bg-sidebar: #f7fafa;
+  --sl-color-hairline: #dde6e8;
+  --sl-color-hairline-light: #dde6e8;
+  --sl-color-hairline-shade: #c3d0d3;
+
+  --diagram-ground: #ffffff;
+  --diagram-node: #f2f8f9;
+  --diagram-node-2: #d3f5f9;
+  --diagram-border: #6fb4bd;
+  --diagram-line: #54686e;
+  --diagram-cluster: #f7fafa;
+}
+
+header.header {
+  backdrop-filter: blur(12px);
+}
+
+.site-title {
+  color: var(--sl-color-white);
+  font-family: var(--sl-font-mono);
+  font-weight: 500;
+}
+.site-title img {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+h1#_top,
+.sl-markdown-content :is(h1, h2, h3) {
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.sl-markdown-content h2 {
+  margin-top: 2.75rem;
+}
+
+.sidebar-content a {
+  border-radius: var(--radius);
+}
+.sidebar-content a[aria-current="page"] {
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent-high);
+  font-weight: 500;
+}
+
+.sl-markdown-content table {
+  display: table;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--radius);
+  overflow: hidden;
+  font-size: var(--sl-text-sm);
+}
+.sl-markdown-content :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+  padding: 0.55rem 0.75rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(th, td):first-child {
+  overflow-wrap: normal;
+}
+.sl-markdown-content tr:last-child td {
+  border-bottom: 0;
+}
+.sl-markdown-content th {
+  background: var(--sl-color-gray-6);
+  font-weight: 600;
+  text-align: start;
+}
+@media (max-width: 40rem) {
+  .sl-markdown-content table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+.sl-markdown-content :not(pre) > code {
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content .shot img {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--radius);
+}
+:root[data-theme="light"] .sl-markdown-content .shot img {
+  border-color: #0b0d0e;
+}
+
+.diagram {
+  margin-block: 1.5rem;
+  padding: 1.25rem 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--radius);
+  background: var(--diagram-ground);
+}
+.diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+@media (max-width: 50rem) {
+  .diagram svg {
+    min-width: 34rem;
+  }
+}
+
+.card,
+.sl-link-card {
+  border-radius: var(--radius) !important;
+}
+
+.hero img {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--radius);
+}
+.hero h1 {
+  letter-spacing: -0.03em;
+}
+.hero .sl-link-button.primary {
+  background: #00e5ff;
+  border-color: transparent;
+  color: #00191d;
+  border-radius: 4px;
+}
+:root[data-theme="dark"] .hero .sl-link-button.primary {
+  box-shadow: 0 0 22px rgb(0 229 255 / 35%);
+}
+@media (min-width: 50rem) {
+  .hero {
+    grid-template-columns: 5fr 7fr;
+    gap: 3rem;
+  }
+  .hero img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    object-fit: contain;
+  }
+}

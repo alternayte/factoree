@@ -225,6 +225,27 @@ live *SCENARIOS:
     fi
     npm run --silent acceptance:live -- {{SCENARIOS}}
 
+# Build the docs site into site/dist and check every link.
+docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    [ -d site/node_modules ] || npm ci --prefix site
+    npm run --prefix site build
+
+# Serve the docs site with live reload on http://localhost:4321.
+docs-dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PATH="{{node_path}}:$PATH"
+    [ -d site/node_modules ] || npm ci --prefix site
+    npm run --prefix site dev
+
+# Deploy site/dist to the Cloudflare Pages project factoree-docs with the signed-in wrangler.
+# main is the production branch: https://factoree-docs.pages.dev.
+docs-deploy: docs
+    npx --yes wrangler@4 pages deploy site/dist --project-name=factoree-docs --branch=main
+
 # Stop the local PostgreSQL container and delete its named volume.
 nuke:
     @echo "WARNING: this command deletes the factoree_postgres_data volume. That data is gone."
