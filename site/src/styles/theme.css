@@ -113,10 +113,8 @@ h1#_top,
   border-bottom: 1px solid var(--sl-color-hairline-light);
   padding: 0.55rem 0.75rem;
   vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.sl-markdown-content :is(th, td):first-child {
-  overflow-wrap: normal;
+  /* A column is at least as wide as its longest word, so no word breaks in the middle. */
+  overflow-wrap: break-word;
 }
 .sl-markdown-content tr:last-child td {
   border-bottom: 0;
@@ -136,6 +134,10 @@ h1#_top,
   border-radius: 4px;
   padding: 0.1em 0.35em;
   overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(th, td) > code,
+.sl-markdown-content td a > code {
+  overflow-wrap: break-word;
 }
 
 .sl-markdown-content .shot img {
@@ -160,11 +162,6 @@ h1#_top,
   height: auto;
   margin-inline: auto;
 }
-@media (max-width: 50rem) {
-  .diagram svg {
-    min-width: 34rem;
-  }
-}
 
 .card,
 .sl-link-card {
@@ -178,11 +175,13 @@ h1#_top,
 .hero h1 {
   letter-spacing: -0.03em;
 }
+.hero .sl-link-button {
+  border-radius: var(--radius);
+}
 .hero .sl-link-button.primary {
   background: #00e5ff;
   border-color: transparent;
   color: #00191d;
-  border-radius: 4px;
 }
 :root[data-theme="dark"] .hero .sl-link-button.primary {
   box-shadow: 0 0 22px rgb(0 229 255 / 35%);
