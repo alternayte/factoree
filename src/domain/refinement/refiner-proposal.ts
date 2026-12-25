@@ -270,6 +270,12 @@ export interface GatedRefinement {
    */
   forYourEye: ForYourEyeCriterion[];
   /**
+   * docs/specs/requirements-without-a-check.md. Each criterion of the ticket that no check
+   * proves: the by-eye ones and the unverifiable ones, in the order of the proposal. The implementer
+   * and the reviewer get them.
+   */
+  unchecked: string[];
+  /**
    * docs/specs/proof-pack-and-visual-evidence.md. Why a visible criterion has no visual evidence,
    * or null when every visible criterion has a browser check. The Proof Pack lists it under
    * "Needs your attention".
@@ -319,6 +325,7 @@ export const gateRefinerProposal = (
   const unproven: string[] = [];
   const unverifiable: string[] = [];
   const forYourEye: ForYourEyeCriterion[] = [];
+  const unchecked: string[] = [];
   const decisionCriteria: DecisionCriterion[] = [];
   proposal.criteria.forEach((criterion, index) => {
     const statement = criterion.statement.trim();
@@ -339,11 +346,13 @@ export const gateRefinerProposal = (
     const route = criterion.target === null ? "" : criterion.target.trim();
     if (criterion.method === "manual" && criterion.visible && isPreviewRelativePath(route)) {
       forYourEye.push({ id: `AC-R${String(index + 1)}`, statement, route });
+      unchecked.push(statement);
       fate("for_your_eye");
       return;
     }
     if (!runnable(criterion.method, criterion.target)) {
       unverifiable.push(statement);
+      unchecked.push(statement);
       if (criterion.visible) unproven.push(statement);
       fate("unverifiable");
       return;
@@ -371,6 +380,7 @@ export const gateRefinerProposal = (
     questions: proposal.questions,
     unverifiable,
     forYourEye,
+    unchecked,
     visualEvidenceGap: visualEvidenceGapOf(unproven, repository),
     missingHosts: proposal.missingHosts,
     decisionCriteria,
@@ -412,8 +422,8 @@ export const refinementDecisions = (gated: GatedRefinement): FactoreeDecision[] 
   })),
   ...gated.unverifiable.map((statement): FactoreeDecision => ({
     kind: "dropped",
-    statement: `dropped the criterion "${bare(statement)}"`,
-    reason: "no automated check can prove it, and the independent Reviewer reads the code anyway",
+    statement: `froze no check for "${bare(statement)}"`,
+    reason: "no automated check can prove it, so the implementer and the reviewer got it as a requirement",
   })),
   ...gated.questions.map((question): FactoreeDecision => ({
     kind: "refiner",

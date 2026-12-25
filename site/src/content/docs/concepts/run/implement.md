@@ -29,6 +29,7 @@ flowchart LR
 
 - The goal, and each decision that Factoree or a person recorded.
 - The whole [validation contract](/concepts/run/validation-contract/), and the [context contract](/concepts/run/context-contract/) with its required items.
+- The constraints of the issue, and each requirement that no check can prove, such as "the button has a visible border".
 - The images of the issue.
 - The repository, ready to work: the bootstrap ran before. Reference repositories are there to read only.
 - The instructions and skills of the repository, and the skills of the [skill registry](/guides/connect/skill-registry/).

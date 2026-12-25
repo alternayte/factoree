@@ -328,6 +328,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       contextContract: context.document,
       requiredContext: context.requiredContext,
       validationContract: validation.document,
+      requirements: [...new Set([...plan.brief.constraints, ...plan.brief.unchecked])],
       continueSession: state.continueSession,
     });
     state.continueSession = null;

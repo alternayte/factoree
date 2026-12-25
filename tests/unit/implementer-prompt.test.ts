@@ -15,6 +15,7 @@ const SAMPLE: ImplementerPromptFields = {
   skills: ["fastify-routes"],
   actionPolicyLines: ["allow: read the primary repository", "deny: write a reference repository"],
   repairFindings: ["The lint check failed on src/a.ts."],
+  requirements: ["The button has a visible border."],
 };
 
 /**
@@ -23,7 +24,7 @@ const SAMPLE: ImplementerPromptFields = {
  * rendered text, which changes this hash, which fails this test. The failure message tells a
  * developer to bump IMPLEMENTER_PROMPT_VERSION and to record the new hash here.
  */
-const EXPECTED_TEMPLATE_HASH = "1bc912f439586d63d473a02e78938621fd53511d5aa1a3a62e8be4fe24e1a17b";
+const EXPECTED_TEMPLATE_HASH = "7597d0e5472ab73d7ef6946128eed3cf6634350046c6f6fcb441dd8063217dd0";
 
 describe("renderImplementerPrompt version guard", () => {
   it("keeps IMPLEMENTER_PROMPT_VERSION synchronized with the template text", () => {
@@ -39,7 +40,7 @@ describe("renderImplementerPrompt version guard", () => {
   });
 
   it("stamps the prompt version as a value that changes only with the template", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/16");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/17");
   });
 });
 
@@ -54,7 +55,7 @@ describe("renderImplementerPrompt skills", () => {
   });
 
   it("reports the prompt version 4", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/16");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/17");
   });
 });
 

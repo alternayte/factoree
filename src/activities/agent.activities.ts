@@ -77,6 +77,11 @@ export interface ImplementActivityInput {
    * authority to change it. By the time the Implementer runs, a frozen contract always exists.
    */
   validationContract: string;
+  /**
+   * docs/specs/requirements-without-a-check.md. The constraints of the ticket and its
+   * criteria that no check proves. Absent when there is none, and in an older history.
+   */
+  requirements?: string[];
   /** SDD section 21 and AT-09. The required-context lines. No file body travels with them. */
   requiredContext: string[];
   /**
@@ -230,6 +235,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       goal: input.goal,
       humanDecisions: input.humanDecisions,
       validationContract: input.validationContract,
+      requirements: input.requirements ?? [],
       contextContract: input.contextContract,
       requiredContext: input.requiredContext,
       contextFiles: input.contextFiles ?? [],

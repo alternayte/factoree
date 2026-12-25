@@ -865,6 +865,15 @@ Spec: [`docs/specs/repository-setup-and-services.md`](../specs/repository-setup-
 | 8 | A `services` block on Fly Sprites fails at preparation with a message that names the provider. | passed | by hand |  | 2026-12-08 | 0.35.0 | operator attestation (#197) | f161a333d1e3c79e0298bdbb38119d44766c4802 |
 | 9 | The anthology setup and run on E2B pass. BLOCKED_EXTERNAL until an E2B account exists. | passed | by hand |  | 2026-11-22 | 0.21.x | FAC-104 to FAC-106 on E2B | f161a333d1e3c79e0298bdbb38119d44766c4802 |
 
+## requirements-without-a-check
+
+Spec: [`docs/specs/requirements-without-a-check.md`](../specs/requirements-without-a-check.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | not run | by hand |  |  |  |  |  |
+| 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | not run | by hand |  |  |  |  |  |
+
 ## results-page
 
 Spec: [`docs/specs/results-page.md`](../specs/results-page.md).

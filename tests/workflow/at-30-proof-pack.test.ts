@@ -22,6 +22,8 @@ const {
   runWorker,
   refinerOutcomes,
   userValidateCalls,
+  implementCalls,
+  reviewCalls,
 } = harness;
 
 beforeAll(async () => {
@@ -88,6 +90,7 @@ describe("AT-30 — the Proof Pack completes a successful Run", () => {
       decisions: [],
       visualEvidenceGap: null,
       forYourEye: [eye],
+      unchecked: [eye.statement],
       reason: "",
       hang: null,
     });
@@ -96,6 +99,9 @@ describe("AT-30 — the Proof Pack completes a successful Run", () => {
     expect(result.status).toBe("READY_FOR_HUMAN");
     expect(userValidateCalls.filter((entry) => entry.runId === runId).map((entry) => entry.forYourEye)).toEqual([[eye]]);
     expect(proofPackCalls.find((entry) => entry.runId === runId)?.forYourEye).toEqual([eye]);
+    // requirements-without-a-check.md. The agent that builds it and the one that reviews it know it too.
+    expect(implementCalls.find((entry) => entry.runId === runId)?.requirements).toContain(eye.statement);
+    expect(reviewCalls.find((entry) => entry.runId === runId)?.requirements).toEqual([eye.statement]);
   });
 
   it("passes the published facts to the Proof Pack", async () => {

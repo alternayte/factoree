@@ -32,7 +32,7 @@ Factoree moves the issue to the first started state of the team. It does not mov
 - **One repository**, when the work allows it.
 - **No open question.** Each open question stops the run until a person answers.
 
-Factoree freezes a criterion only when a sentence of the issue states it or directly implies it. It drops a criterion that adds new behavior, and lists it in the pull request as not built. So write each behavior that you want. It also drops a criterion that no automatic check can prove. When no other criterion is left, Factoree uses the criteria of the issue as they are, and the run ends with `VALIDATION_MANUAL_REQUIRED` if no check can prove one of them. It keeps one kind for a person: a criterion about the look of a page. The pull request shows a screenshot of that page.
+Factoree freezes a criterion only when a sentence of the issue states it or directly implies it. It drops a criterion that adds new behavior, and lists it in the pull request as not built. So write each behavior that you want. A criterion that no automatic check can prove does not freeze. The implementer and the reviewer still get it as a requirement. When no other criterion is left, Factoree uses the criteria of the issue as they are, and the run ends with `VALIDATION_MANUAL_REQUIRED` if no check can prove one of them. For a criterion about the look of a page, the pull request also shows a screenshot, and you judge it.
 
 Use these headings. Factoree reads each one as a section:
 

@@ -20,6 +20,8 @@ export interface CheckBrief {
   attempt: number;
   contextContract: string;
   constraints: string[];
+  /** docs/specs/requirements-without-a-check.md. The criteria that no check proves. */
+  unchecked: string[];
   forYourEye: ForYourEyeCriterion[];
   edges: Array<{ provider: string; consumer: string }>;
 }
@@ -53,6 +55,7 @@ export const startReview = (
         attempt: brief.attempt,
         contextContract: brief.contextContract,
         constraints: brief.constraints,
+        unchecked: brief.unchecked,
         verificationSummary,
       };
       let result = await runReview(run, pass);

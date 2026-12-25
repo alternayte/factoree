@@ -8,6 +8,8 @@ export interface BuildImplementerInput {
   goal: string;
   humanDecisions: string[];
   validationContract: string | null;
+  /** docs/specs/requirements-without-a-check.md. The requirements of the ticket that no check proves. */
+  requirements?: string[];
   contextContract: string | null;
   requiredContext: string[];
   /** docs/specs/external-context-delivery.md. One line per context file of the work sprite. */
@@ -196,6 +198,7 @@ export const buildImplementerInput = (input: BuildImplementerInput): Implementer
       goal: input.goal,
       humanDecisions: input.humanDecisions,
       validationContract: input.validationContract,
+      requirements: input.requirements ?? [],
       contextContract: input.contextContract,
       requiredContext: input.requiredContext,
       contextFiles: input.contextFiles ?? [],

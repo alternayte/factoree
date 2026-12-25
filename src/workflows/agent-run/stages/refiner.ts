@@ -21,6 +21,8 @@ export interface RefinerOutcome {
   /** A refiner that freezes nothing leaves the criteria the Work Item states. */
   contractCriteria: Refined["criteria"];
   forYourEye: ForYourEyeCriterion[];
+  /** docs/specs/requirements-without-a-check.md. The criteria that no check proves. */
+  unchecked: string[];
   context: ResolvedContext;
   /** DI-21.141. The cited provider-to-consumer edges of the set, or null when the refiner cited none. */
   edges: Array<{ provider: string; consumer: string }> | null;
@@ -247,6 +249,7 @@ export const runRefiner = async (
     proposal,
     contractCriteria: proposal.accepted.length === 0 ? source.refined.criteria : proposal.accepted,
     forYourEye: proposal.forYourEye ?? [],
+    unchecked: proposal.unchecked ?? [],
     context,
     edges,
     decisionAnswers: proposal.decisionAnswers ?? [],

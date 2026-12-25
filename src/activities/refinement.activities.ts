@@ -291,6 +291,11 @@ export interface ProposeRefinementActivityOutput {
    * never freeze. Absent in a history recorded before they existed.
    */
   forYourEye?: ForYourEyeCriterion[];
+  /**
+   * docs/specs/requirements-without-a-check.md. The criteria of the ticket that no check
+   * proves, for the implementer and the reviewer. Absent in a history recorded before they existed.
+   */
+  unchecked?: string[];
   reason: string;
   /**
    * Issue #39, DI-21.66. The whole failure message, when the human must act on it: the proposal
@@ -998,6 +1003,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       ],
       visualEvidenceGap: gated.visualEvidenceGap,
       forYourEye: gated.forYourEye,
+      ...(gated.unchecked.length === 0 ? {} : { unchecked: gated.unchecked }),
       reason: "",
       hang: null,
       missingHosts: hosts.missing,

@@ -1,13 +1,15 @@
 import { imageFilesBody } from "./context-files.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REVIEWER_PROMPT_VERSION = "reviewer@10";
+export const REVIEWER_PROMPT_VERSION = "reviewer@11";
 
 export interface ReviewerPromptFields {
   goal: string;
   validationContract: string;
   contextContract: string | null;
   constraints: string[];
+  /** docs/specs/requirements-without-a-check.md. The criteria of the ticket that no check proves. */
+  requirements?: string[];
   sourceDiff: string;
   diffTruncated: boolean;
   changedFiles: string[];
@@ -87,6 +89,7 @@ export const renderReviewerPrompt = (fields: ReviewerPromptFields): string =>
     section("Context Contract", fields.contextContract ?? "No Context Contract exists for this Run."),
     section("Images of the Work Item", imageFilesBody(fields.imageFiles ?? [])),
     section("Constraints", list(fields.constraints, "None recorded.")),
+    section("Requirements that no check proves", list(fields.requirements ?? [], "None recorded.")),
     section("Repository rules", fields.repositoryInstructions),
     section("Changed files", list(fields.changedFiles, "The change touched no file.")),
     ...((fields.testFiles ?? []).length === 0 ? [] : [testFilesSection(fields.testFiles ?? [])]),
@@ -114,6 +117,7 @@ export const renderReviewerPrompt = (fields: ReviewerPromptFields): string =>
         "You must review only the change above, against the baseline above.",
         "You must not report a style preference as a blocker or as a high finding.",
         "You must name a mandatory requirement and one changed file for every blocker and every high finding.",
+        "You must look in the change for each requirement that no check proves. When the change holds nothing that meets one, or breaks one, you must report a high finding of category contract. Its requirement quotes the line, and its evidence names the changed file where the work belongs. A person judges how it looks, so you must not report a finding about the look itself. A requirement that no change of this repository can meet is no finding.",
         "You must report useful work outside this change as a low finding of category scope.",
         "You must report a blocker when the change delivers a hand-built stand-in for a tool or a package the Work Item names, for example a vendored package under the name of the real one or a local package source that serves it.",
         "You must report a blocker when the change publishes a package under the id of another project.",

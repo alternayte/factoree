@@ -103,7 +103,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
     workspace,
     context: refiner.context,
     validation,
-    brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: refined.constraints, forYourEye: refiner.forYourEye, edges },
+    brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: refined.constraints, unchecked: refiner.unchecked, forYourEye: refiner.forYourEye, edges },
     initialFindings: plan.initialFindings,
     earlyReview: refined.autonomyLevel === "L1" ? null : { pullRequests: changedPullRequestsOf(input.prFollowUp) },
   });
