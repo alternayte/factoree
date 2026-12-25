@@ -190,7 +190,7 @@ Spec: [`docs/specs/clear-visual-evidence.md`](../specs/clear-visual-evidence.md)
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 3 | A FAC run whose page changes gives a proof pack with a picture before, a picture after and one video. | not run | by hand |  |  |  |  |  |
+| 3 | A FAC run whose page changes gives a proof pack with a picture before, a picture after and one video. | passed | by hand |  | 2026-12-25 | 0.49.2 | FAC-110, c-dash PR 28 | 94c83ca8ffce6a9e0b1a618dbee35bcadf7aa426 |
 | 4 | A QA finding opens with its verdict, and a person can repeat it from the numbered steps. The video plays on a phone. | not run | by hand |  |  |  |  |  |
 
 ## commit-format
@@ -871,8 +871,8 @@ Spec: [`docs/specs/requirements-without-a-check.md`](../specs/requirements-witho
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | not run | by hand |  |  |  |  |  |
-| 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | not run | by hand |  |  |  |  |  |
+| 1 | A ticket that says "The button has a visible border" gives a pull request whose code sets the border, and a screenshot under "Needs your eye" that shows it. | passed | by hand |  | 2026-12-25 | 0.49.2 | FAC-110, c-dash PR 28 | 1006b48cbb351eaa30e452031f0fcd6732db1523 |
+| 2 | The proof pack of a ticket that says "Do not add a dependency" says that Factoree froze no check for it, and that the implementer and the reviewer got it. | passed | by hand |  | 2026-12-25 | 0.49.2 | FAC-110, c-dash PR 28 | 1006b48cbb351eaa30e452031f0fcd6732db1523 |
 
 ## results-page
 

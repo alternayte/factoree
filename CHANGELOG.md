@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The label of a step says "Check that the button "Hide ID" is visible" when the selector already holds the checked text.
+
 ## [0.49.2] - 2026-12-25
 
 It needs no drain mode and holds no migration.
