@@ -46,11 +46,13 @@ export interface DetailedSession {
   transcript?: TranscriptStep[];
 }
 
-/** One step of a run, in order. The next step starts when it ends, or at its own `from`. */
+/** One step of a run, in order. The next step starts when it ends, beside it, or at its own `from`. */
 export interface DetailedStep {
   status: RunStatus;
   /** The seconds from the start of the run, for steps with a gap before them or that run side by side. */
   from?: number;
+  /** The step starts with the step before it, as the reviewer and its check sprite do. */
+  beside?: boolean;
   seconds: number;
   attempt: number;
   stage?: RunStageName;
@@ -113,8 +115,10 @@ export const seedDetailedRun = async (world: World, product: DemoProduct, run: D
   const runId = runIdOf(run.key);
   const provider = run.provider ?? "kiln";
   let clock = run.start.getTime();
+  let previous = clock;
   const spans = run.steps.map((step) => {
-    const from = step.from === undefined ? clock : run.start.getTime() + step.from * 1000;
+    const from = step.from !== undefined ? run.start.getTime() + step.from * 1000 : step.beside === true ? previous + 20 : clock;
+    previous = from;
     const to = from + step.seconds * 1000;
     clock = Math.max(clock, to);
     return { ...step, from: new Date(from), to: new Date(to) };
@@ -164,8 +168,8 @@ export const seedDetailedRun = async (world: World, product: DemoProduct, run: D
     data: changes.map(([toStatus, createdAt], index) => ({ tenantId, runId, fromStatus: changes[index - 1]?.[0] ?? null, toStatus, createdAt: new Date(createdAt.getTime() + index) })),
   });
   await prisma.runStage.createMany({
-    data: spans.flatMap((span) =>
-      span.stage === undefined ? [] : [{ tenantId, runId, stage: span.stage, attempt: span.attempt, sandboxId: `sbx-${sha(`${run.key}-${span.stage}-${span.attempt}`).slice(0, 12)}`, startedAt: span.from, endedAt: span.to }],
+    data: spans.flatMap((span, index) =>
+      span.stage === undefined ? [] : [{ tenantId, runId, stage: span.stage, attempt: span.attempt, sandboxId: `sbx-${sha(`${run.key}-${index}`).slice(0, 12)}`, startedAt: span.from, endedAt: span.to }],
     ),
   });
 

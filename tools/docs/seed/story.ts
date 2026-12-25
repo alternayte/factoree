@@ -106,7 +106,7 @@ export const STORY: DetailedRun = {
         ],
       },
     },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, from: 216.9, seconds: 38.8 },
+    { status: "IMPLEMENTING", stage: "prepare_check_sprite", attempt: 1, from: 216.9, seconds: 38.8 },
     { status: "VERIFYING", stage: "verify", attempt: 1, from: 255.86, seconds: 40.6 },
     // The reviewer gets a check sprite of its own, and it works while the validator does.
     { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, from: 255.87, seconds: 39.3 },

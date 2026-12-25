@@ -159,18 +159,16 @@ export const seedProducts = async ({ prisma, masterKey, tenantId }: World): Prom
     productGoal:
       "The shop sells home goods in 6 countries. A visitor must reach a paid order with no help.\n\n## Improve first\n\n1. Fewer failed checkouts. The target is under 1% of started payments.\n2. The product list opens in less than 1 second on a phone.\n3. A customer finds an order and its delivery date with no call to support.\n\nDo not propose a new payment method before the first target holds.",
   });
-  await at(ago(55 * DAY), () => products.updatePolicy(
-    tenantId,
-    shop,
-    {
-      riskCaps: { ...DEFAULT_RISK_CAPS, payments: "L3", checkout: "L3", infrastructure: "L1" },
-      allowedDomains: ["fonts.gstatic.com", "assets.acme.example", "otel.acme.example"],
-      maxRunCostUsd: 12,
-      monthlyBudgetUsd: 400,
-      checkFilePolicy: "draft",
-    },
-    PEOPLE.ada.name,
-  ));
+  // Two saves, so that the cap and the budget stand in one order in the list of changes.
+  const shopPolicy = {
+    riskCaps: { ...DEFAULT_RISK_CAPS, payments: "L3", checkout: "L3", infrastructure: "L1" },
+    allowedDomains: ["fonts.gstatic.com", "assets.acme.example", "otel.acme.example"],
+    maxRunCostUsd: 12,
+    monthlyBudgetUsd: 400,
+    checkFilePolicy: "draft",
+  } satisfies Parameters<typeof products.updatePolicy>[2];
+  await at(ago(55 * DAY), () => products.updatePolicy(tenantId, shop, { ...shopPolicy, monthlyBudgetUsd: null }, PEOPLE.ada.name));
+  await at(ago(55 * DAY - MINUTE), () => products.updatePolicy(tenantId, shop, shopPolicy, PEOPLE.ada.name));
   const shopWeb = await repository(shop, "acme/shop-web", "accepted", 57 * DAY, ["PAYMENT_SANDBOX_KEY"]);
   const shopApi = await repository(shop, "acme/shop-api", "accepted", 57 * DAY, ["PAYMENT_SANDBOX_KEY", "SEARCH_API_KEY"]);
   await repository(shop, "acme/storefront-theme", "pending", 3 * HOUR);

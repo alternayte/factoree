@@ -7,6 +7,7 @@ import type { DetailedRun } from "./detailed-run.js";
 const FILE = "src/orders/find-orders.ts";
 const baseSha = sha("shop-api-main");
 const OPUS = { role: "implementer", model: "claude-opus-5-6", effort: "high" } as const;
+const SONNET = { role: "reviewer", model: "claude-sonnet-5-6", effort: "high" } as const;
 const HAIKU = { role: "validator", model: "claude-haiku-5-5", effort: "low" } as const;
 
 const page = (sourceId: string, ref: string, title: string, reason: string, authority: "product_documentation" | "accepted_adr") => ({ reference: { sourceId, ref, repository: null, sha: null, path: null }, title, reason, authority });
@@ -72,23 +73,30 @@ export const REPAIRED_RUN: DetailedRun = {
     { status: "REFINING", stage: "refiner", attempt: 1, seconds: 214, session: { role: "refiner", model: "claude-sonnet-5-6", effort: "medium", input: 16_902, output: 7_310, cacheRead: 214_800, cacheWrite: 48_120, costUsd: 0.27, turns: 12, modelSeconds: 171, toolSeconds: 26 } },
     { status: "RESOLVING_CONTEXT", attempt: 1, seconds: 5 },
     { status: "BUILDING_VALIDATION_CONTRACT", attempt: 1, seconds: 2 },
-    { status: "IMPLEMENTING", stage: "implementer", attempt: 1, seconds: 612, session: { ...OPUS, input: 38_770, output: 34_190, cacheRead: 1_604_000, cacheWrite: 182_400, costUsd: 2.39, turns: 31, modelSeconds: 418, toolSeconds: 171 } },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, seconds: 17 },
+    { status: "IMPLEMENTING", stage: "implementer", attempt: 1, seconds: 646, session: { ...OPUS, input: 38_770, output: 34_190, cacheRead: 1_604_000, cacheWrite: 114_400, costUsd: 2.05, turns: 31, modelSeconds: 448, toolSeconds: 171 } },
+    { status: "IMPLEMENTING", stage: "prepare_check_sprite", attempt: 1, seconds: 17 },
     { status: "VERIFYING", stage: "verify", attempt: 1, seconds: 96 },
+    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 1, beside: true, seconds: 19 },
     { status: "USER_VALIDATING", stage: "validator", attempt: 1, seconds: 71, session: { ...HAIKU, input: 21_300, output: 5_204, cacheRead: 188_000, cacheWrite: 31_200, costUsd: 0.01, turns: 10, modelSeconds: 49, toolSeconds: 17 } },
+    // The repair waits for the reviewer, so that one repair answers both.
     {
-      ...{ status: "USER_VALIDATING", attempt: 1, seconds: 12 },
+      ...{ status: "USER_VALIDATING", stage: "reviewer", attempt: 1, beside: true, seconds: 118 },
+      session: { ...SONNET, input: 22_400, output: 9_870, cacheRead: 366_000, cacheWrite: 48_300, costUsd: 0.34, turns: 11, modelSeconds: 91, toolSeconds: 18 },
       events: [{ kind: "repair_started", stage: "REPAIRING", message: "Factoree starts repair 1 after the validation stage failed.", detail: { repair: 1, reason: "VALIDATION" } }],
     },
     { status: "REPAIRING", stage: "implementer", attempt: 2, seconds: 288, session: { ...OPUS, input: 14_210, output: 13_480, cacheRead: 902_300, cacheWrite: 61_800, costUsd: 1, turns: 14, modelSeconds: 187, toolSeconds: 82 } },
-    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 2, seconds: 16 },
+    { status: "REPAIRING", stage: "prepare_check_sprite", attempt: 2, seconds: 16 },
     { status: "VERIFYING", stage: "verify", attempt: 2, seconds: 94 },
+    { status: "VERIFYING", stage: "prepare_check_sprite", attempt: 2, beside: true, seconds: 18 },
     { status: "USER_VALIDATING", stage: "validator", attempt: 2, seconds: 58, session: { ...HAIKU, input: 18_900, output: 4_106, cacheRead: 151_000, cacheWrite: 24_600, costUsd: 0.01, turns: 8, modelSeconds: 41, toolSeconds: 13 } },
-    { status: "USER_VALIDATING", attempt: 2, seconds: 12 },
-    { status: "REVIEWING", stage: "reviewer", attempt: 2, seconds: 132, session: { role: "reviewer", model: "claude-sonnet-5-6", effort: "high", input: 24_800, output: 11_640, cacheRead: 402_000, cacheWrite: 55_100, costUsd: 0.38, turns: 13, modelSeconds: 104, toolSeconds: 19 } },
+    {
+      ...{ status: "USER_VALIDATING", stage: "reviewer", attempt: 2, beside: true, seconds: 132 },
+      session: { ...SONNET, input: 24_800, output: 11_640, cacheRead: 402_000, cacheWrite: 55_100, costUsd: 0.38, turns: 13, modelSeconds: 104, toolSeconds: 19 },
+    },
+    { status: "REVIEWING", attempt: 2, seconds: 1 },
     {
       ...{ status: "REVIEWING", stage: "base_run", attempt: 2, seconds: 88 },
-      events: [{ kind: "base_run", message: "Factoree ran the checks of attempt 2 at the base commit.", detail: { ran: true, reason: null, round: 1 } }],
+      events: [{ kind: "base_run", stage: "USER_VALIDATING", message: "Factoree ran the checks of attempt 2 at the base commit.", detail: { ran: true, reason: null, round: 1 } }],
     },
     { status: "PUBLISHING", stage: "publish", attempt: 2, seconds: 9 },
   ],
