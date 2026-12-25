@@ -3,7 +3,7 @@
 Amends `docs/specs/release-0-1-0.md` (the web UI).
 
 ## What it does
-The control plane UI gets a Runs list and a Run detail page. They show why a run failed, where its time went and what it cost, from the data Factoree already stores. An admin opens the Temporal UI at `/temporal` with the same sign-in, read-only. On a desktop the pages use the width of the screen the way Sluice does.
+The control plane UI gets a Runs list and a Run detail page. They show why a run failed, where its time went and what it cost, from the data Factoree already stores. An admin of the setup workspace opens the Temporal UI at `/temporal` with the same sign-in, read-only, because it shows the workflows of every workspace. On a desktop the pages use the width of the screen the way Sluice does.
 
 ## Decisions
 - `GET /admin/runs` lists runs newest first, filterable by product and status, with cursor pagination. Each row has the issue, the product, the status and failure reason, the duration, the total cost, repairs used of the limit and the pull request URL — one row answers "what happened" for each run.
@@ -25,7 +25,7 @@ The control plane UI gets a Runs list and a Run detail page. They show why a run
 ## How I know it works
 - The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs.
 - The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2.
-- An admin opens `/temporal` and sees the run's workflow history. A member who is not an admin gets 404. A request with no session gets 404.
+- An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. A request with no session gets 404.
 - The Temporal UI shows no terminate or signal action.
 - On a 1920 px wide window the Runs table and the product page use the width, centered, and no page is capped at 640 px.
 - `just verify` passes.

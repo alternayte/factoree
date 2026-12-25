@@ -107,6 +107,7 @@ export function RunPage({ runId, ws }: { runId: string; ws?: string }) {
       admin={workspace.admin}
       workspaceId={workspace.linearWorkspaceId}
       temporalNamespace={me.data?.temporalNamespace ?? "default"}
+      opensTemporal={me.data?.operatorAdmin ?? false}
       stopping={!run.data.terminal && (stopSent || run.data.stopRequestedAt !== null)}
       onStopped={() => setStopSent(true)}
       draftSent={draftSentAt !== null && run.data.status !== "DRAFT_PUBLISHED"}
@@ -121,6 +122,7 @@ function RunDetail({
   admin,
   workspaceId,
   temporalNamespace,
+  opensTemporal,
   stopping,
   onStopped,
   draftSent,
@@ -131,6 +133,8 @@ function RunDetail({
   admin: boolean;
   workspaceId: string;
   temporalNamespace: string;
+  /** The Temporal UI shows every workspace, so only an admin of the setup workspace opens it. */
+  opensTemporal: boolean;
   stopping: boolean;
   onStopped: () => void;
   draftSent: boolean;
@@ -341,7 +345,7 @@ function RunDetail({
               </a>
             ) : null}
             {/* docs/specs/blocked-by-wait.md. A waiting run has no workflow yet, so the link would find nothing. */}
-            {admin && !waitsWithoutWorkflow(run.status) ? (
+            {opensTemporal && !waitsWithoutWorkflow(run.status) ? (
               <a className="link" href={temporalWorkflowUrl(temporalNamespace, run.temporalWorkflowId)} target="_blank" rel="noreferrer">
                 Workflow in Temporal
               </a>

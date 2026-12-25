@@ -1236,9 +1236,10 @@ describe("the context source test and the last read", () => {
     ]);
   });
 
-  // docs/specs/run-visibility.md. The Temporal UI is for a Linear workspace admin, and the path
+  // docs/specs/run-visibility.md. The Temporal UI shows every workspace, so it is for an admin of the
+  // setup workspace, and the path
   // tells nobody else that it exists.
-  it("proxies /temporal for a workspace admin and answers 404 to everyone else", async () => {
+  it("proxies /temporal for an admin of the setup workspace and answers 404 to everyone else", async () => {
     const upstream = createServer((request, response) => {
       response.setHeader("content-type", "text/html");
       response.end(`temporal ui ${request.method ?? ""} ${request.url ?? ""}`);
@@ -1254,6 +1255,9 @@ describe("the context source test and the last read", () => {
         workspaces: ["ws-temporal-member"],
         admin: false,
       });
+      const other = await seedAdminKey(prisma, serverOptions.auth, { workspaces: ["ws-temporal-other"] });
+      const setupWorkspace = await prisma.tenant.findUniqueOrThrow({ where: { linearWorkspaceId: "ws-admin" } });
+      await serverOptions.settings.update({ operatorTenantId: setupWorkspace.id });
 
       const asAdmin = await proxied.inject({ method: "GET", url: "/temporal/namespaces/default/workflows", headers: auth });
       expect(asAdmin.statusCode).toBe(200);
@@ -1266,12 +1270,15 @@ describe("the context source test and the last read", () => {
         headers: { authorization: `Bearer ${member.key}` },
       });
       expect(asMember.statusCode).toBe(404);
+      const asOther = await proxied.inject({ method: "GET", url: "/temporal/namespaces/default/workflows", headers: { authorization: `Bearer ${other.key}` } });
+      expect(asOther.statusCode).toBe(404);
       expect((await proxied.inject({ method: "GET", url: "/temporal" })).statusCode).toBe(404);
       expect((await proxied.inject({ method: "POST", url: "/temporal/api/v1/namespaces", headers: auth })).statusCode).toBe(404);
 
       // An install with no Temporal UI answers 404 to an admin too.
       expect((await app.inject({ method: "GET", url: "/temporal", headers: auth })).statusCode).toBe(404);
     } finally {
+      await serverOptions.settings.update({ operatorTenantId: null });
       await proxied.close();
       await new Promise<void>((resolve) => upstream.close(() => resolve()));
     }

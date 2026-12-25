@@ -46,12 +46,13 @@ export const resolvePrincipal = async (
   return principalFor(dependencies.prisma, session.user.id, null, operatorTenantId);
 };
 
-/** The Linear workspace an administration call names, in its query or its body. */
-const workspaceOf = (request: FastifyRequest): string | undefined => {
-  const fromQuery = (request.query as { linearWorkspaceId?: unknown } | undefined)?.linearWorkspaceId;
-  if (typeof fromQuery === "string") return fromQuery;
-  const fromBody = (request.body as { linearWorkspaceId?: unknown } | undefined)?.linearWorkspaceId;
-  return typeof fromBody === "string" ? fromBody : undefined;
+/** The Linear workspaces an administration call names, in its query and its body. */
+const workspacesOf = (request: FastifyRequest): unknown[] => {
+  const named = [
+    (request.query as { linearWorkspaceId?: unknown } | null | undefined)?.linearWorkspaceId,
+    (request.body as { linearWorkspaceId?: unknown } | null | undefined)?.linearWorkspaceId,
+  ];
+  return [...new Set(named.filter((workspace) => workspace !== undefined))];
 };
 
 const isRead = (request: FastifyRequest): boolean => request.method === "GET" || request.method === "HEAD";
@@ -62,8 +63,10 @@ const isRead = (request: FastifyRequest): boolean => request.method === "GET" ||
  * route with a narrower rule checks it itself. The guard decides from the caller's memberships
  * only, so a 403 tells a stranger nothing about whether the workspace exists (DI-21.361).
  */
-export const authorize = (principal: Principal, request: FastifyRequest): { status: 403; error: string } | null => {
-  const workspace = workspaceOf(request);
+export const authorize = (principal: Principal, request: FastifyRequest): { status: 400 | 403; error: string } | null => {
+  const [workspace, ...others] = workspacesOf(request);
+  // A route reads the query or the body. The guard checks one workspace, so the call names one.
+  if (others.length > 0) return { status: 400, error: "the query and the body name two Linear workspaces" };
   if (workspace !== undefined) {
     const membership: Membership | undefined = principal.memberships.find(
       (candidate) => candidate.linearWorkspaceId === workspace,
