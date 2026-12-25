@@ -6,14 +6,14 @@ import type { HumanDecision, PrReviewFinding, PrSetMember } from "~/domain/pull-
 import { completionInvariantFailures, prePublicationFailures } from "../../../domain/runs/completion-invariant.js";
 import { gitCommitTimestamp } from "../../../domain/publishing/commit-timestamp.js";
 import { heldFilesOf } from "../../../domain/validation/original-tests.js";
-import { recordedMajors } from "../../../domain/review/sayso.js";
+import { contestedSaysoLines, openMajorLines, recordedMajors } from "../../../domain/review/sayso.js";
 import { protectedPathsOf } from "../../../domain/self-retro/protected-paths.js";
 import { commitCauses } from "../../../domain/publishing/commit-trailers.js";
 import { pullRequestWorkflow } from "../../pr.workflow.js";
 import { activities, publishingActivities, pullRequestReplyActivities } from "../activities.js";
 import { isConfigurationFault, notify, publicationFailureReasonOf, publicationRecovers, SECRET_IN_PATCH_SENTENCE, withCause } from "../failures.js";
 import { PATCH } from "../patches.js";
-import type { Run } from "../run.js";
+import { RunEnded, type Run } from "../run.js";
 import type { Verified } from "./attempts.js";
 import { defaultBranchOf, type ResolvedContext } from "./context.js";
 import type { Workspace } from "./preparation.js";
@@ -59,9 +59,9 @@ export interface ExistingPullRequest {
  * finding by its app, each repaired CI check, each human decision that asked for a change, and the
  * base update when the commit merges the base.
  */
-export const commitCausesOf = (pullRequest: ExistingPullRequest, mergesBase: boolean): string[] =>
+export const commitCausesOf = (pullRequest: ExistingPullRequest, mergesBase: boolean, withdrawn: ReadonlySet<string> = new Set()): string[] =>
   commitCauses({
-    findings: (pullRequest.handled?.kept ?? []).map(({ finding }) => finding),
+    findings: (pullRequest.handled?.kept ?? []).map(({ finding }) => finding).filter((finding) => !withdrawn.has(finding.key)),
     decisions: pullRequest.handled?.decisions ?? [],
     ciChecks: pullRequest.proofPack.ciFailures ?? [],
     base: mergesBase && pullRequest.baseCause !== undefined ? { kind: pullRequest.baseCause, branch: pullRequest.baseBranch } : null,
@@ -77,7 +77,47 @@ export interface HandledThreads {
    * history from before the patch `pr-decision-criteria`.
    */
   cited?: string[];
+  /**
+   * docs/specs/sayso-integration.md, DI-21.677. The key in the ledger of Sayso of each kept finding of
+   * Sayso, by the key of the finding. Only a finding that Sayso closed as fixed gets "Fixed in".
+   */
+  sayso?: Record<string, string>;
+  /** DI-21.679. The keys of the decisions whose every frozen check is Not proven. Publication sets it. */
+  notProven?: string[];
 }
+
+/** docs/specs/sayso-integration.md. The kept Sayso findings of the run that Sayso withdrew, and those it did not close. */
+const unfixedSaysoOf = (pullRequest: ExistingPullRequest | null, verified: Verified): { withdrawn: Set<string>; open: Set<string> } => {
+  const closed = verified.sayso?.closed() ?? { fixed: [], withdrawn: [] };
+  const entries = Object.entries(pullRequest?.handled?.sayso ?? {});
+  const withdrawn = new Set(entries.filter(([, key]) => closed.withdrawn.includes(key)).map(([finding]) => finding));
+  return { withdrawn, open: new Set(entries.filter(([finding, key]) => !withdrawn.has(finding) && !closed.fixed.includes(key)).map(([finding]) => finding)) };
+};
+
+/**
+ * DI-21.682. True when the run may end with no commit: the pull request asked for nothing but the repair
+ * of Sayso findings, and Sayso withdrew each one after an answer of the implementer.
+ */
+const onlyWithdrawn = (pullRequest: ExistingPullRequest, verified: Verified, withdrawn: ReadonlySet<string>): boolean => {
+  const kept = pullRequest.handled?.kept ?? [];
+  return (
+    (verified.earlyReview?.contests ?? []).length > 0 &&
+    kept.length > 0 &&
+    kept.every(({ finding }) => withdrawn.has(finding.key)) &&
+    (pullRequest.handled?.decisions ?? []).length === 0 &&
+    (pullRequest.proofPack.ciFailures ?? []).length === 0 &&
+    !pullRequest.mergesBase
+  );
+};
+
+/** DI-21.682. The final response of a run whose answers settled every finding. */
+const withdrawnResponse = (pullRequest: ExistingPullRequest, verified: Verified): string =>
+  [
+    `This PR follow-up run pushed no commit to ${pullRequest.url}. The implementer contested each Sayso finding, and Sayso withdrew them. Factoree checked the head again, and every check passed.`,
+    "",
+    ...contestedSaysoLines(verified.earlyReview?.contests ?? []).map((line) => `- ${line}`),
+    ...openMajorLines(verified.earlyReview).map((line) => `- ${line}`),
+  ].join("\n");
 
 export interface PublicationPlan {
   refined: Refined;
@@ -114,7 +154,8 @@ const publishOne = async (
   run: Run,
   plan: PublicationPlan,
   publishInput: Parameters<typeof publishingActivities.publish>[0],
-): Promise<PublishActivityOutput> => {
+  withdrawn: ReadonlySet<string>,
+): Promise<PublishActivityOutput & { unchanged?: boolean }> => {
   const pullRequest = plan.pullRequest;
   try {
     if (pullRequest === null) return await publishingActivities.publish(publishInput);
@@ -126,7 +167,8 @@ const publishOne = async (
       pullRequestUrl: pullRequest.url,
       pullRequestNumber: pullRequest.number,
       contractRevision: pullRequest.contractRevision,
-      causes: commitCausesOf(pullRequest, pullRequest.mergesBase),
+      causes: commitCausesOf(pullRequest, pullRequest.mergesBase, withdrawn),
+      ...(onlyWithdrawn(pullRequest, plan.verified, withdrawn) ? { allowUnchanged: true } : {}),
     });
     return { ...pushed, pullRequestUrl: pullRequest.url, pullRequestNumber: pullRequest.number, branch: pullRequest.headBranch, created: false };
   } catch (error) {
@@ -173,6 +215,33 @@ const publishedLine = (published: PublishedTarget[], set: SetPublication | null,
   }
   if (pullRequest === null) return `Factoree opened the pull request: ${first?.pullRequestUrl ?? ""}.`;
   return `Factoree pushed the verified commit ${first?.commitSha.slice(0, 12) ?? ""} to the pull request ${first?.pullRequestUrl ?? ""} (contract revision ${String(pullRequest.contractRevision)}).`;
+};
+
+/**
+ * docs/specs/sayso-integration.md, DI-21.679. The human decisions whose every frozen check is Not proven.
+ * Such a check gives the same result at the base commit, so it does not show that the decision is done.
+ */
+const notProvenDecisionsOf = (validation: ValidationContract, verified: Verified): string[] => {
+  const notProven = new Set(verified.notProvenAssertions ?? []);
+  const citing = new Map<string, string[]>();
+  for (const [assertionId, decisions] of Object.entries(validation.decisions ?? {})) {
+    for (const decision of decisions) citing.set(decision, [...(citing.get(decision) ?? []), assertionId]);
+  }
+  return [...citing].filter(([, assertions]) => assertions.every((assertionId) => notProven.has(assertionId))).map(([decision]) => decision);
+};
+
+/** DI-21.677. The proof pack never says that the run fixed a finding that Sayso withdrew or still holds open. */
+const withSaysoStates = (facts: PullRequestFollowUpFacts, unfixed: { withdrawn: ReadonlySet<string>; open: ReadonlySet<string> }): PullRequestFollowUpFacts => ({
+  ...facts,
+  kept: facts.kept.map((finding) =>
+    finding.key === undefined ? finding : unfixed.withdrawn.has(finding.key) ? { ...finding, state: "withdrawn" as const } : unfixed.open.has(finding.key) ? { ...finding, state: "open" as const } : finding,
+  ),
+});
+
+/** DI-21.676. The findings that the run contested before its pull request existed. */
+const contestedOn = (verified: Verified, repository: string): { contestedFindings?: string[] } => {
+  const keys = verified.sayso?.contestedKeys(repository) ?? [];
+  return keys.length === 0 ? {} : { contestedFindings: keys };
 };
 
 /**
@@ -282,7 +351,7 @@ const recordPullRequests = async (
         baseSha: target.baseSha,
         checkFiles,
         openMajors: recordedMajors(plan.verified.earlyReview, target.slug),
-        ...(pullRequest === null ? {} : { contractRevision: pullRequest.contractRevision }),
+        ...(pullRequest === null ? contestedOn(plan.verified, target.slug) : { contractRevision: pullRequest.contractRevision }),
       });
       if (pullRequest !== null) return;
       try {
@@ -298,6 +367,44 @@ const recordPullRequests = async (
     });
   }
   return linkedAll;
+};
+
+/**
+ * docs/specs/sayso-integration.md, DI-21.682. The end of a PR follow-up run whose implementer contested
+ * every finding with success. The checked tree is the tree of the head, so the head is the verified head
+ * now, and no commit is pushed.
+ */
+const endWithdrawn = async (
+  run: Run,
+  plan: PublicationPlan,
+  pullRequest: ExistingPullRequest,
+  heads: Array<{ pullRequestId: string; headSha: string; repository: string; baseSha: string }>,
+  checkFiles: string[],
+): Promise<never> => {
+  // DI-21.104. The level of the head follows the rule of a pushed commit.
+  const held = (run.input.product.checkFilePolicy ?? "draft") === "draft" && checkFiles.length > 0;
+  const level = held || plan.verified.validationUnstableOnly || plan.verified.notProven === true ? "L2" : plan.refined.autonomyLevel;
+  for (const head of heads) {
+    await notify(() =>
+      activities.recordCheckedHead({
+        tenantId: run.input.tenantId,
+        pullRequestId: head.pullRequestId,
+        headSha: head.headSha,
+        baseSha: head.baseSha,
+        runId: run.id,
+        autonomyLevel: level,
+        checkFiles,
+        openMajors: recordedMajors(plan.verified.earlyReview, head.repository),
+        withdrawnFindings: plan.verified.sayso?.withdrawnKeys(head.repository) ?? [],
+      }),
+    );
+  }
+  try {
+    return await run.answer(withdrawnResponse(pullRequest, plan.verified));
+  } catch (error) {
+    if (error instanceof RunEnded) error.result = { ...error.result, noCommit: "sayso_withdrew" };
+    throw error;
+  }
 };
 
 /**
@@ -406,6 +513,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     whereToLook: verified.whereToLook,
     breaking: verified.breaking ?? [],
   };
+  const unfixed = unfixedSaysoOf(pullRequest, verified);
   let set: SetPublication | null = null;
   let published: PublishedTarget[];
   if (changeSet) set = await publishChangeSet(run, checked, bases, setFacts);
@@ -414,14 +522,22 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
       pullRequestId: pullRequest.pullRequestId,
       mergesBase: pullRequest.mergesBase,
       members: setMembers,
-      causes: (merges) => commitCausesOf(pullRequest, merges),
+      causes: (merges) => commitCausesOf(pullRequest, merges, unfixed.withdrawn),
+      allowNone: onlyWithdrawn(pullRequest, verified, unfixed.withdrawn),
     });
   }
   if (set !== null) {
     published = set.published;
+    if (published.length === 0 && pullRequest !== null) {
+      const heads = set.checkedHeads.map(({ member, baseSha }) => ({ pullRequestId: member.pullRequestId, headSha: member.headSha, repository: member.repositoryFullName, baseSha }));
+      return await endWithdrawn(run, plan, pullRequest, heads, checkFiles);
+    }
     if (published[0] === undefined) throw ApplicationFailure.nonRetryable("the set publication published no pull request");
   } else {
-    const publication = await publishOne(run, plan, publishInput);
+    const publication = await publishOne(run, plan, publishInput, unfixed.withdrawn);
+    if (publication.unchanged === true && pullRequest !== null) {
+      return await endWithdrawn(run, plan, pullRequest, [{ pullRequestId: pullRequest.pullRequestId, headSha: pullRequest.headSha, repository: context.primary.slug, baseSha: publishInput.baseSha }], checkFiles);
+    }
     published = [
       { repositoryId: primary.id, slug: context.primary.slug, installationId: primary.githubInstallationId, baseBranch: publishInput.baseBranch, baseSha: publishInput.baseSha, publication },
     ];
@@ -452,7 +568,7 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
     published,
     set,
     checked,
-    pullRequest: pullRequest?.proofPack ?? null,
+    pullRequest: pullRequest === null ? null : withSaysoStates(pullRequest.proofPack, unfixed),
     linked,
     baseSha: publishInput.baseSha,
     baseBranch: publishInput.baseBranch,
@@ -467,6 +583,9 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
   // on the pull request. A failure costs only the replies.
   const handled = pullRequest?.handled;
   if (pullRequest !== null && handled !== undefined && (handled.kept.length > 0 || handled.decisions.length > 0)) {
+    handled.notProven = notProvenDecisionsOf(plan.validation, verified);
+    const notProven = new Set(handled.notProven);
+    const unfixedKeys = [...unfixed.withdrawn, ...unfixed.open];
     const own = published.find((target) => target.publication.pullRequestUrl === pullRequest.url) ?? published[0];
     if (own !== undefined) {
       await notify(() =>
@@ -475,7 +594,10 @@ export const publish = async (run: Run, plan: PublicationPlan): Promise<never> =
           pullRequestId: pullRequest.pullRequestId,
           commitSha: own.publication.commitSha,
           kept: handled.kept,
-          decisions: handled.cited === undefined ? handled.decisions : handled.decisions.filter((decision) => decision.source !== "github" || (handled.cited ?? []).includes(decision.key)),
+          decisions: (handled.cited === undefined ? handled.decisions : handled.decisions.filter((decision) => decision.source !== "github" || (handled.cited ?? []).includes(decision.key))).filter(
+            (decision) => !notProven.has(decision.key),
+          ),
+          ...(unfixedKeys.length === 0 ? {} : { unfixed: unfixedKeys }),
         }),
       );
     }

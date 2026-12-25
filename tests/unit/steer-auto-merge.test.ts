@@ -91,6 +91,7 @@ const build = (
     checkFilesHeadSha: "head-1",
     openMajors: [],
     openMajorsHeadSha: null,
+    contestedFindings: [],
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -122,6 +123,7 @@ const build = (
     originFacts: reject,
     markReviewerHandled: reject,
     addAnsweredFingerprints: reject,
+    addContestedFindings: reject,
     markReviewAppNotice: reject,
     countReviewerFollowUp: (_tenantId: string, _id: string, key: string) => {
       counted.push(key);

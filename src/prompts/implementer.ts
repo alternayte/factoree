@@ -1,3 +1,4 @@
+import type { ContestableFinding } from "~/domain/review/sayso.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
 import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { registryMappingsBody } from "./registry-mappings.js";
@@ -5,7 +6,7 @@ import { contextFilesBody, imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const IMPLEMENTER_PROMPT_VERSION = "implementer/17";
+export const IMPLEMENTER_PROMPT_VERSION = "implementer/18";
 
 export interface ImplementerPromptFields {
   goal: string;
@@ -54,6 +55,11 @@ export interface ImplementerPromptFields {
   egress?: EgressFacts | null;
   /** The file the implementer writes the hosts it needs and cannot reach to. It is outside the repository. */
   resultPath?: string | null;
+  /**
+   * docs/specs/sayso-integration.md. The Sayso findings among the repair findings that this attempt may
+   * answer. Empty or absent when there is none, and the prompt then holds no section for them.
+   */
+  contestable?: readonly ContestableFinding[];
   /**
    * docs/specs/registry-mapping.md. The registry mappings of the product. Empty or absent when it
    * has none, and the prompt then holds no section for them.
@@ -117,6 +123,21 @@ export const targetRepositoriesBody = (targets: TargetRepositoryLine[], access: 
     "",
     "Run a command of a target from its worktree with `MISE_CONFIG_FILE=<worktree>/.factoree/mise.toml`, so mise reads the tools of that target.",
   ].join("\n");
+
+/** docs/specs/sayso-integration.md. How the implementer contests a Sayso finding that is wrong. */
+const contestBody = (contestable: readonly ContestableFinding[], resultPath: string): string => {
+  const inSet = contestable.some((finding) => finding.repository !== undefined);
+  return [
+    `You may answer these findings of the repair findings: ${contestable.map((finding) => `${finding.finding}${finding.repository === undefined ? "" : ` of ${finding.repository}`}`).join(", ")}.`,
+    "Read the code that a finding names before you change it. When the finding is right, repair it, and write no answer.",
+    "When the code shows that the finding is wrong, leave the code as it is and answer the finding. A change for a wrong finding makes good code worse.",
+    `Write { "saysoAnswers": [{ "finding": "S-1", ${inSet ? '"repository": "owner/repo", ' : ""}"reason": string, "citations": [{ "path": string, "line": number }] }] } to ${resultPath}. ` +
+      "The file holds one JSON object. Put every other field that these instructions ask for in the same object.",
+    "The reason says why the finding is wrong. Each citation names a file from the root of its repository and a line that shows it. An answer needs at least one citation.",
+    "Sayso reads the answer as a claim, checks it against the code and decides. It keeps the finding when the code does not show what you say, and you must then repair it.",
+    "You can answer each finding once. An answer uses this attempt of the repair budget, as a repair does.",
+  ].join("\n");
+};
 
 const list = (items: string[], empty: string): string =>
   items.length === 0 ? empty : items.map((item) => `- ${item}`).join("\n");
@@ -219,6 +240,9 @@ export const renderImplementerPrompt = (fields: ImplementerPromptFields): string
     ...((fields.registryMappings ?? []).length === 0 ? [] : [section("Registry mappings", registryMappingsBody(fields.registryMappings ?? []))]),
     ...((fields.mergeConflicts ?? []).length === 0 ? [] : [section("Merge conflict", mergeConflictBody(fields.mergeConflicts ?? []))]),
     section("Repair findings", list(fields.repairFindings, "None. This is the first attempt.")),
+    ...((fields.contestable ?? []).length === 0 || fields.resultPath === undefined || fields.resultPath === null
+      ? []
+      : [section("Sayso findings you may answer", contestBody(fields.contestable ?? [], fields.resultPath))]),
     section(
       "Checks after you finish",
       [

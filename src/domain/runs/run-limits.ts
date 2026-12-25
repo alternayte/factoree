@@ -15,3 +15,6 @@ export const HUMAN_WAIT_LIMIT_MS = 24 * 60 * 60_000;
 
 /** docs/specs/provider-unreachable.md. The sessions of one step before the Run ends: the first and two retries. */
 export const PROVIDER_UNREACHABLE_ATTEMPTS = 3;
+
+/** DI-21.681. How long the end of a Run waits for the id of an early review that it asked for just now. */
+export const EARLY_REQUEST_GRACE_MS = 30_000;

@@ -44,7 +44,7 @@ A CI check that fails on the pull request and did not fail on the base also star
 
 </Steps>
 
-<Shot name="products-review-apps" alt="The muted review apps of a product and the switch for the early Sayso review." />
+<Shot name="products-review-apps" alt="The muted review apps of a product, the switch for the early Sayso review and the Sayso mode of each repository." />
 
 At the limit, Factoree posts "Needs your attention" on the pull request and names what still fails. It starts no more runs for review findings and failed CI checks there. A conflict with the base branch can still start one.
 
@@ -58,7 +58,7 @@ At [autonomy level](/concepts/system/autonomy-levels/) L4, a review app can hold
 
 Sayso can review a patch before its pull request opens. That needs a connection. See [Connect Sayso](/guides/connect/sayso/).
 
-With the connection, and with the mode `comment` or `gate` for the repository in Sayso, Factoree acts only on a blocker or a confirmed major after the pull request opens. These findings skip the triage. Factoree does not answer the other findings of Sayso, and a review that a person overrode starts nothing. With the mode `off` or `shadow`, or for a repository that Sayso does not know, Factoree treats Sayso as any other review app.
+With the connection, and with the mode `comment` or `gate` for the repository in Sayso, Factoree acts only on a blocker or a confirmed major after the pull request opens. These findings skip the triage. Factoree does not answer the other findings of Sayso, and a review that a person overrode starts nothing. "Fixed in" goes only to a finding that Sayso closed as fixed. A finding that stays open gets no answer, and the next follow-up run takes it again. With the mode `off` or `shadow`, or for a repository that Sayso does not know, Factoree treats Sayso as any other review app.
 
 ## Test it
 

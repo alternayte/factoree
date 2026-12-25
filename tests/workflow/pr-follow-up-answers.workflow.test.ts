@@ -171,7 +171,7 @@ describe("the human decisions of a PR follow-up run", () => {
     // DI-21.312. The human owns S-2: its verdict gets no reply and no proof-pack count.
     expect(harness.droppedReplyCalls.slice(repliesBefore)).toEqual([]);
     const proofPack = harness.proofPackCalls.filter((call) => call.runId === runId).at(-1)?.pullRequestFollowUp;
-    expect(proofPack?.kept).toEqual([{ evidence: "src/a.ts:21", defect: "The defect at comment-21.", rule: "A prop is never null." }]);
+    expect(proofPack?.kept).toEqual([{ key: "comment-21", evidence: "src/a.ts:21", defect: "The defect at comment-21.", rule: "A prop is never null." }]);
     expect(proofPack?.dropped).toBe(0);
   });
 

@@ -161,6 +161,11 @@ export const PATCH = {
    */
   earlyReview: "sayso-early-review",
   /**
+   * docs/specs/sayso-integration.md, DI-21.681. A `patched` gate: a run that ends while Sayso still
+   * reviews its patch cancels that review. A history from before it only stops the wait.
+   */
+  earlyReviewCancel: "sayso-early-review-cancel",
+  /**
    * Issue 242, DI-21.571. A `patched` gate: while an agent session runs, the run posts one progress
    * line every 15 minutes, so Linear does not mark the agent session as stale.
    */

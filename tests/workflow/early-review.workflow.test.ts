@@ -31,6 +31,32 @@ const finding = (fields: Partial<EarlyFinding> = {}): EarlyFinding => ({
 
 const done = (...findings: EarlyFinding[]): ReadEarlyReviewOutput => ({ kind: "done", findings });
 
+const answer = { finding: "S-1", reason: "The caller checks for null.", citations: [{ path: "src/a.ts", line: 9 }] };
+
+/** A PR follow-up run that one proven Sayso finding started. */
+const followUpOf = (proven: { contestable?: true } = {}): PrFollowUpInput => ({
+  pullRequestId: "pull-request-1",
+  repositoryId: "repository-1",
+  repositoryFullName: "acme/primary",
+  number: 7,
+  url: "https://github.com/acme/primary/pull/7",
+  headBranch: "factoree/run-1",
+  headSha: "f".repeat(40),
+  baseSha: "a".repeat(40),
+  baseBranch: "main",
+  contractRevision: 2,
+  trigger: "automatic",
+  omittedFindings: 0,
+  reviewAppFindings: [
+    {
+      key: "comment-21", appSlug: "sayso", reviewId: 0, commentId: 21, author: "sayso[bot]", path: "src/a.ts", line: 3, label: "S-1",
+      body: "**S-1 · blocker** The parser reads null.", proven: { title: "The parser reads null", severity: "blocker", category: "correctness", ...proven },
+    },
+  ],
+  ciFindings: [],
+  decisions: [],
+});
+
 /** docs/specs/sayso-early-review.md. The early Sayso review of a run, beside its own reviewer. */
 describe("the early Sayso review of a run", () => {
   const harness = createWorkflowHarness(() => environment);
@@ -52,7 +78,29 @@ describe("the early Sayso review of a run", () => {
     expect(implemented).toHaveLength(2);
     expect(implemented[1]?.repairFindings).toHaveLength(1);
     expect(implemented[1]?.repairFindings[0]).toContain('gives no instruction: "The parser reads null"');
-    expect(ofRun(harness.proofPackCalls, session)[0]?.earlyReview).toBeUndefined();
+    expect(ofRun(harness.proofPackCalls, session)[0]?.earlyReview).toMatchObject({ openMajors: [], clean: [{ repository: "acme/primary" }] });
+  });
+
+  // docs/specs/sayso-integration.md, "A contested finding".
+  it("sends the answer of the implementer, repairs a finding that Sayso kept, and offers it once", async () => {
+    const session = "early-contest-kept";
+    const first = finding({ id: "S-1", contestable: true });
+    harness.earlyReviewOutcomes.set(`run-${session}`, {
+      request: (input) => ({ kind: "requested", id: `run-${session}#${String(input.attempt)}`, takesAnswers: true, ...(input.answers === undefined ? {} : { answered: true }) }),
+      read: (id) =>
+        id.endsWith("#1")
+          ? { kind: "done", findings: [first], ledger: [{ finding: "S-1", status: "open" }] }
+          : id.endsWith("#2")
+            ? { kind: "done", findings: [finding({ id: "S-1", contested: true })], ledger: [{ finding: "S-1", status: "open", decision: { outcome: "kept", reason: "One caller does not." } }] }
+            : { kind: "done", findings: [], ledger: [{ finding: "S-1", status: "fixed" }] },
+    });
+    harness.implementAnswers.set(`run-${session}`, (input) => (input.contestable === undefined ? {} : { saysoAnswers: [answer] }));
+    expect((await run(session)).status).toBe("READY_FOR_HUMAN");
+    expect(ofRun(harness.implementCalls, session).map((call) => call.contestable)).toEqual([undefined, [{ finding: "S-1" }], undefined]);
+    const requests = ofRun(harness.earlyReviewRequests, session);
+    expect(requests.map((request) => request.answers?.map((entry) => entry.finding))).toEqual([undefined, ["S-1"], undefined]);
+    expect(requests[0]?.intent?.criteria.length).toBeGreaterThan(0);
+    expect(ofRun(harness.proofPackCalls, session)[0]?.earlyReview?.contests).toMatchObject([{ outcome: "kept", decision: "One caller does not." }]);
   });
 
   it("puts failed user validation and the Sayso findings of one attempt in one repair", async () => {
@@ -116,16 +164,18 @@ describe("the early Sayso review of a run", () => {
       },
       read: () => {
         readAt.push(at());
-        return { kind: "pending" };
+        return { kind: "pending", waitsFor: "Waits for a free agent slot, 2 ahead." };
       },
     });
     harness.earlyReviewOutcomes.set("run-early-refused", { request: () => ({ kind: "missing", reason: "Sayso refused the service key" }), read: () => done() });
     expect((await run("early-slow")).status).toBe("READY_FOR_HUMAN");
     expect(Math.round(((readAt.at(-1) ?? 0) - requestedAt) / 60_000)).toBe(30);
+    const slow = "Sayso gave no verdict within 30 minutes of the request. Sayso said last: Waits for a free agent slot, 2 ahead";
+    expect(harness.cancelledEarlyReviews).toEqual([]);
     expect(ofRun(harness.missingEarlyReviews, "early-slow")).toEqual([
-      { runId: "run-early-slow", attempt: 1, missing: [{ repository: "acme/primary", reason: "Sayso gave no verdict within 30 minutes of the request" }] },
+      { runId: "run-early-slow", attempt: 1, missing: [{ repository: "acme/primary", reason: slow }] },
     ]);
-    expect(ofRun(harness.proofPackCalls, "early-slow")[0]?.earlyReview?.missing).toEqual(["acme/primary: Sayso gave no verdict within 30 minutes of the request"]);
+    expect(ofRun(harness.proofPackCalls, "early-slow")[0]?.earlyReview?.missing).toEqual([`acme/primary: ${slow}`]);
 
     expect((await run("early-refused")).status).toBe("READY_FOR_HUMAN");
     expect(ofRun(harness.proofPackCalls, "early-refused")[0]?.earlyReview?.missing).toEqual(["acme/primary: Sayso refused the service key"]);
@@ -193,6 +243,8 @@ describe("the early Sayso review of a run", () => {
     });
     expect(result.status).toBe("CANCELLED");
     expect(ofRun(harness.publishCalls, "early-stop")).toEqual([]);
+    // docs/specs/sayso-integration.md, DI-21.681.
+    expect(harness.cancelledEarlyReviews).toEqual(["run-early-stop#1"]);
   });
 
   it("asks for one early review per changed target of a change set, each with its own patch", async () => {
@@ -226,34 +278,31 @@ describe("the early Sayso review of a run", () => {
   it("names the pull request of a PR follow-up run, and repairs a proven Sayso finding with no triage", async () => {
     const session = "early-follow-up";
     harness.earlyReviewOutcomes.set(`run-${session}`, { read: () => done() });
-    const followUp: PrFollowUpInput = {
-      pullRequestId: "pull-request-1",
-      repositoryId: "repository-1",
-      repositoryFullName: "acme/primary",
-      number: 7,
-      url: "https://github.com/acme/primary/pull/7",
-      headBranch: "factoree/run-1",
-      headSha: "f".repeat(40),
-      baseSha: "a".repeat(40),
-      baseBranch: "main",
-      contractRevision: 2,
-      trigger: "automatic",
-      omittedFindings: 0,
-      reviewAppFindings: [
-        {
-          key: "comment-21", appSlug: "sayso", reviewId: 0, commentId: 21, author: "sayso[bot]", path: "src/a.ts", line: 3, label: "S-1",
-          body: "**S-1 · blocker** The parser reads null.", proven: { title: "The parser reads null", severity: "blocker", category: "correctness" },
-        },
-      ],
-      ciFindings: [],
-      decisions: [],
-    };
-    expect((await run(session, { prFollowUp: followUp })).status).toBe("READY_FOR_HUMAN");
+    expect((await run(session, { prFollowUp: followUpOf() })).status).toBe("READY_FOR_HUMAN");
     expect(ofRun(harness.triageCalls, session)).toEqual([]);
     expect(harness.countedFollowUps).toEqual([`run-${session}`]);
     expect(ofRun(harness.earlyReviewRequests, session).map((entry) => entry.pullRequest)).toEqual([7]);
     expect(ofRun(harness.implementCalls, session)[0]?.repairFindings[0]).toContain("Review app finding (sayso S-1, blocker, correctness) at src/a.ts:3.");
     expect(harness.handledThreadCalls.at(-1)?.kept).toMatchObject([{ defect: "The parser reads null" }]);
+  });
+
+  // docs/specs/sayso-integration.md, DI-21.677 and DI-21.682.
+  it("ends a PR follow-up run with no commit when Sayso withdraws its only finding, and claims no fix for an open one", async () => {
+    const answered = "early-follow-up-answered";
+    harness.earlyReviewOutcomes.set(`run-${answered}`, {
+      request: () => ({ kind: "requested", id: `run-${answered}#1`, takesAnswers: true, answered: true }),
+      read: () => ({ kind: "done", findings: [], ledger: [{ finding: "S-1", status: "withdrawn", decision: { outcome: "withdrawn", reason: "The guard is there." } }] }),
+    });
+    harness.implementAnswers.set(`run-${answered}`, () => ({ saysoAnswers: [answer] }));
+    harness.unchangedFollowUps.add(`run-${answered}`);
+    expect(await run(answered, { prFollowUp: followUpOf({ contestable: true }) })).toMatchObject({ status: "ANSWERED", noCommit: "sayso_withdrew" });
+    expect(ofRun(harness.implementCalls, answered)[0]?.contestable).toEqual([{ finding: "S-1" }]);
+    expect(ofRun(harness.checkedHeads, answered)).toMatchObject([{ headSha: "f".repeat(40), withdrawnFindings: ["src/a.ts the parser reads null"] }]);
+
+    const open = "early-follow-up-open";
+    harness.earlyReviewOutcomes.set(`run-${open}`, { read: () => ({ kind: "missing", reason: "Sayso is down" }) });
+    expect((await run(open, { prFollowUp: followUpOf() })).status).toBe("READY_FOR_HUMAN");
+    expect(harness.handledThreadCalls.at(-1)?.unfixed).toEqual(["comment-21"]);
   });
 
   // The last test of the file: the test server skips no time while the activity it leaves behind is open.

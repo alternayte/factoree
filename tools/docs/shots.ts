@@ -194,7 +194,7 @@ const PRODUCTS: Shot[] = [
   shop("products-cost", "Cost limits", "The cost cap per run, the monthly budget and the spend of this month, with the runner that enforces each cap."),
   shop("products-sandbox-providers", "Sandbox providers", "The sandbox providers that the runs of this product may use. Every enabled provider is on."),
   shop("products-app-change-issues", "App change issues", "The choice between one Linear issue per app change of a setup and one issue for all."),
-  shop("products-review-apps", "Review apps", "The muted review apps of a product and the switch for the early Sayso review."),
+  shop("products-review-apps", "Review apps", "The muted review apps of a product, the switch for the early Sayso review and the Sayso mode of each repository."),
   shop("products-skill-registry", "Skill registry", "The settings of the skill registry: its URL, the set and the service key."),
   shop("products-retro-data", "Retro data", "The switches for kept transcripts, web research and automatic test reviews, with the two retention times."),
   shop("products-repositories", "Repositories", "The repositories of a product: one waits for acceptance, two are configured, and one has no config.", { width: 860, before: lift }),

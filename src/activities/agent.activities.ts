@@ -30,7 +30,9 @@ import type { RunSkillStore } from "~/domain/runs/run-skill.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import { activatedPathsOf, recordSessionActivations, type SkillRegistryFactory } from "./skill-registry.activities.js";
 import { gateMissingHosts, type EgressFacts, type MissingHost } from "~/domain/runs/egress.js";
-import { parseImplementerRepositories, parseImplementerResult, type MissingRepository } from "~/domain/runs/implementer-result.js";
+import { parseImplementerRepositories, parseImplementerResult, parseSaysoAnswers, type MissingRepository } from "~/domain/runs/implementer-result.js";
+import type { ContestableFinding, RefusedSaysoAnswer, SaysoAnswer } from "~/domain/review/sayso.js";
+import { gateSaysoAnswers } from "./sayso-answers.js";
 import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 
 export interface AgentActivityDependencies {
@@ -150,6 +152,11 @@ export interface ImplementActivityInput {
    * the hosts only the bootstrap reached. Absent in a history recorded before it existed.
    */
   egress?: EgressFacts | null;
+  /**
+   * docs/specs/sayso-integration.md. The Sayso findings of `repairFindings` that this attempt may answer
+   * instead of a repair. Absent when there is none, and in an older history.
+   */
+  contestable?: ContestableFinding[];
 }
 
 export interface ImplementActivityOutput {
@@ -181,6 +188,9 @@ export interface ImplementActivityOutput {
    * older history.
    */
   missingRepositories?: MissingRepository[];
+  /** docs/specs/sayso-integration.md. The answers to Sayso findings that passed the gate, and the others. */
+  saysoAnswers?: SaysoAnswer[];
+  refusedSaysoAnswers?: RefusedSaysoAnswer[];
 }
 
 /**
@@ -224,7 +234,9 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     const actionPolicy = buildActionPolicy({ stagingRead: input.stagingRead });
     const unreachableRetry = input.unreachableRetry ?? 0;
     const sandboxRef = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
-    const resultPath = input.egress === undefined || input.egress === null ? null : implementerResultPath(input.workspacePath, input.attempt, unreachableRetry);
+    const contestable = input.contestable ?? [];
+    const resultPath =
+      (input.egress === undefined || input.egress === null) && contestable.length === 0 ? null : implementerResultPath(input.workspacePath, input.attempt, unreachableRetry);
     if (resultPath !== null) {
       await dependencies.sandbox.exec(sandboxRef, { file: "mkdir", args: ["-p", `${input.workspacePath}/implementer`], cwd: "/" });
     }
@@ -254,6 +266,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       selfCheck: input.selfCheck !== undefined && input.selfCheck !== null && input.selfCheck !== false,
       egress: input.egress ?? null,
       resultPath,
+      contestable,
       registryMappings,
     });
 
@@ -431,6 +444,37 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       }
     }
 
+    // docs/specs/sayso-integration.md, DI-21.675. A resumed session knows only the prompt of the attempt
+    // that hung, so its answers can be in the result file of that attempt.
+    let saysoAnswers: SaysoAnswer[] = [];
+    let refusedSaysoAnswers: RefusedSaysoAnswer[] = [];
+    if (resultPath !== null && contestable.length > 0 && result.completed) {
+      const paths = [resultPath, ...(continues === null || input.attempt < 2 ? [] : [implementerResultPath(input.workspacePath, input.attempt - 1)])];
+      const written: SaysoAnswer[] = [];
+      for (const path of paths) {
+        const read = await dependencies.sandbox.exec(sandboxRef, { file: "cat", args: [path], cwd: "/" });
+        if (read.exitCode === 0) written.push(...parseSaysoAnswers(read.stdout));
+      }
+      const gated = await gateSaysoAnswers(dependencies.sandbox, sandboxRef, {
+        answers: written,
+        contestable,
+        primaryPath: input.primaryPath,
+        targets: input.targets ?? [],
+        redact: (text) => dependencies.redactor.redactText(text),
+      });
+      saysoAnswers = gated.taken;
+      refusedSaysoAnswers = gated.refused;
+      if (written.length > 0) {
+        dependencies.logger.info("the implementer answered Sayso findings", {
+          tenant_id: input.tenantId,
+          run_id: input.runId,
+          step: "implement",
+          taken: saysoAnswers.length,
+          refused: refusedSaysoAnswers.length,
+        });
+      }
+    }
+
     if (!isBenchmarkRunId(input.runId)) metrics.implementationDuration.observe(
       { tenant_id: input.tenantId, product_id: input.productId, runner: runner.name },
       result.durationMs / 1000,
@@ -458,6 +502,8 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       providerUnreachable: providerUnreachableOf([result]),
       missingHosts,
       ...(missingRepositories.length === 0 ? {} : { missingRepositories }),
+      ...(saysoAnswers.length === 0 ? {} : { saysoAnswers }),
+      ...(refusedSaysoAnswers.length === 0 ? {} : { refusedSaysoAnswers }),
     };
   };
 

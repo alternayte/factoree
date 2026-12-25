@@ -64,6 +64,7 @@ const build = (options: { previousSuccess?: string | null; failIssueMoveWrites?:
     checkFilesHeadSha: null,
     openMajors: [],
     openMajorsHeadSha: null,
+    contestedFindings: [],
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -107,6 +108,7 @@ const build = (options: { previousSuccess?: string | null; failIssueMoveWrites?:
     listAutoMergeUnavailable: reject,
     markReviewerHandled: reject,
     addAnsweredFingerprints: reject,
+    addContestedFindings: reject,
     markReviewAppNotice: reject,
     countReviewerFollowUp: reject,
     markBringCurrentTried: reject,

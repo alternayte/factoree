@@ -1075,8 +1075,6 @@ Spec: [`docs/specs/sayso-early-review.md`](../specs/sayso-early-review.md).
 
 ## sayso-integration
 
-Not built.
-
 Spec: [`docs/specs/sayso-integration.md`](../specs/sayso-integration.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |

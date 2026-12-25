@@ -140,9 +140,24 @@ describe("HttpSaysoClient (docs/specs/sayso-early-review.md)", () => {
     await expect(closed.connection()).rejects.toMatchObject({ fault: "unavailable" });
   });
 
-  it("refuses an answer it cannot read", async () => {
-    const { client } = await serve(() => ({ status: 200, body: { ...result, status: "brewing" } }));
+  it("keeps a result with a word it does not know, and refuses an answer it cannot read", async () => {
+    let body: unknown = { ...result, status: "brewing" };
+    const { client } = await serve(() => ({ status: 200, body }));
+    expect(await client.earlyReview("0190b0a0-0000-7000-8000-000000000001")).toMatchObject({ status: "brewing", findings: [{ id: "S-2" }] });
+    body = { ...result, status: 7 };
     await expect(client.earlyReview("0190b0a0-0000-7000-8000-000000000001")).rejects.toMatchObject({ fault: "unreadable" });
+  });
+
+  // docs/specs/sayso-integration.md, DI-21.681.
+  it("cancels an early review, and takes one that ended already as done", async () => {
+    let next: { status: number; body?: unknown } = { status: 202 };
+    const { client, seen } = await serve(() => next);
+    await client.cancelEarlyReview("early-1");
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/api/v1/service/early-reviews/early-1/cancel" });
+    next = problem(409, "the early review ended already");
+    await client.cancelEarlyReview("early-1");
+    next = problem(403, "another key made the request");
+    await expect(client.cancelEarlyReview("early-1")).rejects.toMatchObject({ fault: "forbidden" });
   });
 });
 

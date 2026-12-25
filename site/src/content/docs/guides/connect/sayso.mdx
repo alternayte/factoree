@@ -2,7 +2,7 @@
 title: Connect Sayso
 description: "Let Sayso review each verified patch before its pull request opens, so that a run repairs the findings first."
 since: 0.44.0
-specs: [sayso-early-review]
+specs: [sayso-early-review, sayso-integration]
 sidebar:
   order: 11
 ---
@@ -15,7 +15,7 @@ The early review does not replace the reviewer of Factoree. Both read the patch.
 
 ## What you need
 
-- Sayso 0.5.0 or later, at a URL that the API and the worker of Factoree reach.
+- Sayso 0.5.0 or later, at a URL that the API and the worker of Factoree reach. From Sayso 0.6.0, Sayso also gets the goal of the ticket, and the implementer can contest a finding.
 - A service key of Sayso.
 - The repository in Sayso, in the mode `comment` or `gate`. In the mode `off` or `shadow`, or when Sayso does not know the repository, there is no early review, and Factoree reports nothing about it.
 - A Linear admin of the setup workspace, who changes the install settings.
@@ -36,11 +36,11 @@ The early review does not replace the reviewer of Factoree. Both read the patch.
 
 <Shot name="settings-sayso" alt="The connection to Sayso with its URL and its stored service key." />
 
-The switch **Early Sayso review** in **Review apps** of each product is on by default. Turn it off for a product that does not want the early review.
+The switch **Early Sayso review** in **Review apps** of each product is on by default. Turn it off for a product that does not want the early review. Below the switch, the page shows the mode that Sayso has for each repository of the product. A repository in the mode `off` or `shadow` gets no early review. You change the mode in Sayso.
 
 ## What a run does
 
-After the verification passes, Factoree sends Sayso the patch, the base commit and the title. It pushes no commit to GitHub for this. In a [change set](/concepts/beyond/change-sets/), each repository gets its own review. The run waits at most 30 minutes from the request.
+After the verification passes, Factoree sends Sayso the patch, the base commit and the title. Sayso 0.6.0 or later also gets a description: the goal, the criteria, the requirements that no check proves and the constraints of the ticket. Factoree removes secrets from it. It pushes no commit to GitHub for this. In a [change set](/concepts/beyond/change-sets/), each repository gets its own review. The run waits at most 30 minutes from the request.
 
 | Finding | What the run does |
 |---|---|
@@ -48,9 +48,34 @@ After the verification passes, Factoree sends Sayso the patch, the base commit a
 | Confirmed major: severity major or higher, with evidence from a test, a trace or a call path, and confirmed or downgraded by the challenge of Sayso | Repairs it. If it is still open when the repair budget ends, the pull request opens, the [proof pack](/concepts/run/publish-and-proof-pack/) names it first under "Needs your attention", and auto-merge stays off. |
 | Each other finding, and each finding that was in the code before | Lists it in the proof pack. It does not block. |
 
-One [repair](/concepts/run/repair/) takes the Sayso findings together with the blockers of the validator and the reviewer. The next patch gets a new review.
+One [repair](/concepts/run/repair/) takes the Sayso findings together with the blockers of the validator and the reviewer. The next patch gets a new review. The implementer gets the proof that Sayso has for each finding, the path of its test and the reason of its challenge.
+
+When nothing blocks, the proof pack and the pull request say so, with the link to the review and its cost.
+
+### Contest a finding
+
+With Sayso 0.6.0 or later, the implementer can answer a finding that is wrong and leave the code as it is. The answer needs a reason and at least one path and line that exists in the repository. It goes to Sayso with the next early review.
+
+| Decision of Sayso | What the run does |
+|---|---|
+| It withdraws the finding | Goes on without a change for it |
+| It keeps the finding | Repairs it, as each other finding |
+
+An answer uses one repair. A finding can be contested once per pull request. The proof pack lists each contested finding with the answer and the decision of Sayso, so a person sees what was argued away.
+
+## What holds a merge
 
 At [autonomy level](/concepts/system/autonomy-levels/) L4, the merge waits for a finished Sayso review of the published commit. An override in Sayso counts as passed. A minor finding does not hold the merge.
+
+When Sayso does not review the commit, the merge stays on hold. The check **Factoree** on the pull request names the cause:
+
+| Cause | How to release the hold |
+|---|---|
+| The label `sayso:skip` | Remove the label |
+| A paused review | Comment `/sayso resume` on the pull request |
+| A spent budget of Sayso | Raise the budget in Sayso and comment `/sayso review` on the pull request |
+
+You can also merge the pull request yourself.
 
 ## When Sayso gives no verdict
 
@@ -58,11 +83,14 @@ The run does not fail. It publishes without the early review, and Linear and the
 
 | Reason | Repair |
 |---|---|
-| "Sayso gave no verdict within 30 minutes of the request" | Check the queue of Sayso. |
+| "Sayso gave no verdict within 30 minutes of the request" | Check the queue of Sayso. The line also says what Sayso waited for last. |
 | "Sayso refused the service key" | Enter a new key. |
 | "the Sayso service key does not allow this" | Check the rights of the service key in Sayso. |
 | "the patch is larger than the 10 MiB that Sayso takes" | Split the issue into smaller ones. |
 | "the answer is not from the service API of Sayso 0.5.0 or later" | Update Sayso, or correct the URL. |
+| "Sayso answered the status …, which this Factoree does not know" | Upgrade Factoree. The same line can name a mode. |
+
+When you stop a run, Factoree also cancels its early review in Sayso, when Sayso is 0.6.0 or later.
 
 ## Replace or remove it
 

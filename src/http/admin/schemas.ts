@@ -255,6 +255,23 @@ export const githubAccessSchema = z.object({
   ),
 });
 
+/** docs/specs/sayso-integration.md. The Sayso mode of each repository of a product. */
+export const saysoModesSchema = z.object({
+  /** False while the install has no Sayso connection. The list is then empty. */
+  connected: z.boolean(),
+  repositories: z.array(
+    z.object({
+      repositoryFullName: z.string(),
+      /** The mode as Sayso names it, or null when Sayso gave none. */
+      mode: z.string().nullable(),
+      /** True when this mode gives a run its early review. */
+      earlyReview: z.boolean(),
+      /** Why no mode is known. */
+      problem: z.string().nullable(),
+    }),
+  ),
+});
+
 /**
  * docs/specs/pr-review-merge-and-deploy.md, D5. The open L4 pull requests of a product that stay
  * open as at L3, each with the settings its repository misses.

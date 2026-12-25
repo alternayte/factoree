@@ -31,6 +31,7 @@ flowchart TD
 1. It collects the findings: each failed command with its log, each failed assertion, and each blocking finding of the review. When user validation fails, it waits for the reviewer, so one repair gets both.
 2. It counts the repair and says so in Linear.
 3. It starts a new implementer session in the same work sandbox. The files of the last attempt are still there. The contracts stay frozen.
+   With a [Sayso connection](/guides/connect/sayso/), the implementer can also answer a Sayso finding that is wrong and leave the code as it is. That uses the repair too. (Preview)
 4. It captures a new patch, builds new check sandboxes and runs every check again: the verify commands, a new validation plan and a new review. A check that passed before must pass again. One exception: a browser or HTTP check that passed before and now fails with the same plan is [unstable](/concepts/system/evidence/), when nothing else failed and the reviewer passes the change.
 
 ## What starts a repair

@@ -46,6 +46,7 @@ const pullRequest = (overrides: Partial<PublishedPullRequest> = {}): PublishedPu
   checkFilesHeadSha: null,
   openMajors: [],
   openMajorsHeadSha: null,
+  contestedFindings: [],
   bringCurrentHeadSha: null,
   workflowId: "pr:tenant-1:acme/api#12",
   ...overrides,

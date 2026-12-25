@@ -33,7 +33,7 @@ import type {
   PrepareSandboxActivityInput,
   PrepareSandboxActivityOutput,
 } from "~/activities/sandbox.activities.js";
-import type { ImplementActivityInput } from "~/activities/agent.activities.js";
+import type { ImplementActivityInput, ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { ReadWorkItemContentActivityOutput } from "~/activities/work-item.activities.js";
 import type { VerifyActivityInput } from "~/activities/verification.activities.js";
 import type {
@@ -174,6 +174,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const failingSessions = new Set<string>();
   const prepared: PrepareSandboxActivityInput[] = [];
   const implementCalls: ImplementActivityInput[] = [];
+  /** docs/specs/sayso-integration.md. The answers of the implementer to Sayso findings, per run id. */
+  const implementAnswers = new Map<string, (input: ImplementActivityInput) => Pick<ImplementActivityOutput, "saysoAnswers" | "refusedSaysoAnswers">>();
+  /** The runs whose PR follow-up patch leaves the head as it is. */
+  const unchangedFollowUps = new Set<string>();
   const verifyCalls: VerifyActivityInput[] = [];
   /** docs/specs/agent-reattach.md. Every `cancelAgentProcess` call, in order. */
   const cancelledSessions: Array<{ sandboxRef: { id: string }; processId: string }> = [];
@@ -266,7 +270,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const triageSkippedCalls: Array<{ runId: string; findings: number; reason: string }> = [];
   // docs/specs/pr-feedback-loop.md, DI-21.215 and DI-21.216. The answers and the thread replies a PR follow-up run sends.
   const decisionAnswerCalls: Array<{ pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }> = [];
-  const handledThreadCalls: Array<{ pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }> }> = [];
+  const handledThreadCalls: Array<{ pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }>; unfixed?: string[] }> = [];
+  const checkedHeads: Array<{ runId: string; headSha: string; withdrawnFindings?: readonly string[] }> = [];
   /** Every recorded `prepareTriageSandbox` input, in order. */
   const triagePrepared: PrepareSandboxActivityInput[] = [];
   /** The run ids whose live Implementer session the activity cancelled. */
@@ -390,6 +395,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const originalTestsCalls: RunOriginalTestsInput[] = [];
   /** docs/specs/sayso-early-review.md. What Sayso answers per run id. A run with none asks for no early review. */
   const earlyReviewRequests: RequestEarlyReviewInput[] = [];
+  const cancelledEarlyReviews: string[] = [];
   const earlyReviewOutcomes = new Map<string, { request?: (input: RequestEarlyReviewInput) => RequestEarlyReviewOutput | Promise<RequestEarlyReviewOutput>; read: (id: string) => ReadEarlyReviewOutput }>();
   const missingEarlyReviews: Array<{ runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }> = [];
   /** The fields that the check sprite of one run id has beside the defaults. */
@@ -887,6 +893,9 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     },
     readEarlyReview: async (activityInput: { id: string }): Promise<ReadEarlyReviewOutput> =>
       earlyReviewOutcomes.get(activityInput.id.split("#")[0] ?? "")?.read(activityInput.id) ?? { kind: "missing", reason: "the harness holds no review" },
+    cancelEarlyReviews: async (activityInput: { ids: string[] }): Promise<void> => {
+      cancelledEarlyReviews.push(...activityInput.ids);
+    },
     recordMissingEarlyReview: async (activityInput: { runId: string; attempt: number; missing: Array<{ repository: string; reason: string; idUnknown?: boolean }> }) => {
       missingEarlyReviews.push({ runId: activityInput.runId, attempt: activityInput.attempt, missing: activityInput.missing });
     },
@@ -952,6 +961,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         cancelledSession: cancelledLiveSessions.includes(activityInput.runId),
         hang: implementHangs.get(activityInput.runId)?.(activityInput) ?? null,
         providerUnreachable: implementProviderUnreachable.get(activityInput.runId)?.(activityInput) ?? null,
+        ...implementAnswers.get(activityInput.runId)?.(activityInput),
       };
     },
     verify: async (activityInput: VerifyActivityInput) => {
@@ -1227,15 +1237,22 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       decisionAnswerCalls.push(activityInput);
       return { answered: activityInput.answers.length };
     },
-    answerHandledThreads: async (activityInput: { pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }> }) => {
+    recordCheckedHead: async (activityInput: { runId: string; headSha: string; withdrawnFindings?: readonly string[] }): Promise<void> => {
+      checkedHeads.push(activityInput);
+    },
+    answerHandledThreads: async (activityInput: { pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }>; unfixed?: string[] }) => {
       activityOrder.push("answerHandledThreads");
       handledThreadCalls.push(activityInput);
       return { answered: activityInput.kept.length + activityInput.decisions.length };
     },
     // docs/specs/pr-review-merge-and-deploy.md. A PR follow-up run pushes one commit to the pull request it follows.
-    publishFollowUp: async (activityInput: PublishActivityInput & { pullRequestUrl: string }) => {
+    publishFollowUp: async (activityInput: PublishActivityInput & { pullRequestUrl: string; allowUnchanged?: boolean }) => {
       activityOrder.push("publishFollowUp");
       publishCalls.push(activityInput);
+      if (unchangedFollowUps.has(activityInput.runId)) {
+        if (activityInput.allowUnchanged !== true) throw ApplicationFailure.nonRetryable("the patch changes nothing", "PATCH_EMPTY");
+        return { patchSha256: "d".repeat(64), commitSha: "f".repeat(40), patchByteLength: 0, baseMove: null, unchanged: true };
+      }
       return { patchSha256: "d".repeat(64), commitSha: "c".repeat(40), patchByteLength: 120, baseMove: null };
     },
     publish: async (activityInput: PublishActivityInput): Promise<PublishActivityOutput> => {
@@ -1460,6 +1477,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     failingSessions,
     prepared,
     implementCalls,
+    implementAnswers,
+    unchangedFollowUps,
     verifyCalls,
     cancelledSessions,
     destroyed,
@@ -1502,6 +1521,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     triageCalls,
     decisionAnswerCalls,
     handledThreadCalls,
+    checkedHeads,
     triagePrepared,
     cancelledLiveSessions,
     postedErrors,
@@ -1556,6 +1576,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     originalTestsCalls,
     originalTestsOutcomes,
     earlyReviewRequests,
+    cancelledEarlyReviews,
     earlyReviewOutcomes,
     missingEarlyReviews,
     checkSprites,

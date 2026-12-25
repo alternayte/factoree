@@ -11,7 +11,7 @@ import type { AssertionResult } from "~/domain/validation/validation-result.js";
 import type { ReviewCategory, ReviewSeverity } from "~/domain/review/review-report.js";
 import type { EvidenceKind } from "~/domain/evidence/evidence.js";
 import type { AgentSessionOutcome, AgentUsageTotals } from "~/domain/runs/agent-session.js";
-import { listedSaysoLines, missingEarlyReviewLines, openMajorLines, type EarlyReviewFacts } from "~/domain/review/sayso.js";
+import { cleanSaysoLines, contestedSaysoLines, listedSaysoLines, missingEarlyReviewLines, openMajorLines, type EarlyReviewFacts } from "~/domain/review/sayso.js";
 
 /**
  * SDD section 47, amended by docs/specs/proof-pack-and-visual-evidence.md. The Proof Pack has a
@@ -369,7 +369,11 @@ export interface ProofPackPullRequestFollowUp {
    * run from before the review apps, or the base branch.
    */
   startedBy: string;
-  kept: Array<{ evidence: string; defect: string; rule: string }>;
+  /**
+   * docs/specs/sayso-integration.md, DI-21.677. `state` is set for a Sayso finding that the run did not
+   * fix: Sayso did not close it, or it withdrew it.
+   */
+  kept: Array<{ evidence: string; defect: string; rule: string; key?: string; state?: "open" | "withdrawn" }>;
   dropped: number;
   /** docs/specs/pr-feedback-loop.md. Each dropped review app finding, with its place and the reason. Absent before the review apps. */
   droppedFindings?: Array<{ place: string; reason: string }>;
@@ -504,8 +508,12 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   const draft = input.draft;
   // docs/specs/sayso-early-review.md. An open confirmed major is a known defect, so it comes first.
   // docs/specs/check-file-policy.md. A change that can weaken its own checks comes next.
+  // docs/specs/sayso-integration.md. A follow-up run leaves an open pull request open, so only a new one is a draft.
+  const heldAs = input.pullRequestFollowUp === undefined ? "so the pull request is a draft" : "so Factoree does not turn on auto-merge";
   const items: string[] = [
     ...openMajorLines(input.earlyReview),
+    // A person must see what the implementer argued away.
+    ...contestedSaysoLines(input.earlyReview?.contests ?? []),
     ...checkFileItems({
       policy: input.checkFilePolicy,
       onOpenPullRequest: input.pullRequestFollowUp !== undefined,
@@ -517,7 +525,7 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   for (const assertion of input.assertions) {
     if (labelOf(input, assertion) !== "Not proven" || assertion.onBase === undefined || assertion.base === undefined) continue;
     items.push(
-      `${assertion.id} is Not proven, so the pull request is a draft: ${assertion.statement} ${sentenceOf(notProvenReason(assertion.onBase, assertion.base.outcome))}. ` +
+      `${assertion.id} is Not proven, ${heldAs}: ${assertion.statement} ${sentenceOf(notProvenReason(assertion.onBase, assertion.base.outcome))}. ` +
         "No check shows that the change made it pass. Check it by hand before you merge.",
     );
   }
@@ -530,7 +538,7 @@ export const needsAttention = (input: ProofPackInput): string[] => {
   // pull request is a draft because Factoree could not prove it.
   for (const assertion of input.assertions.filter((candidate) => draft === undefined && candidate.result === "UNSTABLE")) {
     items.push(
-      `${assertion.id} is UNSTABLE, so the pull request is a draft: ${assertion.statement} ${assertion.reason} ` +
+      `${assertion.id} is UNSTABLE, ${heldAs}: ${assertion.statement} ${assertion.reason} ` +
         "Check it by hand before you merge.",
     );
   }
@@ -810,6 +818,8 @@ const checkLines = (input: ProofPackInput): string[] => {
       : `- ${blocking === 0 ? "PASS" : "FAIL"} Independent review: ${input.reviewPasses} ` +
         `${input.reviewPasses === 1 ? "pass" : "passes"}, ${input.findings.length} ` +
         `${input.findings.length === 1 ? "finding" : "findings"}, ${blocking} blocking.`,
+    // docs/specs/sayso-integration.md. Silence looks the same as no review.
+    ...cleanSaysoLines(input.earlyReview).map((text) => `- PASS Sayso review: ${line(text)}`),
     // docs/specs/secret-in-patch.md. Every published patch passed the secret scan of the trusted checkout.
     `- PASS ${SECRET_SCAN_LINE}`,
   ];
@@ -897,7 +907,9 @@ export const skillLines = (input: ProofPackInput): string[] => {
 const followUpLines = (input: ProofPackInput): string[] => {
   const followUp = input.pullRequestFollowUp;
   if (followUp === undefined) return [];
-  const kept = followUp.kept.length;
+  const fixed = followUp.kept.filter((finding) => finding.state === undefined);
+  const kept = fixed.length;
+  const others = followUp.kept.filter((finding) => finding.state !== undefined);
   const findings = (count: number) => `${String(count)} ${count === 1 ? "finding" : "findings"}`;
   const ciFailures = followUp.ciFailures ?? [];
   const dropped = followUp.droppedFindings;
@@ -919,7 +931,12 @@ const followUpLines = (input: ProofPackInput): string[] => {
     ...(ciFailures.length === 0
       ? []
       : [`The CI ${ciFailures.length === 1 ? "check" : "checks"} ${ciFailures.map(line).join(", ")} failed on the head, and this commit repairs ${ciFailures.length === 1 ? "it" : "them"}.`]),
-    ...followUp.kept.map((finding) => `- Fixed at ${line(finding.evidence)}: ${line(finding.defect)} Rule: ${line(finding.rule)}.`),
+    ...fixed.map((finding) => `- Fixed at ${line(finding.evidence)}: ${line(finding.defect)} Rule: ${line(finding.rule)}.`),
+    ...others.map((finding) =>
+      finding.state === "withdrawn"
+        ? `- Withdrawn by Sayso at ${line(finding.evidence)}: ${line(finding.defect)}`
+        : `- Not closed by Sayso at ${line(finding.evidence)}: ${line(finding.defect)}`,
+    ),
     ...(dropped ?? []).map((finding) => `- Dropped at ${line(finding.place)}: ${line(finding.reason)}`),
     ...(dropped === undefined && followUp.dropped > 0 ? ["Factoree answered each dropped finding on the pull request with the reason."] : []),
     "",

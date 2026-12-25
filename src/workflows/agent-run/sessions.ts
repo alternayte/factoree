@@ -1,4 +1,5 @@
 import { deprecatePatch } from "@temporalio/workflow";
+import type { ContestableFinding } from "~/domain/review/sayso.js";
 import type { PrepareCheckSandboxActivityOutput, PrepareSandboxActivityOutput } from "~/activities/sandbox.activities.js";
 import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
 import type { UserValidateActivityOutput } from "~/activities/validation.activities.js";
@@ -180,6 +181,8 @@ export const runImplementer = async (
     requirements: string[];
     /** docs/specs/agent-session-usage-and-hangs.md. The hung session this attempt resumes. */
     continueSession: AgentSessionRef | null;
+    /** docs/specs/sayso-integration.md. The Sayso findings that the attempt may answer. */
+    contestable: ContestableFinding[];
   },
 ): Promise<ImplementActivityOutput | null> => {
   const { input } = run;
@@ -223,6 +226,7 @@ export const runImplementer = async (
       attempt: attempt.attempt,
       ...retryFields(false, attempt.unreachableRetry),
       ...(attempt.continueSession === null ? {} : { continueSession: attempt.continueSession }),
+      ...(attempt.contestable.length === 0 ? {} : { contestable: attempt.contestable }),
     }),
     { role: "implementer", attempt: attempt.attempt, ref: sandboxRefOf(prepared) },
   );

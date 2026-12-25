@@ -16,7 +16,11 @@ export interface PullRequestFollowUpFacts {
   contractRevision: number;
   trigger: PrFollowUpTrigger;
   startedBy: string;
-  kept: Array<{ evidence: string; defect: string; rule: string }>;
+  /**
+   * `state` is set for a Sayso finding that the run did not fix (docs/specs/sayso-integration.md): Sayso
+   * still holds it open, or it withdrew it. `key` names the finding in this run.
+   */
+  kept: Array<{ evidence: string; defect: string; rule: string; key?: string; state?: "open" | "withdrawn" }>;
   dropped: number;
   /** docs/specs/pr-feedback-loop.md. Each dropped review app finding, with its place and the reason. */
   droppedFindings?: Array<{ place: string; reason: string }>;

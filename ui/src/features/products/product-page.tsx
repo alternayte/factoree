@@ -1,5 +1,6 @@
 import { RepositorySetupSection } from "./repository-setup-section";
 import type { CredentialPrefill } from "./derived-hosts";
+import { SaysoModes } from "./sayso-modes";
 import { SandboxProviderChoice } from "./sandbox-provider-choice";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -448,7 +449,7 @@ function ProductEditor({
           </Section>
 
           <Section
-            title={<PreviewTitle features={["pr-feedback-loop", "pr-review-merge-and-deploy", "sayso-early-review"]}>Review apps</PreviewTitle>}
+            title={<PreviewTitle features={["pr-feedback-loop", "pr-review-merge-and-deploy", "sayso-early-review", "sayso-integration"]}>Review apps</PreviewTitle>}
             description="Factoree acts on the findings of every GitHub App that reviews its pull requests, after triage. Name an app here to mute it. The automatic follow-up limit in Limits counts the runs that review apps and failed CI checks start on one pull request."
           >
             <Field label="Muted review apps" hint="One GitHub App slug per line, as in the app URL on GitHub.">
@@ -484,6 +485,7 @@ function ProductEditor({
                   .
                 </p>
               ) : null}
+              <SaysoModes productId={product.id} linearWorkspaceId={linearWorkspaceId} enabled={install.data !== undefined && !saysoMissing} />
             </div>
           </Section>
 

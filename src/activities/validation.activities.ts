@@ -23,9 +23,14 @@ import { buildValidationContract } from "~/domain/validation/validation-contract
 import { validateValidationContract, type OnBase } from "~/domain/validation/validation-contract.js";
 
 /** docs/specs/proof-without-a-page.md. The base run facts of a frozen contract. */
-const baseFactsOf = (assertions: ReadonlyArray<{ id: string; onBase?: OnBase; testPath?: string }>): { testPaths: string[]; onBase: Record<string, OnBase> } => ({
+const baseFactsOf = (
+  assertions: ReadonlyArray<{ id: string; onBase?: OnBase; testPath?: string; decisions?: string[] }>,
+): { testPaths: string[]; onBase: Record<string, OnBase>; decisions?: Record<string, string[]> } => ({
   testPaths: [...new Set(assertions.flatMap((assertion) => (assertion.testPath === undefined ? [] : [assertion.testPath])))],
   onBase: Object.fromEntries(assertions.flatMap((assertion) => (assertion.onBase === undefined ? [] : [[assertion.id, assertion.onBase]]))),
+  ...(assertions.some((assertion) => (assertion.decisions ?? []).length > 0)
+    ? { decisions: Object.fromEntries(assertions.flatMap((assertion) => ((assertion.decisions ?? []).length === 0 ? [] : [[assertion.id, assertion.decisions ?? []]]))) }
+    : {}),
 });
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
 import type { CommandResult, Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
@@ -127,6 +132,8 @@ export interface BuildValidationContractActivityOutput {
    */
   testPaths?: string[];
   onBase?: Record<string, OnBase>;
+  /** docs/specs/sayso-integration.md, DI-21.679. The human decisions that each assertion cites. Absent when none does. */
+  decisions?: Record<string, string[]>;
   /** docs/specs/openspec.md. The frozen OpenSpec changes, which each check sprite capture renders. Absent when none froze. */
   openSpec?: OpenSpecChange[];
 }

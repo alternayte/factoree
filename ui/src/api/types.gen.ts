@@ -1840,6 +1840,51 @@ export type GetProductAutoMergeAttentionResponses = {
 export type GetProductAutoMergeAttentionResponse =
   GetProductAutoMergeAttentionResponses[keyof GetProductAutoMergeAttentionResponses];
 
+export type GetProductSaysoModesData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+  };
+  url: "/admin/products/{id}/sayso-modes";
+};
+
+export type GetProductSaysoModesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type GetProductSaysoModesError = GetProductSaysoModesErrors[keyof GetProductSaysoModesErrors];
+
+export type GetProductSaysoModesResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    connected: boolean;
+    repositories: Array<{
+      repositoryFullName: string;
+      mode: string | null;
+      earlyReview: boolean;
+      problem: string | null;
+    }>;
+  };
+};
+
+export type GetProductSaysoModesResponse = GetProductSaysoModesResponses[keyof GetProductSaysoModesResponses];
+
 export type ListProductSecretsData = {
   body?: never;
   path: {

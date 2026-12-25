@@ -1,5 +1,6 @@
 import type { ActionPolicy } from "~/domain/policy/action-policy.js";
 import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
+import type { ContestableFinding } from "~/domain/review/sayso.js";
 import type { EgressFacts } from "~/domain/runs/egress.js";
 import { looksLikeCredentialValue } from "~/domain/security/credential-formats.js";
 import { IMPLEMENTER_PROMPT_VERSION, renderImplementerPrompt, type MergeConflictLine } from "~/prompts/implementer.js";
@@ -37,6 +38,8 @@ export interface BuildImplementerInput {
   /** docs/specs/egress-honesty-and-issue-status.md. The allow list facts, and the result file. */
   egress?: EgressFacts | null;
   resultPath?: string | null;
+  /** docs/specs/sayso-integration.md. The Sayso findings that this attempt may answer. */
+  contestable?: readonly ContestableFinding[];
   /**
    * docs/specs/registry-mapping.md. The registry mappings of the product. Empty or absent when it
    * has none, and the prompt then holds no section for them.
@@ -214,6 +217,7 @@ export const buildImplementerInput = (input: BuildImplementerInput): Implementer
       selfCheck: input.selfCheck === true,
       egress: input.egress ?? null,
       resultPath: input.resultPath ?? null,
+      contestable: input.contestable ?? [],
       registryMappings: input.registryMappings ?? [],
       actionPolicyLines: input.actionPolicy.describe(),
       repairFindings: input.repairFindings,

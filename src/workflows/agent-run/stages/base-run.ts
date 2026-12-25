@@ -27,8 +27,8 @@ export type BaseProof =
       kind: "done";
       /** True when this call spent the one Not proven round of the run. */
       roundUsed: boolean;
-      /** True when a check is still Not proven: the pull request is a draft at every level. */
-      notProven: boolean;
+      /** The assertions that are still Not proven. With one, a new pull request is a draft at every level. */
+      notProven: string[];
       /** Why the run has no base run, for the proof pack. */
       baseRunNote?: string;
     };
@@ -181,10 +181,10 @@ export const measurePublishedCoverage = async (
  * setting `baseRun` turns it off. A rewritten check that fails on the change starts a repair.
  */
 export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<BaseProof> => {
-  if (!patched(PATCH.baseRun)) return { kind: "done", notProven: false, roundUsed: false };
-  if (input.workspace.bases.length > 1) return { kind: "done", notProven: false, roundUsed: false, baseRunNote: BASE_RUN_NOT_AVAILABLE_FOR_SET };
+  if (!patched(PATCH.baseRun)) return { kind: "done", notProven: [], roundUsed: false };
+  if (input.workspace.bases.length > 1) return { kind: "done", notProven: [], roundUsed: false, baseRunNote: BASE_RUN_NOT_AVAILABLE_FOR_SET };
   if (run.input.product.baseRun === false) {
-    return { kind: "done", notProven: false, roundUsed: false, baseRunNote: BASE_RUN_OFF };
+    return { kind: "done", notProven: [], roundUsed: false, baseRunNote: BASE_RUN_OFF };
   }
 
   // The held slot covers three sandboxes, and the validator's check sprite must live until publication.
@@ -260,7 +260,7 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
       }
     }
   }
-  return { kind: "done", notProven: notProven.length > 0, roundUsed };
+  return { kind: "done", notProven, roundUsed };
 };
 
 /** The Linear line after a base run: how many checks it proved, and which ones it did not. */

@@ -8,12 +8,17 @@ import {
   earlyRepairLine,
   type EarlyFinding,
   type EarlyReviewFacts,
+  type FinishedEarlyReview,
+  type SaysoAnswer,
+  type SaysoIntent,
+  type SaysoLedgerEntry,
 } from "../../../domain/review/sayso.js";
 import { activities, earlyReviewActivities, earlyReviewReads } from "../activities.js";
 import { causeOf, notify } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { rethrowControl, type Run } from "../run.js";
 import { stepBudget } from "./base-run.js";
+import type { SaysoLedger } from "./sayso-ledger.js";
 
 /** What the early reviews of one attempt gave, over every target. */
 export interface EarlyOutcome {
@@ -21,6 +26,10 @@ export interface EarlyOutcome {
   findings: EarlyFinding[];
   /** Each target with no verdict, and why. */
   missing: Array<{ repository: string; reason: string; idUnknown?: boolean }>;
+  /** docs/specs/sayso-integration.md. Each target whose review finished, with the status of each finding. */
+  finished?: Array<FinishedEarlyReview & { ledger: SaysoLedgerEntry[] }>;
+  /** The targets whose request held the answers of the implementer. */
+  answered?: string[];
 }
 
 /** The early reviews of one attempt, beside the reviewer and user validation. */
@@ -31,6 +40,9 @@ export interface LiveEarlyReview {
   /** True once Sayso took a request, so a wait for it needs a line in Linear. */
   requested: boolean;
   settled: boolean;
+  /** docs/specs/sayso-integration.md. The requests that Sayso did not answer yet, and the reviews that did not end. */
+  inFlight: number;
+  readonly open: Set<string>;
 }
 
 /** One target of the attempt, with the pull request a PR follow-up run changes there. */
@@ -41,12 +53,15 @@ interface EarlyTarget {
   treeSha: string;
   patchSha256: string;
   pullRequest: number | null;
+  pullRequestId: string | null;
 }
 
 /** An existing pull request that the run changes. The ledger of that pull request then applies. */
 export interface EarlyPullRequest {
   repository: string;
   number: number;
+  /** The stored pull request. It keeps which findings a run contested. */
+  pullRequestId: string;
   /** A merged member of a change set gets no commit, so it gets no early review. */
   merged: boolean;
 }
@@ -57,14 +72,21 @@ const targetsOf = (checked: PrepareCheckSandboxActivityOutput, primary: string, 
   return facts.flatMap(({ repository, path, baseSha, treeSha, patchSha256, changedFiles }) => {
     const pullRequest = pullRequests.find((candidate) => candidate.repository.toLowerCase() === repository.toLowerCase());
     if (changedFiles.length === 0 || pullRequest?.merged === true) return [];
-    return [{ repository, path, baseSha, treeSha, patchSha256, pullRequest: pullRequest?.number ?? null }];
+    return [{ repository, path, baseSha, treeSha, patchSha256, pullRequest: pullRequest?.number ?? null, pullRequestId: pullRequest?.pullRequestId ?? null }];
   });
 };
 
 const shortCause = (error: unknown): string => causeOf(error).trim().replace(/[.\s]+$/, "").slice(0, 300) || "the step failed";
 
 /** `idUnknown`: the request got no answer, and Sayso can hold it (DI-21.535). */
-type TargetResult = { findings: EarlyFinding[] } | { missing: string; idUnknown?: boolean } | null;
+type TargetResult = { findings: EarlyFinding[]; ledger: SaysoLedgerEntry[]; roundUrl: string | null; costUsd: number | null } | { missing: string; idUnknown?: boolean } | null;
+
+/** What a run tells Sayso about its change, beside the patch. */
+export interface EarlyReviewContent {
+  intent: SaysoIntent;
+  /** The answers of the implementer to the findings of one repository. */
+  answersFor: (repository: string) => Array<SaysoAnswer & { key: string }>;
+}
 
 /**
  * Waits for one step of the early review, and ends at a stop. Null when the step did not end, at a stop
@@ -92,7 +114,7 @@ const untilStop = async <T>(run: Run, work: Promise<T>, ms?: number): Promise<{ 
 const reviewTarget = async (
   run: Run,
   live: LiveEarlyReview,
-  input: { checked: PrepareCheckSandboxActivityOutput; attempt: number; target: EarlyTarget; changeSet: boolean; previousIds: Map<string, string> },
+  input: { checked: PrepareCheckSandboxActivityOutput; attempt: number; target: EarlyTarget; changeSet: boolean; previousIds: Map<string, string>; content: EarlyReviewContent; answered: string[] },
 ): Promise<TargetResult> => {
   const { checked, target } = input;
   const key = target.repository.toLowerCase();
@@ -102,7 +124,9 @@ const reviewTarget = async (
   const until = Date.now() + EARLY_REVIEW_MAX_MS;
   let request: RequestEarlyReviewOutput;
   try {
-    const { pullRequest, ...rest } = target;
+    const { pullRequest, pullRequestId, ...rest } = target;
+    const answers = input.content.answersFor(target.repository);
+    live.inFlight += 1;
     const answer = earlyReviewActivities.requestEarlyReview({
       tenantId: run.input.tenantId,
       productId: run.input.productId,
@@ -116,12 +140,26 @@ const reviewTarget = async (
       title: run.input.workItem.title,
       previousId: input.previousIds.get(key) ?? null,
       pullRequest,
+      ...(pullRequestId === null ? {} : { pullRequestId }),
+      intent: input.content.intent,
+      ...(answers.length === 0 ? {} : { answers }),
     });
     // An answer that comes after the wait ended still names the ledger for the next attempt.
-    const sent = answer.then((value) => {
-      if (value.kind === "requested") input.previousIds.set(key, value.id);
-      return value;
-    });
+    const sent = answer.then(
+      (value) => {
+        live.inFlight -= 1;
+        if (value.kind === "requested") {
+          input.previousIds.set(key, value.id);
+          live.open.add(value.id);
+          if (value.answered === true) input.answered.push(target.repository);
+        }
+        return value;
+      },
+      (error: unknown) => {
+        live.inFlight -= 1;
+        throw error;
+      },
+    );
     const got = await untilStop(run, sent, asked);
     if (run.stopped) return null;
     if (got === null) return { missing: "the run deadline left no time to wait for the request", idUnknown: true };
@@ -134,10 +172,15 @@ const reviewTarget = async (
   if (request.kind === "missing") return { missing: request.reason };
   live.requested = true;
   let fault: string | undefined;
+  // DI-21.680. What Sayso said that the review waits for, so the operator sees a full queue.
+  let waitsFor: string | undefined;
   for (;;) {
     const time = until - Date.now();
     const budget = stepBudget(run);
-    if (time <= 0) return { missing: fault ?? "Sayso gave no verdict within 30 minutes of the request" };
+    if (time <= 0) {
+      const waited = waitsFor === undefined ? "" : `. Sayso said last: ${waitsFor.replace(/[.\s]+$/, "")}`;
+      return { missing: `${fault ?? "Sayso gave no verdict within 30 minutes of the request"}${waited}` };
+    }
     if (budget <= 0) return { missing: "the run deadline left no time to wait for Sayso" };
     if (await condition(() => run.stopped, Math.min(EARLY_REVIEW_POLL_MS, time, budget))) return null;
     let read: ReadEarlyReviewOutput;
@@ -150,6 +193,8 @@ const reviewTarget = async (
         changeSet: input.changeSet,
         runId: run.id,
         attempt: input.attempt,
+        ...(request.takesAnswers === true ? { takesAnswers: true } : {}),
+        ...(target.pullRequestId === null ? {} : { pullRequestId: target.pullRequestId }),
       });
       // Its own time out ends a read after 2 minutes, well inside the time that publication keeps.
       const got = await untilStop(run, answer);
@@ -159,9 +204,11 @@ const reviewTarget = async (
       rethrowControl(error);
       read = { kind: "pending", fault: shortCause(error) };
     }
-    if (read.kind === "done") return { findings: read.findings };
+    if (read.kind !== "pending") live.open.delete(request.id);
+    if (read.kind === "done") return { findings: read.findings, ledger: read.ledger ?? [], roundUrl: read.roundUrl ?? null, costUsd: read.costUsd ?? null };
     if (read.kind === "missing") return { missing: read.reason };
     fault = read.fault;
+    if (read.fault === undefined) waitsFor = read.waitsFor;
   }
 };
 
@@ -172,7 +219,7 @@ const reviewTarget = async (
  */
 export const startEarlyReview = (
   run: Run,
-  input: { checked: PrepareCheckSandboxActivityOutput; attempt: number; primary: string; pullRequests: readonly EarlyPullRequest[]; previousIds: Map<string, string> },
+  input: { checked: PrepareCheckSandboxActivityOutput; attempt: number; primary: string; pullRequests: readonly EarlyPullRequest[]; previousIds: Map<string, string>; content: EarlyReviewContent },
 ): LiveEarlyReview | null => {
   if (!patched(PATCH.earlyReview)) return null;
   const { checked, attempt } = input;
@@ -182,13 +229,16 @@ export const startEarlyReview = (
     scope,
     requested: false,
     settled: false,
+    inFlight: 0,
+    open: new Set(),
     branch: Promise.resolve(null),
   };
   live.branch = scope.run(async (): Promise<EarlyOutcome | null> => {
     try {
       const targets = targetsOf(checked, input.primary, input.pullRequests);
+      const answered: string[] = [];
       const results = await Promise.all(
-        targets.map((target) => reviewTarget(run, live, { checked, attempt, target, changeSet, previousIds: input.previousIds })),
+        targets.map((target) => reviewTarget(run, live, { checked, attempt, target, changeSet, previousIds: input.previousIds, content: input.content, answered })),
       );
       if (run.stopped) return null;
       const missing = results.flatMap((result, index) =>
@@ -197,7 +247,16 @@ export const startEarlyReview = (
       if (missing.length > 0) {
         await notify(() => activities.recordMissingEarlyReview({ tenantId: run.input.tenantId, runId: run.id, stage: run.control.status, attempt, missing }));
       }
-      return { findings: results.flatMap((result) => (result !== null && "findings" in result ? result.findings : [])), missing };
+      return {
+        findings: results.flatMap((result) => (result !== null && "findings" in result ? result.findings : [])),
+        missing,
+        finished: results.flatMap((result, index) =>
+          result !== null && "findings" in result
+            ? [{ repository: targets[index]?.repository ?? "", roundUrl: result.roundUrl, costUsd: result.costUsd, ledger: result.ledger }]
+            : [],
+        ),
+        answered,
+      };
     } catch {
       // Only a cancel reaches here: a repair replaced the change, or the run ended.
       return null;
@@ -220,7 +279,8 @@ const counted = (count: number, what: string): string => `${String(count)} ${wha
 export const awaitEarlyReview = async (run: Run, live: LiveEarlyReview): Promise<EarlyOutcome> => {
   if (!live.settled && live.requested) await run.progress("Factoree waits for the Sayso review of this patch, at most 30 minutes from its request.");
   const outcome = (await live.branch) ?? { findings: [], missing: [] };
-  run.liveEarlyReview = null;
+  // DI-21.681. A stop ends the wait and not the review, so the end of the run still cancels it in Sayso.
+  if (!run.stopped) run.liveEarlyReview = null;
   if (live.requested && outcome.missing.length === 0) {
     const act = outcome.findings.filter(acting).length;
     await run.progress(
@@ -244,13 +304,18 @@ export const earlyBlockerCount = (outcome: EarlyOutcome): number => outcome.find
  * What a published run says about its early review, or undefined when it has nothing to say.
  * `budgetLeft` tells a run with no time for another attempt from a run with a spent repair budget.
  */
-export const earlyReviewFactsOf = (outcome: EarlyOutcome | null, budgetLeft: boolean): EarlyReviewFacts | undefined => {
-  if (outcome === null || (outcome.findings.length === 0 && outcome.missing.length === 0)) return undefined;
+export const earlyReviewFactsOf = (outcome: EarlyOutcome | null, budgetLeft: boolean, ledger: SaysoLedger): EarlyReviewFacts | undefined => {
+  if (outcome === null) return undefined;
+  const clean = ledger.clean();
+  const contests = ledger.contested();
+  if (outcome.findings.length === 0 && outcome.missing.length === 0 && clean.length === 0 && contests.length === 0) return undefined;
   const openMajors = outcome.findings.filter(acting);
   return {
     openMajors,
     ...(openMajors.length === 0 ? {} : { unrepaired: budgetLeft ? "time" : "budget" }),
     listed: outcome.findings.filter((finding) => !acting(finding)),
     missing: outcome.missing.map(({ repository, reason }) => `${repository}: ${reason}`),
+    ...(clean.length === 0 ? {} : { clean }),
+    ...(contests.length === 0 ? {} : { contests }),
   };
 };

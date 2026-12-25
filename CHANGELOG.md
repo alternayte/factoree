@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+It needs no drain mode. It holds one expand-only migration, which adds a column to `pull_request`. The new parts need Sayso 0.6.0. Sayso 0.5.0 works as before.
+
+### Added
+
+- Sayso gets the goal, the criteria, the requirements without a check and the constraints of the ticket with each early review (docs/specs/sayso-integration.md, DI-21.673). Factoree redacts and cuts them.
+- The implementer can contest a Sayso finding that is wrong, with a reason and at least one path and line (DI-21.675, DI-21.676). Sayso decides. The proof pack lists each contested finding with the answer and the decision. `implementer/18`.
+- The implementer gets the evidence detail, the test path and the challenge reason of each Sayso finding.
+- The proof pack and the pull request say when Sayso found nothing that blocks, with the link and the cost.
+- The product page shows the Sayso mode of each repository (DI-21.684).
+- A stopped run cancels its early review in Sayso (DI-21.681).
+
+### Fixed
+
+- "Fixed in" goes only to a finding that Sayso closed as fixed (DI-21.677). Before, the reply hid an open finding from the next follow-up run.
+- A request on a pull request whose checks are all Not proven gets the reply of a change that no check proves, and not "Done" (DI-21.679).
+- The proof pack of a follow-up run no longer says that an open pull request is a draft (DI-21.685).
+- The hold of an L4 pull request names a paused review, the label `sayso:skip` or a spent budget of Sayso, and how to release it (DI-21.678).
+- A status or a mode of Sayso that Factoree does not know ends the wait at once and is named (DI-21.674). Before, the run waited 30 minutes.
+- The line of a missing review says what Sayso waited for (DI-21.680).
+
 ## [0.49.4] - 2026-12-25
 
 It needs no drain mode and holds no migration.

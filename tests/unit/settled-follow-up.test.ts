@@ -83,6 +83,7 @@ const build = (
     checkFilesHeadSha: null,
     openMajors: [],
     openMajorsHeadSha: null,
+    contestedFindings: [],
     bringCurrentHeadSha: null,
     workflowId: "pr:tenant-1:acme/api#12",
   };
@@ -126,6 +127,10 @@ const build = (
       if (baseFollowUp.noticeKey === keyOf(merge)) return Promise.resolve(false);
       baseFollowUp.noticeKey = keyOf(merge);
       return Promise.resolve(true);
+    },
+    addContestedFindings: (_tenantId: string, _id: string, keys: readonly string[]) => {
+      record.contestedFindings = [...new Set([...record.contestedFindings, ...keys])];
+      return Promise.resolve();
     },
     addAnsweredFingerprints: (_tenantId: string, _id: string, fingerprints: readonly string[]) => {
       record.answeredFindingFingerprints = [...new Set([...record.answeredFindingFingerprints, ...fingerprints])];
@@ -512,6 +517,25 @@ describe("the replies of a PR follow-up run", () => {
     expect(record.answeredFindingFingerprints).toEqual(["f".repeat(64)]);
   });
 
+  // docs/specs/sayso-integration.md, DI-21.677.
+  it("says nothing about a finding that Sayso did not close as fixed", async () => {
+    const { activities, replied, commented, record } = build();
+    await activities.answerHandledThreads({
+      tenantId: "tenant-1",
+      pullRequestId: "pr-1",
+      commitSha: "c".repeat(40),
+      kept: [
+        { finding: finding("comment-7", 7, "e".repeat(64)), defect: "The caller passes null to the parser." },
+        { finding: finding("comment-8", 8), defect: "The loop never ends." },
+      ],
+      decisions: [],
+      unfixed: ["comment-7"],
+    });
+    expect(replied).toEqual([{ commentId: 8, body: `Fixed in ${"c".repeat(12)}: The loop never ends.` }]);
+    expect(commented).toEqual([]);
+    expect(record.answeredFindingFingerprints).toEqual([]);
+  });
+
   it("answers a question in its thread, quotes a conversation question, and leaves a Linear question to the session", async () => {
     const { activities, replied, commented } = build();
     await activities.answerHumanDecisions({
@@ -763,6 +787,16 @@ describe("decisionOutcomeOf with the criteria of the refiner", () => {
       `Factoree pushed ${"a".repeat(12)} for this request. No check proves this, so look at it yourself: "The button has a visible border."`,
     );
     expect(decisionOutcomeReply(outcome([border], null))).toMatch(/^No change: the run pushed no commit/);
+  });
+
+  // docs/specs/sayso-integration.md, DI-21.679. FAC-111 on 0.49.3 said "Done" for checks that proved nothing.
+  it("is not done when every frozen check of the decision is Not proven", () => {
+    const criteria = [{ statement: "The button has a visible border.", decisions: ["issue-comment-1"], fate: "frozen" as const }];
+    const result = { status: "READY_FOR_HUMAN", notProvenDecisions: ["issue-comment-1"] };
+    const reply = decisionOutcomeReply(decisionOutcomeOf({ key: "issue-comment-1", result, pushedSha: "a".repeat(40), noChangeReason: "", diagnosis: null, criteria }));
+    expect(reply).toContain(`Factoree pushed ${"a".repeat(12)} for this request.`);
+    expect(reply).toContain('"The button has a visible border."');
+    expect(decisionOutcomeOf({ key: "issue-comment-2", result, pushedSha: "a".repeat(40), noChangeReason: "", diagnosis: null, criteria: [{ ...criteria[0]!, decisions: ["issue-comment-2"] }] }).kind).toBe("done");
   });
 
   it("is no change when no criterion cites the decision, though the run pushed", () => {

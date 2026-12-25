@@ -8164,6 +8164,128 @@
         }
       }
     },
+    "/admin/products/{id}/sayso-modes": {
+      "get": {
+        "operationId": "getProductSaysoModes",
+        "summary": "Read the Sayso modes",
+        "tags": [
+          "products"
+        ],
+        "description": "Reads the mode of each repository of the product from Sayso. The modes `off` and `shadow` turn the early review off. You must be a member of the Linear workspace.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "linearWorkspaceId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connected": {
+                      "type": "boolean"
+                    },
+                    "repositories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "repositoryFullName": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "earlyReview": {
+                            "type": "boolean"
+                          },
+                          "problem": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "repositoryFullName",
+                          "mode",
+                          "earlyReview",
+                          "problem"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "connected",
+                    "repositories"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/products/{id}/secrets": {
       "get": {
         "operationId": "listProductSecrets",
