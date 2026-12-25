@@ -18,7 +18,9 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
-Release 0.49.0 holds `docs/specs/clear-visual-evidence.md` (#277) and the documentation site (#276). No live check of the spec ran.
+Release 0.49.1 repairs the faults that the first live run on 0.49.0 showed (#279).
+
+Release 0.49.0 holds `docs/specs/clear-visual-evidence.md` (#277) and the documentation site (#276). The run of FAC-108 on it (c-dash pull request 26) had the pictures before and after and a video, and showed five faults, which DI-21.665 to DI-21.667 repair. Rows 3 and 4 of the live matrix wait for the next release.
 
 `docs/specs/clear-visual-evidence.md` is built (DI-21.659 to DI-21.664, no migration, no prompt change, no workflow change). `src/adapters/browser/playwright/evidence-camera.ts` holds the waits, the marks and the video, `src/domain/validation/step-words.ts` the words of a step, `src/domain/qa-sweep/finding-words.ts` the verdict and the steps of a finding, and `visualSection` in `src/domain/evidence/proof-pack.ts` the before and after pair.
 

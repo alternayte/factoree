@@ -128,9 +128,15 @@ const DRAW_SCRIPT = pageFunction(`({ box, pointer, label, failed }) => {
   };
   const svg = shape("svg", { width: innerWidth, height: innerHeight, viewBox: "0 0 " + innerWidth + " " + innerHeight }, host.attachShadow({ mode: "closed" }));
   if (box) {
-    const left = Math.max(2, box.x - 6), top = Math.max(2, box.y - 6);
-    const place = { x: left, y: top, width: Math.min(innerWidth - 2, box.x + box.width + 6) - left, height: Math.min(innerHeight - 2, box.y + box.height + 6) - top, rx: 6, fill: "none" };
-    shape("rect", { ...place, stroke: "#ffffff", "stroke-width": 7, "stroke-opacity": 0.85 }, svg);
+    // An element at the edge of the window loses that side of its outline, because a line inside the
+    // window would cover its first letter. One that fills the window or leaves it keeps all sides.
+    const side = (from, length, limit) => {
+      const inside = length < limit * 0.9 && from >= 0 && from + length <= limit;
+      return inside ? [from - 5, from + length + 5] : [Math.max(2, from - 5), Math.min(limit - 2, from + length + 5)];
+    };
+    const [left, right] = side(box.x, box.width, innerWidth), [top, bottom] = side(box.y, box.height, innerHeight);
+    const place = { x: left, y: top, width: right - left, height: bottom - top, rx: 6, fill: "none" };
+    shape("rect", { ...place, stroke: "#ffffff", "stroke-width": 5, "stroke-opacity": 0.85 }, svg);
     shape("rect", { ...place, stroke: "#e5341d", "stroke-width": 3 }, svg);
   }
   if (box && pointer) {
@@ -196,6 +202,8 @@ export class EvidenceCamera {
   /** The selector of the action that ran directly before. */
   private lastAction: string | null = null;
   private recording = false;
+  /** The last picture, while no other step ran after it. */
+  private lastPicture: { bytes: Uint8Array; shows: string } | null = null;
 
   constructor(
     private readonly page: Page,
@@ -242,6 +250,7 @@ export class EvidenceCamera {
 
   /** Called after each step that passed. */
   async afterStep(step: BrowserStep): Promise<void> {
+    if (step.action !== "screenshot") this.lastPicture = null;
     if (isCheckStep(step)) this.lastCheck = step;
     if (step.action === "goto" || step.action === "reload") {
       this.lastCheck = null;
@@ -260,6 +269,13 @@ export class EvidenceCamera {
     const following = (end < 0 ? next : next.slice(0, end)).find(isCheckStep) ?? null;
     const about = this.lastCheck ?? following;
     const subject = !this.options.mark || about === null ? null : subjectOf(about);
+    const last = this.lastPicture;
+    this.lastPicture = null;
+    if (last !== null) {
+      // The picture at the end often shows what a named one showed. A second one adds nothing.
+      await this.spend(() => this.still(STILL_LIMIT_MS));
+      if ((await this.state().catch(() => null))?.shows === last.shows) return last.bytes;
+    }
     const shoot = async (box: Box | null): Promise<Uint8Array> => {
       if (box !== null) await this.draw({ box, pointer: false, label: null, failed: false });
       try {
@@ -282,13 +298,21 @@ export class EvidenceCamera {
         if (box !== null) {
           const { shows } = await this.state();
           early = { bytes: await shoot(box), shows };
+          // The video shows the outline of the picture too, so it gets its label at once.
+          if (this.recording && following === null && about !== null && this.unshown.includes(about)) {
+            this.unshown = this.unshown.filter((step) => step !== about);
+            await this.show(about, { pointer: false, holdMs: CHECK_HOLD_MS });
+          }
         }
       }
       await this.still(following === null ? STILL_LIMIT_MS : STILL_LIMIT_BEFORE_CHECK_MS);
     });
     const first = early as { bytes: Uint8Array; shows: string } | null;
     const box = subject === null ? null : await this.boxOf(subject, false).catch(() => null);
-    if (first !== null && (box === null || (await this.state().catch(() => null))?.shows === first.shows)) return first.bytes;
+    if (first !== null && (box === null || (await this.state().catch(() => null))?.shows === first.shows)) {
+      if (following === null && box !== null) this.lastPicture = first;
+      return first.bytes;
+    }
     return await shoot(box);
   }
 
@@ -306,6 +330,7 @@ export class EvidenceCamera {
 
   /** The step that failed, so the last picture is about its element. */
   failedAt(step: BrowserStep): void {
+    this.lastPicture = null;
     this.lastCheck = isCheckStep(step) ? step : null;
   }
 

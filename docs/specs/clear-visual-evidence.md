@@ -13,6 +13,7 @@ Each screenshot shows the finished page, with the checked element in view and ou
 - A request that a `holdRequest` step holds does not count as open — the plan wants the loading state.
 - When the checked element disappears during the wait, Factoree keeps the picture that still holds it — a "Saved" message is the evidence.
 - Factoree scrolls the checked element into view and draws an outline around it. For a text check it outlines the text of the smallest element that holds it — one changed word in a large page is hard to find.
+- An element at the edge of the window has no outline on that side — a line there covers its first letter.
 - A by-eye screenshot has the same wait and no outline — no check picks an element there.
 ### Video
 - The video is 1280x720 and starts after the first page has content — the old size hid small text, and each video started blank.
@@ -26,8 +27,9 @@ Each screenshot shows the finished page, with the checked element in view and ou
 - The base run stores its screenshots as evidence of the base side — it takes them already and threw them away.
 - A base screenshot that cannot be stored costs a log line — a picture must not change a base result.
 ### Proof pack
-- "Visual evidence" shows one lead check: the first check that failed on base and passes now with a picture of both sides, else the first check with a picture — a person decides on one clear pair.
-- It holds the picture before, the picture after, the video and the line "1 of N visible changes" — a person sees that there is more.
+- "Visual evidence" shows one lead check: the first check that failed on base and passes now with a picture of both sides and a video, else the first one with both pictures, else the first check with a picture — a person decides on one clear pair.
+- It holds the picture before, the picture after, the video and the line "1 of N visible changes" — a person sees that there is more. N counts only the checks that failed on base.
+- Two screenshots of one check with the same bytes give one link — a second link to the same picture says nothing.
 - Every other screenshot and video is a named link on the line of its check — no evidence is lost.
 ### QA finding
 - The page and the issue open with the verdict in one line, then expected, actual, numbered steps, and the video and the screenshot of the first run that failed — a reader decides without the JSON.

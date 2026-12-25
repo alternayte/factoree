@@ -1,5 +1,5 @@
 import { describeDecision } from "~/domain/runs/factoree-decision.js";
-import { evidenceLabel, type ProofPackInput } from "~/domain/evidence/proof-pack.js";
+import { evidenceLinksOf, type ProofPackInput } from "~/domain/evidence/proof-pack.js";
 import { listedSaysoLines, missingEarlyReviewLines, openMajorLines } from "~/domain/review/sayso.js";
 
 /**
@@ -384,12 +384,7 @@ export const bodyFactsOfProofPack = (
         impliedBy: impliedOf(assertion.statement),
         result: assertion.result,
         reason: assertion.reason,
-        evidence: [
-          ...(assertion.base?.pictures ?? []).map((item) => ({ item, side: " before" })),
-          ...assertion.evidence.map((item) => ({ item, side: "" })),
-        ]
-          .filter(({ item }) => openable(item.storageRef))
-          .map(({ item, side }) => ({ label: `${evidenceLabel(item)}${side}`, url: item.storageRef ?? "" })),
+        evidence: evidenceLinksOf(assertion),
       })),
       // An implied criterion with an assertion shows on its line. One without stays in the list.
       implied: implied.filter((item) => !input.assertions.some((assertion) => same(assertion.statement, item.statement))),

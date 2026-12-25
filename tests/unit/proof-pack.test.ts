@@ -365,7 +365,7 @@ describe("the default model warning (issue 6)", () => {
 
 describe("the before and after pair (clear-visual-evidence.md)", () => {
   const url = (name: string): string => `https://uploads.linear.app/run-1/${name}`;
-  const shot = (assertion: string, name: string, file: string) => ({ ...screenshot, source: `browser:${assertion}:screenshot:${name}`, storageRef: url(file) });
+  const shot = (assertion: string, name: string, file: string) => ({ ...screenshot, source: `browser:${assertion}:screenshot:${name}`, sha256: file, storageRef: url(file) });
   const base = (outcome: "fails_on_base" | "passes_on_base", pictures: ReturnType<typeof shot>[]) => ({ outcome, reason: "", buildNotChecked: false, evidence: {}, pictures });
 
   it("leads with the check that failed on base, and links the pictures of the others on their lines", () => {
@@ -382,8 +382,19 @@ describe("the before and after pair (clear-visual-evidence.md)", () => {
     });
     const [visual, checks] = [body.slice(body.indexOf("### Visual evidence"), body.indexOf("### Checks")), body.slice(body.indexOf("### Checks"))];
     expect([...visual.matchAll(/\((https[^)]+)\)/g)].map((match) => match[1])).toEqual([url("two-before.png"), url("two-after.png"), url("two.webm")]);
-    expect(visual).toContain("1 of 2 visible changes.");
+    expect(visual).toContain("1 of 1 visible change.");
     for (const file of ["one-before.png", "one-after.png", "two-form.png"]) expect(checks).toContain(url(file));
     expect(checks).toContain(`[screenshot form](${url("two-form.png")})`);
+  });
+
+  it("leads with the changed check that has a video, and links one picture once", () => {
+    const pair = (id: string, more: ReturnType<typeof shot>[] = []) => ({ ...uiAssertion, id, evidence: [shot(id, "final", `${id}-after.png`), ...more], base: base("fails_on_base", [shot(id, "final", `${id}-before.png`)]) });
+    const video = { ...screenshot, kind: "video" as const, sha256: "video", storageRef: url("three.webm") };
+    const named = { ...shot("VAL-UI-001", "form", "VAL-UI-001-after.png"), storageRef: url("form.png") };
+    const first = pair("VAL-UI-001");
+    const body = render({ assertions: [{ ...first, evidence: [named, ...first.evidence] }, { ...pair("VAL-UI-002"), base: base("passes_on_base", []) }, pair("VAL-UI-003", [video as never])] });
+    expect(body).toContain(`[Video of the check](${url("three.webm")})\n\n1 of 2 visible changes.`);
+    expect(body).toContain(url("form.png"));
+    expect(body).not.toContain(url("VAL-UI-001-after.png"));
   });
 });

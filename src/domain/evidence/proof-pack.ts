@@ -694,9 +694,11 @@ const visibleChecks = (input: ProofPackInput): VisibleCheck[] =>
 const visualSection = (input: ProofPackInput): string[] => {
   const checks = visibleChecks(input);
   const changed = (check: VisibleCheck): boolean => check.assertion.result === "PASS" && check.assertion.base?.outcome === "fails_on_base";
+  const changes = checks.filter(changed);
   const lead =
-    checks.find((check) => changed(check) && check.before !== null && check.after !== null) ??
-    checks.find((check) => changed(check) && check.after !== null) ??
+    changes.find((check) => check.before !== null && check.after !== null && check.video !== null) ??
+    changes.find((check) => check.before !== null && check.after !== null) ??
+    changes.find((check) => check.after !== null) ??
     checks.find((check) => check.after !== null) ??
     checks[0];
   if (lead === undefined) return [];
@@ -707,7 +709,8 @@ const visualSection = (input: ProofPackInput): string[] => {
     ...(before === null ? [] : ["**Before**", "", `![${assertion.id} before](${before})`, ""]),
     ...(after === null ? [] : [...(before === null ? [] : ["**After**", ""]), `![${assertion.id}${before === null ? "" : " after"}](${after})`, ""]),
     ...(video === null ? [] : [`[Video of the check](${video})`, ""]),
-    ...(checks.length === 1 ? [] : [`1 of ${String(checks.length)} visible changes. The others are links under Checks.`]),
+    // A check that passes on base too shows no change.
+    ...(checks.length === 1 ? [] : [`${changed(lead) ? `1 of ${String(changes.length)} visible ${changes.length === 1 ? "change" : "changes"}` : `1 of ${String(checks.length)} checks with a picture`}. The other pictures are links under Checks.`]),
   ];
 };
 
@@ -722,17 +725,27 @@ export const needsYourEyeLine = (item: ProofPackForYourEye): string => {
 };
 
 /** The words of one evidence link: a screenshot that the plan named keeps its name. */
-export const evidenceLabel = (item: ProofPackEvidenceRef): string => {
+const evidenceLabel = (item: ProofPackEvidenceRef): string => {
   const kind = item.kind.replace(/_/g, " ");
   if (item.kind !== "screenshot" || pictureNameOf(item) === "final") return kind;
   return `${kind} ${line(pictureNameOf(item)).replace(/[[\]()`]/g, "")}`;
 };
 
+/** The evidence that opens in a browser. The picture at the end is often the same as a named one, and shows once. */
+const openEvidence = (items: readonly ProofPackEvidenceRef[]): ProofPackEvidenceRef[] =>
+  items.filter(
+    (item, index) =>
+      openable(item.storageRef) && !(item.kind === "screenshot" && items.slice(0, index).some((other) => other.kind === "screenshot" && other.sha256 === item.sha256 && openable(other.storageRef))),
+  );
+
+/** Each evidence link of one assertion: first the pictures of the old version, then the evidence of the change. */
+export const evidenceLinksOf = (assertion: ProofPackAssertion): Array<{ label: string; url: string }> => [
+  ...openEvidence(assertion.base?.pictures ?? []).map((item) => ({ label: `${evidenceLabel(item)} before`, url: item.storageRef ?? "" })),
+  ...openEvidence(assertion.evidence).map((item) => ({ label: evidenceLabel(item), url: item.storageRef ?? "" })),
+];
+
 const evidenceLinks = (assertion: ProofPackAssertion): string => {
-  const links = [
-    ...(assertion.base?.pictures ?? []).filter((item) => openable(item.storageRef)).map((item) => `[${evidenceLabel(item)} before](${item.storageRef ?? ""})`),
-    ...assertion.evidence.filter((item) => openable(item.storageRef)).map((item) => `[${evidenceLabel(item)}](${item.storageRef ?? ""})`),
-  ];
+  const links = evidenceLinksOf(assertion).map(({ label, url }) => `[${label}](${url})`);
   return links.length === 0 ? "" : ` ${links.join(" ")}`;
 };
 

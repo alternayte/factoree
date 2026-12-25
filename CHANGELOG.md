@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-25
+
+It needs no drain mode and holds no migration.
+
+### Fixed
+
+- "Visual evidence" in the proof pack leads with a changed check that has a video, and counts only the checks that failed on the base commit (DI-21.665).
+- The proof pack and the pull request link two equal screenshots of one check once (DI-21.666).
+- A video shows no outline without its label (DI-21.667).
+- The outline no longer covers the first letter of a text at the edge of the window.
+- The label of a step says "the list" and not "the element ul".
+
 ## [0.49.0] - 2026-12-25
 
 It needs no drain mode and holds no migration.
