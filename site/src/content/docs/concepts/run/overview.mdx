@@ -5,7 +5,6 @@ sidebar:
   order: 1
 ---
 
-import Shot from "../../../../components/Shot.astro";
 
 A [run](/reference/glossary/#run) takes one Linear issue and ends with a pull request that Factoree checked, or with the reason why there is none. Agents propose and write. Factoree freezes what success means, runs the checks and decides.
 
@@ -67,12 +66,6 @@ After some faults outside the issue, the configuration and the change, Factoree 
 ## In FAC-107
 
 These pages follow one real issue, FAC-107: "Library count is wrong for one title and for a search". The library page of a web app said "1 titles", and its count did not follow the search.
-
-<Shot
-  name="live/linear-progress"
-  alt="The agent session of FAC-107 in Linear with the lines that Factoree writes while the run works."
-  caption="Factoree writes each stage in the agent session of the issue."
-/>
 
 The run changed one line of one file. It ran at `L3`. It needed no repair, no answer from a person and no recovery run.
 

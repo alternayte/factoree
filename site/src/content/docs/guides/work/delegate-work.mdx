@@ -5,7 +5,6 @@ sidebar:
   order: 1
 ---
 import { Steps } from "@astrojs/starlight/components";
-import Shot from "../../../../components/Shot.astro";
 
 You give Factoree work when you delegate a Linear issue to it. Factoree builds the [validation contract](/reference/glossary/#validation-contract) of the [run](/reference/glossary/#run) from the text of that issue. The quality of the issue decides the quality of the pull request.
 
@@ -17,8 +16,6 @@ You give Factoree work when you delegate a Linear issue to it. Factoree builds t
 2. Write the goal and the acceptance criteria.
 3. Add a "blocks" relation for each issue that must merge first.
 4. Delegate the issue to Factoree, the app user in the list of assignees.
-
-   <Shot name="live/linear-delegate" alt="The issue FAC-107 in Linear with the menu that delegates it to Factoree." />
 
 5. Read the first messages in the agent session. When the product has several repositories, Factoree names the one that it chose from the issue and the reason.
 
