@@ -106,7 +106,7 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
   } catch (error) {
     await run.failFrom(
       error,
-      "Factoree could not start the Refiner, because the Run configuration is invalid. Repair `validator_runner` in `.factoree/config.yaml`.",
+      "Factoree could not start the Refiner, because the Run configuration is invalid. Check the refiner runner, its model and its key on the product page.",
     );
   }
   if (run.stopped) await run.cancel();

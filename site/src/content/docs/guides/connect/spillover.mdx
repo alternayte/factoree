@@ -21,7 +21,7 @@ One [install](/reference/glossary/) can hold several [sandbox providers](/refere
 
 1. Connect each provider. See [Kiln](/guides/connect/kiln/), [E2B](/guides/connect/e2b/) and [Fly Sprites](/guides/connect/sprites/).
 
-2. In **Install settings > Sandbox providers**, click **Edit** on each one and set **Priority** from 1 to 100. 1 is the best. Providers with the same priority share the runs when each has a **Live sandbox limit**. Without limits, the first one by name takes every run.
+2. In **Install settings > Sandbox providers**, click **Edit** on each one and set **Priority** from 1 to 100. 1 is the best. Providers with the same priority share the runs.
 
 3. Set a **Live sandbox limit (optional)** on each better provider. Without a limit or a memory budget, a provider is never full and nothing spills over.
 
@@ -39,18 +39,18 @@ A run chooses one provider before it prepares its first sandbox. When its work s
 2. If the repository needs Docker, Factoree prefers the providers that run Docker.
 3. Factoree prefers a provider where the last warm snapshot of the repository did not fail.
 4. Factoree leaves out a provider that is marked down.
-5. It tries the rest by priority. Among equal priorities, the provider with the most free sandboxes comes first. Providers with no live sandbox limit count as equal, and then the name decides.
+5. It tries the rest by priority. Among equal priorities, the provider with the most free sandboxes comes first. Between providers with no limit, the one with the fewest live sandboxes comes first.
 6. The run holds 3 sandboxes on the first provider that has room. This is the [held slot](/reference/glossary/). On a provider with a memory budget, the run also holds 3 times the memory of its sandbox size.
 
 A sandbox that Factoree keeps after an ended run counts as free. At the limit, Factoree deletes the oldest one.
 
-If no provider has room, the run stays in `PREPARING`, or in `REVIEWING` when it follows up the findings of a review app. Linear gets one line: "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
+If no provider has room, the run stays in `PREPARING`, or in `REVIEWING` when it follows up the findings of a review app. Linear gets one line: "No sandbox provider this run may use can start a sandbox now: each one is at its limit of live sandboxes or did not answer. Factoree tries again until one can." Factoree asks again every 30 seconds. The wait does not use the time limit of the run.
 
 A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs, test reviews, error investigations, QA sweeps and benchmark trials leave the last free sandbox to runs.
 
 ## When a provider fails
 
-If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last work sprite create failed" with the reason.
+If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last sandbox create failed" with the reason.
 
 A run whose work sandbox is ready does not move to another provider while that sandbox lives.
 
@@ -70,7 +70,7 @@ Factoree keeps one warm snapshot per repository on each Kiln and E2B provider th
 
 <Shot name="products-sandbox-providers" alt="The sandbox providers that the runs of this product may use. None is chosen, so the runs may use every enabled provider." />
 
-Use this to keep the code and the secrets of a product off a cloud service. The [self retro](/guides/background/self-retro/) does not follow this choice: when the workspace shares its runs, it copies their transcripts to any enabled provider of the install. The sandboxes in which error watch and QA sweeps repeat a finding do not follow it either: they use the best enabled provider of the install, and they hold the code of the product. To keep the code off a cloud service, turn both off for the product, or enable no cloud provider in the install. The product does not get a provider that you add later until you turn it on here.
+Use this to keep the code and the secrets of a product off a cloud service. The [self retro](/guides/background/self-retro/) does not follow this choice: when the workspace shares its runs, it copies their transcripts to any enabled provider of the install. The product does not get a provider that you add later until you turn it on here.
 
 If every chosen provider is disabled or incomplete, a run ends with `FAILED_CONFIGURATION` and the message "none of them is enabled and complete". Change the choice of the product, or repair the provider.
 

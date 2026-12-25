@@ -1,3 +1,4 @@
+import { DEFAULT_RISK_CAPS } from "~/domain/refinement/risk.js";
 import { checkFilePolicyOf } from "~/domain/products/check-file-policy.js";
 import type { RepositorySetupMarks } from "~/domain/setup/repository-setup.js";
 import { Prisma } from "@prisma/client";
@@ -34,6 +35,7 @@ import {
 import type {
   InstallationInput,
   InstallationRecord,
+  AppTokenStates,
   TenantRecord,
   TenantRegistry,
 } from "~/domain/products/tenant-registry.js";
@@ -125,6 +127,10 @@ const toRiskCaps = (value: Prisma.JsonValue | null): Record<string, string> | nu
   return caps;
 };
 
+/** PostgreSQL does not keep the order of the keys, so the order is no change. */
+const sameCaps = (left: Readonly<Record<string, string>>, right: Readonly<Record<string, string>>): boolean =>
+  Object.keys(left).length === Object.keys(right).length && Object.entries(left).every(([label, level]) => right[label] === level);
+
 /** A row with an unknown kind or no URL has no usable registry, so it reads as none. */
 const toSkillRegistry = (kind: string | null, url: string | null, set: string | null): SkillRegistrySettings | null =>
   url !== null && (SKILL_REGISTRY_KINDS as readonly (string | null)[]).includes(kind)
@@ -172,7 +178,8 @@ const toProduct = (row: ProductRow): ProductRecord => {
   return {
     ...rest,
     skillRegistry: toSkillRegistry(skillRegistryKind, skillRegistryUrl, skillRegistrySet),
-    riskCaps: toRiskCaps(row.riskCaps),
+    // A product with no stored caps has the default caps. The page must show what a run applies.
+    riskCaps: toRiskCaps(row.riskCaps) ?? { ...DEFAULT_RISK_CAPS },
     status: row.status === "active" ? "active" : "pending",
     appChangeIssues: row.appChangeIssues === "one_for_all" ? "one_for_all" : "one_per_change",
     checkFilePolicy: checkFilePolicyOf(row.checkFilePolicy),
@@ -446,16 +453,10 @@ export class PrismaProductRegistry implements ProductRegistry {
       if (policy.defaultAutonomy !== undefined && policy.defaultAutonomy !== existing.defaultAutonomy) {
         changes.push({ field: "defaultAutonomy", oldValue: existing.defaultAutonomy, newValue: policy.defaultAutonomy });
       }
-      if (
-        policy.riskCaps !== undefined &&
-        JSON.stringify(policy.riskCaps) !== JSON.stringify(toRiskCaps(existing.riskCaps))
-      ) {
-        changes.push({
-          field: "riskCaps",
-          oldValue: existing.riskCaps ?? Prisma.JsonNull,
-          newValue: policy.riskCaps,
-        });
-      }
+      // Issue #274. A save of the caps that already apply changes nothing, so the default caps stay the default.
+      const riskCaps =
+        policy.riskCaps === undefined || sameCaps(policy.riskCaps, toRiskCaps(existing.riskCaps) ?? DEFAULT_RISK_CAPS) ? undefined : policy.riskCaps;
+      if (riskCaps !== undefined) changes.push({ field: "riskCaps", oldValue: existing.riskCaps ?? Prisma.JsonNull, newValue: riskCaps });
       if (
         policy.allowedDomains !== undefined &&
         JSON.stringify(policy.allowedDomains) !== JSON.stringify(existing.allowedDomains)
@@ -477,7 +478,7 @@ export class PrismaProductRegistry implements ProductRegistry {
         data: {
           ...(policy.checkFilePolicy === undefined ? {} : { checkFilePolicy: policy.checkFilePolicy }),
           ...(policy.defaultAutonomy === undefined ? {} : { defaultAutonomy: policy.defaultAutonomy }),
-          ...(policy.riskCaps === undefined ? {} : { riskCaps: policy.riskCaps }),
+          ...(riskCaps === undefined ? {} : { riskCaps }),
           ...(policy.allowedDomains === undefined ? {} : { allowedDomains: policy.allowedDomains }),
           ...(policy.maxRunCostUsd === undefined ? {} : { maxRunCostUsd: policy.maxRunCostUsd }),
           ...(policy.monthlyBudgetUsd === undefined ? {} : { monthlyBudgetUsd: policy.monthlyBudgetUsd }),
@@ -711,7 +712,7 @@ export class PrismaSecretStore implements SecretStore {
   }
 }
 
-export class PrismaTenantRegistry implements TenantRegistry {
+export class PrismaTenantRegistry implements TenantRegistry, AppTokenStates {
   constructor(private readonly prisma: FactoreePrismaClient, private readonly keyHex: MasterKeys) {}
 
   async ensureTenant(linearWorkspaceId: string, name: string): Promise<TenantRecord> {
@@ -750,9 +751,22 @@ export class PrismaTenantRegistry implements TenantRegistry {
         refreshTokenCipher,
         expiresAt: input.expiresAt ?? null,
         scopes: input.scopes ?? [],
+        tokenRefusedAt: null,
       },
     });
     return tenant;
+  }
+
+  async markAppToken(linearWorkspaceId: string, state: "accepted" | "refused"): Promise<void> {
+    await this.prisma.linearInstallation.updateMany({
+      // The first refusal keeps its time.
+      where: { linearWorkspaceId, tokenRefusedAt: state === "refused" ? null : { not: null } },
+      data: { tokenRefusedAt: state === "refused" ? new Date() : null },
+    });
+  }
+
+  async installedWorkspaces(): Promise<string[]> {
+    return (await this.prisma.linearInstallation.findMany({ select: { linearWorkspaceId: true } })).map((row) => row.linearWorkspaceId);
   }
 
   async getInstallationToken(linearWorkspaceId: string): Promise<string | null> {

@@ -7,8 +7,8 @@ export const TEMPORAL_UI_PATH = "/temporal";
 
 /**
  * docs/specs/run-visibility.md. Proxies the Temporal UI, which the stack runs with no domain and
- * no published port. Only a signed-in Linear workspace admin reaches it. Every other caller gets
- * 404, so the path reveals nothing. The UI runs with TEMPORAL_DISABLE_WRITE_ACTIONS=true and
+ * no published port. It shows the workflows of every workspace, so only an admin of
+ * the setup workspace reaches it. Every other caller gets 404, so the path reveals nothing. The UI runs with TEMPORAL_DISABLE_WRITE_ACTIONS=true and
  * TEMPORAL_UI_PUBLIC_PATH=/temporal.
  */
 export const registerTemporalUi = (
@@ -24,7 +24,7 @@ export const registerTemporalUi = (
   void app.register(async (scope) => {
     scope.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
       const principal = await resolvePrincipal(dependencies, request).catch(() => null);
-      if (principal === null || !principal.memberships.some((membership) => membership.admin)) {
+      if (principal === null || !principal.operatorAdmin) {
         return notFound(reply);
       }
     });

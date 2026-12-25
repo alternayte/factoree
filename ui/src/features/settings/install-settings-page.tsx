@@ -99,8 +99,9 @@ function GitHubSection({ settings, canEdit }: { settings: Settings; canEdit: boo
   const gh = settings.github;
   const [baseUrl, setBaseUrl] = useState(gh.baseUrl);
   const [apiBaseUrl, setApiBaseUrl] = useState(gh.apiBaseUrl);
+  const [webhookSecret, setWebhookSecret] = useState("");
   const save = useSave();
-  const changed = baseUrl.trim() !== gh.baseUrl || apiBaseUrl.trim() !== gh.apiBaseUrl;
+  const changed = baseUrl.trim() !== gh.baseUrl || apiBaseUrl.trim() !== gh.apiBaseUrl || webhookSecret.trim() !== "";
   return (
     <Section title="GitHub App" description="Setup created the App from a manifest. Its identity is read-only.">
       <KeyValue
@@ -140,7 +141,16 @@ function GitHubSection({ settings, canEdit }: { settings: Settings; canEdit: boo
         className="mt-4 flex flex-col gap-4 border-t border-hairline pt-4"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate({ github: { baseUrl: baseUrl.trim(), apiBaseUrl: apiBaseUrl.trim() } });
+          save.mutate(
+            {
+              github: {
+                baseUrl: baseUrl.trim(),
+                apiBaseUrl: apiBaseUrl.trim(),
+                ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
+              },
+            },
+            { onSuccess: () => setWebhookSecret("") },
+          );
         }}
       >
         <FieldGrid>
@@ -170,12 +180,19 @@ function GitHubSection({ settings, canEdit }: { settings: Settings; canEdit: boo
               />
             )}
           </Field>
+          <SecretInput
+            label="Webhook secret"
+            stored={gh.webhookSecretSet}
+            value={webhookSecret}
+            onChange={setWebhookSecret}
+            disabled={!canEdit}
+          />
         </FieldGrid>
         <ErrorAlert error={save.error} />
         {canEdit ? (
           <div className="flex items-center gap-3">
             <Button type="submit" disabled={!changed} mutation={save}>
-              Save GitHub URLs
+              Save GitHub App
             </Button>
             <SavedNote show={save.isSuccess && !changed} />
           </div>

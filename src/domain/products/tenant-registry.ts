@@ -30,6 +30,14 @@ export interface InstallationRecord {
   scopes: string[];
 }
 
+/** Issue #273. The state of the Linear token of each workspace. */
+export interface AppTokenStates {
+  /** Every workspace that holds a Linear installation. */
+  installedWorkspaces(): Promise<string[]>;
+  /** Records whether Linear refuses the stored token. A new token clears it. */
+  markAppToken(linearWorkspaceId: string, state: "accepted" | "refused"): Promise<void>;
+}
+
 export interface TenantRegistry {
   ensureTenant(linearWorkspaceId: string, name: string): Promise<TenantRecord>;
   findByWorkspace(linearWorkspaceId: string): Promise<TenantRecord | null>;

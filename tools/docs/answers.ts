@@ -1,6 +1,6 @@
 // The answers for the requests that need Linear, GitHub or a worker. The types come from the client that
 // the UI generates from the routes, so a changed response fails the type check.
-import type { CreateApiKeyResponse, GetInstallSettingsResponse, GetRetroSettingsResponse, GetSelfRetroSettingsResponse, GetSetupStatusResponse, ListLinearTeamsResponse, ListRunsResponse, ListSetupDerivedHostsResponse, ReadBenchmarkSetupResponse, ReadQaSettingsResponse } from "../../ui/src/api/types.gen.js";
+import type { CreateApiKeyResponse, GetInstallSettingsResponse, GetMeResponse, GetRetroSettingsResponse, GetSelfRetroSettingsResponse, GetSetupStatusResponse, ListLinearTeamsResponse, ListRunsResponse, ListSetupDerivedHostsResponse, ListWorkspacesResponse, ReadBenchmarkSetupResponse, ReadQaSettingsResponse } from "../../ui/src/api/types.gen.js";
 import { DAY, HOUR, MINUTE, ago } from "./clock.js";
 import { INSTALLATIONS } from "./github-stub.js";
 import { RELEASE } from "./ids.js";
@@ -54,6 +54,17 @@ export const answerSetup =
   };
 
 export const answerTeams = ({ browser }: Stage): Promise<void> => browser.answer("**/admin/linear-teams*", Object.values(TEAMS) satisfies ListLinearTeamsResponse);
+
+/** Issue #273. Linear refuses the stored token of the workspace since an hour. */
+export const answerRefusedToken = async (stage: Stage): Promise<void> => {
+  const me = await get<GetMeResponse>(stage, "/admin/me");
+  await stage.browser.answer("**/admin/me", { ...me, memberships: me.memberships.map((membership) => ({ ...membership, linearTokenRefused: true })) } satisfies GetMeResponse);
+  const workspaces = await get<ListWorkspacesResponse>(stage, "/admin/workspaces");
+  await stage.browser.answer(
+    "**/admin/workspaces",
+    workspaces.map((workspace) => ({ ...workspace, linearInstallation: workspace.linearInstallation && { ...workspace.linearInstallation, refusedAt: ago(HOUR).toISOString() } })) satisfies ListWorkspacesResponse,
+  );
+};
 
 /** The API of the demo reads GitHub from the stub, and the page must show the address of github.com. */
 export const answerGitHubUrl = async (stage: Stage): Promise<void> => {

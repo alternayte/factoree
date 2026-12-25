@@ -18,7 +18,7 @@ Linear decides who can use Factoree. A person signs in with Linear, and the role
 | Workspace admin | An admin of that Linear workspace | Also change its products, secrets and limits, start setup runs, accept repositories, stop runs, and create API keys on the page **API keys**. |
 | Install admin | An admin of the setup workspace, the Linear workspace that ran the first setup | Also change **Install settings**, turn drain mode on or off, manage the sandbox providers, run the self retro, and install Factoree in another workspace. |
 
-A member sees most pages as an admin does, with the controls off. On **API keys**, the buttons stay on for a member. The API refuses the change with `403` and `a Linear workspace admin must make this change`. Only an install admin sees the open runs under **Drain mode** and the self retro.
+A member sees most pages as an admin does, with the controls off. On **API keys**, a member can revoke their own keys. The API refuses a new key with `403` and `a Linear workspace admin must make this change`. Only an install admin sees the open runs under **Drain mode** and the self retro.
 
 No role shows a stored secret. Factoree says only that a value exists.
 
@@ -71,7 +71,7 @@ An API key is for a script. The page **API keys** creates one only for a workspa
 - **Expires in days (optional)** takes 1 to 365. Empty never expires.
 - Factoree shows the key one time and stores only a hash of it.
 - A key cannot create another key.
-- You see and revoke only your own keys.
+- You see and revoke only your own keys. You can revoke them after you lose the admin role too.
 
 For a script that must outlive a job change, make the key with a service account that is an admin of the Linear workspace. The page **API keys** makes a key only for a workspace admin. [API keys and scripts](/guides/background/api-keys-and-scripts/) shows how to use a key.
 

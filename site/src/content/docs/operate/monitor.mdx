@@ -115,7 +115,7 @@ Read two metrics with care:
 
 - **GitHub.** Each 15 minutes, Factoree asks GitHub which deliveries failed, and has GitHub send each one again, at most 3 times. The section lists the failed deliveries of the last 24 hours.
 - **Linear.** Factoree can only watch. It warns after 24 hours with no delivery. A quiet day is a normal cause.
-- **Webhook secret mismatch.** The stored secret is not the secret of the sender. For Linear, copy the webhook signing secret again into **Install settings > Linear app**. For GitHub, Factoree has no field for a new secret. See [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/).
+- **Webhook secret mismatch.** The stored secret is not the secret of the sender. For Linear, copy the webhook signing secret again into **Install settings > Linear app**. For GitHub, enter the secret of the GitHub App in **Install settings > GitHub App**. See [Linear and GitHub problems](/troubleshoot/linear-and-github-problems/).
 
 **Host credential health** (**Preview**) lists each private host that refuses a stored credential. Factoree tests the credentials every 6 hours.
 
@@ -157,7 +157,7 @@ A row holds the route, for example `/admin/runs/:id/stop`, and not the id or the
 
 Open `https://factoree.example.com/temporal` to see each workflow with its history. It helps when a run stands still with no message.
 
-It is read-only, and any admin of a Linear workspace on the install can open it. Every other person gets `404`. With Helm, `temporalUi.enabled: false` turns it off, and the path then answers `404` for each person.
+It is read-only, and only an install admin can open it, because it shows the workflows of every workspace. Every other person gets `404`. With Helm, `temporalUi.enabled: false` turns it off, and the path then answers `404` for each person.
 
 ## Related
 

@@ -460,7 +460,11 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         spend: new PrismaProductSpend(dependencies.prisma),
         overview: new PrismaCostOverview(dependencies.prisma),
       });
-      registerInstallationRoutes(admin, { tenants: dependencies.tenants });
+      registerInstallationRoutes(admin, {
+        tenants: dependencies.tenants,
+        startInstallationSync: dependencies.startInstallationSync,
+        ...(dependencies.readGitHubAccess === undefined ? {} : { readInstallation: dependencies.readGitHubAccess }),
+      });
       const prisma = dependencies.prisma;
       registerRepositorySetupRoutes(admin, {
         products: dependencies.products,

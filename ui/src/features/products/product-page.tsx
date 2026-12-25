@@ -739,7 +739,7 @@ function ProductGoalSection({
   return (
     <Section
       title={<PreviewTitle features={["retro-agent"]}>Product goal</PreviewTitle>}
-      description="What the product must achieve and what to improve first, in markdown. Only the retro agent reads it. Runs do not."
+      description="What the product must achieve and what to improve first, in markdown. The retro agent and the mapper and explorer of a QA sweep read it. Runs do not."
       actions={
         <div role="radiogroup" aria-label="Product goal view" className="segmented">
           {[false, true].map((on) => (
@@ -902,7 +902,7 @@ function ActivateProduct({
   });
   return (
     <Alert tone="warning" title="This product is pending" className="mb-4">
-      <p>Factoree takes no work from the team until the product is active.</p>
+      <p>Until the product is active, a delegated issue runs at L0: Factoree reads the code, answers and changes nothing.</p>
       {members.length > 0 ? (
         <div className="mt-2">
           <p>Activation keeps these repositories as members. Each one gets the product secrets in its runs.</p>

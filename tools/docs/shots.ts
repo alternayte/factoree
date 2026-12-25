@@ -1,6 +1,6 @@
 // The catalog: every picture of the docs site, with one sentence that says what it shows. The writers
 // take that sentence as the alt text.
-import { answerBenchmarkSetup, answerDerivedHosts, answerGitHubUrl, answerNewKey, answerNextRetro, answerNextSelfRetro, answerNextSweep, answerSetup, answerTeams } from "./answers.js";
+import { answerBenchmarkSetup, answerDerivedHosts, answerGitHubUrl, answerNewKey, answerNextRetro, answerNextSelfRetro, answerNextSweep, answerRefusedToken, answerSetup, answerTeams } from "./answers.js";
 import type { Browser } from "./browser.js";
 import type { Stack } from "./stack.js";
 
@@ -286,6 +286,9 @@ const FINDINGS: Shot[] = [
 
 const OPERATE: Shot[] = [
   { name: "workspaces-list", route: "/workspaces", path: "/workspaces", shows: "The Linear workspace Acme with its GitHub installations and the button that installs Factoree in another workspace." },
+  { name: "workspaces-add-installation", route: "/workspaces", path: "/workspaces", before: then(click("button:Add installation"), fill({ "field:Installation id": "61204733" })), crop: ["main table"], shows: "The form in the row of the workspace that adds a GitHub installation by its id." },
+  { name: "workspaces-token-refused", route: "/workspaces", path: "/workspaces", answers: answerRefusedToken, crop: ["main table"], shows: "A workspace with the badge Linear refuses the token, the date of the first refusal and the button Reconnect." },
+  { name: "products-token-refused", route: "/products", path: "/products", answers: answerRefusedToken, crop: ["alert:Linear refuses the token of this workspace"], shows: "The warning on the page Products while Linear refuses the token of the workspace." },
   { name: "api-keys-list", route: "/api-keys", path: "/api-keys", width: 920, shows: "The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." },
   { name: "api-keys-created", route: "/api-keys", path: "/api-keys", before: then(answerNewKey, fill({ "field:Name": "deploy script", "field:Expires in days": "90" }), click("button:Create key")), crop: ["section:Key"], shows: "A new API key, which Factoree shows only once, with an example call." },
   { name: "settings-install", route: "/settings/install", path: "/settings/install", answers: answerGitHubUrl, end: "section:GitHub App", shows: "The install settings: the GitHub App, its installations, the Linear app and the sandbox image." },

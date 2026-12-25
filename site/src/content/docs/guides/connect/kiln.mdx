@@ -107,7 +107,7 @@ No button tests a sandbox provider. Do this:
 
 | Symptom | Cause and repair |
 |---|---|
-| The badge **down until** with a time | A work sandbox did not start. For 5 minutes, Factoree chooses this provider for no new run. The row shows "The last work sprite create failed" with the reason. |
+| The badge **down until** with a time | A work sandbox did not start. For 5 minutes, Factoree chooses this provider for no new run. The row shows "The last sandbox create failed" with the reason. |
 | A run stays in `PREPARING` | The provider has no room for 3 more sandboxes or for their memory. Factoree asks again every 30 seconds. Raise the limit, or wait for a run to end. |
 | "no sandbox provider it may use takes that size" | The repository asks for more than **Largest sandbox** or the memory budget allows. Raise the limit, or lower the `sandbox` block. |
 | Docker does not start | Update Kiln to v0.16.2 or later. |

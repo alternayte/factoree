@@ -88,6 +88,7 @@ import { createTestReviewActivities, type TestReviewActivities, type TestReviewA
 import { withHeartbeats } from "./heartbeat.js";
 import { createHostCredentialTestActivities } from "./host-credential-test.activities.js";
 import type { HostCredentialTestPassDependencies } from "~/domain/products/host-credential-health.js";
+import { createAppTokenActivities, type AppTokenActivityDependencies } from "./app-token.activities.js";
 import { createWebhookRedeliveryActivities, type WebhookRedeliveryActivityDependencies } from "./webhook-redelivery.activities.js";
 import { createAppChangeActivities } from "./app-change.activities.js";
 import type { AppChangeIssuePort, AppChangeIssueStore } from "~/domain/setup/app-change-issues.js";
@@ -210,6 +211,8 @@ export interface ActivityDependencies {
   /** docs/specs/error-watch.md. Finds the production error of a run and of an issue. Absent, no issue has one. */
   productionErrors?: (ProductionErrorIssues & Pick<RunErrors, "ofRun">) | undefined;
   /** docs/specs/webhook-recovery.md. The GitHub redelivery pass. Absent in a test that runs no pass. */
+  /** Issue #273. The check of the Linear tokens. */
+  appTokens?: AppTokenActivityDependencies | undefined;
   webhookRedelivery?: WebhookRedeliveryActivityDependencies | undefined;
   /** docs/specs/host-credential-health.md. The scheduled test of the host credentials. Absent in a test that runs no pass. */
   hostCredentialTests?: HostCredentialTestPassDependencies | undefined;
@@ -964,6 +967,9 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...(dependencies.benchmark === undefined ? NO_BENCHMARK_ACTIVITIES : createBenchmarkActivities(dependencies.benchmark)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),
+  ...(dependencies.appTokens === undefined
+    ? { checkAppTokens: () => Promise.reject(new Error("this worker checks no Linear token")) }
+    : createAppTokenActivities(dependencies.appTokens)),
   ...(dependencies.webhookRedelivery === undefined
     ? { redeliverGitHubWebhooks: () => Promise.reject(new Error("this worker runs no GitHub redelivery pass")) }
     : createWebhookRedeliveryActivities(dependencies.webhookRedelivery)),

@@ -224,7 +224,7 @@ export interface InstallSettingsStore {
 /** A setting a call needs and the operator has not stored. The message names the screen. */
 export class InstallSettingMissingError extends Error {
   constructor(readonly setting: string) {
-    super(`The install settings hold no ${setting}. Store it in Settings > Install, or finish setup.`);
+    super(`The install settings hold no ${setting}. Store it in Install settings, or finish setup.`);
     this.name = "InstallSettingMissingError";
   }
 }

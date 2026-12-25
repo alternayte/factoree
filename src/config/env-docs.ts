@@ -70,7 +70,7 @@ export const ENV_DOCS: Record<keyof typeof ENV_FIELDS, EnvDoc> = {
   },
   FACTOREE_TEMPORAL_UI_URL: {
     purpose:
-      "The URL of the Temporal UI inside your network. The API shows it at `/temporal` to a Linear workspace admin. When it is not set, `/temporal` answers 404.",
+      "The URL of the Temporal UI inside your network. The API shows it at `/temporal` to an install admin. When it is not set, `/temporal` answers 404.",
     readBy: ["api"],
   },
   FACTOREE_LOG_LEVEL: { purpose: "The lowest level that the log shows.", readBy: ["api", "worker"] },

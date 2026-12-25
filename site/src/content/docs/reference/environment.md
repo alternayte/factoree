@@ -31,7 +31,7 @@ The environment holds the infrastructure of an install. All other settings live 
 | `FACTOREE_SANDBOX_URL` | Not set | `api`, `worker` | The base URL at which a sandbox reaches the context gateway and the retro gateway. Set it when the public URL is private. An empty value means the public URL. **Preview.** |
 | `FACTOREE_PORT` | `3000` | `api` | The port on which the API listens. |
 | `FACTOREE_WORKER_PORT` | `3001` | `worker` | The port on which the worker serves `/healthz`, `/readyz` and `/metrics`. These paths have no authentication. Do not expose the port. |
-| `FACTOREE_TEMPORAL_UI_URL` | Not set | `api` | The URL of the Temporal UI inside your network. The API shows it at `/temporal` to a Linear workspace admin. When it is not set, `/temporal` answers 404. |
+| `FACTOREE_TEMPORAL_UI_URL` | Not set | `api` | The URL of the Temporal UI inside your network. The API shows it at `/temporal` to an install admin. When it is not set, `/temporal` answers 404. |
 | `FACTOREE_LOG_LEVEL` | `info` | `api`, `worker` | The lowest level that the log shows. Values: `debug`, `info`, `warn`, `error`. |
 | `FACTOREE_EVIDENCE_STORAGE` | Not set | `api`, `worker` | Where Factoree puts new evidence. It wins over the install setting. When it is not set, the install setting decides. Values: `filesystem`, `linear`, `s3`. It locks **Install settings > Evidence store** in the UI. |
 | `FACTOREE_EVIDENCE_LOCAL_ROOT` | `/tmp/factoree-evidence` | `worker` | The directory of the evidence when the evidence store is `filesystem`. |

@@ -277,6 +277,11 @@ export const INSTALL_SETTING_DOCS: Record<KeyPath<InstallSettingsUpdate>, Settin
     section: "Linear app",
     meaning: "The secret with which Factoree checks each Linear webhook. You can write it and never read it back.",
   },
+  "github.webhookSecret": {
+    label: "Webhook secret",
+    section: "GitHub App",
+    meaning: "The secret that GitHub signs each delivery with. Enter the value that the GitHub App holds. Factoree never shows it.",
+  },
   sandbox: { label: null, section: IMAGE, meaning: "The image that each sandbox provider uses." },
   "sandbox.image": {
     label: "Sandbox image override (optional)",

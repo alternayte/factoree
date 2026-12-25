@@ -228,6 +228,16 @@ describe("the sign-in membership hook", () => {
     expect(authorize(member!, request("GET", "org-admins"))).toBeNull();
     expect(authorize(member!, request("PUT", "org-admins"))?.status).toBe(403);
     expect(authorize(admin!, request("GET", "org-elsewhere"))?.status).toBe(403);
+    // A member without the admin role still revokes the member's own API key.
+    expect(authorize(member!, { method: "DELETE", query: {}, body: undefined, routeOptions: { config: { ownData: true } } } as unknown as FastifyRequest)).toBeNull();
+
+    // The guard and the route must read the same workspace, so a call that names two is refused.
+    const two = (query: unknown, body: unknown) =>
+      ({ method: "POST", query: { linearWorkspaceId: query }, body: { linearWorkspaceId: body } }) as unknown as FastifyRequest;
+    expect(authorize(admin!, two("org-admins", "org-elsewhere"))?.status).toBe(400);
+    expect(authorize(admin!, two("org-elsewhere", "org-admins"))?.status).toBe(400);
+    expect(authorize(admin!, two(["org-admins"], "org-elsewhere"))?.status).toBe(400);
+    expect(authorize(admin!, two("org-admins", "org-admins"))).toBeNull();
   });
 });
 
@@ -244,6 +254,9 @@ describe("API keys", () => {
     // A key never makes another key.
     const minted = await app.inject({ method: "POST", url: "/admin/api-keys", headers, payload: { name: "second" } });
     expect(minted.statusCode).toBe(403);
+    // The sign-in library has its own key routes, which check no role. They are closed.
+    const own = await app.inject({ method: "POST", url: "/api/auth/api-key/create", payload: { name: "third" } });
+    expect(own.statusCode).toBe(404);
 
     const revoked = await app.inject({ method: "DELETE", url: `/admin/api-keys/${keyId}`, headers });
     expect(revoked.statusCode).toBe(204);

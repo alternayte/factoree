@@ -370,7 +370,7 @@ function SourceForm({
   const authorityField = (
     <Field
       label="Authority"
-      hint="SDD §22. A higher class of the same domain wins a context conflict."
+      hint="A higher class of the same domain wins a context conflict."
       className="sm:col-span-2"
     >
       {(props) => (

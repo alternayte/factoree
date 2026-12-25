@@ -482,7 +482,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     } catch (error) {
       return await run.failFrom(
         error,
-        "Factoree could not start the User Validator, because the Run configuration is invalid. Repair `validator_runner` in `.factoree/config.yaml`.",
+        "Factoree could not start the User Validator, because the Run configuration is invalid. Check the validator runner, its model and its key on the product page.",
       );
     }
     const validatorUnreachable = providerUnreachableOf(userValidation);
@@ -585,7 +585,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     if (outcome.kind === "error") {
       return await run.failFrom(
         outcome.error,
-        "Factoree could not start the Reviewer, because the Run configuration is invalid. Repair `reviewer_runner` in `.factoree/config.yaml`.",
+        "Factoree could not start the Reviewer, because the Run configuration is invalid. Check the reviewer runner, its model and its key on the product page.",
       );
     }
     if (outcome.kind === "unavailable") {

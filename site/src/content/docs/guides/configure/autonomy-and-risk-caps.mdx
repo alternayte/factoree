@@ -28,8 +28,7 @@ A run needs the same checks at `L2`, `L3` and `L4`. The level changes only what 
 
 1. Open the product page and go to **Policy**.
 2. Select **Default autonomy**.
-3. On a new product, first add the [risk caps](#the-caps-of-a-new-product) that you want to keep. The first save removes the default caps, and the page does not show them.
-4. Click **Save product**.
+3. Click **Save product**.
 
 </Steps>
 
@@ -56,9 +55,9 @@ The case of a label does not matter.
 
 ### The caps of a new product
 
-A new product caps these labels at `L2`: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure`, `secrets`. The product page does not show them. It shows "No risk caps."
+A new product caps these labels at `L2`: `security`, `authentication`, `authorization`, `payments`, `billing`, `cryptography`, `database-migration`, `infrastructure`, `secrets`. The product page lists them. Change or remove each one, or add your own.
 
-The first **Save product** replaces them with the list on the page, also when you change another setting. An empty list removes them all. Add a row for each label that you want to keep before you save.
+In 0.48.0 and earlier, the page did not show these caps, and the first **Save product** removed them. When the page of an older product says "No risk caps." and you want them, add a row for each label.
 
 Two features add a cap when you turn them on: the first error source adds `production-error` with `L3`, and the first QA sweep adds `qa-sweep` with `L3`. You can change both.
 

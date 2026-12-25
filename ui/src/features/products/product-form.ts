@@ -143,9 +143,9 @@ export const CHECK_FILE_POLICY_CHOICES: { value: ProductForm["checkFilePolicy"];
   {
     value: "hold",
     label: "Hold the merge",
-    hint: "The pull request opens ready for review and lists the files first. Factoree never turns on auto-merge for it.",
+    hint: "The pull request opens ready for review and lists the files. Factoree never turns on auto-merge for it.",
   },
-  { value: "draft", label: "Open a draft", hint: "The pull request opens as a draft and lists the files first." },
+  { value: "draft", label: "Open a draft", hint: "The pull request opens as a draft and lists the files." },
   { value: "allow", label: "Allow", hint: "Factoree only lists the files. At L4 the pull request can merge with no human." },
 ];
 

@@ -32,8 +32,10 @@ Then delegate the issue again.
 
 The newest delivery did not pass the signature check. The sender got `401`.
 
-- **Linear.** Search the API log for `rejected Linear webhook` and read `reason`. For `bad_signature`, copy the webhook signing secret from the Linear app into **Install settings > Linear app** and save. For `stale_timestamp`, the secret is correct, but the clock of the server differs from the time of Linear by more than 60 seconds. Correct the clock.
-- **GitHub.** Somebody changed the webhook secret of the GitHub App. Factoree has no field for a new GitHub secret, so set the old value again in GitHub. If nobody has it, [get help](/troubleshoot/get-help/). Factoree sends no redelivery until one delivery passes.
+- **Linear.** Search the API log for `rejected Linear webhook` and read `reason`. `bad_signature` means a wrong secret: copy the webhook signing secret from the Linear app into **Install settings > Linear app** and save.
+- **GitHub.** Somebody changed the webhook secret of the GitHub App. Set a new secret in the settings of the App on GitHub, enter the same value in **Install settings > GitHub App > Webhook secret**, and save. Factoree sends no redelivery until one delivery passes.
+
+Linear can also get `401` with no warning here. The API log then has the reason `stale_timestamp`: the secret is correct, but the clock of the server differs from the time of Linear by more than 60 seconds. Correct the clock.
 
 ### `No Linear delivery in 24 hours`
 
@@ -94,31 +96,31 @@ Then reply in the Linear thread.
 
 - New runs stay in `WAITING_FOR_BLOCKERS`, and the run page names no blocker.
 - Factoree posts nothing in Linear.
-- The **Workspaces** page still shows **installed**, with "Token does not expire".
+- The **Workspaces** page shows the badge **Linear refuses the token**, and the pages **Products** and **Runs** show a warning.
 
-**What it means.** On 2026-04-01 Linear moved every app to tokens that expire. An installation that Factoree stored without a refresh token holds a token that stopped. Linear answers `401` to each call, and Factoree cannot get a new token.
+<Shot name="workspaces-token-refused" alt="A workspace with the badge Linear refuses the token, the date of the first refusal and the button Reconnect." />
 
-**How to confirm it.** Search the worker log. While a run waits, this line comes again every minute, and its `error` field names the token.
+**What it means.** Linear answers `401` to each call, and Factoree cannot get a new token. The usual causes are an installation from before 2026-04-01, when Linear moved every app to tokens that expire, and an install that was off for more than 30 days.
+
+**How to confirm it.** Factoree asks Linear every 15 minutes whether it accepts the token of each workspace. The worker log then has this line:
 
 ```sh
-docker compose logs worker | grep "the blocker sweep of a tenant failed"
+docker compose logs worker | grep "Linear refuses the token of a workspace"
 ```
 
 **What to do.**
 
 <Steps>
 
-1. Open the run page of each run that waits and click **Stop run**, so that no issue gets two runs.
+1. Open **Workspaces** as an install admin and click **Reconnect** in the row of the workspace.
 
-2. Ask a Linear workspace admin to remove the Factoree app in the settings of the Linear workspace.
+2. On the page of Linear, choose the same workspace and approve the app. The approval needs a Linear admin of that workspace.
 
-3. Open **Workspaces** in Factoree as an install admin and click **Install in another Linear workspace**. Select the same workspace and approve the app.
-
-4. Read the row of the workspace. "Token expires", with a date and "refreshable", shows that the repair worked.
-
-5. Delegate the open issues again. The removal of the app cleared their delegation.
+3. Read the row again. It shows **installed** and "Factoree refreshes the token".
 
 </Steps>
+
+The runs in `WAITING_FOR_BLOCKERS` start by themselves within a minute.
 
 ## The `Factoree` check on a pull request
 

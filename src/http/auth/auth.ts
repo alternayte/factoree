@@ -104,6 +104,9 @@ export const createAuth = (options: AuthOptions) =>
         },
       },
     },
+    // The guarded routes under /admin/api-keys are the one way to a key: they check the role and write
+    // the audit entry. The server itself still calls these endpoints.
+    disabledPaths: ["/api-key/create", "/api-key/delete", "/api-key/get", "/api-key/list", "/api-key/update"],
     onAPIError: { errorURL: `${options.publicUrl}/sign-in` },
     plugins: [
       apiKey({

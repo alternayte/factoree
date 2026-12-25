@@ -36,6 +36,9 @@ const signalStop = vi.fn<(workflowId: string, request?: StopRequest) => Promise<
 // Every workspace the tests name, except the one a test names to prove a stranger is refused.
 const WORKSPACES = ["ws-context", "ws-context-other", "ws-1", "ws-admin", "ws-bad-skills", "ws-claim", "ws-fields", "ws-github-bind", "ws-github-owner", "ws-github-thief", "ws-kind", "ws-other", "ws-owner", "ws-refuse", "ws-remove", "ws-remove-other", "ws-remove-owner", "ws-repos", "ws-run-owner", "ws-run-sessions", "ws-secret", "ws-skills", "ws-sessions", "ws-sessions-other"];
 
+/** The installations whose repositories a route asked Factoree to read. */
+const synced: string[] = [];
+
 // The route resolves a team key through Linear. This test double never calls the network: it
 // answers a team for a key it was told to resolve, and null for one it was told to refuse.
 const fakeLinearTeams = (refuseKeys: string[] = []): LinearTeamLookup => ({
@@ -87,7 +90,7 @@ beforeAll(async () => {
       fakeLinearTeams(["NOPE"]),
       createLogger({ level: "error", redactor: new Redactor(), sink: () => undefined }),
     ),
-    startInstallationSync: () => Promise.reject(new Error("unused")),
+    startInstallationSync: (input) => (synced.push(input.githubInstallationId), Promise.resolve()),
     recordPullRequestPreview: () => Promise.reject(new Error("unused")),
   };
   app = buildServer(serverOptions);
@@ -753,6 +756,7 @@ describe("the GitHub installation binding endpoint", () => {
       payload: { linearWorkspaceId: "ws-github-bind", githubInstallationId: "9001", accountLogin: "acme" },
     });
     expect(bound.statusCode).toBe(200);
+    expect(synced).toContain("9001");
 
     const row = await prisma.gitHubInstallation.findUniqueOrThrow({ where: { githubInstallationId: "9001" } });
     expect(row.accountLogin).toBe("acme");
@@ -1236,9 +1240,10 @@ describe("the context source test and the last read", () => {
     ]);
   });
 
-  // docs/specs/run-visibility.md. The Temporal UI is for a Linear workspace admin, and the path
+  // docs/specs/run-visibility.md. The Temporal UI shows every workspace, so it is for an admin of the
+  // setup workspace, and the path
   // tells nobody else that it exists.
-  it("proxies /temporal for a workspace admin and answers 404 to everyone else", async () => {
+  it("proxies /temporal for an admin of the setup workspace and answers 404 to everyone else", async () => {
     const upstream = createServer((request, response) => {
       response.setHeader("content-type", "text/html");
       response.end(`temporal ui ${request.method ?? ""} ${request.url ?? ""}`);
@@ -1254,6 +1259,9 @@ describe("the context source test and the last read", () => {
         workspaces: ["ws-temporal-member"],
         admin: false,
       });
+      const other = await seedAdminKey(prisma, serverOptions.auth, { workspaces: ["ws-temporal-other"] });
+      const setupWorkspace = await prisma.tenant.findUniqueOrThrow({ where: { linearWorkspaceId: "ws-admin" } });
+      await serverOptions.settings.update({ operatorTenantId: setupWorkspace.id });
 
       const asAdmin = await proxied.inject({ method: "GET", url: "/temporal/namespaces/default/workflows", headers: auth });
       expect(asAdmin.statusCode).toBe(200);
@@ -1266,12 +1274,15 @@ describe("the context source test and the last read", () => {
         headers: { authorization: `Bearer ${member.key}` },
       });
       expect(asMember.statusCode).toBe(404);
+      const asOther = await proxied.inject({ method: "GET", url: "/temporal/namespaces/default/workflows", headers: { authorization: `Bearer ${other.key}` } });
+      expect(asOther.statusCode).toBe(404);
       expect((await proxied.inject({ method: "GET", url: "/temporal" })).statusCode).toBe(404);
       expect((await proxied.inject({ method: "POST", url: "/temporal/api/v1/namespaces", headers: auth })).statusCode).toBe(404);
 
       // An install with no Temporal UI answers 404 to an admin too.
       expect((await app.inject({ method: "GET", url: "/temporal", headers: auth })).statusCode).toBe(404);
     } finally {
+      await serverOptions.settings.update({ operatorTenantId: null });
       await proxied.close();
       await new Promise<void>((resolve) => upstream.close(() => resolve()));
     }

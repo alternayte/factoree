@@ -29,7 +29,7 @@ The chart `factoree` installs the API, the worker, the read-only Temporal UI and
 | `temporal.apiKey` |  | The API key of the Temporal service, from a Secret. |
 | `temporal.apiKey.existingSecret` | Empty | The Secret that holds the API key. Empty sends no API key, for a self-hosted Temporal. |
 | `temporal.apiKey.key` | `api-key` | The key in the Secret. |
-| `temporalUi` |  | The Temporal UI, read-only, behind the API at `/temporal` for a Linear workspace admin. It has a ClusterIP Service and no Ingress. |
+| `temporalUi` |  | The Temporal UI, read-only, behind the API at `/temporal` for an install admin. It has a ClusterIP Service and no Ingress. |
 | `temporalUi.enabled` | `true` | Turn it off for a Temporal service that needs an API key. This UI sends none. |
 | `temporalUi.image` | `temporalio/ui:2.56.0` | The image of the Temporal UI. |
 | `temporalUi.resources` | `{}` | The resource requests and limits of the Temporal UI. |

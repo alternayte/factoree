@@ -89,27 +89,13 @@ The badge **installed** says that Factoree stored a token. It does not say that 
 
 You see these signs together:
 
-- Factoree posts nothing in Linear, and Linear answers `401` to each call.
+- The **Workspaces** page shows the badge **Linear refuses the token**. The pages **Products** and **Runs** show a warning.
+- Factoree posts nothing in Linear.
 - New runs stay in `WAITING_FOR_BLOCKERS`, because Factoree cannot read the blockers of the issue.
-- The **Workspaces** page still shows **installed** and **Token does not expire**.
 
-Since 2026-04-01, Linear gives every app tokens that expire. An installation that Factoree stored without a refresh token keeps its old token, and that token no longer works. Factoree cannot refresh it.
+<Shot name="products-token-refused" alt="The warning on the page Products while Linear refuses the token of the workspace." />
 
-The button **Install in another Linear workspace** does not repair this. It does not replace the token of a workspace that has the app already.
-
-<Steps>
-
-1. Open the run page of each run that waits, and stop the run.
-
-2. In Linear, a workspace admin opens **Settings**, finds the list of applications, and removes the Factoree app.
-
-3. In Factoree, open **Workspaces** and click **Install in another Linear workspace**. Choose the same workspace and approve the app.
-
-4. Read the row of the workspace. It now shows the date on which the token expires, followed by "refreshable".
-
-5. Delegate the open issues to Factoree again. The removal of the app cleared their delegation.
-
-</Steps>
+As an install admin, open **Workspaces** and click **Reconnect** in the row of the workspace. Choose the same workspace on the page of Linear and approve the app. The runs that wait then start by themselves.
 
 With a refresh token, Factoree gets a new token 5 minutes before the old one expires. It needs the client ID and the client secret in **Install settings** for that.
 

@@ -95,7 +95,7 @@ After setup, change the URLs in **Install settings > GitHub App** with **Save Gi
 
 | Symptom | Cause and repair |
 |---|---|
-| **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Factoree does not show the stored secret, and after setup no page changes it. If you changed the secret on GitHub and still have the old one, put it back. Without the old one, Factoree has no repair for this: the install takes no event from GitHub, so no pull request gets an answer. [Open an issue](https://github.com/alternayte/factoree/issues) with your release. |
+| **Webhook secret mismatch** | GitHub signs with another secret than the stored one, and Factoree answers `401`. Factoree asks for no redelivery until one delivery verifies. Set a new secret in the settings of the App on GitHub, and enter the same value in **Install settings > GitHub App > Webhook secret**. |
 | Deliveries failed while Factoree was down | Do nothing. Every 15 minutes Factoree asks GitHub for the failed deliveries and has GitHub send them again: at most 3 times each, within 3 days. |
 | GitHub never sent an event | After 6 hours with no event, Factoree reads an open pull request again. It then sees a merge, a close or a new commit. At `L4` it also reads the reviews and the checks before it decides about the merge. It starts no follow-up run for a missed review, comment or check, so mention Factoree on the pull request. |
 | No `Factoree` check on pull requests | The installation did not accept `checks: write`. Accept it. |
@@ -106,16 +106,17 @@ After setup, change the URLs in **Install settings > GitHub App** with **Save Gi
 
 ## Bind an installation after setup
 
-After setup, no page of the UI binds a new installation. The setup step answers "setup is complete", and Factoree ignores the events of an installation that no workspace holds. Bind it with the API. Use an [API key](/guides/background/api-keys-and-scripts/) of a Linear admin of the workspace:
+The setup wizard is closed after setup, and Factoree ignores the events of an installation that no workspace holds. Add the installation yourself:
 
-```sh
-curl -X PUT https://factoree.example.com/admin/github-installations \
-  -H "Authorization: Bearer $FACTOREE_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"linearWorkspaceId":"<workspace id>","githubInstallationId":"<installation id>","accountLogin":"acme"}'
-```
+<Steps>
 
-The **Workspaces** page shows the workspace id below the name. The call only binds. Factoree reads all repositories when you add a repository to the installation, or suspend and unsuspend it on GitHub. A push that changes `.factoree/config.yaml` reads only that repository.
+1. Copy the number at the end of the address of the installation page on GitHub: `…/settings/installations/<id>`.
+
+2. As an admin of the workspace, open **Workspaces** and click **Add installation** in its row. Enter the number and click **Add**.
+
+</Steps>
+
+Factoree then reads the repositories of the installation. A script can do the same with [`PUT /admin/github-installations`](/reference/api/).
 
 ## Replace or remove the App
 

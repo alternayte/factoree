@@ -46,7 +46,7 @@ temporal:
     # The key in the Secret.
     key: api-key
 
-# The Temporal UI, read-only, behind the API at `/temporal` for a Linear workspace admin. It has a
+# The Temporal UI, read-only, behind the API at `/temporal` for an install admin. It has a
 # ClusterIP Service and no Ingress.
 temporalUi:
   # Turn it off for a Temporal service that needs an API key. This UI sends none.

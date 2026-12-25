@@ -158,7 +158,7 @@ const MECHANISMS: Record<AgentAction, { allow: string; deny: string }> = {
     allow: "a production credential",
     deny: "no production host is in the allow list, and only test secrets reach the sandbox",
   },
-  merge: { allow: "a write credential", deny: "no write credential reaches the sandbox, and Factoree never merges" },
+  merge: { allow: "a write credential", deny: "no write credential reaches the sandbox, and no agent merges" },
 };
 
 export class McpToolDeniedError extends Error {

@@ -30,6 +30,7 @@ import {
 } from "@/components/layout";
 import { useMe } from "@/lib/session";
 import { formatDate } from "@/lib/utils";
+import { LinearTokenAlert } from "@/features/workspaces/linear-token-alert";
 import { pickWorkspace } from "@/lib/workspace";
 import { formatBytes } from "@/features/retro/retro-format";
 import {
@@ -101,17 +102,21 @@ export function RunPage({ runId, ws }: { runId: string; ws?: string }) {
     );
   }
   return (
+    <>
+    <LinearTokenAlert workspace={workspace} />
     <RunDetail
       run={run.data}
       crumb={back}
       admin={workspace.admin}
       workspaceId={workspace.linearWorkspaceId}
       temporalNamespace={me.data?.temporalNamespace ?? "default"}
+      opensTemporal={me.data?.operatorAdmin ?? false}
       stopping={!run.data.terminal && (stopSent || run.data.stopRequestedAt !== null)}
       onStopped={() => setStopSent(true)}
       draftSent={draftSentAt !== null && run.data.status !== "DRAFT_PUBLISHED"}
       onDraftSent={() => setDraftSentAt(Date.now())}
     />
+    </>
   );
 }
 
@@ -121,6 +126,7 @@ function RunDetail({
   admin,
   workspaceId,
   temporalNamespace,
+  opensTemporal,
   stopping,
   onStopped,
   draftSent,
@@ -131,6 +137,8 @@ function RunDetail({
   admin: boolean;
   workspaceId: string;
   temporalNamespace: string;
+  /** The Temporal UI shows every workspace, so only an admin of the setup workspace opens it. */
+  opensTemporal: boolean;
   stopping: boolean;
   onStopped: () => void;
   draftSent: boolean;
@@ -240,7 +248,7 @@ function RunDetail({
         // docs/specs/blocked-by-wait.md. Factoree starts the run within a minute of the last open blocker completing.
         <Alert tone="info" className="mb-4" title="Waiting for blockers">
           {run.blockers === null ? (
-            <p>Factoree has not read the blockers of this issue from Linear yet. It reads them again every minute.</p>
+            <p>Factoree could not read the blockers of this issue from Linear. It reads them again every minute.</p>
           ) : (
             <>
               <p>
@@ -341,7 +349,7 @@ function RunDetail({
               </a>
             ) : null}
             {/* docs/specs/blocked-by-wait.md. A waiting run has no workflow yet, so the link would find nothing. */}
-            {admin && !waitsWithoutWorkflow(run.status) ? (
+            {opensTemporal && !waitsWithoutWorkflow(run.status) ? (
               <a className="link" href={temporalWorkflowUrl(temporalNamespace, run.temporalWorkflowId)} target="_blank" rel="noreferrer">
                 Workflow in Temporal
               </a>

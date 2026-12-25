@@ -24,7 +24,7 @@ For several teams in **one** Linear workspace, you need no second workspace. Cre
 The admins of the setup workspace are the admins of the install. The admins of any other workspace change only their own products. See [Manage access](/operate/manage-access/).
 
 <Aside type="caution">
-Some pages cross the border between workspaces. The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. **Drain mode** shows an install admin the issue title of each open run. **Host credential health** shows an install admin the product and the host of each refused credential. **Self retro** shows an install admin the names, and findings from the runs, of the workspaces that share their runs. **Webhook health** shows the failed GitHub deliveries of the whole install, with no repository name. When the workspaces belong to different companies, run one install for each company.
+Some pages cross the border between workspaces. The Temporal UI at `/temporal` shows an install admin the workflows of every workspace. **Drain mode** shows an install admin the issue title of each open run. **Host credential health** shows an install admin the product and the host of each refused credential. **Self retro** shows an install admin the names, and findings from the runs, of the workspaces that share their runs. **Webhook health** shows the failed GitHub deliveries of the whole install, with no repository name. When the workspaces belong to different companies, run one install for each company.
 </Aside>
 
 ## Add a workspace
@@ -49,7 +49,7 @@ You need to be an install admin, and an admin of the new workspace must approve 
 
 ## Connect a GitHub account
 
-The setup wizard connects GitHub only for the setup workspace. For another workspace, you use the API. One installation of the GitHub App belongs to one workspace, so two workspaces cannot share one GitHub organization.
+The setup wizard connects GitHub only for the setup workspace. For another workspace, you add the installation on the page **Workspaces**. One installation of the GitHub App belongs to one workspace, so two workspaces cannot share one GitHub organization.
 
 <Steps>
 
@@ -61,29 +61,22 @@ The setup wizard connects GitHub only for the setup workspace. For another works
 
 3. Copy the installation id. It is the number at the end of the address of the installation page on GitHub: `…/settings/installations/<id>`.
 
-4. As an admin of the new workspace, create an API key on the page **API keys**. Copy the id of the workspace from **Workspaces**, where it stands below the name.
+4. As an admin of the new workspace, open **Workspaces** and click **Add installation** in its row. Enter the id and click **Add**.
 
-5. Bind the installation to the workspace.
+   <Shot name="workspaces-add-installation" alt="The form in the row of the workspace that adds a GitHub installation by its id." />
 
-   ```sh
-   curl -s -X PUT https://factoree.example.com/admin/github-installations \
-     -H "Authorization: Bearer $FACTOREE_API_KEY" \
-     -H "Content-Type: application/json" \
-     -d '{"linearWorkspaceId": "<workspace id>", "githubInstallationId": "<installation id>", "accountLogin": "<GitHub account>"}'
-   ```
-
-   The answer holds `tenantId` and `githubInstallationId`. **Workspaces** then shows the account.
+   The row then shows the GitHub account, and Factoree reads its repositories.
 
 </Steps>
 
-| Answer | Meaning |
+| Message | Meaning |
 |---|---|
-| `400` | A field is missing. The installation id must be a string, in quotes. |
-| `403` `a Linear workspace admin must make this change` | The person of the key is a member of the workspace and not an admin. |
-| `403` `not a member of this Linear workspace` | The person of the key is not in the workspace, the workspace id is wrong, or Factoree is not installed there. |
-| `409` `the installation is bound to another tenant` | A different workspace already has this installation. |
+| `GitHub reports no such installation of this App` | The id is wrong, or it belongs to another App. |
+| `the installation is bound to another tenant` | A different workspace already has this installation. |
 
-Use the same call when somebody removes the GitHub App and installs it again. The new installation has a new id, and the setup wizard is closed. The call does not update the repositories that Factoree knows. After it, open the page of the installation on GitHub, select **Suspend** and then **Unsuspend**. GitHub then tells Factoree to read the repositories again.
+A script can do the same with [`PUT /admin/github-installations`](/reference/api/).
+
+Use the same form when somebody removes the GitHub App and installs it again. The new installation has a new id. Factoree moves the repositories that it knows to the new installation.
 
 ## Create the first product
 

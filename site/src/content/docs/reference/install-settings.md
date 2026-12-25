@@ -28,6 +28,7 @@ The GitHub addresses.
 |---|---|---|---|---|
 | **GitHub URL** | `github.baseUrl` | URL | `https://github.com` | The address of GitHub, or of your GitHub Enterprise Server. |
 | **GitHub API URL** | `github.apiBaseUrl` | URL | `https://api.github.com` | The address of the GitHub API. For Enterprise Server it ends with `/api/v3`. |
+| **Webhook secret** | `github.webhookSecret` | text | Not set | The secret that GitHub signs each delivery with. Enter the value that the GitHub App holds. Factoree never shows it. |
 
 ## Linear app
 
