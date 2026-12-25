@@ -30,12 +30,12 @@ flowchart TD
 
 ## What Factoree does
 
-1. **It pins the commit.** Each repository gets the commit SHA of its default branch. The whole run works from this commit, also when the branch moves.
+1. **It pins the commit.** Each repository gets the commit SHA of its default branch. A follow-up run on an open pull request keeps the base commit of that pull request. The whole run works from this commit, also when the branch moves.
 2. **It collects the sources:** the issue, `.factoree/config.yaml`, the root README, Markdown in `docs/`, accepted decision records, API contracts such as OpenAPI, AsyncAPI, Protocol Buffers and GraphQL files, tests, and OpenSpec specs. It takes a source file only when its path contains a topic word of the issue. It leaves out a decision record that is superseded, deprecated or rejected.
 3. **It adds reference repositories.** It can select at most 3 other repositories by itself, to read only.
 4. **It classifies each item.** The first items, up to 20 and 64 KiB, are `required`: the agents get them first. Images of the issue, and documents that the refiner selects, are `required` on top of this limit. The others are `reference`: the agents get their names and can open them. The repository itself is `discoverable`.
 5. **It checks the identity.** `.factoree/config.yaml` at the pinned commit must name the product of the run.
-6. **It freezes the contract.** The contract holds the hash of each required item and not its text. Only the quotes of a conflict are stored.
+6. **It freezes the contract.** The contract holds the goal of the issue, and the hash of each required item. It stores no text of the other items, except the quotes of a conflict.
 
 A run at `L0` ends here with a report.
 

@@ -8,7 +8,7 @@ sidebar:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Shot from '../../../components/Shot.astro';
 
-One install can serve several Linear workspaces. Each workspace is a [tenant](/reference/glossary/#tenant) with its own products, repositories, runs and secrets. A person sees the products and the runs of their own workspaces. The caution below names three exceptions.
+One install can serve several Linear workspaces. Each workspace is a [tenant](/reference/glossary/#tenant) with its own products, repositories, runs and secrets. A person sees the products and the runs of their own workspaces. The caution below names the exceptions.
 
 For several teams in **one** Linear workspace, you need no second workspace. Create one [product](/guides/configure/products-and-teams/) for each team.
 
@@ -24,7 +24,7 @@ For several teams in **one** Linear workspace, you need no second workspace. Cre
 The admins of the setup workspace are the admins of the install. The admins of any other workspace change only their own products. See [Manage access](/operate/manage-access/).
 
 <Aside type="caution">
-Three pages cross the border between workspaces. The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. **Drain mode** shows an install admin the issue title of each open run. **Host credential health** shows an install admin the product and the host of each refused credential. When the workspaces belong to different companies, run one install for each company.
+Some pages cross the border between workspaces. The Temporal UI at `/temporal` shows the workflows of every workspace to an admin of any workspace. **Drain mode** shows an install admin the issue title of each open run. **Host credential health** shows an install admin the product and the host of each refused credential. **Self retro** shows an install admin the names, and findings from the runs, of the workspaces that share their runs. **Webhook health** shows the failed GitHub deliveries of the whole install, with no repository name. When the workspaces belong to different companies, run one install for each company.
 </Aside>
 
 ## Add a workspace

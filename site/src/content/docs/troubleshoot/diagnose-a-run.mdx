@@ -15,7 +15,7 @@ The run page names the end reason, the stage and the fault that caused it, above
 
 1. **Read the status and the end reason in the header.** A status such as `WAITING_FOR_BLOCKERS` means that the run did not start yet: see [Runs that wait](/troubleshoot/runs-that-wait/). For an end reason such as `VERIFICATION_FAILED`, [End reasons](/reference/end-reasons/) gives the action.
 
-   <Shot name="run-header" alt="The header of a run page with the title of the issue, the status and the product." />
+   <Shot name="run-failed-header" alt="The header of a failed run: the status FAILED and the end reason VERIFICATION_FAILED beside it." />
 
 2. **Read the box "Why it ended".** Its title names the stage and the attempt. The box holds the failure message and the [run event](/reference/glossary/) that caused the end. For a command, it shows the command, the exit code and the end of its output. When Factoree recorded no fault, the box says "Factoree recorded no fault event for this end."
 

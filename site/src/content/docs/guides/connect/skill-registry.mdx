@@ -66,7 +66,7 @@ A save that changes the URL or the set is the test: it fails when the registry d
 | "The skill registry did not resolve" with a reason | Check the URL, the key and the name of the set. The old setting stays. |
 | A run ends with `FAILED_CONFIGURATION` and names the skill registry | The key or the set is no longer valid, or a skill does not match its digest. Repair it, and reply in the Linear thread to start a follow-up run. |
 
-After the preparation, a run needs the registry again only when it must replace its work sandbox. It then asks for the same versions, and ends with `FAILED_CONFIGURATION` when the registry cannot give them. A report that does not arrive never fails a run. Factoree writes it to the log.
+After the preparation, a run needs the registry again only when it must replace its work sandbox. It then asks for the same versions, and ends with `FAILED_CONFIGURATION` when the registry refuses them. When the registry does not answer after 3 attempts, the run ends with `INTERNAL_ERROR`. A report that does not arrive never fails a run. Factoree writes it to the log.
 
 ## Replace or remove it
 

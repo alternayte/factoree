@@ -32,11 +32,11 @@ To keep the work of the failed run, reply `publish as draft` or click **Publish 
 
 **What you see.** Linear says that Factoree starts one recovery run and that you do not need to reply.
 
-**What it means.** The fault is outside the issue, the configuration and the change. This feature is a preview. When Linear names no recovery run, the message says what a person must change. For example, the refiner proposed more criteria than the limit of the product, or the configuration blocked a check.
+**What it means.** The fault is outside the issue, the configuration and the change. This feature is a preview. When Linear names no recovery run, first read the message: it can name something that a person must change, such as a configuration that blocked a check. Factoree also starts none for a change set, for a run that has a pull request, and for a run that spent its cost cap.
 
 **What to do.** Wait for the recovery run if Linear names one. When it fails too, Linear says "The run failed, and its recovery run failed too. Factoree starts no third run." Then read the cause on the run page:
 
-- `PROVIDER_UNREACHABLE`: the model provider did not answer. Check the status page of the provider and the credit of your account, then reply.
+- `PROVIDER_UNREACHABLE`: the model provider did not answer. Check the status page of the provider and the network of the sandboxes, then reply.
 - `VALIDATION_BLOCKED`: Factoree could not run a check, so it proved nothing. Read the reason of the assertion.
 - `INTERNAL_ERROR`: search the worker log for the run id. If the cause is not outside Factoree, [report it](/troubleshoot/get-help/).
 

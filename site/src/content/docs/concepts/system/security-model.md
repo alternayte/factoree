@@ -27,10 +27,10 @@ flowchart LR
 | Boundary | What holds it |
 |---|---|
 | Internet to API | Factoree checks the signature of each Linear and GitHub webhook before it uses the content. |
-| Person to UI and API | Sign-in with Linear. Only a member of a connected workspace gets in. |
+| Person to UI and API | Sign-in with Linear. Only a member of a connected workspace gets in. Factoree reads the membership at sign-in, so [remove a person who leaves](/operate/manage-access/). |
 | Agent to the control plane | The agent runs at the sandbox provider, not on the machine of the worker. |
 | Agent to the network | The sandbox provider blocks each host that is not on the [allow list](/concepts/system/egress-and-credentials/). |
-| Agent to GitHub | No credential with write access enters a sandbox. The worker pushes from its own clean checkout. |
+| Agent to GitHub | No credential with write access enters a sandbox, and the checkout there has no push URL. The worker pushes from its own clean checkout. |
 | Implementer to the checks | The checks run in new sandboxes that receive only the patch. |
 
 ## Who can do what
@@ -80,7 +80,7 @@ A person who can write in an issue, a comment or a linked page can try to give i
 - Change the frozen criteria after the implementer starts.
 - Raise the autonomy level with a label or a text.
 - Make Factoree follow a link to any site. It follows only a Linear issue, an issue, pull request or file on GitHub in a repository of the product, and a link to a configured context source.
-- Hide text from you. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. (Preview)
+- Hide text from you in an issue, a comment or a pull request. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. (Preview) It does not do this for a linked file on GitHub or a document of a context source.
 
 **What the attacker can do**
 

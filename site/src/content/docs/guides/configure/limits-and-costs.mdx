@@ -45,7 +45,7 @@ The budget counts the agent sessions of the product in one calendar month, in UT
 | Spend | What happens |
 |---|---|
 | 80 percent | A warning shows on the product page and on **Runs** |
-| 100 percent | New runs wait as `WAITING_FOR_BUDGET`. Open runs finish |
+| 100 percent | New runs wait as `WAITING_FOR_BUDGET`. A follow-up on an open pull request waits too, and the pull request shows it. Open runs finish |
 
 The waiting runs start when an admin raises the budget, or when the next month starts.
 
@@ -60,7 +60,7 @@ The waiting runs start when an admin raises the budget, or when the next month s
 | **Silence limit (minutes)** | 10 | Factoree stops the silent session and tries once more. A session that still works gets at least 35 minutes. A second silence ends the run with `AGENT_HUNG`. For the implementer, the second try uses one repair, so with no repair left the run ends at once |
 | **Refiner criteria limit** | 20 | The run ends with `REFINEMENT_UNAVAILABLE` and asks you to split the issue |
 | **Repair budget (attempts)** | 2 | The next failed check, validation or review ends the run |
-| **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox. The time counts from the preparation of the sandbox, so keep the value above **Run time limit (minutes)** |
+| **Sandbox retention (hours)** | 24 | Factoree deletes the work sandbox. The time counts from the preparation of the sandbox, and starts again after a person answered a question of the run. Keep the value above **Run time limit (minutes)** |
 | **Automatic follow-ups per PR** | 3 | Factoree posts "Needs your attention" and starts no more automatic runs on the pull request |
 
 A silent session that uses the processor is not hung before 35 minutes. With Claude Code, the same holds for a session that waits for an open command. opencode does not report an open command. So with opencode, a command that is silent and uses no processor time, such as a wait for the network, ends the session at the silence limit.

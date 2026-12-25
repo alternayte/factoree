@@ -8,8 +8,7 @@ Factoree asks in the agent session of the Linear issue. Reply in the same sessio
 
 ## The rules of a question
 
-- Factoree asks one question at a time.
-- One [run](/reference/glossary/#run) asks at most 5 times.
+- Factoree asks one question at a time, in at most 5 rounds per [run](/reference/glossary/#run). After the fifth round with no clear answer, the run ends.
 - Each question waits at most 24 hours. Then the run ends.
 - The wait does not use the run time limit.
 - Your first reply after the question is the answer, so write all of it in one message.
@@ -43,7 +42,7 @@ Reply with one of the two items, or with `neither`. With no answer, the run ends
 
 "What observable behavior proves this work is done?"
 
-This question is rare: Factoree asks it when no criterion at all came out of the issue. Reply with a page state, an HTTP response or the exit code of a command. For example: "The library page shows `1 title` for one title." With no answer, the run ends with `VALIDATION_UNRESOLVED`. When the issue has criteria but no check can prove them, Factoree does not ask. The run ends with `VALIDATION_MANUAL_REQUIRED`.
+This question is rare: Factoree asks it when no criterion at all came out of the issue. Reply with a page state, an HTTP response or the exit code of a command. For example: "The library page shows `1 title` for one title." With no answer, the run ends with `VALIDATION_UNRESOLVED`. When the issue has criteria, Factoree does not ask this. If no check can prove one of them, the run ends with `VALIDATION_MANUAL_REQUIRED`.
 
 ### What the outcome is
 

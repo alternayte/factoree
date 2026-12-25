@@ -1,7 +1,7 @@
 // Takes the shots of the catalog, one after the other, from two installs that already run.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Browser } from "./browser.js";
+import { PAGE_WIDTH, WIDTH, type Browser } from "./browser.js";
 import type { Demo } from "./seed/index.js";
 import type { Shot, Stage } from "./shots.js";
 import type { Stack } from "./stack.js";
@@ -23,14 +23,10 @@ export const takeShots = async (browser: Browser, stack: Pick<Stack, "demo" | "f
       await shot.answers?.(stage);
       const install = shot.install === "fresh" ? stack.fresh : stack.demo;
       const url = `${install.url}${typeof shot.path === "string" ? shot.path : shot.path(demo.ids)}`;
-      await browser.open(url, shot.width);
-      if (shot.folded === true) {
-        await browser.foldSidebar(true);
-        await browser.open(url, shot.width);
-        await browser.foldSidebar(false);
-      }
+      const sidebar = shot.sidebar === true;
+      await browser.open(url, { sidebar, width: shot.width ?? (sidebar || shot.dialog === true ? WIDTH : PAGE_WIDTH) });
       await shot.before?.(stage);
-      const image = await browser.shoot({ crop: shot.crop ?? null, marks: shot.marks ?? [], height: shot.height ?? null, padding: shot.padding ?? 14, grow: shot.dialog !== true });
+      const image = await browser.shoot({ crop: shot.crop ?? (sidebar || shot.dialog === true ? null : ["main > div"]), marks: shot.marks ?? [], end: shot.end ?? null, columns: shot.columns ?? null, height: shot.height ?? null, padding: shot.padding ?? 14, grow: shot.dialog !== true });
       await shot.after?.(stage);
       await writeFile(join(folder, `${shot.name}.png`), image);
       console.log(`${shot.name} ${Math.round(image.byteLength / 1024)} KB`);

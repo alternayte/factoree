@@ -144,7 +144,7 @@ The message starts with `.factoree/config.yaml` and names the fault. Frequent ca
 | Message | Cause |
 |---|---|
 | "is not valid YAML" | An error in the indentation or in a quote |
-| "must not set" with a key | The key belongs to the product. Set it on the product page |
+| "must not set" with a key | The key belongs to the product. Set it on the product page. The block `agents` is the exception: Factoree accepts and ignores it |
 | "is invalid" with an unknown key | A spelling error, or a key at the wrong level |
 | "is invalid" with `preview.timeoutSeconds` | It is missing, or it is over 600 |
 | "is invalid" with `verify.commands` | The list is empty |

@@ -5,7 +5,7 @@ sidebar:
   order: 7
 ---
 
-Factoree runs the verify commands of the repository itself, in a new sandbox that no implementer touched. A command passes only when it ends with exit code 0. No agent takes part, and no agent output counts.
+Factoree runs the verify commands of the repository itself, in a new sandbox that no implementer touched. Each attempt gets a new one. The work sandbox holds what the agent left there, such as files, packages and processes, so a pass in it proves nothing about the patch. A command passes only when it ends with exit code 0. No agent takes part, and no agent output counts.
 
 **In:** the patch and its hash. **Out:** the result of each command, stored with its times, its exit code and the hashes of its output.
 

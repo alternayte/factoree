@@ -32,9 +32,6 @@ export const addressPicture = (): Promise<Buffer> =>
         text(74, 338, 14, "#1f2a24", "20457"),
         box(60, 384, 150, 42, "#2f6b4f"),
         text(84, 410, 15, "#ffffff", "Save address", 700),
-        box(500, 158, 340, 92, "#fdecea", "#e3a49c"),
-        text(520, 192, 15, "#8f2b1f", "500 Internal Server Error", 700),
-        text(520, 220, 13, "#8f2b1f", "PUT /api/addresses/7"),
       ].join(""),
     ),
   );

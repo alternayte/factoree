@@ -31,7 +31,7 @@ flowchart TD
     D --> C
     E --> C
     C -->|"finding, failed check or human decision"| G["PR follow-up run"]
-    C -->|"base moved"| H["Bring-current run"]
+    C -->|"base conflict, or an L4 merge needs the new base"| H["Bring-current run"]
     H -->|"conflict or failed check"| G
 ```
 
@@ -67,9 +67,9 @@ A PR follow-up run keeps the pull request and starts from its head. Three things
 - **A human decision.** This is a "request changes" review, a mention of Factoree by a person with write access, or a reply in Linear. It has no limit.
 - **A base conflict**, or a failed check after a clean merge of the base. It has no limit.
 
-Factoree first waits until the pull request is quiet for 2 minutes. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes. The run can start earlier, when each review app has finished.
+After a review, a failed check or a request of a person, Factoree first waits until the pull request is quiet for 2 minutes. A base conflict has no such wait. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes. The run can start earlier, when each review app has finished.
 
-A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. A blocker or a confirmed major of Sayso, and a finding that a person names, skip this step. When nothing is left to repair, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
+A fresh reviewer session reads the findings of review apps and keeps only those with a concrete defect. A blocker or a confirmed major of Sayso, a review app, skips this step. When a person requests a change and names a finding, the person decides, whatever this session says. When nothing is left to repair, an automatic run ends and changes nothing. A run whose decisions were only questions answers them and ends as `ANSWERED`.
 
 The run stops when a person pushes to the branch, or when the pull request merges or closes. One runs at a time per pull request.
 
@@ -94,7 +94,7 @@ A person can publish the last patch of a failed run as a draft pull request. Thi
 | [Setup run](/concepts/beyond/setup-runs/) | A person. Also Factoree, after merged app changes or a sandbox fault. | A pull request with the configuration of the repository |
 | [Retro](/concepts/beyond/retro/) | A schedule or a person | Nothing. It proposes findings. |
 | [Self retro](/concepts/beyond/retro/#self-retro) | A schedule or an install admin | Nothing. It proposes findings about Factoree. |
-| [Error watch](/concepts/beyond/error-watch/) (Preview) | Factoree, every 15 minutes, for a product with an enabled error source | Creates Linear issues. It delegates the reproduced ones. |
+| [Error watch](/concepts/beyond/error-watch/) (Preview) | Factoree, every 15 minutes, for an active product with an enabled error source | Creates Linear issues. It delegates the reproduced ones. |
 | [QA sweep](/concepts/beyond/qa-sweeps/) (Preview) | A schedule or a person | Creates and delegates Linear issues for proven, confirmed faults |
 | [Test review](/concepts/beyond/test-reviews/) (Preview) | A person, or a retro when the product allows it | Nothing. It proposes findings. |
 | Build-ahead | A new bootstrap key on the default branch | A new warm snapshot. No agent runs. |

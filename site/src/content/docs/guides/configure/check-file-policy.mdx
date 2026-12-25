@@ -55,7 +55,9 @@ A new test file is never a problem. For the test files that exist on the base br
 - **A deleted test file** falls under the policy. A test file that gets a name which is no test name counts as deleted.
 - **An edited test file** starts the [original tests run](/reference/glossary/#original-tests-run). Factoree puts the old version of the file back, keeps the new code, and runs the verify commands again, up to the one with the name `test`. When no command has this name, it runs all of them.
 
-When the old tests pass with the new code, the edit is harmless. One case differs: in a run that removes tests after a [test review](/guides/background/test-review/), the changed test files always fall under the policy. When they do not pass, the file falls under the policy.
+When the old tests pass with the new code, the edit is usually harmless. One case differs: in a run that removes tests after a [test review](/guides/background/test-review/), the changed test files always fall under the policy.
+
+The file also falls under the policy when the old tests do not pass. With `verify.testReport`, the same holds when a test of the old files did not run in the change, or when Factoree could not compare the two reports.
 
 A correct change can also break an old test. For example, a new text on a page breaks the test of the old text. Factoree cannot know if this is correct, so a person decides.
 

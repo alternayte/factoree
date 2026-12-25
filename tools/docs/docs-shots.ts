@@ -19,6 +19,8 @@ const FOLDER = fileURLToPath(new URL("../../site/src/assets/shots/", import.meta
 const ROUTES = fileURLToPath(new URL("../../ui/src/routes/", import.meta.url));
 /** The longest alt text of the site (site/README.md). */
 const MAX_ALT = 155;
+/** The browsers that work at the same time. */
+const BROWSERS = 4;
 
 /** The addresses of the pages of the UI. A route with no component, such as "/", only redirects. */
 const pagesOfUi = (): string[] =>
@@ -57,9 +59,9 @@ const main = async (names: readonly string[]): Promise<number> => {
 
   // A signal can come while one of them starts, so the stop waits for the start and then ends it.
   let starting: Promise<Stack> | null = null;
-  let opening: Promise<Browser> | null = null;
+  let opening: Promise<Browser>[] = [];
   const stop = async (): Promise<void> => {
-    await (await opening?.catch(() => null))?.close();
+    await Promise.all(opening.map(async (browser) => (await browser.catch(() => null))?.close()));
     await (await starting?.catch(() => null))?.stop();
   };
   let stopped = false;
@@ -74,9 +76,14 @@ const main = async (names: readonly string[]): Promise<number> => {
     const stack = await (starting = startStack());
     const demo = await seedDemo(stack);
     await Promise.all([stack.startApi(stack.demo), stack.startApi(stack.fresh)]);
-    const browser = await (opening = Browser.start());
     await mkdir(FOLDER, { recursive: true });
-    const failures = await takeShots(browser, stack, demo, names.length === 0 ? SHOTS : SHOTS.filter((shot) => names.includes(shot.name)), FOLDER);
+    const chosen = names.length === 0 ? SHOTS : SHOTS.filter((shot) => names.includes(shot.name));
+    // A shot that changes the install for every page, and puts it back after, works alone at the end.
+    const shared = chosen.filter((shot) => shot.after === undefined);
+    opening = Array.from({ length: Math.min(BROWSERS, Math.max(1, shared.length)) }, (_, place) => Browser.start(place));
+    const browsers = await Promise.all(opening);
+    const failures = (await Promise.all(browsers.map((browser, place) => takeShots(browser, stack, demo, shared.filter((_, index) => index % browsers.length === place), FOLDER)))).flat();
+    failures.push(...(await takeShots(browsers[0]!, stack, demo, chosen.filter((shot) => shot.after !== undefined), FOLDER)));
     if (names.length === 0) {
       // A picture that left the catalog leaves the site too. The folder live/ holds pictures of a real run.
       for (const file of readdirSync(FOLDER)) if (file.endsWith(".png") && !SHOTS.some((shot) => `${shot.name}.png` === file)) rmSync(join(FOLDER, file));

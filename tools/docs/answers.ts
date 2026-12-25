@@ -34,7 +34,7 @@ const setupStatus = (last: Part | null): GetSetupStatusResponse => {
     },
     linearApp: {
       done: done("linearApp"),
-      clientId: done("linearApp") ? "f0c1demo7a2b4c9e8d10" : null,
+      clientId: done("linearApp") ? "f0c17a2b4c9e8d10b356" : null,
       webhookUrl: `${PUBLIC_URL}/webhooks/linear`,
       installCallbackUrl: `${PUBLIC_URL}/api/linear/callback`,
       signInCallbackUrl: `${PUBLIC_URL}/api/auth/callback/linear`,

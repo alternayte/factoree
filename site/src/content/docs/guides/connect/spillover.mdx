@@ -33,7 +33,7 @@ Example: a Kiln host with priority 1 and the limit 6, and E2B with priority 2. A
 
 ## How a run gets its provider
 
-A run chooses one provider before it prepares its first sandbox. When its work sandbox is ready, it keeps that provider to its end, also for its check sandboxes.
+A run chooses one provider before it prepares its first sandbox. When its work sandbox is ready, it keeps that provider, also for its check sandboxes. Only when the run must replace its work sandbox, for example after a long wait for an answer, and the provider fails, does it choose again.
 
 1. Factoree takes the providers that are enabled, that the product allows, and that can give the size the repository needs.
 2. If the repository needs Docker, Factoree prefers the providers that run Docker.
@@ -52,7 +52,7 @@ A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs
 
 If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last work sprite create failed" with the reason.
 
-A run whose work sandbox is ready does not move to another provider.
+A run whose work sandbox is ready does not move to another provider while that sandbox lives.
 
 Factoree keeps one warm snapshot per repository on each Kiln and E2B provider that its product may use. A run on a provider with no snapshot starts cold, so every run on Fly Sprites does.
 

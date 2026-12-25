@@ -129,7 +129,7 @@ The Helm chart installs the API, the worker, the Temporal UI and a job that migr
    </TabItem>
    </Tabs>
 
-   The annotation is for [cert-manager](https://cert-manager.io), which makes the certificate. Without cert-manager, remove the annotation and create the TLS Secret `factoree-tls` yourself. Let the Ingress accept a request body of 5 MB. With ingress-nginx, the annotation is `nginx.ingress.kubernetes.io/proxy-body-size: 5m`.
+   The chart makes no Ingress until you set `ingress.enabled: true`. The annotation is for [cert-manager](https://cert-manager.io), which makes the certificate. Without cert-manager, remove the annotation and create the TLS Secret `factoree-tls` yourself. Let the Ingress accept a request body of 5 MB. With ingress-nginx, the annotation is `nginx.ingress.kubernetes.io/proxy-body-size: 5m`.
 
 5. Install the chart.
 

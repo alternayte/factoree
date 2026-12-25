@@ -17,12 +17,11 @@ flowchart TD
     A["Verify commands pass"] --> B["User validator writes the plan"]
     A --> C["Reviewer reads the patch"]
     B --> D["Factoree runs the checks"]
-    D --> E{"All pass?"}
-    C --> F{"Blocking finding?"}
-    E -- no --> R["Repair"]
-    F -- yes --> R
-    E -- yes --> G["Base run"]
-    F -- no --> G
+    D --> E{"A failed check or a blocking finding?"}
+    C --> E
+    E -->|yes| R["Repair"]
+    E -->|"no, but a check could not run"| X["The run ends: VALIDATION_BLOCKED"]
+    E -->|no| G["Base run"]
     G --> H["Publish"]
 ```
 
@@ -34,7 +33,7 @@ The [user validator](/reference/glossary/#user-validator) is a fresh agent in th
 |---|---|---|
 | `PASS` | Every step passed, and the required evidence exists. | The run continues. |
 | `FAIL` | A step failed, or required evidence is missing. Factoree usually runs a failed browser check a second time first. | [Repair](/concepts/run/repair/) |
-| `UNSTABLE` | A browser check failed, then passed in the same sandbox. | No repair. When nothing else failed, the pull request opens as a draft. |
+| `UNSTABLE` | A browser check failed, then passed in the same sandbox. | No repair. When nothing else failed, the pull request opens as a draft at every autonomy level. |
 | `BLOCKED` | Factoree could not run the check. | When no assertion failed, the run ends with [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked). |
 
 An [unstable assertion](/reference/glossary/#unstable-assertion) proves nothing. After a repair, Factoree also looks at the earlier attempts. When every failed assertion passed before with the same check, and the reviewer passes the change, these assertions are unstable too.

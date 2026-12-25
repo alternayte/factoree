@@ -15,15 +15,15 @@ The run ends when the pull request opens, but Factoree stays with the pull reque
 flowchart TD
     accTitle: The life of a pull request after the run
     accDescr: Factoree waits. A finding, a failed check or a human decision starts a PR follow-up run, which pushes a verified commit. A merge moves the issue to completed, and Factoree watches the deploys.
-    A["Pull request waits"] -- "review or failed check" --> B["Settle"]
+    A["Pull request waits"] -->|"review or failed check"| B["Settle"]
+    A -->|"base conflict"| D["Bring the branch current"]
     B --> C["PR follow-up run"]
-    C -- "verified commit or answer" --> A
-    A -- "base conflict" --> D["Bring the branch current"]
-    D -- "clean and checked" --> A
-    D -- "conflict or failed check" --> C
-    A -- merged --> E["Issue completed"]
-    E --> F["Watch the deploys"]
-    A -- "closed, not merged" --> G["Issue back to its earlier status"]
+    D -->|"conflict or failed check"| C
+    C --> P["New verified commit or an answer"]
+    D -->|"clean and checked"| P
+    P -->|"the wait starts again"| Q{"What does the person do?"}
+    Q -->|merge| E["Issue completed, Factoree watches the deploys"]
+    Q -->|close| G["Issue back to its earlier status"]
 ```
 
 ## The state check
@@ -41,7 +41,7 @@ Factoree writes one check named `Factoree` on each head commit: the [state check
 
 | Event | What Factoree does |
 |---|---|
-| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. A finding that Sayso proved, or that a person names, needs no triage. |
+| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. A finding that Sayso proved needs no triage. When a person requests a change and names a finding, the person decides, whatever the triage says. |
 | A failed CI check | The run gets the output of the check. A check that also fails on the base starts nothing. |
 | A [human decision](/reference/glossary/#human-decision) | It goes to the run without triage and has no limit. |
 
@@ -49,7 +49,7 @@ A human decision is a review that requests changes, a mention of Factoree, or a 
 
 A [PR follow-up run](/reference/glossary/#pr-follow-up-run) then works on the branch of the pull request. It freezes a new contract, passes every check of a normal run and pushes one new commit. It never force-pushes. When a comment only asks a question, the run answers and ends as `ANSWERED`.
 
-**Automatic follow-ups per PR** limits the runs that no person asked for: 3 by default. At the limit, Factoree asks for your attention in Linear and on the pull request.
+**Automatic follow-ups per PR** limits the runs that review findings and failed CI checks start: 3 by default. A run for a base conflict does not count. At the limit, Factoree asks for your attention in Linear and on the pull request.
 
 ## Conflicts with the base branch
 

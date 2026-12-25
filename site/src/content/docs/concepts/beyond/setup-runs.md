@@ -29,7 +29,7 @@ flowchart TD
 A workspace admin starts a setup from the product page. Factoree also starts one by itself in two cases:
 
 - **After app changes.** Every app-change issue of a setup ended, and at least one of their pull requests merged.
-- **After a sandbox fault.** A check of a run ran out of memory or disk.
+- **After a sandbox fault.** A preparation step or a check of a run ran out of memory or disk.
 
 One setup runs per repository at a time. A setup waits up to 6 hours for room on a sandbox provider. It does not count toward **Parallel runs**.
 
@@ -74,7 +74,7 @@ When a newer setup opens its pull request, it closes the older open one of the s
 
 Some parts need a change to the app itself, such as a hard-coded API URL. The setup agent may not make that change. It names it in the report.
 
-After a person merges the setup pull request, Factoree creates a Linear issue for each app change and delegates it by itself. Each issue then starts a [new run](/concepts/beyond/run-kinds/), which costs money. An `unchanged` setup has no pull request, so its issues start when it ends. Factoree creates no second issue for a change that an open issue already requests. You can choose one issue for all changes in **App change issues** on the product page.
+After a person merges the setup pull request, Factoree creates a Linear issue for each app change and delegates it by itself. Each issue then starts a [new run](/concepts/beyond/run-kinds/), which costs money. An `unchanged` setup has no pull request, so its issues start when it ends. A skipped setup creates no issue. Factoree creates no second issue for a change that an open issue already requests. You can choose one issue for all changes in **App change issues** on the product page.
 
 When all these issues ended and at least one pull request merged, a follow-up setup starts and tries the missing parts again.
 

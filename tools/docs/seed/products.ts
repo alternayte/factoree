@@ -217,7 +217,7 @@ export const seedProducts = async ({ prisma, masterKey, tenantId }: World): Prom
     name: "sentry",
     kind: "errors",
     endpoint: "https://mcp.sentry.dev/mcp",
-    headers: [{ name: "Authorization", value: "Bearer {secret:SENTRY_TOKEN}" }],
+    headers: [{ name: "Authorization", value: "Sentry-Bearer {secret:SENTRY_TOKEN}" }],
     queries: [{ name: "new-issues", tool: "search_issues", arguments: { query: "is:unresolved firstSeen:>{since}", limit: 25 } }],
     tickedTools: ["search_issues"],
   });

@@ -70,7 +70,7 @@ Open the product and go to **Context sources**.
 
 Two sources need one more step:
 
-- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, Factoree suggests nothing from the catalog. The refiner can still search the catalog when the product also has a source of another kind.
+- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, Factoree suggests nothing from the catalog. The refiner can still search and read the catalog when the product also has a source of another kind, but no document of the catalog then reaches the implementer.
 - **GitHub repository:** install the GitHub App on that repository. The installation must belong to this workspace. Factoree reads with a read-only token for that repository only, so you add no credential.
 
 The files that **Architecture documentation (optional)** names get architecture authority. A `context.authority` list in the `.factoree/config.yaml` of that repository adds to them.
@@ -129,7 +129,7 @@ Highest first.
 |---|---|
 | `accepted_adr` | A `.md` file in `adr/`, `adrs/`, `decisions/` or `architecture/`, or named `adr-NNN`, with the status Accepted. Factoree drops a Superseded, Deprecated or Rejected ADR. An ADR with no status, or Proposed or Draft, becomes `documentation`. |
 | `approved_architecture_specification` | Only an MCP or llms.txt source that you set to it. |
-| `architecture_documentation` | A `.md` file that `context.authority` in `.factoree/config.yaml` names. Also each OpenSpec spec, `openspec/specs/**/spec.md`. |
+| `architecture_documentation` | A `.md` file that `context.authority` in `.factoree/config.yaml` names, outside the directories for ADRs and tests. Also each OpenSpec spec, `openspec/specs/**/spec.md`. |
 | `repository_readme` | `README.md` at the root of the repository only. |
 | `documentation` | A `.md` file under `doc/` or `docs/` that `context.authority` does not name. The agents read it, but it never enters a conflict. |
 

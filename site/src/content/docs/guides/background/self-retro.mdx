@@ -42,7 +42,7 @@ The agent then reads the ended runs of this workspace. The model provider of the
 
 </Steps>
 
-<Shot name="self-retro-list" alt="The self retro page: its schedule, its agent, the switch for reports to the Factoree upstream, and the past self retros." />
+<Shot name="self-retro-list" alt="The self retro page: its schedule, its agent, the switch for reports to the Factoree upstream, and its status." />
 
 You can set the credential in the environment with `FACTOREE_SELF_RETRO_CREDENTIAL`. The field is then locked.
 
@@ -54,7 +54,9 @@ The self retro needs the source of the build. An image from the official Dockerf
 
 Open a self retro in the list.
 
-<Shot name="self-retro-detail" alt="One self retro: the numbers per release and per prompt version, and the changes it proposes to Factoree." />
+<Shot name="self-retro-detail" alt="One self retro: its facts, and the numbers per release and per prompt version." />
+
+<Shot name="self-retro-finding" alt="One self finding: its cause, the change, the prediction, the cited lines, and the buttons Report to Factoree and Dismiss." />
 
 - **Numbers** compares the runs per release and per version of the prompts: the human touches, the first-pass rate, the repairs, the hung sessions and the cost per run. It helps you to see if an upgrade made the runs better.
 - **Findings** has the proposals. Each one has a cause, a change, a prediction, the cited lines and the cited runs.

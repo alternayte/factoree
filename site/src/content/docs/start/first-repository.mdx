@@ -16,7 +16,7 @@ Factoree can change a repository after its default branch holds `.factoree/confi
 - The GitHub App is installed on the repository.
 - The repository [meets the requirements](/start/requirements/#a-repository): above all, one check that passes on a fresh clone.
 
-Start with a small repository that has tests. This page uses `alternayte/anthology`, a small web app for a reading library.
+Start with a small repository that has tests. This page uses `alternayte/anthology`, a small web app for a reading library. The pictures show the repositories of an invented company, Acme.
 
 ## Start the setup run
 
@@ -50,11 +50,11 @@ The [setup report](/reference/glossary/#setup-report) says what Factoree proved.
 | Not proven, so left out | The parts that failed, each with its reason. The file does not hold them. |
 | Fakes | The services that answer in place of an external API. |
 | App changes | The changes to your code that a part needs. The setup agent can write below `.factoree/` only, so it names them. |
-| Network | Each host that the sandbox refused. |
+| Network | Each host that the bootstrap reached, and each host that the sandbox of the setup agent refused. |
 
 A partial result is useful. A repository with a bootstrap and one verify command can take issues. A preview lets Factoree also check a page in a browser, so it is the most useful part to add next.
 
-When a refused host is the cause, select the button that adds the host to the allow list of the product. The setup then starts again.
+When a refused host is the cause, select the button that adds the host to the allow list of the product. The setup then starts again. A host that only the proof missed has no button. Add it in **Allowed domains** of the product.
 
 ## Merge the pull request
 
@@ -72,7 +72,7 @@ When the report has app changes, Factoree creates and delegates a Linear issue f
 
 ## Accept a repository
 
-A repository that already has a `.factoree/config.yaml` with the slug of your product shows **waits for acceptance**, when the product is active. A pending product takes it at once. The file is only a claim: anyone who can push to the repository can write it. The row shows the commit of the file and the secrets that it asks for.
+A repository that already has a `.factoree/config.yaml` with the slug of your product shows **waits for acceptance**, when the product is active. A pending product takes it at once. The file is only a claim: anyone who can push to the repository can write it. The row shows the hash of the file and the secrets that it asks for.
 
 Select **Accept** or **Reject**. Runs change only an accepted repository. A repository that you set up from the product page needs no acceptance.
 

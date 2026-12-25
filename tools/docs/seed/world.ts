@@ -39,7 +39,7 @@ export const seedInstallSettings = async (prisma: FactoreePrismaClient, masterKe
       webhookSecret: "demo-webhook-secret",
       apiBaseUrl: githubApiUrl,
     },
-    linear: { clientId: "f0c1demo7a2b4c9e8d10", clientSecret: "demo-linear-secret", webhookSecret: "demo-linear-webhook-secret" },
+    linear: { clientId: "f0c17a2b4c9e8d10b356", clientSecret: "demo-linear-secret", webhookSecret: "demo-linear-webhook-secret" },
   });
 };
 

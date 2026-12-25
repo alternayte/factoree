@@ -27,16 +27,20 @@ export interface Shot {
   /** Clicks and fills on the open page. */
   before?: (stage: Stage) => Promise<void>;
   after?: (stage: Stage) => Promise<void>;
-  /** The elements that the picture holds. Without it the picture is the whole screen. */
+  /** The elements that the picture holds. Without it the picture is the content of the page. */
   crop?: readonly string[];
   /** The controls that get a numbered marker, in the order of the text. */
   marks?: readonly string[];
-  /** Cuts a long page at this height, in CSS pixels. */
+  /** The picture ends below this element, so a long page or list ends at a whole part. */
+  end?: string;
+  /** The picture ends after this column of its table, when the text needs only the first ones. */
+  columns?: number;
+  /** Cuts a long text at this height, in CSS pixels. */
   height?: number;
   padding?: number;
-  /** Folds the sidebar, for a table that needs the width. */
-  folded?: true;
-  /** A wider window than 1280 pixels, for the crop of a table that scrolls sideways. */
+  /** Shows the sidebar of the page too. */
+  sidebar?: true;
+  /** Another window than PAGE_WIDTH in browser.ts, for a table that scrolls sideways. */
   width?: number;
   /** An open dialog stands in the middle of the window, so the window does not grow to the page. */
   dialog?: true;
@@ -108,22 +112,22 @@ const install = sections("/settings/install", "/settings/install");
 const retro = sections("/retro/$retroId", page("/retro", "retro"));
 
 const SETUP: Shot[] = [
-  { name: "setup-token", route: "/setup", path: "/setup", install: "fresh", signedOut: true, height: 480, shows: "The first page of a new install. It asks for the one-time setup token from the API log." },
-  wizard("setup-requirements", null, "Step 1 of the setup wizard. It names what Factoree needs: a Linear workspace and a GitHub account. The other steps stand at the left.", { height: 460 }),
+  { name: "setup-token", route: "/setup", path: "/setup", install: "fresh", signedOut: true, crop: [".card"], shows: "The first page of a new install. It asks for the one-time setup token from the API log." },
+  wizard("setup-requirements", null, "Step 1 of the setup wizard. It names what Factoree needs: a Linear workspace and a GitHub account. The other steps stand at the left.", { sidebar: true, width: 900, height: 420 }),
   wizard("setup-github-app", null, "Step 2, GitHub App: the App name, the GitHub organization, the two GitHub URLs and the button that creates the App on GitHub.", {
     before: then(step(2), fill({ "field:App name": "Factoree Acme", "field:Organization": "acme" })),
     marks: ["field:App name", "field:Organization", "button:Create the App on GitHub"],
   }),
-  wizard("setup-github-app-done", "githubApp", "The GitHub App step after GitHub created the App factoree-acme. The step has a check mark.", { height: 860, before: step(2) }),
+  wizard("setup-github-app-done", "githubApp", "The GitHub App step after GitHub created the App factoree-acme. The step has a check mark.", { before: step(2) }),
   wizard("setup-linear-urls", "githubApp", "The three URLs to register in the Linear app: the install callback, the sign-in callback and the webhook URL.", { crop: ["section:1. Register"] }),
   wizard("setup-linear", "githubApp", "Step 3, Linear app: the callback URLs, the credentials form and the install button, which is off until the credentials are stored.", {
-    before: fill({ "field:Client ID": "f0c1demo7a2b4c9e8d10", "field:Client secret": "docs-client-secret", "field:Webhook signing secret": "docs-webhook-secret" }),
+    before: fill({ "field:Client ID": "f0c17a2b4c9e8d10b356", "field:Client secret": "docs-client-secret", "field:Webhook signing secret": "docs-webhook-secret" }),
     marks: ["section:1. Register", "field:Client ID", "field:Client secret", "field:Webhook signing secret", "button:Store the credentials"],
   }),
   wizard("setup-linear-stored", "linearApp", "The Linear step with stored credentials. The next action is the button Install in Linear.", { crop: ["section:2. Store", "section:3. Install"] }),
   wizard("setup-linear-done", "linearInstall", "The Linear step after the install in the Linear workspace Acme.", { before: step(3), crop: ["section:3. Install"] }),
-  wizard("setup-github-install", "linearInstall", "Step 4, GitHub App install: the button Install on GitHub, and a field for an installation id when GitHub does not return.", { height: 560 }),
-  wizard("setup-github-install-done", "githubInstall", "The GitHub App install step after the install on the account acme.", { height: 560, before: step(4) }),
+  wizard("setup-github-install", "linearInstall", "Step 4, GitHub App install: the button Install on GitHub, and a field for an installation id when GitHub does not return."),
+  wizard("setup-github-install-done", "githubInstall", "The GitHub App install step after the install on the account acme.", { before: step(4) }),
   wizard("setup-sandbox-kiln", "githubInstall", "Step 5, sandbox provider, with Kiln: the Kiln URL, the API key, the live sandbox limit and the sandbox size.", {
     before: fill({ "field:Kiln URL": "https://kiln.acme.example", "field:API key": "docs-kiln-key", "field:Live sandbox limit": "12" }),
     marks: ["field:Provider", "field:Kiln URL", "field:API key", "field:Live sandbox limit"],
@@ -138,44 +142,43 @@ const SETUP: Shot[] = [
     marks: ["field:Linear team", "field:Default autonomy", "field:Model", "field:Model key name", "field:Cost cap per run"],
   }),
   wizard("setup-product-done", "product", "The product step after the first product, anthology, exists. The form can add another one.", { before: step(6) }),
-  wizard("setup-finish", "product", "Step 7, Finish. Every step has a check mark, and the button Finish setup ends the setup token.", { height: 460 }),
+  wizard("setup-finish", "product", "Step 7, Finish. Every step has a check mark, and the button Finish setup ends the setup token."),
   { name: "setup-github-created", route: "/setup/github/created", path: "/setup/github/created", install: "fresh", signedOut: true, shows: "The page after GitHub creates the App, when GitHub returned no code. It links back to the setup.", crop: [".card"], answers: answerSetup(null) },
   { name: "setup-github-installed", route: "/setup/github/installed", path: "/setup/github/installed", install: "fresh", signedOut: true, shows: "The page after the install of the GitHub App, when GitHub returned no installation id. It links back to the setup.", crop: [".card"], answers: answerSetup("linearInstall") },
-  { name: "sign-in", route: "/sign-in", path: "/sign-in", signedOut: true, height: 420, shows: "The sign-in page with the button Sign in with Linear." },
+  { name: "sign-in", route: "/sign-in", path: "/sign-in", signedOut: true, crop: [".card"], shows: "The sign-in page with the button Sign in with Linear." },
   { name: "sign-in-refused", route: "/sign-in", path: "/sign-in?error=not_a_member", signedOut: true, crop: [".card"], shows: "The sign-in page after Factoree refused a person who is not a member of the Linear workspace." },
 ];
 
 const RUNS: Shot[] = [
-  { name: "runs-list", route: "/runs", path: "/runs", folded: true, height: 1042, shows: "The runs of the workspace, newest first, with the status, the product, the repairs, the cost, the duration and the target repository." },
-  { name: "runs-list-failed", route: "/runs", path: "/runs?status=FAILED", folded: true, shows: "The runs list with the status filter on FAILED. Each row names the failure reason." },
-  { name: "run-page", route: "/runs/$runId", path: page("/runs", "story"), height: 897, shows: "The page of the run for FAC-107, ready for a human at the first attempt: the facts at the left, the stages at the right and the events below." },
-  { name: "run-header", route: "/runs/$runId", path: page("/runs", "story"), crop: ["main header"], shows: "The header of a run: the Linear issue, the title, the status READY_FOR_HUMAN and the product." },
+  { name: "runs-list", route: "/runs", path: "/runs", crop: ["main select", "main table"], columns: 5, end: "main tbody tr:nth-child(7)", shows: "The runs of the workspace, newest first, with the status, the product, the repairs, the cost, the duration and the target repository." },
+  { name: "runs-list-failed", route: "/runs", path: "/runs?status=FAILED", crop: ["main select", "main table"], columns: 5, shows: "The runs list with the status filter on FAILED. Each row names the failure reason." },
+  { name: "run-page", route: "/runs/$runId", path: page("/runs", "story"), end: "section:Stages", shows: "The page of the run for FAC-107, ready for a human at the first attempt: the facts at the left, the stages at the right and the events below." },
   run("run-facts", "Run", "The facts of a run: 14 minutes 57 seconds, 0.0389 dollars, 0 of 2 repairs, autonomy L3, and the target with its pull request."),
   run("run-stages", "Stages", "The stages of a run in order with their times. The validator and the reviewer work at the same time, and the base run is the longest stage."),
   run("run-events", "Events", "The events of a run: Factoree runs the checks at the base commit, and the run ends READY_FOR_HUMAN."),
-  run("run-sessions", "Agent sessions", "The agent sessions of a run, one row per session, with the role, the model, the tokens, the cost and the end.", { width: 1720 }),
+  run("run-sessions", "Agent sessions", "The agent sessions of a run, one row per session, with the role, the model, the end and the time.", { width: 1200, columns: 7 }),
   run("run-transcripts", "Transcripts", "The kept transcripts of a run, one link per agent session."),
   run("run-criteria", "Assertions", "The five frozen criteria of a run. Each one passed its browser check at the first attempt."),
   repaired("run-findings", "Review findings", "The finding of the reviewer: one note with low severity, which does not block the pull request."),
   repaired("run-context-search", "Context search", "What the refiner searched and read in the context sources of the product, and which reads reach the implementer."),
-  run("run-artifacts", "Artifacts", "The stored evidence of a run: each screenshot, video and log with its size and its open link.", { height: 760 }),
-  { name: "run-repair", route: "/runs/$runId", path: page("/runs", "repaired"), height: 965, shows: "A run with one repair. The stages of attempt 2 follow a failed validation, and the run is ready for a human." },
+  run("run-artifacts", "Artifacts", "The stored evidence of a run: each screenshot, video and log with its size and its open link.", { end: "section:Artifacts >> li:nth-child(6)" }),
+  { name: "run-repair", route: "/runs/$runId", path: page("/runs", "repaired"), end: "section:Stages", shows: "A run with one repair. The stages of attempt 2 follow a failed validation, and the run is ready for a human." },
   repaired("run-repair-criteria", "Assertions", "The result of each frozen criterion in both attempts. VAL-API-002 fails in attempt 1 and passes in attempt 2."),
-  { name: "run-transcript", route: "/runs/$runId/transcripts/$role/$attempt", path: (ids) => `/runs/${ids["story"]}/transcripts/implementer/1`, height: 1066, shows: "The transcript of the first implementer session: the text of the agent, each tool call and its output." },
-  { name: "run-failed", route: "/runs/$runId", path: page("/runs", "failed"), height: 912, shows: "A failed run. The box Why it ended names the failed check and a host that the sandbox could not reach." },
+  { name: "run-transcript", route: "/runs/$runId/transcripts/$role/$attempt", path: (ids) => `/runs/${ids["story"]}/transcripts/implementer/1`, end: "section:Timeline >> li:nth-child(5)", shows: "The transcript of the first implementer session: the text of the agent, each tool call and its output." },
+  { name: "run-failed", route: "/runs/$runId", path: page("/runs", "failed"), end: "alert:Why it ended", shows: "A failed run. The box Why it ended names the failed check and a host that the sandbox could not reach." },
   { name: "run-failed-diagnosis", route: "/runs/$runId", path: page("/runs", "failed"), crop: ["alert:Why it ended"], shows: "The diagnosis of a failed run: the reason, the event that caused it and the host that the allow list does not hold." },
   { name: "run-failed-events", route: "/runs/$runId", path: page("/runs", "failed"), crop: ["section:Events"], shows: "The events of a failed run, with the output tail of the failed check and the hosts that the sandbox refused." },
+  { name: "run-failed-header", route: "/runs/$runId", path: page("/runs", "failed"), crop: ["main header"], shows: "The header of a failed run: the status FAILED and the end reason VERIFICATION_FAILED beside it." },
   { name: "run-draft-dialog", route: "/runs/$runId", path: page("/runs", "failed"), dialog: true, before: click("button:Publish as draft"), crop: ["dialog[open]"], shows: "The dialog that publishes the last patch of a failed run as a draft pull request." },
   { name: "run-stop-dialog", route: "/runs/$runId", path: page("/runs", "implementing"), dialog: true, before: click("button:Stop run"), crop: ["dialog[open]"], shows: "The dialog that stops a run. It says what Factoree keeps and what it deletes." },
-  { name: "run-waiting", route: "/runs/$runId", path: page("/runs", "waiting"), height: 702, shows: "A run that waits for blockers. It names the open Linear issue that blocks the work item." },
-  { name: "run-queued", route: "/runs/$runId", path: page("/runs", "queued"), height: 570, shows: "A queued run. The product already has its largest number of parallel runs." },
-  { name: "run-implementing", route: "/runs/$runId", path: page("/runs", "implementing"), height: 626, shows: "A run at work in the stage IMPLEMENTING, with the button Stop run." },
+  { name: "run-waiting", route: "/runs/$runId", path: page("/runs", "waiting"), end: "alert:Waiting for blockers", shows: "A run that waits for blockers. It names the open Linear issue that blocks the work item." },
+  { name: "run-implementing", route: "/runs/$runId", path: page("/runs", "implementing"), end: "section:Run", shows: "A run at work in the stage IMPLEMENTING, with the button Stop run." },
 ];
 
 const PRODUCTS: Shot[] = [
-  { name: "products-list", route: "/products", path: "/products", height: 570, shows: "The products of the workspace: Anthology, Shop and Payments, each with its Linear team, autonomy level and model." },
+  { name: "products-list", route: "/products", path: "/products", shows: "The products of the workspace: Anthology, Shop and Payments, each with its Linear team, autonomy level and model." },
   { name: "products-new", route: "/products", path: "/products", answers: answerTeams, before: then(click("button:New product"), fill({ "section:New product >> field:Linear team": "WHS" })), crop: ["section:New product"], shows: "The form for a new product. The Linear team Warehouse gives the slug and the name." },
-  { name: "products-page", route: "/products/$productId", path: page("/products", "anthology"), height: 1060, shows: "The page of the product Anthology: the general settings, the agents per role, the policy, the limits and the cost limits." },
+  { name: "products-page", route: "/products/$productId", path: page("/products", "anthology"), end: "section:Agents per role >> li:nth-child(4)", shows: "The page of the product Anthology: the general settings, the agents per role, the policy, the limits and the cost limits." },
   { name: "products-copy", route: "/products/$productId", path: page("/products", "shop"), answers: answerTeams, before: then(click("button:Copy product"), fill({ "section:Copy Shop >> field:Linear team": "WHS" })), crop: ["section:Copy Shop"], shows: "The form that copies the product Shop to the Linear team Warehouse, with its settings, secrets and context sources." },
   anthology("products-general", "General", "The general settings of a product: its name and the repository with the skills of the organization."),
   shop("products-agents", "Agents per role", "The coding agent, the model and the effort of each role. The implementer uses Claude Opus 5.6, and other roles keep the default."),
@@ -189,19 +192,20 @@ const PRODUCTS: Shot[] = [
   shop("products-review-apps", "Review apps", "The muted review apps of a product and the switch for the early Sayso review."),
   shop("products-skill-registry", "Skill registry", "The settings of the skill registry: its URL, the set and the service key."),
   shop("products-retro-data", "Retro data", "The switches for kept transcripts, web research and automatic test reviews, with the two retention times."),
-  shop("products-repositories", "Repositories", "The repositories of a product: one waits for acceptance, two are configured, and one has no config.", { width: 1420, folded: true, before: lift }),
-  shop("products-repository-accept", "Repositories", "A repository that claims the product and waits, with the buttons Accept and Reject.", { width: 1420, folded: true, padding: 0, crop: ["section:Repositories >> row:acme/storefront-theme"] }),
-  shop("products-setup-report", "Repositories", "The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes.", { width: 1420, folded: true, before: then(click("section:Repositories >> row:acme/shop-web >> button:Report"), lift) }),
-  shop("products-setup-hosts", "Repositories", "The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list.", { width: 1420, folded: true, answers: answerDerivedHosts, before: then(click("section:Repositories >> row:acme/warehouse-sync >> button:Set up"), lift) }),
-  { name: "products-setup-history", route: "/products/$productId/setups", path: (ids) => `/products/${ids["anthology"]}/setups?repository=alternayte%2Fanthology`, width: 1560, folded: true, crop: ["section:Setup history"], shows: "Every setup run of alternayte/anthology with its state, its times, its cost and its tokens. The newest one skipped its session." },
+  shop("products-repositories", "Repositories", "The repositories of a product: one waits for acceptance, two are configured, and one has no config.", { width: 1040, columns: 4, before: lift }),
+  shop("products-repository-accept", "Repositories", "A repository that claims the product and waits, with the buttons Accept and Reject.", { width: 1240, padding: 0, crop: ["section:Repositories >> row:acme/storefront-theme"] }),
+  shop("products-setup-report", "Repositories", "The report of a setup run per part: the parts that Factoree proved, the parts that failed with the reason, and the app changes.", { width: 900, crop: ["section:Repositories >> button:Add telemetry.nextjs.org to product allow list", "section:Repositories >> pre"], height: 545, before: then(click("section:Repositories >> row:acme/shop-web >> button:Report"), lift) }),
+  shop("products-setup-hosts", "Repositories", "The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list.", { crop: ["section:Repositories >> text:The repository's committed files", "section:Repositories >> button:Start setup of acme/warehouse-sync"], answers: answerDerivedHosts, before: then(click("section:Repositories >> row:acme/warehouse-sync >> button:Set up"), lift) }),
+  { name: "products-setup-history", route: "/products/$productId/setups", path: (ids) => `/products/${ids["anthology"]}/setups?repository=alternayte%2Fanthology`, width: 1100, columns: 7, crop: ["section:Setup history"], shows: "Every setup run of alternayte/anthology with its state, its times, its cost and its tokens. The newest one skipped its session." },
   shop("products-secrets", "Secrets", "The secrets of a product by name and kind. Factoree stores each value encrypted and never shows it."),
   shop("products-secret-new", "Secrets", "The form for a new secret: its name, its value and its kind.", { before: then(click("section:Secrets >> button:Add secret"), fill({ "section:Secrets >> field:Name": "MAPS_API_KEY", "section:Secrets >> field:Value": "docs-secret-value" })) }),
-  shop("products-agent-sessions", "Recent agent sessions", "The newest agent sessions of a product, with the role, the model and the effort that each one used.", { width: 1500 }),
+  shop("products-agent-sessions", "Recent agent sessions", "The newest agent sessions of a product, with the role, the model and the effort that each one used."),
   shop("products-host-credentials", "Host credentials", "Three host credentials. The host npm.acme.example refuses its header, and Factoree shows the last answer."),
   shop("products-host-credential-new", "Host credentials", "The form for a host credential: the kind, the host, the secret and the redirect hosts.", {
+    crop: ["section:Host credentials >> form"],
     before: then(
       click("section:Host credentials >> button:Add credential"),
-      fill({ "section:Host credentials >> field:Host": "maven.acme.example", "section:Host credentials >> field:Path prefix": "/releases/", "section:Host credentials >> field:Secret": "docs-secret-value" }),
+      fill({ "section:Host credentials >> field:Host": "npm.pkg.github.com", "section:Host credentials >> field:Header name": "Authorization", "section:Host credentials >> field:Secret": "docs-secret-value", "section:Host credentials >> field:Redirect hosts": "pkg-npm.githubusercontent.com\nnpmregistryv2prod.blob.core.windows.net" }),
     ),
   }),
   shop("products-registry-mappings", "Registry mappings", "Two registry mappings: a URL prefix and a Go module path that point a private source to a host the sandbox can reach."),
@@ -229,55 +233,58 @@ const PRODUCTS: Shot[] = [
     ),
   }),
   shop("products-details", "Details", "The ids of a product and the date of its creation."),
-  { name: "products-attention", route: "/products/$productId", path: page("/products", "shop"), crop: ["alert:The GitHub App lacks", "alert:A host refuses"], shows: "Two notices at the top of a product: missing GitHub App permissions and a refused host credential." },
+  { name: "products-attention", route: "/products/$productId", path: page("/products", "shop"), crop: ["alert:A host refuses"], shows: "The notice at the top of a product whose host credential is refused. It names the host." },
   anthology("products-agents-opencode", "Agents per role", "The agents of a product that runs a low-cost DeepSeek model through opencode for almost every role."),
 ];
 
 const OBSERVE: Shot[] = [
-  { name: "pull-requests-list", route: "/pull-requests", path: "/pull-requests", folded: true, height: 1044, shows: "The pull requests that Factoree published, with the state, the checks, the review and the next step of each one." },
-  { name: "results-page", route: "/results", path: "/results", height: 1238, shows: "The results of 30 days: the throughput, the time and the quality of all products, with one bar per week." },
-  { name: "results-product", route: "/results", path: (ids) => `/results?product=${ids["shop"]}`, height: 652, shows: "The results of the product Shop only, with the product filter and the period." },
+  { name: "pull-requests-list", route: "/pull-requests", path: "/pull-requests", width: 1040, columns: 5, crop: ["main table"], end: "main tbody tr:nth-child(6)", shows: "The pull requests that Factoree published, with the state, the checks, the review and the next step of each one." },
+  { name: "results-page", route: "/results", path: "/results", end: "section:Throughput", shows: "The results of 30 days: the throughput, the time and the quality of all products, with one bar per week." },
+  { name: "results-product", route: "/results", path: (ids) => `/results?product=${ids["shop"]}`, end: "section:Throughput", shows: "The results of the product Shop only, with the product filter and the period." },
   { name: "results-cost", route: "/results", path: "/results", crop: ["section:Cost"], shows: "The cost of the agent sessions: per run, per merged pull request, per model and per role." },
   { name: "results-human-touches", route: "/results", path: "/results", crop: ["section:Human touches"], shows: "How often a human touched a run, by kind." },
-  { name: "floor-live", route: "/floor", path: "/floor", dialog: true, shows: "The factory floor, live. Each product is one line from the intake to the deploy gate, and each crate is one run." },
+  { name: "floor-live", route: "/floor", path: "/floor", dialog: true, width: 1000, before: click("button:Zoom in"), shows: "The factory floor, live. Each product is one line from the intake to the deploy gate, and each crate is one run." },
   { name: "floor-line", route: "/floor", path: "/floor", dialog: true, padding: 0, crop: ["main"], before: click("button:Zoom in", "button:Zoom in", "button:Zoom in"), shows: "The lines of the factory floor, close. The agents at work show their role and their last tool." },
-  { name: "floor-run", route: "/floor", path: (ids) => `/floor?run=${ids["implementing"]}`, dialog: true, shows: "The panel of one run on the factory floor, with its stages, its agent sessions and its events." },
-  { name: "floor-replay", route: "/floor", path: "/floor", dialog: true, before: then(click("button:Replay"), async ({ browser }) => { await browser.run(`const at = window.__shots.need("[aria-label='Replay position']"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(at, String(Number(at.min) + (Number(at.max) - Number(at.min)) * 0.55)); at.dispatchEvent(new Event("input", { bubbles: true })); return null;`); await browser.settle(); }), shows: "The factory floor in a replay of the last day, with the play button, the speed and one mark per run on the time bar." },
+  { name: "floor-run", route: "/floor", path: (ids) => `/floor?run=${ids["implementing"]}`, dialog: true, width: 1100, shows: "The panel of one run on the factory floor, with its stages, its agent sessions and its events." },
+  { name: "floor-replay", route: "/floor", path: "/floor", dialog: true, before: then(click("button:Replay", "button:Zoom in"), async ({ browser }) => { await browser.run(`const at = window.__shots.need("[aria-label='Replay position']"); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; set.call(at, String(Number(at.min) + (Number(at.max) - Number(at.min)) * 0.985)); at.dispatchEvent(new Event("input", { bubbles: true })); return null;`); await browser.settle(); }), width: 1000, shows: "The factory floor in a replay of the last day, with the play button, the speed and one mark per run on the time bar." },
 ];
 
 const FINDINGS: Shot[] = [
-  { name: "retro-list", route: "/retro", path: "/retro", answers: answerNextRetro, shows: "The retro page: the schedule, the products in scope, the agent, the cost cap, and the list of retros and test reviews." },
+  { name: "retro-list", route: "/retro", path: "/retro", answers: answerNextRetro, end: "section:Status", shows: "The retro page: the schedule, the products in scope, the agent, the cost cap, and the list of retros and test reviews." },
   { name: "retro-settings", route: "/retro", path: "/retro", answers: answerNextRetro, crop: ["section:Settings", "section:Status"], shows: "The retro settings: a weekly schedule on Monday at 06:00, the products in scope, the retro agent and the cost cap." },
-  { name: "retro-detail", route: "/retro/$retroId", path: page("/retro", "retro"), height: 1155, shows: "One retro with its facts and the measured numbers of each product." },
+  { name: "retro-detail", route: "/retro/$retroId", path: page("/retro", "retro"), shows: "One retro with its facts and the measured numbers of each product." },
   retro("retro-findings", "Findings", "The findings of a retro. Each one cites its runs or signal results, and a human creates the issue or dismisses it."),
   retro("retro-products", "Products", "The first-pass rate, the repairs, the hung sessions and the cost per run of each product that the retro read."),
   retro("retro-research", "Web research", "The web search and the page that the retro agent read through the retro gateway."),
   { name: "retro-signal-result", route: "/retro/signal-results/$resultId", path: page("/retro/signal-results", "signal"), shows: "The stored result of the query checkout-funnel, which a finding of the retro cites." },
   { name: "retro-web-result", route: "/retro/web-results/$resultId", path: page("/retro/web-results", "web"), shows: "The stored text of a web page that a finding of the retro cites." },
-  { name: "retro-test-review", route: "/retro/test-reviews/$reviewId", path: page("/retro/test-reviews", "testReview"), height: 960, shows: "A test review of acme/shop-api: three measured runs of the tests and the slowest tests." },
+  { name: "retro-test-review", route: "/retro/test-reviews/$reviewId", path: page("/retro/test-reviews", "testReview"), crop: ["section:Measurement"], shows: "A test review of acme/shop-api: three measured runs of the tests and the slowest tests." },
   { name: "retro-test-review-proposals", route: "/retro/test-reviews/$reviewId", path: page("/retro/test-reviews", "testReview"), crop: ["section:Proposals"], shows: "The proposals of a test review: a speed-up of 58 percent, a removal with its fault check, and a removal that Factoree dropped." },
-  { name: "errors-list", route: "/errors", path: "/errors", folded: true, height: 640, shows: "The errors that error watch chose, each with its state, its events, its issue and the count after the deploy." },
-  { name: "errors-detail", route: "/errors/$errorId", path: page("/errors", "error"), shows: "One production error: the cause with its cited lines, the reproduction, the issue and the count after the deploy." },
+  { name: "errors-list", route: "/errors", path: "/errors", width: 1040, crop: ["main select", "main table"], shows: "The errors that error watch chose, each with its state, its events, its issue and the count after the deploy." },
+  { name: "errors-detail", route: "/errors/$errorId", path: page("/errors", "error"), end: "section:Investigations", shows: "One production error: the cause with its cited lines, the reproduction, the issue and the count after the deploy." },
   { name: "errors-cause", route: "/errors/$errorId", path: page("/errors", "error"), crop: ["section:Investigations"], shows: "The cause that the investigator named, the lines that Factoree checked, and the reproduction that failed twice." },
-  { name: "errors-choose-repository", route: "/errors/$errorId", path: page("/errors", "errorChoose"), height: 779, shows: "An error with no known repository. A person chooses the repository, or dismisses the error." },
-  { name: "errors-inconclusive", route: "/errors/$errorId", path: page("/errors", "errorInconclusive"), shows: "An error whose investigation is inconclusive, with the reason and the cost." },
-  { name: "qa-list", route: "/qa", path: (ids) => `/qa?product=${ids["shop"]}`, shows: "The QA page of the product Shop: the findings, the newest sweeps and the areas that the mapper listed." },
-  { name: "qa-finding", route: "/qa/$findingId", path: page("/qa", "qaFault"), shows: "A QA finding with its screenshot, the three runs that failed the same way, and the answer of the refuter." },
+  { name: "errors-choose-repository", route: "/errors/$errorId", path: page("/errors", "errorChoose"), before: fill({ "section:Choose a repository >> select": "acme/shop-api" }), end: "section:Choose a repository", shows: "An error with no known repository. A person chooses the repository, or dismisses the error." },
+  { name: "errors-inconclusive", route: "/errors/$errorId", path: page("/errors", "errorInconclusive"), end: "section:Investigations", shows: "An error whose investigation is inconclusive, with the reason and the cost." },
+  { name: "qa-list", route: "/qa", path: (ids) => `/qa?product=${ids["shop"]}`, end: "main table", shows: "The QA page of the product Shop: the findings, the newest sweeps and the areas that the mapper listed." },
+  { name: "qa-finding", route: "/qa/$findingId", path: page("/qa", "qaFault"), end: "section:Screenshot", shows: "A QA finding with its screenshot, the three runs that failed the same way, and the answer of the refuter." },
+  { name: "qa-finding-proof", route: "/qa/$findingId", path: page("/qa", "qaFault"), crop: ["section:Runs", "section:Refuter"], shows: "The proof of a QA finding: three runs that failed the same way, and the refuter that read the code and says Real." },
+  { name: "qa-sweeps", route: "/qa", path: (ids) => `/qa?product=${ids["shop"]}`, crop: ["section:Sweeps"], shows: "The newest sweeps of a product, each with its state, its cost, its areas and the commits that it covered." },
   { name: "qa-finding-look", route: "/qa/$findingId", path: page("/qa", "qaLook"), shows: "A QA finding about the look of a page on a phone. No check proves it, so a person decides." },
   { name: "qa-finding-expectation", route: "/qa/$findingId", path: page("/qa", "qaExpectation"), shows: "A QA finding about an expectation, with the document that states it and the buttons Create issue and Dismiss." },
-  { name: "benchmarks-list", route: "/benchmarks", path: "/benchmarks", height: 570, shows: "The benchmarks of the workspace with the models, the trials and the cost." },
+  { name: "benchmarks-list", route: "/benchmarks", path: "/benchmarks", shows: "The benchmarks of the workspace with the models, the trials and the cost." },
   { name: "benchmarks-new", route: "/benchmarks", path: (ids) => `/benchmarks?product=${ids["shop"]}`, answers: answerBenchmarkSetup, before: then(configure(2, "Claude Code", "claude-sonnet-5-6"), configure(3, "opencode", "zai/glm-5.4"), fill({ "field:Cost cap in USD": "150" })), crop: ["section:New benchmark"], shows: "The form for a new benchmark: the checked past runs, the configurations, the trials per pair and the cost cap." },
-  { name: "benchmarks-result", route: "/benchmarks/$benchmarkId", path: page("/benchmarks", "benchmark"), shows: "The result of a benchmark: three models on five past runs, with the trials that passed, the repairs, the cost and the time." },
-  { name: "self-retro-list", route: "/settings/self-retro", path: "/settings/self-retro", answers: answerNextSelfRetro, shows: "The self retro page: its schedule, its agent, the switch for reports to the Factoree upstream, and the past self retros." },
-  { name: "self-retro-detail", route: "/settings/self-retro/$selfRetroId", path: page("/settings/self-retro", "selfRetro"), shows: "One self retro: the numbers per release and per prompt version, and the changes it proposes to Factoree." },
+  { name: "benchmarks-result", route: "/benchmarks/$benchmarkId", path: page("/benchmarks", "benchmark"), width: 960, crop: ["section:Results"], shows: "The result of a benchmark: three models on five past runs, with the trials that passed, the repairs, the cost and the time." },
+  { name: "self-retro-list", route: "/settings/self-retro", path: "/settings/self-retro", answers: answerNextSelfRetro, end: "section:Status", shows: "The self retro page: its schedule, its agent, the switch for reports to the Factoree upstream, and the past self retros." },
+  { name: "self-retro-detail", route: "/settings/self-retro/$selfRetroId", path: page("/settings/self-retro", "selfRetro"), end: "section:Numbers", shows: "One self retro: the numbers per release and per prompt version, and the changes it proposes to Factoree." },
+  { name: "self-retro-finding", route: "/settings/self-retro/$selfRetroId", path: page("/settings/self-retro", "selfRetro"), crop: ["section:Findings"], end: "section:Findings >> button:Dismiss", shows: "One self finding: its cause, the change, the prediction, the cited lines, and the buttons Report to Factoree and Dismiss." },
   { name: "self-retro-report", route: "/settings/self-retro/$selfRetroId", path: page("/settings/self-retro", "selfRetro"), dialog: true, before: then(click("button:Report to Factoree"), showRemoval), crop: ["dialog[open]"], shows: "The dialog Report to Factoree. It marks each name that Factoree removed from the text before the report leaves the install." },
 ];
 
 const OPERATE: Shot[] = [
-  { name: "workspaces-list", route: "/workspaces", path: "/workspaces", height: 570, shows: "The Linear workspace Acme with its GitHub installations and the button that installs Factoree in another workspace." },
-  { name: "api-keys-list", route: "/api-keys", path: "/api-keys", height: 570, shows: "The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." },
+  { name: "workspaces-list", route: "/workspaces", path: "/workspaces", shows: "The Linear workspace Acme with its GitHub installations and the button that installs Factoree in another workspace." },
+  { name: "api-keys-list", route: "/api-keys", path: "/api-keys", shows: "The API keys of the signed-in person, with the first letters, the expiry and the last use of each key." },
   { name: "api-keys-created", route: "/api-keys", path: "/api-keys", before: then(answerNewKey, fill({ "field:Name": "deploy script", "field:Expires in days": "90" }), click("button:Create key")), crop: ["section:Key"], shows: "A new API key, which Factoree shows only once, with an example call." },
-  { name: "settings-install", route: "/settings/install", path: "/settings/install", answers: answerGitHubUrl, height: 1200, shows: "The install settings: the GitHub App, its installations, the Linear app and the sandbox image." },
+  { name: "settings-install", route: "/settings/install", path: "/settings/install", answers: answerGitHubUrl, end: "section:GitHub App", shows: "The install settings: the GitHub App, its installations, the Linear app and the sandbox image." },
   install("settings-github-app", "GitHub App", "The GitHub App of the install with its webhook URL, its stored credentials and the GitHub URLs.", { answers: answerGitHubUrl }),
   install("settings-github-access", "GitHub App installations", "An installation that has not accepted the permission checks: write, with the link to accept it."),
   install("settings-linear-app", "Linear app", "The Linear app of the install: its callback URLs, its webhook URL and its stored credentials."),
@@ -289,7 +296,22 @@ const OPERATE: Shot[] = [
   install("settings-sayso", "Sayso", "The connection to Sayso with its URL and its stored service key."),
   install("settings-sandbox-providers", "Sandbox providers", "Two sandbox providers: Kiln with priority 1 and E2B with priority 2, each with its live sandboxes and its limit."),
   install("settings-sandbox-provider-edit", "Sandbox providers", "The form of the Kiln provider: its limit, its sandbox size, its memory budget, its largest sandbox and its priority.", { before: click("section:Sandbox providers >> button:Edit") }),
+  install("settings-sandbox-provider-kiln", "Sandbox providers", "The form for a Kiln provider: its name, the Kiln URL, the API key, the live sandbox limit and the memory budget.", {
+    crop: ["section:Sandbox providers >> form"],
+    before: then(click("section:Sandbox providers >> button:Add a provider"), fill({
+        ...{ "section:Sandbox providers >> field:Provider": "kiln", "section:Sandbox providers >> field:Name": "Kiln, second host", "section:Sandbox providers >> field:Priority": "3" },
+        ...{ "section:Sandbox providers >> field:Kiln URL": "https://kiln-2.acme.example", "section:Sandbox providers >> field:API key": "docs-secret-value", "section:Sandbox providers >> field:Live sandbox limit": "6", "section:Sandbox providers >> field:Memory budget": "24576" },
+      })),
+  }),
+  install("settings-sandbox-provider-e2b", "Sandbox providers", "The form for an E2B provider: its name, the API key, an API URL for a self-hosted E2B and the live sandbox limit.", {
+    crop: ["section:Sandbox providers >> form"],
+    before: then(click("section:Sandbox providers >> button:Add a provider"), fill({
+        ...{ "section:Sandbox providers >> field:Provider": "e2b", "section:Sandbox providers >> field:Name": "E2B, reserve", "section:Sandbox providers >> field:Priority": "3" },
+        ...{ "section:Sandbox providers >> field:API key": "docs-secret-value", "section:Sandbox providers >> field:Live sandbox limit": "6" },
+      })),
+  }),
   install("settings-sandbox-provider-sprites", "Sandbox providers", "The form for a Fly Sprites provider: its name, the token, an optional API URL, the live sandbox limit and the priority.", {
+    crop: ["section:Sandbox providers >> form"],
     before: then(click("section:Sandbox providers >> button:Add a provider"), fill({
         ...{ "section:Sandbox providers >> field:Provider": "fly-sprites", "section:Sandbox providers >> field:Name": "Sprites, reserve", "section:Sandbox providers >> field:Priority": "3" },
         ...{ "section:Sandbox providers >> field:Fly Sprites token": "docs-secret-value", "section:Sandbox providers >> field:Live sandbox limit": "6" },

@@ -123,7 +123,7 @@ Read two metrics with care:
 
 ## Logs
 
-The API and the worker write one JSON object per line to standard output. Each line has `time`, `level` and `message`. A line about a run also has fields such as `tenant_id`, `product_id`, `run_id` and `step`. Factoree removes known secrets from each line.
+Factoree writes one JSON object per line to the standard output of the API and the worker. The worker also passes on lines of the Temporal SDK. Those go to standard error as plain text, and the level and the removal of secrets below do not apply to them. Each line has `time`, `level` and `message`. A line about a run also has fields such as `tenant_id`, `product_id`, `run_id` and `step`. Factoree removes known secrets from each line.
 
 ```sh
 docker compose logs worker --no-log-prefix | grep '"run_id":"<id>"'
@@ -141,7 +141,7 @@ Watch for these messages:
 
 ## Audit records
 
-Factoree writes one row for each call to the administration API: the person, the API key when there is one, the method, the route, the status code and the time. Reads count too. The UI uses the same API, so the rows cover the UI. No page shows them. Read them with SQL:
+Factoree writes one row for each call to the administration API: the person, the API key when there is one, the method, the route, the status code and the time. Reads count too. The UI uses the same API, so the rows cover the UI, except the setup wizard and the sign-in. No page shows them. Read them with SQL:
 
 ```sh
 docker compose exec -T postgres psql -U factoree -c '

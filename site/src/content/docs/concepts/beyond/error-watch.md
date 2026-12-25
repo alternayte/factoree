@@ -9,7 +9,7 @@ sidebar:
 
 Error watch reads the production errors of a product from Sentry, New Relic or Datadog. For the errors that matter, it finds the root cause and creates a Linear issue. When Factoree itself reproduced the error, it delegates the issue, and a run fixes it.
 
-Error watch is on for each product that has an enabled [error source](/reference/glossary/). It works by itself, every 15 minutes.
+Error watch is on for each active product that has an enabled [error source](/reference/glossary/). It works by itself, every 15 minutes.
 
 ```mermaid
 flowchart TD

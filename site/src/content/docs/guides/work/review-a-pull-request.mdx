@@ -9,7 +9,7 @@ sidebar:
 import { Steps } from "@astrojs/starlight/components";
 import Shot from "../../../../components/Shot.astro";
 
-A pull request of Factoree holds the exact patch that passed the checks. You decide if the change is the right one.
+A pull request of Factoree that is ready for review holds the exact patch that passed the checks. A draft can hold a patch that did not pass, and then says so at the top. You decide if the change is the right one.
 
 ## Read the pull request
 
@@ -19,7 +19,7 @@ A pull request of Factoree holds the exact patch that passed the checks. You dec
 2. Open the files in **Where to look**, in their order. This list is a guide and no evidence.
 3. Read **What was asked**. It lists the frozen criteria, and what Factoree did not build.
 4. Look at **Needs your eye**. It holds the preview link and the screenshots that a person must judge.
-5. Read **What Factoree did not prove**. The text "Nothing." means that no criterion stays open.
+5. Read **What Factoree did not prove**. The text "Nothing." means that no criterion stays open. In a draft of a failed run, read the warning at the top instead.
 6. Read **Edited and deleted tests** when the section exists. It gives the reason for each one.
 7. Open **Proof pack** for the evidence of each check.
 
@@ -53,7 +53,7 @@ Factoree waits until the review is quiet for 2 minutes, and for at most 30 minut
 | Sign | Meaning |
 |---|---|
 | 👀 on your comment | Factoree took the comment |
-| 🚀 and "Done in" with the commit | The commit holds the change |
+| 🚀 and "Done in" with the commit | The commit holds the change. A request outside a line thread gets a line that starts with "Done:" in one comment instead |
 | 🚀 and an answer | You asked a question. Factoree answered and changed nothing |
 | 😕 and "No change:" with the reason | Factoree did not change the code |
 | 😕 and "Run failed:" with the diagnosis | The follow-up run failed |

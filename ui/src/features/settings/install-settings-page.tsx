@@ -680,7 +680,6 @@ function EvidenceStoreSection({ settings, canEdit }: { settings: Settings; canEd
             </Select>
           )}
         </Field>
-        <p className="t-hint">A change of the master key breaks every open link.</p>
         <ErrorAlert error={save.error} />
         {canEdit && !e.locked ? (
           <div className="flex items-center gap-3">

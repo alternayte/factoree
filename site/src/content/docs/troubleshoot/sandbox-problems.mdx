@@ -47,7 +47,7 @@ The `sandbox` block of `.factoree/config.yaml` asks for more than any provider a
 1. Open **Install settings > Sandbox image** and check the name. An image must be named by its digest, as `<name>@sha256:<hex>`.
 2. For a private image, store the registry username and the registry token.
 3. Check that the provider reaches the registry.
-4. Reply to the run. Factoree deletes a failed Kiln template, so the next run builds it again.
+4. Wait. Factoree deletes a failed Kiln template, tries the provider again after 5 minutes, and builds the template again. The same run goes on. Reply only when the run ended.
 
 `… is still building` means that the build took longer than the wait, 20 minutes on Kiln and 30 minutes on E2B. Look at the build on the provider before you start again.
 
@@ -55,7 +55,7 @@ The `sandbox` block of `.factoree/config.yaml` asks for more than any provider a
 
 ## A session wrote no output
 
-**What you see.** Linear shows "The Implementer session wrote no output for", with the limit. Another role can stand in its place. The run page shows the event `session_hung`. For Claude Code, it also names the open tool call.
+**What you see.** Linear shows "The Implementer session wrote no output for", with the limit. Another role can stand in its place. The run page shows the event **session hung**. For Claude Code, it also names the open tool call.
 
 **What it means.** The agent session wrote nothing for the [silence limit](/reference/glossary/), 10 minutes by default. While Claude Code has an open tool call, or a process of the session still uses the CPU, Factoree waits at least 35 minutes. Factoree stops the session and tries once more. For the implementer, this try costs one repair. A second hang in the same step ends the run with `AGENT_HUNG`.
 

@@ -25,7 +25,7 @@ The other parts are optional. When the app cannot give one of them, the report n
 |---|---|
 | Verify commands | Lint, typecheck, test and build commands that need no host outside **Allowed domains** |
 | System packages | The Debian name of each library or tool that mise cannot install. Factoree installs it from the Debian archive of the sandbox image |
-| Services | A Compose file for each service, for example PostgreSQL |
+| Services | Nothing. The setup agent writes `.factoree/compose.yaml` for the services that the app needs, for example PostgreSQL. It also uses a Compose file that you already have |
 | Seed | A command that creates test data through the code of the app |
 | Preview | A command that serves the app on a port |
 | Accounts | A sign-in with local credentials that the seed creates. Factoree does not automate MFA or CAPTCHA |

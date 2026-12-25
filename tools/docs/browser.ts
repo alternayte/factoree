@@ -9,10 +9,11 @@ import { loadSharp } from "./sharp.js";
 import { PUBLIC_URL } from "./stack.js";
 
 const SESSION = "factoree-shots";
+/** The window of a page with its sidebar, of a dialog and of the factory floor. */
 export const WIDTH = 1280;
+/** The window of a page with no sidebar. The text column of the site has 720 pixels, so the text stays readable. */
+export const PAGE_WIDTH = 800;
 const HEIGHT = 860;
-/** The storage key of the sidebar choice in ui/src/app/shell.tsx. */
-const SIDEBAR_KEY = "factoree.sidebar";
 const SCALE = 2;
 const MAX_HEIGHT = 3_900;
 /** Above this size a picture gets fewer colours. */
@@ -80,8 +81,12 @@ section: (root, name) => [...root.querySelectorAll("section h2, section h3")].fi
   const sheet = new CSSStyleSheet();
   sheet.replaceSync("*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; } html { scrollbar-width: none; } dialog::backdrop { background: var(--canvas) !important; }");
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  const bare = new CSSStyleSheet();
+  bare.replaceSync("[data-sidebar] { display: block !important; } [data-sidebar] > aside { position: fixed !important; left: -4000px !important; } main { padding: 20px 24px !important; }");
   window.__shots = {
     find, need,
+    /** Takes the sidebar away. A reader finds the page by its name in the text. */
+    withoutSidebar: () => { if (!document.adoptedStyleSheets.includes(bare)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, bare]; },
     /** Hides the sections beside the crop, because some of them stand closer than its padding. */
     isolate: (locators) => {
       const kept = locators.map(need);
@@ -122,9 +127,9 @@ section: (root, name) => [...root.querySelectorAll("section h2, section h3")].fi
   };
 })();`;
 
-const call = (args: string[], input?: string): Promise<string> =>
+const callIn = (session: string, args: string[], input?: string): Promise<string> =>
   new Promise((resolve, reject) => {
-    const child = spawn("agent-browser", ["--session", SESSION, ...args], { env: { ...process.env, TZ: "UTC", LANG: "en_US.UTF-8", LANGUAGE: "en_US" } });
+    const child = spawn("agent-browser", ["--session", session, ...args], { env: { ...process.env, TZ: "UTC", LANG: "en_US.UTF-8", LANGUAGE: "en_US" } });
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
@@ -138,9 +143,16 @@ export class Browser {
   private width = WIDTH;
   private height = HEIGHT;
 
-  private constructor(private readonly folder: string) {}
+  private sidebar = true;
 
-  static async start(): Promise<Browser> {
+  private constructor(
+    private readonly folder: string,
+    private readonly call: (args: string[], input?: string) => Promise<string>,
+  ) {}
+
+  /** Several browsers can work at the same time, each with its own place. */
+  static async start(place: number): Promise<Browser> {
+    const call = (args: string[], input?: string) => callIn(`${SESSION}-${String(place)}`, args, input);
     const folder = await mkdtemp(join(tmpdir(), "factoree-docs-shots-"));
     await writeFile(join(folder, "init.js"), INIT);
     await call(["close"]).catch(() => undefined);
@@ -151,57 +163,53 @@ export class Browser {
       await start();
     });
     await call(["set", "media", "dark", "reduced-motion"]);
-    return new Browser(folder);
+    return new Browser(folder, call);
   }
 
   async close(): Promise<void> {
-    await call(["close"]).catch(() => undefined);
+    await this.call(["close"]).catch(() => undefined);
     await rm(this.folder, { recursive: true, force: true });
   }
 
   async cookie(name: string, value: string, url: string): Promise<void> {
-    await call(["cookies", "set", name, value, "--url", url, "--httpOnly", "--secure"]);
+    await this.call(["cookies", "set", name, value, "--url", url, "--httpOnly", "--secure"]);
   }
 
   async clearCookies(): Promise<void> {
-    await call(["cookies", "clear"]);
+    await this.call(["cookies", "clear"]);
   }
 
   /** Runs a script in the page and gives its JSON value. */
   async run<T>(script: string): Promise<T> {
-    const output = await call(["eval", "--stdin"], `(async () => { ${PAGE}\n${script} })()`);
+    const output = await this.call(["eval", "--stdin"], `(async () => { ${PAGE}\n${script} })()`);
     return JSON.parse(output) as T;
   }
 
   /** Answers one request of the page itself, for a call that needs an outside service. */
   async answer(url: string, body: unknown): Promise<void> {
-    await call(["network", "route", url, "--body", JSON.stringify(body)]);
+    await this.call(["network", "route", url, "--body", JSON.stringify(body)]);
   }
 
   async forgetAnswers(): Promise<void> {
-    await call(["network", "unroute"]).catch(() => undefined);
+    await this.call(["network", "unroute"]).catch(() => undefined);
   }
 
   async resize(height: number): Promise<void> {
     this.height = height;
-    await call(["set", "viewport", String(this.width), String(height), String(SCALE)]);
+    await this.call(["set", "viewport", String(this.width), String(height), String(SCALE)]);
   }
 
-  async open(url: string, width = WIDTH): Promise<void> {
-    this.width = width;
+  async open(url: string, options: { sidebar: boolean; width: number }): Promise<void> {
+    this.width = options.width;
+    this.sidebar = options.sidebar;
     await this.resize(HEIGHT);
-    await call(["open", url]);
+    await this.call(["open", url]);
     await this.settle();
   }
 
   async reload(): Promise<void> {
-    await call(["reload"]);
+    await this.call(["reload"]);
     await this.settle();
-  }
-
-  /** Folds the sidebar to its icons, which gives a wide table the room it needs. */
-  async foldSidebar(folded: boolean): Promise<void> {
-    await this.run(`localStorage.setItem(${JSON.stringify(SIDEBAR_KEY)}, ${JSON.stringify(folded ? "collapsed" : "expanded")}); return true;`);
   }
 
   /** Waits until no skeleton shows and the page stays the same for two looks. */
@@ -209,7 +217,7 @@ export class Browser {
     let before = "";
     for (let attempt = 0; attempt < 120; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 120));
-      const now = await this.run<string>(`return window.__shots.ready() ? document.body.innerText.length + ":" + document.documentElement.scrollHeight : "";`).catch(() => "");
+      const now = await this.run<string>(`${this.sidebar ? "" : "window.__shots.withoutSidebar();"} return window.__shots.ready() ? document.body.innerText.length + ":" + document.documentElement.scrollHeight : "";`).catch(() => "");
       if (now !== "" && now === before) return;
       before = now;
     }
@@ -235,7 +243,7 @@ export class Browser {
    * first, so nothing scrolls. Chrome paints nothing below about 4,000 pixels, so a crop scrolls to
    * its place in a window of its own height and not of the height of the page.
    */
-  async shoot(options: { crop: readonly string[] | null; marks: readonly string[]; height: number | null; padding: number; grow: boolean }): Promise<Buffer> {
+  async shoot(options: { crop: readonly string[] | null; marks: readonly string[]; end: string | null; columns: number | null; height: number | null; padding: number; grow: boolean }): Promise<Buffer> {
     const { crop, marks, padding } = options;
     if (options.grow) {
       const wanted =
@@ -258,8 +266,10 @@ export class Browser {
       const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
       ${crop === null ? "return screen;" : `const box = window.__shots.box(${JSON.stringify(crop)});
       return { left: Math.max(0, box.left - ${padding}), top: Math.max(0, box.top - ${padding}), right: Math.min(innerWidth, box.right + ${padding}), bottom: Math.min(innerHeight, box.bottom + ${padding}) };`}`);
+    if (options.end !== null) box.bottom = Math.min(box.bottom, await this.run<number>(`const last = window.__shots.need(${JSON.stringify(options.end)}); return last.getBoundingClientRect().bottom + (last.matches("tr, li") ? 0 : ${padding});`));
+    if (options.columns !== null) box.right = await this.run<number>(`return window.__shots.need(${JSON.stringify(`${crop?.at(-1) ?? "main"}`)}).querySelector("tr").children[${options.columns - 1}].getBoundingClientRect().right;`);
     const path = join(this.folder, "shot.png");
-    await call(["screenshot", path]);
+    await this.call(["screenshot", path]);
     const bottom = options.height === null ? box.bottom : Math.min(box.bottom, box.top + options.height);
     const region = {
       left: Math.round(box.left * SCALE),

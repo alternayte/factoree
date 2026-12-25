@@ -48,7 +48,7 @@ A criterion that only a person can judge, for example "the page looks calm", bec
 
 ## Questions
 
-The refiner can find a point that the issue leaves open. For each one, it proposes an answer with a reason or a source. Factoree takes this [determined proposal](/reference/glossary/#determined-proposal), posts it in Linear and lists it under **Needs your attention**. It does not wait for you. If the answer is wrong, reply in Linear after the run or request a change on the pull request.
+The refiner can find a point that the issue leaves open. For each one, it proposes an answer with a reason or a source. Factoree takes this [determined proposal](/reference/glossary/#determined-proposal), posts it in Linear and lists it under **Needs your attention**. It does not wait for you. If the answer is wrong, request a change on the pull request, or reply in Linear while the pull request is open.
 
 At this point Factoree asks you, and waits, in one case only: two sources of the same authority disagree. Questions that you wrote in the issue come earlier, in [Delegate and route](/concepts/run/delegate-and-route/).
 
