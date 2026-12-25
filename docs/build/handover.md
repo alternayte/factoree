@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.49.3 corrects the reply to a request that no check proves (DI-21.670, no migration).
+
 Release 0.49.2 gives the implementer and the reviewer each requirement of the ticket that no check proves (`docs/specs/requirements-without-a-check.md`, DI-21.668 and DI-21.669, no migration). FAC-109 on 0.49.1 confirmed the repairs of the proof pack and showed this gap.
 
 Release 0.49.1 repairs the faults that the first live run on 0.49.0 showed (#279).

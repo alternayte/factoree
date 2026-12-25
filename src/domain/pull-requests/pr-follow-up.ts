@@ -720,9 +720,12 @@ export const decisionReplyBody = (text: string, keys: readonly string[], redact:
 /**
  * docs/specs/pr-comments.md, DI-21.454. What a run did with one human decision, from Factoree's own
  * checks: a verified commit, an answer of the refiner, no change with the reason, or the failure.
+ * docs/specs/requirements-without-a-check.md, DI-21.670. `pushed` is a commit for a
+ * decision that only requirements with no check answer: `unproven` holds them.
  */
 export type DecisionOutcome =
   | { kind: "done"; commitSha: string }
+  | { kind: "pushed"; commitSha: string; unproven: string[] }
   | { kind: "answered" }
   | { kind: "no_change"; reason: string }
   | { kind: "failed"; diagnosis: string };
@@ -739,9 +742,8 @@ const uncitedReason = (citing: readonly DecisionCriterion[]): string => {
     case "not_built":
       return `Factoree dropped the criterion as a new criterion: ${text}`;
     case "unverifiable":
-      return `Factoree dropped the criterion ${text}, because no automated check can prove it`;
     case "for_your_eye":
-      return `the criterion ${text} is for a human to judge by eye, so no check proves it`;
+      return `the run pushed no commit for ${text}, and no check proves it`;
     case "frozen":
       return "no frozen criterion of the run cites this decision";
   }
@@ -751,8 +753,10 @@ const uncitedReason = (citing: readonly DecisionCriterion[]): string => {
  * DI-21.454. The outcome of one human decision at the end of its run. `pushedSha` is the verified
  * commit the run pushed to the pull request of the decision, or null. A verified commit means every
  * frozen criterion passed. `criteria` are the criteria of the refiner that cite any decision: the
- * decision is done only when at least one frozen criterion cites it. A decision whose criteria all
- * dropped, or that no criterion cites, is no change with the reason. A history from before the
+ * decision is done only when at least one frozen criterion cites it. A decision that a pushed commit
+ * answers with no frozen criterion, but with a requirement that no check proves, is `pushed`: the
+ * agents got the requirement, and Factoree does not claim that it is met. A decision whose criteria
+ * were all new, or that no criterion cites, is no change with the reason. A history from before the
  * patch `pr-decision-criteria` has no `criteria`, and a verified commit alone makes it done. A run
  * that did not finish fails.
  */
@@ -769,7 +773,12 @@ export const decisionOutcomeOf = (input: {
   if (result.status === "ANSWERED" || (result.answeredDecisions ?? []).includes(input.key)) return { kind: "answered" };
   const citing = (input.criteria ?? []).filter((criterion) => criterion.decisions.includes(input.key));
   const frozen = input.criteria === undefined || citing.some((criterion) => criterion.fate === "frozen");
-  if (input.pushedSha !== null) return frozen ? { kind: "done", commitSha: input.pushedSha } : { kind: "no_change", reason: uncitedReason(citing) };
+  if (input.pushedSha !== null) {
+    if (frozen) return { kind: "done", commitSha: input.pushedSha };
+    const unproven = citing.filter((criterion) => criterion.fate === "for_your_eye" || criterion.fate === "unverifiable").map((criterion) => criterion.statement);
+    if (unproven.length > 0) return { kind: "pushed", commitSha: input.pushedSha, unproven };
+    return { kind: "no_change", reason: uncitedReason(citing) };
+  }
   if (FAILED_FOR_DECISION.has(result.status)) return { kind: "failed", diagnosis: input.diagnosis ?? `the run ended ${result.status}` };
   if (result.status === "CANCELLED") return { kind: "no_change", reason: "the run was stopped before it pushed a commit" };
   if (!frozen && citing.length > 0) return { kind: "no_change", reason: uncitedReason(citing) };
@@ -778,13 +787,19 @@ export const decisionOutcomeOf = (input: {
 
 /** DI-21.457. The reaction that replaces 👀 on the comment of a decision with this outcome. */
 export const outcomeReaction = (outcome: DecisionOutcome): "rocket" | "confused" =>
-  outcome.kind === "done" || outcome.kind === "answered" ? "rocket" : "confused";
+  outcome.kind === "done" || outcome.kind === "pushed" || outcome.kind === "answered" ? "rocket" : "confused";
 
 /** DI-21.454. The reply to one human decision with this outcome. */
 export const decisionOutcomeReply = (outcome: DecisionOutcome, unresolved: readonly string[] = []): string => {
   switch (outcome.kind) {
     case "done":
       return doneDecisionReply(outcome.commitSha, unresolved);
+    case "pushed":
+      return [
+        `Factoree pushed ${outcome.commitSha.slice(0, 12)} for this request.`,
+        `No check proves this, so look at it yourself: ${outcome.unproven.map((statement) => quoted(oneLine(statement, 300))).join(", ")}`,
+        ...unresolved.map(noFindingSentence),
+      ].join(" ");
     case "answered":
       return "Factoree answered this question in the agent session of the run, and changed nothing.";
     case "no_change":
