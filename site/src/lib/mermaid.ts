@@ -53,6 +53,8 @@ const diagrams = [...document.querySelectorAll<HTMLElement>('pre[data-language="
 });
 
 if (diagrams.length > 0) {
+  // The first code block of a page holds the stylesheet of all of them. It must outlive a replaced block.
+  for (const { block } of diagrams) document.head.append(...block.querySelectorAll('link[rel="stylesheet"]'));
   const { default: mermaid } = await import("mermaid");
   let pass = 0;
   const draw = async (): Promise<void> => {

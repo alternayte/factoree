@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import DraftContentNotice from 'virtual:starlight/components/DraftContentNotice';
 // Starlight's hero with a full app screenshot. The default
-// crops the image to 400 x 400.
+// crops the image to 400 x 400. This one keeps the shape of the picture.
 // Starlight's page title ID, which the table of contents links to.
 const PAGE_TITLE_ID = '_top';
 import { LinkButton } from '@astrojs/starlight/components';
@@ -14,7 +14,6 @@ const imageAttrs = {
 	loading: 'eager' as const,
 	decoding: 'async' as const,
 	width: 1440,
-	height: 900,
 	alt: image?.alt || '',
 };
 
