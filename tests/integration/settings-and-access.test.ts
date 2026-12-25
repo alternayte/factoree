@@ -199,6 +199,23 @@ describe("the sign-in membership hook", () => {
     await expect(admitLinearAccount(prisma, "linear-alice")).rejects.toBeInstanceOf(NotAMemberError);
   });
 
+  it("takes the active people of Linear as the members, and keeps a sign-in that is newer than the list", async () => {
+    const tenants = new PrismaTenantRegistry(prisma, TEST_MASTER_KEY);
+    await tenants.ensureTenant("org-sync", "Sync");
+    await tenants.ensureTenant("org-sync-other", "Other");
+    for (const [id, admin, organizationId] of [["sync-left", true, "org-sync"], ["sync-raised", false, "org-sync"], ["sync-lowered", true, "org-sync"], ["sync-elsewhere", true, "org-sync-other"]] as const) {
+      await recordLinearMember(prisma, { id, admin, organizationId });
+    }
+    const readAt = new Date(Date.now() + 1_000);
+    await recordLinearMember(prisma, { id: "sync-new", admin: false, organizationId: "org-sync" });
+    await prisma.linearMember.update({ where: { linearUserId: "sync-new" }, data: { checkedAt: new Date(readAt.getTime() + 1) } });
+
+    const people = [{ id: "sync-raised", admin: true }, { id: "sync-lowered", admin: false }];
+    expect(await tenants.syncMembers("org-sync", people, readAt)).toEqual({ removed: 1 });
+    const rows = await prisma.linearMember.findMany({ where: { linearUserId: { startsWith: "sync-" } }, orderBy: { linearUserId: "asc" } });
+    expect(rows.map((row) => [row.linearUserId, row.admin])).toEqual([["sync-elsewhere", true], ["sync-lowered", false], ["sync-new", false], ["sync-raised", true]]);
+  });
+
   it("makes a Linear workspace admin a Factoree admin of that workspace, and only of that one", async () => {
     const now = new Date();
     const tenant = await prisma.tenant.create({ data: { linearWorkspaceId: "org-admins", name: "Admins" } });

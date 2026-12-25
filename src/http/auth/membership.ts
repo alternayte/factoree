@@ -38,7 +38,8 @@ export class NotAMemberError extends Error {
 /**
  * docs/specs/release-0-1-0.md. Records what Linear reported at sign-in. A viewer of a workspace
  * that holds no Factoree installation loses any membership it had, so a user who left the
- * workspace, or moved to another one, is refused at the hook.
+ * workspace, or moved to another one, is refused at the hook. Between two sign-ins the check of the
+ * app token keeps the memberships current (DI-21.658).
  */
 export const recordLinearMember = async (prisma: FactoreePrismaClient, viewer: LinearViewer): Promise<void> => {
   const tenant = await prisma.tenant.findUnique({ where: { linearWorkspaceId: viewer.organizationId } });

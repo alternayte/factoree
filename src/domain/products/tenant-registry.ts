@@ -36,6 +36,11 @@ export interface AppTokenStates {
   installedWorkspaces(): Promise<string[]>;
   /** Records whether Linear refuses the stored token. A new token clears it. */
   markAppToken(linearWorkspaceId: string, state: "accepted" | "refused"): Promise<void>;
+  /**
+   * DI-21.658. Takes the active people of the workspace as the only members, with their admin role. A
+   * person who signed in after `readAt` stays, because the list can be older than the sign-in.
+   */
+  syncMembers(linearWorkspaceId: string, people: ReadonlyArray<{ id: string; admin: boolean }>, readAt: Date): Promise<{ removed: number }>;
 }
 
 export interface TenantRegistry {

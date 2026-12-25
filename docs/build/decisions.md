@@ -855,6 +855,7 @@
 | DI-21.655 | 2026-12-25 | setup-speed-and-history.md | The setup input key also covers the product allow list. A product with no allow list keeps its key. | A person who allowed a denied host and started the setup again got "no change". |
 | DI-21.656 | 2026-12-25 | sandbox-provider-spillover.md | Between two providers with one priority and no limit, the one with fewer live sandboxes goes first. | The difference of two unlimited rooms is no number, so one provider took every run. |
 | DI-21.657 | 2026-12-25 | pr-body-for-humans.md | The pull request body escapes `<` before a letter in prose, and leaves a code span as it is. | GitHub drops `<n>` as an unknown tag, and the reader saw a sentence with a hole. |
+| DI-21.658 | 2026-12-25 | release-0-1-0.md | The check of DI-21.652 also reads the active people of each workspace. A person who left or is suspended loses the membership, so the next call of a session or an API key gets 401. A changed admin role applies too. An incomplete read changes nothing. | Factoree read a membership only at the sign-in, so a person who left kept access until the session or the key ended. A read of Linear at each call would make each page depend on Linear. |
 | H-A4 | 2026-10-29 | Checks run in the Sprite the Implementer controlled (R-1). | A fresh check Sprite per attempt from base SHA plus the captured patch. `docs/specs/check-isolation.md`. |
 
 DI-13.1 and DI-13.2 were approved by the human in the two tenancy specs. The build agent took every other DI decision.

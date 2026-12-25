@@ -142,7 +142,7 @@ import { parseSelfRetroSessionRunId, SELF_RETRO_DEFAULT_RUNNER } from "~/domain/
 import { readFile } from "node:fs/promises";
 import { createRereadWakeSender, ensureGitHubRedeliverySchedule } from "~/temporal/github-redelivery-schedule.js";
 import { ensureAppTokenSchedule } from "~/temporal/app-token-schedule.js";
-import { linearAcceptsToken } from "~/adapters/linear/linear-app-flows.js";
+import { linearAcceptsToken, listLinearPeople } from "~/adapters/linear/linear-app-flows.js";
 import { PrismaRereadWakeStore } from "~/persistence/prisma/reread-wake.prisma.js";
 import { PrismaWebhookHealthStore } from "~/persistence/prisma/webhook-health.prisma.js";
 import { GitHubAppWebhookDeliveries } from "~/adapters/github/app-webhook-deliveries.js";
@@ -712,7 +712,7 @@ const worker = await Worker.create({
   maxHeartbeatThrottleInterval: "1 second",
   activities: createActivities({
     // docs/specs/webhook-recovery.md. The pass does nothing while the install settings hold no GitHub App.
-    appTokens: { states: tenants, tokens: linearTokens, accepts: linearAcceptsToken, logger },
+    appTokens: { states: tenants, tokens: linearTokens, accepts: linearAcceptsToken, people: listLinearPeople, logger },
     webhookRedelivery: {
       store: new PrismaWebhookHealthStore(prisma),
       deliveries: async () => {

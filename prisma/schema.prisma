@@ -1175,7 +1175,8 @@ model InstallSettings {
   updatedAt                   DateTime  @updatedAt
 }
 
-// One Linear account of a signed-in user, as Linear reported it at the last sign-in. Factoree
+// One Linear account of a signed-in user, as Linear reported it at the last sign-in or the last
+// check. Factoree
 // writes this row, and better-auth never reads it.
 model LinearMember {
   id           String   @id @default(uuid())
