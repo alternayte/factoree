@@ -8,7 +8,7 @@ Release 0.44.0 holds four specs: `docs/specs/check-file-policy.md` (#245), `docs
 
 Release 0.45.0 holds five changes: the token and turn totals of a Claude Code session (#240), `docs/specs/session-progress.md` (#242), `docs/specs/hidden-ticket-text.md`, `docs/specs/host-credential-health.md` (#238) and `docs/specs/read-transcripts.md` (#241). The first three are in #256, the others in #257 and #255. No live check of them ran: their rows of `docs/build/live-matrix.md` are `not run`. The test install runs 0.48.0 since 2026-12-25. Next: run the rows of 0.44.0, 0.45.0, 0.45.1, 0.46.0, 0.47.0 and 0.48.0.
 
-`docs/specs/docs-site.md` (#272) is built on `feat/docs-site` (DI-21.635 to DI-21.642): the site in `site/`, the generated reference pages and `just docs`, `docs-shots`, `docs-judge` and `docs-deploy`. The workflow `docs.yml` deploys nothing until the repository has the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. After each UI change, run `just docs-shots`. After each change of a feature, change its page and run `just docs-judge truth <page>`.
+`docs/specs/docs-site.md` (#272) is built on `feat/docs-site` (DI-21.635 to DI-21.647): the site in `site/`, the generated reference pages and `just docs`, `docs-shots`, `docs-judge` and `docs-deploy`. The workflow `docs.yml` deploys nothing until the repository has the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. After each UI change, run `just docs-shots`. After each change of a feature, change its page and run `just docs-judge truth <page>`.
 
 Release 0.45.1 holds `docs/specs/signal-source-headers.md` (#260, issues 217 and 218).
 
