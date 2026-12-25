@@ -4,6 +4,7 @@ import { isMember } from "~/domain/products/membership.js";
 import type { ProductRecord, ProductRegistry } from "~/domain/products/product-registry.js";
 import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
+import { findingWords } from "~/domain/qa-sweep/finding-words.js";
 import { createFindingIssue, type QaIssuePort } from "~/domain/qa-sweep/issue.js";
 import { qaSettingsInputSchema, type QaSettings } from "~/domain/qa-sweep/qa-settings.js";
 import { DISMISS_REASONS, FINDING_KINDS, FINDING_RESULTS, FINDING_STATES, isDelegable, VERDICTS } from "~/domain/qa-sweep/qa-sweep.js";
@@ -86,6 +87,15 @@ const findingSummarySchema = z.object({
 });
 
 const findingDetailSchema = findingSummarySchema.extend({
+  /** The finding in the words of a person, which Factoree writes from the check that it ran. */
+  words: z.object({
+    verdict: z.string(),
+    /** Null when no check states it. */
+    expected: z.string().nullable(),
+    /** Null before a run of Factoree showed it. */
+    actual: z.string().nullable(),
+    steps: z.array(z.string()),
+  }),
   description: z.string(),
   source: z.object({ kind: z.enum(["goal", "doc", "issue"]), name: z.string(), quote: z.string() }).nullable(),
   entry: z.record(z.string(), z.unknown()).nullable(),
@@ -101,6 +111,7 @@ const findingDetailSchema = findingSummarySchema.extend({
   /** Factoree started a run for the issue. Before an issue exists: it will. */
   delegated: z.boolean(),
   hasImage: z.boolean(),
+  hasVideo: z.boolean(),
   countedOnId: z.string().nullable(),
 });
 
@@ -112,6 +123,15 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 const pageQuerySchema = z.object({ linearWorkspaceId: z.string().min(1), productId: z.string().min(1).optional() });
+
+/** The one part that a Range header names, or null for the whole file: no header, or one of another form. */
+const byteRangeOf = (header: string | undefined, length: number): { start: number; end: number } | "unsatisfiable" | null => {
+  const parts = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
+  if (parts === null || (parts[1] === "" && parts[2] === "")) return null;
+  const start = parts[1] === "" ? Math.max(0, length - Number(parts[2])) : Number(parts[1]);
+  const end = parts[1] === "" || parts[2] === "" ? length - 1 : Math.min(length - 1, Number(parts[2]));
+  return start > end ? "unsatisfiable" : { start, end };
+};
 
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
 
@@ -136,6 +156,7 @@ const toSummary = (finding: QaFindingView): z.infer<typeof findingSummarySchema>
 
 const toDetail = (finding: QaFindingView): z.infer<typeof findingDetailSchema> => ({
   ...toSummary(finding),
+  words: findingWords(finding),
   description: finding.description,
   source: finding.source,
   entry: finding.entry,
@@ -149,6 +170,7 @@ const toDetail = (finding: QaFindingView): z.infer<typeof findingDetailSchema> =
   issueCreatedAt: iso(finding.issueCreatedAt),
   delegated: finding.linearIssueId === null ? isDelegable(finding) : finding.delegated,
   hasImage: finding.hasImage,
+  hasVideo: finding.hasVideo,
   countedOnId: finding.countedOnId,
 });
 
@@ -162,7 +184,7 @@ export interface QaRouteDependencies {
   /** Null on a server with no Temporal client, such as the OpenAPI build. */
   scheduler: QaSweepScheduler | null;
   linearIssues: (tenantId: string) => Promise<QaIssuePort>;
-  uploadImage: (tenantId: string, image: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
+  uploadFile: (tenantId: string, file: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
   publicUrl: string;
   userName: (userId: string) => Promise<string | null>;
   logger: Logger;
@@ -348,6 +370,23 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
     },
   );
 
+  app.get<{ Params: { id: string }; Querystring: { linearWorkspaceId: string } }>(
+    "/admin/qa/findings/:id/video",
+    { schema: { tags: TAGS, operationId: "readQaFindingVideo", summary: "Read the video of a finding", description: "Answers a WebM video, or the part that a Range header names.", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 404: errorSchema } } },
+    async (request, reply) => {
+      const tenant = await tenantOf(request.query.linearWorkspaceId);
+      const video = tenant ? await sweeps.video(tenant.id, request.params.id) : null;
+      if (video === null) return reply.code(404).send({ error: "this finding holds no video" });
+      const bytes = Buffer.from(video.bytes);
+      void reply.header("content-type", video.contentType).header("x-content-type-options", "nosniff").header("cache-control", "private, max-age=3600").header("accept-ranges", "bytes");
+      // Safari plays no video from a server that ignores its Range header.
+      const range = byteRangeOf(request.headers.range, bytes.length);
+      if (range === null) return reply.send(bytes);
+      if (range === "unsatisfiable") return reply.code(416).header("content-range", `bytes */${String(bytes.length)}`).send();
+      return reply.code(206).header("content-range", `bytes ${String(range.start)}-${String(range.end)}/${String(bytes.length)}`).send(bytes.subarray(range.start, range.end + 1));
+    },
+  );
+
   const changed = { 200: schemaOf(findingDetailSchema), 400: errorSchema, 404: errorSchema, 409: errorSchema };
 
   app.post<{ Params: { id: string } }>(
@@ -365,7 +404,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       if (product === null) return reply.code(404).send({ error: "product not found" });
       try {
         await createFindingIssue(
-          { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadImage, publicUrl: dependencies.publicUrl, logger, now: new Date() },
+          { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadFile, publicUrl: dependencies.publicUrl, logger, now: new Date() },
           { finding, areaName: finding.areaName, teamId: product.linearTeamId, createdBy: await nameOf(request) },
         );
       } catch (failure) {

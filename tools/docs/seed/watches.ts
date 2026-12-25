@@ -5,10 +5,11 @@ import type { MappedArea } from "~/domain/qa-sweep/session-results.js";
 import { PrismaErrorWatchStore } from "~/persistence/prisma/error-watch.prisma.js";
 import { PrismaQaSweepStore, type NewFinding } from "~/persistence/prisma/qa-sweep.prisma.js";
 import { INVESTIGATOR_PROMPT_VERSION } from "~/prompts/error-investigation.js";
+import type { BrowserStep } from "~/domain/validation/validation-plan.js";
 import { EXPLORER_PROMPT_VERSION, MAPPER_PROMPT_VERSION } from "~/prompts/qa-sweep.js";
 import { DAY, HOUR, MINUTE, SECOND, ago, at } from "../clock.js";
 import { sha, uuid } from "../ids.js";
-import { addressPicture, cartPicture } from "../picture.js";
+import { cartOnPhone, replayOnShop } from "../picture.js";
 import type { Products } from "./products.js";
 import { issueUrl } from "./runs.js";
 import type { World } from "./world.js";
@@ -158,15 +159,15 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
     { repositoryFullName: "acme/shop-web", sha: sha(`shop-web-${day}`), reason: null },
     { repositoryFullName: "acme/shop-api", sha: sha(`shop-api-${day}`), reason: "The repository has no preview, so there is no running app to use." },
   ];
-  const [address, cart] = [await addressPicture(), await cartPicture()];
+  const cart = await cartOnPhone();
   const findingsOf = (area: string): NewFinding[] => {
     const base = { source: null, image: null, known: null, replays: [] };
     if (area === "Address book") {
-      const reason = "Step 4 raised a server error: PUT /api/addresses/7 answered 500.";
+      const reason = "PUT /api/addresses/7 answered 500.";
       return [
         {
           ...base,
-          ...{ kind: "fault", title: "Saving an empty address name answers 500", image: address },
+          ...{ kind: "fault", title: "Saving an empty address name answers 500", image: null },
           description: "Open the address book as a customer, edit an address, clear the name and save. The server answers 500, and the form shows no message, so the customer does not know that nothing was saved.",
           entry: {
             kind: "browser",
@@ -182,7 +183,7 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
       ];
     }
     if (area === "Cart") {
-      const reason = "Step 5 failed: the text \"Total 73.50\" is not visible. The page shows \"Total 97.50\".";
+      const reason = 'The browser scenario for "AC-Q1" failed: Expected [data-total] to contain text "Total 73.50", but after 30 s it held "Total 97.50".';
       return [
         { ...base, kind: "look", title: "The cookie bar covers the checkout button on a phone", description: "At the width of a phone, the cookie bar lies over \"Go to checkout\" until the visitor accepts the cookies.", entry: null, image: cart, known: { result: "shown", signature: "cookie-bar" } },
         {
@@ -196,6 +197,11 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
       ];
     }
     return [];
+  };
+  /** The files of the first run, as a replay stores them. */
+  const film = async (area: string, title: string, id: string): Promise<void> => {
+    const { entry, replays } = findingsOf(area).find((finding) => finding.title.startsWith(title))!;
+    await store.saveReplays(id, replays, await replayOnShop(entry!["steps"] as BrowserStep[]));
   };
 
   const sweep = async (start: Date, trigger: "schedule" | "manual", day: string): Promise<Map<string, string>> => {
@@ -228,6 +234,8 @@ export const seedQa = async ({ prisma, tenantId }: World, { shop }: Products): P
   const found = await sweep(ago(DAY + 9 * HOUR + 24 * MINUTE), "schedule", "tuesday");
   const settled = ago(DAY + 7 * HOUR);
   const idOf = (start: string): string => [...found].find(([title]) => title.startsWith(start))![1];
+  await film("Address book", "Saving", idOf("Saving"));
+  await film("Cart", "The total", idOf("The total"));
   await store.settle(idOf("Saving"), { result: "proven", signature: "server_error PUT /api/addresses 500" }, settled);
   await store.settle(idOf("The total"), { result: "proven", signature: "cart-total" }, settled);
   await store.saveVerdict(idOf("Saving"), {

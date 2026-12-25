@@ -207,7 +207,7 @@ export interface ServerDependencies {
   /** docs/specs/benchmark.md. The workflows of the benchmarks. Absent in a server that starts no workflow. */
   benchmark?: BenchmarkStarter;
   /** docs/specs/qa-sweep.md. The schedule of the sweeps, and the upload of a screenshot to Linear. Absent in a server that starts no workflow. */
-  qaSweep?: { scheduler: QaSweepScheduler; uploadImage: QaRouteDependencies["uploadImage"] };
+  qaSweep?: { scheduler: QaSweepScheduler; uploadFile: QaRouteDependencies["uploadFile"] };
   /** docs/specs/self-retro.md. The self retro schedule. Absent in a server that starts no workflow. */
   selfRetro?: { scheduler: SelfRetroScheduler };
 }
@@ -630,7 +630,7 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         sweeps: new PrismaQaSweepStore(dependencies.prisma),
         scheduler: dependencies.qaSweep?.scheduler ?? null,
         linearIssues: dependencies.retro?.linearIssues ?? (() => Promise.reject(new Error("this server creates no Linear issue"))),
-        uploadImage: dependencies.qaSweep?.uploadImage ?? (() => Promise.reject(new Error("this server uploads no file"))),
+        uploadFile: dependencies.qaSweep?.uploadFile ?? (() => Promise.reject(new Error("this server uploads no file"))),
         publicUrl,
         userName: async (userId) => {
           const user = await dependencies.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });

@@ -1,0 +1,4 @@
+# Astro names each of these files after its content, so a change makes a new file.
+/_astro/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

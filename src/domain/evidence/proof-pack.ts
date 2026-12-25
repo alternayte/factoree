@@ -82,6 +82,8 @@ export interface ProofPackBaseOutcome {
   buildNotChecked: boolean;
   /** The redacted base evidence: §38 records the base request and response as it records the change. */
   evidence: Record<string, unknown>;
+  /** docs/specs/clear-visual-evidence.md. The screenshots of the check in the base sprite. Absent in an older document. */
+  pictures?: ProofPackEvidenceRef[];
 }
 
 export { BASE_RUN_NOT_AVAILABLE_FOR_SET, BASE_RUN_OFF } from "~/domain/validation/base-run.js";
@@ -657,16 +659,56 @@ const pullRequestLines = (input: ProofPackInput): string[] => {
   ];
 };
 
+/** The name of a screenshot, from its source `browser:<assertion>:screenshot:<name>`. The driver takes `final` itself. */
+const pictureNameOf = (item: ProofPackEvidenceRef): string => /:screenshot:(.+)$/.exec(item.source)?.[1] ?? "final";
+
+/** The picture of one side that says the most: the one at the end of the check, or else the last one. */
+const mainPicture = (items: readonly ProofPackEvidenceRef[]): string | null => {
+  const pictures = items.filter((item) => item.kind === "screenshot" && openable(item.storageRef));
+  // The Not proven round adds its own evidence after the evidence of the first plan.
+  return (pictures.findLast((item) => pictureNameOf(item) === "final") ?? pictures.at(-1))?.storageRef ?? null;
+};
+
+/** docs/specs/clear-visual-evidence.md. What one check shows: the page before, the page after and the video. */
+interface VisibleCheck {
+  assertion: ProofPackAssertion;
+  before: string | null;
+  after: string | null;
+  video: string | null;
+}
+
+const visibleChecks = (input: ProofPackInput): VisibleCheck[] =>
+  input.assertions
+    .map((assertion) => ({
+      assertion,
+      before: mainPicture(assertion.base?.pictures ?? []),
+      after: mainPicture(assertion.evidence),
+      video: assertion.evidence.findLast((item) => item.kind === "video" && openable(item.storageRef))?.storageRef ?? null,
+    }))
+    .filter((check) => check.after !== null || check.video !== null);
+
+/**
+ * docs/specs/clear-visual-evidence.md. One check with its two sides and its video, so a person decides
+ * on one clear pair. Each other picture is a link on the line of its check.
+ */
 const visualSection = (input: ProofPackInput): string[] => {
-  const lines: string[] = [];
-  for (const assertion of input.assertions) {
-    for (const item of assertion.evidence) {
-      if (!openable(item.storageRef)) continue;
-      if (item.kind === "screenshot") lines.push(`![${assertion.id}](${item.storageRef})`);
-      if (item.kind === "video") lines.push(`[${assertion.id} video](${item.storageRef})`);
-    }
-  }
-  return lines;
+  const checks = visibleChecks(input);
+  const changed = (check: VisibleCheck): boolean => check.assertion.result === "PASS" && check.assertion.base?.outcome === "fails_on_base";
+  const lead =
+    checks.find((check) => changed(check) && check.before !== null && check.after !== null) ??
+    checks.find((check) => changed(check) && check.after !== null) ??
+    checks.find((check) => check.after !== null) ??
+    checks[0];
+  if (lead === undefined) return [];
+  const { assertion, before, after, video } = lead;
+  return [
+    `**${assertion.id}:** ${line(assertion.statement)}`,
+    "",
+    ...(before === null ? [] : ["**Before**", "", `![${assertion.id} before](${before})`, ""]),
+    ...(after === null ? [] : [...(before === null ? [] : ["**After**", ""]), `![${assertion.id}${before === null ? "" : " after"}](${after})`, ""]),
+    ...(video === null ? [] : [`[Video of the check](${video})`, ""]),
+    ...(checks.length === 1 ? [] : [`1 of ${String(checks.length)} visible changes. The others are links under Checks.`]),
+  ];
 };
 
 /** docs/specs/by-eye-criteria-and-selector-recheck.md. One line per criterion a person judges by eye. */
@@ -679,10 +721,18 @@ export const needsYourEyeLine = (item: ProofPackForYourEye): string => {
   return `${head}${seen}\n\n  ![${item.id}](${item.screenshot.storageRef})`;
 };
 
+/** The words of one evidence link: a screenshot that the plan named keeps its name. */
+export const evidenceLabel = (item: ProofPackEvidenceRef): string => {
+  const kind = item.kind.replace(/_/g, " ");
+  if (item.kind !== "screenshot" || pictureNameOf(item) === "final") return kind;
+  return `${kind} ${line(pictureNameOf(item)).replace(/[[\]()`]/g, "")}`;
+};
+
 const evidenceLinks = (assertion: ProofPackAssertion): string => {
-  const links = assertion.evidence
-    .filter((item) => openable(item.storageRef))
-    .map((item) => `[${item.kind}](${item.storageRef ?? ""})`);
+  const links = [
+    ...(assertion.base?.pictures ?? []).filter((item) => openable(item.storageRef)).map((item) => `[${evidenceLabel(item)} before](${item.storageRef ?? ""})`),
+    ...assertion.evidence.filter((item) => openable(item.storageRef)).map((item) => `[${evidenceLabel(item)}](${item.storageRef ?? ""})`),
+  ];
   return links.length === 0 ? "" : ` ${links.join(" ")}`;
 };
 

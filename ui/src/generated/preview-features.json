@@ -1,6 +1,7 @@
 {
   "benchmark": "Benchmark",
   "check-file-policy": "Check file policy",
+  "clear-visual-evidence": "Clear visual evidence",
   "commit-format": "Commit format",
   "docs-site": "Docs site",
   "error-watch": "Error watch",

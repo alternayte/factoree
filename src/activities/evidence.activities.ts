@@ -82,9 +82,24 @@ export interface PersistForYourEyeInput {
   attempt: number;
 }
 
+/** docs/specs/clear-visual-evidence.md. The screenshots of one check in the base sprite. */
+export interface PersistBasePicturesInput {
+  tenantId: string;
+  runId: string;
+  validationAssertionId: string;
+  assertionId: string;
+  artifacts: readonly EvidenceArtifact[];
+  attempt: number;
+  round: number;
+}
+
+/** The source prefix of an evidence row of the base side, so it never counts as evidence of the change. */
+const BASE_SOURCE = "base:";
+
 export interface EvidencePersistence {
   persistAssertionOutcome(input: PersistAssertionOutcomeInput): Promise<void>;
   persistForYourEye(input: PersistForYourEyeInput): Promise<void>;
+  persistBasePictures(input: PersistBasePicturesInput): Promise<void>;
 }
 
 /** The file extension of every content type an evidence artefact carries today. */
@@ -233,6 +248,43 @@ export const createEvidencePersistence = (
         metadata,
         idempotencyKey,
       });
+    }
+  },
+
+  /** A picture that does not store costs a log line, because no picture may change a base result. */
+  async persistBasePictures(input: PersistBasePicturesInput): Promise<void> {
+    for (const artifact of input.artifacts) {
+      if (artifact.kind !== "screenshot") continue;
+      const source = `${BASE_SOURCE}${artifact.source}`;
+      try {
+        const stored = await dependencies.storage.put({
+          tenantId: input.tenantId,
+          runId: input.runId,
+          name: storageNameOf(input.assertionId, { ...artifact, source }),
+          contentType: artifact.contentType,
+          bytes: artifact.bytes,
+          kind: artifact.kind,
+        });
+        await dependencies.evidence.record({
+          tenantId: input.tenantId,
+          runId: input.runId,
+          validationAssertionId: input.validationAssertionId,
+          kind: artifact.kind,
+          source,
+          sha256: stored.sha256,
+          storageRef: stored.storageRef,
+          metadata: { ...artifact.metadata, attempt: input.attempt, round: input.round },
+          idempotencyKey: `run:${input.runId}:base:${input.attempt}:${input.round}:${input.assertionId}:${artifact.source}`,
+        });
+      } catch (error) {
+        dependencies.logger.warn("a base screenshot was not stored", {
+          tenant_id: input.tenantId,
+          run_id: input.runId,
+          assertion_key: input.assertionId,
+          error: String(error),
+          step: "base_run",
+        });
+      }
     }
   },
 });
@@ -520,7 +572,8 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       input.runId,
     );
     const resultRows = await dependencies.validationResults.listForRun(input.tenantId, input.runId);
-    const evidenceRows = await dependencies.evidence.listForRun(input.tenantId, input.runId);
+    const allEvidenceRows = await dependencies.evidence.listForRun(input.tenantId, input.runId);
+    const evidenceRows = allEvidenceRows.filter((row) => !row.source.startsWith(BASE_SOURCE));
     const findingRows = await dependencies.reviewFindings.listForRun(input.tenantId, input.runId);
     const sessionRows = await dependencies.sessions.listForRun(input.tenantId, input.runId);
 
@@ -630,7 +683,21 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
         ...(base === undefined
           ? {}
           : {
-              base: { outcome: base.outcome, reason: base.reason, buildNotChecked: base.buildNotChecked, evidence: base.evidence },
+              base: {
+                outcome: base.outcome,
+                reason: base.reason,
+                buildNotChecked: base.buildNotChecked,
+                evidence: base.evidence,
+                pictures: allEvidenceRows
+                  .filter(
+                    (row) =>
+                      row.validationAssertionId === assertion.rowId &&
+                      row.source.startsWith(BASE_SOURCE) &&
+                      metadataNumber(row.metadata, "attempt") === base.attempt &&
+                      metadataNumber(row.metadata, "round") === base.round,
+                  )
+                  .map((row) => ({ kind: row.kind, source: row.source, sha256: row.sha256, storageRef: row.storageRef })),
+              },
               observed: { base: baseObserved, change: changeObserved },
             }),
         // The rewritten entry of the Not proven round replaces the reason of the change side.

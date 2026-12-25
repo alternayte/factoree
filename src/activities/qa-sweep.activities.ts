@@ -82,7 +82,7 @@ export interface QaSweepActivityDependencies {
   /** The text of a Linear issue by its identifier, or null when the workspace holds none. */
   issueText: (tenantId: string, identifier: string) => Promise<string | null>;
   linearIssues: (tenantId: string) => Promise<QaIssuePort>;
-  uploadImage: (tenantId: string, image: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
+  uploadFile: (tenantId: string, file: { name: string; contentType: string; bytes: Uint8Array }) => Promise<string>;
   publicUrl: string;
   /** Hides the source from the explorer. A test on a computer with no Linux namespaces replaces it. */
   hideSource?: (sandbox: Sandbox, ref: SandboxRef, prepared: PreparedSandbox, sessionFolder: string) => Promise<Sandbox | null>;
@@ -305,7 +305,7 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
   const createIssue = async (finding: QaFindingRecord, product: ProductRecord): Promise<void> => {
     const area = (await sweeps.areas(finding.tenantId, finding.productId, false)).find((candidate) => candidate.id === finding.areaId);
     await createFindingIssue(
-      { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadImage, publicUrl: dependencies.publicUrl, logger, now: now() },
+      { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadFile, publicUrl: dependencies.publicUrl, logger, now: now() },
       { finding, areaName: area?.name ?? null, teamId: product.linearTeamId, createdBy: null },
     );
   };
@@ -606,11 +606,14 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
         taken: async () => (await sweeps.evictions(input.sweepId)) !== evictions,
         ...replayPlan(finding, runId),
         timeoutMs: REPLAY_TIMEOUT_MS,
+        recordVideo: true,
       });
       const run: ReplayRun = "blocked" in ran ? { result: "blocked", signatures: [], reason: ran.blocked } : replayOf(kind, entry, ran.outcome);
-      const image = "outcome" in ran && run.result === "failed" ? (ran.outcome.artifacts.findLast((artifact) => artifact.kind === "screenshot" && artifact.contentType === "image/png")?.bytes ?? null) : null;
+      const shown = "outcome" in ran && run.result === "failed" ? ran.outcome.artifacts : [];
+      const image = shown.findLast((artifact) => artifact.kind === "screenshot" && artifact.contentType === "image/png")?.bytes ?? null;
+      const video = shown.find((artifact) => artifact.kind === "video" && artifact.contentType === "video/webm")?.bytes ?? null;
       const runs = [...finding.replays, { ...run, reason: clean(run.reason, 1_000) }];
-      await sweeps.saveReplays(finding.id, runs, image);
+      await sweeps.saveReplays(finding.id, runs, { image, video });
       return settle(runs);
     },
 
@@ -619,7 +622,7 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       const finding = await sweeps.finding(input.findingId);
       if (finding === null || finding.result !== null || finding.entry === null) return;
       const runs: ReplayRun[] = [...finding.replays, { result: "blocked", signatures: [], reason: clean(input.reason, 1_000) }];
-      await sweeps.saveReplays(finding.id, runs, null);
+      await sweeps.saveReplays(finding.id, runs, { image: null, video: null });
       await sweeps.settle(finding.id, judgeReplays(finding.entry, runs)!, now());
     },
 

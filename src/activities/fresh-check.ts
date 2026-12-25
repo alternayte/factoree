@@ -129,7 +129,7 @@ export const prepareFreshSandbox = async (dependencies: FreshSandboxDependencies
 /** Runs a contract with one assertion in a new check sprite, and deletes the sprite. */
 export const runFreshCheck = async (
   dependencies: FreshCheckDependencies,
-  input: FreshSandboxInput & { contract: ValidationContract; planText: string; timeoutMs: number },
+  input: FreshSandboxInput & { contract: ValidationContract; planText: string; timeoutMs: number; recordVideo?: boolean },
 ): Promise<{ outcome: AssertionOutcome } | { blocked: string }> => {
   const { redactor } = dependencies;
   const ready = await prepareFreshSandbox(dependencies, input);
@@ -158,6 +158,7 @@ export const runFreshCheck = async (
         planText: input.planText,
         environment: input.environment,
         timeoutMs: input.timeoutMs,
+        ...(input.recordVideo === undefined ? {} : { recordVideo: input.recordVideo }),
         accounts: prepared.runtime.accounts ?? [],
         probes: prepared.runtime.probes ?? [],
         ...(prepared.runtime.browserLimits === undefined ? {} : { browserLimits: prepared.runtime.browserLimits }),

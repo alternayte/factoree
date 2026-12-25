@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { chromium, errors, type Browser, type BrowserContext, type Page, type Route } from "playwright";
+import { chromium, errors, type Browser, type BrowserContext, type Page, type Request, type Route } from "playwright";
 import type {
   BrowserArtifact,
   BrowserControlledRequest,
@@ -24,12 +24,15 @@ import {
 } from "../../../domain/validation/validation-plan.js";
 import { resolvePreviewUrl } from "../../../domain/validation/preview-url.js";
 import { describeLimit } from "../../../domain/validation/browser-limits.js";
+import { isCheckStep } from "../../../domain/validation/step-words.js";
+import { BLANK_PAGE_SCRIPT, EvidenceCamera, now, VIEWPORT } from "./evidence-camera.js";
 
 const MIN_STEP_TIMEOUT_MS = 1000;
 /** GitHub issue 47. The wait between two reads of an expectText step. */
 const EXPECT_TEXT_POLL_MS = 250;
 /** DI-21.616. The least time a settling page gets, because an idle network says nothing about its timers. */
 const SETTLE_FLOOR_MS = 500;
+const FINAL_SCREENSHOT_TIMEOUT_MS = 30_000;
 
 type StorageState = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
@@ -58,6 +61,16 @@ class StepTimeoutError extends Error {
   }
 }
 
+/** Issue #44, DI-21.68. Turns a Playwright timeout into a sentence that the proof pack can show. */
+const inTime = async <T>(call: Promise<T>, sentence: string, selector: string | null, limitMs: number): Promise<T> => {
+  try {
+    return await call;
+  } catch (error) {
+    if (error instanceof errors.TimeoutError) throw new StepTimeoutError(sentence, limitMs, selector, selector !== null);
+    throw error;
+  }
+};
+
 /** A Playwright strict-mode violation: the selector matched more than one element. */
 const isStrictModeViolation = (error: unknown): boolean =>
   error instanceof Error && /strict mode violation/i.test(error.message);
@@ -76,23 +89,8 @@ const selectorFailureOf = (step: BrowserStep, index: number, error: unknown): Br
 };
 
 /** A wait of at most `limitMs` that ends by `deadline`, and never less than the floor. */
-/**
- * True when the page shows no text and no sized image, canvas, svg or video. A string, so the
- * worker build needs no DOM types. An error page or a loading text is not blank.
- */
-const BLANK_PAGE_SCRIPT = `(() => {
-  const body = document.body;
-  if (!body) return true;
-  if ((body.innerText || "").trim().length > 0) return false;
-  for (const element of document.querySelectorAll("img, canvas, svg, video, iframe, object, embed")) {
-    const box = element.getBoundingClientRect();
-    if (box.width > 1 && box.height > 1) return false;
-  }
-  return true;
-})()`;
-
 const capped = (limitMs: number, deadline: number): number =>
-  Math.max(MIN_STEP_TIMEOUT_MS, Math.min(limitMs, deadline - Date.now()));
+  Math.max(MIN_STEP_TIMEOUT_MS, Math.min(limitMs, deadline - now()));
 
 /** The selector a step acts on, or null. */
 const selectorOf = stepSelectorOf;
@@ -136,6 +134,7 @@ const describeRequests = (requests: BrowserControlledRequest[]): string => {
 class NetworkControl {
   private holds: Array<{ pattern: string; handler: (route: Route) => Promise<void> }> = [];
   private readonly pending = new Set<() => void>();
+  private readonly held = new Set<Request>();
 
   constructor(
     private readonly page: Page,
@@ -156,6 +155,7 @@ class NetworkControl {
         failedWith: null,
       };
       requests.push(record);
+      this.held.add(request);
       await new Promise<void>((resolve) => {
         const release = (): void => {
           clearTimeout(timer);
@@ -169,6 +169,7 @@ class NetworkControl {
         }, this.holdLimitMs);
         this.pending.add(release);
       });
+      this.held.delete(request);
       // Fallback, not continue: a failRequest registered before this hold still applies.
       await route.fallback().catch(() => undefined);
     };
@@ -176,6 +177,9 @@ class NetworkControl {
     this.holds.push({ pattern, handler });
     return requests;
   }
+
+  /** True while a hold keeps the request from the backend. */
+  readonly isHeld = (request: Request): boolean => this.held.has(request);
 
   /** Stops every hold, then lets each held request go on. Returns the number it released. */
   async release(): Promise<number> {
@@ -212,8 +216,8 @@ class NetworkControl {
 }
 
 /**
- * Drives a real Chromium browser against an exposed preview URL. This is
- * the only file in the repository that imports Playwright. SDD section 14
+ * Drives a real Chromium browser against an exposed preview URL. This
+ * folder is the only place of the worker that imports Playwright. SDD section 14
  * keeps the provider SDK out of core workflow policy.
  */
 export class PlaywrightBrowserDriver implements BrowserDriver {
@@ -231,7 +235,6 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
     const tempDir = await mkdtemp(path.join(tmpdir(), "factoree-browser-"));
     let browser: Browser | undefined;
     let context: BrowserContext | undefined;
-    let contextClosed = false;
     let control: NetworkControl | undefined;
     // Issue #44, DI-21.71. A stop closes the browser, so the pending Playwright call rejects at once.
     const onAbort = (): void => {
@@ -253,7 +256,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       signal?.addEventListener("abort", onAbort, { once: true });
       signal?.throwIfAborted();
       context = await browser.newContext({
-        ...(scenario.captureVideo ? { recordVideo: { dir: tempDir } } : {}),
+        viewport: { ...VIEWPORT },
         // docs/specs/repository-setup-and-services.md. The cookies and the local storage of the
         // account the entry signs in as.
         ...(scenario.storageState === undefined
@@ -290,21 +293,32 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         network.push({ method: request.method(), url: request.url(), status: null });
       });
       control = new NetworkControl(page, this.holdLimitMs, (request) => injected.add(request));
+      const videoPath = path.join(tempDir, "video.webm");
+      const camera = new EvidenceCamera(page, {
+        videoPath: scenario.captureVideo ? videoPath : null,
+        mark: scenario.markChecks !== false,
+        isHeld: control.isHeld,
+        warn: (message) => consoleLines.push(`driver: ${message}`),
+      });
       const controlledSteps: Array<{ result: BrowserStepResult; url: string }> = [];
 
       // Issue #44, DI-21.68. Each step gets the fixed step limit, and no step runs past the
       // scenario limit. A share of the Run budget per step gave one step 8 minutes.
-      const deadline = Date.now() + scenario.timeoutMs;
+      // docs/specs/clear-visual-evidence.md. The waits of the camera do not count.
+      const scenarioEnd = now() + scenario.timeoutMs;
       const ready: ReadyState = { pending: false, selector: scenario.readySelector };
 
       let stopped = false;
+      let failedStep: BrowserStep | null = null;
       for (let index = 0; index < scenario.steps.length; index += 1) {
         const step = scenario.steps[index]!;
         if (stopped || aborted()) {
           steps.push({ index, action: step.action, passed: false, detail: "not run" });
           continue;
         }
-        const leftMs = deadline - Date.now();
+        if (!isCheckStep(step) && step.action !== "screenshot") await camera.endOfState();
+        const deadline = scenarioEnd + camera.spentMs;
+        const leftMs = deadline - now();
         if (leftMs <= 0) {
           const message = `The scenario reached its limit of ${describeLimit(scenario.timeoutMs)} before this step.`;
           steps.push({ index, action: step.action, passed: false, detail: message });
@@ -323,6 +337,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
             const result: BrowserStepResult = { index, action: step.action, passed: true, detail: "", requests };
             steps.push(result);
             controlledSteps.push({ result, url: step.url });
+            await camera.afterStep(step);
             continue;
           }
           if (step.action === "releaseRequests") {
@@ -333,15 +348,31 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
               passed: true,
               detail: `Released ${released} held ${released === 1 ? "request" : "requests"}.`,
             });
+            await camera.afterStep(step);
             continue;
           }
-          const detail = await this.runStep(page, step, scenario.baseUrl, stepTimeoutMs, artifacts, ready, deadline);
+          let detail: string;
+          if (step.action === "screenshot") {
+            const bytes = await inTime(
+              camera.picture(stepTimeoutMs, scenario.steps.slice(index + 1)),
+              `The screenshot "${step.name}" did not finish within ${describeLimit(stepTimeoutMs)}.`,
+              null,
+              stepTimeoutMs,
+            );
+            artifacts.push({ kind: "screenshot", name: step.name, contentType: "image/png", bytes });
+            detail = `Captured a screenshot named "${step.name}".`;
+          } else {
+            detail = await this.runStep(page, step, scenario.baseUrl, stepTimeoutMs, ready, () => scenarioEnd + camera.spentMs, camera);
+          }
           steps.push({ index, action: step.action, passed: true, detail });
+          await camera.afterStep(step);
         } catch (error) {
           const message = redact(error);
           steps.push({ index, action: step.action, passed: false, detail: message });
           failureReason = message;
           stopped = true;
+          failedStep = step;
+          camera.failedAt(step);
           selectorFailure = aborted() ? null : selectorFailureOf(step, index, error);
           if (error instanceof StepTimeoutError && !aborted()) {
             scenario.onStep?.({ kind: "timed_out", index, action: step.action, selector: error.selector, limitMs: error.limitMs });
@@ -358,7 +389,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       // Rule 7: a failure while capturing the final screenshot must not mask
       // the real failure reason. The scenario result still returns.
       try {
-        const finalScreenshotBytes = await page.screenshot();
+        const finalScreenshotBytes = await camera.picture(FINAL_SCREENSHOT_TIMEOUT_MS, []);
         artifacts.push({
           kind: "screenshot",
           name: "final",
@@ -413,23 +444,12 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       }
 
       if (scenario.captureVideo) {
-        const video = page.video();
-        if (video) {
-          await context.close();
-          contextClosed = true;
-          // Rule 4: a read failure must not reject run(). Record the loss and continue.
-          try {
-            const videoPath = await video.path();
-            const videoBytes = await readFile(videoPath);
-            artifacts.push({
-              kind: "video",
-              name: "video",
-              contentType: "video/webm",
-              bytes: new Uint8Array(videoBytes),
-            });
-          } catch (error) {
-            consoleLines.push(`driver: failed to read the video file: ${redact(error)}`);
-          }
+        // Rule 4: a read failure must not reject run(). Record the loss and continue.
+        try {
+          await camera.finish(failedStep);
+          artifacts.push({ kind: "video", name: "video", contentType: "video/webm", bytes: new Uint8Array(await readFile(videoPath)) });
+        } catch (error) {
+          consoleLines.push(`driver: failed to read the video file: ${redact(error)}`);
         }
       }
       signal?.throwIfAborted();
@@ -449,9 +469,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
     } finally {
       signal?.removeEventListener("abort", onAbort);
       await control?.release();
-      if (context && !contextClosed) {
-        await context.close().catch(() => undefined);
-      }
+      await context?.close().catch(() => undefined);
       if (browser) {
         await browser.close().catch(() => undefined);
       }
@@ -477,12 +495,12 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       // DI-21.68. The step limit of a browser check does not cap a sign-in step: the 60 s deadline
       // already bounds the whole sign-in, once per account per pass, and a cap brings back the
       // DI-21.16 failure on a cold first page load.
-      const deadline = Date.now() + input.timeoutMs;
+      const deadline = now() + input.timeoutMs;
       const ready: ReadyState = { pending: false, selector: input.readySelector };
       for (let index = 0; index < input.steps.length; index += 1) {
-        const remainingMs = Math.max(MIN_STEP_TIMEOUT_MS, deadline - Date.now());
+        const remainingMs = Math.max(MIN_STEP_TIMEOUT_MS, deadline - now());
         try {
-          await this.runStep(page, input.steps[index]!, input.baseUrl, remainingMs, [], ready, deadline);
+          await this.runStep(page, input.steps[index]!, input.baseUrl, remainingMs, ready, () => deadline, null);
         } catch (error) {
           signal?.throwIfAborted();
           return { signedIn: false, failedStep: index + 1, reason: redact(error) };
@@ -500,10 +518,10 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
    * which only bound the wait, and the repository's ready selector, which fails the step.
    */
   private async waitUntilReady(page: Page, ready: ReadyState, stepTimeoutMs: number, deadline: number): Promise<void> {
-    const settled = Date.now() + stepTimeoutMs;
+    const settled = now() + stepTimeoutMs;
     await page.waitForLoadState("load", { timeout: stepTimeoutMs }).catch(() => undefined);
     await page
-      .waitForLoadState("networkidle", { timeout: Math.max(MIN_STEP_TIMEOUT_MS, settled - Date.now()) })
+      .waitForLoadState("networkidle", { timeout: Math.max(MIN_STEP_TIMEOUT_MS, settled - now()) })
       .catch(() => undefined);
     if (ready.selector === undefined) return;
     const timeoutMs = capped(stepTimeoutMs, deadline);
@@ -524,29 +542,27 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
     step: BrowserStep,
     baseUrl: string,
     timeoutMs: number,
-    artifacts: BrowserArtifact[],
     ready: ReadyState,
     /** The scenario deadline, or the sign-in deadline. No wait runs past it. */
-    deadline: number,
+    deadlineOf: () => number,
+    /** Null for a sign-in, which leaves no evidence. */
+    camera: EvidenceCamera | null,
   ): Promise<string> {
-    if (isInteraction(step) && ready.pending) {
-      await this.waitUntilReady(page, ready, timeoutMs, deadline);
-      ready.pending = false;
-      // The click or fill takes its own step limit, inside what is left of the deadline.
-      timeoutMs = capped(timeoutMs, deadline);
+    if (isInteraction(step)) {
+      if (ready.pending) {
+        await this.waitUntilReady(page, ready, timeoutMs, deadlineOf());
+        ready.pending = false;
+        // The click or fill takes its own step limit, inside what is left of the deadline.
+        timeoutMs = capped(timeoutMs, deadlineOf());
+      }
+      await camera?.beforeAction(step);
     }
+    const deadline = deadlineOf();
     // Issue #44, DI-21.68. A timeout fails the step with a sentence the proof pack can show, not
     // the Playwright call log.
     const limit = describeLimit(timeoutMs);
     // A step that names a selector times out on its own locator.
-    const timed = async <T>(call: Promise<T>, sentence: string, selector: string | null): Promise<T> => {
-      try {
-        return await call;
-      } catch (error) {
-        if (error instanceof errors.TimeoutError) throw new StepTimeoutError(sentence, timeoutMs, selector, selector !== null);
-        throw error;
-      }
-    };
+    const timed = <T>(call: Promise<T>, sentence: string, selector: string | null): Promise<T> => inTime(call, sentence, selector, timeoutMs);
     switch (step.action) {
       case "goto": {
         const url = resolveGotoUrl(baseUrl, step.path);
@@ -593,7 +609,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       }
       case "expectText": {
         const locator = page.locator(step.selector);
-        const started = Date.now();
+        const started = now();
         const end = Math.min(started + timeoutMs, deadline);
         // The element must contain the text. An exact match failed the FAC-47 footer, which
         // showed the version beside other text. A plan that needs exact text picks a selector
@@ -601,7 +617,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         const trimmedExpected = step.text.replace(/\s+/g, " ").trim();
         const read = async (): Promise<string> =>
           ((await timed(
-            locator.textContent({ timeout: Math.max(1, end - Date.now()) }),
+            locator.textContent({ timeout: Math.max(1, end - now()) }),
             `The selector \`${step.selector}\` never matched within ${limit}.`,
             step.selector,
           )) ?? "")
@@ -611,13 +627,13 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         // after the element does, so the step reads it again until it holds the text or the step
         // limit ends, as Playwright's toContainText does.
         let actual = await read();
-        while (!actual.includes(trimmedExpected) && Date.now() + EXPECT_TEXT_POLL_MS < end) {
+        while (!actual.includes(trimmedExpected) && now() + EXPECT_TEXT_POLL_MS < end) {
           await page.waitForTimeout(EXPECT_TEXT_POLL_MS);
           actual = await read();
         }
         if (!actual.includes(trimmedExpected)) {
           throw new Error(
-            `Expected ${step.selector} to contain text "${trimmedExpected}", but after ${describeLimit(Date.now() - started)} it held "${actual}".`,
+            `Expected ${step.selector} to contain text "${trimmedExpected}", but after ${describeLimit(now() - started)} it held "${actual}".`,
           );
         }
         return `Confirmed ${step.selector} holds the expected text.`;
@@ -636,20 +652,8 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         }
         return `Confirmed ${step.selector} is visible.`;
       }
-      case "screenshot": {
-        const bytes = await timed(
-          page.screenshot({ timeout: timeoutMs }),
-          `The screenshot "${step.name}" did not finish within ${limit}.`,
-          null,
-        );
-        artifacts.push({
-          kind: "screenshot",
-          name: step.name,
-          contentType: "image/png",
-          bytes,
-        });
-        return `Captured a screenshot named "${step.name}".`;
-      }
+      case "screenshot":
+        throw new Error("The screenshot step runs through the camera, not runStep.");
       case "holdRequest":
       case "releaseRequests":
       case "failRequest":

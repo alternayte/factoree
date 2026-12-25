@@ -13,6 +13,11 @@ export interface BrowserScenario {
   /** SDD section 37. The driver records these only when the frozen assertion requires them. */
   captureVideo: boolean;
   captureTrace: boolean;
+  /**
+   * docs/specs/clear-visual-evidence.md. False: no screenshot outlines a checked element, because the
+   * scenario checks nothing. Absent: each one does.
+   */
+  markChecks?: boolean | undefined;
   /** Issue #44, DI-21.68. The limit of the whole scenario. A step never runs past it. */
   timeoutMs: number;
   /** Issue #44, DI-21.68. The limit of one step. */

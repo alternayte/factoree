@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type * as FsPromises from "node:fs/promises";
+import { chromium } from "playwright";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const traceReadControl = vi.hoisted(() => ({ failTraceRead: false }));
@@ -132,9 +133,42 @@ const BREAKS_HTML = `<!doctype html><html><body>
   </script>
 </body></html>`;
 
+// clear-visual-evidence.md. The pages of the evidence camera. `/late` is green once its data came.
+const EVIDENCE_PAGES: Record<string, string> = {
+  "/late": `<!doctype html><body style="margin:0;background:#fff"><p id="state">Loading</p>
+    <script>fetch("/late-data").then(function () { document.getElementById("state").textContent = "3 invoices"; document.body.style.background = "#00aa77"; });</script></body>`,
+  "/message": `<!doctype html><body><button id="save">Save</button><p id="tick"></p>
+    <script>
+      document.getElementById("save").addEventListener("click", function () {
+        document.body.insertAdjacentHTML("beforeend", '<p id="message">Saved</p>');
+        setTimeout(function () { document.getElementById("message").remove(); }, 2200);
+      });
+      // A page that never settles.
+      setInterval(function () { document.getElementById("tick").textContent = String(performance.now()); }, 50);
+    </script></body>`,
+  "/double": `<!doctype html><body><button id="send">Send</button><p id="sent"></p><script src="/double.js"></script></body>`,
+  "/double.js": `var last = 0;
+    document.getElementById("send").addEventListener("click", function () {
+      var gap = performance.now() - last;
+      if (last !== 0) document.getElementById("sent").textContent = gap < 500 ? "2 within 500 ms" : "2 with a gap of " + gap;
+      last = performance.now();
+    });`,
+};
+
 const startFixtureServer = (): Promise<{ server: Server; baseUrl: string }> =>
   new Promise((resolve) => {
     const server = createServer((request, response) => {
+      const evidence = EVIDENCE_PAGES[request.url ?? ""];
+      if (evidence !== undefined) {
+        if (request.url === "/double") response.setHeader("Content-Security-Policy", "default-src 'self'");
+        response.setHeader("Content-Type", request.url === "/double.js" ? "text/javascript" : "text/html");
+        response.end(evidence);
+        return;
+      }
+      if (request.url === "/late-data") {
+        setTimeout(() => response.end("ok"), 900);
+        return;
+      }
       if (request.url === "/api/configs") {
         response.setHeader("Content-Type", "application/json");
         response.writeHead(200);
@@ -470,6 +504,51 @@ describe("PlaywrightBrowserDriver", () => {
       expect(result.passed).toBe(true);
       expect(result.steps[0]!.detail).toBe("No request matched https://api.example.com/**.");
     }, 60_000);
+  });
+
+  describe("the evidence camera (clear-visual-evidence.md)", () => {
+    const shown = (result: { artifacts: BrowserArtifact[] }, name: string): Buffer => Buffer.from(result.artifacts.find((artifact) => artifact.name === name)!.bytes);
+    /** The state of the page of `/evidence` at the time of a picture: the page paints its state as one colour. */
+    const colourAt = async (png: Buffer, x: number, y: number): Promise<string> => {
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const page = await browser.newPage();
+        return await page.evaluate<string>(`(async () => {
+          const image = new Image();
+          image.src = "data:image/png;base64,${png.toString("base64")}";
+          await image.decode();
+          const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
+          canvas.drawImage(image, 0, 0);
+          return [...canvas.getImageData(${String(x)}, ${String(y)}, 1, 1).data].slice(0, 3).join(",");
+        })()`);
+      } finally {
+        await browser.close();
+      }
+    };
+
+    it("takes the picture after the late data came, not of the loading state", async () => {
+      const result = await driver.run({ ...scenario, steps: [{ action: "goto", path: "/late" }, { action: "screenshot", name: "list" }] });
+      expect(await colourAt(shown(result, "list"), 10, 300)).toBe("0,170,119");
+    });
+
+    it("keeps a held loading state in the picture, and does not wait for the held request", async () => {
+      const result = await driver.run({ ...scenario, steps: [{ action: "holdRequest", url: "**/late-data" }, { action: "goto", path: "/late" }, { action: "expectText", selector: "#state", text: "Loading" }, { action: "screenshot", name: "loading" }, { action: "releaseRequests" }] });
+      expect(result.passed).toBe(true);
+      expect(await colourAt(shown(result, "loading"), 10, 300)).toBe("255,255,255");
+    });
+
+    it("lets a check that follows a screenshot still meet a message that disappears", async () => {
+      const result = await driver.run({ ...scenario, steps: [{ action: "goto", path: "/message" }, { action: "click", selector: "#save" }, { action: "screenshot", name: "saved" }, { action: "expectVisible", selector: "#message" }] });
+      expect(result.steps.map((step) => step.passed)).toEqual([true, true, true, true]);
+    });
+
+    it("films with no pause between two clicks on one element, under a strict content security policy", async () => {
+      const result = await driver.run({ ...scenario, captureVideo: true, steps: [{ action: "goto", path: "/double" }, { action: "click", selector: "#send" }, { action: "click", selector: "#send" }, { action: "expectText", selector: "#sent", text: "2 within 500 ms" }] });
+      expect(result.failureReason).toBeNull();
+      expect(shown(result, "video").byteLength).toBeGreaterThan(5_000);
+      // The camera leaves nothing on the page and nothing in its console.
+      expect(result.consoleLines).toEqual([]);
+    });
   });
 
   describe("step limits, ready wait and stop (issue #44)", () => {

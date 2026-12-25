@@ -72,7 +72,7 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
             {crumb} / {data.id.slice(0, 8)}
           </>
         }
-        title={<PreviewTitle features={["qa-sweep"]}>{data.title}</PreviewTitle>}
+        title={<PreviewTitle features={["qa-sweep", "clear-visual-evidence"]}>{data.title}</PreviewTitle>}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone={STATE[data.state].tone}>{STATE[data.state].label}</Badge>
@@ -82,9 +82,36 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
         }
       />
       <Stack>
+        <Section title="Verdict">
+          <p className="max-w-[75ch] text-base font-medium break-words text-ink">{data.words.verdict}</p>
+          <dl className="mt-4 grid max-w-[75ch] gap-3 text-sm">
+            {data.kind === "look" ? <Outcome label="What the explorer saw">{data.description}</Outcome> : null}
+            {data.words.expected ? <Outcome label="Expected">{data.words.expected}</Outcome> : null}
+            {data.words.actual ? <Outcome label="Actual">{data.words.actual}</Outcome> : null}
+            {data.words.steps.length > 0 ? (
+              <Outcome label="Steps to reproduce">
+                <ol className="list-decimal space-y-1 pl-5">
+                  {data.words.steps.map((step, index) => (
+                    <li key={index}>{step}</li>
+                  ))}
+                </ol>
+              </Outcome>
+            ) : null}
+          </dl>
+        </Section>
         <Decision finding={data} linearWorkspaceId={linearWorkspaceId} canEdit={workspace.admin} />
-        <Section title="Summary">
-          <p className="mb-4 max-w-[75ch] text-sm break-words whitespace-pre-wrap text-ink">{data.description}</p>
+        {data.hasVideo ? (
+          <Section title="Video" description="The first run that failed. The labels name the steps.">
+            <video controls muted playsInline preload="metadata" src={fileOf(data.id, "video", linearWorkspaceId)} aria-label={`The steps of the finding: ${data.title}`} className="aspect-video w-full max-w-4xl rounded-control border border-hairline bg-canvas" />
+          </Section>
+        ) : null}
+        {data.hasImage ? (
+          <Section title="Screenshot">
+            <img src={fileOf(data.id, "image", linearWorkspaceId)} alt={`The page of the finding: ${data.title}`} className="max-h-[36rem] max-w-full rounded-control border border-hairline" />
+          </Section>
+        ) : null}
+        <Section title="Details">
+          {data.kind === "look" ? null : <p className="mb-4 max-w-[75ch] text-sm break-words whitespace-pre-wrap text-ink">{data.description}</p>}
           <KeyValue
             items={[
               { label: "Kind", prose: true, value: `${KIND[data.kind].label}. ${KIND[data.kind].hint}` },
@@ -114,15 +141,6 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
             ]}
           />
         </Section>
-        {data.hasImage ? (
-          <Section title="Screenshot">
-            <img
-              src={`/admin/qa/findings/${encodeURIComponent(data.id)}/image?linearWorkspaceId=${encodeURIComponent(linearWorkspaceId)}`}
-              alt={`The page of the finding: ${data.title}`}
-              className="max-h-[36rem] max-w-full rounded-control border border-hairline"
-            />
-          </Section>
-        ) : null}
         {data.entry ? (
           <Section title="Runs" description="Factoree runs the reproduction itself, each time in a new sandbox at the same commit.">
             {data.replays.length === 0 ? <Empty>No run ended yet.</Empty> : null}
@@ -161,6 +179,16 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
     </>
   );
 }
+
+const fileOf = (findingId: string, file: "image" | "video", linearWorkspaceId: string): string =>
+  `/admin/qa/findings/${encodeURIComponent(findingId)}/${file}?linearWorkspaceId=${encodeURIComponent(linearWorkspaceId)}`;
+
+const Outcome = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="t-label mb-0.5">{label}</dt>
+    <dd className="break-words text-ink">{children}</dd>
+  </div>
+);
 
 const Pre = ({ children }: { children: ReactNode }) => (
   <pre className="max-h-96 overflow-auto rounded-control border border-hairline bg-canvas p-3 font-mono text-xs break-words whitespace-pre-wrap text-body">{children}</pre>

@@ -371,8 +371,8 @@ const app = buildServer({
   // docs/specs/qa-sweep.md. The schedule follows each save of the sweep settings.
   qaSweep: {
     scheduler: createQaSweepScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE),
-    uploadImage: async (tenantId, image) =>
-      (await new LinearEvidenceStorage(createLinearFileUploadApi(await linearTokenOfTenant(tenantId))).put({ ...image, tenantId, runId: "qa-sweep", kind: "screenshot" })).storageRef,
+    uploadFile: async (tenantId, file) =>
+      (await new LinearEvidenceStorage(createLinearFileUploadApi(await linearTokenOfTenant(tenantId))).put({ ...file, tenantId, runId: "qa-sweep", kind: file.contentType.startsWith("video/") ? "video" : "screenshot" })).storageRef,
   },
   // docs/specs/self-retro.md. The self retro schedule follows each save of its settings.
   selfRetro: { scheduler: createSelfRetroScheduler(client, env.FACTOREE_TEMPORAL_TASK_QUEUE) },

@@ -33,7 +33,7 @@ The documentation of Cursor cloud agents at `cursor.com/docs/cloud-agent` now op
 
 | Product | Evidence |
 |---|---|
-| Factoree | The pull request lists each criterion with its result. The proof pack in Linear adds the check commands, screenshots and the cost. For a run in one repository, it also adds the result on the base commit, unless the product turned this off. |
+| Factoree | The pull request lists each criterion with its result. The proof pack in Linear adds the page before and after the change, a video with a label for each step, the check commands and the cost. For a run in one repository, it also adds the result on the base commit, unless the product turned this off. |
 | Copilot cloud agent | Each commit message links to the session logs, and the commits are signed ([source](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations)). |
 | Grok Build cloud agents | Screenshots, videos and log references are attached to the pull request. A setting embeds them in the description on GitHub ([source](https://docs.grok.com/build/agents-window/cloud-agent/capabilities)). |
 | Devin | An annotated video arrives as a message in the session ([source](https://docs.devin.ai/work-with-devin/testing-and-recordings)). |

@@ -10,9 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The documentation site https://factoree-docs.pages.dev. It says what Factoree is, how it works stage by stage, and how to install, connect, run and repair it, with screenshots and diagrams. A coding agent reads the same pages as Markdown from `/llms.txt` (docs/specs/docs-site.md, DI-21.635 to DI-21.647).
 - Each operation of the HTTP API has a summary and says who may call it.
+- The proof pack shows the page before and after the change. The base run keeps its screenshots (docs/specs/clear-visual-evidence.md, DI-21.659 to DI-21.664).
+- A QA finding opens with a verdict in one line, the expected and the actual result, numbered steps to reproduce it, and a video. Its Linear issue says the same.
 
 ### Changed
 
+- A screenshot waits until the page is finished, scrolls to the element that the check looked at, and draws an outline around it.
+- A video has 1280x720 pixels, starts with the page and not blank, and shows a pointer and a label for each step.
+- "Visual evidence" in the proof pack shows one check. Every other screenshot and video is a link on the line of its check.
 - `docs/operations.md`, `docs/agents-and-runs.md`, `docs/architecture.md`, `docs/context-sources.md` and `docs/repository-readiness.md` moved to the documentation site. README keeps the install and a link.
 
 ### Fixed

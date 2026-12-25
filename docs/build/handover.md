@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+`docs/specs/clear-visual-evidence.md` is built (DI-21.659 to DI-21.664, no migration, no prompt change, no workflow change). `src/adapters/browser/playwright/evidence-camera.ts` holds the waits, the marks and the video, `src/domain/validation/step-words.ts` the words of a step, `src/domain/qa-sweep/finding-words.ts` the verdict and the steps of a finding, and `visualSection` in `src/domain/evidence/proof-pack.ts` the before and after pair.
+
 Release 0.48.1 holds the faults that the review of the documentation site found (#275, issues 273 and 274, DI-21.648 to DI-21.657). The Reconnect of a workspace did not run against a real Linear consent page.
 
 `docs/specs/benchmark.md` is built (DI-21.625 to DI-21.634, migration `20261231172100_benchmark`, issue 137). `src/workflows/benchmark.workflow.ts` holds the check of the past runs, the trials and the benchmark. `src/activities/benchmark.activities.ts` holds the work, `src/domain/benchmark/` the rules, and `src/persistence/prisma/benchmark.prisma.ts` the store. A trial is a `Run` row: each new list, count or export of runs must leave out the rows with `benchmark_trial_id`, and each new step that writes to Linear or GitHub must not run for a trial (`isBenchmarkRunId`). No benchmark ran with a real model, a real sandbox or a real ticket. Its live checks are rows of `docs/build/live-matrix.md`, so the feature is in Preview.

@@ -120,6 +120,7 @@ import {
   readProductionError,
   readQaFinding,
   readQaFindingImage,
+  readQaFindingVideo,
   readQaSettings,
   retryRetroSchedule,
   retrySelfRetroSchedule,
@@ -466,6 +467,8 @@ import type {
   ReadQaFindingImageData,
   ReadQaFindingImageError,
   ReadQaFindingResponse,
+  ReadQaFindingVideoData,
+  ReadQaFindingVideoError,
   ReadQaSettingsData,
   ReadQaSettingsError,
   ReadQaSettingsResponse,
@@ -3986,6 +3989,28 @@ export const readQaFindingImageOptions = (options: Options<ReadQaFindingImageDat
       return data;
     },
     queryKey: readQaFindingImageQueryKey(options),
+  });
+
+export const readQaFindingVideoQueryKey = (options: Options<ReadQaFindingVideoData>) =>
+  createQueryKey("readQaFindingVideo", options);
+
+/**
+ * Read the video of a finding
+ *
+ * Answers a WebM video, or the part that a Range header names. You must be a member of the Linear workspace.
+ */
+export const readQaFindingVideoOptions = (options: Options<ReadQaFindingVideoData>) =>
+  queryOptions<unknown, ReadQaFindingVideoError, unknown, ReturnType<typeof readQaFindingVideoQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await readQaFindingVideo({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: readQaFindingVideoQueryKey(options),
   });
 
 /**

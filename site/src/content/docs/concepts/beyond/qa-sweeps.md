@@ -55,6 +55,8 @@ The result of the three runs is one of these:
 
 The refuter answers **Real**, **Not a bug** or **Unsure**. It must cite lines of code. When no cited line exists, Factoree records **Unsure**.
 
+The page of a finding starts with a verdict in one line. The expected result, the actual result and the numbered steps follow, with a video of the first run that failed. The Linear issue says the same. Factoree writes this text from the check that it ran, not from the words of the explorer.
+
 When a sweep finds the same defect again, Factoree keeps one finding for it. A defect that comes back after its fix is a new finding.
 
 ## What starts by itself
