@@ -27,7 +27,7 @@ import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
     A coding agent writes the change. Factoree builds a new sandbox from the base commit and the captured patch, and runs the checks there. A statement of the agent is not a check result.
   </Card>
   <Card title="It fixes the goal first">
-    Factoree freezes the criteria and the checks before the implementer starts. The implementer cannot change what success means.
+    Factoree freezes each criterion, and the way to prove it, before the implementer starts. No agent can change what success means after that.
   </Card>
   <Card title="It publishes the patch that it checked">
     Factoree compares the SHA-256 of the patch before it pushes. A different patch does not become a pull request.

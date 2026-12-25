@@ -61,7 +61,7 @@ The documentation of Cursor cloud agents at `cursor.com/docs/cloud-agent` now op
 
 - You run the control plane, and its source code is open under `AGPL-3.0-only`.
 - You choose the model provider for each agent role.
-- It freezes the criteria and the checks before the implementer starts.
+- It freezes the criteria, and the way to prove each one, before the implementer starts.
 - It checks the change in a different sandbox from the one where the change was written.
 - It runs the checks on the base commit too, and marks a check that does not depend on the change as the plan said.
 - It refuses to publish a patch whose hash differs from the patch that it checked.
