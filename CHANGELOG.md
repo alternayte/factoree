@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-25
+
+Upgrade soon. This release holds a security repair for an install with two or more Linear workspaces. It needs no drain mode. The advisory with the details follows on GitHub.
+
 ### Added
 
 - "Reconnect" on the Workspaces page gets a new Linear token for a workspace. Factoree checks every 15 minutes whether Linear accepts the token of each workspace, and the Workspaces, Products and Runs pages warn when it does not (#273, DI-21.652). Migration `20261231172200_linear_token_refused` adds one nullable column.
