@@ -24,7 +24,7 @@ import { commitsSchema } from "~/domain/publishing/commit-format.js";
 // A host name, or the conventional wildcard form `*.` followed by a host name. The same shape
 // the sandbox uses. A bare `*`, and a wildcard label with no dot such as `*example.com`, have no
 // defined meaning and stay rejected.
-const HOST_NAME = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
+export const HOST_NAME = /^(\*\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 
 export const PREVIEW_TIMEOUT_MAX_SECONDS = 600;
 export const SERVICES_WAIT_TIMEOUT_MAX_SECONDS = 600;
@@ -280,6 +280,9 @@ const schema = z
   .strict();
 
 export type FactoreeConfig = z.infer<typeof schema>;
+
+/** docs/specs/docs-site.md. The schema, for the reference page. `CONFIG_DOCS` describes each key. */
+export const FACTOREE_CONFIG_SCHEMA = schema;
 
 /** docs/specs/sandbox-memory-and-size.md. The `sandbox` block as a minimum, or null when it asks for nothing. */
 export const sandboxMinimumOf = (config: Pick<FactoreeConfig, "sandbox">): SandboxMinimum | null => {
