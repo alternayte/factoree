@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Install settings page no longer says that a change of the master key breaks every open link. Each link has its own token since 0.29.0.
 - The table Repositories of a product wraps its buttons on a narrow screen, so no button is cut off.
+- The message about a missing key of an error source names the place that takes the key: **Secrets** on the product page.
 
 ## [0.48.1] - 2026-12-25
 

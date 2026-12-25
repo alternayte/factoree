@@ -245,7 +245,7 @@ Spec: [`docs/specs/docs-site.md`](../specs/docs-site.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | not run | by hand |  |  |  |  |  |
+| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | passed | by hand |  | 2026-12-25 | 0.48.1 | #276 | efc60ee42883f7a1f4a0f43adf2ebdaf6acc72d4 |
 | 4 | `just docs-judge` passes its 3 checks. | not run | by hand |  |  |  |  |  |
 | 5 | A person installs Factoree on a clean machine with the site alone, up to the first setup screen. | not run | by hand |  |  |  |  |  |
 
