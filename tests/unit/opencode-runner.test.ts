@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OpenCodeRunner } from "~/adapters/runners/opencode/opencode-runner.js";
 import { buildActionPolicy } from "~/domain/policy/action-policy.js";
 import { AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
@@ -653,5 +657,64 @@ describe("CliAgentRunner, the CPU time of a silent session", () => {
     expect(result.outcome).toBe("hung");
     expect(result.processActivity).toBe("idle");
     expect(result.summary).toContain("CPU time");
+  });
+});
+
+/**
+ * DI-21.691. opencode installs `@opencode-ai/plugin` into its config folder at each start, inside its
+ * own process. That install can take a full core and more than 1.5 GB for minutes, so the kernel killed
+ * the session or the sandbox stopped answering. opencode skips it when the folder holds `node_modules`
+ * and a lock file that names the package. The tests run the real script with a stand-in for opencode.
+ */
+describe("OpenCodeRunner, the plugin install of opencode", () => {
+  let home: string;
+  let config: string;
+
+  beforeEach(() => {
+    home = mkdtempSync(join(tmpdir(), "opencode-home-"));
+    config = join(home, ".config", "opencode");
+    writeFileSync(join(home, "prompt"), "Add a health endpoint.");
+    writeFileSync(join(home, "opencode"), "#!/bin/sh\ncat\n");
+    chmodSync(join(home, "opencode"), 0o755);
+  });
+  afterEach(() => {
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  /** Starts a session in the fake sandbox, then runs its command for real with `home` as the home folder. */
+  const startScript = async (outlivesWorker: boolean): Promise<string> => {
+    const sandbox = new FakeSandbox();
+    Object.assign(sandbox.capabilities, { processesOutliveWorker: outlivesWorker });
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "t", productId: "p" });
+    const runner = new OpenCodeRunner({ redactor: new Redactor(), pollIntervalMs: 1 });
+    const started = runner.run(runInput(sandbox, ref));
+    await waitUntil(() => sandbox.commands.at(-1)?.file === "sh");
+    const command = sandbox.commands.at(-1);
+    sandbox.finishProcess("process-2", { stdout: '{"type":"message","text":"done"}' });
+    await started;
+    return execFileSync("sh", command?.args ?? [], {
+      encoding: "utf8",
+      env: { ...command?.env, PATH: process.env.PATH, HOME: home, FACTOREE_PROMPT_FILE: join(home, "prompt"), FACTOREE_OPENCODE_BIN: join(home, "opencode") },
+    });
+  };
+
+  it("leaves opencode nothing to install in a sandbox", async () => {
+    expect(await startScript(true)).toBe("Add a health endpoint.");
+    expect(existsSync(join(config, "node_modules"))).toBe(true);
+    const lock = JSON.parse(readFileSync(join(config, "package-lock.json"), "utf8")) as { packages: Record<string, { dependencies: Record<string, string> }> };
+    expect(Object.keys(lock.packages[""]?.dependencies ?? {})).toEqual(["@opencode-ai/plugin"]);
+  });
+
+  it("keeps the packages a bootstrap declared for opencode", async () => {
+    mkdirSync(config, { recursive: true });
+    writeFileSync(join(config, "package.json"), '{"dependencies":{"own-plugin":"1.0.0"}}');
+    await startScript(true);
+    expect(existsSync(join(config, "node_modules"))).toBe(false);
+    expect(existsSync(join(config, "package-lock.json"))).toBe(false);
+  });
+
+  it("writes nothing to the home folder of the worker in a local sandbox", async () => {
+    expect(await startScript(false)).toBe("Add a health endpoint.");
+    expect(existsSync(join(home, ".config"))).toBe(false);
   });
 });

@@ -10,7 +10,7 @@ import { latestOpenCodeToolKind, parseOpenCodeOutput } from "./output-parser.js"
 import type { ToolKind } from "~/domain/runs/session-pulse.js";
 import { readOpenCodeExport } from "./export-usage.js";
 import type { AgentRole } from "~/domain/runs/agent-runner.js";
-import type { Sandbox, SandboxRef } from "~/domain/runs/sandbox.js";
+import { capabilitiesOfRef, type Sandbox, type SandboxRef } from "~/domain/runs/sandbox.js";
 import { randomUUID } from "node:crypto";
 
 /**
@@ -54,11 +54,28 @@ const modelsEnvironment = (path: string): Record<string, string> => ({
 });
 
 /**
+ * DI-21.691. opencode 1.19.5 installs `@opencode-ai/plugin` into its config folder at each start,
+ * inside its own process, and no setting turns that off. The install can hold a full core and more
+ * than 1.5 GB for minutes. The kernel then kills the session, or the sandbox stops answering.
+ * opencode skips the install when the folder holds `node_modules` and a lock file that names the
+ * package. Factoree loads no plugin, so an empty folder is enough. A config folder where the
+ * bootstrap declared packages stays as it is.
+ */
+const SKIP_PLUGIN_INSTALL =
+  'if [ "${FACTOREE_OPENCODE_SKIP_INSTALL:-}" = 1 ]; then ' +
+  'c="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"; ' +
+  'if [ ! -e "$c/node_modules" ] && [ ! -e "$c/package.json" ]; then ' +
+  'mkdir -p "$c/node_modules" && ' +
+  `printf '%s' '{"lockfileVersion":3,"packages":{"":{"dependencies":{"@opencode-ai/plugin":"*"}}}}' > "$c/package-lock.json"; ` +
+  "fi; fi; ";
+
+/**
  * The shell script that starts one non-interactive opencode session. `opencode run` reads the
  * message from standard input when the command line names none, so the prompt never appears in
  * a process listing. See SDD section 30 and DI-11.10.
  */
 const START_SCRIPT =
+  SKIP_PLUGIN_INSTALL +
   'cat "$FACTOREE_PROMPT_FILE" | "$FACTOREE_OPENCODE_BIN" run --print-logs --format json "$@"';
 
 /**
@@ -72,6 +89,7 @@ const EXPORT_SCRIPT =
 
 /** The same script. It continues the session the environment names. */
 const RESUME_SCRIPT =
+  SKIP_PLUGIN_INSTALL +
   'cat "$FACTOREE_PROMPT_FILE" | "$FACTOREE_OPENCODE_BIN" run --print-logs --format json ' +
   '--session "$FACTOREE_OPENCODE_SESSION" "$@"';
 
@@ -199,6 +217,8 @@ export class OpenCodeRunner extends CliAgentRunner {
    * docs/specs/model-picker.md. The picker offers models from the catalog Factoree stores, which
    * can be newer than the snapshot inside opencode 1.19.5. The provider entry of the chosen model
    * goes into a fresh file for each command, and opencode reads it instead of fetching models.dev.
+   * DI-21.691. A process that does not outlive the worker runs on the worker's own machine, so its
+   * home folder is no sandbox and Factoree writes nothing to it.
    */
   protected override async withSessionFiles(
     sandbox: Sandbox,
@@ -206,10 +226,12 @@ export class OpenCodeRunner extends CliAgentRunner {
     settings: AgentSessionSettings,
     command: CliAgentCommand,
   ): Promise<CliAgentCommand> {
-    if (settings.modelsFile === undefined || settings.modelsFile === null) return command;
+    const ownHome = (await capabilitiesOfRef(sandbox, ref)).processesOutliveWorker === true;
+    const env = ownHome ? { ...command.env, FACTOREE_OPENCODE_SKIP_INSTALL: "1" } : command.env;
+    if (settings.modelsFile === undefined || settings.modelsFile === null) return { ...command, env };
     const path = `${ref.workspacePath}/.factoree/models/${randomUUID()}.json`;
     await sandbox.writeFile(ref, path, settings.modelsFile);
-    return { ...command, env: { ...command.env, ...modelsEnvironment(path) } };
+    return { ...command, env: { ...env, ...modelsEnvironment(path) } };
   }
 
   protected parseOutput(text: string): CliAgentParse {

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.5] - 2026-12-26
+
+It needs no drain mode and holds no migration.
+
+### Fixed
+
+- opencode no longer installs its plugin package at the start of a session in a sandbox (DI-21.691). That install could hold a full core and more than 1.5 GB for minutes, so a session was killed or wrote no output.
+
 ## [0.50.4] - 2026-12-26
 
 It needs no drain mode and holds no migration.
