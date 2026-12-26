@@ -1065,7 +1065,7 @@ Spec: [`docs/specs/sayso-early-review.md`](../specs/sayso-early-review.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | "Test connection" in Install settings shows the Sayso version. | not run | by hand |  |  |  |  |  |
-| 2 | A run whose first patch has a Sayso blocker shows one repair on its run page, and its pull request opens with that finding marked fixed. | not run | by hand |  |  |  |  |  |
+| 2 | A run whose first patch has a Sayso blocker shows one repair on its run page, and its pull request opens with that finding marked fixed. | passed | by hand |  | 2026-12-26 | 0.50.1 | anthology#39, run ac3f2c8d (repair 1 of 2 fixed the blocker) | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 3 | The pull request shows the Sayso check complete within a minute of opening, and the Sayso review page lists one round for that head. | not run | by hand |  |  |  |  |  |
 | 4 | A draft pull request with a finished early review shows the Sayso check. | not run | by hand |  |  |  |  |  |
 | 5 | A pull request whose only open finding is a minor starts no PR follow-up run. | passed | by hand |  | 2026-12-26 | 0.50.0 | c-dash#31, run b9cc8746 | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
@@ -1082,7 +1082,7 @@ Spec: [`docs/specs/sayso-integration.md`](../specs/sayso-integration.md).
 | 1 | The Sayso page of an early review shows the goal and the criteria of the ticket. | not run | by hand |  |  |  |  |  |
 | 2 | A run with a wrong Sayso finding leaves the code, and its proof pack shows the answer and that Sayso withdrew the finding. | not run | by hand |  |  |  |  |  |
 | 3 | A run with a right finding that the implementer contests repairs it after Sayso keeps it. | not run | by hand |  |  |  |  |  |
-| 4 | A pull request with a Sayso finding that is still open holds no "Fixed in" reply for it, and the next follow-up run takes it. | not run | by hand |  |  |  |  |  |
+| 4 | A pull request with a Sayso finding that is still open holds no "Fixed in" reply for it, and the next follow-up run takes it. | passed | by hand |  | 2026-12-26 | 0.50.1 | anthology#39, run 03db906c | 525c12b400f23e3e03f0c653323bfd694e22f755 |
 | 5 | A run with a clean Sayso review says so in its proof pack, with the link and the cost. | passed | by hand |  | 2026-12-26 | 0.50.0 | c-dash#31, run b9cc8746 | 525c12b400f23e3e03f0c653323bfd694e22f755 |
 | 6 | With the `sayso:skip` label, an L4 pull request stays open, and the state check names the label. | passed | by hand |  | 2026-12-26 | 0.50.0 | anthology#38, run d1a3fd07 | 525c12b400f23e3e03f0c653323bfd694e22f755 |
 | 7 | A stopped run shows its early review as cancelled in Sayso. | passed | by hand |  | 2026-12-26 | 0.50.0 | run e715a375 | 525c12b400f23e3e03f0c653323bfd694e22f755 |
