@@ -415,6 +415,23 @@ describe("the review activity", () => {
     expect(findings.rows).toHaveLength(0);
   });
 
+  // DI-21.689. The reviewer of a live run exited 137 while it waited for the model.
+  it("reports a killed session, so the workflow can start a fresh one", async () => {
+    const runner = new FakeRunner("opencode", { completed: false, exitCode: 137, outcome: "failed", summary: "Killed" });
+    const { activities, sandbox, findings } = build({ runner });
+    scriptGitAndReport(sandbox, passReport);
+
+    const result: ReviewActivityOutput = await new MockActivityEnvironment().run(
+      (activityInput: typeof input) => activities.review(activityInput),
+      input,
+    );
+
+    expect(result.killed).toBe(true);
+    expect(result.reportUsable).toBe(false);
+    expect(result.reportProblem).toBe("The Reviewer session was killed (exit 137).");
+    expect(findings.rows).toHaveLength(0);
+  });
+
   it("reports reportUsable false when the session was cancelled, and persists no finding", async () => {
     const runner = new FakeRunner("opencode", { cancelled: true });
     const { activities, sandbox, findings } = build({ runner });

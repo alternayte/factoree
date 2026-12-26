@@ -15613,6 +15613,49 @@
                                                 "null"
                                               ]
                                             },
+                                            "kill": {
+                                              "type": "object",
+                                              "properties": {
+                                                "killed": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "kernelLines": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "kernelLog": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "read",
+                                                    "not_available"
+                                                  ]
+                                                },
+                                                "peakMemoryMb": {
+                                                  "type": [
+                                                    "number",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "totalMemoryMb": {
+                                                  "type": [
+                                                    "number",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "killed",
+                                                "kernelLines",
+                                                "kernelLog",
+                                                "peakMemoryMb",
+                                                "totalMemoryMb"
+                                              ]
+                                            },
                                             "egress": {
                                               "type": "string",
                                               "enum": [
@@ -15802,6 +15845,49 @@
                                               "type": [
                                                 "string",
                                                 "null"
+                                              ]
+                                            },
+                                            "kill": {
+                                              "type": "object",
+                                              "properties": {
+                                                "killed": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "kernelLines": {
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "kernelLog": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "read",
+                                                    "not_available"
+                                                  ]
+                                                },
+                                                "peakMemoryMb": {
+                                                  "type": [
+                                                    "number",
+                                                    "null"
+                                                  ]
+                                                },
+                                                "totalMemoryMb": {
+                                                  "type": [
+                                                    "number",
+                                                    "null"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "killed",
+                                                "kernelLines",
+                                                "kernelLog",
+                                                "peakMemoryMb",
+                                                "totalMemoryMb"
                                               ]
                                             },
                                             "egress": {
@@ -18434,6 +18520,49 @@
                                       "null"
                                     ]
                                   },
+                                  "kill": {
+                                    "type": "object",
+                                    "properties": {
+                                      "killed": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLines": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLog": {
+                                        "type": "string",
+                                        "enum": [
+                                          "read",
+                                          "not_available"
+                                        ]
+                                      },
+                                      "peakMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "totalMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "killed",
+                                      "kernelLines",
+                                      "kernelLog",
+                                      "peakMemoryMb",
+                                      "totalMemoryMb"
+                                    ]
+                                  },
                                   "egress": {
                                     "type": "string",
                                     "enum": [
@@ -18623,6 +18752,49 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "kill": {
+                                    "type": "object",
+                                    "properties": {
+                                      "killed": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLines": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLog": {
+                                        "type": "string",
+                                        "enum": [
+                                          "read",
+                                          "not_available"
+                                        ]
+                                      },
+                                      "peakMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "totalMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "killed",
+                                      "kernelLines",
+                                      "kernelLog",
+                                      "peakMemoryMb",
+                                      "totalMemoryMb"
                                     ]
                                   },
                                   "egress": {
@@ -22308,6 +22480,49 @@
                                       "null"
                                     ]
                                   },
+                                  "kill": {
+                                    "type": "object",
+                                    "properties": {
+                                      "killed": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLines": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLog": {
+                                        "type": "string",
+                                        "enum": [
+                                          "read",
+                                          "not_available"
+                                        ]
+                                      },
+                                      "peakMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "totalMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "killed",
+                                      "kernelLines",
+                                      "kernelLog",
+                                      "peakMemoryMb",
+                                      "totalMemoryMb"
+                                    ]
+                                  },
                                   "egress": {
                                     "type": "string",
                                     "enum": [
@@ -22497,6 +22712,49 @@
                                     "type": [
                                       "string",
                                       "null"
+                                    ]
+                                  },
+                                  "kill": {
+                                    "type": "object",
+                                    "properties": {
+                                      "killed": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLines": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "kernelLog": {
+                                        "type": "string",
+                                        "enum": [
+                                          "read",
+                                          "not_available"
+                                        ]
+                                      },
+                                      "peakMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "totalMemoryMb": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "killed",
+                                      "kernelLines",
+                                      "kernelLog",
+                                      "peakMemoryMb",
+                                      "totalMemoryMb"
                                     ]
                                   },
                                   "egress": {
@@ -24434,6 +24692,49 @@
                                                   "null"
                                                 ]
                                               },
+                                              "kill": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "killed": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "kernelLines": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "kernelLog": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "read",
+                                                      "not_available"
+                                                    ]
+                                                  },
+                                                  "peakMemoryMb": {
+                                                    "type": [
+                                                      "number",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "totalMemoryMb": {
+                                                    "type": [
+                                                      "number",
+                                                      "null"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "killed",
+                                                  "kernelLines",
+                                                  "kernelLog",
+                                                  "peakMemoryMb",
+                                                  "totalMemoryMb"
+                                                ]
+                                              },
                                               "egress": {
                                                 "type": "string",
                                                 "enum": [
@@ -24623,6 +24924,49 @@
                                                 "type": [
                                                   "string",
                                                   "null"
+                                                ]
+                                              },
+                                              "kill": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "killed": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "kernelLines": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "kernelLog": {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "read",
+                                                      "not_available"
+                                                    ]
+                                                  },
+                                                  "peakMemoryMb": {
+                                                    "type": [
+                                                      "number",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "totalMemoryMb": {
+                                                    "type": [
+                                                      "number",
+                                                      "null"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "killed",
+                                                  "kernelLines",
+                                                  "kernelLog",
+                                                  "peakMemoryMb",
+                                                  "totalMemoryMb"
                                                 ]
                                               },
                                               "egress": {

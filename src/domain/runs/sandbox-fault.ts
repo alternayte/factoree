@@ -114,6 +114,45 @@ export const readSandboxPeak = async (sandbox: Sandbox, ref: SandboxRef): Promis
   return result === null || result.exitCode !== 0 ? null : parseSandboxPeak(result.stdout);
 };
 
+/** DI-21.689. What the sandbox shows about the kill of an agent session. */
+export interface SessionKill {
+  /** The processes the kernel killed out of memory, as "name (pid N)". Empty without a kill line. */
+  killed: string[];
+  kernelLines: string[];
+  kernelLog: "read" | "not_available";
+  peakMemoryMb: number | null;
+  totalMemoryMb: number | null;
+}
+
+/** Reads the kernel log and the memory peak after an agent session exited 137. It never throws. */
+export const readSessionKill = async (sandbox: Sandbox, ref: SandboxRef): Promise<SessionKill> => {
+  const [lines, peak] = await Promise.all([
+    sandbox.kernelLog === undefined ? null : sandbox.kernelLog(ref).catch(() => null),
+    readSandboxPeak(sandbox, ref),
+  ]);
+  const kills = (lines ?? []).filter((line) => KILL_LINE.test(line));
+  return {
+    killed: killedOf(kills),
+    kernelLines: kills.slice(-10),
+    kernelLog: lines === null ? "not_available" : "read",
+    peakMemoryMb: peak?.memoryMb ?? null,
+    totalMemoryMb: peak?.totalMemoryMb ?? null,
+  };
+};
+
+/** The kill of an agent session in words, for its run event. */
+export const sessionKillSentence = (kill: SessionKill): string => {
+  const cause =
+    kill.kernelLog === "not_available"
+      ? KERNEL_LOG_NOT_AVAILABLE
+      : kill.killed.length === 0
+        ? "The kernel log names no out-of-memory kill."
+        : `The kernel log names an out-of-memory kill of ${kill.killed.join(", ")}.`;
+  return kill.peakMemoryMb === null || kill.totalMemoryMb === null
+    ? cause
+    : `${cause} The sandbox used at most ${kill.peakMemoryMb} MB of its ${kill.totalMemoryMb} MB.`;
+};
+
 /** One sentence for a run event and the failure post. */
 export const sandboxFaultSentence = (input: { fault: SandboxFault; subject: string; peak: SandboxPeak | null }): string => {
   const peak =

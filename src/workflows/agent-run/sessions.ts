@@ -19,13 +19,24 @@ import type { Run } from "./run.js";
 /** docs/specs/provider-unreachable.md. The most characters of provider detail a failure message carries. */
 const PROVIDER_DETAIL_MAX_CHARS = 1_000;
 
-type SessionOutcome = { hang?: { silenceLimitMs: number } | null; providerUnreachable?: { summary: string } | null } | null;
+type SessionOutcome = { hang?: { silenceLimitMs: number } | null; providerUnreachable?: { summary: string } | null; killed?: boolean } | null;
 
 /**
  * docs/specs/agent-session-usage-and-hangs.md. The hang an agent activity reported. A result
  * recorded before the field existed carries none, and reads as no hang. DI-14.48.
  */
 export const hangOf = (output: SessionOutcome): { silenceLimitMs: number } | null => output?.hang ?? null;
+
+/**
+ * DI-21.689. True when an agent activity reported a killed session. A result recorded before the
+ * field existed carries none, so an older history starts no fresh session.
+ */
+export const killedOf = (output: SessionOutcome): boolean => output?.killed === true;
+
+/** DI-21.689. One killed session gets one more try, and the human sees it. */
+export const reportKill = async (run: Run, role: AgentSessionRole): Promise<void> => {
+  await run.progress(`The ${describeAgentRole(role)} session was killed in its sandbox, so Factoree starts one fresh session.`);
+};
 
 /** docs/specs/provider-unreachable.md. The provider failure an agent activity reported, or none. */
 export const providerUnreachableOf = (output: SessionOutcome): { summary: string } | null => {
@@ -104,19 +115,22 @@ export const retryWhileUnreachable = async <T extends SessionOutcome>(
 
 /**
  * One fresh-session step of the refiner, the validator, the reviewer or the triage: the session,
- * its retries while the provider is unreachable, and one fresh session after a hang with its own
- * retries. The caller reads a stop and the outcome.
+ * its retries while the provider is unreachable, and one fresh session after a hang or a kill with
+ * its own retries. The caller reads a stop and the outcome.
  */
 export const runSession = async <T extends SessionOutcome>(
   run: Run,
   role: AgentSessionRole,
-  once: (afterHang: boolean, unreachableRetry: number) => Promise<T>,
+  once: (afterHang: boolean, unreachableRetry: number, afterKill: boolean) => Promise<T>,
 ): Promise<T> => {
-  let result = await retryWhileUnreachable(run, role, await once(false, 0), (retry) => once(false, retry), 0);
+  let result = await retryWhileUnreachable(run, role, await once(false, 0, false), (retry) => once(false, retry, false), 0);
   const hang = hangOf(result);
-  if (hang !== null && !run.stopped && run.remainingMs() > 0) {
-    await reportHang(run, role, hang, "starts one fresh session");
-    result = await retryWhileUnreachable(run, role, await once(true, 0), (retry) => once(true, retry), PROVIDER_UNREACHABLE_ATTEMPTS - 1);
+  const killed = killedOf(result);
+  if ((hang !== null || killed) && !run.stopped && run.remainingMs() > 0) {
+    if (hang !== null) await reportHang(run, role, hang, "starts one fresh session");
+    else await reportKill(run, role);
+    const again = (retry: number) => once(hang !== null, retry, killed);
+    result = await retryWhileUnreachable(run, role, await again(0), again, PROVIDER_UNREACHABLE_ATTEMPTS - 1);
   }
   return result;
 };
@@ -313,6 +327,8 @@ export const runReview = async (
     /** Absent beside user validation (docs/specs/run-speed.md), present on the serial path. */
     validationEvidence?: string[];
     afterHang?: boolean;
+    /** DI-21.689. True for the one fresh session that follows a killed one. */
+    afterKill?: boolean;
     unreachableRetry?: number;
   },
 ): Promise<ReviewActivityOutput | null> => {
@@ -340,6 +356,7 @@ export const runReview = async (
       deadline: run.deadline,
       attempt: pass.attempt,
       ...retryFields(pass.afterHang === true, pass.unreachableRetry ?? 0),
+      ...(pass.afterKill === true ? { afterKill: true } : {}),
       // docs/specs/self-retro.md. An input field only, so no command changes.
       ...(run.selfImprovement ? { selfImprovement: true } : {}),
     }),

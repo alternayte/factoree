@@ -61,6 +61,14 @@ The `sandbox` block of `.factoree/config.yaml` asks for more than any provider a
 
 **What to do.** Read the event. If it names a slow command, make the command faster or run a smaller part of it. **Silence limit (minutes)** on the product page helps such a command only above 35. If it names none, select a different model for the role.
 
+## An agent session was killed
+
+**What you see.** "The reviewer session exited 137 without finishing. It reported: Killed." The event then says what the kernel log shows and how much memory the sandbox used.
+
+**What it means.** Something in the sandbox stopped the agent process with a kill signal, and Factoree did not. The most common cause is too little memory. Factoree starts one fresh session, and this costs no repair. When the reviewer is killed a second time in the same step, the run ends with `REVIEW_UNAVAILABLE`.
+
+**What to do.** When the event names an out-of-memory kill, or the peak is near the size of the sandbox, raise `sandbox.memoryMb` in `.factoree/config.yaml`.
+
 ## Out of memory or a full disk
 
 **What you see.** "The kernel stopped the verify command … out of memory: it killed …" or "… hit a full disk." The run ends as `FAILED_CONFIGURATION` and spends no repair.

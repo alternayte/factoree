@@ -16,6 +16,7 @@ import {
 } from "~/domain/runs/agent-session.js";
 import {
   hangOf,
+  killedSession,
   providerUnreachableOf,
   recordAgentSession,
   recordSessionRetries,
@@ -121,6 +122,8 @@ export interface ReviewActivityInput {
    * hung one in the same pass. It writes its own report file and its own rows.
    */
   afterHang?: boolean;
+  /** DI-21.689. True for the one fresh session that follows a killed one. It writes its own files and rows too. */
+  afterKill?: boolean;
   /**
    * docs/specs/provider-unreachable.md. 1 or 2 for the fresh session that follows an unreachable
    * provider. It writes its own files and its own rows, as the session after a hang does.
@@ -183,6 +186,8 @@ export interface ReviewActivityOutput {
   hang: AgentHang;
   /** docs/specs/provider-unreachable.md. Set when the session could not reach the model provider. */
   providerUnreachable?: AgentProviderUnreachable;
+  /** DI-21.689. True when the session was killed, and not by Factoree. Absent otherwise. */
+  killed?: boolean;
 }
 
 /**
@@ -208,6 +213,8 @@ export interface TriageActivityInput {
   /** docs/specs/agent-reattach.md. The absolute Run deadline. Absent in an older history. */
   deadline?: number;
   afterHang?: boolean;
+  /** DI-21.689. True for the one fresh session that follows a killed one. It writes its own files and rows too. */
+  afterKill?: boolean;
   /**
    * docs/specs/provider-unreachable.md. 1 or 2 for the fresh session that follows an unreachable
    * provider. It writes its own files and its own rows, as the session after a hang does.
@@ -223,6 +230,8 @@ export interface TriageActivityOutput {
   hang: AgentHang;
   /** docs/specs/provider-unreachable.md. Set when the session could not reach the model provider. */
   providerUnreachable?: AgentProviderUnreachable;
+  /** DI-21.689. True when the session was killed, and not by Factoree. Absent otherwise. */
+  killed?: boolean;
 }
 
 export interface ReviewActivityDependencies {
@@ -543,8 +552,8 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       // docs/specs/agent-session-usage-and-hangs.md. The fresh session after a hang writes its own
       // report, so a partial report of the hung session is never read.
       const unreachableRetry = input.unreachableRetry ?? 0;
-      const afterHang = input.afterHang === true || unreachableRetry > 0;
-      await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
+      const afterHang = input.afterHang === true || input.afterKill === true || unreachableRetry > 0;
+      await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: input.attempt, stage: "REVIEWING", afterHang: input.afterHang === true, afterKill: input.afterKill === true, unreachableRetry });
       const reportPath = `${reviewDirectory}/${reviewerReportName(input.attempt, afterHang, unreachableRetry)}`;
       // docs/specs/self-retro.md, DI-21.443. The prompt files of the reviewed tree, so Factoree can
       // tell a prompt from a helper and find the prompts that import a changed helper.
@@ -640,6 +649,8 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
       // `stopRequested` before it reads `reportUsable`, and it takes the stop path first, so this
       // unusable-report result never surfaces as `REVIEW_UNAVAILABLE` on an ordinary human stop.
       if (!sessionResult.completed || sessionResult.cancelled) {
+        // DI-21.689. The workflow starts one fresh session after a kill.
+        const killed = killedSession(sessionResult);
         return {
           passed: false,
           verdict: "fail",
@@ -652,10 +663,13 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
           reportUsable: false,
           reportProblem: sessionResult.cancelled
             ? "The Reviewer session was cancelled."
-            : "The Reviewer session did not complete.",
+            : killed
+              ? "The Reviewer session was killed (exit 137)."
+              : "The Reviewer session did not complete.",
           changedFiles: diff.changedFiles,
           worktreeSha: "",
           hang: null,
+          ...(killed ? { killed } : {}),
         };
       }
 
@@ -878,10 +892,10 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
     const beforeGitState = await steps.fact("git-state", () => worktreeGitStateFingerprint(gitDependencies, { ref, primaryPath: input.primaryPath }));
 
     const unreachableRetry = input.unreachableRetry ?? 0;
-    const afterHang = input.afterHang === true || unreachableRetry > 0;
+    const afterHang = input.afterHang === true || input.afterKill === true || unreachableRetry > 0;
     const reportPath = `${triageDirectory}/${triageReportName(afterHang, unreachableRetry)}`;
     // docs/specs/run-diagnostics.md. Triage has no attempt, so its events use 0.
-    await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, stage: "REVIEWING", afterHang: input.afterHang === true, unreachableRetry });
+    await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "reviewer", attempt: 0, stage: "REVIEWING", afterHang: input.afterHang === true, afterKill: input.afterKill === true, unreachableRetry });
     const prompt = renderTriagePrompt({
       pullRequestUrl: input.pullRequestUrl,
       reviewerName: input.reviewerName,
@@ -917,6 +931,7 @@ const triageOf = (dependencies: ReviewActivityDependencies) =>
     if (hang !== null) return unusable(`The triage session wrote no output for ${describeSilenceLimit(hang.silenceLimitMs)}, so Factoree stopped it.`, hang);
     const triageUnreachable = providerUnreachableOf([sessionResult]);
     if (triageUnreachable !== null) return unusable("The triage session could not reach the model provider.", null, triageUnreachable);
+    if (killedSession(sessionResult)) return { ...unusable("The triage session was killed (exit 137)."), killed: true };
     if (!sessionResult.completed || sessionResult.cancelled) {
       return unusable(sessionResult.cancelled ? "The triage session was cancelled." : "The triage session did not complete.");
     }

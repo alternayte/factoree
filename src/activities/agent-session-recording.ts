@@ -10,6 +10,7 @@ import {
 } from "~/domain/runs/agent-session.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
 import { faultEgressFacts, withDeniedHosts, type FaultSandbox } from "~/domain/diagnostics/egress-facts.js";
+import { readSessionKill, sessionKillSentence } from "~/domain/runs/sandbox-fault.js";
 
 export interface AgentSessionRecordingDependencies {
   sessions: AgentSessionStore;
@@ -57,6 +58,13 @@ export const providerUnreachableOf = (results: ReadonlyArray<AgentRunResult>): A
   const failed = results.find((result) => result.failureKind === "PROVIDER_UNREACHABLE");
   return failed === undefined ? null : { summary: failed.summary };
 };
+
+/** The exit code of a process that SIGKILL ended. */
+const KILLED_EXIT = 137;
+
+/** DI-21.689. True when something other than Factoree killed the session, such as the kernel out of memory. */
+export const killedSession = (result: AgentRunResult): boolean =>
+  result.outcome === "failed" && !result.completed && !result.cancelled && result.exitCode === KILLED_EXIT;
 
 /**
  * docs/specs/agent-session-usage-and-hangs.md. Writes the `AgentSession` row of one session and
@@ -222,19 +230,20 @@ export const recordSessionFaults = async (
     if (result.completed || result.cancelled) continue;
     const facts = await faultEgressFacts(context.egress ?? null, result.failureLog);
     const summary = result.summary.trim();
+    const where = context.egress ?? null;
+    const kill = killedSession(result) && where !== null ? await readSessionKill(where.sandbox, where.ref) : null;
+    const exited = `The ${context.role} session exited ${String(result.exitCode)} without finishing.${summary === "" ? "" : ` It reported: ${summary.slice(0, 500)}`}`;
     await recordRunEvent(events, {
       ...base,
       kind: "session_failed",
-      message: withDeniedHosts(
-        `The ${context.role} session exited ${String(result.exitCode)} without finishing.${summary === "" ? "" : ` It reported: ${summary.slice(0, 500)}`}`,
-        facts,
-      ),
+      message: withDeniedHosts(kill === null ? exited : `${exited}${/[.!?]$/.test(exited) ? "" : "."} ${sessionKillSentence(kill)}`, facts),
       detail: {
         runner: result.session.runner,
         model: result.model,
         exitCode: result.exitCode,
         summary,
         log: result.failureLog,
+        ...(kill === null ? {} : { kill }),
         ...facts,
       },
     });
@@ -244,12 +253,12 @@ export const recordSessionFaults = async (
 
 /**
  * docs/specs/run-diagnostics.md. A role session that starts again writes `retry_started`: once
- * after a hang, and once per retry after an unreachable model provider
+ * after a hang or a kill (DI-21.689), and once per retry after an unreachable model provider
  * (docs/specs/provider-unreachable.md).
  */
 export const recordSessionRetries = async (
   events: RunEventRecorder | undefined,
-  input: { tenantId: string; runId: string; role: AgentSessionRole; attempt: number; stage: string; afterHang: boolean; unreachableRetry: number },
+  input: { tenantId: string; runId: string; role: AgentSessionRole; attempt: number; stage: string; afterHang: boolean; afterKill?: boolean; unreachableRetry: number },
 ): Promise<void> => {
   const retry = (key: string, message: string, reason: string) =>
     recordRunEvent(events, {
@@ -264,6 +273,7 @@ export const recordSessionRetries = async (
       idempotencyKey: `run:${input.runId}:${input.role}:${String(input.attempt)}:${key}`,
     });
   if (input.afterHang) await retry("hang-retry", `The ${input.role} session hung, so Factoree tries it once more.`, "the session hung");
+  if (input.afterKill === true) await retry("kill-retry", `The ${input.role} session was killed, so Factoree tries it once more.`, "the session was killed");
   if (input.unreachableRetry > 0) {
     await retry(
       `unreachable-retry-${String(input.unreachableRetry)}`,

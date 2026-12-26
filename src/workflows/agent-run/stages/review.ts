@@ -4,7 +4,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
 import { PROVIDER_UNREACHABLE_ATTEMPTS } from "../../../domain/runs/run-limits.js";
-import { hangOf, reportHang, retryWhileUnreachable, runReview } from "../sessions.js";
+import { hangOf, killedOf, reportHang, reportKill, retryWhileUnreachable, runReview } from "../sessions.js";
 import type { ReviewSpriteBuild } from "./checks.js";
 
 /** docs/specs/run-speed.md. How the reviewer that runs beside user validation ended. */
@@ -61,15 +61,18 @@ export const startReview = (
       let result = await runReview(run, pass);
       result = await retryWhileUnreachable(run, "reviewer", result, (retry) => runReview(run, { ...pass, unreachableRetry: retry }), 0);
       // docs/specs/agent-session-usage-and-hangs.md. A hung Reviewer gets one fresh session in the same pass.
+      // DI-21.689. So does a killed one.
       const hang = hangOf(result);
-      if (hang !== null && !run.stopped && run.remainingMs() > 0) {
-        await reportHang(run, "reviewer", hang, "starts one fresh session");
-        result = await runReview(run, { ...pass, afterHang: true });
+      if ((hang !== null || killedOf(result)) && !run.stopped && run.remainingMs() > 0) {
+        if (hang !== null) await reportHang(run, "reviewer", hang, "starts one fresh session");
+        else await reportKill(run, "reviewer");
+        const fresh = { ...pass, ...(hang !== null ? { afterHang: true } : { afterKill: true }) };
+        result = await runReview(run, fresh);
         result = await retryWhileUnreachable(
           run,
           "reviewer",
           result,
-          (retry) => runReview(run, { ...pass, afterHang: true, unreachableRetry: retry }),
+          (retry) => runReview(run, { ...fresh, unreachableRetry: retry }),
           PROVIDER_UNREACHABLE_ATTEMPTS - 1,
         );
       }

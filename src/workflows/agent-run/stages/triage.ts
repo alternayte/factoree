@@ -137,7 +137,7 @@ const runTriage = async (run: Run, check: ReviewerCheck, optional: boolean): Pro
   let triage: TriageActivityOutput | null = null;
   let sessionError: unknown = null;
   try {
-    triage = await runSession(run, "reviewer", (afterHang, unreachableRetry) =>
+    triage = await runSession(run, "reviewer", (afterHang, unreachableRetry, afterKill) =>
       run.agentActivity(() =>
         buildSessionActivities(run.remainingMs()).triagePullRequestFindings({
           runId: run.id,
@@ -154,6 +154,7 @@ const runTriage = async (run: Run, check: ReviewerCheck, optional: boolean): Pro
           // docs/specs/agent-reattach.md. Every attempt of the activity waits until the Run deadline.
           deadline: run.deadline,
           ...(afterHang ? { afterHang: true } : {}),
+          ...(afterKill ? { afterKill: true } : {}),
           ...(unreachableRetry > 0 ? { unreachableRetry } : {}),
         }),
         { role: "reviewer", attempt: 0, ref: sandboxRefOf(sprite) },
