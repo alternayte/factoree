@@ -213,6 +213,8 @@ export class HttpSaysoClient implements SaysoClient {
     if (status < 200 || status >= 300) {
       const problem = problemDetailOf({ status, contentType, text: text ?? "" });
       if (problem === null) {
+        // A gateway answers for a Sayso that is down.
+        if (status >= 502 && status <= 504) throw new SaysoError("unavailable", `Sayso is down: the proxy in front of it answered ${String(status)}`);
         throw new SaysoError("unavailable", `Sayso answered ${String(status)}, and the answer is not from the service API of Sayso 0.5.0 or later`);
       }
       if (options.accepted?.includes(status) === true) return null;

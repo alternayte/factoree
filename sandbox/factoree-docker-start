@@ -5,6 +5,19 @@
 # stack on the overlay root. vfs copies each layer, so it is slow, but it runs everywhere.
 # fuse-overlayfs started no container in a nested test (exec: invalid argument), so it is not used.
 set -eu
+
+# DI-21.687. Docker gives a published port with no number the next port of the range that Linux also
+# uses for outgoing connections. When a connection of the sandbox holds that port, the container does
+# not start. dockerd-rootless.sh starts this script again as the daemon. The network of Docker is a
+# namespace of its own, so the lower range changes nothing for the sandbox.
+if [ -n "${_DOCKERD_ROOTLESS_CHILD:-}" ]; then
+  netns="$ROOTLESSKIT_STATE_DIR/netns"
+  [ -e "$netns" ] || netns=/proc/self/ns/net
+  nsenter -n"$netns" sysctl -w net.ipv4.ip_local_port_range="28000 32767" ||
+    echo "Docker shares the port range of the sandbox" >&2
+  exec dockerd "$@"
+fi
+
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-$HOME/.docker/run}"
 export DOCKER_HOST="unix://$XDG_RUNTIME_DIR/docker.sock"
 if docker info >/dev/null 2>&1; then exit 0; fi
@@ -31,7 +44,7 @@ mkdir -p "$root"
 
 # DI-21.30. An E2B guest boots systemd, so dockerd would pick the systemd cgroup driver and fail
 # on the missing user slice. With cgroupfs, rootless dockerd uses no cgroup, as on Kiln.
-nohup dockerd-rootless.sh --exec-opt native.cgroupdriver=cgroupfs --data-root "$root" --storage-driver "$driver" >"$XDG_RUNTIME_DIR/dockerd.log" 2>&1 &
+DOCKERD="$0" nohup dockerd-rootless.sh --exec-opt native.cgroupdriver=cgroupfs --data-root "$root" --storage-driver "$driver" >"$XDG_RUNTIME_DIR/dockerd.log" 2>&1 &
 i=0
 while [ "$i" -lt 60 ]; do
   if docker info >/dev/null 2>&1; then exit 0; fi
