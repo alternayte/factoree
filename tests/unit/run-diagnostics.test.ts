@@ -132,6 +132,25 @@ describe("recordSessionFaults", () => {
     expect(store.events[0]?.kind === "session_failed" && store.events[0].detail.egress).toBe("not_recorded");
   });
 
+  it("names the processes the kernel killed when a session exits 137", async () => {
+    const store = new MemoryRunEventStore();
+    const kill = "[ 812.4] Out of memory: Killed process 4242 (opencode) total-vm:9000kB";
+    const sandboxWith = (lines: string[] | null) =>
+      ({ capabilities: { supportsCustomImage: true }, kernelLog: () => Promise.resolve(lines), exec: () => Promise.resolve({ exitCode: 0, stdout: "3990 5000 4096 16384", stderr: "" }) }) as unknown as Sandbox;
+    const ref = { id: "sb-1", adapter: "e2b", workspacePath: "/w" };
+    const killed = failedResult({ exitCode: 137, summary: "Killed" });
+
+    await recordSessionFaults(recorderOf(store), { ...context, idempotencyKey: "oom", egress: { sandbox: sandboxWith(["boot", kill]), ref, allowList: null } }, [killed]);
+    await recordSessionFaults(recorderOf(store), { ...context, idempotencyKey: "clean", egress: { sandbox: sandboxWith(["boot"]), ref, allowList: null } }, [killed]);
+    await recordSessionFaults(recorderOf(store), { ...context, idempotencyKey: "none", egress: { sandbox: sandboxWith(null), ref, allowList: null } }, [killed]);
+
+    expect(store.events[0]!.message).toContain("The kernel log names an out-of-memory kill of opencode (pid 4242).");
+    expect(store.events[0]!.message).toContain("The sandbox used at most 3990 MB of its 4096 MB.");
+    expect(store.events[0]!.detail).toMatchObject({ kill: { killed: ["opencode (pid 4242)"], kernelLines: [kill], peakMemoryMb: 3990, totalMemoryMb: 4096 } });
+    expect(store.events[1]!.message).toContain("The kernel log names no out-of-memory kill.");
+    expect(store.events[2]!.message).toContain("The kernel log is not available");
+  });
+
   it("records a hang, and nothing for a finished or stopped session", async () => {
     const store = new MemoryRunEventStore();
     await recordSessionFaults(recorderOf(store), context, [

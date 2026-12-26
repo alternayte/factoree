@@ -56,6 +56,16 @@ const sessionDetail = z.object({
   /** What the runner reported last, redacted. An agent claim, shown as such. */
   summary: z.string(),
   log: z.string().nullable(),
+  /** DI-21.689. What the sandbox shows about a session that exited 137. Absent for any other end. */
+  kill: z
+    .object({
+      killed: z.array(z.string()),
+      kernelLines: z.array(z.string()),
+      kernelLog: z.enum(["read", "not_available"]),
+      peakMemoryMb: z.number().nullable(),
+      totalMemoryMb: z.number().nullable(),
+    })
+    .optional(),
   egress,
   deniedHosts,
   hostHints,

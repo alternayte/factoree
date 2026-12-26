@@ -129,6 +129,36 @@ describe("a hung agent session in the Run workflow", () => {
     expect(calls.map((entry) => entry.afterHang ?? false)).toEqual([false, true]);
   });
 
+  // DI-21.689. A killed reviewer failed a whole run whose change passed every check.
+  it("starts one fresh Reviewer session after a kill, and the Run goes on", async () => {
+    let passes = 0;
+    const killed = { passed: false, verdict: "fail" as const, reportUsable: false, reportProblem: "The Reviewer session was killed (exit 137).", killed: true };
+    harness.reviewOutcomes.set("run-killed-once", () => ((passes += 1) === 1 ? killed : {}));
+
+    const result = await harness.runWorker(async () => (await harness.start("killed-once")).result());
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    const calls = harness.reviewCalls.filter((entry) => entry.runId === "run-killed-once");
+    expect(calls.map((entry) => entry.afterKill ?? false)).toEqual([false, true]);
+    expect(harness.implementCalls.filter((entry) => entry.runId === "run-killed-once")).toHaveLength(1);
+  });
+
+  it("ends the Run when the fresh Reviewer session is killed too", async () => {
+    harness.reviewOutcomes.set("run-killed-twice", () => ({
+      passed: false,
+      verdict: "fail",
+      reportUsable: false,
+      reportProblem: "The Reviewer session was killed (exit 137).",
+      killed: true,
+    }));
+
+    const result = await harness.runWorker(async () => (await harness.start("killed-twice")).result());
+
+    expect(result.status).toBe("FAILED");
+    expect(failureOf("run-killed-twice")?.failureReason).toBe("REVIEW_UNAVAILABLE");
+    expect(harness.reviewCalls.filter((entry) => entry.runId === "run-killed-twice")).toHaveLength(2);
+  });
+
   it("starts one fresh refiner session after a hang, and fails with AGENT_HUNG on the second", async () => {
     harness.refinerOutcomes.set("run-hang-refiner", {
       status: "unavailable",

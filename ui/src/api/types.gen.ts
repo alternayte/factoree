@@ -3653,6 +3653,13 @@ export type GetRunResponses = {
               exitCode: number | null;
               summary: string;
               log: string | null;
+              kill?: {
+                killed: Array<string>;
+                kernelLines: Array<string>;
+                kernelLog: "read" | "not_available";
+                peakMemoryMb: number | null;
+                totalMemoryMb: number | null;
+              };
               egress: "recorded" | "not_recorded" | "unreadable";
               deniedHosts: Array<string>;
               hostHints: Array<string>;
@@ -3692,6 +3699,13 @@ export type GetRunResponses = {
               exitCode: number | null;
               summary: string;
               log: string | null;
+              kill?: {
+                killed: Array<string>;
+                kernelLines: Array<string>;
+                kernelLog: "read" | "not_available";
+                peakMemoryMb: number | null;
+                totalMemoryMb: number | null;
+              };
               egress: "recorded" | "not_recorded" | "unreadable";
               deniedHosts: Array<string>;
               hostHints: Array<string>;
@@ -4285,6 +4299,13 @@ export type ListRunEventsResponses = {
             exitCode: number | null;
             summary: string;
             log: string | null;
+            kill?: {
+              killed: Array<string>;
+              kernelLines: Array<string>;
+              kernelLog: "read" | "not_available";
+              peakMemoryMb: number | null;
+              totalMemoryMb: number | null;
+            };
             egress: "recorded" | "not_recorded" | "unreadable";
             deniedHosts: Array<string>;
             hostHints: Array<string>;
@@ -4324,6 +4345,13 @@ export type ListRunEventsResponses = {
             exitCode: number | null;
             summary: string;
             log: string | null;
+            kill?: {
+              killed: Array<string>;
+              kernelLines: Array<string>;
+              kernelLog: "read" | "not_available";
+              peakMemoryMb: number | null;
+              totalMemoryMb: number | null;
+            };
             egress: "recorded" | "not_recorded" | "unreadable";
             deniedHosts: Array<string>;
             hostHints: Array<string>;
@@ -5326,6 +5354,13 @@ export type ListRepositorySetupEventsResponses = {
             exitCode: number | null;
             summary: string;
             log: string | null;
+            kill?: {
+              killed: Array<string>;
+              kernelLines: Array<string>;
+              kernelLog: "read" | "not_available";
+              peakMemoryMb: number | null;
+              totalMemoryMb: number | null;
+            };
             egress: "recorded" | "not_recorded" | "unreadable";
             deniedHosts: Array<string>;
             hostHints: Array<string>;
@@ -5365,6 +5400,13 @@ export type ListRepositorySetupEventsResponses = {
             exitCode: number | null;
             summary: string;
             log: string | null;
+            kill?: {
+              killed: Array<string>;
+              kernelLines: Array<string>;
+              kernelLog: "read" | "not_available";
+              peakMemoryMb: number | null;
+              totalMemoryMb: number | null;
+            };
             egress: "recorded" | "not_recorded" | "unreadable";
             deniedHosts: Array<string>;
             hostHints: Array<string>;
@@ -5792,6 +5834,13 @@ export type ListRepositorySetupHistoryResponses = {
               exitCode: number | null;
               summary: string;
               log: string | null;
+              kill?: {
+                killed: Array<string>;
+                kernelLines: Array<string>;
+                kernelLog: "read" | "not_available";
+                peakMemoryMb: number | null;
+                totalMemoryMb: number | null;
+              };
               egress: "recorded" | "not_recorded" | "unreadable";
               deniedHosts: Array<string>;
               hostHints: Array<string>;
@@ -5831,6 +5880,13 @@ export type ListRepositorySetupHistoryResponses = {
               exitCode: number | null;
               summary: string;
               log: string | null;
+              kill?: {
+                killed: Array<string>;
+                kernelLines: Array<string>;
+                kernelLog: "read" | "not_available";
+                peakMemoryMb: number | null;
+                totalMemoryMb: number | null;
+              };
               egress: "recorded" | "not_recorded" | "unreadable";
               deniedHosts: Array<string>;
               hostHints: Array<string>;
