@@ -33,7 +33,7 @@ One compose file starts everything on one machine: PostgreSQL, Temporal, the dat
    ```sh
    cat > .env <<EOF
    FACTOREE_PUBLIC_URL=https://factoree.example.com
-   FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.50.1
+   FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.50.2
    FACTOREE_HOST_PORT=127.0.0.1:3000
    FACTOREE_MASTER_KEY=$(openssl rand -hex 32)
    POSTGRES_PASSWORD=$(openssl rand -hex 24)
