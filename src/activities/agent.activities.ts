@@ -6,6 +6,7 @@ import type { AgentRunResult, AgentRunnerRegistry, AgentSessionRef } from "~/dom
 import { agentSessionKey, type AgentSessionRole, type AgentSessionStore } from "~/domain/runs/agent-session.js";
 import {
   hangOf,
+  killedSession,
   providerUnreachableOf,
   recordAgentSession,
   recordSessionRetries,
@@ -148,6 +149,11 @@ export interface ImplementActivityInput {
    */
   continueSession?: AgentSessionRef | null;
   /**
+   * DI-21.690. True from the session that follows a killed one until the attempt ends. The attempt
+   * ordinal stays, so the flag keeps the rows of the sessions apart. Absent in an older history.
+   */
+  afterKill?: boolean;
+  /**
    * docs/specs/egress-honesty-and-issue-status.md. The effective allow list of the work sprite and
    * the hosts only the bootstrap reached. Absent in a history recorded before it existed.
    */
@@ -177,6 +183,8 @@ export interface ImplementActivityOutput {
    * Absent in a history recorded before it existed.
    */
   providerUnreachable?: AgentProviderUnreachable;
+  /** DI-21.690. True when the session was killed, and not by Factoree. Absent otherwise. */
+  killed?: boolean;
   /**
    * docs/specs/egress-honesty-and-issue-status.md, DI-21.48. The named hosts the effective allow
    * list does not hold. Any one ends the Run. Absent in a history recorded before it existed.
@@ -233,6 +241,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
 
     const actionPolicy = buildActionPolicy({ stagingRead: input.stagingRead });
     const unreachableRetry = input.unreachableRetry ?? 0;
+    const afterKill = input.afterKill === true;
     const sandboxRef = { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath };
     const contestable = input.contestable ?? [];
     const resultPath =
@@ -277,7 +286,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
 
     const runner = dependencies.runners.get(input.runnerName);
     const deadline = sessionDeadlineOf(input);
-    const sessionKey = agentSessionKey(input.runId, "implementer", input.attempt, false, unreachableRetry);
+    const sessionKey = agentSessionKey(input.runId, "implementer", input.attempt, afterKill, unreachableRetry);
     const invocation = {
       runId: input.runId,
       tenantId: input.tenantId,
@@ -292,13 +301,13 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       deadline,
     };
 
-    // docs/specs/agent-session-usage-and-hangs.md, docs/specs/agent-reattach.md. After a hang the
-    // Implementer resumes its own session with "continue", so the work it already did stays in its
+    // docs/specs/agent-session-usage-and-hangs.md, docs/specs/agent-reattach.md. After a hang or a
+    // kill (DI-21.690) the Implementer resumes its own session with "continue", so the work it already did stays in its
     // context. The CLI keeps its session in the sandbox, so any worker resumes it. Only a session
     // the CLI never named starts fresh with the whole prompt. DI-14.46.
-    const hung = input.continueSession ?? null;
-    const continues = hung === null || hung.sessionId === hung.processId ? null : hung.sessionId;
-    await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "implementer", attempt: input.attempt, stage: "IMPLEMENTING", afterHang: hung !== null, unreachableRetry });
+    const stopped = input.continueSession ?? null;
+    const continues = stopped === null || stopped.sessionId === stopped.processId ? null : stopped.sessionId;
+    await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "implementer", attempt: input.attempt, stage: "IMPLEMENTING", afterHang: stopped !== null && !afterKill, afterKill, unreachableRetry });
     // DI-21.271. The step keeps the tool inputs that load a skill of the run, so an attempt after a
     // worker stop that replays the ended session still records its skill activations.
     const runSkills = await skillsOfRun(dependencies, input);
@@ -333,7 +342,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       // A Temporal retry presents the same Run, the same role, and the same attempt ordinal, so
       // it upserts the one row. A later attempt carries a different ordinal and writes its own
       // row.
-      idempotencyKey: `run:${input.runId}:implementer:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
+      idempotencyKey: `run:${input.runId}:implementer:${input.attempt}${afterKill ? ":after-kill" : ""}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
     });
 
     // SDD section 39. An implementation that did not finish leaves one immutable artifact, so the
@@ -368,7 +377,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
         },
         // A Temporal retry of this activity writes nothing new, and a repair attempt carries its
         // own ordinal and writes its own row.
-        idempotencyKey: `run:${input.runId}:implement:${input.attempt}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
+        idempotencyKey: `run:${input.runId}:implement:${input.attempt}${afterKill ? ":after-kill" : ""}${unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""}`,
       });
     }
 
@@ -445,11 +454,12 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
     }
 
     // docs/specs/sayso-integration.md, DI-21.675. A resumed session knows only the prompt of the attempt
-    // that hung, so its answers can be in the result file of that attempt.
+    // that hung, so its answers can be in the result file of that attempt. A killed session resumes in
+    // its own attempt, so it writes the file of this one.
     let saysoAnswers: SaysoAnswer[] = [];
     let refusedSaysoAnswers: RefusedSaysoAnswer[] = [];
     if (resultPath !== null && contestable.length > 0 && result.completed) {
-      const paths = [resultPath, ...(continues === null || input.attempt < 2 ? [] : [implementerResultPath(input.workspacePath, input.attempt - 1)])];
+      const paths = [resultPath, ...(continues === null || afterKill || input.attempt < 2 ? [] : [implementerResultPath(input.workspacePath, input.attempt - 1)])];
       const written: SaysoAnswer[] = [];
       for (const path of paths) {
         const read = await dependencies.sandbox.exec(sandboxRef, { file: "cat", args: [path], cwd: "/" });
@@ -500,6 +510,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       cancelledSession,
       hang: hangOf([result]),
       providerUnreachable: providerUnreachableOf([result]),
+      ...(killedSession(result) ? { killed: true } : {}),
       missingHosts,
       ...(missingRepositories.length === 0 ? {} : { missingRepositories }),
       ...(saysoAnswers.length === 0 ? {} : { saysoAnswers }),

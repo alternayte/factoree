@@ -21,8 +21,10 @@ import {
   failHung,
   failProviderUnreachable,
   hangOf,
+  killedOf,
   providerUnreachableOf,
   reportHang,
+  reportKill,
   retryWhileUnreachable,
   runImplementer,
   runUserValidate,
@@ -153,9 +155,11 @@ class Attempts {
   /** DI-21.142. The repositories outside the frozen set an implementer named, and the finding each later attempt reads. */
   readonly outsideSet = new Set<string>();
   readonly outsideSetFindings: string[] = [];
-  /** docs/specs/agent-session-usage-and-hangs.md. The hung session the next attempt resumes. One step allows one hang. */
+  /** docs/specs/agent-session-usage-and-hangs.md. The hung or killed session that goes on. One step allows one hang. */
   continueSession: AgentSessionRef | null = null;
   resumedAfterHang = false;
+  /** DI-21.690. True once a session of the current attempt was killed. One attempt allows one kill. */
+  resumedAfterKill = false;
   /** docs/specs/provider-unreachable.md. The consecutive implementer sessions that could not reach the provider. */
   unreachableRetries = 0;
   reviewPasses = 0;
@@ -199,6 +203,7 @@ class Attempts {
     this.repairCount += 1;
     this.run.repairs = this.repairCount;
     this.attempt += 1;
+    this.resumedAfterKill = false;
   }
 
   /**
@@ -316,6 +321,25 @@ class Attempts {
     this.continueSession = { sessionId: implementation.sessionId, processId: implementation.processId, runner: implementation.runner };
     await run.enter("REPAIRING", { repairCount: this.repairCount, repairReason: "AGENT_HUNG" });
   }
+
+  /**
+   * DI-21.690. The first kill of an attempt resumes the session once with "continue". A kill comes
+   * from the sandbox and not from the change, so the attempt stays the same and no repair is spent.
+   */
+  async resumeKill(implementation: ImplementActivityOutput): Promise<void> {
+    const run = this.run;
+    if (run.remainingMs() === 0) await run.timeout();
+    if (this.resumedAfterKill) {
+      await run.fail(
+        "IMPLEMENTATION_FAILED",
+        "The Implementer session was killed in its sandbox for the second time in the same attempt, so Factoree ended the Run. " +
+          "The events of the run say what the kernel log shows. Factoree published nothing.",
+      );
+    }
+    await reportKill(run, "implementer", "resumes it once");
+    this.resumedAfterKill = true;
+    this.continueSession = { sessionId: implementation.sessionId, processId: implementation.processId, runner: implementation.runner };
+  }
 }
 
 /**
@@ -342,6 +366,7 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
       validationContract: validation.document,
       requirements: [...new Set([...plan.brief.constraints, ...plan.brief.unchecked])],
       continueSession: state.continueSession,
+      afterKill: state.resumedAfterKill,
       contestable: state.sayso.contestable(),
     });
     state.continueSession = null;
@@ -357,6 +382,11 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
     const unreachable = providerUnreachableOf(implementation);
     if (implementation !== null && unreachable !== null) {
       await state.retryUnreachable(unreachable);
+      continue;
+    }
+    // DI-21.690. The count of unreachable retries stays, so each session of the attempt keeps its own rows.
+    if (implementation !== null && killedOf(implementation)) {
+      await state.resumeKill(implementation);
       continue;
     }
     state.unreachableRetries = 0;

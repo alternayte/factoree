@@ -34,8 +34,8 @@ export const hangOf = (output: SessionOutcome): { silenceLimitMs: number } | nul
 export const killedOf = (output: SessionOutcome): boolean => output?.killed === true;
 
 /** DI-21.689. One killed session gets one more try, and the human sees it. */
-export const reportKill = async (run: Run, role: AgentSessionRole): Promise<void> => {
-  await run.progress(`The ${describeAgentRole(role)} session was killed in its sandbox, so Factoree starts one fresh session.`);
+export const reportKill = async (run: Run, role: AgentSessionRole, next = "starts one fresh session"): Promise<void> => {
+  await run.progress(`The ${describeAgentRole(role)} session was killed in its sandbox, so Factoree ${next}.`);
 };
 
 /** docs/specs/provider-unreachable.md. The provider failure an agent activity reported, or none. */
@@ -195,6 +195,8 @@ export const runImplementer = async (
     requirements: string[];
     /** docs/specs/agent-session-usage-and-hangs.md. The hung session this attempt resumes. */
     continueSession: AgentSessionRef | null;
+    /** DI-21.690. True once a session of this attempt was killed. */
+    afterKill: boolean;
     /** docs/specs/sayso-integration.md. The Sayso findings that the attempt may answer. */
     contestable: ContestableFinding[];
   },
@@ -240,6 +242,7 @@ export const runImplementer = async (
       attempt: attempt.attempt,
       ...retryFields(false, attempt.unreachableRetry),
       ...(attempt.continueSession === null ? {} : { continueSession: attempt.continueSession }),
+      ...(attempt.afterKill ? { afterKill: true } : {}),
       ...(attempt.contestable.length === 0 ? {} : { contestable: attempt.contestable }),
     }),
     { role: "implementer", attempt: attempt.attempt, ref: sandboxRefOf(prepared) },

@@ -232,6 +232,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
    */
   // docs/specs/provider-unreachable.md. Makes an Implementer call report an unreachable provider.
   const implementProviderUnreachable = new Map<string, (call: ImplementActivityInput) => { summary: string } | null>();
+  /** DI-21.690. True for an implementer call whose session is killed. */
+  const implementKills = new Map<string, (call: ImplementActivityInput) => boolean>();
   const implementHangs = new Map<string, (call: ImplementActivityInput) => { silenceLimitMs: number } | null>();
   /**
    * docs/specs/cost-limits.md. The cap and the spend `readRunCost` answers per run, by the role the
@@ -949,18 +951,20 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
           clearInterval(heartbeat);
         }
       }
+      const killed = implementKills.get(activityInput.runId)?.(activityInput) ?? false;
       return {
         sessionId: "ses_fake",
         processId: "process-fake",
         runner: activityInput.runnerName,
-        completed: !failingImplementations.has(activityInput.runId),
-        exitCode: 0,
+        completed: !failingImplementations.has(activityInput.runId) && !killed,
+        exitCode: killed ? 137 : 0,
         cancelled: false,
         summary: "The change is applied. Every test passes.",
         durationMs: 10,
         cancelledSession: cancelledLiveSessions.includes(activityInput.runId),
         hang: implementHangs.get(activityInput.runId)?.(activityInput) ?? null,
         providerUnreachable: implementProviderUnreachable.get(activityInput.runId)?.(activityInput) ?? null,
+        ...(killed ? { killed } : {}),
         ...implementAnswers.get(activityInput.runId)?.(activityInput),
       };
     },
@@ -1504,6 +1508,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     heldStatuses,
     failingImplementations,
     implementHangs,
+    implementKills,
     runCosts,
     readRunCostCalls,
     describeCostCapCalls,
