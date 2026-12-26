@@ -472,6 +472,25 @@ const fail = (message: string): never => {
 };
 
 /**
+ * DI-21.688. The reasons to send a valid plan back once, before any check runs: a test check that
+ * expects a text of its own command, such as the test name in the filter. The rule reads the plan
+ * alone. A plan that keeps the text after the correction still runs.
+ */
+export const copiedOutputReasons = (plan: ValidationPlan, contract: ValidationContract): string[] => {
+  const tests = new Set(contract.assertions.filter((assertion) => assertion.method === "test").map((assertion) => assertion.id));
+  return plan.entries.flatMap((entry) => {
+    if (entry.kind !== "command" || !tests.has(entry.assertionId)) return [];
+    const expected = entry.command.expectOutputContains;
+    if (expected === undefined || !entry.command.run.includes(expected)) return [];
+    return [
+      `The Validation Plan entry for "${entry.assertionId}" expects the output "${expected}", which it copied from its own command. ` +
+        "Many test runners print no name of a passed test, and some print the filter when no test matches it. " +
+        "Expect a text that the runner prints only when at least one test ran and passed, such as its summary line.",
+    ];
+  });
+};
+
+/**
  * Parses the plan text the fresh validator session wrote and checks it against the frozen
  * contract. SDD section 25: the plan may add steps and may never change the contract.
  */

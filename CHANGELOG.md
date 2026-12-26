@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A test check that expects the test name from its own command goes back to the validator before it runs (DI-21.688). `dotnet test` prints no name of a passed test, so passing tests counted as failed and spent a repair. `user-validator@17`.
+
 ## [0.50.1] - 2026-12-26
 
 It needs no drain mode and holds no migration. It brings a new sandbox image, so each repository starts cold once.
