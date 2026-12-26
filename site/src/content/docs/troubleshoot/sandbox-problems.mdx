@@ -65,7 +65,7 @@ The `sandbox` block of `.factoree/config.yaml` asks for more than any provider a
 
 **What you see.** "The reviewer session exited 137 without finishing. It reported: Killed." The event then says what the kernel log shows and how much memory the sandbox used.
 
-**What it means.** Something in the sandbox stopped the agent process with a kill signal, and Factoree did not. The most common cause is too little memory. Factoree starts one fresh session, and this costs no repair. When the reviewer is killed a second time in the same step, the run ends with `REVIEW_UNAVAILABLE`.
+**What it means.** Something in the sandbox stopped the agent process with a kill signal, and Factoree did not. The most common cause is too little memory. Factoree tries once more, and this costs no repair: the implementer continues its session, and the reviewer starts a fresh one. A second kill in the same step ends the run, with `IMPLEMENTATION_FAILED` for the implementer and `REVIEW_UNAVAILABLE` for the reviewer.
 
 **What to do.** When the event names an out-of-memory kill, or the peak is near the size of the sandbox, raise `sandbox.memoryMb` in `.factoree/config.yaml`.
 

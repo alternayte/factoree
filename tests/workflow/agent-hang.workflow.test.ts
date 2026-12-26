@@ -112,6 +112,31 @@ describe("a hung agent session in the Run workflow", () => {
     expect(harness.postedErrors.at(-1)).toContain("Raise it with `repair.maxAttempts` in .factoree/config.yaml.");
   });
 
+  // DI-21.690. The kill is no fault of the change, so it costs no repair.
+  it("resumes a killed Implementer once in the same attempt, with no repair spent", async () => {
+    harness.runtimeOverrides.set("run-killed-implementer", { repairMaxAttempts: 0, repairBudgetSource: "repository" });
+    harness.implementKills.set("run-killed-implementer", (call) => call.afterKill !== true);
+
+    const result = await harness.runWorker(async () => (await harness.start("killed-implementer")).result());
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    const calls = harness.implementCalls.filter((entry) => entry.runId === "run-killed-implementer");
+    expect(calls.map((entry) => [entry.attempt, entry.afterKill ?? false])).toEqual([[1, false], [1, true]]);
+    expect(calls[1]?.continueSession).toEqual({ sessionId: "ses_fake", processId: "process-fake", runner: "opencode" });
+    expect(harness.statusCalls.filter((entry) => entry.runId === "run-killed-implementer" && entry.status === "REPAIRING")).toEqual([]);
+  });
+
+  it("ends the Run when the resumed Implementer session is killed too", async () => {
+    harness.implementKills.set("run-killed-implementer-twice", () => true);
+
+    const result = await harness.runWorker(async () => (await harness.start("killed-implementer-twice")).result());
+
+    expect(result.status).toBe("FAILED");
+    expect(failureOf("run-killed-implementer-twice")?.failureReason).toBe("IMPLEMENTATION_FAILED");
+    expect(harness.implementCalls.filter((entry) => entry.runId === "run-killed-implementer-twice")).toHaveLength(2);
+    expect(harness.postedErrors.at(-1)).toContain("The Implementer session was killed in its sandbox for the second time in the same attempt");
+  });
+
   it("starts one fresh Reviewer session after a hang, and fails with AGENT_HUNG on the second", async () => {
     harness.reviewOutcomes.set("run-hang-reviewer", () => ({
       passed: false,

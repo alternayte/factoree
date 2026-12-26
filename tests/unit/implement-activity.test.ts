@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { ActivityCancellationDetails } from "@temporalio/common";
 import { createAgentActivities } from "~/activities/agent.activities.js";
-import type { ImplementActivityOutput } from "~/activities/agent.activities.js";
+import type { ImplementActivityInput, ImplementActivityOutput } from "~/activities/agent.activities.js";
 import { AgentRunnerRegistry, AgentWaitAbortedError } from "~/domain/runs/agent-runner.js";
 import type { AgentExecutionRecord, RecordAgentExecutionInput } from "~/domain/runs/agent-execution.js";
 import { Redactor } from "~/telemetry/redaction.js";
@@ -397,6 +397,24 @@ describe("the implement activity, a hung session (docs/specs/agent-session-usage
     expect(runner.resumes).toHaveLength(1);
     expect(runner.resumes[0]?.cliSessionId).toBe(hungSession.sessionId);
     expect(runner.resumes[0]?.prompt).toBe("continue");
+  });
+
+  // DI-21.690. The attempt stays the same, so equal keys would drop the rows and the cost of the second session.
+  it("reports a killed session, and keeps the rows of the session that continues it", async () => {
+    const runner = new FakeRunner("opencode", { completed: false, exitCode: 137, outcome: "failed", summary: "Killed" });
+    const { activities, sessions } = build(runner);
+    const implement = (activityInput: ImplementActivityInput): Promise<ImplementActivityOutput> =>
+      new MockActivityEnvironment().run((given: ImplementActivityInput) => activities.implement(given), activityInput);
+
+    const first = await implement(input);
+    expect(first.killed).toBe(true);
+
+    runner.setResult({ completed: true, exitCode: 0, outcome: "finished", summary: "Done." });
+    const second = await implement({ ...input, afterKill: true, continueSession: { sessionId: first.sessionId, processId: first.processId, runner: first.runner } });
+
+    expect(second.killed).toBeUndefined();
+    expect(runner.resumes.map((resume) => resume.prompt)).toEqual(["continue"]);
+    expect(sessions.rows.map((row) => [row.attempt, row.outcome])).toEqual([[1, "failed"], [1, "finished"]]);
   });
 
   it("starts a fresh session when the CLI never named the hung one", async () => {
