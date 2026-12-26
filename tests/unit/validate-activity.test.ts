@@ -17,7 +17,7 @@ import {
 } from "~/domain/runs/agent-runner.js";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 import { FakeRunner } from "../support/fake-runner.js";
-import { build, input, passingBrowserResult, planFiles, planText, rejectedPlan } from "../support/user-validate-fixture.js";
+import { build, input, passingBrowserResult, planFiles, planText, rejectedPlan, storedContract } from "../support/user-validate-fixture.js";
 import type { BrowserRunResult } from "~/domain/validation/browser-driver.js";
 
 /**
@@ -43,7 +43,7 @@ describe("the userValidate activity", () => {
     );
 
     expect(runner.runs[0]?.role).toBe("validator");
-    expect(executions.rows[0]).toMatchObject({ role: "validator", promptVersion: "user-validator@16" });
+    expect(executions.rows[0]).toMatchObject({ role: "validator", promptVersion: "user-validator@17" });
     expect(output.sessionId).toBe("ses_fake");
   });
 
@@ -370,6 +370,53 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
     expect(output.results[0]?.reason).toContain(commandReason);
   });
 
+  // DI-21.688. The first fix run of anthology#37: `dotnet test` prints no name of a passed test, so
+  // 13 passing checks failed on the name that the plan copied from the filter, and spent a repair.
+  describe("an expected output that the plan copied from the test command", () => {
+    const name = "Import_rejects_a_long_file";
+    const command = `dotnet test App.slnx --filter "FullyQualifiedName=App.Tests.ImportTests.${name}"`;
+    const plan = (expected: string): string =>
+      JSON.stringify({ version: 1, entries: [{ assertionId: "VAL-TEST-001", kind: "command", command: { run: command, expectExitCode: 0, expectOutputContains: expected } }] });
+    const contract = {
+      ...storedContract,
+      assertions: [
+        { id: "VAL-TEST-001", rowId: "row-test-1", requirement: "AC-1", statement: "A long file is rejected.", method: "test" as const, evidence: ["test-report" as const], preconditions: [] },
+      ],
+    };
+    const dotnet = (corrected: string | null): FakeSandbox => {
+      const sandbox = planFiles(plan(name), corrected);
+      const files = sandbox.onExec!;
+      sandbox.onExec = (command) =>
+        [command.file, ...command.args].join(" ").includes("dotnet test")
+          ? { exitCode: 0, stdout: "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1", stderr: "" }
+          : files(command);
+      return sandbox;
+    };
+
+    it("goes back to the validator before the check runs", async () => {
+      const runner = new FakeRunner();
+      const { activities } = build(runner, dotnet(plan("Passed!")), contract);
+
+      const output = await run(activities);
+
+      expect(runner.resumes).toHaveLength(1);
+      expect(runner.resumes[0]!.prompt).toContain(`expects the output "${name}", which it copied from its own command`);
+      expect(output.results.map((result) => result.result)).toEqual(["PASS"]);
+    });
+
+    it("keeps the first plan when the validator writes no usable correction", async () => {
+      const runner = new FakeRunner();
+      const { activities } = build(runner, dotnet(null), contract);
+
+      const output = await run(activities);
+
+      expect(runner.resumes).toHaveLength(1);
+      // The check ran, so the reason is that of the check and not of a rejected plan.
+      expect(output.results.map((result) => result.result)).toEqual(["FAIL"]);
+      expect(output.results[0]!.reason).toContain("its output did not hold");
+    });
+  });
+
   it("starts one fresh session with the correction when the CLI named no session", async () => {
     // The runner names the session by its process, so no CLI session exists to resume.
     const runner = new FakeRunner("opencode", {
@@ -390,7 +437,7 @@ describe("the userValidate activity, a rejected Validation Plan (DI-15.23)", () 
     expect(fresh.prompt).toContain(commandReason);
     expect(fresh.prompt).toContain("/workspace/validation/plan-corrected.json");
     expect(fresh.prompt).not.toContain("/workspace/validation/plan.json");
-    expect(fresh.promptVersion).toBe("user-validator@16+user-validator-plan-correction@1");
+    expect(fresh.promptVersion).toBe("user-validator@17+user-validator-plan-correction@1");
     expect(output.passed).toBe(true);
     expect(results.rows.map((row) => row.result)).toEqual(["PASS", "PASS"]);
     expect(executions.rows.map((row) => row.idempotencyKey)).toEqual([

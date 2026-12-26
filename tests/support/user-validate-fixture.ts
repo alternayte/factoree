@@ -141,12 +141,14 @@ export const storedContract: StoredValidationContract = {
 };
 
 export class FakeContractStore implements ValidationContractStore {
+  constructor(private readonly contract: StoredValidationContract = storedContract) {}
+
   save(): Promise<StoredValidationContract> {
-    return Promise.resolve(storedContract);
+    return Promise.resolve(this.contract);
   }
 
   findByRun(): Promise<StoredValidationContract | null> {
-    return Promise.resolve(storedContract);
+    return Promise.resolve(this.contract);
   }
 }
 
@@ -202,7 +204,7 @@ export class FakeAgentExecutionRepository {
  * The real `userValidate` activity over in-memory doubles. `logLines` holds every log line at info
  * level and above, so a test can read what the activity reported.
  */
-export const build = (runner: FakeRunner, sandbox: FakeSandbox = new FakeSandbox()) => {
+export const build = (runner: FakeRunner, sandbox: FakeSandbox = new FakeSandbox(), contract: StoredValidationContract = storedContract) => {
   sandbox.scriptExec(/^cat /, { exitCode: 0, stdout: planText });
   const executions = new FakeAgentExecutionRepository();
   const evidence = new FakeEvidenceStore();
@@ -218,7 +220,7 @@ export const build = (runner: FakeRunner, sandbox: FakeSandbox = new FakeSandbox
   });
   const sessions = new MemoryAgentSessionStore();
   const activities = createValidationActivities({
-    contracts: new FakeContractStore(),
+    contracts: new FakeContractStore(contract),
     runs: { setValidationContractVersion: () => Promise.resolve() } as never,
     logger,
     userValidation: {

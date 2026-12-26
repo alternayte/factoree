@@ -78,7 +78,7 @@ import {
   buildUserValidatorInput,
 } from "~/domain/validation/user-validator-input.js";
 import { withFrozenChecks } from "~/domain/validation/frozen-check.js";
-import { parseValidationPlan, ValidationPlanInvalidError } from "~/domain/validation/validation-plan.js";
+import { copiedOutputReasons, parseValidationPlan, ValidationPlanInvalidError } from "~/domain/validation/validation-plan.js";
 import { runUserValidation, type SelectorRecheck, type SelectorRecheckRequest } from "~/domain/validation/user-validator.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { AssertionResult } from "~/domain/validation/validation-result.js";
@@ -351,6 +351,19 @@ const planRejectionOf = (
     if (error instanceof ValidationPlanInvalidError) return error.reasons;
     throw error;
   }
+};
+
+/** DI-21.688. The reasons to ask once for a sharper plan, when the plan rules accept it. */
+const copiedOutputOf = (
+  planText: string,
+  contract: ValidationContract,
+  accounts: readonly string[],
+  rules?: PlanTargetRules,
+  verifyCommands: ReadonlyArray<{ name: string; run: string }> = [],
+  probes: readonly string[] = [],
+): string[] | null => {
+  const reasons = copiedOutputReasons(parseValidationPlan(planText, contract, accounts, rules, verifyCommands, probes), contract);
+  return reasons.length === 0 ? null : reasons;
 };
 
 /** SDD section 63 names this file. */
@@ -1081,7 +1094,10 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
       // change may be correct (FAC-63). Factoree asks the validator once for a corrected plan, with
       // the exact reasons, inside this pass. The frozen contract and the plan rules stay as they
       // are, and the repair budget is not touched. A stop gets no correction round.
-      const firstRejection = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands, probeNames);
+      const refused = planText === null ? null : planRejectionOf(planText, frozenContract, accountNames, planRules, verifyCommands, probeNames);
+      // DI-21.688. A plan that the rules accept stays usable, whatever its correction brings.
+      const usablePlan = refused === null ? planText : null;
+      const firstRejection = refused ?? (usablePlan === null ? null : copiedOutputOf(usablePlan, frozenContract, accountNames, planRules, verifyCommands, probeNames));
       const stopped = steps.stopRequested || invocations.some((result) => result.cancelled);
       // A replayed plan passed once, so it gets no correction round: a rejection blocks the pass.
       if (firstRejection !== null && !stopped && !replay) {
@@ -1208,6 +1224,10 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
                 ? ["The validator wrote no corrected Validation Plan."]
                 : secondRejection.map((reason) => uv.redactor.redactText(reason)),
           });
+          if (usablePlan !== null) {
+            planText = usablePlan;
+            rejectedPlanReason = undefined;
+          }
         } else {
           dependencies.logger.info("the corrected validation plan was accepted", logFields);
         }
