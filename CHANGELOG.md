@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.3] - 2026-12-26
+
+It needs no drain mode and holds no migration.
+
 ### Fixed
 
 - A reviewer or triage session that something killed (exit 137) gets one fresh session, and the run goes on (DI-21.689). Before, the run failed with `REVIEW_UNAVAILABLE`.

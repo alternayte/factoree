@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.50.3 gives a killed reviewer or triage session one fresh session, and records the kernel log of a killed session (DI-21.689, no migration, no drain mode).
+
 Release 0.50.2 sends a test check that expects its own test name back to the validator before it runs (DI-21.688, no migration, no drain mode).
 
 Release 0.50.1 gives Docker in the sandbox its own range of random ports (DI-21.687, new sandbox image, no migration, no drain mode).
