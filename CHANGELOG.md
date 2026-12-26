@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.4] - 2026-12-26
+
+It needs no drain mode and holds no migration.
+
 ### Fixed
 
 - An implementer session that something killed (exit 137) continues once in the same attempt, and it spends no repair (DI-21.690). Before, the run failed with `IMPLEMENTATION_FAILED`.
