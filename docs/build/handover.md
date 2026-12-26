@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.50.1 gives Docker in the sandbox its own range of random ports (DI-21.687, new sandbox image, no migration, no drain mode).
+
 Release 0.50.0 holds the Factoree side of the Sayso integration (DI-21.673 to DI-21.686, one expand-only migration, no drain mode). The new parts need Sayso 0.6.0.
 
 Release 0.49.4 sends each requirement about a look to "Needs your eye" (DI-21.671 and DI-21.672, no migration). FAC-111 on 0.49.3 showed the gap.

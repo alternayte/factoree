@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.1] - 2026-12-26
+
+It needs no drain mode and holds no migration. It brings a new sandbox image, so each repository starts cold once.
+
 ### Fixed
 
-- A container with a random published port starts also when a connection of the sandbox holds a port of the range that Docker used (DI-21.687). The fault failed tests that start containers, at random, and each failure spent a repair. It needs the new sandbox image of this release, so each repository starts cold once.
+- A container with a random published port starts also when a connection of the sandbox holds a port of the range that Docker used (DI-21.687). The fault failed tests that start containers, at random, and each failure spent a repair.
 - When Sayso is down, the line of a missing early review says so. It named a version problem.
 
 ## [0.50.0] - 2026-12-25
