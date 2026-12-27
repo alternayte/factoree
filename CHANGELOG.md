@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A follow-up run on an older pull request no longer replaces the warm snapshot of the default branch (DI-21.707). Before, every later run on the default branch started cold until the next change to a dependency file.
+
 ## [0.51.0] - 2026-12-27
 
 ### Added

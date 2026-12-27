@@ -243,6 +243,33 @@ describe("SandboxManager warm snapshots (docs/specs/kiln-sandbox-provider.md)", 
     expect(sandbox.removed).toEqual(["snap-old"]);
   });
 
+  // DI-21.707. The base of a PR follow-up run is older than the default branch, so its snapshot serves
+  // no other run, and nothing builds the lost one again until the next push that changes the key.
+  it("keeps the snapshot of the default branch when a PR follow-up run on an old base starts cold", async () => {
+    const sandbox = new WarmFakeSandbox();
+    const store = new MemoryWarmSnapshotStore();
+    await store.save(stored("the-key-of-the-default-branch"));
+    await new SandboxManager({ sandbox, warmSnapshots: store }).prepare({ ...input, pullRequestHead: HEAD });
+
+    expect(sandbox.taken).toEqual([]);
+    expect([...store.rows.values()]).toEqual([stored("the-key-of-the-default-branch")]);
+  });
+
+  it("saves the snapshot of a PR follow-up run when none serves the template, or when the run takes the new base", async () => {
+    for (const [row, more] of [
+      [stored(KEY, "an-old-template"), {}],
+      [stored("an-old-key"), { pullRequestMerge: true }],
+    ] as const) {
+      const sandbox = new WarmFakeSandbox();
+      const answer = sandbox.onExec;
+      sandbox.onExec = (command) => (command.args.join(" ").includes("merge-tree") ? { exitCode: 0, stdout: `0\n${HEAD}\n`, stderr: "" } : (answer?.(command) ?? { exitCode: 0, stdout: "", stderr: "" }));
+      const store = new MemoryWarmSnapshotStore();
+      await store.save(row);
+      await new SandboxManager({ sandbox, warmSnapshots: store }).prepare({ ...input, pullRequestHead: HEAD, ...more });
+      expect([...store.rows.values()]).toEqual([{ ...stored(KEY), snapshotId: "snap-1" }]);
+    }
+  });
+
   it("starts cold and forgets the snapshot when the restore fails", async () => {
     const sandbox = new WarmFakeSandbox();
     sandbox.restoreFails = true;

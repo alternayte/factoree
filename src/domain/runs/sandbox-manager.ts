@@ -1067,7 +1067,11 @@ export class SandboxManager {
       // saves itself.
       // docs/specs/change-sets.md, DI-21.135. A set snapshot runs the warm command of each target in
       // its own folder, and its row names the set.
-      if (warm === null && beforeBootstrap === undefined && bootstrapKey !== null) {
+      // DI-21.707. A PR follow-up run on the old base of its pull request keeps the stored snapshot,
+      // which serves the default branch.
+      const onOldBase = input.pullRequestHead !== undefined && input.pullRequestMerge !== true;
+      const keepsStored = onOldBase && (await this.warmSnapshotFor(input, input.primary.url)) !== null;
+      if (warm === null && beforeBootstrap === undefined && bootstrapKey !== null && !keepsStored) {
         const warmCommands = targets.flatMap((target) =>
           target.runtime.warmCommand === undefined || target.runtime.warmCommand === null
             ? []
