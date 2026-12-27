@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { chooseWork, unfinishedWorkReason, type EndedSession, type WorkInput, type WorkRepository } from "~/domain/qa-sweep/choose-work.js";
 import { localStorageState } from "~/domain/qa-sweep/local-storage-state.js";
 import type { QaAreaRecord } from "~/domain/qa-sweep/qa-sweep.js";
-import { judgeReplays, type ReplayRun } from "~/domain/qa-sweep/replay.js";
+import { judgeReplays, replayOf, type ReplayRun } from "~/domain/qa-sweep/replay.js";
 import { docPathsOf } from "~/domain/qa-sweep/session-results.js";
+import type { FaultSignal } from "~/domain/validation/fault-signals.js";
+import type { AssertionOutcome } from "~/domain/validation/validation-result.js";
 
 const at = (day: number): Date => new Date(Date.UTC(2026, 0, day));
 const repository = (name: string, change: Partial<WorkRepository> = {}): WorkRepository => ({ repositoryFullName: name, sha: "new", mappedSha: "new", lastExplorerAt: null, ...change });
@@ -84,6 +86,22 @@ describe("the result of the runs of a reproduction", () => {
     expect(judge(run("passed"), run("failed", "s"), run("passed"))).toBe("flaky");
     expect(judge(run("passed"), run("other"), run("passed"))).toBe("not_reproduced");
     expect(judge(run("blocked"))).toBe("not_checked");
+  });
+
+  // DI-21.713. On a live install a planted 500 waited for a person, because README.md also described the page.
+  it("makes an expectation a fault when a 500 of the app shows it in all 3 runs", () => {
+    const steps = [{ action: "goto", path: "/settings" }, { action: "expectText", selector: "role=status", text: "Saved" }];
+    const page = { kind: "browser", steps };
+    const outcome = (...faults: FaultSignal[]): AssertionOutcome =>
+      ({ result: "FAIL", reason: "The status shows nothing.", faults, artifacts: [{ kind: "assertion-log", metadata: { steps: [{ index: 1, action: "expectText", passed: false, detail: "no text" }] } }] }) as unknown as AssertionOutcome;
+    const broke: FaultSignal = { kind: "server_error", route: "/api/settings", method: "PUT", status: 500 };
+    const replay = (...faults: FaultSignal[]): ReplayRun => replayOf("expectation", page, outcome(...faults));
+
+    expect(judgeReplays(page, [replay(broke), replay(broke), replay(broke)])).toEqual({ kind: "fault", result: "proven", signature: "server_error PUT /api/settings 500" });
+    expect(replay(broke).reason).toContain("PUT /api/settings answered 500.");
+    const once = judgeReplays(page, [replay(broke), replay(), replay()]);
+    expect(once).toMatchObject({ result: "proven", signature: expect.stringMatching(/^expectation /) as string });
+    expect(once).not.toHaveProperty("kind");
   });
 });
 

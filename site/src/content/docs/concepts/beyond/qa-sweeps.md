@@ -46,6 +46,8 @@ At most 3 explorers work at the same time. New and changed areas usually come fi
 | Expectation | The product contradicts a quoted source: the product goal, a document or a Linear issue. | Checks that the quote exists, then repeats the steps |
 | Look | Something looks wrong. | No check. It has a screenshot. |
 
+An expectation becomes a fault when the product answers 500 or more in all three runs.
+
 The result of the three runs is one of these:
 
 - **Failed 3 of 3**: every run failed in the same way. The finding is proven.

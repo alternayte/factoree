@@ -31,9 +31,10 @@ On a schedule, agents use the running product and look for defects that no ticke
 - An `expectation` cites the product goal, a doc of the repository or a Linear issue. Factoree drops one with no source that it can read. — The opinion of an agent is no requirement.
 
 ### Prove
-- The browser driver records page errors, responses of 500 or more, and a crash of the preview as typed signals. Only a reproduction of a fault fails on them. — Today a page can break while each step passes, and the checks of a run must keep their results.
+- The browser driver records page errors, responses of 500 or more, and a crash of the preview as typed signals. Only a reproduction of a fault fails on them when each step passes. — Today a page can break while each step passes, and the checks of a run must keep their results.
 - Factoree runs each reproduction 3 times, each in a new sandbox at the same commit. — One failure can be chance.
 - A finding is proven when all 3 runs fail with the same signature: the signal or failed step, its route, and its message without numbers. — A check that fails for another reason proves nothing.
+- A proven `expectation` becomes a `fault` when all 3 runs share a response of 500 or more from the preview. It keeps its source. — The app broke, also when a doc describes the page.
 - A finding that fails 1 or 2 times, or with different signatures, is `flaky`. One that never fails is `not reproduced`. Neither gets an issue from Factoree. — A fix cannot be proven against it.
 - The refuter is a fresh agent role that sees the code, the finding and the evidence, but no transcript of the explorer. It answers `real`, `not a bug` or `unsure`, with cited lines. Its default model comes from another family when the product has a key for one. — A second model finds errors that the first one repeats.
 - A finding with the repository, kind and signature of an open finding or open issue counts there and makes no new one. — An agent writes a different title each time.

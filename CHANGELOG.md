@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- A QA finding that goes against a doc becomes a fault when the app answers 500 or more in all 3 runs (DI-21.713). Factoree then creates its issue by itself. Before, it waited for a person.
+
 ## [0.51.2] - 2026-12-27
 
 ### Fixed

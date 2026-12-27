@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { chooseWork, sessionBudgetOf, unfinishedWorkReason, usedOf } from "~/domain/qa-sweep/choose-work.js";
 import { defaultQaSettings, type QaSettings, type QaSettingsInput } from "~/domain/qa-sweep/qa-settings.js";
 import { SWEEP_DURATION_MS, utcDayStart, type CitedLine, type DismissReason, type ExpectationSource, type FindingKind, type FindingResult, type FindingState, type QaAreaRecord, type QaFindingRecord, type QaRole, type QaSessionRecord, type QaSessionStatus, type QaSweepRecord, type SweepStatus, type SweepTrigger, type SweptRepository, type Verdict } from "~/domain/qa-sweep/qa-sweep.js";
-import type { ReplayRun } from "~/domain/qa-sweep/replay.js";
+import type { ReplayRun, SettledFinding } from "~/domain/qa-sweep/replay.js";
 import type { MappedArea } from "~/domain/qa-sweep/session-results.js";
 import type { RetroSchedule } from "~/domain/retro/retro-settings.js";
 import type { FactoreePrismaClient } from "./client.js";
@@ -383,7 +383,7 @@ export class PrismaQaSweepStore {
    * and signature of a known one counts there: an open one, one with an open issue, or one that a person
    * dismissed. A proven finding takes the place of an open one that no check proved. True when it counts elsewhere.
    */
-  async settle(findingId: string, settled: { result: FindingResult; signature: string }, now: Date): Promise<boolean> {
+  async settle(findingId: string, settled: SettledFinding, now: Date): Promise<boolean> {
     const { productId } = await this.prisma.qaFinding.findUniqueOrThrow({ where: { id: findingId }, select: { productId: true } });
     return this.prisma.$transaction(async (tx) => {
       await this.lock(tx, productId);
