@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.50.6 makes the Not proven round put back each file it changed, runs a check of old behaviour on base without the new test files when the build fails there, and stores the setup commands in the evidence (DI-21.692 to DI-21.694, no migration, no drain mode).
+
 Release 0.50.5 stops the plugin install of opencode at the start of each session (DI-21.691, no migration, no drain mode).
 
 Release 0.50.4 continues a killed implementer session once in the same attempt (DI-21.690, no migration, no drain mode).

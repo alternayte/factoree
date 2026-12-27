@@ -14,6 +14,7 @@ import { runUserValidation } from "~/domain/validation/user-validator.js";
 import { SandboxFaultError } from "~/domain/runs/sandbox-fault.js";
 import { readSandboxFile, tooLargeLine } from "~/domain/runs/read-sandbox-file.js";
 import { runVerification } from "~/domain/runs/verification.js";
+import { restoreTree, stagedTreeOf, withFilesAtHead } from "~/domain/publishing/worktree-files.js";
 import type { ValidationContract, ValidationAssertion } from "~/domain/validation/validation-contract.js";
 import type { ValidationContractStore, ValidationPlanStore, StoredValidationContract } from "~/domain/validation/validation-contract-store.js";
 import {
@@ -27,6 +28,7 @@ import {
   baseOutcomeOf,
   BASE_OUTCOME_WORDS,
   BUILD_COMMAND_NAME,
+  runsWithoutTestFiles,
   type BaseOutcome,
   type BaseOutcomeRecord,
   type BaseOutcomeStore,
@@ -106,6 +108,8 @@ export interface RunBaseChecksInput {
   /** 1 for the base run, 2 for the base sprite of the Not proven round. */
   round: number;
   timeoutMs: number;
+  /** The files of the patch that the base sprite holds. Absent in an older history. */
+  testFiles?: string[];
   /** Round 2: the rewritten entries, with their result on the change. Round 1 reads the stored passing plan. */
   rewritten?: Array<{ entry: ValidationPlanEntry; change: { result: AssertionResult; reason: string } }>;
 }
@@ -161,6 +165,9 @@ const withoutEvidence = (result: BaseCheckResult & { evidence: Record<string, un
   buildNotChecked: result.buildNotChecked,
 });
 
+/** The most changed files that the message of a rejected round names. */
+const CHANGED_FILES_SHOWN = 10;
+
 const isPlan = (value: unknown): value is ValidationPlan =>
   typeof value === "object" && value !== null && Array.isArray((value as { entries?: unknown }).entries);
 
@@ -214,7 +221,6 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
       }
       const ids = new Set(plan.entries.map((entry) => entry.assertionId));
       const assertions = stored.assertions.filter((assertion) => ids.has(assertion.id) && planKindForMethod(assertion.method) !== null);
-      const contract = frozenOf(stored, assertions);
       const didNotRun = async (reason: string): Promise<RunBaseChecksOutput> => {
         const results = assertions.map((assertion) => ({
           assertionId: assertion.id,
@@ -249,9 +255,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             return await didNotRun(`the preview of the base sprite did not start: ${dependencies.redactor.redactText(error.message)}`);
           }
         }
-        let outcome;
-        try {
-          outcome = await runUserValidation(
+        const validate = (checked: ValidationAssertion[]) =>
+          runUserValidation(
             {
               sandbox: dependencies.sandbox,
               browser: dependencies.browser,
@@ -265,9 +270,9 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               tenantId: input.tenantId,
               ref,
               primaryPath: input.sprite.primaryPath,
-              contract,
+              contract: frozenOf(stored, checked),
               preview,
-              planText: JSON.stringify(plan),
+              planText: JSON.stringify({ ...plan, entries: plan.entries.filter((entry) => checked.some((assertion) => assertion.id === entry.assertionId)) }),
               environment,
               timeoutMs: input.timeoutMs,
               ...(handle === null ? {} : { sharedPreview: handle }),
@@ -277,6 +282,9 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               probes: input.probes,
             },
           );
+        let outcome;
+        try {
+          outcome = await validate(assertions);
         } catch (error) {
           // A sandbox fault in the base sprite proves nothing about either side.
           if (!(error instanceof SandboxFaultError)) throw error;
@@ -308,25 +316,57 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           const present = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath}`] });
           if (present.exitCode !== 0) absentTests.add(assertion.id);
         }
-        const results = outcome.outcomes.map((result) => {
+        // DI-21.693. The new test files stop the build of the old code, so a check that must pass there
+        // shows only that. It runs again without them.
+        const testFiles = input.testFiles ?? [];
+        const failedIds = new Set(outcome.outcomes.filter((result) => result.result === "FAIL").map((result) => result.assertionId));
+        const rerun = assertions.filter((assertion) => failedIds.has(assertion.id) && !absentTests.has(assertion.id) && runsWithoutTestFiles(assertion, testFiles));
+        const alone = new Map<string, AssertionOutcome>();
+        if (buildFailed === true && testFiles.length > 0 && rerun.length > 0) {
+          const registryMappings = await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId);
+          const worktree = { ref, path: input.sprite.primaryPath };
+          try {
+            await withFilesAtHead({ sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings }, worktree, testFiles, async () => {
+              const present: ValidationAssertion[] = [];
+              for (const assertion of rerun) {
+                const read = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath ?? ""}`] });
+                if (read.exitCode === 0) present.push(assertion);
+              }
+              if (present.length === 0) return;
+              for (const result of (await validate(present)).outcomes) alone.set(result.assertionId, result);
+            });
+          } catch (error) {
+            // A sandbox fault here proves nothing about the check, so its first result stands.
+            if (!(error instanceof SandboxFaultError)) throw error;
+          }
+        }
+        const results = outcome.outcomes.map((first) => {
+          const again = alone.get(first.assertionId);
+          const result = again?.result === "PASS" ? again : first;
           const absent = absentTests.has(result.assertionId);
           const kind = baseOutcomeOf(result.result, result.method, result.method === "test" ? buildFailed : null, !absent);
           const buildNotChecked = kind === "fails_on_base" && result.method === "test" && build === undefined;
           const reason = absent
             ? `The test path ${assertions.find((assertion) => assertion.id === result.assertionId)?.testPath ?? ""} is not in the base sprite, so the check cannot show on base that it depends on the change.`
             : kind === "did_not_build_on_base"
-              ? `${result.reason} The verify command "${BUILD_COMMAND_NAME}" also failed on base, so the test did not build there.`
+              ? `${result.reason} The verify command "${BUILD_COMMAND_NAME}" also failed on base, so the test did not build there.${again === undefined ? "" : ` It also did not pass there without the test files of the change: ${again.reason}`}`
               : kind === "base_did_not_run"
                 ? `The check gave no result on base: ${result.reason}`
                 : buildNotChecked
                   ? `${result.reason} The repository has no verify command named "${BUILD_COMMAND_NAME}", so the build was not checked.`
-                  : result.reason;
+                  : again === undefined
+                    ? result.reason
+                    : `The old code does not build with the test files of the change, so Factoree ran the check again on base without them. ${result.reason}`;
           return {
             assertionId: result.assertionId,
             outcome: kind,
             reason,
             buildNotChecked,
-            evidence: { ...evidenceOf(result), ...(result.method === "test" && buildEvidence !== null ? { build: buildEvidence } : {}) },
+            evidence: {
+              ...evidenceOf(result),
+              ...(result.method === "test" && buildEvidence !== null ? { build: buildEvidence } : {}),
+              ...(again === undefined ? {} : { setAside: testFiles, ...(result === again ? { withTestFiles: evidenceOf(first) } : { withoutTestFiles: evidenceOf(again) }) }),
+            },
           };
         });
         await save(results);
@@ -457,7 +497,11 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           if (stored === null) throw new Error(`No frozen Validation Contract exists for run "${input.runId}".`);
           const plan = await passingPlanOf(input.tenantId, input.runId);
           const ids = input.notProven.map((item) => item.assertionId);
+          // DI-21.692. Publication reads the patch from this check sprite, so the round leaves its files
+          // as it found them. Null until a session can have changed one.
+          let putBack: (() => Promise<string[]>) | null = null;
           const rejected = async (problem: string) => {
+            if (putBack !== null) await putBack();
             const redacted = dependencies.redactor.redactText(problem);
             await recordRunEvent(dependencies.events, {
               tenantId: input.tenantId,
@@ -477,7 +521,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           const open = input.notProven.filter((item) => stored.assertions.find((assertion) => assertion.id === item.assertionId)?.check === undefined);
           if (open.length === 0) return await rejected("each of them is a check that Factoree froze before the run");
           const actionPolicy = buildActionPolicy({ role: "validator" });
-          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, (await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId)));
+          const registryMappings = await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId);
+          await attachRunnerEnvironment(dependencies.sandbox, ref, dependencies.secrets, input.tenantId, input.productId, registryMappings);
           const directory = `${input.sprite.workspacePath}/validation`;
           await dependencies.sandbox.exec(ref, { file: "mkdir", args: ["-p", directory] });
           const planPath = `${directory}/not-proven-plan.json`;
@@ -520,6 +565,10 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             plan: JSON.stringify(plan),
             planPath,
           });
+          const files = { sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings };
+          const worktree = { ref, path: input.sprite.primaryPath };
+          const tree = await steps.fact("tree", () => stagedTreeOf(files, worktree));
+          putBack = () => restoreTree(files, worktree, tree);
           const promptVersion = `${base.promptVersion}+${round.promptVersion}`;
           const key = `${agentSessionKey(input.runId, "validator", input.attempt, false, 0)}:not-proven`;
           await recordRunEvent(dependencies.events, {
@@ -628,6 +677,14 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               attempt: input.attempt,
               planEntrySha256: null,
             });
+          }
+          // DI-21.692. A check that changed a file of the change did not check the change.
+          const changed = await putBack();
+          if (changed.length > 0) {
+            return await rejected(
+              `the round changed ${changed.slice(0, CHANGED_FILES_SHOWN).join(", ")}${changed.length > CHANGED_FILES_SHOWN ? ` and ${String(changed.length - CHANGED_FILES_SHOWN)} more` : ""}, ` +
+                "so its checks did not check the change. Factoree put each file back",
+            );
           }
           // A plan whose rewritten entries all pass on the change is the passing plan of the run now.
           if (outcome.outcomes.every((result) => result.result === "PASS")) {

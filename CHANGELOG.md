@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.6] - 2026-12-27
+
+It needs no drain mode and holds no migration.
+
+### Changed
+
+- When the old code does not build with the new test files, Factoree runs each check that must pass there again without those files (DI-21.693). Before, such a check read "Not proven" and the pull request could be a draft for no reason.
+- The evidence of a check holds the text of its setup commands (DI-21.694).
+
+### Fixed
+
+- A check that the validator rewrote in the "Not proven" round can no longer remove or change a file of the change (DI-21.692). Factoree puts the file back and rejects the round. Before, the run failed with `PUBLICATION_FAILED`.
+
 ## [0.50.5] - 2026-12-26
 
 It needs no drain mode and holds no migration.

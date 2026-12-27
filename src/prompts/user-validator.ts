@@ -313,7 +313,7 @@ export const renderSelectorRecheckPrompt = (fields: SelectorRecheckPromptFields)
   ].join("\n");
 
 /** SDD section 56. Change this value whenever the Not proven template below changes. docs/specs/proof-without-a-page.md. */
-export const USER_VALIDATOR_NOT_PROVEN_VERSION = "user-validator-not-proven@1";
+export const USER_VALIDATOR_NOT_PROVEN_VERSION = "user-validator-not-proven@2";
 
 export interface NotProvenPromptFields {
   /** One block per Not proven entry. */
@@ -349,7 +349,8 @@ export const renderNotProvenPrompt = (fields: NotProvenPromptFields): string =>
     "Factoree ran your passing Validation Plan once more in a base sprite: the base commit, with no " +
       "change except the test files the contract names. For each check below, the result on base " +
       "differs from what the refiner predicted before any code existed. A check that passes on base " +
-      "while it should fail there does not prove that the change made it pass.",
+      "while it should fail there does not prove that the change made it pass. A check that fails on " +
+      "base while it should pass there does not prove that the change keeps what worked before.",
     "",
     ...fields.entries.flatMap((entry) => [
       `## ${entry.assertionId}`,
@@ -362,9 +363,13 @@ export const renderNotProvenPrompt = (fields: NotProvenPromptFields): string =>
       "",
     ]),
     "Read the code of the change and the statement. For each entry above, write a sharper check that " +
-      "the change makes pass and the base does not, as the prediction says: an http entry that reads the " +
+      "passes on the change and gives on base the result that the refiner predicted: an http entry that reads the " +
       "exact status or body the statement names, a command entry with expectOutputContains, or a probe " +
       "entry that observes the state the statement names. A check may assert only what its statement states.",
+    "",
+    "Do not change, move or delete a file of the repository, in this session or in a command of a check. " +
+      "Factoree compares the files with the change after your checks. When a file differs, Factoree puts it " +
+      "back and rejects the round.",
     "",
     "Keep each assertionId. You may change any other field of these entries, to a kind the frozen method " +
       "allows. Keep every other entry of the plan exactly as it is: Factoree compares your plan with the " +

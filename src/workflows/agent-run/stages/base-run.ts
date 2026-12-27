@@ -86,19 +86,21 @@ const runOnBase = async (
   else {
     try {
       const work = workspace.work;
-      base = await buildSandboxActivities(budget).prepareBaseSandbox({
+      const prepared = await buildSandboxActivities(budget).prepareBaseSandbox({
         ...workspace.prepareInput,
         work: { ...spriteOf(work), baseSha: work.baseSha },
         changedFiles: checked.changedFiles,
         testPaths: input.testPaths,
         attempt,
       });
-      run.baseSprite = base;
+      base = prepared;
+      run.baseSprite = prepared;
       checks = await buildBaseRunActivities(Math.max(1, stepBudget(run))).runBaseChecks({
         tenantId: run.input.tenantId,
         runId: run.id,
         productId: run.input.productId,
-        sprite: baseSpriteOf(base),
+        sprite: baseSpriteOf(prepared),
+        testFiles: prepared.baseFiles,
         // One measuring tool reads both sides: the probes come from the check sprite's config.
         probes: checked.runtime.probes ?? [],
         attempt,

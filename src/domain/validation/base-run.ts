@@ -1,4 +1,4 @@
-import type { OnBase, ValidationMethod } from "~/domain/validation/validation-contract.js";
+import type { OnBase, ValidationAssertion, ValidationMethod } from "~/domain/validation/validation-contract.js";
 import type { AssertionResult } from "~/domain/validation/validation-result.js";
 
 /**
@@ -100,6 +100,17 @@ export const baseSpriteFiles = (changedFiles: readonly string[], testPaths: read
     })
     .sort();
 };
+
+/**
+ * docs/specs/proof-without-a-page.md, DI-21.693. True for a `test` check that must pass on base and
+ * whose own test file is not one of the patch: it can run on base without the test files of the
+ * patch. A check whose own test file goes away could run no test and pass, so it is no such check.
+ */
+export const runsWithoutTestFiles = (assertion: Pick<ValidationAssertion, "method" | "onBase" | "testPath">, testFiles: readonly string[]): boolean =>
+  assertion.method === "test" &&
+  assertion.onBase === "passes" &&
+  assertion.testPath !== undefined &&
+  !testFiles.map(normalizePath).includes(normalizePath(assertion.testPath));
 
 /** docs/specs/proof-without-a-page.md. One stored base outcome of one assertion. */
 export interface BaseOutcomeRecord {
