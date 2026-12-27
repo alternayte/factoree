@@ -364,6 +364,17 @@ function RunDetail({
           <StageTimeline run={run} />
         </Section>
       </div>
+      {run.decisions.length > 0 ? (
+        <Section title="Decisions" description="Each choice that Factoree made without a person, with its reason." className="mt-4">
+          <ul className="flex list-disc flex-col gap-2 pl-5 text-sm">
+            {run.decisions.map((decision) => (
+              <li key={decision} className="break-words">
+                {decision}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       <Section
         title={<PreviewTitle features={["run-diagnostics"]}>Events</PreviewTitle>}
         description="Each fault and each Factoree decision, in order, with the output tail and the egress facts of a fault."

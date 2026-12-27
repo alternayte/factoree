@@ -17961,6 +17961,12 @@
                           "reason"
                         ]
                       }
+                    },
+                    "decisions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -18008,7 +18014,8 @@
                     "assertions",
                     "findings",
                     "skills",
-                    "skillProposals"
+                    "skillProposals",
+                    "decisions"
                   ]
                 }
               }

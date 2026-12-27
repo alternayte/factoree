@@ -199,6 +199,8 @@ export const runDetailSchema = runListItemSchema.extend({
       reason: z.string().nullable(),
     }),
   ),
+  /** Each decision that Factoree took without a person, as one sentence with its reason. */
+  decisions: z.array(z.string()),
 });
 
 const runArtifactSchema = z.object({

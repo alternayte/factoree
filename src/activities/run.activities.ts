@@ -304,7 +304,13 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
    * The workflow posts it to Linear apart from this record, so a Linear fault never loses it.
    */
   async recordDecision(input: { tenantId: string; runId: string; decision: FactoreeDecision }): Promise<void> {
-    await dependencies.runs.appendDecision(input.tenantId, input.runId, input.decision);
+    const redact = (text: string): string => dependencies.redactor.redactText(text);
+    // The run page shows the record, and an agent can write a part of it.
+    await dependencies.runs.appendDecision(input.tenantId, input.runId, {
+      ...input.decision,
+      statement: redact(input.decision.statement),
+      reason: redact(input.decision.reason),
+    });
   },
 
   /**
