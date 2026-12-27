@@ -158,7 +158,7 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 | 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | not run | by hand |  |  |  |  |  |
 | 6 | A patch that only reformats a test file is not marked. | not run | by hand |  |  |  |  |  |
 | 7 | A patch that deletes a test file that still passes is marked. | not run | by hand |  |  |  |  |  |
-| 8 | A patch that adds a new test file has no `original_tests` row. | not run | by hand |  |  |  |  |  |
+| 8 | A patch that adds a new test file has no `original_tests` row. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 (adds `CopyListTests.cs`) | c825895e811372e5926057335384e583c1690613 |
 | 9 | A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command. | not run | by hand |  |  |  |  |  |
 
 ## check-isolation
@@ -545,7 +545,7 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 | 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | not run | by hand |  |  |  |  |  |
 | 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | not run | by hand |  |  |  |  |  |
 | 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
-| 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | not run | by hand |  |  |  |  |  |
+| 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 
 ## openspec-design-record
 
@@ -734,7 +734,7 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 (three older list tests read `Holds`) | 0e98d91b06267ac28756ccadecbbf0f772425a0c |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
