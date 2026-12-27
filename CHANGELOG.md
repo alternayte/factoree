@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.50.7] - 2026-12-27
+
 ### Added
 
 - A browser check can prove that something is no longer on the page, with the step `expectHidden` (DI-21.698). Before, such a check looked only at the rest of the page and ended "Not proven".
