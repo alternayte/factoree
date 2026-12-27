@@ -24,7 +24,7 @@ const SAMPLE: ImplementerPromptFields = {
  * rendered text, which changes this hash, which fails this test. The failure message tells a
  * developer to bump IMPLEMENTER_PROMPT_VERSION and to record the new hash here.
  */
-const EXPECTED_TEMPLATE_HASH = "7597d0e5472ab73d7ef6946128eed3cf6634350046c6f6fcb441dd8063217dd0";
+const EXPECTED_TEMPLATE_HASH = "7eebd60055ac1c338502b5ef46e1fb17fbaf7ceb1453ad556fe6df9853a3c1ea";
 
 describe("renderImplementerPrompt version guard", () => {
   it("keeps IMPLEMENTER_PROMPT_VERSION synchronized with the template text", () => {
@@ -40,7 +40,7 @@ describe("renderImplementerPrompt version guard", () => {
   });
 
   it("stamps the prompt version as a value that changes only with the template", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/18");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/19");
   });
 });
 
@@ -55,7 +55,7 @@ describe("renderImplementerPrompt skills", () => {
   });
 
   it("reports the prompt version 4", () => {
-    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/18");
+    expect(IMPLEMENTER_PROMPT_VERSION).toBe("implementer/19");
   });
 });
 

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A change of test files only no longer marks a command check "Not proven" because the base sprite already holds the changed test files (DI-21.696). Factoree runs that check again with their base version.
 - The validator no longer expects a number of tests in the output of a test runner (DI-21.697). `node --test` counts each test file as a test, so a correct change could spend a repair.
 - The run page shows each decision that Factoree took without a person, with its reason, such as the commit type (DI-21.699).
+- The implementer writes a test in the file that the validation contract names (DI-21.700). Under another name the base run could not find it, and the proof pack said "Base did not run".
 
 ## [0.50.6] - 2026-12-27
 
