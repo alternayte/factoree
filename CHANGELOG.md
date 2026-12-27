@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A run asks in Linear for a fact that only a person has, such as a phone number, and continues with the reply (`docs/specs/missing-facts.md`, DI-21.701 and DI-21.702). Before, Factoree took "a person must supply it" as the answer and built nothing.
 
+### Fixed
+
+- Archived OpenSpec changes no longer push tests, contracts and source files out of the context that a run reads first (DI-21.703).
+
 ## [0.50.7] - 2026-12-27
 
 ### Added

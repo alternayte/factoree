@@ -43,6 +43,9 @@ const SOURCE_EXTENSIONS = new Set([
   ".scala", ".swift",
 ]);
 
+/** docs/specs/openspec.md. The archived and open changes of a repository: history and drafts. */
+const OPENSPEC_CHANGES = "openspec/changes/";
+
 const ADR_FILE = /^adr[-_]?\d+/i;
 
 const extensionOf = (name: string): string => {
@@ -89,7 +92,7 @@ export const classifyPath = (path: string, authority: readonly string[] = []): P
         rule: "accepted_adr_reference",
       };
     }
-    if (path.startsWith("openspec/changes/")) {
+    if (path.startsWith(OPENSPEC_CHANGES)) {
       return {
         authority: "documentation",
         reason: "an OpenSpec change, archived or open",
@@ -266,6 +269,8 @@ export class RepositoryContextSource implements ContextSource {
         // docs/specs/change-sets.md. Every target of a change set is changed, so each one offers its source.
         if (role === "reference" || topics.length === 0) continue;
       }
+      // DI-21.703. Each run archives a change, so this folder only grows. A change is named when its path carries a topic.
+      if (entry.path.startsWith(OPENSPEC_CHANGES) && topics.length === 0) continue;
       kept.push({ entry, classification, topics });
     }
     const sizes = await this.options.reader.blobSizes(repository.url, kept.map(({ entry }) => entry.objectId));
@@ -310,6 +315,8 @@ export class RepositoryContextSource implements ContextSource {
         topics,
         sizeBytes: sizes.get(entry.objectId) ?? null,
         suggestedClassification: suggested,
+        // DI-21.703. History takes no place in the preload budget from a spec, a contract or a test.
+        ...(entry.path.startsWith(OPENSPEC_CHANGES) ? { outsideBudget: true } : {}),
       });
     }
 
