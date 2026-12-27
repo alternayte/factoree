@@ -10,7 +10,7 @@ import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { checkGatewayReachable, type GatewayReachability } from "~/domain/runs/gateway-reachability.js";
 import type { AgentRunResult, AgentRunner, AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import {
-  agentSessionKey,
+  refinerSessionKey,
   refinerLimitCorrectionSessionKey,
   refinerProposalName,
   type AgentSessionStore,
@@ -69,6 +69,7 @@ import type {
   RefinementProject,
   RefinementQuestion,
 } from "~/domain/refinement/refinement-engine.js";
+import { splitMissingFacts, withFactAnswers, type FactAnswer, type MissingFact } from "~/domain/refinement/missing-facts.js";
 import type { WorkItemSource } from "~/domain/refinement/work-item.js";
 import type { RunStageStore } from "~/domain/runs/run-stage.js";
 import { gateMissingHosts, type EgressFacts, type MissingHost } from "~/domain/runs/egress.js";
@@ -274,6 +275,13 @@ export interface ProposeRefinementActivityInput {
    */
   workItemUrl?: string | null;
   workItemTitle?: string;
+  /**
+   * docs/specs/missing-facts.md. True when the run can ask a person for a fact the ticket needs.
+   * Absent for a PR follow-up run, and in an older history: Factoree then takes each proposal.
+   */
+  asksMissingFacts?: boolean;
+  /** docs/specs/missing-facts.md. The answers a person gave so far, in order. Absent for the first session. */
+  factAnswers?: FactAnswer[];
 }
 
 export interface ProposeRefinementActivityOutput {
@@ -316,6 +324,8 @@ export interface ProposeRefinementActivityOutput {
    * list does not hold. Any one ends the Run. Absent in a history recorded before it existed.
    */
   missingHosts?: MissingHost[];
+  /** docs/specs/missing-facts.md. The facts a person must give before anything freezes. Absent when there is none. */
+  missingFacts?: MissingFact[];
   /**
    * docs/specs/change-sets.md, DI-21.139. The targets the gate accepted, each with its decision,
    * which the workflow records once the target joins the run. Absent when no target is open.
@@ -506,7 +516,7 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
         kind: "context_gateway_unreachable",
         message: `The work sprite could not reach the context gateway at ${url}, so the refiner ran without it and the context suggestions freeze as keyword hits. Set FACTOREE_SANDBOX_URL to a URL a sandbox reaches.`,
         detail: { url, error: reached.error },
-        idempotencyKey: `run:${input.runId}:refine:${input.afterHang === true ? "after-hang:" : ""}${(input.unreachableRetry ?? 0) > 0 ? `unreachable-${input.unreachableRetry}:` : ""}context-gateway-unreachable`,
+        idempotencyKey: `run:${input.runId}:refine:${input.afterHang === true ? "after-hang:" : ""}${(input.unreachableRetry ?? 0) > 0 ? `unreachable-${input.unreachableRetry}:` : ""}context-gateway-unreachable${(input.factAnswers ?? []).length > 0 ? `:answers-${(input.factAnswers ?? []).length}` : ""}`,
       });
       return { ...(await proposeRefinementIn(dependencies)(input, agent, steps, null)), contextGatewayUnreachable: true };
     }
@@ -534,11 +544,16 @@ const proposeRefinementOf = (dependencies: RefinementActivityDependencies) =>
 
 const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
   async (
-    input: ProposeRefinementActivityInput,
+    given: ProposeRefinementActivityInput,
     agent: NonNullable<RefinementActivityDependencies["agent"]>,
     steps: AgentSessionSteps,
     contextGateway: SessionMcpServer | null,
   ): Promise<ProposeRefinementActivityOutput> => {
+    // docs/specs/missing-facts.md. The answers are ticket text for the session and for each quote of a
+    // criterion. A missing fact quotes the ticket alone.
+    const factAnswers = given.factAnswers ?? [];
+    const input = { ...given, workItemText: withFactAnswers(given.workItemText, factAnswers) };
+    const eventKey = `run:${input.runId}:refine:${factAnswers.length > 0 ? `answers-${factAnswers.length}:` : ""}`;
     await registerProjectSecrets(agent.redactor, agent.secrets, input.tenantId, input.productId, dependencies.logger);
 
     let runner: AgentRunner;
@@ -562,7 +577,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     // outage also sets `afterHang` for its keys and files, but the session did not hang.
     await recordSessionRetries(dependencies.events, { tenantId: input.tenantId, runId: input.runId, role: "refiner", attempt: 1, stage: "REFINING", afterHang: input.afterHang === true, unreachableRetry });
     // A hung session can leave a partial proposal, and the fresh session must never read it.
-    const proposalBase = refinerProposalName(afterHang, unreachableRetry);
+    const proposalBase = refinerProposalName(afterHang, unreachableRetry, factAnswers.length);
     const proposalPath = `${directory}/${proposalBase}.json`;
     const fingerprint = { sandbox: agent.sandbox, redactor: agent.redactor };
     // docs/specs/change-sets.md. The refiner must not change any target of a change set.
@@ -639,6 +654,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: input.verifyCommands }),
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
         ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
+        ...(input.asksMissingFacts === true ? { asksMissingFacts: true } : {}),
         ...(contextGateway === null || input.contextSearch === undefined
           ? {}
           : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),
@@ -657,7 +673,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     const prompt = promptFor(proposalPath);
 
     const deadline = sessionDeadlineOf(input);
-    const sessionKey = agentSessionKey(input.runId, "refiner", null, afterHang, unreachableRetry);
+    const sessionKey = refinerSessionKey(input.runId, afterHang, unreachableRetry, factAnswers.length);
     const invocation = {
       runId: input.runId,
       tenantId: input.tenantId,
@@ -679,7 +695,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     const invocations: AgentRunResult[] = [];
     // Issue #39. A fresh session that corrects an over-limit proposal writes its own rows.
     const correctionInvocations: AgentRunResult[] = [];
-    const correctionKey = refinerLimitCorrectionSessionKey(input.runId, afterHang, unreachableRetry);
+    const correctionKey = refinerLimitCorrectionSessionKey(input.runId, afterHang, unreachableRetry, factAnswers.length);
     const result = await steps.step("pass", { key: sessionKey, continues: null }, (control) =>
       runner.run({ ...invocation, ...control, prompt, promptVersion: REFINER_PROMPT_VERSION, ...(contextGateway === null ? {} : { mcpServer: contextGateway }) }),
     );
@@ -743,7 +759,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
           kind: "retry_started",
           message: "The refiner session could not be resumed, so Factoree started one fresh session to correct the proposal.",
           detail: { what: "refiner correction session", reason: "the session could not be resumed" },
-          idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}fresh-correction`,
+          idempotencyKey: `${eventKey}${afterHang ? "after-hang:" : ""}fresh-correction`,
         });
         dependencies.logger.warn("the refiner session cannot be resumed; starting one fresh session to correct the proposal", {
           tenant_id: input.tenantId,
@@ -905,13 +921,16 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         kind: "proposal_rejected",
         message: `Factoree could not use the refiner proposal: ${problem}`,
         detail: { problem },
-        idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}proposal-rejected`,
+        idempotencyKey: `${eventKey}${afterHang ? "after-hang:" : ""}proposal-rejected`,
       });
       if (error instanceof RefinerProposalError && error.overLimit !== null) {
         return { status: "unavailable", ...empty, reason: problem, message: problem };
       }
       return { status: "unavailable", ...empty, reason: problem };
     }
+    // docs/specs/missing-facts.md. Without the flag Factoree takes each proposal, as it did before.
+    const { facts, questions } = input.asksMissingFacts === true ? splitMissingFacts(gated.questions, given.workItemText) : { facts: [], questions: gated.questions };
+    gated = { ...gated, questions };
     // docs/specs/error-watch.md. The check that Factoree itself reproduced the error with is the acceptance check.
     const productionError = (await dependencies.productionErrors?.ofRun(input.runId)) ?? null;
     if (productionError !== null) {
@@ -974,7 +993,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
           kind: "context_selection_dropped",
           message: `Factoree dropped ${gate.dropped.length} document(s) of the refiner's context list, because the context gateway recorded no read of them.`,
           detail: { refs: gate.dropped.map((entry) => ({ ref: entry.ref.slice(0, 500), reason: entry.reason })) },
-          idempotencyKey: `run:${input.runId}:refine:${afterHang ? "after-hang:" : ""}${unreachableRetry > 0 ? `unreachable-${unreachableRetry}:` : ""}context-dropped`,
+          idempotencyKey: `${eventKey}${afterHang ? "after-hang:" : ""}${unreachableRetry > 0 ? `unreachable-${unreachableRetry}:` : ""}context-dropped`,
         });
       }
     }
@@ -1013,6 +1032,9 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       reason: "",
       hang: null,
       missingHosts: hosts.missing,
+      ...(facts.length === 0
+        ? {}
+        : { missingFacts: facts.map((fact) => ({ question: agent.redactor.redactText(fact.question), quote: agent.redactor.redactText(fact.quote) })) }),
       ...(targetGate === null ? {} : { addedTargets: targetGate.added, edges: targetGate.edges }),
       ...(parsed.conflicts.length === 0 ? {} : { conflicts: parsed.conflicts }),
       ...(selectedContext.length === 0 ? {} : { selectedContext }),

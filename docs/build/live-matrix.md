@@ -522,6 +522,18 @@ Spec: [`docs/specs/migration-expand-contract.md`](../specs/migration-expand-cont
 
 No live line.
 
+## missing-facts
+
+Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A c-dash ticket that says "The ticket does not hold the number. Ask me for it." posts one Linear question with that sentence, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
+| 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | not run | by hand |  |  |  |  |  |
+| 3 | The proof pack lists the answer in the context as a human decision. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | not run | by hand |  |  |  |  |  |
+| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
+
 ## model-picker
 
 Spec: [`docs/specs/model-picker.md`](../specs/model-picker.md).

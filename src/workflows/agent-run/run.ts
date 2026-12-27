@@ -17,7 +17,6 @@ import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import type { AgentSessionRole, BackgroundSessionRole } from "~/domain/runs/agent-session.js";
 import type { SandboxRef } from "~/domain/runs/sandbox.js";
-import type { AuthorityDomain } from "~/domain/context/authority.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { EARLY_REQUEST_GRACE_MS, HUMAN_WAIT_LIMIT_MS, MAX_QUESTION_ROUNDS } from "../../domain/runs/run-limits.js";
 import { stopResponse, type StopRequest } from "../../domain/runs/run-stop.js";
@@ -42,7 +41,7 @@ import {
 } from "./failures.js";
 import { PATCH } from "./patches.js";
 import { postSessionProgress } from "./session-progress.js";
-import type { AgentRunWorkflowInput, AgentRunWorkflowResult, RunSnapshot } from "./types.js";
+import type { AgentRunWorkflowInput, AgentRunWorkflowResult, OpenQuestion, RunSnapshot } from "./types.js";
 
 /** docs/specs/release-0-1-0.md, DI-15.13. How often a queued Run asks for a slot of its Product. */
 const RUN_SLOT_POLL_MS = 20_000;
@@ -603,7 +602,7 @@ export class Run {
    * the reply.
    */
   async ask(
-    question: { id: string; question: string; subject?: string; domain?: AuthorityDomain; waitingStatus?: RunStatus },
+    question: OpenQuestion,
     unanswered: { reason: FailureReason; message: string },
   ): Promise<string> {
     // DI-21.512. The failed run asked this question already, so its answer counts here too.
@@ -622,7 +621,7 @@ export class Run {
     return this.decisions[this.decisions.length - 1]?.answer ?? "";
   }
 
-  private async askAndWait(question: { id: string; question: string; subject?: string; domain?: AuthorityDomain; waitingStatus?: RunStatus }): Promise<boolean> {
+  private async askAndWait(question: OpenQuestion): Promise<boolean> {
     if (this.questionRounds >= MAX_QUESTION_ROUNDS) return false;
     // The count is read before the first await, so an answer that arrives before the
     // elicitation reaches Linear still answers this question.
@@ -631,7 +630,7 @@ export class Run {
     this.control.openQuestion = question.question;
     // Specification section 10. The target-selection gate reports BLOCKED_TARGET while it waits.
     await this.enter(question.waitingStatus ?? "WAITING_FOR_INPUT");
-    await notify(() => activities.postElicitation({ sessionId: this.input.agentSessionId, question: question.question }));
+    await notify(() => activities.postElicitation({ sessionId: this.input.agentSessionId, question: question.post ?? question.question }));
     const answers = () => this.stopped || this.control.humanInputs.length > answersBefore;
     // SDD section 23 permits one question at a time, so the last input belongs to this question. It is
     // read when the wait ends: a message that arrives while the sandbox resumes does not replace it.

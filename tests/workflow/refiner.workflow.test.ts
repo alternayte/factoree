@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { ApplicationFailure } from "@temporalio/common";
-import { stopSignal } from "~/workflows/agent-run.workflow.js";
+import { humanInputSignal, stopSignal } from "~/workflows/agent-run.workflow.js";
 import { createWorkflowHarness, waitFor } from "./support/harness.js";
 
 let environment: TestWorkflowEnvironment;
@@ -52,6 +52,43 @@ describe("the refiner in the Run workflow", () => {
     expect(implementer?.humanDecisions).toContain(
       'Factoree added the implied criterion "A retried delivery keeps its message", because the ticket says "Users lose messages".',
     );
+  });
+
+  // docs/specs/missing-facts.md.
+  it("asks a person for each missing fact, refines again with the answers, and freezes them", async () => {
+    const facts = [
+      { question: "What is the number?", quote: "Users lose messages." },
+      { question: "What is the name?", quote: "Users lose messages." },
+    ];
+    const none = { visualEvidenceGap: null, reason: "", hang: null };
+    harness.refinerOutcomes.set("run-ref-fact", (input) =>
+      (input.factAnswers ?? []).length === 0
+        ? { status: "proposed", accepted: [], decisions, missingFacts: facts, ...none }
+        : { status: "proposed", accepted: [stated], decisions: [], ...none },
+    );
+    const asked = harness.elicitations.length;
+    await harness.runWorker(async () => {
+      const handle = await harness.start("ref-fact");
+      await waitFor(() => harness.elicitations.length === asked + 1, "the first question");
+      await handle.signal(humanInputSignal, "555 0100");
+      await waitFor(() => harness.elicitations.length === asked + 2, "the second question");
+      await handle.signal(humanInputSignal, "Support");
+      await waitFor(() => harness.implementCalls.some((entry) => entry.runId === "run-ref-fact"), "the Implementer of ref-fact");
+      await handle.signal(stopSignal);
+      await handle.result();
+    });
+    const calls = harness.refinerCalls.filter((entry) => entry.runId === "run-ref-fact");
+    expect(calls.map((entry) => entry.factAnswers)).toEqual([
+      undefined,
+      [
+        { question: "What is the number?", answer: "555 0100" },
+        { question: "What is the name?", answer: "Support" },
+      ],
+    ]);
+    // The first proposal froze nothing, so its decisions never reach the run.
+    expect(harness.decisionCalls.filter((entry) => entry.runId === "run-ref-fact")).toEqual([]);
+    expect(validationsOf("run-ref-fact")[0]?.acceptanceCriteria).toEqual([stated]);
+    expect(harness.implementCalls.find((entry) => entry.runId === "run-ref-fact")?.requirements).toContain('A person answered "What is the number?" with "555 0100".');
   });
 
   it("ends the Run with REFINEMENT_UNAVAILABLE and starts no Implementer when the refiner changed the worktree", async () => {

@@ -4,6 +4,7 @@ import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
+import { factAnswerRequirement, missingFactPost, type FactAnswer, type MissingFact } from "../../../domain/refinement/missing-facts.js";
 import { mergeOrderDecision } from "../../../domain/runs/merge-order.js";
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { activities, buildSandboxActivities, buildSessionActivities } from "../activities.js";
@@ -28,6 +29,8 @@ export interface RefinerOutcome {
   edges: Array<{ provider: string; consumer: string }> | null;
   /** docs/specs/pr-feedback-loop.md, DI-21.215. One answer per human decision the run carries, or empty. */
   decisionAnswers: DecisionAnswer[];
+  /** docs/specs/missing-facts.md. Each answer of a person, as a requirement. */
+  factRequirements: string[];
 }
 
 /**
@@ -41,7 +44,7 @@ export type RefinerSource = ContextSource & { description: string; humanDecision
  * and how to prove it. The gate decides what freezes, and Factoree takes every other proposal
  * itself (docs/specs/own-proposals-and-parallel-runs.md).
  */
-const propose = async (run: Run, source: RefinerSource, context: ResolvedContext, workspace: Workspace): Promise<Proposal> => {
+const propose = async (run: Run, source: RefinerSource, context: ResolvedContext, workspace: Workspace, factAnswers: FactAnswer[]): Promise<Proposal> => {
   const { input } = run;
   const work = workspace.work;
   const content = source.workItem.content;
@@ -88,6 +91,9 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...((source.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: source.humanDecisions }),
           // DI-21.695. The worktree holds the change of the pull request, and the base run reads the base alone.
           ...(source.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
+          // docs/specs/missing-facts.md. The pull request of a PR follow-up run is open, so it takes each proposal.
+          ...(source.onOpenPullRequest === true ? {} : { asksMissingFacts: true }),
+          ...(factAnswers.length === 0 ? {} : { factAnswers }),
           // docs/specs/openspec.md. The work item names the OpenSpec change of the run.
           workItemUrl: input.workItem.url ?? null,
           workItemTitle: input.workItem.title,
@@ -132,6 +138,20 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
     );
   }
   return proposal;
+};
+
+/** docs/specs/missing-facts.md. One question per fact. The wait, its limit and the question cap are those of every human question. */
+const askMissingFacts = async (run: Run, facts: MissingFact[], answers: FactAnswer[]): Promise<void> => {
+  for (const fact of facts) {
+    const answer = await run.ask(
+      { id: `missing-fact-${answers.length + 1}`, question: fact.question, post: missingFactPost(fact) },
+      {
+        reason: "REFINEMENT_UNRESOLVED",
+        message: `Factoree could not start, because the ticket needs a fact that only a person has: ${fact.question} Factoree must not invent it, so it published nothing.`,
+      },
+    );
+    answers.push({ question: fact.question, answer });
+  }
 };
 
 /**
@@ -221,10 +241,17 @@ export const runRefiner = async (
   workspace: Workspace,
 ): Promise<RefinerOutcome> => {
   let context = firstContext;
-  const proposal = await propose(run, source, context, workspace);
-  // DI-21.48. A host the work needs and the allow list does not hold stops the Run before anything freezes.
-  const missingHosts = proposal.missingHosts ?? [];
-  if (missingHosts.length > 0) await workspace.failMissingHosts("refiner", missingHosts, context.primary.slug);
+  const factAnswers: FactAnswer[] = [];
+  let proposal: Proposal;
+  for (;;) {
+    proposal = await propose(run, source, context, workspace, [...factAnswers]);
+    // DI-21.48. A host the work needs and the allow list does not hold stops the Run before anything freezes.
+    const missingHosts = proposal.missingHosts ?? [];
+    if (missingHosts.length > 0) await workspace.failMissingHosts("refiner", missingHosts, context.primary.slug);
+    const facts = proposal.missingFacts ?? [];
+    if (facts.length === 0) break;
+    await askMissingFacts(run, facts, factAnswers);
+  }
   for (const decision of proposal.decisions) await run.takeDecision(decision);
   let edges: RefinerOutcome["edges"] = null;
   if (workspace.targetsOpen) ({ context, edges } = await joinAddedTargets(run, source, proposal, context, workspace));
@@ -236,7 +263,8 @@ export const runRefiner = async (
   // docs/specs/sandbox-url.md. A refiner that could not reach the gateway selected nothing, so the
   // context suggestions freeze as keyword hits and the work sprite receives their files.
   const freezesSuggestions = proposal.contextGatewayUnreachable === true && patched(PATCH.sandboxUrl);
-  if (conflictReports.length > 0 || selects || freezesSuggestions) {
+  // docs/specs/missing-facts.md. A new resolution freezes each answer as a human decision.
+  if (conflictReports.length > 0 || selects || freezesSuggestions || factAnswers.length > 0) {
     if (conflictReports.length > 0) deprecatePatch(PATCH.citedConflicts);
     context = await resolveContextAgain(
       run,
@@ -258,5 +286,6 @@ export const runRefiner = async (
     context,
     edges,
     decisionAnswers: proposal.decisionAnswers ?? [],
+    factRequirements: factAnswers.map(factAnswerRequirement),
   };
 };
