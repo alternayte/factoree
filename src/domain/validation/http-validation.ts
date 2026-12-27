@@ -29,6 +29,8 @@ export interface ExecuteHttpAssertionInput {
   setup?: readonly HttpPlanRequest[] | undefined;
   /** docs/specs/check-faults.md. Sends the check again until it matches or the timeout ends. */
   poll?: HttpPoll | undefined;
+  /** DI-21.708. The browser state of the account whose cookies each request sends. */
+  storageState?: string | undefined;
   /** docs/specs/qa-sweep.md, DI-21.616. The check of a fault: each status below 500 passes. */
   failOnFault?: boolean | undefined;
   /** A test passes a sleep that returns at once and a clock it moves. */
@@ -157,6 +159,38 @@ type Sent =
   | { kind: "refused"; message: string }
   | { kind: "fault"; message: string };
 
+interface StateCookie {
+  name: string;
+  value: string;
+  domain: string;
+  path?: string;
+  secure?: boolean;
+}
+
+/**
+ * DI-21.708. The request with the cookies that a browser in this state sends to its URL. They replace a
+ * cookie header of the plan, because no plan can hold the session of a new sandbox.
+ */
+const asAccount = (request: HttpPlanRequest, baseUrl: string, storageState: string | undefined): HttpPlanRequest => {
+  if (storageState === undefined) return request;
+  let url: URL;
+  try {
+    url = new URL(resolvePreviewUrl(baseUrl, request.path));
+  } catch {
+    // `send` refuses the path and names the reason.
+    return request;
+  }
+  const { cookies = [] } = JSON.parse(storageState) as { cookies?: StateCookie[] };
+  const sent = cookies.filter(({ domain, path = "/", secure }) => {
+    const host = domain.replace(/^\./, "");
+    const onHost = url.hostname === host || (domain.startsWith(".") && url.hostname.endsWith(`.${host}`));
+    const onPath = url.pathname === path || url.pathname.startsWith(path.endsWith("/") ? path : `${path}/`);
+    return onHost && onPath && (secure !== true || url.protocol === "https:" || url.hostname === "localhost");
+  });
+  const headers = Object.fromEntries(Object.entries(request.headers).filter(([name]) => name.toLowerCase() !== "cookie"));
+  return { ...request, headers: sent.length === 0 ? headers : { ...headers, cookie: sent.map(({ name, value }) => `${name}=${value}`).join("; ") } };
+};
+
 /** Sends one request of the entry. The path check repeats the parser's, because it must not trust it. */
 const send = async (request: HttpPlanRequest, baseUrl: string, fetchImpl: HttpValidationFetch, redactor: Redactor): Promise<Sent> => {
   let url: string;
@@ -197,8 +231,9 @@ const seconds = (ms: number): string => `${(ms / 1000).toFixed(1)} s`;
 export const executeHttpAssertion = async (
   input: ExecuteHttpAssertionInput,
 ): Promise<AssertionOutcome> => {
-  const { assertion, request, baseUrl, fetchImpl, redactor } = input;
-  const setupRequests = input.setup ?? [];
+  const { assertion, baseUrl, fetchImpl, redactor } = input;
+  const request = asAccount(input.request, baseUrl, input.storageState);
+  const setupRequests = (input.setup ?? []).map((setup) => asAccount(setup, baseUrl, input.storageState));
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = input.now ?? Date.now;
   // SDD section 60. The path and the expected body substring come from the agent-authored plan,

@@ -58,8 +58,9 @@ export interface UserValidatorInput {
 
 /** docs/specs/qa-sweep.md. The two entry kinds that need the running app and no command: `http` and `browser`. */
 export const PAGE_ENTRY_RULES: readonly string[] = [
-  'An "http" entry: { "assertionId": string, "kind": "http", "requests": [request, ...], "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Each request is { "method": "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD", "path": string, "headers": { string: string }, "body": string | null, "expectStatus": number, "expectBodyContains": string | null }.',
+  'An "http" entry: { "assertionId": string, "kind": "http", "requests": [request, ...], "as"?: string, "poll"?: { "timeoutSeconds": number, "intervalSeconds": number } }. Each request is { "method": "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD", "path": string, "headers": { string: string }, "body": string | null, "expectStatus": number, "expectBodyContains": string | null }.',
   "An http entry holds 1 to 5 requests, sent in order. Each request before the last is a setup request, such as the POST that creates what the check reads, and must answer its expectStatus. The last request is the check.",
+  'The requests of an http entry are anonymous, and one request does not get the cookies that another one receives. "as" names an account, and each request then sends the cookies of its sign-in. An endpoint that needs a sign-in needs "as". Never write a cookie or a token into a header. When the app keeps its sign-in outside cookies, use a browser entry.',
   'With "poll", Factoree sends the check again every intervalSeconds (at least 1) until its status and body match, or timeoutSeconds (at most 120) ends. Use it for a criterion that names a wait, such as "once the round trip completes".',
   "expectBodyContains holds the value the criterion names, not a serialisation detail it does not name.",
   'A selector names an element by its role, label, text or data-testid, never by a styling class.',

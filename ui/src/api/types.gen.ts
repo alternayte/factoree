@@ -10702,6 +10702,7 @@ export type ReadQaFindingResponses = {
     dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
     dismissedBy: string | null;
     issueCreatedBy: string | null;
+    issueProblem: string | null;
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;
@@ -10849,6 +10850,7 @@ export type CreateQaFindingIssueResponses = {
     dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
     dismissedBy: string | null;
     issueCreatedBy: string | null;
+    issueProblem: string | null;
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;
@@ -10947,6 +10949,7 @@ export type DismissQaFindingResponses = {
     dismissReason: "not_a_bug" | "will_not_fix" | "duplicate" | null;
     dismissedBy: string | null;
     issueCreatedBy: string | null;
+    issueProblem: string | null;
     issueCreatedAt: string | null;
     delegated: boolean;
     hasImage: boolean;

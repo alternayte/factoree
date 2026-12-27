@@ -54,7 +54,11 @@ export const createLinearIssues = (accessToken: string, call: typeof fetch = fet
       "mutation($input: IssueLabelCreateInput!) { issueLabelCreate(input: $input) { success issueLabel { id } } }",
       { input: { name, teamId } },
       call,
-    );
+    ).catch((failure: unknown) => {
+      // DI-21.709. The risk cap reads the label, so no issue goes out without it.
+      if (!/not allowed/i.test(String(failure))) throw failure;
+      throw new Error(`Linear does not let the Factoree app create the label "${name}". Create a label with this name in the Linear team, and Factoree uses it.`, { cause: failure });
+    });
     if (!created.issueLabelCreate.success || created.issueLabelCreate.issueLabel === null) throw new Error(`Linear did not create the label ${name}`);
     return created.issueLabelCreate.issueLabel.id;
   };

@@ -939,19 +939,7 @@ const validate = async (
 
       let outcome: AssertionOutcome;
       const assertionStarted = Date.now();
-      if (entry.kind === "http") {
-        // Rule 7.
-        outcome = await executeHttpAssertion({
-          assertion,
-          request: entry.request,
-          setup: entry.setup,
-          poll: entry.poll,
-          failOnFault: entry.failOnFault,
-          baseUrl: handle!.baseUrl,
-          fetchImpl: dependencies.fetchImpl,
-          redactor: dependencies.redactor,
-        });
-      } else if (entry.kind === "browser" && entry.as !== undefined && !(await signInAs(entry.as)).signedIn) {
+      if ((entry.kind === "browser" || entry.kind === "http") && entry.as !== undefined && !(await signInAs(entry.as)).signedIn) {
         // docs/specs/repository-setup-and-services.md. A sign-in that fails proves nothing about
         // the criterion. BLOCKED starts no repair, and the reason names the step.
         const failed = (await signInAs(entry.as)) as Extract<BrowserSignInResult, { signedIn: false }>;
@@ -960,6 +948,20 @@ const validate = async (
           `The sign-in of account "${entry.as}" failed at step ${failed.failedStep}: ` +
             dependencies.redactor.redactText(failed.reason),
         );
+      } else if (entry.kind === "http") {
+        // Rule 7.
+        const signedIn = entry.as === undefined ? undefined : await signInAs(entry.as);
+        outcome = await executeHttpAssertion({
+          assertion,
+          request: entry.request,
+          setup: entry.setup,
+          poll: entry.poll,
+          failOnFault: entry.failOnFault,
+          storageState: signedIn?.signedIn === true ? signedIn.storageState : undefined,
+          baseUrl: handle!.baseUrl,
+          fetchImpl: dependencies.fetchImpl,
+          redactor: dependencies.redactor,
+        });
       } else if (entry.kind === "browser") {
         // Rule 8.
         const signedIn = entry.as === undefined ? undefined : await signInAs(entry.as);

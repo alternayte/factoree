@@ -443,14 +443,14 @@ export class PrismaQaSweepStore {
     });
   }
 
-  async giveIssueSlotBack(findingId: string): Promise<void> {
-    await this.prisma.qaFinding.updateMany({ where: { id: findingId, linearIssueId: null }, data: { issueCreatedAt: null } });
+  async giveIssueSlotBack(findingId: string, problem: string): Promise<void> {
+    await this.prisma.qaFinding.updateMany({ where: { id: findingId, linearIssueId: null }, data: { issueCreatedAt: null, issueProblem: problem } });
   }
 
   async recordIssue(findingId: string, issue: { id: string; identifier: string; url: string; createdBy: string | null; delegated: boolean }, now: Date): Promise<void> {
     await this.prisma.qaFinding.update({
       where: { id: findingId },
-      data: { linearIssueId: issue.id, linearIssueIdentifier: issue.identifier, linearIssueUrl: issue.url, issueCreatedAt: now, issueCreatedBy: issue.createdBy, delegated: issue.delegated, state: "issue", stateAt: now },
+      data: { linearIssueId: issue.id, linearIssueIdentifier: issue.identifier, linearIssueUrl: issue.url, issueCreatedAt: now, issueCreatedBy: issue.createdBy, issueProblem: null, delegated: issue.delegated, state: "issue", stateAt: now },
     });
   }
 

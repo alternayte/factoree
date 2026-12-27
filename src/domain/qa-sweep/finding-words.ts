@@ -79,12 +79,13 @@ const actualOf = ({ replays }: Finding): string | null => {
 
 const manualStepsOf = ({ entry }: Finding): string[] => {
   if (entry === null) return [];
-  if (entry.kind === "http") {
-    return requestsOf(entry).map((request) => `Send ${request.method} ${request.path}${request.body === null || request.body === undefined || request.body === "" ? "" : ` with the body ${request.body}`}`);
-  }
   const account = entry["as"];
+  const signIn = typeof account === "string" ? [`Sign in as the account "${account}"`] : [];
+  if (entry.kind === "http") {
+    return [...signIn, ...requestsOf(entry).map((request) => `Send ${request.method} ${request.path}${request.body === null || request.body === undefined || request.body === "" ? "" : ` with the body ${request.body}`}`)];
+  }
   return [
-    ...(typeof account === "string" ? [`Sign in as the account "${account}"`] : []),
+    ...signIn,
     ...stepsOf(entry)
       .map((step) => (isCheckStep(step) ? `Look: ${checkWords(step)}` : describeStep(step, { values: true })))
       .filter((step): step is string => step !== null),

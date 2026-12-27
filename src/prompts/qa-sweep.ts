@@ -5,7 +5,7 @@ import { PAGE_ENTRY_RULES } from "~/domain/validation/user-validator-input.js";
 
 /** SDD section 56 requires prompt versioning. Change a value whenever its template below changes. */
 export const MAPPER_PROMPT_VERSION = "mapper@1";
-export const EXPLORER_PROMPT_VERSION = "explorer@1";
+export const EXPLORER_PROMPT_VERSION = "explorer@2";
 export const REFUTER_PROMPT_VERSION = "refuter@1";
 
 const section = (title: string, body: string[]): string => `## ${title}\n\n${body.join("\n")}\n`;
@@ -131,7 +131,7 @@ export const renderExplorerPrompt = (fields: ExplorerPromptFields): string => {
       "- `failRequest` makes a request fail. A server error that you make with it is no defect. A page that breaks because of it is one.",
       "- Use no text that changes by itself, such as a date, a random id or a counter.",
       "- Before you write a finding, start a new browser session and follow your own steps once. Drop the finding when it does not happen again.",
-      ...(first === undefined ? [] : [`- "as" names one of the accounts: ${fields.accounts.map((account) => account.name).join(", ")}.`]),
+      ...(first === undefined ? [] : [`- "as" names one of the accounts, in a browser entry and in an http entry: ${fields.accounts.map((account) => account.name).join(", ")}.`]),
       "",
       "The two kinds of entry, without an `assertionId`:",
       "",

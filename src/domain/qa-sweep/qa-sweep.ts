@@ -144,6 +144,8 @@ export interface QaFindingRecord {
   linearIssueUrl: string | null;
   issueCreatedAt: Date | null;
   issueCreatedBy: string | null;
+  /** DI-21.709. Why Factoree could not create the issue at its last try. */
+  issueProblem: string | null;
   delegated: boolean;
   createdAt: Date;
 }

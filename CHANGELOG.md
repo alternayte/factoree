@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A QA sweep repeats a defect behind a sign-in as the account that found it (DI-21.708). Before, each repeated API request was signed out, so a real defect read as "not reproduced". An API check of a run can sign in the same way.
+- When Linear does not let Factoree create the label of an issue, the page of the QA finding says so and names the label to create (DI-21.709). Before, the finding got no issue, and only the worker log said why.
 - A follow-up run on an older pull request no longer replaces the warm snapshot of the default branch (DI-21.707). Before, every later run on the default branch started cold until the next change to a dependency file.
 
 ## [0.51.0] - 2026-12-27
