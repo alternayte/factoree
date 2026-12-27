@@ -1,3 +1,4 @@
+import { describeDecision, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import {
@@ -185,6 +186,7 @@ export class PrismaRunViewReader implements RunViewReader {
         followUpOfRunId: true,
         recoveryOfRunId: true,
         recoveryRun: { select: { id: true } },
+        decisions: true,
         skillRegistrySet: true,
         skillResolutionId: true,
         proofPackPostedAt: true,
@@ -292,6 +294,7 @@ export class PrismaRunViewReader implements RunViewReader {
         url: proposal.url,
         reason: proposal.reason,
       })),
+      decisions: ((row.decisions as unknown as FactoreeDecision[] | null) ?? []).map(describeDecision),
     };
   }
 }

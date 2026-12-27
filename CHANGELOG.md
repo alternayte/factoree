@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A follow-up run on an open pull request no longer marks a check "Not proven" because the pull request already holds the repair (DI-21.695). The refiner now compares with the base commit.
 - A change of test files only no longer marks a command check "Not proven" because the base sprite already holds the changed test files (DI-21.696). Factoree runs that check again with their base version.
 - The validator no longer expects a number of tests in the output of a test runner (DI-21.697). `node --test` counts each test file as a test, so a correct change could spend a repair.
+- The run page shows each decision that Factoree took without a person, with its reason, such as the commit type (DI-21.699).
 
 ## [0.50.6] - 2026-12-27
 

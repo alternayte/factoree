@@ -174,6 +174,8 @@ export interface RunDetail extends RunListItem {
   findings: RunFindingView[];
   skills: RunSkillView[];
   skillProposals: RunSkillProposalView[];
+  /** DI-21.699. Each decision that Factoree took without a person, as one sentence with its reason. */
+  decisions: string[];
 }
 
 export interface RunListQuery {
