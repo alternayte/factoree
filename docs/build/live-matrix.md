@@ -1230,7 +1230,7 @@ Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run whose worker raises an internal error ends FAILED, and its agent session shows one line and a new run. No reply is needed. | passed | by hand |  | 2026-12-26 | 0.50.0 | FAC-117, run 42be9870 ended INTERNAL_ERROR, recovery run d1a3fd07 opened anthology#38 | 334160920b783463bb58190657806139ae3524c3 |
-| 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | not run | by hand |  |  |  |  |  |
+| 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-144: run 2c5b5ee3 (VALIDATION_BLOCKED) and its recovery run 53edbd62 (VALIDATION_FAILED). The Linear post names both and asks for a reply, and no third run started | 334160920b783463bb58190657806139ae3524c3 |
 | 3 | A run stopped by a person, or ended by its cost cap, starts no recovery run. | not run | by hand |  |  |  |  |  |
 | 4 | An answer given 3 hours after the question continues the run on a product with a 90 minute limit. | not run | by hand |  |  |  |  |  |
 | 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | not run | by hand |  |  |  |  |  |
