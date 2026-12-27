@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@22";
+export const REFINER_PROMPT_VERSION = "refiner@23";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -48,6 +48,8 @@ export interface RefinerPromptFields {
    * pull request over the base commit. Absent for every other run.
    */
   onOpenPullRequest?: boolean;
+  /** docs/specs/missing-facts.md. True when Factoree can ask a person for a fact. Absent for a PR follow-up run. */
+  asksMissingFacts?: boolean;
   /**
    * docs/specs/refiner-context-search.md. The tool prefix of the context gateway, and the context
    * suggestions of the upfront pass. Absent when the session has no gateway.
@@ -284,6 +286,13 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
               "A `command` check that runs a test tool starts from the verify command that runs it: keep its variables, its filter and its arguments, and add a narrower filter, such as one test class.",
             ]),
         "Ask a question only for a decision the Work Item and the code leave open. Give your proposed answer and its reason. Factoree takes your answer without asking a human, and the reviewer reads the reason, so give a reason the code or the Work Item supports.",
+        ...(fields.asksMissingFacts === true
+          ? [
+              "Set `missingFact` to null, except for a fact that only a person has: a value such as a phone number, an address or a price that the Work Item needs, that neither the Work Item, the context nor the code holds, and that no reason can decide. " +
+                "Then set `missingFact` to the exact Work Item sentence that needs the fact, ask for that one fact in `question`, and write \"none\" as the `proposal`. Factoree asks a person in Linear and starts you again with the answer. " +
+                "A choice you can make with a reason is no missing fact. Never ask for a password, a token or a key. Ask for no fact under \"Answers from a person\" again.",
+            ]
+          : ["Leave `missingFact` null. Factoree cannot ask a person in this run."]),
         "You must not invent product behaviour the Work Item and the code do not imply.",
         "You must not propose a check that needs a host this sandbox does not reach. Name the host under `missingHosts` instead.",
         ...targetRules(fields.siblingRepositories ?? [], fields.targetRepositories?.length ?? 1),

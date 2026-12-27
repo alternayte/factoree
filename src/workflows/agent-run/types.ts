@@ -1,5 +1,6 @@
 import type { HiddenText } from "~/domain/context/hidden-text.js";
 import type { CheckFilePolicy } from "~/domain/products/check-file-policy.js";
+import type { AuthorityDomain } from "~/domain/context/authority.js";
 import type { RunStatus } from "~/domain/runs/run-status.js";
 import type { SkillRegistrySettings } from "~/domain/runs/skill-registry.js";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
@@ -153,4 +154,15 @@ export interface RunSnapshot {
   validationContractVersion: string | null;
   /** SDD section 23. The one question Factoree waits on, or null. */
   openQuestion: string | null;
+}
+
+/** SDD section 23. One focused question for a person. */
+export interface OpenQuestion {
+  id: string;
+  question: string;
+  /** The whole Linear post, when it says more than the question. */
+  post?: string;
+  subject?: string;
+  domain?: AuthorityDomain;
+  waitingStatus?: RunStatus;
 }

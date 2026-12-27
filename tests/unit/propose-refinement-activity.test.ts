@@ -163,6 +163,37 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(runner.runs[0]?.prompt).not.toContain("open pull request");
   });
 
+  // docs/specs/missing-facts.md. An agent claim is no evidence, so only a quote of the ticket stops the run.
+  it("asks for a fact only when the ticket holds the quoted sentence, and takes every other proposal", async () => {
+    const question = (text: string, missingFact: string | null) => ({ question: text, proposal: "none", reason: "The code holds no value.", missingFact });
+    const proposal = JSON.stringify({
+      criteria: [],
+      questions: [question("How many retries?", "is never  retried"), question("Which colour?", "The ticket never says this"), question("Which file?", null)],
+      patterns: [],
+    });
+    const first = await run(build({ trees: ["a".repeat(40)], proposal }).activities, { ...input, asksMissingFacts: true });
+    expect(first.missingFacts).toEqual([{ question: "How many retries?", quote: "is never  retried" }]);
+    expect(first.decisions.map((decision) => decision.statement)).toEqual(['answered "Which colour?" with "none"', 'answered "Which file?" with "none"']);
+    // A PR follow-up run cannot ask, so it takes each proposal.
+    const followUp = await run(build({ trees: ["a".repeat(40)], proposal }).activities, input);
+    expect(followUp.missingFacts).toBeUndefined();
+    expect(followUp.decisions).toHaveLength(3);
+  });
+
+  it("lets a criterion quote an answer, but not a missing fact, and gives the session its own key", async () => {
+    const proposal = JSON.stringify({
+      criteria: [{ statement: "A delivery is tried 7 times.", origin: "stated", quote: "seven times", method: "test", target: "tests/retry.test.ts" }],
+      questions: [{ question: "Really?", proposal: "yes", reason: "It is high.", missingFact: "seven times" }],
+      patterns: [],
+    });
+    const { activities, runner, recorded } = build({ trees: ["a".repeat(40)], proposal });
+    const output = await run(activities, { ...input, asksMissingFacts: true, factAnswers: [{ question: "How many retries?", answer: "Seven times." }] });
+    expect(output.accepted.map((criterion) => criterion.statement)).toEqual(["A delivery is tried 7 times."]);
+    expect(output.missingFacts).toBeUndefined();
+    expect(runner.runs[0]?.prompt).toContain("Question: How many retries?\nAnswer: Seven times.");
+    expect(recorded[0]?.idempotencyKey).toBe("run:run-1:refiner:answers-1");
+  });
+
   it("resumes the session once to correct a proposal over the criteria limit, and takes the corrected file", async () => {
     const { activities, runner } = build({
       trees: ["a".repeat(40)],
@@ -188,7 +219,7 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(output.status).toBe("proposed");
     expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(2);
-    expect(runner.runs[1]?.promptVersion).toBe("refiner@22+refiner-limit-correction@1");
+    expect(runner.runs[1]?.promptVersion).toBe("refiner@23+refiner-limit-correction@1");
     expect(recorded.map((entry) => entry.idempotencyKey)).toContain("run:run-1:refiner:limit-correction");
   });
 

@@ -50,7 +50,7 @@ A criterion that only a person can judge, for example "the page looks calm" or "
 
 The refiner can find a point that the issue leaves open. For each one, it proposes an answer with a reason or a source. Factoree takes this [determined proposal](/reference/glossary/#determined-proposal), posts it in Linear and lists it under **Needs your attention**. It does not wait for you. If the answer is wrong, request a change on the pull request, or reply in Linear while the pull request is open.
 
-At this point Factoree asks you, and waits, in one case only: two sources of the same authority disagree. Questions that you wrote in the issue come earlier, in [Delegate and route](/concepts/run/delegate-and-route/).
+At this point Factoree asks you, and waits, in two cases only. Two sources of the same authority disagree. Or the issue needs a fact that only a person has, such as a phone number: the refiner then quotes the sentence that needs it, and it reads the issue again with your answer. Questions that you wrote in the issue come earlier, in [Delegate and route](/concepts/run/delegate-and-route/).
 
 ## Other parts of the proposal
 

@@ -69,7 +69,18 @@ const proposalSchemaOf = (criteriaLimit: number) =>
       // A decision the refiner needs that the ticket leaves open, with the answer it proposes and why.
       // Factoree takes the proposal and records it. A human corrects it in the review.
       questions: z
-        .array(z.object({ question: z.string().min(1), proposal: z.string().min(1), reason: z.string().min(1) }).strict())
+        .array(
+          z
+            .object({
+              question: z.string().min(1),
+              proposal: z.string().min(1),
+              reason: z.string().min(1),
+              // docs/specs/missing-facts.md. The exact ticket sentence that needs a fact only a person
+              // has, or null for a decision Factoree can take. An older proposal names none.
+              missingFact: z.string().nullable().default(null),
+            })
+            .strict(),
+        )
         .max(REFINER_QUESTIONS_LIMIT),
       patterns: z.array(z.string().min(1)).max(20),
       // docs/specs/egress-honesty-and-issue-status.md. The hosts the work needs and the sandbox does
@@ -216,7 +227,7 @@ export const overLimitMessage = (over: ProposalOverLimit): string =>
 export const REFINER_PROPOSAL_SCHEMA = [
   "{",
   '  "criteria": [{ "statement": string, "origin": "stated" | "implied" | "new", "quote": string | null, "method": "command" | "test" | "http" | "browser" | "code_review" | "manual", "target": string | null, "visible": boolean, "onBase": "fails" | "passes", "decisions": [string] }],',
-  '  "questions": [{ "question": string, "proposal": string, "reason": string }],',
+  '  "questions": [{ "question": string, "proposal": string, "reason": string, "missingFact": string | null }],',
   '  "patterns": [string],',
   '  "missingHosts": [{ "host": string, "reason": string }],',
   '  "targets": [{ "repository": string, "file": string, "line": number, "reason": string }],',

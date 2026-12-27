@@ -328,6 +328,13 @@ export const agentSessionKey = (
     unreachableRetry > 0 ? `:unreachable-${unreachableRetry}` : ""
   }`;
 
+/** docs/specs/missing-facts.md. Marks the refiner session that reads `answers` answers. The first session has none. */
+const answersSuffix = (answers: number): string => (answers > 0 ? `:answers-${answers}` : "");
+
+/** The key of a refiner session. */
+export const refinerSessionKey = (runId: string, afterHang: boolean, unreachableRetry = 0, answers = 0): string =>
+  `${agentSessionKey(runId, "refiner", null, afterHang, unreachableRetry)}${answersSuffix(answers)}`;
+
 const PLAN_CORRECTION_SUFFIX = ":plan-correction";
 
 /**
@@ -348,8 +355,8 @@ export const selectorRecheckSessionKey = (runId: string, attempt: number, afterH
  * Issue #39, DI-21.66. The key of the one fresh refiner session that corrects an over-limit
  * proposal when the first session cannot be resumed. It writes its own row beside the first.
  */
-export const refinerLimitCorrectionSessionKey = (runId: string, afterHang: boolean, unreachableRetry = 0): string =>
-  `${agentSessionKey(runId, "refiner", null, afterHang, unreachableRetry)}:limit-correction`;
+export const refinerLimitCorrectionSessionKey = (runId: string, afterHang: boolean, unreachableRetry = 0, answers = 0): string =>
+  `${refinerSessionKey(runId, afterHang, unreachableRetry, answers)}:limit-correction`;
 
 /**
  * docs/specs/provider-unreachable.md. The key of the one finding triage session of a PR follow-up
@@ -367,8 +374,8 @@ export const triageSessionKey = (runId: string, afterHang: boolean, unreachableR
 const unreachableSuffix = (unreachableRetry: number): string => (unreachableRetry > 0 ? `-unreachable-${unreachableRetry}` : "");
 
 /** The refiner proposal file, without its extension. A fresh session never reads a partial proposal. */
-export const refinerProposalName = (afterHang: boolean, unreachableRetry = 0): string =>
-  `${afterHang ? "proposal-after-hang" : "proposal"}${unreachableSuffix(unreachableRetry)}`;
+export const refinerProposalName = (afterHang: boolean, unreachableRetry = 0, answers = 0): string =>
+  `${afterHang ? "proposal-after-hang" : "proposal"}${unreachableSuffix(unreachableRetry)}${answers > 0 ? `-answers-${answers}` : ""}`;
 
 /** The Validation Plan file of a validator session, without its extension. */
 export const validatorPlanName = (afterHang: boolean, unreachableRetry = 0): string =>
