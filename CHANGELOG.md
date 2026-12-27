@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.51.2] - 2026-12-27
+
 ### Fixed
 
 - A preview starts when an outgoing connection of the sandbox holds port `preview port + 30000` (DI-21.712). Before, the preview proxy could exit, and the run ended VALIDATION_BLOCKED. The reason now holds the error of the proxy.
