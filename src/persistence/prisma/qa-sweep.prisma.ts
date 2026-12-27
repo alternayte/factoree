@@ -533,7 +533,7 @@ export class PrismaQaSweepStore {
       where: { tenantId, ...(productId === undefined ? {} : { productId }) },
       orderBy: { startedAt: "desc" },
       take: limit,
-      include: { product: { select: { name: true } }, sessions: { select: { role: true, costUsd: true, status: true, reason: true, repositoryFullName: true, area: { select: { name: true } } }, orderBy: [{ startedAt: "asc" }, { id: "asc" }] }, _count: { select: { findings: true } } },
+      include: { product: { select: { name: true } }, sessions: { select: { role: true, costUsd: true, status: true, reason: true, repositoryFullName: true, area: { select: { name: true } } } }, _count: { select: { findings: true } } },
     });
     return rows.map((row) => ({
       ...toSweep(row),
