@@ -30,8 +30,11 @@ export interface RefinerOutcome {
   decisionAnswers: DecisionAnswer[];
 }
 
-/** The text the refiner reads. A PR follow-up run adds its human decisions (DI-21.215). */
-export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[] };
+/**
+ * The text the refiner reads. A PR follow-up run adds its human decisions (DI-21.215), and says that
+ * the worktree holds the change of its pull request (DI-21.695).
+ */
+export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[]; onOpenPullRequest?: boolean };
 
 /**
  * docs/specs/refiner-agent.md. A fresh refiner reads the work sprite and proposes what done means
@@ -83,6 +86,8 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...(unreachableRetry > 0 ? { unreachableRetry } : {}),
           ...(input.product.refinerCriteriaLimit === undefined ? {} : { criteriaLimit: input.product.refinerCriteriaLimit }),
           ...((source.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: source.humanDecisions }),
+          // DI-21.695. The worktree holds the change of the pull request, and the base run reads the base alone.
+          ...(source.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
           // docs/specs/openspec.md. The work item names the OpenSpec change of the run.
           workItemUrl: input.workItem.url ?? null,
           workItemTitle: input.workItem.title,

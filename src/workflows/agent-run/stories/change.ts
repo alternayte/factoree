@@ -94,7 +94,12 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   });
   const refiner = await runRefiner(
     run,
-    { ...source, description: refinerDescription, ...(plan.decisions === undefined ? {} : { humanDecisions: plan.decisions.lines }) },
+    {
+      ...source,
+      description: refinerDescription,
+      ...(plan.decisions === undefined ? {} : { humanDecisions: plan.decisions.lines }),
+      ...(plan.pullRequest === null ? {} : { onOpenPullRequest: true }),
+    },
     firstContext,
     workspace,
   );

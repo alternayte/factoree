@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A follow-up run on an open pull request no longer marks a check "Not proven" because the pull request already holds the repair (DI-21.695). The refiner now compares with the base commit.
+
 ## [0.50.6] - 2026-12-27
 
 It needs no drain mode and holds no migration.

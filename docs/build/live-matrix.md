@@ -31,6 +31,7 @@ Passes before a spec change. The spec changed after the pass, so the row is `not
 - run-recovery line 3: the FAC-73 follow-up run 81d9ae73 on 0.4.1 dropped a criterion and published alternayte/c-dash#25. The spec changed on 2026-11-10.
 - run-visibility lines 1 to 4: signed off by the operator of the client install on 0.38.0, 2026-12-09. The spec changed on 2026-12-25.
 - proof-without-a-page lines 1 to 6, 8, 9, 11, 13 and 14: signed off by the operator of the client install on 0.38.0, 2026-12-09, with their numbers of now. The spec changed on 2026-12-27.
+- proof-without-a-page line 4: anthology#47, run e60d47f0 on 0.50.6, 2026-12-27. The spec changed on 2026-12-27.
 
 ## agent-reattach
 
@@ -734,7 +735,7 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 (three older list tests read `Holds`) | 0e98d91b06267ac28756ccadecbbf0f772425a0c |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |

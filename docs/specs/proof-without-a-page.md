@@ -23,6 +23,7 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 - The base run counts toward the run deadline. A base run that the deadline stops gives `base did not run` for every entry — a slow stack must never fail a run.
 - The base run time is a `run_stage` row named `base_run`. The product setting `baseRun` turns it off, and it is on by default — a repository whose stack takes minutes to start may not want it.
 - The base SHA of a PR follow-up run is the verified base of its pull request — the pull request merges its whole diff against that base.
+- The refiner of a PR follow-up run reads files that already hold the change of the pull request, so its prompt says that `onBase` is about the base commit and how to read it — without that, it predicts `passes` for what the pull request itself repaired.
 - A contract from before this change has no `onBase`. Its base outcomes show and judge nothing — old runs and replays stay valid.
 - The reproduction of a QA finding (issue #127) is a criterion with `onBase: "fails"` — one mechanism serves both.
 
