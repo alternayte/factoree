@@ -4,7 +4,7 @@ import type { BaseCheckResult, BaseSprite, RunBaseChecksOutput } from "~/activit
 import type { OnBase } from "~/domain/validation/validation-contract.js";
 import type { AssertionResult } from "~/domain/validation/validation-result.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
-import { BASE_OUTCOME_WORDS, BASE_RUN_NOT_AVAILABLE_FOR_SET, BASE_RUN_OFF, isNotProven } from "../../../domain/validation/base-run.js";
+import { BASE_OUTCOME_WORDS, BASE_RUN_NOT_AVAILABLE_FOR_SET, BASE_RUN_OFF, holdsWholePatch, isNotProven } from "../../../domain/validation/base-run.js";
 import { activities, buildBaseRunActivities, buildSandboxActivities, buildSessionActivities, cancelActivities } from "../activities.js";
 import { causeOf, notify } from "../failures.js";
 import { PATCH } from "../patches.js";
@@ -101,6 +101,7 @@ const runOnBase = async (
         productId: run.input.productId,
         sprite: baseSpriteOf(prepared),
         testFiles: prepared.baseFiles,
+        patchHasOnlyTestFiles: holdsWholePatch(checked.changedFiles, prepared.baseFiles),
         // One measuring tool reads both sides: the probes come from the check sprite's config.
         probes: checked.runtime.probes ?? [],
         attempt,

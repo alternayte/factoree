@@ -173,6 +173,43 @@ describe("runBaseChecks when the old code does not build with the new test files
   });
 });
 
+/** docs/specs/proof-without-a-page.md, "Base run". DI-21.696. */
+describe("runBaseChecks when the base sprite holds the whole change", { timeout: 30_000 }, () => {
+  const TWO_LINES = 'test "$(wc -l < tests/old.sh)" -eq 2';
+  const reads = (onBase: "fails" | "passes"): ValidationAssertion => ({
+    id: "VAL-READS",
+    requirement: "AC-1",
+    statement: "The test file has two lines.",
+    method: "command",
+    evidence: ["command-output"],
+    preconditions: [],
+    onBase,
+  });
+  const run = async (command: string, assertion: ValidationAssertion, patchHasOnlyTestFiles: boolean) => {
+    const files = { "tests/old.sh": "use import\nuse import\n" };
+    const held = await setUp({ files, staged: false, assertions: [assertion], plan: { version: 1, entries: [commandEntry("VAL-READS", command)] } });
+    const input: RunBaseChecksInput = { ...IDENTITY, sprite: held.sprite, round: 1, testFiles: Object.keys(files), patchHasOnlyTestFiles };
+    const output: RunBaseChecksOutput = await new MockActivityEnvironment().run((value: RunBaseChecksInput) => held.activities.runBaseChecks(value), input);
+    expect(readFileSync(join(held.path, "tests/old.sh"), "utf8")).toBe(files["tests/old.sh"]);
+    return { result: output.results[0], saved: held.saved[0] };
+  };
+
+  it("reads the base version of the test file for a command that must fail there", async () => {
+    const { result, saved } = await run(TWO_LINES, reads("fails"), true);
+    expect(result?.outcome).toBe("fails_on_base");
+    expect(result?.reason).toContain("changes only test files");
+    expect(saved?.evidence).toMatchObject({ result: "FAIL", setAside: ["tests/old.sh"], withTestFiles: { result: "PASS" } });
+  });
+
+  it("keeps a pass that does not depend on the change", async () => {
+    expect((await run("true", reads("fails"), true)).result?.outcome).toBe("passes_on_base");
+  });
+
+  it("does not set the files aside when the change holds other files", async () => {
+    expect((await run(TWO_LINES, reads("fails"), false)).result?.outcome).toBe("passes_on_base");
+  });
+});
+
 /** docs/specs/proof-without-a-page.md, "Not proven". */
 describe("notProvenRound", { timeout: 30_000 }, () => {
   const PATCH = { "functions.txt": "import\nambiguousLines\n", "tests/new.sh": "use ambiguousLines\n" };
