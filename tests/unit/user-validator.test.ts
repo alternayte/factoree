@@ -731,6 +731,38 @@ describe("runUserValidation, accounts (repository-setup-and-services.md)", () =>
     expect(browser.calls).toHaveLength(0);
   });
 
+  // DI-21.708. A QA sweep repeated each http finding signed out, so 401 hid the defect.
+  it("sends the cookies of the account with each request of an http entry", async () => {
+    const browser = new SigningBrowser();
+    const cookie = { name: "session", value: "s1", path: "/", secure: false };
+    const seen: Array<Record<string, string>> = [];
+    const deps = buildDeps({
+      browser,
+      fetchImpl: (_url, init) => {
+        seen.push(init.headers);
+        return Promise.resolve({ status: 200, headers: {}, body: "ok" });
+      },
+    });
+    const other = { ...cookie, name: "other", domain: "elsewhere.example" };
+    browser.signIn = (input) => {
+      browser.signIns.push({ steps: input.steps });
+      return Promise.resolve({ signedIn: true, storageState: JSON.stringify({ cookies: [{ ...cookie, domain: new URL(input.baseUrl).hostname }, other], origins: [] }) });
+    };
+    const request = (path: string) => ({ method: "GET", path, headers: { Cookie: "stale=1" }, body: null, expectStatus: 200, expectBodyContains: null });
+    const outcome = await runUserValidation(
+      deps,
+      buildInput({
+        contract: { ...accountContract, assertions: [{ ...httpAssertion }] },
+        planText: plan([{ assertionId: httpAssertion.id, kind: "http", as: "member", requests: [request("/a"), request("/b")] }]),
+        accounts: [account],
+      }),
+    );
+    expect(outcome.outcomes.map((item) => item.result)).toEqual(["PASS"]);
+    expect(seen).toEqual([{ cookie: "session=s1" }, { cookie: "session=s1" }]);
+    expect(browser.signIns).toHaveLength(1);
+    expect(JSON.stringify(outcome.outcomes[0]!.artifacts.map((artifact) => artifact.metadata))).not.toContain("s1");
+  });
+
   it("rejects a plan that signs in as an account the config does not define", async () => {
     const deps = buildDeps({ browser: new SigningBrowser() });
     const outcome = await runUserValidation(

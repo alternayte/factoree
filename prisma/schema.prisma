@@ -2498,6 +2498,8 @@ model QaFinding {
   issueCreatedAt        DateTime?        @map("issue_created_at")
   // The person who created the issue. Null when Factoree created it.
   issueCreatedBy        String?          @map("issue_created_by")
+  // DI-21.709. Why Factoree could not create the issue at its last try.
+  issueProblem          String?          @map("issue_problem")
   delegated             Boolean          @default(false)
   createdAt             DateTime         @default(now()) @map("created_at")
   images                QaFindingImage[]

@@ -693,7 +693,7 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       try {
         await createIssue(finding, product);
       } catch (failure) {
-        await sweeps.giveIssueSlotBack(finding.id);
+        await sweeps.giveIssueSlotBack(finding.id, clean(failure instanceof Error ? failure.message : String(failure), 1_000));
         throw failure;
       }
       return "created";

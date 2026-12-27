@@ -219,6 +219,7 @@ function Decision({ finding, linearWorkspaceId, canEdit }: { finding: FindingDet
   if (finding.state !== "open") return null;
   return (
     <Section title="Decide" description={waitsFor(finding)}>
+      {finding.issueProblem ? <p className="mb-3 max-w-[75ch] text-sm break-words text-ink">Factoree could not create the issue, and tries again each day. {finding.issueProblem}</p> : null}
       {finding.result === null ? null : canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" disabled={create.isPending} onClick={() => create.mutate()}>

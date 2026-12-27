@@ -107,6 +107,8 @@ const findingDetailSchema = findingSummarySchema.extend({
   dismissedBy: z.string().nullable(),
   /** The person who created the issue, or null for Factoree. */
   issueCreatedBy: z.string().nullable(),
+  /** Why Factoree could not create the issue at its last try. */
+  issueProblem: z.string().nullable(),
   issueCreatedAt: z.string().nullable(),
   /** Factoree started a run for the issue. Before an issue exists: it will. */
   delegated: z.boolean(),
@@ -167,6 +169,7 @@ const toDetail = (finding: QaFindingView): z.infer<typeof findingDetailSchema> =
   dismissReason: finding.dismissReason,
   dismissedBy: finding.dismissedBy,
   issueCreatedBy: finding.issueCreatedBy,
+  issueProblem: finding.issueProblem,
   issueCreatedAt: iso(finding.issueCreatedAt),
   delegated: finding.linearIssueId === null ? isDelegable(finding) : finding.delegated,
   hasImage: finding.hasImage,

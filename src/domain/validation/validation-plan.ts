@@ -228,6 +228,8 @@ export type ValidationPlanEntry =
       /** docs/specs/check-faults.md. The setup requests, in order, before the check. Absent when none. */
       setup?: HttpPlanRequest[] | undefined;
       poll?: HttpPoll | undefined;
+      /** DI-21.708. The account whose cookies each request of the entry sends. */
+      as?: string | undefined;
     } & EntryTarget & FaultEntry)
   | ({
       assertionId: string;
@@ -393,6 +395,7 @@ const httpPlanEntrySchema = z
     // The parsed shape keeps the setup requests here, so a stored plan parses again.
     setup: z.array(httpRequestSchema).max(HTTP_ENTRY_MAX_REQUESTS - 1).optional(),
     poll: httpPollSchema.optional(),
+    as: z.string().min(1).optional(),
     target: z.string().min(1).optional(),
     failOnFault: z.literal(true).optional(),
   })
@@ -591,9 +594,9 @@ export const parseValidationPlan = (
       reasons.push(`The Validation Plan entry for "${entry.assertionId}" holds failOnFault, which only Factoree sets.`);
     }
 
-    if (entry.kind === "browser" && entry.as !== undefined && !entryAccounts.includes(entry.as)) {
+    if ((entry.kind === "browser" || entry.kind === "http") && entry.as !== undefined && !entryAccounts.includes(entry.as)) {
       reasons.push(
-        `The Validation Plan browser entry for "${entry.assertionId}" signs in as "${entry.as}", which ` +
+        `The Validation Plan ${entry.kind} entry for "${entry.assertionId}" signs in as "${entry.as}", which ` +
           (entryAccounts.length === 0
             ? "is not an account. The repository defines no account, so leave out as."
             : `is not an account. The accounts are: ${entryAccounts.join(", ")}.`),
