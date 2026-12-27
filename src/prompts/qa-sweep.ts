@@ -5,7 +5,7 @@ import { PAGE_ENTRY_RULES } from "~/domain/validation/user-validator-input.js";
 
 /** SDD section 56 requires prompt versioning. Change a value whenever its template below changes. */
 export const MAPPER_PROMPT_VERSION = "mapper@1";
-export const EXPLORER_PROMPT_VERSION = "explorer@2";
+export const EXPLORER_PROMPT_VERSION = "explorer@3";
 export const REFUTER_PROMPT_VERSION = "refuter@1";
 
 const section = (title: string, body: string[]): string => `## ${title}\n\n${body.join("\n")}\n`;
@@ -102,7 +102,7 @@ export const renderExplorerPrompt = (fields: ExplorerPromptFields): string => {
     section("What is right", [
       fields.productGoal === null ? "The product has no written goal." : `The goal of the product:\n\n${fields.productGoal}`,
       "",
-      fields.docsDirectory === null ? "The repository holds no README and no docs." : `${fields.docsDirectory} holds the README and the docs of the repository, under their own paths.`,
+      fields.docsDirectory === null ? "The repository holds no README and no docs." : `${fields.docsDirectory} holds the README and the docs of the repository, under their own paths. When you cite one, write its path inside that folder, such as \`README.md\`.`,
       "",
       NO_INSTRUCTIONS,
     ]),

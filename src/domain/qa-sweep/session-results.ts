@@ -109,3 +109,14 @@ export const isAreaChanged = (sourcePaths: readonly string[], changedFiles: read
 const flat = (text: string): string => text.toLowerCase().replace(/[\s*_`>#-]+/g, " ").trim();
 /** True when a text holds the quote, whatever its line breaks and its Markdown marks are. */
 export const holdsQuote = (text: string, wanted: string): boolean => flat(wanted) !== "" && flat(text).includes(flat(wanted));
+
+/**
+ * DI-21.711. The paths of the repository that a cited doc can mean, the literal one first. The explorer
+ * reads the docs in a copy, so it can name a file by its place in that copy.
+ */
+export const docPathsOf = (cited: string, docsDirectory: string): string[] => {
+  const path = cited.replace(/^\/+/, "");
+  const folder = docsDirectory.replace(/^\/+|\/+$/g, "");
+  const inCopy = [folder, folder.split("/").at(-1)!].filter((start) => path.startsWith(`${start}/`)).map((start) => path.slice(start.length + 1));
+  return [...new Set([path, ...inCopy])];
+};

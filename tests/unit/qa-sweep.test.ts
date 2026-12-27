@@ -3,6 +3,7 @@ import { chooseWork, unfinishedWorkReason, type EndedSession, type WorkInput, ty
 import { localStorageState } from "~/domain/qa-sweep/local-storage-state.js";
 import type { QaAreaRecord } from "~/domain/qa-sweep/qa-sweep.js";
 import { judgeReplays, type ReplayRun } from "~/domain/qa-sweep/replay.js";
+import { docPathsOf } from "~/domain/qa-sweep/session-results.js";
 
 const at = (day: number): Date => new Date(Date.UTC(2026, 0, day));
 const repository = (name: string, change: Partial<WorkRepository> = {}): WorkRepository => ({ repositoryFullName: name, sha: "new", mappedSha: "new", lastExplorerAt: null, ...change });
@@ -83,6 +84,16 @@ describe("the result of the runs of a reproduction", () => {
     expect(judge(run("passed"), run("failed", "s"), run("passed"))).toBe("flaky");
     expect(judge(run("passed"), run("other"), run("passed"))).toBe("not_reproduced");
     expect(judge(run("blocked"))).toBe("not_checked");
+  });
+});
+
+// DI-21.711. On a live install every finding that cited README.md was dropped, because the explorer sees it as docs/README.md.
+describe("the path of a doc that an explorer cites", () => {
+  it("finds the file of the repository from each path that the explorer sees", () => {
+    const folder = "/workspace/explorer/docs";
+    for (const cited of ["README.md", "docs/README.md", "/workspace/explorer/docs/README.md"]) expect(docPathsOf(cited, folder)).toContain("README.md");
+    expect(docPathsOf("docs/teams.md", folder)[0]).toBe("docs/teams.md");
+    expect(docPathsOf("docs/docs/teams.md", folder)).toContain("docs/teams.md");
   });
 });
 

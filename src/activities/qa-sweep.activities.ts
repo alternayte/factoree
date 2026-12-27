@@ -34,7 +34,7 @@ import {
   type SweptRepository,
 } from "~/domain/qa-sweep/qa-sweep.js";
 import { judgeReplays, lookSignature, replayOf, replayPlan, routeOfEntry, type ReplayRun } from "~/domain/qa-sweep/replay.js";
-import { holdsQuote, isAreaChanged, MAX_FINDINGS, parseAreas, parseFinding, parseVerdict, withExistingPaths, type ClaimedSource, type ExplorerFinding } from "~/domain/qa-sweep/session-results.js";
+import { docPathsOf, holdsQuote, isAreaChanged, MAX_FINDINGS, parseAreas, parseFinding, parseVerdict, withExistingPaths, type ClaimedSource, type ExplorerFinding } from "~/domain/qa-sweep/session-results.js";
 import { DEFAULT_RISK_CAPS } from "~/domain/refinement/risk.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";
@@ -229,28 +229,38 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       return (await hidesFile(inner, ref, folders, `${prepared.checkout.primary.path}/${FACTOREE_CONFIG_PATH}`)) ? sourceHidingSandbox(inner, folders) : null;
     });
 
-  /** The source of an expectation when Factoree reads the quote in it itself, else null. */
-  const readSource = async (claimed: ClaimedSource, context: { product: ProductRecord; repository: RepositoryRecord; sha: string }): Promise<ExpectationSource | null> => {
+  /** The source of an expectation when Factoree reads the quote in it itself, else what is wrong with it. */
+  const readSource = async (claimed: ClaimedSource, context: { product: ProductRecord; repository: RepositoryRecord; sha: string; docsDirectory: string }): Promise<ExpectationSource | { problem: string }> => {
     const { product, repository, sha } = context;
     const quote = clean(claimed.quote, 1_000);
-    if (claimed.kind === "goal") return product.productGoal !== null && holdsQuote(product.productGoal, claimed.quote) ? { kind: "goal", name: "product goal", quote } : null;
+    const noQuote = (name: string): { problem: string } => ({ problem: `cites ${name}, which does not hold the quote "${clean(claimed.quote, 200)}"` });
+    if (claimed.kind === "goal") {
+      if (product.productGoal === null) return { problem: "cites the product goal, and the product has none" };
+      return holdsQuote(product.productGoal, claimed.quote) ? { kind: "goal", name: "product goal", quote } : noQuote("the product goal");
+    }
     if (claimed.kind === "doc") {
-      const text = await reading(repository, (url) => repositoryReader.readBlob(url, sha, claimed.path, MAX_CITED_FILE_BYTES));
-      return text !== null && holdsQuote(text, claimed.quote) ? { kind: "doc", name: claimed.path, quote } : null;
+      let found: string | null = null;
+      for (const path of docPathsOf(claimed.path, context.docsDirectory)) {
+        const text = await reading(repository, (url) => repositoryReader.readBlob(url, sha, path, MAX_CITED_FILE_BYTES));
+        if (text !== null && holdsQuote(text, claimed.quote)) return { kind: "doc", name: path, quote };
+        if (text !== null) found ??= path;
+      }
+      return found === null ? { problem: `cites ${clean(claimed.path, 300)}, which Factoree could not read in the repository` } : noQuote(found);
     }
     const text = await dependencies.issueText(product.tenantId, claimed.identifier);
-    return text !== null && holdsQuote(text, claimed.quote) ? { kind: "issue", name: claimed.identifier, quote } : null;
+    if (text === null) return { problem: `cites the issue ${claimed.identifier}, which Factoree could not read` };
+    return holdsQuote(text, claimed.quote) ? { kind: "issue", name: claimed.identifier, quote } : noQuote(`the issue ${claimed.identifier}`);
   };
 
   /** One finding of an explorer as Factoree keeps it, or why it drops it. */
-  const takeFinding = async (claimed: ExplorerFinding, image: Uint8Array | null, context: { product: ProductRecord; repository: RepositoryRecord; sha: string; accounts: readonly string[] }): Promise<NewFinding | { dropped: string }> => {
+  const takeFinding = async (claimed: ExplorerFinding, image: Uint8Array | null, context: { product: ProductRecord; repository: RepositoryRecord; sha: string; accounts: readonly string[]; docsDirectory: string }): Promise<NewFinding | { dropped: string }> => {
     const text = { kind: claimed.kind, title: clean(claimed.title, 160), description: clean(claimed.description) };
     if (claimed.kind === "look") {
       if (image === null) return { dropped: `"${text.title}" is a look with no screenshot` };
       return { ...text, source: null, entry: null, replays: [], image, known: { result: "shown", signature: lookSignature(claimed.route, claimed.element) } };
     }
     const source = claimed.kind === "expectation" ? await readSource(claimed.source, context) : null;
-    if (claimed.kind === "expectation" && source === null) return { dropped: `"${text.title}" cites a source that does not hold its quote` };
+    if (source !== null && "problem" in source) return { dropped: `"${text.title}" ${source.problem}` };
     // The entry names no assertion, no target and no rule of Factoree.
     const rest = Object.fromEntries(Object.entries(claimed.entry).filter(([field]) => !["assertionId", "target", "failOnFault"].includes(field)));
     const entry = redactor.redact(rest) as NonNullable<QaFindingRecord["entry"]>;
@@ -397,7 +407,7 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       clear: () => Promise.resolve(),
     });
     if (!(await dependencies.leases.holdsSandbox(ref.adapter, ref.id))) return "taken";
-    const { findings, dropped } = await readFindings(ref, output, { product, repository, sha: session.sha, accounts: accounts.map((account) => account.name) });
+    const { findings, dropped } = await readFindings(ref, output, { product, repository, sha: session.sha, accounts: accounts.map((account) => account.name), docsDirectory: docs });
     // A session that never worked explored nothing, so the area waits for the next sweep.
     if (!result.completed && findings.length === 0 && result.outcome !== "cost_cap") return { ended: `The explorer did not finish.${unfinishedNote(redactor, result)}` };
     const ids = await sweeps.saveExploration(session, findings, now());
