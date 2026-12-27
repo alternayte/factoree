@@ -42595,6 +42595,31 @@
                           "findings": {
                             "type": "number"
                           },
+                          "notes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "area": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "repositoryFullName": {
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "area",
+                                "repositoryFullName",
+                                "note"
+                              ]
+                            }
+                          },
                           "startedAt": {
                             "type": "string"
                           },
@@ -42617,6 +42642,7 @@
                           "repositories",
                           "areas",
                           "findings",
+                          "notes",
                           "startedAt",
                           "endedAt"
                         ]

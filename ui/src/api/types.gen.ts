@@ -10500,6 +10500,11 @@ export type ListQaSweepsResponses = {
       }>;
       areas: Array<string>;
       findings: number;
+      notes: Array<{
+        area: string | null;
+        repositoryFullName: string;
+        note: string;
+      }>;
       startedAt: string;
       endedAt: string | null;
     }>;
