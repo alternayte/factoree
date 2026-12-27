@@ -205,7 +205,7 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 | 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74: the decisions of the run name the type feat and the label Feature | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
 | 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
-| 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
+| 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | passed | by hand |  | 2026-12-27 | 0.51.1 | setup b7b5c910, alternayte/factoree-live-fixture#6: the proposed config holds commits, and the report names commitlint.config.js and release-please-config.json | 654bd80e79f5d90939d0b62e476b64d90538914b |
 
 ## context-authority-and-cited-conflicts
 
@@ -557,7 +557,7 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 | 1 | A run on a repository with `openspec/specs/billing/spec.md` freezes that file as an `architecture_documentation` context item. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 1a959184 (FAC-150, c-dash#49): its frozen context holds `openspec/specs/graphql-endpoint-configuration/spec.md` as `architecture_documentation` | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 | 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | passed | by hand |  | 2026-12-27 | 0.50.6 | setup c-dash#42 merged; c-dash#46, run b3d11972 (FAC-147): `openspec/changes/archive/2026-12-27-fac-147-…/`, and openspec 2.4.2 finds the changed spec valid with `--strict` on its head | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 | 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | run b3d11972: both scenarios name a criterion in the proof pack ("proved by AC-R1", "proved by AC-R2") | 998fe7bb485ab46827827af9eccbc22eee52a26e |
-| 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
+| 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | passed | by hand |  | 2026-12-27 | 0.51.1 | FAC-162, run 935d6b5d, alternayte/c-dash#58: run event openspec_schema_changed, and the pull request holds no OpenSpec file | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 | 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 
 ## openspec-design-record
