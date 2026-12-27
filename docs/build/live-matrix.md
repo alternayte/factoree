@@ -543,8 +543,8 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run on a repository with `openspec/specs/billing/spec.md` freezes that file as an `architecture_documentation` context item. | not run | by hand |  |  |  |  |  |
-| 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | not run | by hand |  |  |  |  |  |
-| 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | not run | by hand |  |  |  |  |  |
+| 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | passed | by hand |  | 2026-12-27 | 0.50.6 | setup c-dash#42 merged; c-dash#46, run b3d11972 (FAC-147): `openspec/changes/archive/2026-12-27-fac-147-…/`, and openspec 2.4.2 finds the changed spec valid with `--strict` on its head | 998fe7bb485ab46827827af9eccbc22eee52a26e |
+| 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | run b3d11972: both scenarios name a criterion in the proof pack ("proved by AC-R1", "proved by AC-R2") | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 | 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
 | 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 
@@ -554,7 +554,7 @@ Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | not run | by hand |  |  |  |  |  |
+| 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#46, run b3d11972: `design.md` holds both refiner answers under Decisions, and Factoree validates the change with `--strict` before the archive | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 | 2 | A run with no context item of an authority class, no non-goal, no decision and no risk archives a change with no `design.md`. | not run | by hand |  |  |  |  |  |
 | 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | not run | by hand |  |  |  |  |  |
 | 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#42 (setup 29710d54) merged; openspec 2.4.2 on a team change with a proposal and specs only: design is `ready`, apply requires `specs` only | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
