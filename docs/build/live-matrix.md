@@ -202,7 +202,7 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44, run 605bd3e6 (FAC-138, label Bug): the title and the commit subject are the same `fix: … (FAC-138)` | 654bd80e79f5d90939d0b62e476b64d90538914b |
-| 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | not run | by hand |  |  |  |  |  |
+| 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74: the decisions of the run name the type feat and the label Feature | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
 | 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
@@ -531,7 +531,7 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 | 1 | A c-dash ticket that says "The ticket does not hold the number. Ask me for it." posts one Linear question with that sentence, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
 | 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | not run | by hand |  |  |  |  |  |
 | 3 | The proof pack lists the answer in the context as a human decision. | not run | by hand |  |  |  |  |  |
-| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74, alternayte/c-dash#53: the ticket left the place of a line open, and the run asked nothing | f931b464c49ca0742fb26581c4ac4435399de029 |
 | 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
 
 ## model-picker
