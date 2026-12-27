@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A QA sweep keeps a finding that cites the README or a doc (DI-21.711). Before, Factoree looked for the file at the place where the explorer saw its copy, did not find it, and dropped the finding.
+
 ## [0.51.1] - 2026-12-27
 
 ### Fixed
