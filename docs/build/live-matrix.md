@@ -154,7 +154,7 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-132, c-dash#36, run 06c1015c | c825895e811372e5926057335384e583c1690613 |
-| 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | not run | by hand |  |  |  |  |  |
+| 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#50, run 32bad9c2 (FAC-142, L4): open, auto-merge off, the state check names src/Anthology/ClientApp/package.json | c825895e811372e5926057335384e583c1690613 |
 | 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | not run | by hand |  |  |  |  |  |
 | 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-135, c-dash#41, run 60ddf5ca | c825895e811372e5926057335384e583c1690613 |
 | 6 | A patch that only reformats a test file is not marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-133, c-dash#38, run db624019 | c825895e811372e5926057335384e583c1690613 |
@@ -201,10 +201,10 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | not run | by hand |  |  |  |  |  |
+| 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44, run 605bd3e6 (FAC-138, label Bug): the title and the commit subject are the same `fix: … (FAC-138)` | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | not run | by hand |  |  |  |  |  |
 | 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
-| 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | not run | by hand |  |  |  |  |  |
+| 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
 
 ## context-authority-and-cited-conflicts
