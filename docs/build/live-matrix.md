@@ -756,10 +756,10 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257, alternayte/c-dash#54: PUT /api/settings gave 500 on base and 200 on the change, outcome Proven | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257: VAL-API-003, frozen with onBase passes, passed on both, outcome Holds | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
