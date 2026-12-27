@@ -49,7 +49,8 @@ const expectationSignature = (entry: Record<string, unknown>, outcome: Assertion
 
 /**
  * docs/specs/qa-sweep.md, "Prove". What one outcome shows. A `fault` needs a sign that the app broke:
- * a step that only fails can be a wrong step. An `expectation` needs a failed expectation.
+ * a step that only fails can be a wrong step. An `expectation` needs a failed expectation, or a
+ * response of 500 or more (DI-21.713), which comes first in its signatures.
  */
 export const replayOf = (kind: Exclude<FindingKind, "look">, entry: Record<string, unknown>, outcome: AssertionOutcome): ReplayRun => {
   const { reason } = outcome;
@@ -61,8 +62,13 @@ export const replayOf = (kind: Exclude<FindingKind, "look">, entry: Record<strin
     if (faults.length === 0) return { result: "other", signatures: [], reason };
     return { result: "failed", signatures: [...new Set(faults.map((fault) => signatureOf(fault)))], reason: [...new Set(faults.map(describeSignal))].join(" ") };
   }
-  const signature = expectationSignature(entry, outcome);
-  return signature === null ? { result: "other", signatures: [], reason } : { result: "failed", signatures: [signature], reason };
+  const errors = (outcome.faults ?? []).filter((fault) => fault.kind === "server_error");
+  const expectation = expectationSignature(entry, outcome);
+  const signatures = [...new Set([...errors.map((fault) => signatureOf(fault)), ...(expectation === null ? [] : [expectation])])];
+  if (signatures.length === 0) return { result: "other", signatures, reason };
+  // The reason of an http check names the status already.
+  const answers = entry["kind"] === "http" ? [] : [...new Set(errors.map(describeSignal))];
+  return { result: "failed", signatures, reason: [reason, ...answers].join(" ") };
 };
 
 /** The signature of a finding that no run showed, from what the explorer wrote. */
@@ -71,14 +77,23 @@ const claimSignature = (entry: Record<string, unknown>): string => {
   return withoutValues(`claim ${routeOfEntry(entry)} ${text(last?.["method"] ?? last?.["action"])} ${text(last?.["selector"])}`);
 };
 
+/** What the runs of a finding decide. `kind` is set when they show that the app broke, whatever the explorer called it. */
+export interface SettledFinding {
+  result: FindingResult;
+  signature: string;
+  kind?: "fault";
+}
+
+const isServerError = (signature: string): boolean => signature.startsWith("server_error ");
+
 /** The result of the runs, or null while a run is missing. */
-export const judgeReplays = (entry: Record<string, unknown>, runs: readonly ReplayRun[]): { result: FindingResult; signature: string } | null => {
+export const judgeReplays = (entry: Record<string, unknown>, runs: readonly ReplayRun[]): SettledFinding | null => {
   const signature = runs.flatMap((run) => run.signatures)[0] ?? claimSignature(entry);
   if (runs.some((run) => run.result === "blocked")) return { result: "not_checked", signature };
   if (runs.length < REPLAYS) return null;
   const [first, ...others] = runs;
   const same = first!.signatures.find((candidate) => others.every((run) => run.signatures.includes(candidate)));
-  if (same !== undefined) return { result: "proven", signature: same };
+  if (same !== undefined) return { result: "proven", signature: same, ...(isServerError(same) ? { kind: "fault" as const } : {}) };
   return { result: runs.some((run) => run.result === "failed" || run.result === "unstable") ? "flaky" : "not_reproduced", signature };
 };
 
