@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@21";
+export const REFINER_PROMPT_VERSION = "refiner@22";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -43,6 +43,11 @@ export interface RefinerPromptFields {
    * empty for every other run.
    */
   humanDecisions?: RefinerDecisionLine[];
+  /**
+   * docs/specs/proof-without-a-page.md, DI-21.695. True when the worktree holds the change of an open
+   * pull request over the base commit. Absent for every other run.
+   */
+  onOpenPullRequest?: boolean;
   /**
    * docs/specs/refiner-context-search.md. The tool prefix of the context gateway, and the context
    * suggestions of the upfront pass. Absent when the session has no gateway.
@@ -145,6 +150,22 @@ const decisionsSection = (decisions: RefinerDecisionLine[]): string[] =>
         ),
       ];
 
+/**
+ * docs/specs/proof-without-a-page.md, DI-21.695. A PR follow-up run starts from the base commit with the
+ * diff of the pull request staged, and the base run reads the base commit alone.
+ */
+const openPullRequestSection = (paths: string[]): string =>
+  section(
+    "The base of this open pull request",
+    [
+      "This run changes an open pull request. The files you read already hold the change of that pull request. The base commit is `HEAD`, the code without it. " +
+        "The pull request merges its whole change against the base, so `onBase` is about `HEAD` and not about the files you read.",
+      "Before you set `onBase`, look at the base:",
+      ...paths.map((path) => `- \`git -C ${path} diff HEAD\` shows what the pull request changed so far, and \`git -C ${path} show HEAD:<path>\` shows a file on the base.`),
+      "Behaviour that the pull request already added or repaired does not exist on the base, so its criterion gets `fails`. Only behaviour that `HEAD` already has gets `passes`.",
+    ].join("\n"),
+  );
+
 /** docs/specs/change-sets.md. One repository the refiner reads read-only, at the commit it reads. */
 export interface SiblingRepositoryLine extends TargetRepositoryLine {
   commitSha: string;
@@ -208,6 +229,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
             ].join("\n"),
           ),
         ]),
+    ...(fields.onOpenPullRequest === true ? [openPullRequestSection(fields.targetRepositories?.map((target) => target.path) ?? [fields.primaryRepositoryPath])] : []),
     ...decisionsSection(fields.humanDecisions ?? []),
     ...((fields.openSpec ?? []).length === 0 ? [] : [openSpecSection(fields.openSpec ?? [])]),
     section("Skills", list(fields.skills, "None.")),

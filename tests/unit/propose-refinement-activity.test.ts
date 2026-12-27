@@ -148,6 +148,21 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(runner.runs[0]?.prompt).toContain("Propose at most 12 criteria and at most 5 questions.");
   });
 
+  // DI-21.695. The worktree of a PR follow-up run already holds the change of the pull request, so a
+  // refiner that is not told so predicts the base result from the changed code.
+  it("tells the refiner of an open pull request that the base is HEAD and not the worktree", async () => {
+    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    await run(activities, { ...input, onOpenPullRequest: true });
+    expect(runner.runs[0]?.prompt).toContain("The base commit is `HEAD`");
+    expect(runner.runs[0]?.prompt).toContain("git -C /workspace/primary show HEAD:<path>");
+  });
+
+  it("says nothing of a pull request in a run that has none", async () => {
+    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    await run(activities, input);
+    expect(runner.runs[0]?.prompt).not.toContain("open pull request");
+  });
+
   it("resumes the session once to correct a proposal over the criteria limit, and takes the corrected file", async () => {
     const { activities, runner } = build({
       trees: ["a".repeat(40)],
@@ -173,7 +188,7 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(output.status).toBe("proposed");
     expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(2);
-    expect(runner.runs[1]?.promptVersion).toBe("refiner@21+refiner-limit-correction@1");
+    expect(runner.runs[1]?.promptVersion).toBe("refiner@22+refiner-limit-correction@1");
     expect(recorded.map((entry) => entry.idempotencyKey)).toContain("run:run-1:refiner:limit-correction");
   });
 

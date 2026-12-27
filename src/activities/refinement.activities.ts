@@ -254,6 +254,11 @@ export interface ProposeRefinementActivityInput {
    */
   humanDecisions?: RefinerDecisionLine[];
   /**
+   * docs/specs/proof-without-a-page.md, DI-21.695. True for a PR follow-up run, whose worktree holds the
+   * change of its pull request. Absent for every other run, and in an older history.
+   */
+  onOpenPullRequest?: boolean;
+  /**
    * docs/specs/refiner-context-search.md. Set when the product has a context source to search: the
    * session then gets the context gateway. Absent otherwise, and in an older history.
    */
@@ -633,6 +638,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         egress: input.egress ?? null,
         ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: input.verifyCommands }),
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
+        ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
         ...(contextGateway === null || input.contextSearch === undefined
           ? {}
           : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),

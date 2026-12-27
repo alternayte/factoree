@@ -76,6 +76,7 @@ describe("the human decisions of a PR follow-up run", () => {
 
     expect(result.status).toBe("ANSWERED");
     expect(harness.refinerCalls.find((call) => call.runId === runId)?.humanDecisions?.map((line) => line.key)).toEqual([question.key]);
+    expect(harness.refinerCalls.find((call) => call.runId === runId)?.onOpenPullRequest).toBe(true);
     expect(harness.decisionAnswerCalls.at(-1)?.answers.map((entry) => entry.decision.key)).toEqual([question.key]);
     expect(harness.implementCalls.filter((call) => call.runId === runId)).toHaveLength(0);
     expect(harness.publishCalls.filter((call) => call.runId === runId)).toHaveLength(0);
