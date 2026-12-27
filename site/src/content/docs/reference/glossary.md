@@ -255,6 +255,10 @@ The fresh agent role that reads the code and lists the areas of a repository.
 
 The memory a sandbox provider may give its live sandboxes in total, against which a run holds 3 times its size.
 
+### Missing fact
+
+A value that the ticket needs and only a person has, which Factoree asks for in Linear.
+
 ### New criterion
 
 A criterion that adds behaviour no ticket sentence implies. Factoree drops it and lists it under Not built.
@@ -274,6 +278,10 @@ The unguessable, non-expiring /artifacts/&lt;id>/&lt;token> URL of a screenshot 
 ### Original tests run
 
 The run of the base version of edited test files against the new code.
+
+### Outside failure
+
+A failed CI check that no change of the repository repairs, proven by a quote from its output.
 
 ### Outward scrub
 
