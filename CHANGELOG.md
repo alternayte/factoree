@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- A browser check can prove that something is no longer on the page, with the step `expectHidden` (DI-21.698). Before, such a check looked only at the rest of the page and ended "Not proven".
+
 ### Fixed
 
 - A follow-up run on an open pull request no longer marks a check "Not proven" because the pull request already holds the repair (DI-21.695). The refiner now compares with the base commit.

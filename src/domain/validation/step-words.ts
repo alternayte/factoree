@@ -109,6 +109,8 @@ export const describeStep = (step: BrowserStep, options: { values: boolean }): s
     }
     case "expectVisible":
       return `Check that ${elementWords(step.selector)} is visible`;
+    case "expectHidden":
+      return `Check that ${elementWords(step.selector)} is not shown`;
     case "holdRequest":
       return `Hold each request to ${step.url}`;
     case "releaseRequests":
@@ -121,5 +123,5 @@ export const describeStep = (step: BrowserStep, options: { values: boolean }): s
 };
 
 /** True for a step that only looks at the page. */
-export const isCheckStep = (step: BrowserStep): step is Extract<BrowserStep, { action: "expectText" | "expectVisible" }> =>
-  step.action === "expectText" || step.action === "expectVisible";
+export const isCheckStep = (step: BrowserStep): step is Extract<BrowserStep, { action: "expectText" | "expectVisible" | "expectHidden" }> =>
+  step.action === "expectText" || step.action === "expectVisible" || step.action === "expectHidden";

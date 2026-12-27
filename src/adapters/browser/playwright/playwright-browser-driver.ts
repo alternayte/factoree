@@ -80,6 +80,7 @@ const isStrictModeViolation = (error: unknown): boolean =>
  * or null when the step failed for another reason.
  */
 const selectorFailureOf = (step: BrowserStep, index: number, error: unknown): BrowserSelectorFailure | null => {
+  if (step.action === "expectHidden") return null;
   if (!("selector" in step)) return null;
   if (isStrictModeViolation(error)) return { index, action: step.action, selector: step.selector, kind: "strict_mode" };
   if (error instanceof StepTimeoutError && error.locator) {
@@ -651,6 +652,18 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
           throw new Error(`Expected ${step.selector} to be visible, but it was not.`);
         }
         return `Confirmed ${step.selector} is visible.`;
+      }
+      case "expectHidden": {
+        // DI-21.698. One hidden match beside a visible one does not hide the visible one.
+        const visible = page.locator(step.selector).filter({ visible: true });
+        await visible
+          .first()
+          .waitFor({ state: "hidden", timeout: timeoutMs })
+          .catch(async (error: unknown) => {
+            if (page.isClosed() || (await visible.count()) === 0) throw error;
+            throw new Error(`Expected ${step.selector} not to be shown, but it was still visible after ${limit}.`);
+          });
+        return `Confirmed ${step.selector} is not shown.`;
       }
       case "screenshot":
         throw new Error("The screenshot step runs through the camera, not runStep.");
