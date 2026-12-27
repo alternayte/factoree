@@ -82,3 +82,23 @@ export const sessionBudgetOf = (role: QaRole, leftUsd: number): number | null =>
   const budget = Math.min(SESSION_BUDGET_USD[role], role === "refuter" ? leftUsd : leftUsd - REFUTER_RESERVE_USD);
   return budget < MIN_QA_SESSION_USD ? null : budget;
 };
+
+/** One session of a sweep, as the reason of the sweep reads it. */
+export type EndedSession = Pick<QaSessionRecord, "role" | "repositoryFullName" | "areaId" | "findingId" | "status"> & { reason: string | null };
+
+/**
+ * DI-21.704. Why a sweep that ran out of work left some undone, or null when each piece of work gave
+ * a result. A piece of work has more than one session when a run took its sandbox, so only one with
+ * no finished session counts, with the reason of its last session. `sessions` is in start order.
+ */
+export const unfinishedWorkReason = (sessions: readonly EndedSession[]): string | null => {
+  const work = new Map<string, EndedSession[]>();
+  for (const session of sessions) {
+    const key = JSON.stringify([session.role, session.repositoryFullName, session.areaId, session.findingId]);
+    work.set(key, [...(work.get(key) ?? []), session]);
+  }
+  const lost = [...work.values()].filter((starts) => !starts.some((session) => session.status === "finished")).map((starts) => starts.at(-1)!);
+  if (lost.length === 0) return null;
+  const lines = new Set(lost.map((session) => `The ${session.role} of ${session.repositoryFullName}: ${session.reason ?? "it gave no reason."}`));
+  return `${lost.length === 1 ? "One session" : `${String(lost.length)} sessions`} gave no result, so the next sweep takes the work again. ${[...lines].join(" ")}`;
+};

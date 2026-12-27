@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseWork, type WorkInput, type WorkRepository } from "~/domain/qa-sweep/choose-work.js";
+import { chooseWork, unfinishedWorkReason, type EndedSession, type WorkInput, type WorkRepository } from "~/domain/qa-sweep/choose-work.js";
 import { localStorageState } from "~/domain/qa-sweep/local-storage-state.js";
 import type { QaAreaRecord } from "~/domain/qa-sweep/qa-sweep.js";
 import { judgeReplays, type ReplayRun } from "~/domain/qa-sweep/replay.js";
@@ -52,6 +52,22 @@ describe("the next session of a QA sweep (docs/specs/qa-sweep.md, Areas)", () =>
     expect(choose({ repositories: [repository("a", { mappedSha: null })], sessions: [{ ...mapper, status: "running" }] })).toBe("wait");
     // A mapper that failed does not start again in the same sweep.
     expect(choose({ repositories: [repository("a", { mappedSha: null })], sessions: [{ ...mapper, status: "failed" }] })).toBe("none");
+  });
+});
+
+// A sweep on the live install lost both mappers to runs and read "finished" with nothing explored and no reason.
+describe("the reason of a sweep that left work undone", () => {
+  const session = (repositoryFullName: string, status: EndedSession["status"], reason: string | null = null): EndedSession => ({ role: "mapper", repositoryFullName, areaId: null, findingId: null, status, reason });
+  const taken = "A run took the sandbox of the session.";
+
+  it("names each piece of work with no result, once", () => {
+    expect(unfinishedWorkReason([session("acme/shop", "taken", taken), session("acme/blog", "taken", taken), session("acme/shop", "taken", taken), session("acme/blog", "failed", "The mapper wrote no result.")])).toBe(
+      "2 sessions gave no result, so the next sweep takes the work again. The mapper of acme/shop: A run took the sandbox of the session. The mapper of acme/blog: The mapper wrote no result.",
+    );
+  });
+
+  it("says nothing when a later start finished the work", () => {
+    expect(unfinishedWorkReason([session("acme/shop", "taken", taken), session("acme/shop", "finished")])).toBeNull();
   });
 });
 
