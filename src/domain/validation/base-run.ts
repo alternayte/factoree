@@ -112,6 +112,19 @@ export const runsWithoutTestFiles = (assertion: Pick<ValidationAssertion, "metho
   assertion.testPath !== undefined &&
   !testFiles.map(normalizePath).includes(normalizePath(assertion.testPath));
 
+/**
+ * docs/specs/proof-without-a-page.md, DI-21.696. True when the base sprite holds every changed file
+ * of the patch. It then equals the change, so a check of those files cannot fail there.
+ */
+export const holdsWholePatch = (changedFiles: readonly string[], baseFiles: readonly string[]): boolean =>
+  changedFiles.length > 0 && changedFiles.every((file) => baseFiles.includes(file));
+
+/**
+ * DI-21.696. True for a `command` check that must fail on base. When the base sprite equals the
+ * change, it must read the base version of the test files. A `test` check stays with the files it names.
+ */
+export const readsBaseTestFiles = (assertion: Pick<ValidationAssertion, "method" | "onBase">): boolean => assertion.method === "command" && assertion.onBase === "fails";
+
 /** docs/specs/proof-without-a-page.md. One stored base outcome of one assertion. */
 export interface BaseOutcomeRecord {
   assertionKey: string;

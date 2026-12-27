@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - A follow-up run on an open pull request no longer marks a check "Not proven" because the pull request already holds the repair (DI-21.695). The refiner now compares with the base commit.
+- A change of test files only no longer marks a command check "Not proven" because the base sprite already holds the changed test files (DI-21.696). Factoree runs that check again with their base version.
 
 ## [0.50.6] - 2026-12-27
 

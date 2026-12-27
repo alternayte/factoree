@@ -28,6 +28,7 @@ import {
   baseOutcomeOf,
   BASE_OUTCOME_WORDS,
   BUILD_COMMAND_NAME,
+  readsBaseTestFiles,
   runsWithoutTestFiles,
   type BaseOutcome,
   type BaseOutcomeRecord,
@@ -110,6 +111,8 @@ export interface RunBaseChecksInput {
   timeoutMs: number;
   /** The files of the patch that the base sprite holds. Absent in an older history. */
   testFiles?: string[];
+  /** DI-21.696. True when the patch changes only the files in `testFiles`. Absent in an older history. */
+  patchHasOnlyTestFiles?: boolean;
   /** Round 2: the rewritten entries, with their result on the change. Round 1 reads the stored passing plan. */
   rewritten?: Array<{ entry: ValidationPlanEntry; change: { result: AssertionResult; reason: string } }>;
 }
@@ -321,15 +324,24 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
         const testFiles = input.testFiles ?? [];
         const failedIds = new Set(outcome.outcomes.filter((result) => result.result === "FAIL").map((result) => result.assertionId));
         const rerun = assertions.filter((assertion) => failedIds.has(assertion.id) && !absentTests.has(assertion.id) && runsWithoutTestFiles(assertion, testFiles));
+        // DI-21.696. A patch of test files only makes the base sprite equal to the change, so a command
+        // that must fail on base reads the base version of those files.
+        const passedIds = new Set(outcome.outcomes.filter((result) => result.result === "PASS").map((result) => result.assertionId));
+        const reread = input.patchHasOnlyTestFiles === true ? assertions.filter((assertion) => passedIds.has(assertion.id) && readsBaseTestFiles(assertion)) : [];
+        const aside = [...(buildFailed === true ? rerun : []), ...reread];
         const alone = new Map<string, AssertionOutcome>();
-        if (buildFailed === true && testFiles.length > 0 && rerun.length > 0) {
+        if (testFiles.length > 0 && aside.length > 0) {
           const registryMappings = await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId);
           const worktree = { ref, path: input.sprite.primaryPath };
           try {
             await withFilesAtHead({ sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings }, worktree, testFiles, async () => {
               const present: ValidationAssertion[] = [];
-              for (const assertion of rerun) {
-                const read = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath ?? ""}`] });
+              for (const assertion of aside) {
+                if (assertion.testPath === undefined) {
+                  present.push(assertion);
+                  continue;
+                }
+                const read = await dependencies.sandbox.exec(ref, { file: "test", args: ["-e", `${input.sprite.primaryPath}/${assertion.testPath}`] });
                 if (read.exitCode === 0) present.push(assertion);
               }
               if (present.length === 0) return;
@@ -342,7 +354,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
         }
         const results = outcome.outcomes.map((first) => {
           const again = alone.get(first.assertionId);
-          const result = again?.result === "PASS" ? again : first;
+          // A check that failed there counts only with a pass, and a check that passed only with a fail.
+          const result = again !== undefined && again.result === (first.result === "PASS" ? "FAIL" : "PASS") ? again : first;
           const absent = absentTests.has(result.assertionId);
           const kind = baseOutcomeOf(result.result, result.method, result.method === "test" ? buildFailed : null, !absent);
           const buildNotChecked = kind === "fails_on_base" && result.method === "test" && build === undefined;
@@ -354,9 +367,11 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
                 ? `The check gave no result on base: ${result.reason}`
                 : buildNotChecked
                   ? `${result.reason} The repository has no verify command named "${BUILD_COMMAND_NAME}", so the build was not checked.`
-                  : again === undefined
+                  : result !== again
                     ? result.reason
-                    : `The old code does not build with the test files of the change, so Factoree ran the check again on base without them. ${result.reason}`;
+                    : first.result === "PASS"
+                      ? `The change changes only test files, so Factoree ran the check again on base with the base version of them. ${result.reason}`
+                      : `The old code does not build with the test files of the change, so Factoree ran the check again on base without them. ${result.reason}`;
           return {
             assertionId: result.assertionId,
             outcome: kind,
