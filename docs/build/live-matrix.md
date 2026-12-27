@@ -155,7 +155,7 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 |---|---|---|---|---|---|---|---|---|
 | 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-132, c-dash#36, run 06c1015c | c825895e811372e5926057335384e583c1690613 |
 | 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#50, run 32bad9c2 (FAC-142, L4): open, auto-merge off, the state check names src/Anthology/ClientApp/package.json | c825895e811372e5926057335384e583c1690613 |
-| 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | not run | by hand |  |  |  |  |  |
+| 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | passed | by hand |  | 2026-12-27 | 0.50.6 | `draft`: anthology#49, run e811cc01 (FAC-137). `allow`: anthology#50, run 32bad9c2 (FAC-142, L4), which Factoree merged 1 minute after the policy changed | c825895e811372e5926057335384e583c1690613 |
 | 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-135, c-dash#41, run 60ddf5ca | c825895e811372e5926057335384e583c1690613 |
 | 6 | A patch that only reformats a test file is not marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-133, c-dash#38, run db624019 | c825895e811372e5926057335384e583c1690613 |
 | 7 | A patch that deletes a test file that still passes is marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-134, c-dash#40, run b4debcd6 | c825895e811372e5926057335384e583c1690613 |
@@ -557,7 +557,7 @@ Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.m
 | 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | not run | by hand |  |  |  |  |  |
 | 2 | A run with no context item of an authority class, no non-goal, no decision and no risk archives a change with no `design.md`. | not run | by hand |  |  |  |  |  |
 | 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | not run | by hand |  |  |  |  |  |
-| 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | not run | by hand |  |  |  |  |  |
+| 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#42 (setup 29710d54) merged; openspec 2.4.2 on a team change with a proposal and specs only: design is `ready`, apply requires `specs` only | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 
 ## operations-and-key-rotation
 
