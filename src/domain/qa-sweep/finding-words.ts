@@ -50,7 +50,7 @@ const verdictOf = (finding: Finding): string => {
   }
 };
 
-const checkWords = (step: Extract<BrowserStep, { action: "expectText" | "expectVisible" }>): string => (describeStep(step, { values: true }) ?? "").replace(/^Check that /, "");
+const checkWords = (step: Extract<BrowserStep, { action: "expectText" | "expectVisible" | "expectHidden" }>): string => (describeStep(step, { values: true }) ?? "").replace(/^Check that /, "");
 
 const expectedOf = ({ kind, entry }: Finding): string | null => {
   if (kind === "look" || entry === null) return null;

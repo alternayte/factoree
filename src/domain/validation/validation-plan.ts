@@ -39,6 +39,8 @@ export type BrowserStep =
   | { action: "reload" }
   | { action: "expectText"; selector: string; text: string }
   | { action: "expectVisible"; selector: string }
+  /** DI-21.698. Passes when no visible element matches. A check of what the page shows comes before it. */
+  | { action: "expectHidden"; selector: string }
   | { action: "screenshot"; name: string }
   | { action: "holdRequest"; url: string }
   | { action: "releaseRequests" }
@@ -55,7 +57,7 @@ export type FailRequestStatus = number | "network";
 export const HOLD_LIMIT_MS = 30_000;
 
 /** The steps that check the page. A hold must be followed by one of them before its release. */
-const CHECK_ACTIONS: ReadonlySet<BrowserStep["action"]> = new Set(["expectText", "expectVisible", "screenshot"]);
+const CHECK_ACTIONS: ReadonlySet<BrowserStep["action"]> = new Set(["expectText", "expectVisible", "expectHidden", "screenshot"]);
 
 /**
  * docs/specs/browser-network-control.md. The reason a request URL pattern is refused, or null for
@@ -355,6 +357,7 @@ const browserStepSchema = z.discriminatedUnion("action", [
     .object({ action: z.literal("expectText"), selector: z.string().min(1), text: z.string() })
     .strict(),
   z.object({ action: z.literal("expectVisible"), selector: z.string().min(1) }).strict(),
+  z.object({ action: z.literal("expectHidden"), selector: z.string().min(1) }).strict(),
   z.object({ action: z.literal("screenshot"), name: z.string().min(1) }).strict(),
   z.object({ action: z.literal("holdRequest"), url: z.string().min(1) }).strict(),
   z.object({ action: z.literal("releaseRequests") }).strict(),
@@ -639,8 +642,21 @@ export const parseValidationPlan = (
         if (!checked) {
           reasons.push(
             `The Validation Plan browser entry for "${entry.assertionId}" holds "${step.url}" at step ` +
-              `${index + 1}, but no expectText, expectVisible or screenshot step follows before the ` +
+              `${index + 1}, but no expectText, expectVisible, expectHidden or screenshot step follows before the ` +
               "release. A hold that checks nothing proves nothing.",
+          );
+        }
+      });
+      // DI-21.698. A page that is not there yet holds no element, so an expectHidden proves nothing
+      // before a check of what the page shows.
+      let shown = false;
+      entry.steps.forEach((step, index) => {
+        if (step.action === "goto" || step.action === "reload") shown = false;
+        if (step.action === "expectText" || step.action === "expectVisible") shown = true;
+        if (step.action === "expectHidden" && !shown) {
+          reasons.push(
+            `The Validation Plan browser entry for "${entry.assertionId}" holds expectHidden at step ${index + 1}, but no ` +
+              "expectText or expectVisible step comes before it on that page. A page that did not load yet also hides the element.",
           );
         }
       });

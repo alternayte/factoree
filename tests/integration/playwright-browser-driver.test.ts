@@ -398,6 +398,15 @@ describe("PlaywrightBrowserDriver", () => {
     expect(new URL(resolveGotoUrl(baseUrl, "/")).origin).toBe(new URL(baseUrl).origin);
   });
 
+  it("proves that an element is gone, and fails while one that matches is still visible", async () => {
+    const shown = { action: "expectVisible", selector: "#email" } as const;
+    const gone = await driver.run({ ...scenario, steps: [{ action: "goto", path: "/login" }, shown, { action: "expectHidden", selector: "#profile" }] });
+    expect(gone.passed).toBe(true);
+    const still = await driver.run({ ...scenario, stepTimeoutMs: 500, steps: [{ action: "goto", path: "/login" }, shown, { action: "expectHidden", selector: "input" }] });
+    expect(still.passed).toBe(false);
+    expect(still.failureReason).toContain("Expected input not to be shown, but it was still visible");
+  }, 60_000);
+
   it("records a page error and a 500 of the preview as faults, and changes no step result", async () => {
     const result = await driver.run({
       ...scenario,

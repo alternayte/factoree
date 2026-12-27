@@ -333,6 +333,15 @@ describe("parseValidationPlan", () => {
       ).toEqual([]);
     });
 
+    it("accepts expectHidden only after a check of what the same page shows", () => {
+      const shown = { action: "expectVisible", selector: "table" };
+      const gone = { action: "expectHidden", selector: "text=Sort by name" };
+      expect(reasonsOf([{ action: "goto", path: "/" }, shown, gone])).toEqual([]);
+      const reasons = reasonsOf([{ action: "goto", path: "/" }, shown, { action: "reload" }, gone]);
+      expect(reasons).toHaveLength(1);
+      expect(reasons[0]).toContain("holds expectHidden at step 4");
+    });
+
     it("rejects a hold that no check follows before its release", () => {
       const reasons = reasonsOf([
         { action: "goto", path: "/" },

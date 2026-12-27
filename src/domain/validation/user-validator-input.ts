@@ -72,6 +72,7 @@ export const PAGE_ENTRY_RULES: readonly string[] = [
   '- { "action": "reload" }',
   '- { "action": "expectText", "selector": string, "text": string } passes when the element contains the text. It waits up to the step limit for the text to appear, so an asynchronous state needs no extra wait',
   '- { "action": "expectVisible", "selector": string } waits up to the step limit for the element to become visible',
+  '- { "action": "expectHidden", "selector": string } passes when no visible element matches, and waits up to the step limit for the element to go. An expectText or expectVisible step on the same page must come before it. A statement that something is removed or is not shown needs this step: a check of the rest of the page also passes when the thing is still there',
   '- { "action": "screenshot", "name": string }',
   '- { "action": "holdRequest", "url": "**/api/configs" } holds each request of the page whose URL matches the glob until a releaseRequests step, or for at most 30 seconds. A glob may name any host, such as "https://api.example.com/v1/**" or "**/graphql". It matches the URL only, never the body. An expectText, expectVisible or screenshot step must follow before the release',
   '- { "action": "releaseRequests" } lets every held request go on to the backend',

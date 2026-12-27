@@ -364,8 +364,8 @@ export const renderNotProvenPrompt = (fields: NotProvenPromptFields): string =>
     ]),
     "Read the code of the change and the statement. For each entry above, write a sharper check that " +
       "passes on the change and gives on base the result that the refiner predicted: an http entry that reads the " +
-      "exact status or body the statement names, a command entry with expectOutputContains, or a probe " +
-      "entry that observes the state the statement names. A check may assert only what its statement states.",
+      "exact status or body the statement names, a command entry with expectOutputContains, a probe " +
+      "entry that observes the state the statement names, or a browser entry with expectHidden when the statement says that something is gone. A check may assert only what its statement states.",
     "",
     "Do not change, move or delete a file of the repository, in this session or in a command of a check. " +
       "Factoree compares the files with the change after your checks. When a file differs, Factoree puts it " +

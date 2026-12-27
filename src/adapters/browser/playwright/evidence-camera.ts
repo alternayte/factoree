@@ -178,8 +178,12 @@ interface Subject {
   text: string | null;
 }
 
+/** An element that is not there cannot be marked, so an expectHidden step has no subject. */
 const subjectOf = (step: BrowserStep): Subject | null =>
-  "selector" in step ? { selector: step.selector, text: step.action === "expectText" ? step.text.replace(/\s+/g, " ").trim() : null } : null;
+  "selector" in step && step.action !== "expectHidden" ? { selector: step.selector, text: step.action === "expectText" ? step.text.replace(/\s+/g, " ").trim() : null } : null;
+
+/** A check of an element that the picture can mark. */
+const isShownCheck = (step: BrowserStep): boolean => isCheckStep(step) && step.action !== "expectHidden";
 
 const labelOf = (step: BrowserStep): string => {
   const label = (describeStep(step, { values: false }) ?? "").replace(/\s+/g, " ");
@@ -251,7 +255,7 @@ export class EvidenceCamera {
   /** Called after each step that passed. */
   async afterStep(step: BrowserStep): Promise<void> {
     if (step.action !== "screenshot") this.lastPicture = null;
-    if (isCheckStep(step)) this.lastCheck = step;
+    if (isShownCheck(step)) this.lastCheck = step;
     if (step.action === "goto" || step.action === "reload") {
       this.lastCheck = null;
       this.lastAction = null;
@@ -266,7 +270,7 @@ export class EvidenceCamera {
    */
   async picture(timeoutMs: number, next: readonly BrowserStep[]): Promise<Uint8Array> {
     const end = next.findIndex((step) => !isCheckStep(step) && step.action !== "screenshot");
-    const following = (end < 0 ? next : next.slice(0, end)).find(isCheckStep) ?? null;
+    const following = (end < 0 ? next : next.slice(0, end)).find(isShownCheck) ?? null;
     const about = this.lastCheck ?? following;
     const subject = !this.options.mark || about === null ? null : subjectOf(about);
     const last = this.lastPicture;
