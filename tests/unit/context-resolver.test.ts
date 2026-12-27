@@ -246,6 +246,19 @@ describe("ContextResolver", () => {
     expect(discoverable.length).toBeGreaterThan(0);
   });
 
+  // Factoree adds up to three history files with each run, so history must never cost a test its place.
+  it("never preloads an OpenSpec change, and names only one whose path carries a topic", async () => {
+    const files: Record<string, string> = { "openspec/specs/retry/spec.md": "spec", "tests/retry.test.ts": "test" };
+    for (let index = 0; index < 30; index += 1) files[`openspec/changes/archive/2026-01-02-fac-${String(index)}-notification-retry/design.md`] = "history";
+    files["openspec/changes/archive/2026-01-02-fac-99-invoice/design.md"] = "history";
+    const { items } = (await build({ primary: files }).resolve(input())).contract;
+    const classOf = (path: string) => items.find((item) => item.reference.path === path)?.classification;
+    expect(classOf("openspec/specs/retry/spec.md")).toBe("required");
+    expect(classOf("tests/retry.test.ts")).toBe("required");
+    expect(classOf("openspec/changes/archive/2026-01-02-fac-7-notification-retry/design.md")).toBe("reference");
+    expect(classOf("openspec/changes/archive/2026-01-02-fac-99-invoice/design.md")).toBeUndefined();
+  });
+
   it("never promotes a single item that alone exceeds the required byte budget", async () => {
     const large = "notification ".repeat(CONTEXT_REQUIRED_MAX_BYTES / 4);
     const resolved = await build({
