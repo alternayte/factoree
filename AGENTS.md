@@ -175,3 +175,5 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - setup exam: a setup of 40 public repositories through a real install, scored against answer sheets. Avoid: gauntlet, setup benchmark, repository test.
 - answer sheet: the test count and the services of one exam repository, confirmed by a person before the pass. Avoid: expected result, ground truth, oracle.
 - exam pass: one run of the setup exam on one release and one sandbox provider. Avoid: exam run, round.
+- missing fact: a value that the ticket needs and only a person has, which Factoree asks for in Linear. Avoid: open question, unknown.
+- outside failure: a failed CI check that no change of the repository repairs, proven by a quote from its output. Avoid: flaky check, infra failure, external failure.

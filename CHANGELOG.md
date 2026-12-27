@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-27
+
 ### Added
 
 - A run asks in Linear for a fact that only a person has, such as a phone number, and continues with the reply (`docs/specs/missing-facts.md`, DI-21.701 and DI-21.702). Before, Factoree took "a person must supply it" as the answer and built nothing.
