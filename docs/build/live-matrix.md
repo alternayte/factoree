@@ -74,15 +74,15 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | not run | by hand |  |  |  |  |  |
-| 2 | The Linear team and the repository show nothing new after it. | not run | by hand |  |  |  |  |  |
+| 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: 5 past runs of c-dash, 2 models, 30 trials, 29 passed and 1 failed at a cost cap of 0.01 USD set for another test, each with repairs, cost and time | 17862591a369bd29c875d91929a42d424a4fb936 |
+| 2 | The Linear team and the repository show nothing new after it. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no new comment or attachment on the 5 tickets, and each new pull request of the time belongs to a real run | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
 | 4 | A past run whose ticket text changed is refused, and the page names the item. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-126 changed after its run, check of 08:32 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
-| 5 | A run where a person answered a question is refused with that reason. | not run | by hand |  |  |  |  |  |
+| 5 | A run where a person answered a question is refused with that reason. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-146, run 56f75ab1: "A person answered a question of the run.", check of 12:33 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
-| 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | not run | by hand |  |  |  |  |  |
-| 8 | The Runs list and the results show the same numbers before and after a benchmark. | not run | by hand |  |  |  |  |  |
-| 9 | The first real run after a benchmark starts from the same warm snapshot as before. | not run | by hand |  |  |  |  |  |
+| 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 56f75ab1 continued at 11:17:05 UTC while a trial of benchmark 339f16bb ran, and its refiner started at 11:17:24 | 17862591a369bd29c875d91929a42d424a4fb936 |
+| 8 | The Runs list and the results show the same numbers before and after a benchmark. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no trial is in the Runs list, and the ended runs rose from 53 to 84, the 31 real runs that ended and were not cancelled | 17862591a369bd29c875d91929a42d424a4fb936 |
+| 9 | The first real run after a benchmark starts from the same warm snapshot as before. | passed | by hand |  | 2026-12-27 | 0.51.0 | run 95b3e76e, alternayte/c-dash#52: each of its 4 sandboxes started from the snapshot that the repository had before benchmark 339f16bb, while the trials used others | 17862591a369bd29c875d91929a42d424a4fb936 |
 
 ## blocked-by-wait
 
@@ -202,7 +202,7 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44, run 605bd3e6 (FAC-138, label Bug): the title and the commit subject are the same `fix: … (FAC-138)` | 654bd80e79f5d90939d0b62e476b64d90538914b |
-| 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | not run | by hand |  |  |  |  |  |
+| 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74: the decisions of the run name the type feat and the label Feature | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
 | 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
@@ -531,7 +531,7 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 | 1 | A c-dash ticket that says "The ticket does not hold the number. Ask me for it." posts one Linear question with that sentence, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
 | 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | not run | by hand |  |  |  |  |  |
 | 3 | The proof pack lists the answer in the context as a human decision. | not run | by hand |  |  |  |  |  |
-| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74, alternayte/c-dash#53: the ticket left the place of a line open, and the run asked nothing | f931b464c49ca0742fb26581c4ac4435399de029 |
 | 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
 
 ## model-picker
@@ -756,10 +756,10 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257, alternayte/c-dash#54: PUT /api/settings gave 500 on base and 200 on the change, outcome Proven | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257: VAL-API-003, frozen with onBase passes, passed on both, outcome Holds | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
