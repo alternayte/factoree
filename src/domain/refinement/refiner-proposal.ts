@@ -127,6 +127,9 @@ const proposalSchemaOf = (criteriaLimit: number) =>
         .array(z.object({ key: z.string().min(1), changeRequested: z.boolean(), answer: z.string() }).strict())
         .max(REFINER_DECISION_ANSWERS_LIMIT)
         .default([]),
+      // docs/specs/outside-failures.md. The failed CI checks that no change repairs, each with the line of
+      // its output that states the cause. An older proposal names none.
+      outsideFailures: z.array(z.object({ key: z.string().min(1), quote: z.string() }).strict()).max(100).default([]),
       // docs/specs/refiner-context-search.md. The documents the implementer needs, each a ref the
       // refiner read through the context gateway, with why. Factoree freezes only a ref it recorded.
       context: z
@@ -234,6 +237,7 @@ export const REFINER_PROPOSAL_SCHEMA = [
   '  "edges": [{ "provider": string, "consumer": string, "file": string, "line": number }],',
   '  "conflicts": [{ "subject": string, "left": { "item": string, "quote": string }, "right": { "item": string, "quote": string } }],',
   '  "decisionAnswers": [{ "key": string, "changeRequested": boolean, "answer": string }],',
+  '  "outsideFailures": [{ "key": string, "quote": string }],',
   '  "context": [{ "ref": string, "reason": string }],',
   `  "commitType": { "type": ${COMMIT_TYPES.map((type) => `"${type}"`).join(" | ")}, "quote": string } | null,`,
   SPEC_CHANGES_SCHEMA_LINE,

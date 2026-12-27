@@ -61,8 +61,8 @@ export const RUN_STATUS_DOCS: Record<RunStatus, RunStatusDoc> = {
     holds: RETAINED,
   },
   ANSWERED: {
-    meaning: "A PR follow-up run answered the questions on the pull request and pushed no commit.",
-    action: "Read the answers on the pull request.",
+    meaning: "A PR follow-up run answered the questions on the pull request, or found that a CI check failed for a reason that no change repairs. It pushed no commit.",
+    action: "Read the answers on the pull request. For a failed check, remove the cause and run the check again.",
     holds: RETAINED,
   },
   STALE_BASE: {

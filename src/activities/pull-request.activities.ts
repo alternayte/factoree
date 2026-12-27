@@ -118,6 +118,7 @@ import {
   type ReviewAppHold,
   type ReviewThreadOnGitHub,
 } from "~/domain/pull-requests/review-apps.js";
+import { outsideFailureComment, outsideFailureFingerprint, type OutsideFailure } from "~/domain/refinement/outside-failures.js";
 import { CHECK_START_GRACE_MS, headCheckHolds, type HeadCheckHold } from "~/domain/pull-requests/head-checks.js";
 import {
   provenSaysoFindings,
@@ -315,6 +316,7 @@ const reviewStateOf = async (
  */
 const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string, inSet: boolean): string | null => {
   if (result.noCommit === "triage_kept_none") return "triage kept no finding";
+  if (result.noCommit === "outside_failure") return "a CI check failed for a reason outside this change, so a person must run it again";
   if (result.noCommit === "sayso_withdrew") return "the implementer contested each Sayso finding, and Sayso withdrew them";
   if (result.status === "ANSWERED") return "Factoree answered the question in its thread";
   if (result.status === "READY_FOR_HUMAN") return inSet ? "the change set pushed no commit to this pull request" : "the run pushed no commit to this pull request";
@@ -640,6 +642,9 @@ const runStartOf = async (
   };
 };
 
+/** The key of a failed CI check: its check run, or its commit status. */
+const ciKeyOf = (check: CheckOnCommit): string => (check.kind === "check_run" ? `check-${String(check.id)}` : `status-${check.name}`);
+
 /**
  * DI-21.208. One failed CI check as a finding: its output, its annotations, and the redacted tail of
  * its job log for a GitHub Actions check. A log or an annotation GitHub does not answer leaves only
@@ -679,7 +684,7 @@ const ciFindingOf = async (
     }
   }
   return {
-    key: check.kind === "check_run" ? `check-${String(check.id)}` : `status-${check.name}`,
+    key: ciKeyOf(check),
     name: check.name,
     appSlug: check.appSlug,
     conclusion: check.conclusion ?? "failure",
@@ -1625,6 +1630,28 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
   },
 
   /**
+   * docs/specs/outside-failures.md. Says on the pull request which CI checks no change repairs, and
+   * keeps each one, so a later event on the same head starts no run for it. The record comes first: a
+   * lost comment costs less than a second run.
+   */
+  async answerOutsideFailures(input: { tenantId: string; pullRequestId: string; headSha: string; failures: OutsideFailure[] }): Promise<void> {
+    const record = await dependencies.pullRequests.find(input.tenantId, input.pullRequestId);
+    if (record === null) return;
+    const origin = await dependencies.pullRequests.originFacts(input.tenantId, record.id);
+    await dependencies.pullRequests.addAnsweredFingerprints(input.tenantId, record.id, input.failures.map((failure) => outsideFailureFingerprint(input.headSha, failure.key)));
+    try {
+      await dependencies.reviews.comment(record.repositoryFullName, record.number, outsideFailureComment(input.failures), origin.githubInstallationId);
+    } catch (error) {
+      dependencies.logger.warn("the comment on an outside failure did not reach the pull request", {
+        pull_request: `${record.repositoryFullName}#${String(record.number)}`,
+        checks: input.failures.map((failure) => failure.name).join(", "),
+        error: String(error),
+        step: "outside_failure",
+      });
+    }
+  },
+
+  /**
    * docs/specs/pr-feedback-loop.md, DI-21.215. Answers each human decision on GitHub that asked a
    * question and changed nothing: in its thread, or as a conversation comment that quotes it. A Linear
    * decision is answered in the agent session by the run, so it is skipped here. A failed reply costs
@@ -2335,6 +2362,8 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
     const base = record.verifiedBaseSha === null ? [] : await dependencies.reviews.checksOnCommit(slug, record.verifiedBaseSha, installationId);
     const ciFindings: CiFinding[] = [];
     for (const check of failedCiChecks({ head: checks, base, reviewApps: apps, factoreeSlug: self })) {
+      // docs/specs/outside-failures.md. Factoree answered this run of the check. A new run of it has a new key.
+      if (answered.has(outsideFailureFingerprint(record.headSha, ciKeyOf(check)))) continue;
       ciFindings.push(await ciFindingOf(dependencies, slug, check, installationId, log));
     }
 

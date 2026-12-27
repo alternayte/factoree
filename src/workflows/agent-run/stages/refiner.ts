@@ -2,6 +2,7 @@ import { deprecatePatch, patched } from "@temporalio/workflow";
 import type { ProposeRefinementActivityOutput } from "~/activities/refinement.activities.js";
 import type { ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
 import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
+import type { FailedCheck, OutsideFailure } from "~/domain/refinement/outside-failures.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { factAnswerRequirement, missingFactPost, type FactAnswer, type MissingFact } from "../../../domain/refinement/missing-facts.js";
@@ -37,7 +38,15 @@ export interface RefinerOutcome {
  * The text the refiner reads. A PR follow-up run adds its human decisions (DI-21.215), and says that
  * the worktree holds the change of its pull request (DI-21.695).
  */
-export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[]; onOpenPullRequest?: boolean };
+export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[]; onOpenPullRequest?: boolean; failedChecks?: FailedCheckPlan };
+
+/** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run, and what the run does with the ones that no change repairs. It may end the run. */
+export interface FailedCheckPlan {
+  checks: FailedCheck[];
+  outside: (failures: OutsideFailure[]) => Promise<void>;
+  /** The goal that the later stages read, after `outside` ran. */
+  goalOf: (goal: string) => string;
+}
 
 /**
  * docs/specs/refiner-agent.md. A fresh refiner reads the work sprite and proposes what done means
@@ -94,6 +103,7 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           // docs/specs/missing-facts.md. The pull request of a PR follow-up run is open, so it takes each proposal.
           ...(source.onOpenPullRequest === true ? {} : { asksMissingFacts: true }),
           ...(factAnswers.length === 0 ? {} : { factAnswers }),
+          ...(source.failedChecks === undefined ? {} : { failedChecks: source.failedChecks.checks }),
           // docs/specs/openspec.md. The work item names the OpenSpec change of the run.
           workItemUrl: input.workItem.url ?? null,
           workItemTitle: input.workItem.title,
@@ -245,6 +255,8 @@ export const runRefiner = async (
   let proposal: Proposal;
   for (;;) {
     proposal = await propose(run, source, context, workspace, [...factAnswers]);
+    // docs/specs/outside-failures.md. Before the missing hosts: a host that only the CI check reaches stops nothing.
+    if (source.failedChecks !== undefined && (proposal.outsideFailures ?? []).length > 0) await source.failedChecks.outside(proposal.outsideFailures ?? []);
     // DI-21.48. A host the work needs and the allow list does not hold stops the Run before anything freezes.
     const missingHosts = proposal.missingHosts ?? [];
     if (missingHosts.length > 0) await workspace.failMissingHosts("refiner", missingHosts, context.primary.slug);

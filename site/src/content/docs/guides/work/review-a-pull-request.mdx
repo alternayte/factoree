@@ -77,6 +77,8 @@ Factoree also reads other [review apps](/reference/glossary/#review-app). It act
 
 A failed CI check starts a follow-up run when the same check does not fail on the base branch.
 
+A check can fail for a reason that no change repairs, such as a preview host that is full. Factoree then changes nothing for it. A comment on the pull request and a post in Linear quote the line of the log. Remove the cause, and run the check again.
+
 These automatic runs have a limit: **Automatic follow-ups per PR**, with the default 3. At the limit, Factoree posts "Needs your attention" and a person continues.
 
 ## Conflicts

@@ -586,6 +586,18 @@ Spec: [`docs/specs/operations-and-key-rotation.md`](../specs/operations-and-key-
 
 Line 7 is the restore drill. The drill takes the dumps with one run and one pull request open. It records what each open run, each PR workflow and each sandbox lease did after the restore, the PostgreSQL growth per run and the worker memory. The local drill of 2026-12-01 in `docs/build/restore-drill.md` proves the commands only.
 
+## outside-failures
+
+Spec: [`docs/specs/outside-failures.md`](../specs/outside-failures.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A pull request whose preview check fails because the preview host is full gets no commit, and the comment and the Linear response hold the line from the job log. | not run | by hand |  |  |  |  |  |
+| 2 | The state check of that head says that a CI check failed for a reason outside the change. | not run | by hand |  |  |  |  |  |
+| 3 | A later review with no new finding on the same head starts no run. | not run | by hand |  |  |  |  |  |
+| 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | not run | by hand |  |  |  |  |  |
+| 5 | A pull request with a failed unit test still gets a repair commit. | not run | by hand |  |  |  |  |  |
+
 ## own-proposals-and-parallel-runs
 
 Spec: [`docs/specs/own-proposals-and-parallel-runs.md`](../specs/own-proposals-and-parallel-runs.md).
