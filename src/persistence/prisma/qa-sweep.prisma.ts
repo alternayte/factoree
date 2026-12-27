@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { chooseWork, sessionBudgetOf, usedOf } from "~/domain/qa-sweep/choose-work.js";
+import { chooseWork, sessionBudgetOf, unfinishedWorkReason, usedOf } from "~/domain/qa-sweep/choose-work.js";
 import { defaultQaSettings, type QaSettings, type QaSettingsInput } from "~/domain/qa-sweep/qa-settings.js";
 import { SWEEP_DURATION_MS, utcDayStart, type CitedLine, type DismissReason, type ExpectationSource, type FindingKind, type FindingResult, type FindingState, type QaAreaRecord, type QaFindingRecord, type QaRole, type QaSessionRecord, type QaSessionStatus, type QaSweepRecord, type SweepStatus, type SweepTrigger, type SweptRepository, type Verdict } from "~/domain/qa-sweep/qa-sweep.js";
 import type { ReplayRun } from "~/domain/qa-sweep/replay.js";
@@ -178,7 +178,11 @@ export class PrismaQaSweepStore {
   }
 
   async endSweep(sweepId: string, status: Exclude<SweepStatus, "running">, reason: string | null, now: Date): Promise<void> {
-    await this.prisma.$transaction((tx) => this.end(tx, sweepId, status, reason, now));
+    await this.prisma.$transaction(async (tx) => {
+      // A sweep that finished with a reason stopped at a limit, and that reason says it.
+      const lost = status === "finished" && reason === null ? await tx.qaSession.findMany({ where: { sweepId }, orderBy: [{ startedAt: "asc" }, { id: "asc" }] }) : [];
+      await this.end(tx, sweepId, status, reason ?? unfinishedWorkReason(lost.map((row) => ({ ...toSession(row), reason: row.reason }))), now);
+    });
   }
 
   // Areas.
