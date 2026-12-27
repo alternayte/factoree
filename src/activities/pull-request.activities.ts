@@ -105,6 +105,7 @@ import {
   actionsJobIdOf,
   failedCiChecks,
   findingLabelOf,
+  failureAnnotations,
   logTailOf,
   reviewAppHolds,
   reviewAppsOf,
@@ -654,7 +655,7 @@ const ciFindingOf = async (
   let annotations: string[] = [];
   if (check.kind === "check_run" && check.id !== null) {
     try {
-      annotations = (await dependencies.reviews.annotations(slug, check.id, installationId)).map(
+      annotations = failureAnnotations(await dependencies.reviews.annotations(slug, check.id, installationId)).map(
         (annotation) =>
           `${annotation.path === null ? "" : `${annotation.path}${annotation.startLine === null ? "" : `:${String(annotation.startLine)}`}: `}` +
           `${annotation.title === null ? "" : `${annotation.title}: `}${annotation.message}`,

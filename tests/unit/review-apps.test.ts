@@ -3,6 +3,7 @@ import {
   actionsJobIdOf,
   failedCiChecks,
   findingLabelOf,
+  failureAnnotations,
   logTailOf,
   reviewAppHolds,
   reviewAppsOf,
@@ -143,6 +144,17 @@ describe("failed CI checks", () => {
     const tail = logTailOf(log).split("\n");
     expect(tail).toHaveLength(200);
     expect(tail[199]).toBe("line 299");
+  });
+
+  // c-dash#50: the preview host refused a port. Cleanup and a deprecation warning followed, and the run "repaired" the warning.
+  it("ends the log tail at the last error, and takes no warning as the reason of a failure", () => {
+    const log = ["build", "port 3000 was refused", "##[error]Process completed with exit code 1.", "Post job cleanup.", "##[warning]Node.js 20 is deprecated."].join("\n");
+    expect(logTailOf(log)).toBe("build\nport 3000 was refused\n##[error]Process completed with exit code 1.");
+    const annotation = (level: string | null, message: string) => ({ path: ".github", startLine: null, level, title: null, message });
+    expect(failureAnnotations([annotation("warning", "Node.js 20 is deprecated."), annotation("notice", "A new runner image."), annotation("failure", "Process completed with exit code 1."), annotation(null, "unknown")]).map((entry) => entry.message)).toEqual([
+      "Process completed with exit code 1.",
+      "unknown",
+    ]);
   });
 });
 
