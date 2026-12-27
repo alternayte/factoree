@@ -82,7 +82,7 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 | 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
 | 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 56f75ab1 continued at 11:17:05 UTC while a trial of benchmark 339f16bb ran, and its refiner started at 11:17:24 | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 8 | The Runs list and the results show the same numbers before and after a benchmark. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no trial is in the Runs list, and the ended runs rose from 53 to 84, the 31 real runs that ended and were not cancelled | 17862591a369bd29c875d91929a42d424a4fb936 |
-| 9 | The first real run after a benchmark starts from the same warm snapshot as before. | not run | by hand |  |  |  |  |  |
+| 9 | The first real run after a benchmark starts from the same warm snapshot as before. | passed | by hand |  | 2026-12-27 | 0.51.0 | run 95b3e76e, alternayte/c-dash#52: each of its 4 sandboxes started from the snapshot that the repository had before benchmark 339f16bb, while the trials used others | 17862591a369bd29c875d91929a42d424a4fb936 |
 
 ## blocked-by-wait
 
