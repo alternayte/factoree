@@ -74,14 +74,14 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | not run | by hand |  |  |  |  |  |
-| 2 | The Linear team and the repository show nothing new after it. | not run | by hand |  |  |  |  |  |
+| 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: 5 past runs of c-dash, 2 models, 30 trials, 29 passed and 1 failed at a cost cap of 0.01 USD set for another test, each with repairs, cost and time | 17862591a369bd29c875d91929a42d424a4fb936 |
+| 2 | The Linear team and the repository show nothing new after it. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no new comment or attachment on the 5 tickets, and each new pull request of the time belongs to a real run | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
 | 4 | A past run whose ticket text changed is refused, and the page names the item. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-126 changed after its run, check of 08:32 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
-| 5 | A run where a person answered a question is refused with that reason. | not run | by hand |  |  |  |  |  |
+| 5 | A run where a person answered a question is refused with that reason. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-146, run 56f75ab1: "A person answered a question of the run.", check of 12:33 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
-| 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | not run | by hand |  |  |  |  |  |
-| 8 | The Runs list and the results show the same numbers before and after a benchmark. | not run | by hand |  |  |  |  |  |
+| 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 56f75ab1 continued at 11:17:05 UTC while a trial of benchmark 339f16bb ran, and its refiner started at 11:17:24 | 17862591a369bd29c875d91929a42d424a4fb936 |
+| 8 | The Runs list and the results show the same numbers before and after a benchmark. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no trial is in the Runs list, and the ended runs rose from 53 to 84, the 31 real runs that ended and were not cancelled | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 9 | The first real run after a benchmark starts from the same warm snapshot as before. | not run | by hand |  |  |  |  |  |
 
 ## blocked-by-wait
