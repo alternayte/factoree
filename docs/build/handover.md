@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.51.1 keeps the warm snapshot of the default branch when a follow-up run works on an old base, signs an http check in as an account, and shows on the QA page why an issue is missing and which findings Factoree dropped (DI-21.707 to DI-21.710, migration `20261231172400_qa_issue_problem`, no drain mode).
+
 Release 0.51.0 asks in Linear for a fact that only a person has, and changes nothing for a CI check that no change repairs. It also keeps OpenSpec history out of the first context, says why a QA sweep left work undone, and reads only the errors of a failed CI check. Decisions DI-21.701 to DI-21.706, no migration, no drain mode. The live matrix rows of `missing-facts` and `outside-failures` are not run.
 
 Release 0.50.7 stops three causes of a false "Not proven" or "Base did not run" result, adds the browser step `expectHidden`, stops a check that expects a number of tests, and shows the decisions of Factoree on the run page (DI-21.695 to DI-21.700, no migration, no drain mode).
