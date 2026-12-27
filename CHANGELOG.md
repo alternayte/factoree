@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-27
+
 ### Fixed
 
 - A QA sweep repeats a defect behind a sign-in as the account that found it (DI-21.708). Before, each repeated API request was signed out, so a real defect read as "not reproduced". An API check of a run can sign in the same way.
