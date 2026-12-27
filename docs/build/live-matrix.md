@@ -781,15 +781,15 @@ Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | not run | by hand |  |  |  |  |  |
-| 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | passed | by hand |  | 2026-12-27 | 0.51.2 | sweep 9b47b468 ("Run now") explored 19 areas of anthology and c-dash. FAC-163 names only alternayte/anthology, and FAC-164 names only alternayte/c-dash | 1afd054d3e9b85d5d6aee5fbc3aafe22cb22cd1e |
+| 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | passed | by hand |  | 2026-12-27 | 0.51.2 | planted in c-dash: a one-word name answers 500 on PUT /api/settings. Finding 32f2736b failed 3 of 3 replays. It is an expectation, so "Create issue" delegated FAC-164. Run b975c484, c-dash#60: the same entry gives 500 on the base and 200 on the change | 1afd054d3e9b85d5d6aee5fbc3aafe22cb22cd1e |
 | 3 | A planted page error that leaves every step passing becomes a `fault`. | not run | by hand |  |  |  |  |  |
 | 4 | A planted fault that appears in 1 of 3 replays shows as `flaky` and gets no issue. | not run | by hand |  |  |  |  |  |
 | 5 | An `expectation` with no source does not appear, and one that cites a doc waits for a person. | not run | by hand |  |  |  |  |  |
 | 6 | With a cap that pays for one area, three sweeps after new commits explore three different areas. | not run | by hand |  |  |  |  |  |
 | 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
 | 8 | A repository with no preview shows its reason on the QA page. | passed | by hand |  | 2026-12-27 | 0.50.6 | sweep 6f47b785, alternayte/factoree-live-fixture | 1afd054d3e9b85d5d6aee5fbc3aafe22cb22cd1e |
-| 9 | A run that starts during a sweep gets its sandbox. | not run | by hand |  |  |  |  |  |
+| 9 | A run that starts during a sweep gets its sandbox. | passed | by hand |  | 2026-12-27 | 0.51.2 | run 03bc3b01 (FAC-163) started at 18:12 UTC during sweep 9b47b468, had its sandbox in 40 seconds and opened anthology#56 before the sweep ended | 1afd054d3e9b85d5d6aee5fbc3aafe22cb22cd1e |
 | 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
 | 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
 | 12 | A sweep after a dismissal does not show the same finding again. | not run | by hand |  |  |  |  |  |
