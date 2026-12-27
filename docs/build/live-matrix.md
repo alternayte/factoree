@@ -568,7 +568,7 @@ Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.m
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#46, run b3d11972: `design.md` holds both refiner answers under Decisions, and Factoree validates the change with `--strict` before the archive | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 | 2 | A run with no context item of an authority class, no non-goal, no decision and no risk archives a change with no `design.md`. | not run | by hand |  |  |  |  |  |
-| 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | not run | by hand |  |  |  |  |  |
+| 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#47, runs 3d04ad9b and ada28ca5 (FAC-148): one archived change, whose Decisions hold the first implied criterion ("0 users") and the new one ("0 of 4 users") | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 | 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#42 (setup 29710d54) merged; openspec 2.4.2 on a team change with a proposal and specs only: design is `ready`, apply requires `specs` only | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 
 ## operations-and-key-rotation
@@ -1257,7 +1257,7 @@ Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
 | 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-144: run 2c5b5ee3 (VALIDATION_BLOCKED) and its recovery run 53edbd62 (VALIDATION_FAILED). The Linear post names both and asks for a reply, and no third run started | 334160920b783463bb58190657806139ae3524c3 |
 | 3 | A run stopped by a person, or ended by its cost cap, starts no recovery run. | not run | by hand |  |  |  |  |  |
 | 4 | An answer given 3 hours after the question continues the run on a product with a 90 minute limit. | not run | by hand |  |  |  |  |  |
-| 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | not run | by hand |  |  |  |  |  |
+| 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#54, run b3b8d3bd (FAC-149) at L4: the pull request stays open, and the state check says "CI check optional-check failed (failure)" | 334160920b783463bb58190657806139ae3524c3 |
 | 6 | Turning on "Allow auto-merge" in the repository turns on auto-merge for an open L4 pull request within 6 hours. | not run | by hand |  |  |  |  |  |
 
 ## validator-prompt-facts
