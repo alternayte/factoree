@@ -77,6 +77,8 @@ export interface QaSweepView extends QaSweepRecord {
   costUsd: number;
   areas: string[];
   findings: number;
+  /** DI-21.710. What a session that ended well left out, such as a finding that Factoree dropped. */
+  notes: Array<{ area: string | null; repositoryFullName: string; note: string }>;
 }
 
 /** The origin of the video of a finding, beside its screenshots. */
@@ -531,7 +533,7 @@ export class PrismaQaSweepStore {
       where: { tenantId, ...(productId === undefined ? {} : { productId }) },
       orderBy: { startedAt: "desc" },
       take: limit,
-      include: { product: { select: { name: true } }, sessions: { select: { role: true, costUsd: true, status: true, area: { select: { name: true } } } }, _count: { select: { findings: true } } },
+      include: { product: { select: { name: true } }, sessions: { select: { role: true, costUsd: true, status: true, reason: true, repositoryFullName: true, area: { select: { name: true } } }, orderBy: [{ startedAt: "asc" }, { id: "asc" }] }, _count: { select: { findings: true } } },
     });
     return rows.map((row) => ({
       ...toSweep(row),
@@ -539,6 +541,7 @@ export class PrismaQaSweepStore {
       costUsd: row.sessions.reduce((sum, session) => sum + (session.costUsd ?? 0), 0),
       areas: [...new Set(row.sessions.flatMap((session) => (session.role === "explorer" && session.status === "finished" && session.area !== null ? [session.area.name] : [])))],
       findings: row._count.findings,
+      notes: row.sessions.flatMap(({ status, reason, repositoryFullName, area }) => (status === "finished" && reason !== null ? [{ area: area?.name ?? null, repositoryFullName, note: reason }] : [])),
     }));
   }
 

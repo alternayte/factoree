@@ -215,6 +215,20 @@ function Sweeps({ sweeps, showProduct }: { sweeps: Sweep[]; showProduct: boolean
           </li>
         ))}
       </ul>
+      {sweep.notes.length === 0 ? null : (
+        <details>
+          <summary className="link cursor-pointer text-sm">Show what Factoree left out ({sweep.notes.length})</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {sweep.notes.map((entry, index) => (
+              <li key={index} className="max-w-[75ch] text-sm break-words text-body">
+                <span className="text-ink">{entry.area ?? "The list of areas"}</span> <span className="t-hint font-mono">{entry.repositoryFullName}</span>
+                <br />
+                {entry.note}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </li>
   );
   return (

@@ -48,6 +48,8 @@ const sweepSchema = z.object({
   /** The names of the areas that it explored. */
   areas: z.array(z.string()),
   findings: z.number(),
+  /** What Factoree left out of the result of an area, with the reason. An entry with no area is about the list of areas. */
+  notes: z.array(z.object({ area: z.string().nullable(), repositoryFullName: z.string(), note: z.string() })),
   startedAt: z.string(),
   endedAt: z.string().nullable(),
 });
@@ -300,7 +302,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       if (!tenant) return reply.code(404).send({ error: "tenant not found" });
       const rows = await sweeps.sweeps(tenant.id, query.data.productId, MAX_SWEEPS);
       return reply.send({
-        sweeps: rows.map(({ id, productId, productName, status, trigger, reason, costUsd, costCapUsd, repositories, areas, findings, startedAt, endedAt }) => ({ id, productId, productName, status, trigger, reason, costUsd, costCapUsd, repositories, areas, findings, startedAt: startedAt.toISOString(), endedAt: iso(endedAt) })),
+        sweeps: rows.map(({ id, productId, productName, status, trigger, reason, costUsd, costCapUsd, repositories, areas, findings, notes, startedAt, endedAt }) => ({ id, productId, productName, status, trigger, reason, costUsd, costCapUsd, repositories, areas, findings, notes, startedAt: startedAt.toISOString(), endedAt: iso(endedAt) })),
         counts: await sweeps.counts(tenant.id, query.data.productId),
       });
     },
