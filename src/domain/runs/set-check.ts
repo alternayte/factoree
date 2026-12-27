@@ -3,7 +3,7 @@ import type { BrowserLimits } from "~/domain/validation/browser-limits.js";
 import type { PlanTargetRules } from "~/domain/validation/validation-plan.js";
 import type { ProcessRef, Sandbox, SandboxRef } from "./sandbox.js";
 import { pauseServices, startServices, type FakeService, type StackHosts } from "./services.js";
-import { PreviewStartError, startPreview, stopPreview, type PreviewHandle, type ReadinessProbe } from "./preview.js";
+import { previewProxyPort, PreviewStartError, startPreview, stopPreview, type PreviewHandle, type ReadinessProbe } from "./preview.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 
 /**
@@ -155,7 +155,10 @@ export const wireTargets = (
     };
     for (const name of group) {
       const port = previewPortOf(byName.get(name)?.preview ?? null);
-      if (port !== null) claim(port, `the preview of ${name}`);
+      if (port === null) continue;
+      claim(port, `the preview of ${name}`);
+      // DI-21.712. Two preview ports 4536 apart share a proxy port.
+      claim(previewProxyPort(port), `the preview proxy of ${name}`);
     }
     for (const pair of pairs.filter((candidate) => group.includes(candidate.consumer))) {
       for (const port of pair.ports) claim(port, `the fake "${pair.fake}" of ${pair.consumer}`);

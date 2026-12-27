@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- A preview starts when an outgoing connection of the sandbox holds port `preview port + 30000` (DI-21.712). Before, the preview proxy could exit, and the run ended VALIDATION_BLOCKED. The reason now holds the error of the proxy.
 - A QA sweep keeps a finding that cites the README or a doc (DI-21.711). Before, Factoree looked for the file at the place where the explorer saw its copy, did not find it, and dropped the finding.
 
 ## [0.51.1] - 2026-12-27

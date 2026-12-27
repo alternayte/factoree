@@ -62,6 +62,12 @@ const defaultSleep = (ms: number): Promise<void> =>
 const buildLog = (redactor: Redactor, stdout: string, stderr: string): string =>
   redactor.redactText(`--- stdout ---\n${stdout}\n--- stderr ---\n${stderr}\n`);
 
+/** The last line a process wrote on stderr, so the reason of a failure says why it ended. */
+const lastLineOf = (redactor: Redactor, stderr: string): string => {
+  const line = stderr.trim().split("\n").at(-1)!.trim().slice(0, BODY_EXCERPT_CHARS);
+  return line === "" ? "" : ` It wrote: ${redactor.redactText(line)}`;
+};
+
 /** Ready means the probe returned a status from 200 to 399. SDD section 37 rule 5. */
 const isReady = (result: { status: number; body?: string } | null): boolean =>
   result !== null && result.status >= 200 && result.status < 400;
@@ -106,11 +112,16 @@ const lastPollSentence = (input: StartPreviewInput, probeUrl: string, result: { 
 /** docs/specs/preview-host-and-e2b-egress.md. The root-owned preview proxy in the sandbox image. */
 export const PREVIEW_PROXY = "/opt/factoree/bin/factoree-preview-proxy";
 
+/** DI-21.712. Linux gives 32768 to 60999 to outgoing connections, and the Docker of the sandbox takes 28000 to 32767. */
+const FIRST_PROXY_PORT = 61_000;
+const PROXY_PORTS = 65_536 - FIRST_PROXY_PORT;
+
 /**
- * docs/specs/preview-host-and-e2b-egress.md. The port the preview proxy of one preview port
- * listens on. It is fixed, so the validator prompt names the URL before the preview starts.
+ * docs/specs/preview-host-and-e2b-egress.md, DI-21.712. The port the preview proxy of one preview
+ * port listens on. It is fixed, so the validator prompt names the URL before the preview starts. No
+ * outgoing connection can hold it, and it never equals the preview port.
  */
-export const previewProxyPort = (port: number): number => (port <= 35_535 ? port + 30_000 : port - 30_000);
+export const previewProxyPort = (port: number): number => FIRST_PROXY_PORT + (port % PROXY_PORTS);
 
 /** The sandbox that owns the ref, so a provider list answers with the capabilities of its provider. */
 const ownerOf = async (sandbox: Sandbox, ref: SandboxRef): Promise<Sandbox> =>
@@ -221,7 +232,7 @@ export const startPreview = async (input: StartPreviewInput): Promise<PreviewHan
         const proxy = await input.sandbox.readProcess(input.ref, proxyRef);
         if (!proxy.running) {
           throw new PreviewStartError(
-            `The preview proxy on port ${String(proxyPort)} exited.`,
+            `The preview proxy on port ${String(proxyPort)} exited.${lastLineOf(input.redactor, proxy.stderr)}`,
             "exited",
             buildLog(input.redactor, proxy.stdout, proxy.stderr),
           );
