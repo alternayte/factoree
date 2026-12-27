@@ -12,6 +12,8 @@ import {
   decisionContextLines,
   decisionPlace,
   earlyFindingOfProven,
+  failedCheckOf,
+  goalWithoutOutsideFailures,
   findingPlace,
   followUpParts,
   isProven,
@@ -20,6 +22,7 @@ import {
   namedFindingLines,
   renderPrFollowUpDescription,
 } from "../../../domain/pull-requests/pr-follow-up.js";
+import { outsideFailureResponse, type OutsideFailure } from "../../../domain/refinement/outside-failures.js";
 import { saysoFindingKey } from "../../../domain/review/sayso.js";
 import type { PullRequestFollowUpFacts } from "../stages/proof-pack.js";
 import { activities, pullRequestReplyActivities } from "../activities.js";
@@ -217,7 +220,10 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     decisions,
     sayso: saysoKeysOf(followUp, parts.reviewAppFindings),
   };
-  const proofPack = {
+  /** docs/specs/outside-failures.md. The failed CI checks that the run repairs. The refiner stage drops the ones that no change repairs. */
+  let ciToRepair = parts.ciFindings;
+  const nothingElseToRepair = (): boolean => keptFindings.length === 0 && ciToRepair.length === 0 && followUp.baseUpdate === undefined && deployFailureFindings(input).length === 0;
+  const proofPack: PullRequestFollowUpFacts & Required<Pick<PullRequestFollowUpFacts, "droppedFindings">> = {
     contractRevision: followUp.contractRevision,
     trigger: followUp.trigger,
     startedBy: followUp.trigger === "base" ? followUp.baseBranch : followUp.trigger === "human" ? deciders(followUp) : automaticSources(followUp),
@@ -329,11 +335,41 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
           await notify(() => pullRequestReplyActivities.answerHumanDecisions({ tenantId: input.tenantId, pullRequestId: followUp.pullRequestId, answers: questions }));
           // DI-21.215. Questions only, and nothing else to repair: the run answered, and it pushes nothing.
           const nothingElse =
-            handled.decisions.length === 0 && keptFindings.length === 0 && parts.ciFindings.length === 0 && followUp.baseUpdate === undefined && deployFailureFindings(input).length === 0;
+            handled.decisions.length === 0 && nothingElseToRepair();
           if (nothingElse) return await run.answer(answeredResponse(followUp.url, questions));
           await run.progress(answersProgress(followUp.url, questions));
         },
       };
+  /**
+   * docs/specs/outside-failures.md. Factoree says on the pull request which checks no change repairs. With
+   * nothing else to do the run ends here. Else it repairs nothing for them and lists each one.
+   */
+  let outsideFailures: OutsideFailure[] = [];
+  const outside = async (failures: OutsideFailure[]): Promise<void> => {
+    outsideFailures = failures;
+    const keys = new Set(failures.map((failure) => failure.key));
+    const dropped = ciFindingLines(ciToRepair.filter((finding) => keys.has(finding.key)));
+    ciToRepair = ciToRepair.filter((finding) => !keys.has(finding.key));
+    await notify(() => pullRequestReplyActivities.answerOutsideFailures({ tenantId: input.tenantId, pullRequestId: followUp.pullRequestId, headSha: followUp.headSha, failures }));
+    if (decisions.length === 0 && nothingElseToRepair()) {
+      try {
+        await run.answer(outsideFailureResponse(followUp.url, failures));
+      } catch (error) {
+        if (error instanceof RunEnded) error.result = { ...error.result, noCommit: "outside_failure" };
+        throw error;
+      }
+    }
+    for (const line of dropped) initialFindings.splice(initialFindings.indexOf(line), 1);
+    if (ciToRepair.length === 0) delete proofPack.ciFailures;
+    else proofPack.ciFailures = ciToRepair.map((finding) => finding.name);
+    for (const failure of failures) {
+      await run.takeDecision({
+        kind: "dropped",
+        statement: `did not repair the failed CI check "${failure.name}"`,
+        reason: `its output says "${failure.quote}", and no change of the repository repairs that`,
+      });
+    }
+  };
   /**
    * Issue #157, DI-21.363, DI-21.370. After an L0 report could end the run and before the work sprite,
    * the referenced findings go to their own triage. The refiner reads each verdict under the decision
@@ -365,6 +401,7 @@ export const prFollowUpRun = async (run: Run, followUp: PrFollowUpInput): Promis
     return await runChange(run, {
     ...(decisionPlan === undefined ? {} : { decisions: decisionPlan }),
     ...(beforeRefiner === undefined ? {} : { beforeRefiner }),
+    ...(parts.ciFindings.length === 0 ? {} : { failedChecks: { checks: parts.ciFindings.map(failedCheckOf), outside, goalOf: (goal: string) => goalWithoutOutsideFailures(goal, parts.ciFindings, outsideFailures) } }),
     description,
     primaryRepository: followUp.repositoryFullName,
     targets: () => ({

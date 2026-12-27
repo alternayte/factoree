@@ -101,6 +101,43 @@ describe("the human decisions of a PR follow-up run", () => {
     expect(harness.handledThreadCalls.at(-1)?.decisions.map((decision) => decision.key)).toEqual([change.key]);
   });
 
+  // docs/specs/outside-failures.md.
+  const failedCi = (key: string, name: string, logTail: string) => ({ key, name, appSlug: "github-actions", conclusion: "failure", summary: "", annotations: [], logTail, detailsUrl: null });
+  const preview = failedCi("check-1", "preview", "building\n##[error]port 3000 was refused by the preview host");
+  const unit = failedCi("check-2", "unit", "##[error]expected 2 to be 3");
+  const outside = { key: "check-1", name: "preview", quote: "port 3000 was refused by the preview host" };
+
+  it("changes nothing for a CI check that no change repairs, also when the refiner names its host", async () => {
+    const runId = "run-outside-only";
+    harness.refinerOutcomes.set(runId, { ...proposed([]), outsideFailures: [outside], missingHosts: [{ host: "preview.example.com", reason: "the preview check needs it" }] });
+
+    const result = await harness.runWorker(async () =>
+      (await harness.start("outside-only", { prFollowUp: { ...followUp([]), trigger: "automatic", ciFindings: [preview] } })).result(),
+    );
+
+    expect(result.status).toBe("ANSWERED");
+    expect(result.noCommit).toBe("outside_failure");
+    expect(harness.refinerCalls.find((call) => call.runId === runId)?.failedChecks?.[0]?.output).toContain("port 3000 was refused");
+    expect(harness.outsideFailureCalls.at(-1)).toMatchObject({ pullRequestId: "pull-request-1", headSha: "f".repeat(40), failures: [outside] });
+    expect(harness.implementCalls.filter((call) => call.runId === runId)).toHaveLength(0);
+    expect(harness.postedFinalResponses.at(-1)).toContain(outside.quote);
+  });
+
+  it("repairs the other failed check and leaves the outside one out of the repair", async () => {
+    const runId = "run-outside-mixed";
+    harness.refinerOutcomes.set(runId, { ...proposed([]), outsideFailures: [outside] });
+
+    const result = await harness.runWorker(async () =>
+      (await harness.start("outside-mixed", { prFollowUp: { ...followUp([]), trigger: "automatic", ciFindings: [preview, unit] } })).result(),
+    );
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    const goal = harness.implementCalls.find((call) => call.runId === runId)?.goal;
+    expect(goal).toContain("expected 2 to be 3");
+    expect(goal).toContain("No change of this repository repairs this check.");
+    expect(goal).not.toContain("port 3000 was refused");
+  });
+
   // Issue #157, DI-21.316, DI-21.363 and DI-21.370. A label in a decision is a reference. Every open
   // referenced finding goes to a triage before the refiner, and the refiner reads each verdict under
   // the decision that references it, never as a defect to repair, so the decision stays the

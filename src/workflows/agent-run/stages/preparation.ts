@@ -54,7 +54,7 @@ export class Workspace {
     private readonly startPoint: StartPoint,
     readonly targetsOpen: boolean,
     readonly bases: TargetBase[],
-    readonly goal: string,
+    public goal: string,
     /** DI-21.303. The conflicted merge of a bring-current PR follow-up run, or null. */
     private readonly mergeConflict: MergeConflictFacts | null = null,
   ) {

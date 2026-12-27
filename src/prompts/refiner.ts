@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@23";
+export const REFINER_PROMPT_VERSION = "refiner@24";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -48,6 +48,8 @@ export interface RefinerPromptFields {
    * pull request over the base commit. Absent for every other run.
    */
   onOpenPullRequest?: boolean;
+  /** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run. Absent or empty for every other run. */
+  failedChecks?: Array<{ key: string; name: string }>;
   /** docs/specs/missing-facts.md. True when Factoree can ask a person for a fact. Absent for a PR follow-up run. */
   asksMissingFacts?: boolean;
   /**
@@ -152,6 +154,29 @@ const decisionsSection = (decisions: RefinerDecisionLine[]): string[] =>
         ),
       ];
 
+/** docs/specs/outside-failures.md. The failed CI checks, and when one of them needs no change. */
+const failedChecksSection = (checks: Array<{ key: string; name: string }>): string[] =>
+  checks.length === 0
+    ? []
+    : [
+        section(
+          "Failed CI checks",
+          [
+            "These checks failed on the pull request. The Work Item holds the output of each one.",
+            ...checks.map((check) => `- key \`${check.key}\`: ${check.name.replace(/\s+/g, " ").trim()}`),
+            "",
+            "Read the error in the output of each check, and decide whether a change of this repository can repair its cause.",
+            "A failed test, build, lint or type check is a defect to repair, and so is a fault in a file of this repository. Propose the criteria for it.",
+            "A cause outside the repository is one that no code change repairs: a host that is full, down or unreachable, a used-up quota, an expired credential, or a fault of the CI service. " +
+              "Add one entry under `outsideFailures` for such a check: its `key`, and as `quote` the one line of its output that states the cause, copied exactly. " +
+              "Factoree looks for the quote in the output. \"Process completed with exit code 1\" states no cause.",
+            "For a check under `outsideFailures`, propose no criterion, and do not name its host under `missingHosts`: the sandbox does not run the check.",
+            "A warning in the output is not the cause of a failure. Propose no criterion for a warning.",
+            "When you are not sure, treat the check as a defect to repair.",
+          ].join("\n"),
+        ),
+      ];
+
 /**
  * docs/specs/proof-without-a-page.md, DI-21.695. A PR follow-up run starts from the base commit with the
  * diff of the pull request staged, and the base run reads the base commit alone.
@@ -233,6 +258,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         ]),
     ...(fields.onOpenPullRequest === true ? [openPullRequestSection(fields.targetRepositories?.map((target) => target.path) ?? [fields.primaryRepositoryPath])] : []),
     ...decisionsSection(fields.humanDecisions ?? []),
+    ...failedChecksSection(fields.failedChecks ?? []),
     ...((fields.openSpec ?? []).length === 0 ? [] : [openSpecSection(fields.openSpec ?? [])]),
     section("Skills", list(fields.skills, "None.")),
     ...(fields.egress === undefined || fields.egress === null
@@ -298,6 +324,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         ...targetRules(fields.siblingRepositories ?? [], fields.targetRepositories?.length ?? 1),
         "Leave `targets` and `edges` empty when no rule above asks for them.",
         "Leave `decisionAnswers` empty, and `decisions` of each criterion empty, when no section \"Human decisions on the pull request\" is above.",
+        ...((fields.failedChecks ?? []).length === 0 ? ["Leave `outsideFailures` empty."] : []),
         ...(fields.contextSearch === undefined ? ["Leave `context` empty."] : []),
         ...((fields.openSpec ?? []).length === 0 ? ["Leave `specChanges` empty."] : []),
         ...(fields.commitType === true

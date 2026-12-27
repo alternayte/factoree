@@ -8,6 +8,7 @@
  */
 import type { HiddenText } from "~/domain/context/hidden-text.js";
 import type { PullRequestEvent } from "./pull-request-event.js";
+import type { FailedCheck, OutsideFailure } from "../refinement/outside-failures.js";
 import type { DecisionCriterion } from "../refinement/refiner-proposal.js";
 import { saysoProofText, type EarlyFinding } from "../review/sayso.js";
 import type {
@@ -477,6 +478,13 @@ export const decisionBodyWithFindings = (decision: HumanDecision): string => {
 /** The most characters of a CI log tail the work item text carries. */
 const MAX_LOG_TAIL_CHARACTERS = 6_000;
 
+/** docs/specs/outside-failures.md. The output of one failed CI check that the run receives, for the quotes of the refiner. */
+export const failedCheckOf = (finding: CiFinding): FailedCheck => ({
+  key: finding.key,
+  name: finding.name,
+  output: [finding.summary, ...finding.annotations, (finding.logTail ?? "").slice(-MAX_LOG_TAIL_CHARACTERS)].join("\n"),
+});
+
 /** DI-21.208. The work item lines of one failed CI check: its output, its annotations and its log tail. */
 const ciFindingSection = (finding: CiFinding): string[] => [
   `### ${finding.name} (${finding.conclusion})`,
@@ -488,6 +496,20 @@ const ciFindingSection = (finding: CiFinding): string[] => [
     : ["The last lines of the job log:", "", "```", finding.logTail.slice(-MAX_LOG_TAIL_CHARACTERS), "```", ""]),
   ...(finding.detailsUrl === null ? [] : [`Details: ${finding.detailsUrl}`, ""]),
 ];
+
+/**
+ * docs/specs/outside-failures.md. The goal after the refiner named the outside failures: the section of
+ * each one says to leave it. A log line that reads as a heading can split a section, so a section that
+ * the goal does not hold whole gets its sentence at the end.
+ */
+export const goalWithoutOutsideFailures = (goal: string, findings: readonly CiFinding[], failures: readonly OutsideFailure[]): string =>
+  failures.reduce((text, failure) => {
+    const finding = findings.find((candidate) => candidate.key === failure.key);
+    if (finding === undefined) return text;
+    const section = ciFindingSection(finding).join("\n").trimEnd();
+    const left = `### ${finding.name} (${finding.conclusion})\n\nNo change of this repository repairs this check. Do not repair it, and change no file for it.`;
+    return text.includes(section) ? text.replace(section, () => left) : `${text}\n\n${left}`;
+  }, goal);
 
 /**
  * The work item text of a PR follow-up run. A human decision outranks every other sentence, as a
@@ -545,7 +567,7 @@ export const renderPrFollowUpDescription = (input: {
       : [
           "## Checks that failed on the pull request head",
           "",
-          "These repository CI checks failed on the head, and they pass on the base. Each one is a defect to repair. Make each check pass.",
+          "These repository CI checks failed on the head, and they pass on the base. Repair the cause of each one, so that the check passes. A warning in the output is not the cause.",
           "",
           ...parts.ciFindings.flatMap(ciFindingSection),
         ];

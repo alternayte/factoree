@@ -271,6 +271,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   /** DI-21.370. Every `recordTriageSkipped` call, in order. */
   const triageSkippedCalls: Array<{ runId: string; findings: number; reason: string }> = [];
   // docs/specs/pr-feedback-loop.md, DI-21.215 and DI-21.216. The answers and the thread replies a PR follow-up run sends.
+  const outsideFailureCalls: Array<{ pullRequestId: string; headSha: string; failures: Array<{ key: string; quote: string }> }> = [];
   const decisionAnswerCalls: Array<{ pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }> = [];
   const handledThreadCalls: Array<{ pullRequestId: string; commitSha: string; kept: unknown[]; decisions: Array<{ key: string }>; unfixed?: string[] }> = [];
   const checkedHeads: Array<{ runId: string; headSha: string; withdrawnFindings?: readonly string[] }> = [];
@@ -1236,6 +1237,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       droppedReplyCalls.push(activityInput);
       return { answered: activityInput.dropped.length };
     },
+    answerOutsideFailures: async (activityInput: { pullRequestId: string; headSha: string; failures: Array<{ key: string; quote: string }> }): Promise<void> => {
+      activityOrder.push("answerOutsideFailures");
+      outsideFailureCalls.push(activityInput);
+    },
     answerHumanDecisions: async (activityInput: { pullRequestId: string; answers: Array<{ decision: { key: string }; answer: string }> }) => {
       activityOrder.push("answerHumanDecisions");
       decisionAnswerCalls.push(activityInput);
@@ -1525,6 +1530,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     triageHangs,
     triageCalls,
     decisionAnswerCalls,
+    outsideFailureCalls,
     handledThreadCalls,
     checkedHeads,
     triagePrepared,

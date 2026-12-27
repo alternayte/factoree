@@ -120,9 +120,10 @@ export interface AgentRunWorkflowResult {
    * docs/specs/pr-live-state.md, DI-21.404. A PR follow-up run whose triage kept no finding, and that
    * so ended with no commit. The PR workflow shows it on the state check. Absent for every other run.
    * docs/specs/sayso-integration.md, DI-21.682: `sayso_withdrew` is a run whose implementer contested each
-   * finding, and Sayso withdrew them all, so the code stays as it is.
+   * finding, and Sayso withdrew them all, so the code stays as it is. docs/specs/outside-failures.md:
+   * `outside_failure` is a run whose failed CI checks no change repairs, with nothing else to do.
    */
-  noCommit?: "triage_kept_none" | "sayso_withdrew";
+  noCommit?: "triage_kept_none" | "sayso_withdrew" | "outside_failure";
   /**
    * docs/specs/pr-comments.md, DI-21.454. The keys of the human decisions that the refiner of a PR
    * follow-up run read as questions and answered. The PR workflow gives each one the outcome

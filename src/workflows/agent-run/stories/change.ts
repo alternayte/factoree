@@ -5,7 +5,7 @@ import type { EarlyPullRequest } from "../stages/early-review.js";
 import { pinTargetBases, resolveFirstContext } from "../stages/context.js";
 import { prepareWorkspace, type StartPoint } from "../stages/preparation.js";
 import { publish, type ExistingPullRequest } from "../stages/publication.js";
-import { runRefiner } from "../stages/refiner.js";
+import { runRefiner, type FailedCheckPlan } from "../stages/refiner.js";
 import type { DecisionAnswer, DecisionCriterion } from "~/domain/refinement/refiner-proposal.js";
 import type { MergeConflictFacts, PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
@@ -46,6 +46,8 @@ export interface ChangePlan {
     lines: RefinerDecisionLine[];
     afterRefiner: (answers: DecisionAnswer[], criteria: DecisionCriterion[] | undefined) => Promise<void>;
   };
+  /** docs/specs/outside-failures.md. Set for a PR follow-up run with failed CI checks. */
+  failedChecks?: FailedCheckPlan;
   /**
    * Issue #157, DI-21.370. A step after the L0 report and before the work sprite, which gives the
    * work item text the refiner reads. Absent for every run whose decisions reference no open finding.
@@ -73,7 +75,7 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   const { input } = run;
   await run.ensureTime();
   const workItem = await readWorkItem(run, plan.description);
-  const refined = await refine(run, { description: plan.description, facts: workItem, primaryRepository: plan.primaryRepository });
+  let refined = await refine(run, { description: plan.description, facts: workItem, primaryRepository: plan.primaryRepository });
   const targets = await selectRunTargets(run, plan.targets(workItem.linearProject));
   const primary = targets[0];
   const source = { refined, workItem, installationId: primary?.githubInstallationId ?? "" };
@@ -99,10 +101,16 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
       description: refinerDescription,
       ...(plan.decisions === undefined ? {} : { humanDecisions: plan.decisions.lines }),
       ...(plan.pullRequest === null ? {} : { onOpenPullRequest: true }),
+      ...(plan.failedChecks === undefined ? {} : { failedChecks: plan.failedChecks }),
     },
     firstContext,
     workspace,
   );
+  // docs/specs/outside-failures.md. The contract and the later sessions do not read an outside failure as work.
+  if (plan.failedChecks !== undefined) {
+    refined = { ...refined, goal: plan.failedChecks.goalOf(refined.goal) };
+    workspace.goal = refined.goal;
+  }
   // docs/specs/pr-comments.md, DI-21.454. The criteria that cite each decision, absent in an older history.
   if (plan.decisions !== undefined) await plan.decisions.afterRefiner(refiner.decisionAnswers, refiner.proposal.decisionCriteria);
   const validation = await freezeValidationContract(run, refined, refiner.contractCriteria, refiner.proposal.openSpec ?? []);

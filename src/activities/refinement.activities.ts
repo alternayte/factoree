@@ -70,6 +70,7 @@ import type {
   RefinementQuestion,
 } from "~/domain/refinement/refinement-engine.js";
 import { splitMissingFacts, withFactAnswers, type FactAnswer, type MissingFact } from "~/domain/refinement/missing-facts.js";
+import { gateOutsideFailures, type FailedCheck, type OutsideFailure } from "~/domain/refinement/outside-failures.js";
 import type { WorkItemSource } from "~/domain/refinement/work-item.js";
 import type { RunStageStore } from "~/domain/runs/run-stage.js";
 import { gateMissingHosts, type EgressFacts, type MissingHost } from "~/domain/runs/egress.js";
@@ -282,6 +283,8 @@ export interface ProposeRefinementActivityInput {
   asksMissingFacts?: boolean;
   /** docs/specs/missing-facts.md. The answers a person gave so far, in order. Absent for the first session. */
   factAnswers?: FactAnswer[];
+  /** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run. Absent for every other run, and in an older history. */
+  failedChecks?: FailedCheck[];
 }
 
 export interface ProposeRefinementActivityOutput {
@@ -326,6 +329,8 @@ export interface ProposeRefinementActivityOutput {
   missingHosts?: MissingHost[];
   /** docs/specs/missing-facts.md. The facts a person must give before anything freezes. Absent when there is none. */
   missingFacts?: MissingFact[];
+  /** docs/specs/outside-failures.md. The failed CI checks that no change repairs. Absent when there is none. */
+  outsideFailures?: OutsideFailure[];
   /**
    * docs/specs/change-sets.md, DI-21.139. The targets the gate accepted, each with its decision,
    * which the workflow records once the target joins the run. Absent when no target is open.
@@ -653,6 +658,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         egress: input.egress ?? null,
         ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: input.verifyCommands }),
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
+        ...((input.failedChecks ?? []).length === 0 ? {} : { failedChecks: (input.failedChecks ?? []).map(({ key, name }) => ({ key, name })) }),
         ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
         ...(input.asksMissingFacts === true ? { asksMissingFacts: true } : {}),
         ...(contextGateway === null || input.contextSearch === undefined
@@ -931,6 +937,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     // docs/specs/missing-facts.md. Without the flag Factoree takes each proposal, as it did before.
     const { facts, questions } = input.asksMissingFacts === true ? splitMissingFacts(gated.questions, given.workItemText) : { facts: [], questions: gated.questions };
     gated = { ...gated, questions };
+    const outside = gateOutsideFailures(parsed.outsideFailures, input.failedChecks ?? []);
     // docs/specs/error-watch.md. The check that Factoree itself reproduced the error with is the acceptance check.
     const productionError = (await dependencies.productionErrors?.ofRun(input.runId)) ?? null;
     if (productionError !== null) {
@@ -1032,6 +1039,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       reason: "",
       hang: null,
       missingHosts: hosts.missing,
+      ...(outside.length === 0 ? {} : { outsideFailures: outside.map((failure) => ({ ...failure, quote: agent.redactor.redactText(failure.quote) })) }),
       ...(facts.length === 0
         ? {}
         : { missingFacts: facts.map((fact) => ({ question: agent.redactor.redactText(fact.question), quote: agent.redactor.redactText(fact.quote) })) }),

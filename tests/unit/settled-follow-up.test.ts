@@ -377,6 +377,18 @@ describe("planSettledFollowUp", () => {
     expect(planned.input.prFollowUp?.reviewAppFindings?.map((finding) => finding.key)).toEqual(["comment-7"]);
   });
 
+  // docs/specs/outside-failures.md. The answered check run starts nothing; the same check on another head does.
+  it("starts no run for a CI check run that Factoree answered as an outside failure", async () => {
+    const { plan, activities, commented } = build({ saysoConclusion: "success", threadsAnswered: true });
+    expect((await plan()).kind).toBe("start");
+    const failures = [{ key: "check-2", name: "test", quote: "port 3000 was refused by the preview host" }];
+    await activities.answerOutsideFailures({ tenantId: "tenant-1", pullRequestId: "pr-1", headSha: "head-0", failures });
+    expect((await plan()).kind).toBe("start");
+    await activities.answerOutsideFailures({ tenantId: "tenant-1", pullRequestId: "pr-1", headSha: "head-1", failures });
+    expect(await plan()).toEqual({ kind: "none", reason: "nothing to act on" });
+    expect(commented.at(-1)).toContain("port 3000 was refused by the preview host");
+  });
+
   // DI-21.212. A settled L4 head that a review app holds back, with nothing left to act on, needs a human.
   it("names the holding review app once per head when an L4 head leaves nothing to act on", async () => {
     const answered = createHash("sha256")

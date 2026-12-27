@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - A run asks in Linear for a fact that only a person has, such as a phone number, and continues with the reply (`docs/specs/missing-facts.md`, DI-21.701 and DI-21.702). Before, Factoree took "a person must supply it" as the answer and built nothing.
+- When a CI check fails for a reason that no change repairs, such as a full preview host, Factoree changes nothing and quotes the line of the log on the pull request and in Linear (`docs/specs/outside-failures.md`, DI-21.706). Before, it could edit the CI workflow as the repair.
 
 ### Fixed
 
