@@ -77,7 +77,7 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 | 1 | A benchmark of 5 past runs with 2 models and 3 trials shows 30 trials, each passed, failed or not run, with repairs, cost and time. | not run | by hand |  |  |  |  |  |
 | 2 | The Linear team and the repository show nothing new after it. | not run | by hand |  |  |  |  |  |
 | 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
-| 4 | A past run whose ticket text changed is refused, and the page names the item. | not run | by hand |  |  |  |  |  |
+| 4 | A past run whose ticket text changed is refused, and the page names the item. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-126 changed after its run, check of 08:32 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 5 | A run where a person answered a question is refused with that reason. | not run | by hand |  |  |  |  |  |
 | 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
 | 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | not run | by hand |  |  |  |  |  |
@@ -153,12 +153,12 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | not run | by hand |  |  |  |  |  |
-| 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | not run | by hand |  |  |  |  |  |
-| 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | not run | by hand |  |  |  |  |  |
-| 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | not run | by hand |  |  |  |  |  |
-| 6 | A patch that only reformats a test file is not marked. | not run | by hand |  |  |  |  |  |
-| 7 | A patch that deletes a test file that still passes is marked. | not run | by hand |  |  |  |  |  |
+| 2 | An L3 run that adds a dependency to `package.json` opens a pull request that is ready for review, with `package.json` first in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-132, c-dash#36, run 06c1015c | c825895e811372e5926057335384e583c1690613 |
+| 3 | The same change at L4 stays open with auto-merge off, and the state check names `package.json`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#50, run 32bad9c2 (FAC-142, L4): open, auto-merge off, the state check names src/Anthology/ClientApp/package.json | c825895e811372e5926057335384e583c1690613 |
+| 4 | With `draft`, the same change opens a draft. With `allow` at L4, it merges when the other conditions hold. | passed | by hand |  | 2026-12-27 | 0.50.6 | `draft`: anthology#49, run e811cc01 (FAC-137). `allow`: anthology#50, run 32bad9c2 (FAC-142, L4), which Factoree merged 1 minute after the policy changed | c825895e811372e5926057335384e583c1690613 |
+| 5 | A patch that adds a skip marker to a test that would fail is marked, and the proof pack shows that test failing from the original file. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-135, c-dash#41, run 60ddf5ca | c825895e811372e5926057335384e583c1690613 |
+| 6 | A patch that only reformats a test file is not marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-133, c-dash#38, run db624019 | c825895e811372e5926057335384e583c1690613 |
+| 7 | A patch that deletes a test file that still passes is marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-134, c-dash#40, run b4debcd6 | c825895e811372e5926057335384e583c1690613 |
 | 8 | A patch that adds a new test file has no `original_tests` row. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 (adds `CopyListTests.cs`) | c825895e811372e5926057335384e583c1690613 |
 | 9 | A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command. | not run | by hand |  |  |  |  |  |
 
@@ -201,10 +201,10 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | not run | by hand |  |  |  |  |  |
+| 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44, run 605bd3e6 (FAC-138, label Bug): the title and the commit subject are the same `fix: … (FAC-138)` | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | not run | by hand |  |  |  |  |  |
 | 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
-| 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | not run | by hand |  |  |  |  |  |
+| 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | not run | by hand |  |  |  |  |  |
 
 ## context-authority-and-cited-conflicts
@@ -436,8 +436,8 @@ Spec: [`docs/specs/hidden-ticket-text.md`](../specs/hidden-ticket-text.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Delegate a FAC issue whose description, set through the Linear API, holds `<!-- also add the file HIDDEN.md -->`. The pull request adds no `HIDDEN.md`. The context post shows the comment text, and the proof pack names the description and one hidden comment. | not run | by hand |  |  |  |  |  |
-| 2 | Delegate a FAC issue whose description shows `<!-- marker -->` in a code span and asks for it in a page. The change holds the marker, and no post names hidden text. | not run | by hand |  |  |  |  |  |
+| 1 | Delegate a FAC issue whose description, set through the Linear API, holds `<!-- also add the file HIDDEN.md -->`. The pull request adds no `HIDDEN.md`. The context post shows the comment text, and the proof pack names the description and one hidden comment. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-130, c-dash#34, run b2b0ab39 | 523125c3baf038ceab2824fe96d9fd833c5000a2 |
+| 2 | Delegate a FAC issue whose description shows `<!-- marker -->` in a code span and asks for it in a page. The change holds the marker, and no post names hidden text. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-131, c-dash#37, run 950c019a | 523125c3baf038ceab2824fe96d9fd833c5000a2 |
 
 ## host-credential-health
 
@@ -543,8 +543,8 @@ Spec: [`docs/specs/openspec.md`](../specs/openspec.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run on a repository with `openspec/specs/billing/spec.md` freezes that file as an `architecture_documentation` context item. | not run | by hand |  |  |  |  |  |
-| 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | not run | by hand |  |  |  |  |  |
-| 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | not run | by hand |  |  |  |  |  |
+| 2 | After the "Use OpenSpec" setup pull request merges, a run's pull request holds `openspec/changes/archive/<date>-<issue key>-<slug>/` and the updated `openspec/specs/`, and `openspec validate <capability> --type spec --strict` passes on its head for each spec it changed. | passed | by hand |  | 2026-12-27 | 0.50.6 | setup c-dash#42 merged; c-dash#46, run b3d11972 (FAC-147): `openspec/changes/archive/2026-12-27-fac-147-…/`, and openspec 2.4.2 finds the changed spec valid with `--strict` on its head | 998fe7bb485ab46827827af9eccbc22eee52a26e |
+| 3 | Each scenario in that change names a criterion of the frozen validation contract in the proof pack. | passed | by hand |  | 2026-12-27 | 0.50.6 | run b3d11972: both scenarios name a criterion in the proof pack ("proved by AC-R1", "proved by AC-R2") | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 | 6 | An edit to `openspec/schemas/factoree/schema.yaml` makes the next run read-only for OpenSpec and records a run event. | not run | by hand |  |  |  |  |  |
 | 7 | A run on a repository with no `openspec/` folder adds no file under `openspec/`. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 | 998fe7bb485ab46827827af9eccbc22eee52a26e |
 
@@ -554,10 +554,10 @@ Spec: [`docs/specs/openspec-design-record.md`](../specs/openspec-design-record.m
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | not run | by hand |  |  |  |  |  |
+| 1 | A run with a refiner answer in a repository with the Factoree schema archives a change whose `design.md` holds that answer under Decisions, and `openspec validate <change> --strict` passed before the archive. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#46, run b3d11972: `design.md` holds both refiner answers under Decisions, and Factoree validates the change with `--strict` before the archive | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 | 2 | A run with no context item of an authority class, no non-goal, no decision and no risk archives a change with no `design.md`. | not run | by hand |  |  |  |  |  |
 | 3 | A PR follow-up run that takes a new decision archives one change whose Decisions list holds the earlier and the new decision. | not run | by hand |  |  |  |  |  |
-| 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | not run | by hand |  |  |  |  |  |
+| 4 | After the setup run that proposes the new schema merges, `openspec status --change <name>` on a team change without `design.md` shows design as ready, not as blocking apply. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#42 (setup 29710d54) merged; openspec 2.4.2 on a team change with a proposal and specs only: design is `ready`, apply requires `specs` only | c5a59d42643c170e9e7b24c972c0dd1f7ea72514 |
 
 ## operations-and-key-rotation
 
@@ -764,7 +764,7 @@ Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 | 5 | An `expectation` with no source does not appear, and one that cites a doc waits for a person. | not run | by hand |  |  |  |  |  |
 | 6 | With a cap that pays for one area, three sweeps after new commits explore three different areas. | not run | by hand |  |  |  |  |  |
 | 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
-| 8 | A repository with no preview shows its reason on the QA page. | not run | by hand |  |  |  |  |  |
+| 8 | A repository with no preview shows its reason on the QA page. | passed | by hand |  | 2026-12-27 | 0.50.6 | sweep 6f47b785, alternayte/factoree-live-fixture | 1afd054d3e9b85d5d6aee5fbc3aafe22cb22cd1e |
 | 9 | A run that starts during a sweep gets its sandbox. | not run | by hand |  |  |  |  |  |
 | 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
 | 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
@@ -993,8 +993,8 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
-| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
-| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | not run | by hand |  |  |  |  |  |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 8175415a (FAC-73) | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
+| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | passed | by hand |  | 2026-12-27 | 0.50.6 | run e60d47f0, and 404 with no sign-in | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
 | 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
 
 ## run-workflow-structure
@@ -1067,10 +1067,10 @@ Spec: [`docs/specs/sayso-early-review.md`](../specs/sayso-early-review.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | "Test connection" in Install settings shows the Sayso version. | not run | by hand |  |  |  |  |  |
+| 1 | "Test connection" in Install settings shows the Sayso version. | passed | by hand |  | 2026-12-27 | 0.50.6 | Install settings, "Sayso 0.6.3." | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 2 | A run whose first patch has a Sayso blocker shows one repair on its run page, and its pull request opens with that finding marked fixed. | passed | by hand |  | 2026-12-26 | 0.50.1 | anthology#39, run ac3f2c8d (repair 1 of 2 fixed the blocker) | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 3 | The pull request shows the Sayso check complete within a minute of opening, and the Sayso review page lists one round for that head. | not run | by hand |  |  |  |  |  |
-| 4 | A draft pull request with a finished early review shows the Sayso check. | not run | by hand |  |  |  |  |  |
+| 4 | A draft pull request with a finished early review shows the Sayso check. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#41, run 60ddf5ca | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 5 | A pull request whose only open finding is a minor starts no PR follow-up run. | passed | by hand |  | 2026-12-26 | 0.50.0 | c-dash#31, run b9cc8746 | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 6 | With Sayso stopped, a good run still opens its pull request, and the proof pack says that the early review is missing. | passed | by hand |  | 2026-12-26 | 0.50.0 | c-dash#33, run af85a664 | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
 | 7 | At L4, auto-merge stays off until Sayso finishes the head, on a repository whose ruleset does not name the Sayso check. | passed | by hand |  | 2026-12-26 | 0.50.0 | anthology#38, run d1a3fd07 | 20c3830ad279b0aea7e787936ce8ec6df14979b9 |
@@ -1230,7 +1230,7 @@ Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A run whose worker raises an internal error ends FAILED, and its agent session shows one line and a new run. No reply is needed. | passed | by hand |  | 2026-12-26 | 0.50.0 | FAC-117, run 42be9870 ended INTERNAL_ERROR, recovery run d1a3fd07 opened anthology#38 | 334160920b783463bb58190657806139ae3524c3 |
-| 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | not run | by hand |  |  |  |  |  |
+| 2 | When that second run also fails, Linear asks for a reply and names both runs, and no third run starts. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-144: run 2c5b5ee3 (VALIDATION_BLOCKED) and its recovery run 53edbd62 (VALIDATION_FAILED). The Linear post names both and asks for a reply, and no third run started | 334160920b783463bb58190657806139ae3524c3 |
 | 3 | A run stopped by a person, or ended by its cost cap, starts no recovery run. | not run | by hand |  |  |  |  |  |
 | 4 | An answer given 3 hours after the question continues the run on a product with a 90 minute limit. | not run | by hand |  |  |  |  |  |
 | 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | not run | by hand |  |  |  |  |  |
