@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Archived OpenSpec changes no longer push tests, contracts and source files out of the context that a run reads first (DI-21.703).
 - A QA sweep whose sessions gave no result says so on the QA page, with the reason (DI-21.704). Before, it read as finished with nothing explored.
+- A follow-up run for a failed CI check no longer repairs a warning of that check: it reads only the errors, and the log up to the last error (DI-21.705).
 
 ## [0.50.7] - 2026-12-27
 

@@ -205,15 +205,24 @@ export const actionsJobIdOf = (detailsUrl: string | null): number | null => {
 /** The most lines of a job log a CI finding carries. */
 export const MAX_LOG_TAIL_LINES = 200;
 
-/** The last lines of a job log, with GitHub's timestamp prefix removed. */
-export const logTailOf = (log: string, lines = MAX_LOG_TAIL_LINES): string =>
-  log
+/**
+ * The last lines of a job log, with GitHub's timestamp prefix removed. DI-21.705. GitHub Actions marks
+ * the end of a failed step with `##[error]`. The cleanup and the warnings after the last one say
+ * nothing about the failure, so the tail ends there.
+ */
+export const logTailOf = (log: string, lines = MAX_LOG_TAIL_LINES): string => {
+  const entries = log
     .replace(/\r\n/g, "\n")
     .split("\n")
     .map((entry) => entry.replace(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\s?/, ""))
-    .filter((entry, index, all) => !(index === all.length - 1 && entry === ""))
-    .slice(-lines)
-    .join("\n");
+    .filter((entry, index, all) => !(index === all.length - 1 && entry === ""));
+  const lastError = entries.findLastIndex((entry) => entry.startsWith("##[error]"));
+  return (lastError === -1 ? entries : entries.slice(0, lastError + 1)).slice(-lines).join("\n");
+};
+
+/** DI-21.705. The annotations that can say why a check failed. A passed check carries warnings and notices too. */
+export const failureAnnotations = (annotations: readonly CheckAnnotation[]): CheckAnnotation[] =>
+  annotations.filter((annotation) => annotation.level !== "warning" && annotation.level !== "notice");
 
 /** docs/specs/pr-feedback-loop.md, DI-21.212. Why one review app holds back an L4 merge of the head. */
 export interface ReviewAppHold {
