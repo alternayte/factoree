@@ -11,6 +11,7 @@ import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
 import { attachRunnerEnvironment } from "~/domain/products/runner-credentials.js";
 import { rewriteRegistrySources } from "~/domain/publishing/registry-rewrite.js";
 import { TRUSTED_ENVIRONMENT, trustedGit } from "~/domain/publishing/trusted-git.js";
+import { chunks, putFiles } from "~/domain/publishing/worktree-files.js";
 import { guardAgainstForbiddenMaterial } from "~/domain/runs/implementer-input.js";
 import { readSandboxFile, tooLargeLine } from "~/domain/runs/read-sandbox-file.js";
 import { timeStage, type RunStageStore } from "~/domain/runs/run-stage.js";
@@ -75,53 +76,21 @@ export interface RunOriginalTestsOutput {
 /** The most characters of output one mark carries into the workflow history and the proof pack. */
 const OUTPUT_LIMIT = 3_000;
 const MISSING_TESTS_SHOWN = 30;
-/** One git command takes this many paths at most, so a large change never passes the argument limit. */
-const PATHS_PER_COMMAND = 200;
-
 const TEST_COMMAND = "test";
-
-const chunks = (paths: readonly string[]): string[][] => {
-  const parts: string[][] = [];
-  for (let index = 0; index < paths.length; index += PATHS_PER_COMMAND) parts.push(paths.slice(index, index + PATHS_PER_COMMAND));
-  return parts;
-};
-
-/** Puts the named files at a commit or a tree into the worktree, and removes the others. */
-const putFiles = async (
-  dependencies: OriginalTestsActivityDependencies,
-  ref: SandboxRef,
-  path: string,
-  from: string,
-  files: { put: readonly string[]; remove: readonly string[] },
-): Promise<void> => {
-  const run = async (what: string, result: Promise<{ exitCode: number; stderr: string }>): Promise<void> => {
-    const { exitCode, stderr } = await result;
-    if (exitCode !== 0) throw new Error(`${what} failed with exit code ${String(exitCode)}: ${dependencies.redactor.redactText(stderr.trim())}`);
-  };
-  const removed = files.remove.filter((file) => !files.put.includes(file));
-  for (const part of chunks(removed)) {
-    await run("the removal of a test file", dependencies.sandbox.exec(ref, { file: "/bin/rm", args: ["-f", "--", ...part.map((file) => `${path}/${file}`)], env: TRUSTED_ENVIRONMENT, isolated: true }));
-    // The index follows, or a verify command that reads git, such as `git diff --exit-code`, sees a deletion.
-    await run("git rm of a test file", trustedGit(dependencies.sandbox, ref, ["--literal-pathspecs", "-C", path, "rm", "-q", "-f", "--cached", "--ignore-unmatch", "--", ...part]));
-  }
-  for (const part of chunks(files.put)) {
-    await run(`git checkout of the test files at ${from}`, trustedGit(dependencies.sandbox, ref, ["--literal-pathspecs", "-C", path, "checkout", "-f", from, "--", ...part]));
-  }
-};
 
 /**
  * Puts the base version of each changed test file back. The new path of a renamed file goes, and so
  * does each test file the patch adds: it can need a helper that has its base version now.
  */
 const putOriginals = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, { changes, added }: TestFileChanges) =>
-  putFiles(dependencies, ref, target.path, target.baseSha, {
+  putFiles(dependencies, { ref, path: target.path }, target.baseSha, {
     put: changes.map((change) => change.path),
     remove: [...changes.flatMap((change) => (change.renamedTo === undefined ? [] : [change.renamedTo])), ...added],
   });
 
 /** Puts the version of the patch back, from the tree Factoree captured. */
 const putPatch = (dependencies: OriginalTestsActivityDependencies, ref: SandboxRef, target: OriginalTestsTarget, { changes, added }: TestFileChanges) =>
-  putFiles(dependencies, ref, target.path, target.treeSha, {
+  putFiles(dependencies, { ref, path: target.path }, target.treeSha, {
     put: [...changes.flatMap((change) => (change.change === "deleted" ? [] : [change.renamedTo ?? change.path])), ...added],
     remove: changes.flatMap((change) => (change.change === "deleted" || change.renamedTo !== undefined ? [change.path] : [])),
   });

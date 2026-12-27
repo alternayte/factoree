@@ -17,6 +17,7 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 - The base sprite holds the base plus the patch's version of each path that a frozen `testPath` names, and no other file of the patch — the test then runs against the old code, which is fail-to-pass as SWE-bench defines it.
 - The outcomes per entry are `fails on base`, `passes on base`, `did not build on base` and `base did not run` — a compile error is a weaker fact than a failed assertion, and the reader must see which one it was.
 - A `test` entry that fails on base is `did not build on base` when the repository has a verify command named `build` and that command fails in the base sprite. With no `build` command, the outcome is `fails on base` and the line says "build not checked" — Factoree never parses the error format of a language.
+- When `build` fails in the base sprite, Factoree runs each failed `test` entry with `onBase: "passes"` again without the test files of the patch. A pass there gives `passes on base`. An entry whose own test file is one of those files does not run again — a new test file that needs the change stops the build of every test, and that says nothing about a check of the old behaviour. An entry without its own test file could run no test and pass.
 - The setup run writes the `build` command so that it compiles the test code: `tsc --noEmit`, `go vet ./...`, `dotnet build`, `cargo test --no-run` or `mvn test-compile` — a build that skips test files cannot tell a missing symbol from a failed assertion.
 - A base sprite whose services, seed or preview do not start gives `base did not run` for every entry. The run then ends as it would have without the base run — a broken base must not look like a failing check.
 - The base run counts toward the run deadline. A base run that the deadline stops gives `base did not run` for every entry — a slow stack must never fail a run.
@@ -30,11 +31,13 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 - Each `Not proven` entry gets one more validator round per run, as the selector re-check does. The validator gets the statement, the entry, its result on the change and its result on base — one bounded round gives the plan one chance to be sharper.
 - The round may rewrite only the `Not proven` entries. It keeps each `assertionId` and may change any other field of that entry, to a kind that the frozen method allows. Factoree compares the plan with the stored one and rejects a change to any other entry — a round must not touch a check that already proved its criterion.
 - Factoree runs each rewritten entry in the validator's check sprite, then in a new base sprite. A fail on the change is a real failure and starts a repair. The round spends no repair budget — the same rule as the selector re-check.
+- After the round, Factoree compares the files of the check sprite with the files before the round. When a file differs, Factoree puts it back and rejects the round, so the entry stays `Not proven` — publication reads the patch from this check sprite, and a check that changed the change did not check it.
 - An entry that is still `Not proven` makes the pull request a draft at every autonomy level, and L4 does not merge — a change that no check depends on needs a human.
 - An entry that still passes on base with `onBase: "fails"` reads "this already held before the change" — that is the useful fact for a ticket that was already done.
 
 ### Command entries
 - A command entry gets `expectOutputContains`, `poll` and `setup`, with the meaning they have on an http entry. `setup` holds up to 4 commands, each `{ "command": "<shell>" }`, that run once in order and must exit 0 — one shape serves every kind.
+- The evidence of an entry holds the redacted text of each setup command — a setup command can change what the check reads, so the reader must see it.
 - The check passes only when the exit code equals `expectExitCode` and the output, stdout and stderr together, contains `expectOutputContains` — a tool that prints an error and exits 0 no longer passes.
 - `poll` runs the check command again until both match or the timeout ends, at most 120 seconds and at least 1 second apart — the limits of an http poll.
 - A plan of an older run still parses, and an entry without the new fields behaves as now — a bring-current check replays the stored plan.
@@ -81,8 +84,10 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 - A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`.
 - A ticket whose behaviour already exists on the base reads "this already held before the change".
 - A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`.
+- A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round.
 - A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before.
 - A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails.
+- A unit test in a real repository rewrites a `Not proven` entry with a setup command that deletes a file of the patch. The round is rejected, the file is back, and the evidence holds the command.
 - A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both.
 - Unit tests parse one lcov, Cobertura, Go coverprofile and JaCoCo fixture each to the same added-line share, and a Clover file gives "coverage format not supported".
 - A run from a contract with no `onBase` shows the base outcomes and no label.

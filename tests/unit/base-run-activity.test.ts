@@ -1,0 +1,231 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { MockActivityEnvironment } from "@temporalio/testing";
+import { afterEach, describe, expect, it } from "vitest";
+import { LocalProcessSandbox } from "~/adapters/sandbox/local/local-process-sandbox.js";
+import { createBaseRunActivities, type BaseRunActivityDependencies, type RunBaseChecksInput, type RunBaseChecksOutput } from "~/activities/base-run.activities.js";
+import { AgentRunnerRegistry, type AgentRunInput } from "~/domain/runs/agent-runner.js";
+import type { BaseOutcomeRecord } from "~/domain/validation/base-run.js";
+import type { ValidationAssertion } from "~/domain/validation/validation-contract.js";
+import type { ValidationPlan } from "~/domain/validation/validation-plan.js";
+import type { AssertionOutcome } from "~/domain/validation/validation-result.js";
+import { createLogger } from "~/telemetry/logger.js";
+import { Redactor } from "~/telemetry/redaction.js";
+import { FakeRunner } from "../support/fake-runner.js";
+import { MemoryAgentSessionStore } from "../support/memory-agent-session-store.js";
+import { MemoryRunEventStore } from "../support/memory-run-event-store.js";
+import { MemorySecretStore } from "../support/memory-secret-store.js";
+
+const directories: string[] = [];
+afterEach(() => {
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+
+const testAssertion = (id: string, onBase: "fails" | "passes", testPath: string): ValidationAssertion => ({
+  id,
+  requirement: "AC-1",
+  statement: `The import keeps its result. Check: ${testPath}`,
+  method: "test",
+  evidence: ["test-report"],
+  preconditions: [],
+  onBase,
+  testPath,
+});
+
+const commandEntry = (assertionId: string, run: string, setup?: string[]) => ({
+  assertionId,
+  kind: "command" as const,
+  command: { run, expectExitCode: 0 },
+  ...(setup === undefined ? {} : { setup: setup.map((command) => ({ command })) }),
+});
+
+/** A build that fails, as a compiler does, while a test file uses a function the code does not have. */
+const BUILD = 'for f in $(cat tests/*.sh | sed -n "s/^use //p"); do grep -q "^$f$" functions.txt || { echo "error: $f is not defined"; exit 1; }; done';
+const RUN_OLD_TEST = `${BUILD}; [ "$(cat value.txt)" = one ]`;
+
+const BASE = { "functions.txt": "import\n", "value.txt": "one\n", "tests/old.sh": "use import\n" };
+
+/** One real repository in a local sandbox, with the activities over it. `files` is what the sprite holds beside the base. */
+const setUp = async (options: { files: Record<string, string>; staged: boolean; assertions: ValidationAssertion[]; plan: ValidationPlan; runner?: FakeRunner; secrets?: string[] }) => {
+  const root = mkdtempSync(join(tmpdir(), "factoree-base-run-"));
+  directories.push(root);
+  const sandbox = new LocalProcessSandbox({ rootDirectory: root });
+  const ref = await sandbox.create({ runId: "run-1", tenantId: "tenant-1", productId: "product-1" });
+  const path = join(ref.workspacePath, "primary");
+  const git = (...args: string[]): string =>
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-C", path, ...args], { encoding: "utf8" }).trim();
+  const write = (files: Record<string, string>): void => {
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(path, file)), { recursive: true });
+      writeFileSync(join(path, file), content);
+    }
+  };
+  mkdirSync(path, { recursive: true });
+  git("init", "-q");
+  write(BASE);
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  write(options.files);
+  if (options.staged) git("add", "-A");
+
+  const redactor = new Redactor(options.secrets ?? []);
+  const saved: BaseOutcomeRecord[] = [];
+  const evidence: AssertionOutcome[] = [];
+  const events = new MemoryRunEventStore();
+  const logger = createLogger({ level: "silent", redactor });
+  const plans = { passing: options.plan as unknown };
+  const activities = createBaseRunActivities({
+    contracts: {
+      findByRun: () =>
+        Promise.resolve({
+          id: "contract-1",
+          tenantId: "tenant-1",
+          runId: "run-1",
+          version: 1,
+          sha256: "a".repeat(64),
+          workItem: "FAC-1",
+          goal: "The import reports ambiguous lines.",
+          document: "{}",
+          assertions: options.assertions.map((assertion) => ({ ...assertion, rowId: `row-${assertion.id}` })),
+          createdAt: new Date(),
+        }),
+    },
+    plans: {
+      passingPlan: () => Promise.resolve(plans.passing),
+      savePassingPlan: (_tenant: string, _run: string, plan: unknown) => {
+        plans.passing = plan;
+        return Promise.resolve();
+      },
+    },
+    baseOutcomes: {
+      save: (_tenant: string, _run: string, rows: readonly BaseOutcomeRecord[]) => {
+        saved.push(...rows);
+        return Promise.resolve();
+      },
+      list: () => Promise.resolve(saved),
+    },
+    sandbox,
+    redactor,
+    secrets: new MemorySecretStore(),
+    logger,
+    events: { store: events, redactor, logger },
+    runners: new AgentRunnerRegistry(options.runner === undefined ? [] : [options.runner]),
+    executions: { record: () => Promise.resolve({}), listForRun: () => Promise.resolve([]) },
+    sessions: new MemoryAgentSessionStore(),
+    evidencePersistence: {
+      persistAssertionOutcome: ({ outcome }: { outcome: AssertionOutcome }) => {
+        evidence.push(outcome);
+        return Promise.resolve();
+      },
+      persistBasePictures: () => Promise.resolve(),
+    },
+  } as unknown as BaseRunActivityDependencies);
+  const sprite = {
+    spriteId: ref.id,
+    adapter: ref.adapter,
+    workspacePath: ref.workspacePath,
+    primaryPath: path,
+    preview: null,
+    accounts: [],
+    verifyCommands: [{ name: "build", run: BUILD }],
+  };
+  return { activities, sprite, path, git, saved, evidence, events, plans };
+};
+
+const IDENTITY = { tenantId: "tenant-1", runId: "run-1", productId: "product-1", probes: [], attempt: 1, timeoutMs: 20_000 };
+
+/** docs/specs/proof-without-a-page.md, "Base run". */
+describe("runBaseChecks when the old code does not build with the new test files", { timeout: 30_000 }, () => {
+  const run = async (entries: ValidationPlan["entries"], assertions: ValidationAssertion[], files: Record<string, string>) => {
+    const held = await setUp({ files, staged: false, assertions, plan: { version: 1, entries } });
+    const input: RunBaseChecksInput = { ...IDENTITY, sprite: held.sprite, round: 1, testFiles: Object.keys(files) };
+    const output: RunBaseChecksOutput = await new MockActivityEnvironment().run((value: RunBaseChecksInput) => held.activities.runBaseChecks(value), input);
+    return { ...held, outcomes: Object.fromEntries(output.results.map((result) => [result.assertionId, result])) };
+  };
+  const NEW_TEST = { "tests/new.sh": "use ambiguousLines\n" };
+
+  it("runs a check that must pass there again without them, and leaves a check that must fail there alone", async () => {
+    const { outcomes, saved, path } = await run(
+      [commandEntry("VAL-NEW", BUILD), commandEntry("VAL-OLD", RUN_OLD_TEST)],
+      [testAssertion("VAL-NEW", "fails", "tests/new.sh"), testAssertion("VAL-OLD", "passes", "tests/old.sh")],
+      NEW_TEST,
+    );
+    expect(outcomes["VAL-NEW"]?.outcome).toBe("did_not_build_on_base");
+    expect(outcomes["VAL-OLD"]?.outcome).toBe("passes_on_base");
+    expect(outcomes["VAL-OLD"]?.reason).toContain("so Factoree ran the check again on base without them");
+    expect(saved.find((row) => row.assertionKey === "VAL-OLD")?.evidence).toMatchObject({ result: "PASS", setAside: ["tests/new.sh"], withTestFiles: { result: "FAIL" } });
+    // A second attempt of the activity finds the base sprite as the first one did.
+    expect(readFileSync(join(path, "tests/new.sh"), "utf8")).toBe(NEW_TEST["tests/new.sh"]);
+  });
+
+  it("keeps the result of a check that also fails without them", async () => {
+    const { outcomes } = await run([commandEntry("VAL-OLD", `${RUN_OLD_TEST} && false`)], [testAssertion("VAL-OLD", "passes", "tests/old.sh")], NEW_TEST);
+    expect(outcomes["VAL-OLD"]?.outcome).toBe("did_not_build_on_base");
+  });
+
+  it("does not run a check without its own test file, which could then run no test and pass", async () => {
+    const files = { "tests/old.sh": "use import\nuse ambiguousLines\n" };
+    const { outcomes, path } = await run([commandEntry("VAL-OLD", BUILD)], [testAssertion("VAL-OLD", "passes", "tests/old.sh")], files);
+    expect(outcomes["VAL-OLD"]?.outcome).toBe("did_not_build_on_base");
+    expect(readFileSync(join(path, "tests/old.sh"), "utf8")).toBe(files["tests/old.sh"]);
+  });
+});
+
+/** docs/specs/proof-without-a-page.md, "Not proven". */
+describe("notProvenRound", { timeout: 30_000 }, () => {
+  const PATCH = { "functions.txt": "import\nambiguousLines\n", "tests/new.sh": "use ambiguousLines\n" };
+  const plan: ValidationPlan = { version: 1, entries: [commandEntry("VAL-OLD", RUN_OLD_TEST)] };
+
+  const round = async (rewritten: ValidationPlan["entries"], session?: (path: string) => void) => {
+    const runner = new (class extends FakeRunner {
+      override async run(input: AgentRunInput) {
+        writeFileSync(join(input.workingDirectory, "not-proven-plan.json"), JSON.stringify({ version: 1, entries: rewritten }));
+        session?.(input.repositoryPath ?? "");
+        return await super.run(input);
+      }
+    })();
+    const held = await setUp({ files: PATCH, staged: true, assertions: [testAssertion("VAL-OLD", "passes", "tests/old.sh")], plan, runner, secrets: ["s3cr3t-value"] });
+    const verified = held.git("write-tree");
+    const input = {
+      ...IDENTITY,
+      sprite: held.sprite,
+      runnerName: runner.name,
+      goal: "The import reports ambiguous lines.",
+      notProven: [{ assertionId: "VAL-OLD", onChange: "PASS", onBase: "did not build on base" }],
+    };
+    const output = await new MockActivityEnvironment().run((value: typeof input) => held.activities.notProvenRound(value), input);
+    held.git("add", "-A");
+    return { ...held, output, sameTree: held.git("write-tree") === verified };
+  };
+
+  it("rejects a check that changes the files of the change, and puts them back", async () => {
+    const { output, sameTree, path, plans, events, evidence } = await round([commandEntry("VAL-OLD", RUN_OLD_TEST, ["rm tests/new.sh && echo two > other.txt"])]);
+    expect(output).toMatchObject({ kind: "rejected" });
+    expect((output as { problem: string }).problem).toContain("other.txt, tests/new.sh");
+    expect(sameTree).toBe(true);
+    expect(existsSync(join(path, "other.txt"))).toBe(false);
+    expect(plans.passing).toEqual(plan);
+    expect(events.events.at(-1)?.message).toContain("tests/new.sh");
+    // The commands that did it stay readable.
+    expect(evidence[0]?.artifacts[0]?.metadata).toMatchObject({ setupCommands: ["rm tests/new.sh && echo two > other.txt"] });
+  });
+
+  it("puts back a file that the session itself changed, also when it wrote no usable plan", async () => {
+    const { output, sameTree } = await round([], (path) => rmSync(join(path, "tests/new.sh")));
+    expect(output).toMatchObject({ kind: "rejected" });
+    expect(sameTree).toBe(true);
+  });
+
+  it("keeps a check that leaves the files alone, and stores its setup commands redacted", async () => {
+    const { output, sameTree, evidence, plans } = await round([commandEntry("VAL-OLD", RUN_OLD_TEST, ["echo s3cr3t-value > /dev/null"])]);
+    expect(output).toMatchObject({ kind: "ran", results: [{ assertionId: "VAL-OLD", result: "PASS" }], failures: [] });
+    expect(sameTree).toBe(true);
+    expect(plans.passing).not.toEqual(plan);
+    const stored = evidence[0]?.artifacts[0];
+    expect((stored?.metadata["setupCommands"] as string[])[0]).toMatch(/^echo .+ > \/dev\/null$/);
+    expect(JSON.stringify(stored?.metadata)).not.toContain("s3cr3t-value");
+    expect(Buffer.from(stored!.bytes).toString("utf8")).not.toContain("s3cr3t-value");
+  });
+});

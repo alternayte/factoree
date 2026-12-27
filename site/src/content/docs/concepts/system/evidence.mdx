@@ -45,7 +45,9 @@ For each criterion, the frozen contract says whether its check fails or passes o
 | `Not proven` | The result on the base commit is not the predicted one. |
 | `Base did not run` | Factoree has no result for the base commit. |
 
-For a check that is `Not proven`, the validator gets one more round to write a better check. A run has one such round. If the check stays `Not proven`, the pull request is a draft at each level, and the proof pack says why.
+A new test file can stop the build of the old code, because it uses code that only the change has. Then no test runs there. Factoree runs each check that must pass on the base commit again without the test files of the change.
+
+For a check that is `Not proven`, the validator gets one more round to write a better check. A run has one such round. The better check may not change a file of the change. If it does, Factoree puts the file back and rejects the check. If the check stays `Not proven`, the pull request is a draft at each level, and the proof pack says why.
 
 A failed base run never fails the run. It also does not start when too little of the run time is left. The setting **Base run** on the product page turns it off. A run that changes several repositories has no base run.
 

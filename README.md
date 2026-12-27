@@ -53,6 +53,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
 - `openspec`: [OpenSpec](docs/specs/openspec.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
+- `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
 - `qa-sweep`: [QA sweep](docs/specs/qa-sweep.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `run-visibility`: [Run visibility](docs/specs/run-visibility.md)

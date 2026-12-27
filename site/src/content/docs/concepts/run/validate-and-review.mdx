@@ -76,7 +76,9 @@ It compares each result with the prediction that the contract froze:
 | Either | The other one | **Not proven** |
 | Either | No result | **Base did not run** |
 
-For a check that is **Not proven**, the validator rewrites the check once in a run, and Factoree runs it on both versions. A check that Factoree froze before the run, such as the reproduction of a production error, is never rewritten. If it fails on the change, a repair starts. If it is still **Not proven**, the pull request opens as a draft at every autonomy level.
+When the new test files stop the build of the old code, Factoree runs each check that must pass there again without those files.
+
+For a check that is **Not proven**, the validator rewrites the check once in a run, and Factoree runs it on both versions. Factoree rejects a new check that changes a file of the change, and puts the file back. A check that Factoree froze before the run, such as the reproduction of a production error, is never rewritten. If it fails on the change, a repair starts. If it is still **Not proven**, the pull request opens as a draft at every autonomy level.
 
 A base run that cannot start never fails the run. You turn it off with **Base run** on the product page. A change set has none.
 

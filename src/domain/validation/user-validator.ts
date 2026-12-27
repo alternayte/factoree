@@ -1,7 +1,7 @@
 import type { AccountConfig, PreviewConfig, ProbeConfig } from "~/domain/runs/project-runtime-config.js";
 import type { RegistryMapping } from "~/domain/products/registry-mappings.js";
 import { executeCommandCheck, pollClause, type CommandCheckResult } from "~/domain/validation/command-check.js";
-import { isCommandSetupStep, isInteraction, PROBE_INPUT_VARIABLE } from "~/domain/validation/validation-plan.js";
+import { isCommandSetupStep, isInteraction, PROBE_INPUT_VARIABLE, type ProbeSetupStep } from "~/domain/validation/validation-plan.js";
 import type { VerifyCommandText } from "~/domain/validation/verify-command-rule.js";
 import {
   startPreview,
@@ -301,6 +301,13 @@ const commandLog = (dependencies: UserValidatorDependencies, ran: CommandCheckRe
   return { stdout, stderr, log: `--- stdout ---\n${stdout}\n--- stderr ---\n${stderr}\n` };
 };
 
+/**
+ * docs/specs/proof-without-a-page.md, DI-21.694. The redacted text of each setup command of an entry.
+ * A setup command can change what the check reads, so the evidence shows it and not only its exit code.
+ */
+const setupCommandsOf = (dependencies: UserValidatorDependencies, setup: readonly ProbeSetupStep[] | undefined): string[] =>
+  (setup ?? []).filter(isCommandSetupStep).map((step) => dependencies.redactor.redactText(step.command));
+
 /** Runs a `command` or `test` assertion inside the sandbox. Rule 9. */
 const executeCommandAssertion = async (
   dependencies: UserValidatorDependencies,
@@ -331,7 +338,7 @@ const executeCommandAssertion = async (
     exitCode: ran.last?.exitCode ?? null,
     expectExitCode: entry.command.expectExitCode,
     ...(redactedExpected === null ? {} : { expectOutputContains: redactedExpected, matchedLine: ran.matchedLine }),
-    ...(entry.setup === undefined && entry.poll === undefined ? {} : { setup: ran.steps, polls: ran.polls, waitedMs: ran.waitedMs }),
+    ...(entry.setup === undefined && entry.poll === undefined ? {} : { setup: ran.steps, setupCommands: setupCommandsOf(dependencies, entry.setup), polls: ran.polls, waitedMs: ran.waitedMs }),
     stdoutHash: hash(dependencies.redactor, ran.last?.stdout ?? ""),
     stderrHash: hash(dependencies.redactor, ran.last?.stderr ?? ""),
     log,
@@ -419,6 +426,7 @@ const executeProbeAssertion = async (
     matchedLine: ran.matchedLine,
     exitCode: ran.last?.exitCode ?? null,
     setup: ran.steps,
+    setupCommands: setupCommandsOf(dependencies, entry.setup),
     polls: ran.polls,
     waitedMs: ran.waitedMs,
     log,

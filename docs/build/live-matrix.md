@@ -30,6 +30,7 @@ Passes before a spec change. The spec changed after the pass, so the row is `not
 
 - run-recovery line 3: the FAC-73 follow-up run 81d9ae73 on 0.4.1 dropped a criterion and published alternayte/c-dash#25. The spec changed on 2026-11-10.
 - run-visibility lines 1 to 4: signed off by the operator of the client install on 0.38.0, 2026-12-09. The spec changed on 2026-12-25.
+- proof-without-a-page lines 1 to 6, 8, 9, 11, 13 and 14: signed off by the operator of the client install on 0.38.0, 2026-12-09, with their numbers of now. The spec changed on 2026-12-27.
 
 ## agent-reattach
 
@@ -730,17 +731,18 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 7 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 8 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 9 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 11 | A run from a contract with no `onBase` shows the base outcomes and no label. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
-| 12 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 36eb696dc4248f516018cbce1f219cc879cce441 |
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
+| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
+| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
+| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
+| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
+| 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
+| 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |
+| 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | not run | by hand |  |  |  |  |  |
+| 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
+| 13 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
+| 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
 
 ## provider-unreachable
 
