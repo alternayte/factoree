@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeSandbox } from "../support/fake-sandbox.js";
 import { Redactor } from "~/telemetry/redaction.js";
-import { startPreview, stopPreview } from "~/domain/runs/preview.js";
+import { previewProxyPort, startPreview, stopPreview } from "~/domain/runs/preview.js";
 import type { PreviewStartError } from "~/domain/runs/preview.js";
 import type { PreviewConfig } from "~/domain/runs/project-runtime-config.js";
 
@@ -163,9 +163,9 @@ describe("startPreview", () => {
     const sandbox = new FakeSandbox({ ...new FakeSandbox().capabilities, runsPreviewProxy: true });
     const probed: string[] = [];
     const handle = await startPreview({ ...buildBase(sandbox), probe: async (url) => (probed.push(url), { status: 200 }) });
-    expect(sandbox.started[0]).toMatchObject({ file: "/opt/factoree/bin/factoree-preview-proxy", args: ["38080", "8080"] });
+    expect(sandbox.started[0]).toMatchObject({ file: "/opt/factoree/bin/factoree-preview-proxy", args: ["64544", "8080"] });
     expect(sandbox.started[1]?.file).toBe("sh");
-    expect(probed).toEqual(["http://fake.invalid:38080/health"]);
+    expect(probed).toEqual(["http://fake.invalid:64544/health"]);
     expect(handle.port).toBe(8080);
     await stopPreview(sandbox, ref, handle);
     expect(sandbox.calls.filter((call) => call === "cancelProcess")).toHaveLength(2);
@@ -176,11 +176,11 @@ describe("startPreview", () => {
     const started = startPreview({
       ...buildBase(sandbox),
       probe: async () => {
-        sandbox.finishProcess("process-1", { exitCode: 1, stderr: "factoree-preview-proxy could not listen on 38080: EADDRINUSE" });
+        sandbox.finishProcess("process-1", { exitCode: 1, stderr: "factoree-preview-proxy could not listen on 64544: EADDRINUSE" });
         return null;
       },
     });
-    await expect(started).rejects.toMatchObject({ reason: "exited", message: "The preview proxy on port 38080 exited." });
+    await expect(started).rejects.toMatchObject({ reason: "exited", message: "The preview proxy on port 64544 exited. It wrote: factoree-preview-proxy could not listen on 64544: EADDRINUSE" });
   });
 
   it("keeps the original error when the cancel of the leaked process fails", async () => {
@@ -238,5 +238,15 @@ describe("stopPreview", () => {
 
     await expect(stopPreview(sandbox, ref, handle)).resolves.toBeUndefined();
     expect(sandbox.calls).toContain("cancelProcess");
+  });
+});
+
+// DI-21.712. A connection of the sandbox held 33000, and the proxy of a preview on 3000 could not listen.
+describe("previewProxyPort", () => {
+  it("never names a port that Linux or Docker gives out, or the preview port itself", () => {
+    for (let port = 1; port <= 65_535; port += 1) {
+      const proxy = previewProxyPort(port);
+      expect(proxy > 60_999 && proxy <= 65_535 && proxy !== port).toBe(true);
+    }
   });
 });
