@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.51.3 makes a QA finding that goes against a doc a fault when the app answers 500 or more in all 3 runs (DI-21.713, no migration, no drain mode).
+
 Release 0.51.2 finds the doc that a QA finding cites, and moves the preview proxy off the ports that Linux gives to outgoing connections (DI-21.711 and DI-21.712, no migration, no drain mode).
 
 Release 0.51.1 keeps the warm snapshot of the default branch when a follow-up run works on an old base, signs an http check in as an account, and shows on the QA page why an issue is missing and which findings Factoree dropped (DI-21.707 to DI-21.710, migration `20261231172400_qa_issue_problem`, no drain mode).
