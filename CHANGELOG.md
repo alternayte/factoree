@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-28
+
 ### Changed
 
 - A run that waits for an answer in Linear gives back its run slot and its sandbox slots (`docs/specs/waiting-slot.md`, DI-21.714 and DI-21.715). After the answer it goes ahead of each run that was delegated later. Before, two open questions could stop all work of a product for up to 24 hours. The database gets one new column.
