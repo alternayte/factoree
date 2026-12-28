@@ -15,10 +15,10 @@ A run has one state at a time. The run page and the API show the names below. A 
 |---|---|---|---|
 | `RECEIVED` | Factoree accepted the delegation and created the run. | Nothing. Factoree continues by itself. | Nothing |
 | `REFINING` | Factoree turns the issue into criteria and checks. The status appears twice: first while Factoree reads the issue, and again while the refiner reads the code. | Nothing. Factoree continues by itself. It can ask a question in Linear. | Nothing at first. While the refiner works: a run slot and its sandbox slots. |
-| `WAITING_FOR_INPUT` | Factoree asked a question in Linear and waits for the answer. | Answer the question in the Linear thread. Without an answer in 24 hours, the run ends. | Nothing before preparation. After it: a run slot and its sandbox slots. |
+| `WAITING_FOR_INPUT` | Factoree asked a question in Linear and waits for the answer. | Answer the question in the Linear thread. Without an answer in 24 hours, the run ends. | No slot. After preparation the work sandbox stays, until a run needs its room. |
 | `RESOLVING_CONTEXT` | Factoree collects and freezes the context of the run from its sources. | Nothing. Factoree continues by itself. | Nothing |
 | `BUILDING_VALIDATION_CONTRACT` | Factoree freezes the assertions that define success, before any code changes. | Nothing. Factoree continues by itself. | A run slot and its sandbox slots |
-| `QUEUED` | The product already runs its maximum number of parallel runs. The queue follows the order of delegation. | Wait, or raise **Parallel runs** on the product page. | Nothing |
+| `QUEUED` | The product already runs its maximum number of parallel runs. The queue follows the order of delegation. A run that got its answer also waits here for a slot. | Wait, or raise **Parallel runs** on the product page. | Nothing |
 | `PREPARING` | Factoree creates the work sandbox, checks out the code and runs the bootstrap. It also waits here when no sandbox provider has room. | Nothing. Factoree continues by itself. When it stays here, check the sandbox providers in **Install settings**. | A run slot and its sandbox slots |
 | `IMPLEMENTING` | The implementer changes the code in the work sandbox. | Nothing. Factoree continues by itself. | A run slot and its sandbox slots |
 | `VERIFYING` | Factoree runs the verify commands of the repository on the captured patch, in a new check sandbox. | Nothing. Factoree continues by itself. | A run slot and its sandbox slots |

@@ -28,6 +28,7 @@ Factoree does not know how much memory a Kiln host has. With no limit and no bud
 - Above **Parallel runs**, a run waits in `QUEUED`. The order is the order of delegation.
 - With no room on a provider, the run goes to the next provider. With no room on any, it waits in `PREPARING`.
 - Factoree keeps the work sandbox of an ended run for 24 hours by default. When it needs the room, it deletes the oldest one first.
+- A run that waits for an answer in Linear holds no run slot. Its one work sandbox stays until a run needs the room.
 
 Setup runs, QA sweeps, benchmarks and test reviews also use sandboxes of the same providers. Leave room for them.
 

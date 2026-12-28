@@ -337,6 +337,105 @@ describe("held slots", () => {
   });
 });
 
+// docs/specs/waiting-slot.md. A run that waits for an answer gives its slots back and keeps its work sprite.
+describe("a run that waits for an answer", () => {
+  const store = () => new PrismaSandboxLeaseStore(prisma);
+  const slots = (deleted: string[] = []) =>
+    new SandboxSlots({
+      store: store(),
+      destroy: (ref) => {
+        deleted.push(ref.id);
+        return Promise.resolve();
+      },
+      workspacePath: "/workspace",
+      waitMs: 0,
+      pollMs: 20,
+    });
+
+  /** A run that asked a question: it had a run slot, three sandbox slots and a work sprite. */
+  const asking = async (id: string, productId: string, secondsAgo: number, limits: SlotLimits): Promise<string> => {
+    const runId = await run(productId, secondsAgo, "PREPARING");
+    expect(await new PrismaRunSlots(prisma).claim(runId)).toEqual({ granted: true });
+    expect(await slots().hold(id, runId, 3, limits)).toBe(true);
+    await slots().bind(await slots().acquire(id, runId, limits), `sbx-${runId}`);
+    await prisma.run.update({ where: { id: runId }, data: { spriteId: `sbx-${runId}`, spriteAdapter: id, status: "WAITING_FOR_INPUT" } });
+    await new PrismaRunSlots(prisma).giveBack(runId);
+    return runId;
+  };
+
+  const adapter = (): string => {
+    sequence += 1;
+    return `waiting-${sequence}`;
+  };
+
+  it("frees its run slot, and after the answer goes ahead of a run delegated later", async () => {
+    const productId = await product(1);
+    const runSlots = new PrismaRunSlots(prisma);
+    const waiting = await asking(adapter(), productId, 40, live(6));
+    const second = await run(productId, 30);
+    const third = await run(productId, 20);
+    expect(await runSlots.claim(second)).toEqual({ granted: true });
+    expect(await runSlots.claim(third)).toEqual({ granted: false, ahead: 1 });
+
+    expect(await runSlots.claim(waiting)).toEqual({ granted: false, ahead: 1 });
+    await prisma.run.update({ where: { id: second }, data: { status: "READY_FOR_HUMAN" } });
+    expect(await runSlots.claim(third)).toEqual({ granted: false, ahead: 1 });
+    expect(await runSlots.claim(waiting)).toEqual({ granted: true });
+  });
+
+  it("keeps its sprite while there is room, and holds it again after the answer", async () => {
+    const id = adapter();
+    const productId = await product(5);
+    const waiting = await asking(id, productId, 40, live(4));
+    const next = await run(productId, 10, "PREPARING");
+    const deleted: string[] = [];
+    expect(await slots(deleted).hold(id, next, 3, live(4))).toBe(true);
+    expect(deleted).toEqual([]);
+    expect(await store().usage()).toMatchObject({ [id]: { live: 4, retained: 1 } });
+    expect(await store().waitingProviderOf(waiting)).toBe(id);
+
+    await prisma.run.update({ where: { id: next }, data: { status: "CANCELLED" } });
+    expect(await slots(deleted).hold(id, waiting, 3, live(4))).toBe(true);
+    expect(await store().heldProviderOf(waiting)).toBe(id);
+    expect(await store().waitingProviderOf(waiting)).toBeNull();
+    // The run holds its slots again, so no other run can take the sprite.
+    expect(await slots(deleted).hold(id, await run(productId, 5, "PREPARING"), 3, live(4))).toBe(false);
+    expect(deleted).toEqual([]);
+  });
+
+  it("loses its sprite only to a run that then fits, and never to a setup", async () => {
+    const id = adapter();
+    const productId = await product(5);
+    const waiting = await asking(id, productId, 40, live(3));
+    const working = await run(productId, 30, "IMPLEMENTING");
+    await prisma.sandboxLease.create({ data: { adapter: id, runId: working, sandboxId: `sbx-${working}` } });
+    const next = await run(productId, 10, "PREPARING");
+    const deleted: string[] = [];
+    expect(await slots(deleted).hold(id, next, 3, live(3))).toBe(false);
+    await expect(slots(deleted).acquire(id, "setup:one", live(2))).rejects.toBeInstanceOf(SandboxSlotUnavailableError);
+    expect(deleted).toEqual([]);
+
+    expect(await slots(deleted).hold(id, next, 3, live(4))).toBe(true);
+    expect(deleted).toEqual([`sbx-${waiting}`]);
+    expect((await prisma.run.findUniqueOrThrow({ where: { id: waiting } })).spriteId).toBeNull();
+    expect(await prisma.sandboxLease.count({ where: { adapter: id, runId: waiting } })).toBe(0);
+  });
+
+  it("lets two answered runs on a provider for one run finish one after the other", async () => {
+    const id = adapter();
+    const productId = await product(5);
+    const first = await asking(id, productId, 40, live(3));
+    const second = await asking(id, productId, 30, live(4));
+    await prisma.run.updateMany({ where: { id: { in: [first, second] } }, data: { status: "PREPARING" } });
+    const deleted: string[] = [];
+    expect(await slots(deleted).hold(id, first, 3, live(3))).toBe(true);
+    expect(deleted).toEqual([`sbx-${second}`]);
+    expect(await slots(deleted).hold(id, second, 3, live(3))).toBe(false);
+    await new PrismaRunRepository(prisma).updateStatus(first, "FAILED");
+    expect(await slots(deleted).hold(id, second, 3, live(3))).toBe(true);
+  });
+});
+
 describe("the slots of a trial of a benchmark", () => {
   const store = () => new PrismaSandboxLeaseStore(prisma);
   const slots = (deleted: string[] = []) =>

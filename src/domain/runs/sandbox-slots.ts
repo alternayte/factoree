@@ -10,13 +10,16 @@ export interface RetainedSandbox {
   sandboxId: string;
   tenantId: string;
   runId: string;
+  /** docs/specs/waiting-slot.md. The work sprite of a run that waits for an answer. */
+  waiting?: boolean;
 }
 
 export type SandboxReservation =
   | { kind: "granted"; leaseId: string }
   /**
-   * The provider is at its limit. This caller deletes the marked sandbox: a retained one, or with
-   * none retained, one of a test review (docs/specs/test-review.md, DI-21.551).
+   * The provider is at its limit. This caller deletes the marked sandbox: a retained one, then the
+   * work sprite of a run that waits for an answer (docs/specs/waiting-slot.md), then one of a test
+   * review (docs/specs/test-review.md, DI-21.551).
    */
   | { kind: "evict"; victim: RetainedSandbox }
   /** The provider is at its limit, and no retained sandbox can go. */
@@ -58,9 +61,17 @@ export interface SandboxLeaseStore {
   hold(input: { adapter: string; runId: string; count: number } & SlotLimits): Promise<SandboxReservation>;
   /** The provider where the run holds slots, or null. */
   heldProviderOf(runId: string): Promise<string | null>;
+  /**
+   * docs/specs/waiting-slot.md. The provider of the work sprite of a run that gave back its slots, or
+   * null when the run holds its slots or another run took the sprite.
+   */
+  waitingProviderOf(runId: string): Promise<string | null>;
   /** Gives back the held slots of the run that no sandbox uses. */
   releaseHolds(runId: string): Promise<void>;
-  /** The live leases of each provider, and how many of them are retained sandboxes. */
+  /**
+   * The live leases of each provider, and how many of them a run can take: the retained sandboxes, and
+   * the work sprites of runs that wait for an answer.
+   */
   usage(): Promise<Record<string, { live: number; retained: number }>>;
   /** The create returned this sandbox. */
   bind(leaseId: string, sandboxId: string): Promise<void>;
@@ -143,7 +154,7 @@ export class SandboxSlots {
     }
     await this.options.store.evicted(victim);
     this.options.onEvicted?.(victim);
-    this.options.logger?.info(`${isBackgroundSandboxRunId(victim.runId) ? "a sandbox of a test review, an error investigation, a QA sweep or a trial" : "the oldest retained sandbox"} is deleted to free a slot of the provider limit`, {
+    this.options.logger?.info(`${isBackgroundSandboxRunId(victim.runId) ? "a sandbox of a test review, an error investigation, a QA sweep or a trial" : victim.waiting === true ? "the work sprite of a run that waits for an answer" : "the oldest retained sandbox"} is deleted to free a slot of the provider limit`, {
       sprite_id: victim.sandboxId,
       adapter: victim.adapter,
       retained_run_id: victim.runId,

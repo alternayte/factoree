@@ -212,6 +212,7 @@ const providerSelector = new SandboxProviderSelector({
   hold: (providerId, runId, count, minimum) => sandbox.hold(providerId, runId, count, minimum),
   releaseHolds: (runId) => leases.releaseHolds(runId),
   heldProviderOf: (runId) => leases.heldProviderOf(runId),
+  waitingProviderOf: (runId) => leases.waitingProviderOf(runId),
   failedBuildAheads: (tenantId, repositoryUrl) => buildAheadFailures.failedProviders(tenantId, repositoryUrl),
 });
 /** The enabled providers whose adapter builds. A build-ahead builds a warm snapshot on each. */

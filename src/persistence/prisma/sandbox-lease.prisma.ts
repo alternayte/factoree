@@ -93,20 +93,20 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     return rows[0]?.may === true && !(await this.runWaits(tx));
   }
 
-  /** True when a run waits for its provider: it is PREPARING with no lease. A trial whose slots a run took is no such run. */
+  /** True when a run waits for its provider: it is PREPARING with no lease, or with only the sprite it kept during a question. A trial whose slots a run took is no such run. */
   private async runWaits(tx: Transaction): Promise<boolean> {
     const rows = await tx.$queryRaw<Array<{ waits: boolean }>>`
       SELECT EXISTS (
         SELECT 1 FROM "Run" r WHERE r."status" = 'PREPARING' AND r."benchmark_trial_id" IS NULL
-          AND NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id")
+          AND (r."slots_returned_at" IS NOT NULL OR NOT EXISTS (SELECT 1 FROM "SandboxLease" l WHERE l."runId" = r."id"))
       ) AS "waits"`;
     return rows[0]?.waits !== false;
   }
 
   /**
    * docs/specs/benchmark.md. True when a trial may hold `count` slots: no run waits, the slots are free now,
-   * and a full run still fits beside the trial. A run deletes a retained sandbox for its room, so those
-   * count as free for that run. A trial deletes none.
+   * and a full run still fits beside the trial. A run deletes a retained sandbox or the work sprite of a
+   * waiting run for its room, so those count as free for that run. A trial deletes none.
    */
   private async trialFits(tx: Transaction, input: { adapter: string } & SlotLimits, count: number, used: { live: number; memoryMb: number }): Promise<boolean> {
     if (!slotsFit(input, used.live, used.memoryMb, count) || (await this.runWaits(tx))) return false;
@@ -114,7 +114,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       SELECT count(*) AS "live", sum(coalesce(l."memory_mb", ${input.fallbackMemoryMb})) AS "memory"
       FROM "SandboxLease" l
       JOIN "Run" r ON r."spriteId" = l."sandboxId" AND r."spriteAdapter" = l."adapter"
-      WHERE l."adapter" = ${input.adapter} AND r."status" IN (${TERMINAL})`;
+      WHERE l."adapter" = ${input.adapter} AND (r."status" IN (${TERMINAL}) OR r."slots_returned_at" IS NOT NULL)`;
     return slotsFit(input, used.live - Number(retained?.live ?? 0), used.memoryMb - Number(retained?.memory ?? 0), count + RUN_HELD_SLOTS);
   }
 
@@ -170,8 +170,36 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   }
 
   /**
-   * Marks the oldest retained sandbox of the provider for deletion by this caller, then a sandbox of a
-   * test review, of an error investigation, of a QA sweep or of a trial, or answers full. "freed": the
+   * docs/specs/waiting-slot.md. Marks the oldest work sprite of a run that waits for an answer for
+   * deletion, when these sprites and the background work hold enough room for what the caller asks. Only
+   * a run takes one. The waiting run forgets its sprite now, so its answer finds none, and the lease is
+   * marked for the reaper, which deletes the sandbox when this worker stops before it does.
+   */
+  private async waitingVictim(tx: Transaction, limits: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | null> {
+    if ((await tx.run.count({ where: { id: limits.runId } })) === 0) return null;
+    const waiting = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string; runId: string; tenantId: string; memoryMb: number }>>`
+      SELECT l."id" AS "leaseId", l."sandboxId", r."id" AS "runId", r."tenantId", coalesce(l."memory_mb", ${limits.fallbackMemoryMb})::int AS "memoryMb"
+      FROM "SandboxLease" l
+      JOIN "Run" r ON r."spriteId" = l."sandboxId" AND r."spriteAdapter" = l."adapter"
+      WHERE l."adapter" = ${limits.adapter} AND r."slots_returned_at" IS NOT NULL AND r."status" NOT IN (${TERMINAL})
+        AND r."id" <> ${limits.runId} AND l."evictingSince" IS NULL
+      ORDER BY r."slots_returned_at" ASC, l."id" ASC`;
+    const [victim] = waiting;
+    if (victim === undefined) return null;
+    const [background] = await tx.$queryRaw<Array<{ live: bigint; memory: bigint | null }>>`
+      SELECT count(*) AS "live", sum(coalesce("memory_mb", ${limits.fallbackMemoryMb})) AS "memory"
+      FROM "SandboxLease" WHERE "adapter" = ${limits.adapter} AND ("runId" LIKE ${TEST_REVIEW} OR "runId" LIKE ${ERROR_WATCH} OR "runId" LIKE ${QA_SWEEP} OR "runId" LIKE ${BENCHMARK})`;
+    const live = used.live - waiting.length - Number(background?.live ?? 0);
+    const memoryMb = used.memoryMb - waiting.reduce((sum, row) => sum + row.memoryMb, 0) - Number(background?.memory ?? 0);
+    if (!slotsFit(limits, live, memoryMb, count)) return null;
+    await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now), destroyFailedAt: new Date(now) } });
+    await tx.run.update({ where: { id: victim.runId }, data: { spriteId: null, spriteAdapter: null, spriteRetainUntil: null } });
+    return { kind: "evict", victim: { leaseId: victim.leaseId, sandboxId: victim.sandboxId, runId: victim.runId, tenantId: victim.tenantId, adapter: limits.adapter, waiting: true } };
+  }
+
+  /**
+   * Marks the oldest retained sandbox of the provider for deletion by this caller, then the work sprite
+   * of a run that waits for an answer, then a sandbox of a test review, of an error investigation, of a QA sweep or of a trial, or answers full. "freed": the
    * room is there now, with no sandbox to delete.
    */
   private async victim(tx: Transaction, input: { adapter: string; runId: string } & SlotLimits, count: number, now: number, used: { live: number; memoryMb: number }): Promise<SandboxReservation | "freed"> {
@@ -189,7 +217,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       ORDER BY l."createdAt" ASC, l."id" ASC
       LIMIT 1`;
     const victim = victims[0];
-    if (victim === undefined) return (await this.backgroundVictim(tx, input, count, now, used)) ?? full;
+    if (victim === undefined) return (await this.waitingVictim(tx, input, count, now, used)) ?? (await this.backgroundVictim(tx, input, count, now, used)) ?? full;
     await tx.sandboxLease.update({ where: { id: victim.leaseId }, data: { evictingSince: new Date(now) } });
     return { kind: "evict", victim: { ...victim, adapter } };
   }
@@ -222,7 +250,8 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       await this.lock(tx, input.adapter);
       const now = Date.now();
       await this.sweep(tx, input.adapter, now);
-      const owned = await tx.sandboxLease.count({ where: { adapter: input.adapter, runId: input.runId } });
+      // docs/specs/waiting-slot.md. A sprite that another run took during a question is no slot of this run.
+      const owned = await tx.sandboxLease.count({ where: { adapter: input.adapter, runId: input.runId, evictingSince: null } });
       const missing = input.count - owned;
       if (missing <= 0) return { kind: "granted", leaseId: "" };
       const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
@@ -232,6 +261,9 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
       await tx.sandboxLease.createMany({
         data: Array.from({ length: missing }, () => ({ adapter: input.adapter, runId: input.runId, held: true, memoryMb: input.memoryMb })),
       });
+      // docs/specs/waiting-slot.md. The run holds its slots again, so no other run can take its sprite.
+      const { count: resumed } = await tx.run.updateMany({ where: { id: input.runId, slotsReturnedAt: { not: null } }, data: { slotsReturnedAt: null } });
+      if (resumed > 0) await tx.sandboxLease.updateMany({ where: { adapter: input.adapter, runId: input.runId, sandboxId: { not: null }, evictingSince: null }, data: { held: true } });
       return { kind: "granted", leaseId: "" };
     });
   }
@@ -239,6 +271,11 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   async heldProviderOf(runId: string): Promise<string | null> {
     const lease = await this.prisma.sandboxLease.findFirst({ where: { runId, held: true }, orderBy: { createdAt: "asc" } });
     return lease?.adapter ?? null;
+  }
+
+  async waitingProviderOf(runId: string): Promise<string | null> {
+    const run = await this.prisma.run.findUnique({ where: { id: runId }, select: { slotsReturnedAt: true, spriteId: true, spriteAdapter: true } });
+    return run === null || run.slotsReturnedAt === null || run.spriteId === null ? null : run.spriteAdapter;
   }
 
   async releaseHolds(runId: string): Promise<void> {
@@ -249,7 +286,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     const rows = await this.prisma.$queryRaw<Array<{ adapter: string; live: bigint; retained: bigint }>>`
       SELECT l."adapter",
              count(*) AS "live",
-             count(r."id") FILTER (WHERE r."status" IN (${TERMINAL})) AS "retained"
+             count(r."id") FILTER (WHERE r."status" IN (${TERMINAL}) OR r."slots_returned_at" IS NOT NULL) AS "retained"
       FROM "SandboxLease" l
       LEFT JOIN "Run" r ON r."spriteId" = l."sandboxId" AND r."spriteAdapter" = l."adapter"
       GROUP BY l."adapter"`;

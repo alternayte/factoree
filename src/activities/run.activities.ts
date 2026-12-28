@@ -136,6 +136,12 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     return claim;
   },
 
+  /** docs/specs/waiting-slot.md. A Run that waits for an answer gives back its run slot and its unused sandbox slots. */
+  async giveBackRunSlots(input: { runId: string }): Promise<void> {
+    await dependencies.slots.giveBack(input.runId);
+    dependencies.logger.info("the run gave back its slots while it waits for an answer", { run_id: input.runId, step: "human_wait" });
+  },
+
   /**
    * SDD section 28. Refinement caps the autonomy level. The Run row is created before Refinement
    * runs, so the capped level reaches the row here.

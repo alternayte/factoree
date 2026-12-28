@@ -57,7 +57,7 @@ const request = (overrides: Partial<ProviderSelectionRequest> = {}): ProviderSel
 const ports = (
   providers: SandboxProviderSettings[],
   usage: Record<string, ProviderUsage> = {},
-  options: { failed?: string[]; noDocker?: string[]; broken?: string[]; held?: string | null } = {},
+  options: { failed?: string[]; noDocker?: string[]; broken?: string[]; held?: string | null; waiting?: string } = {},
 ) => {
   const holds: string[] = [];
   const value: ProviderSelectionPorts = {
@@ -73,6 +73,7 @@ const ports = (
     },
     releaseHolds: () => Promise.resolve(),
     heldProviderOf: () => Promise.resolve(options.held ?? null),
+    waitingProviderOf: () => Promise.resolve(options.waiting ?? null),
     failedBuildAheads: () => Promise.resolve(options.failed ?? []),
   };
   return { value, holds };
@@ -98,6 +99,14 @@ describe("SandboxProviderSelector.selectForRun", () => {
   it("spreads runs over providers of one priority by their free slots", async () => {
     const { value } = ports([provider("kiln"), provider("kiln-2")], { kiln: { live: 3, retained: 0 } });
     expect(await new SandboxProviderSelector(value).selectForRun(request(), NOW)).toBe("kiln-2");
+  });
+
+  // docs/specs/waiting-slot.md. The work sprite of the run is still on the worse provider.
+  it("asks the provider of its work sprite first after a wait, and moves when that one is full", async () => {
+    const providers = [provider("kiln"), provider("e2b", { priority: 2 })];
+    expect(await new SandboxProviderSelector(ports(providers, {}, { waiting: "e2b" }).value).selectForRun(request(), NOW)).toBe("e2b");
+    const full = { e2b: { live: 6, retained: 0 } };
+    expect(await new SandboxProviderSelector(ports(providers, full, { waiting: "e2b" }).value).selectForRun(request(), NOW)).toBe("kiln");
   });
 
   it("keeps the provider a run already holds slots on", async () => {

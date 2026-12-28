@@ -1283,6 +1283,17 @@ Not built.
 | 6 | The provider row shows whether Docker works on its template. A Docker repository on an install with Kiln and Vercel runs on Kiln when the Vercel template has no Docker. | not run | by hand |  |  |  |  |  |
 | 7 | The second run of a repository restores the warm snapshot that build-ahead took on Vercel. | not run | by hand |  |  |  |  |  |
 
+## waiting-slot
+
+Spec: [`docs/specs/waiting-slot.md`](../specs/waiting-slot.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | With `maxConcurrentRuns` 2 and two runs in `WAITING_FOR_INPUT`, a third ticket starts at once and opens its pull request. | not run | by hand |  |  |  |  |  |
+| 2 | An answer while both run slots are in use shows "Queued" in Linear, and the run starts before a run that was delegated after it. | not run | by hand |  |  |  |  |  |
+| 3 | An answer with free slots continues the run in the same work sprite. | not run | by hand |  |  |  |  |  |
+| 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | not run | by hand |  |  |  |  |  |
+
 ## webhook-recovery
 
 Spec: [`docs/specs/webhook-recovery.md`](../specs/webhook-recovery.md).

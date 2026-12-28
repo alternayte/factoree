@@ -173,6 +173,10 @@ model Run {
   // docs/specs/release-0-1-0.md, DI-15.13. The moment the Run took one of its Product's
   // maxConcurrentRuns slots. A Run holds the slot until its status is terminal.
   slotGrantedAt             DateTime?
+  // docs/specs/waiting-slot.md. Set from the moment a run that waits for an answer gives back its run
+  // slot and its unused sandbox slots, until it holds its sandbox slots again. Another run can take
+  // its work sprite in that time.
+  slotsReturnedAt           DateTime?                   @map("slots_returned_at")
   // docs/specs/egress-honesty-and-issue-status.md, DI-21.49. The Linear state the run moved its
   // issue from, and the state it set. Both null when the run moved nothing.
   issueStateFromId          String?                     @map("issue_state_from_id")

@@ -22,6 +22,12 @@ const {
   endedWorkSandboxes,
   duringResume,
   contextCalls,
+  slotsGivenBack,
+  selectedProviders,
+  runSlotClaims,
+  runSlotCalls,
+  destroyed,
+  statusesOf,
 } = harness;
 
 beforeAll(async () => {
@@ -143,6 +149,51 @@ describe("AT-08 — an unresolvable conflict stops the Run and asks one question
       "ADR-042 governs the notification channel.",
     ]);
     expect(completionsOf("run-ses-at08g").at(-1)?.waitedMs).toBeGreaterThanOrEqual(3 * 60 * 60_000);
+  });
+
+  // docs/specs/waiting-slot.md.
+  it("gives its slots back while it waits, and queues again after the answer in the same work sprite", async () => {
+    const runId = "run-ses-at08h";
+    contextConflicts.set(runId, [adrConflict]);
+    reportConflict(runId);
+    // The first claim starts the run. After the answer another run has the slot for one poll.
+    runSlotClaims.set(runId, (call) => (call === 2 ? { granted: false, ahead: 1 } : { granted: true }));
+    const result = await runWorker(async () => {
+      const handle = await start("ses-at08h");
+      await waitForStatus(handle, "WAITING_FOR_INPUT");
+      await waitFor(() => slotsGivenBack.includes(runId), "the slots given back");
+      expect(runSlotCalls.filter((entry) => entry === runId)).toHaveLength(1);
+      await handle.signal(humanInputSignal, "ADR-042 governs the notification channel.");
+      return handle.result();
+    });
+    contextConflicts.delete(runId);
+    refinerOutcomes.delete(runId);
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    expect(runSlotCalls.filter((entry) => entry === runId)).toHaveLength(3);
+    expect(preparedOf(runId)).toHaveLength(1);
+    expect(statusesOf(runId).filter((status) => status === "PREPARING")).toHaveLength(2);
+  });
+
+  it("moves to another provider after the answer, deletes the old work sprite and prepares a new one", async () => {
+    const runId = "run-ses-at08i";
+    contextConflicts.set(runId, [adrConflict]);
+    reportConflict(runId);
+    selectedProviders.set(runId, (call) => (call === 1 ? "fake" : "other"));
+    const before = destroyed.length;
+    const result = await runWorker(async () => {
+      const handle = await start("ses-at08i");
+      await waitForStatus(handle, "WAITING_FOR_INPUT");
+      await waitFor(() => slotsGivenBack.includes(runId), "the slots given back");
+      await handle.signal(humanInputSignal, "ADR-042 governs the notification channel.");
+      return handle.result();
+    });
+    contextConflicts.delete(runId);
+    refinerOutcomes.delete(runId);
+
+    expect(result.status).toBe("READY_FOR_HUMAN");
+    expect(preparedOf(runId)).toHaveLength(2);
+    expect(destroyed.slice(before)).toContain(`sprite-${runId}`);
   });
 
   it("reaches PREPARING once a human decision settles the subject", async () => {

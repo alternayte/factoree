@@ -51,4 +51,18 @@ export class PrismaRunSlots implements RunSlots {
       return { granted: false, ahead: queuedAhead + active - limit + 1 };
     });
   }
+
+  async giveBack(runId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // A Run that ended meanwhile already gave its slots back, and its sprite is a retained one. A
+      // trial of a benchmark keeps the slots that it held before its Run existed.
+      const { count } = await tx.run.updateMany({
+        where: { id: runId, slotGrantedAt: { not: null }, benchmarkTrialId: null, status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+        data: { slotGrantedAt: null, slotsReturnedAt: new Date() },
+      });
+      if (count === 0) return;
+      await tx.sandboxLease.deleteMany({ where: { runId, held: true, sandboxId: null } });
+      await tx.sandboxLease.updateMany({ where: { runId }, data: { held: false } });
+    });
+  }
 }

@@ -11,6 +11,7 @@ Factoree asks in the agent session of the Linear issue. Reply in the same sessio
 - Factoree asks one question at a time, at most 5 in one [run](/reference/glossary/#run). Every question counts, also one with a clear answer. When a sixth is necessary, the run ends. So write an issue with few open questions.
 - Each question waits at most 24 hours. Then the run ends.
 - The wait does not use the run time limit.
+- A run that waits for an answer holds no run slot, so other issues continue. After your reply, the run is first in line for the next free slot. When all slots are in use, Linear shows `Queued`.
 - Your first reply after the question is the answer, so write all of it in one message.
 - Write visible text. Factoree does not use a reply that holds only a hidden comment.
 
