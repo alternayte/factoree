@@ -1258,7 +1258,7 @@ Spec: [`docs/specs/unattended-runs.md`](../specs/unattended-runs.md).
 | 3 | A run stopped by a person, or ended by its cost cap, starts no recovery run. | passed | by hand |  | 2026-12-27 | 0.50.6 | run a3f0741a, stopped on the run page (CANCELLED), and run f8541366, ended by a cap of 0.01 USD (COST_CAP_REACHED): neither has a recovery run | 334160920b783463bb58190657806139ae3524c3 |
 | 4 | An answer given 3 hours after the question continues the run on a product with a 90 minute limit. | not run | by hand |  |  |  |  |  |
 | 5 | At L4, a pull request with a failed optional check stays open, and the state check names the check. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#54, run b3b8d3bd (FAC-149) at L4: the pull request stays open, and the state check says "CI check optional-check failed (failure)" | 334160920b783463bb58190657806139ae3524c3 |
-| 6 | Turning on "Allow auto-merge" in the repository turns on auto-merge for an open L4 pull request within 6 hours. | not run | by hand |  |  |  |  |  |
+| 6 | Turning on "Allow auto-merge" in the repository turns on auto-merge for an open L4 pull request within 6 hours. | passed | by hand |  | 2026-12-28 | 0.51.2 | anthology#57, run aad79c3c (FAC-166) at L4: a required check held the pull request, "Allow auto-merge" went on at 21:06 UTC, Factoree turned on auto-merge at 02:56 UTC, and it merged when the check passed | 334160920b783463bb58190657806139ae3524c3 |
 
 ## validator-prompt-facts
 
