@@ -532,7 +532,7 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 | 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-156, run e7173026, alternayte/c-dash#56: the reply continued the run, and VAL-UI-001 holds the number | f931b464c49ca0742fb26581c4ac4435399de029 |
 | 3 | The proof pack lists the answer in the context as a human decision. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-156, run e7173026: the context of the proof pack holds linear:decision:missing-fact-1, "a human answered" | f931b464c49ca0742fb26581c4ac4435399de029 |
 | 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74, alternayte/c-dash#53: the ticket left the place of a line open, and the run asked nothing | f931b464c49ca0742fb26581c4ac4435399de029 |
-| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
+| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | passed | by hand |  | 2026-12-28 | 0.51.2 | FAC-165, run 304566a3: the question of 2026-12-27 19:08 UTC got no reply. The run ended REFINEMENT_UNRESOLVED at 19:09 UTC the next day, and no recovery run started | f931b464c49ca0742fb26581c4ac4435399de029 |
 
 ## model-picker
 
