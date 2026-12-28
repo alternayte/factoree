@@ -400,7 +400,7 @@ describe("PrismaWaitingRunStore", () => {
     const redactor = new Redactor();
     return createRunActivities({
       runs: new PrismaRunRepository(prisma),
-      slots: { claim: () => Promise.resolve({ granted: true }) },
+      slots: { claim: () => Promise.resolve({ granted: true }), giveBack: () => Promise.resolve() },
       logger: createLogger({ level: "error", redactor, sink: () => undefined }),
       agentSession: {} as never,
       redactor,

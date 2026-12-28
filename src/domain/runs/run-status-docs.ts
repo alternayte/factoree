@@ -11,7 +11,7 @@ export interface RunStatusDoc {
 
 const NOTHING = "Nothing";
 const SLOTS = "A run slot and its sandbox slots";
-/** `slotGrantedAt` on an open run holds the run slot. The end of the run releases it with the sandbox slots. */
+/** `slotGrantedAt` on an open run holds the run slot. The end of the run, or a question, releases it with the sandbox slots. */
 const RETAINED = "No slot. The work sandbox stays until its age passes the sandbox retention of the product.";
 const WAIT = "Nothing. Factoree continues by itself.";
 
@@ -30,12 +30,12 @@ export const RUN_STATUS_DOCS: Record<RunStatus, RunStatusDoc> = {
   WAITING_FOR_INPUT: {
     meaning: "Factoree asked a question in Linear and waits for the answer.",
     action: "Answer the question in the Linear thread. Without an answer in 24 hours, the run ends.",
-    holds: `Nothing before preparation. After it: ${SLOTS.toLowerCase()}.`,
+    holds: "No slot. After preparation the work sandbox stays, until a run needs its room.",
   },
   RESOLVING_CONTEXT: { meaning: "Factoree collects and freezes the context of the run from its sources.", action: WAIT, holds: NOTHING },
   BUILDING_VALIDATION_CONTRACT: { meaning: "Factoree freezes the assertions that define success, before any code changes.", action: WAIT, holds: SLOTS },
   QUEUED: {
-    meaning: "The product already runs its maximum number of parallel runs. The queue follows the order of delegation.",
+    meaning: "The product already runs its maximum number of parallel runs. The queue follows the order of delegation. A run that got its answer also waits here for a slot.",
     action: "Wait, or raise **Parallel runs** on the product page.",
     holds: NOTHING,
   },

@@ -1,5 +1,5 @@
 import type { OpenSpecChange } from "~/domain/openspec/spec-change.js";
-import { deprecatePatch } from "@temporalio/workflow";
+import { deprecatePatch, patched } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { PrepareSandboxActivityOutput } from "~/activities/sandbox.activities.js";
 import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repository.js";
@@ -7,7 +7,7 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { renderMissingHostsFailure, type MissingHost } from "../../../domain/runs/egress.js";
 import { activities, buildSandboxActivities } from "../activities.js";
-import { isMergePreparationFault, isSandboxProviderDown, withCause } from "../failures.js";
+import { isMergePreparationFault, isSandboxProviderDown, notify, withCause } from "../failures.js";
 import { conflictPreparationFailure, type MergeConflictFacts } from "../../../domain/pull-requests/pr-follow-up.js";
 import { PATCH } from "../patches.js";
 import type { Run } from "../run.js";
@@ -79,6 +79,55 @@ export class Workspace {
       : input;
   }
 
+  /** docs/specs/sandbox-provider-spillover.md. Picks the provider of the run and holds its slots there. */
+  private selectProvider(budgetMs: number): Promise<{ providerId: string | null }> {
+    const { run } = this;
+    return buildSandboxActivities(Math.max(1, Math.min(budgetMs, run.remainingMs()))).selectSandboxProvider({
+      runId: run.id,
+      tenantId: run.input.tenantId,
+      productId: run.input.productId,
+      repositoryUrl: this.prepareInput.primary.url,
+      ...(this.bases.length > 1
+        ? { targetRepositoryUrls: this.bases.slice(1).map((target) => buildRepositoryUrl(run.input.product.repositoryBaseUrl, target.slug)) }
+        : {}),
+    });
+  }
+
+  /** docs/specs/waiting-slot.md. A person who thinks uses no slot. False in a history from before the gate. */
+  async giveBackSlots(): Promise<boolean> {
+    if (!patched(PATCH.waitingSlot)) return false;
+    await activities.giveBackRunSlots({ runId: this.run.id });
+    return true;
+  }
+
+  /**
+   * docs/specs/waiting-slot.md. After the answer the run claims its run slot and its sandbox slots again.
+   * False when the slots are on another provider than the work sprite, which then goes.
+   */
+  private async takeSlotsBack(work: PrepareSandboxActivityOutput): Promise<boolean> {
+    const { run } = this;
+    await run.waitForRunSlot();
+    await run.enter("PREPARING");
+    let providerId: string | null = null;
+    try {
+      ({ providerId } = await run.required(await run.withSandboxSlot((budgetMs) => this.selectProvider(budgetMs))));
+    } catch (error) {
+      await run.failFrom(error, "Factoree could not continue after the answer, because no sandbox provider can take this run. Check the sandbox providers of the product.");
+    }
+    if (providerId === null || providerId === work.adapter) return true;
+    await notify(() =>
+      activities.destroySandbox({
+        tenantId: run.input.tenantId,
+        runId: run.id,
+        spriteId: work.spriteId,
+        adapter: work.adapter,
+        workspacePath: work.workspacePath,
+        reason: "moved_after_answer",
+      }),
+    );
+    return false;
+  }
+
   /**
    * SDD section 32. Prepares the work sprite. docs/specs/sandbox-provider-spillover.md: the run
    * picks its provider and holds its slots there. A provider that fails the create is marked down,
@@ -90,15 +139,7 @@ export class Workspace {
       const work = await run.withSandboxSlot(async (budgetMs) => {
         deprecatePatch(PATCH.sandboxProvider);
         for (;;) {
-          await buildSandboxActivities(Math.max(1, Math.min(budgetMs, run.remainingMs()))).selectSandboxProvider({
-            runId: run.id,
-            tenantId: run.input.tenantId,
-            productId: run.input.productId,
-            repositoryUrl: this.prepareInput.primary.url,
-            ...(this.bases.length > 1
-              ? { targetRepositoryUrls: this.bases.slice(1).map((target) => buildRepositoryUrl(run.input.product.repositoryBaseUrl, target.slug)) }
-              : {}),
-          });
+          await this.selectProvider(budgetMs);
           try {
             return await buildSandboxActivities(Math.max(1, Math.min(budgetMs, run.remainingMs()))).prepareSandbox(input);
           } catch (error) {
@@ -129,10 +170,11 @@ export class Workspace {
    * close to its retention deadline. A live work sprite keeps its retention from now. One that ended
    * is prepared again at the same base SHAs: no implementation exists yet, so nothing is lost.
    */
-  async resume(): Promise<void> {
+  async resume(gaveBackSlots: boolean): Promise<void> {
     const { run, prepared: work } = this;
     if (work === null) return;
-    const { alive } = await activities.keepWorkSandbox({
+    const stays = gaveBackSlots ? await this.takeSlotsBack(work) : true;
+    const { alive } = !stays ? { alive: false } : await activities.keepWorkSandbox({
       tenantId: run.input.tenantId,
       runId: run.id,
       spriteId: work.spriteId,
@@ -221,7 +263,7 @@ export const prepareWorkspace = async (
   };
   const workspace = new Workspace(run, prepareInput, null, plan.startPoint, plan.targetsOpen, plan.bases, plan.goal, plan.mergeConflict ?? null);
   await workspace.prepare(workspace.workInput(true));
-  run.resumeWorkSprite = () => workspace.resume();
+  run.workspace = workspace;
   // docs/specs/skill-registry.md. A Product with no skill source sends no signal and no proposal.
   if ((input.product.skillRegistry ?? null) !== null || organizationSkills !== null) {
     run.skillSources = {

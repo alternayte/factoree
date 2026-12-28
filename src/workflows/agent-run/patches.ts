@@ -155,6 +155,11 @@ export const PATCH = {
    */
   humanWait: "human-wait",
   /**
+   * docs/specs/waiting-slot.md. A `patched` gate: a run that asks a question while it has a work sprite
+   * gives back its slots, and claims them again after the answer.
+   */
+  waitingSlot: "waiting-slot",
+  /**
    * docs/specs/sayso-early-review.md. A `patched` gate: after verification passes, the run asks Sayso
    * for an early review of the patch beside its own reviewer, and the acting findings join the repair.
    * A history from before it adds no activity, no timer and no await.

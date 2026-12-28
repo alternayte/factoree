@@ -186,8 +186,8 @@ export class Run {
   reviewVerdict: string | null = null;
   /** DI-21.512. The answers of the failed run that no question of this recovery run took yet. */
   private readonly carried: RecordedDecision[];
-  /** docs/specs/unattended-runs.md. Checks the work sprite after a wait for a human. Set once one exists. */
-  resumeWorkSprite: (() => Promise<void>) | null = null;
+  /** docs/specs/unattended-runs.md and docs/specs/waiting-slot.md. The work sprite around a wait for a human. Set once one exists. */
+  workspace: { giveBackSlots: () => Promise<boolean>; resume: (gaveBackSlots: boolean) => Promise<void> } | null = null;
   /** docs/specs/change-sets.md. A stop or timeout message must not claim that nothing was published. */
   readonly publishedPullRequestUrls: string[] = [];
 
@@ -639,10 +639,11 @@ export class Run {
     let answer: string;
     if (patched(PATCH.humanWait)) {
       const asked = Date.now();
+      const gaveBackSlots = !answers() && ((await this.workspace?.giveBackSlots()) ?? false);
       answered = await condition(answers, HUMAN_WAIT_LIMIT_MS);
       answer = lastInput();
       this.addWait(Date.now() - asked);
-      if (answered && !this.stopped) await this.resumeWorkSprite?.();
+      if (answered && !this.stopped) await this.workspace?.resume(gaveBackSlots);
     } else {
       answered = await condition(answers, this.remainingMs());
       answer = lastInput();

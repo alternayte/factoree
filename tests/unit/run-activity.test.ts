@@ -62,7 +62,7 @@ const build = () => {
   };
   const activities = createRunActivities({
     runs,
-    slots: { claim: () => Promise.resolve({ granted: true }) },
+    slots: { claim: () => Promise.resolve({ granted: true }), giveBack: () => Promise.resolve() },
     logger: createLogger({ level: "error", redactor }),
     agentSession,
     redactor,

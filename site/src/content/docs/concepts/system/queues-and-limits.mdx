@@ -41,13 +41,17 @@ Factoree can also wait for an answer in Linear. It waits 24 hours for each answe
 
 ## Run slots
 
-A product has 2 run slots by default. **Parallel runs** on the product page sets 1 to 100. A run takes a slot before `PREPARING` and holds it until it ends. A wait for an answer after that point also holds the slot.
+A product has 2 run slots by default. **Parallel runs** on the product page sets 1 to 100. A run takes a slot before `PREPARING` and holds it until it ends.
+
+A run that asks a question gives its slot back. After the answer it asks for a slot again, and it goes ahead of each run that was delegated later.
 
 The queue follows the order in which the runs were created. Each product has its own queue. Linear shows the position, for example `Queued: 2 runs ahead.`
 
 ## Sandbox slots
 
 A run reserves 3 sandbox slots at its start, because it can have 3 live sandboxes: the work sandbox and two check sandboxes. It keeps them until it ends, so it never stops in the middle for a slot.
+
+The one exception is a question. The run then gives back the slots that hold no sandbox, and takes them again after the answer. Its work sandbox stays, so a quick answer continues fast.
 
 A provider has two optional limits:
 
@@ -56,7 +60,7 @@ A provider has two optional limits:
 
 Without these limits, Factoree reserves without a bound, and only the provider can refuse a sandbox.
 
-A retained sandbox of an ended run counts against the limit. When a run needs the room, Factoree deletes the oldest one first.
+A retained sandbox of an ended run counts against the limit. When a run needs the room, Factoree deletes the oldest one first. With none left, it deletes the work sandbox of a run that waits for an answer. That run gets a new one at the same commit, and loses no work.
 
 ## How Factoree chooses a provider
 

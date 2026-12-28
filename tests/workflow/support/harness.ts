@@ -292,6 +292,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const runSlotClaims = new Map<string, (call: number) => RunSlotClaim>();
   /** Every recorded `claimRunSlot` run id, in order. */
   const runSlotCalls: string[] = [];
+  /** docs/specs/waiting-slot.md. Every recorded `giveBackRunSlots` run id, in order. */
+  const slotsGivenBack: string[] = [];
   /**
    * DI-15.14. A run id in this map finds the sandbox provider full on that many preparations of
    * the work sprite before one succeeds.
@@ -302,6 +304,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const selectionWaits = new Map<string, number>();
   const providerDowns = new Map<string, number>();
   const providerSelections: string[] = [];
+  /** docs/specs/waiting-slot.md. The provider that each selection of a run id picks, by its number from one. */
+  const selectedProviders = new Map<string, (call: number) => string>();
   /** The run ids whose preparation double raises a configuration fault. */
   const configurationFaults = new Set<string>();
   /** The run ids whose `userValidate` double raises a configuration fault. */
@@ -548,6 +552,10 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
       if (answer === undefined) return { granted: true };
       return answer(runSlotCalls.filter((runId) => runId === input.runId).length);
     },
+    giveBackRunSlots: async (input: { runId: string }): Promise<void> => {
+      activityOrder.push("giveBackRunSlots");
+      slotsGivenBack.push(input.runId);
+    },
     setRunAutonomyLevel: async (input: { autonomyLevel: string }) => {
       autonomyLevels.push(input.autonomyLevel);
     },
@@ -726,7 +734,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         selectionWaits.set(activityInput.runId, full - 1);
         return Promise.reject(new SandboxSlotUnavailableError("no sandbox provider the run may use has 3 free slots"));
       }
-      return Promise.resolve({ providerId: null });
+      const pick = selectedProviders.get(activityInput.runId);
+      return Promise.resolve({ providerId: pick === undefined ? null : pick(providerSelections.filter((runId) => runId === activityInput.runId).length) });
     },
     prepareSandbox: async (activityInput: PrepareSandboxActivityInput) => {
       activityOrder.push("prepareSandbox");
@@ -1607,6 +1616,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     recoveryPlans,
     recoveryPlanCalls,
     endedWorkSandboxes,
+    slotsGivenBack,
+    selectedProviders,
     duringResume,
     contextConflicts,
     missingBranches,

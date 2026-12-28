@@ -13,7 +13,7 @@ export const RUN_HELD_SLOTS = 3;
 
 export interface ProviderUsage {
   live: number;
-  /** Retained sandboxes count as free: the limit deletes them (DI-15.14). */
+  /** Retained sandboxes and the work sprites of waiting runs count as free: the limit deletes them (DI-15.14). */
   retained: number;
 }
 
@@ -34,6 +34,8 @@ export interface ProviderSelectionPorts {
   releaseHolds(runId: string): Promise<void>;
   /** The provider where the run already holds slots, or null. */
   heldProviderOf(runId: string): Promise<string | null>;
+  /** docs/specs/waiting-slot.md. The provider of the work sprite of a run that gave back its slots, or null. */
+  waitingProviderOf(runId: string): Promise<string | null>;
   /** The providers where the last build-ahead of the repository failed. */
   failedBuildAheads(tenantId: string, repositoryUrl: string): Promise<string[]>;
 }
@@ -174,7 +176,8 @@ export class SandboxProviderSelector {
 
   /**
    * Picks the provider of a run and holds `RUN_HELD_SLOTS` slots there. A run that already holds
-   * slots keeps its provider, so a retried activity selects nothing new. Throws
+   * slots keeps its provider, so a retried activity selects nothing new. A run that gave back its
+   * slots during a wait for an answer first asks the provider that has its work sprite. Throws
    * `SandboxSlotUnavailableError` when no candidate has room: the workflow asks again later.
    */
   async selectForRun(request: ProviderSelectionRequest, now: Date = new Date()): Promise<string> {
@@ -182,7 +185,9 @@ export class SandboxProviderSelector {
     if (held !== null) return held;
     const candidates = await this.candidates(request, now);
     const usage = await this.ports.usage();
-    for (const provider of selectionOrder(candidates, usage)) {
+    const waiting = await this.ports.waitingProviderOf(request.runId);
+    const ordered = selectionOrder(candidates, usage);
+    for (const provider of [...ordered.filter(({ id }) => id === waiting), ...ordered.filter(({ id }) => id !== waiting)]) {
       if (await this.ports.hold(provider.id, request.runId, RUN_HELD_SLOTS, request.minimum ?? null)) return provider.id;
     }
     throw new SandboxSlotUnavailableError(
