@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.52.0 lets a run that waits for an answer give back its slots (`docs/specs/waiting-slot.md`, DI-21.714 and DI-21.715, one migration, no drain mode).
+
 Release 0.51.3 makes a QA finding that goes against a doc a fault when the app answers 500 or more in all 3 runs (DI-21.713, no migration, no drain mode).
 
 Release 0.51.2 finds the doc that a QA finding cites, and moves the preview proxy off the ports that Linux gives to outgoing connections (DI-21.711 and DI-21.712, no migration, no drain mode).
