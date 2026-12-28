@@ -781,18 +781,18 @@ Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | not run | by hand |  |  |  |  |  |
-| 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | passed | by hand |  | 2026-12-28 | 0.51.3 | QA sweep 1c444d76 ("Run now"): 19 areas of alternayte/anthology and alternayte/c-dash, 39 findings. FAC-171, the issue of finding 02ae23d5, names alternayte/c-dash only | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
+| 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | passed | by hand |  | 2026-12-28 | 0.52.0 | finding 02ae23d5 of QA sweep 1c444d76: PUT /api/settings answered 500 in 3 of 3 sandboxes. FAC-171, run 48cc223c, alternayte/c-dash#63: the same check gives 500 on the base and 200 with the change | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 3 | A planted page error that leaves every step passing becomes a `fault`. | not run | by hand |  |  |  |  |  |
 | 4 | A planted fault that appears in 1 of 3 replays shows as `flaky` and gets no issue. | not run | by hand |  |  |  |  |  |
 | 5 | An `expectation` with no source does not appear, and one that cites a doc waits for a person. | not run | by hand |  |  |  |  |  |
 | 6 | With a cap that pays for one area, three sweeps after new commits explore three different areas. | not run | by hand |  |  |  |  |  |
 | 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
-| 8 | A repository with no preview shows its reason on the QA page. | not run | by hand |  |  |  |  |  |
-| 9 | A run that starts during a sweep gets its sandbox. | not run | by hand |  |  |  |  |  |
+| 8 | A repository with no preview shows its reason on the QA page. | passed | by hand |  | 2026-12-28 | 0.51.3 | QA sweep 1c444d76: alternayte/factoree-live-fixture shows "The repository has no preview, so there is no running app to use." | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
+| 9 | A run that starts during a sweep gets its sandbox. | passed | by hand |  | 2026-12-28 | 0.51.3 | FAC-168, run c1acf178: it started during QA sweep 1c444d76, left PREPARING after 10 seconds and opened alternayte/c-dash#62 | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
 | 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
-| 12 | A sweep after a dismissal does not show the same finding again. | not run | by hand |  |  |  |  |  |
+| 12 | A sweep after a dismissal does not show the same finding again. | passed | by hand |  | 2026-12-28 | 0.51.3 | finding 55d705e3 of the area About, dismissed on 2026-12-27: QA sweep 1c444d76 explored About again at a new commit and did not show it | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 
 ## read-transcripts
 
@@ -1289,7 +1289,7 @@ Spec: [`docs/specs/waiting-slot.md`](../specs/waiting-slot.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | With `maxConcurrentRuns` 2 and two runs in `WAITING_FOR_INPUT`, a third ticket starts at once and opens its pull request. | not run | by hand |  |  |  |  |  |
+| 1 | With `maxConcurrentRuns` 2 and two runs in `WAITING_FOR_INPUT`, a third ticket starts at once and opens its pull request. | passed | by hand |  | 2026-12-28 | 0.52.0 | FAC-169 and FAC-170 (runs 0473f567 and 06d5dfc4) waited in WAITING_FOR_INPUT with a limit of 2. FAC-171, run 48cc223c, started at once and opened alternayte/c-dash#63 | 4127bc6bb0828676ede599b12449435673f6c752 |
 | 2 | An answer while both run slots are in use shows "Queued" in Linear, and the run starts before a run that was delegated after it. | not run | by hand |  |  |  |  |  |
 | 3 | An answer with free slots continues the run in the same work sprite. | not run | by hand |  |  |  |  |  |
 | 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | not run | by hand |  |  |  |  |  |
