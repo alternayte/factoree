@@ -8,6 +8,7 @@ import {
   renderProofPack,
   type ProofPackInput,
 } from "~/domain/evidence/proof-pack.js";
+import { bodyFactsOfProofPack } from "~/domain/publishing/pull-request-body.js";
 import { summarizeAgentSessions, type RecordAgentSessionInput } from "~/domain/runs/agent-session.js";
 
 const input = (overrides: Partial<ProofPackInput> = {}): ProofPackInput => ({
@@ -396,5 +397,19 @@ describe("the before and after pair (clear-visual-evidence.md)", () => {
     expect(body).toContain(`[Video of the check](${url("three.webm")})\n\n1 of 2 visible changes.`);
     expect(body).toContain(url("form.png"));
     expect(body).not.toContain(url("VAL-UI-001-after.png"));
+  });
+});
+
+/** DI-21.732. The proof pack named the check, and the pull request only said "Passed". */
+describe("the pull request text of a check that is Not proven", () => {
+  const list = (outcome: "fails_on_base" | "passes_on_base") =>
+    bodyFactsOfProofPack(
+      input({ assertions: input().assertions.map((assertion) => ({ ...assertion, onBase: "fails" as const, base: { outcome, reason: "", buildNotChecked: false, evidence: {}, pictures: [] } })) }),
+      { whereToLook: [], linkTarget: null, proofPackUrl: null, previewUrl: null, changedFileCount: 1, baseSha: "a".repeat(40), patchSha256: "b".repeat(64) },
+    ).proof?.notProven;
+
+  it("names it first under what Factoree did not prove", () => {
+    expect(list("passes_on_base")?.[0]).toContain("GET /health returns 200. (this already held before the change");
+    expect(list("fails_on_base")).not.toContainEqual(expect.stringContaining("GET /health"));
   });
 });

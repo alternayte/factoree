@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Factoree runs the verify command `build` on the old code before the checks, as it does on the change (DI-21.729). Before, a check that needs the build output, such as `dotnet test --no-build`, failed on the old code for the missing build, and started a Not proven round.
+- A new test that checks nothing no longer reads `Proven` because another edited test fails on the old code (DI-21.731). Factoree runs such a check again on the old code with its own test file only.
+- The pull request names each criterion that is Not proven, with its reason (DI-21.732). Before, only the proof pack in Linear named it.
 
 ## [0.52.5] - 2026-12-29
 

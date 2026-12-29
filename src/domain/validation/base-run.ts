@@ -113,6 +113,17 @@ export const runsWithoutTestFiles = (assertion: Pick<ValidationAssertion, "metho
   !testFiles.map(normalizePath).includes(normalizePath(assertion.testPath));
 
 /**
+ * DI-21.731. The files of the patch that are not the own test file of a `test` check that must fail on
+ * base. One command often runs a whole folder of tests, so a failure there can come from such a file.
+ * Empty when the patch holds no own test file of the check, which could then run no test and pass.
+ */
+export const otherTestFiles = (assertion: Pick<ValidationAssertion, "method" | "onBase" | "testPath">, testFiles: readonly string[]): string[] => {
+  if (assertion.method !== "test" || assertion.onBase !== "fails" || assertion.testPath === undefined) return [];
+  const own = new Set(baseSpriteFiles(testFiles, [assertion.testPath]));
+  return own.size === 0 ? [] : testFiles.filter((file) => !own.has(file));
+};
+
+/**
  * docs/specs/proof-without-a-page.md, DI-21.696. True when the base sprite holds every changed file
  * of the patch. It then equals the change, so a check of those files cannot fail there.
  */
