@@ -12,6 +12,14 @@ import { withoutUrlCredentials } from "./checkout.js";
 export const DOCKER_RUNTIME_DIR = "/home/agent/.docker/run";
 
 /**
+ * DI-21.728. The folders to make before the first command. `XDG_RUNTIME_DIR` names the runtime folder in
+ * every command, but the image has none, and Docker makes it only when a repository needs Docker. .NET
+ * opens it for a named mutex and fails without it. An adapter with another home sets no such variable.
+ */
+export const firstFoldersOf = (workspacePath: string): string[] =>
+  workspacePath.startsWith("/home/agent/") ? [workspacePath, DOCKER_RUNTIME_DIR] : [workspacePath];
+
+/**
  * The environment every process on the sandbox image receives. Testcontainers reads
  * `DOCKER_HOST`, and Ryuk adds nothing in a sandbox that is destroyed.
  */

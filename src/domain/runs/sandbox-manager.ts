@@ -42,6 +42,7 @@ import { bootstrapAllowListOf } from "./project-runtime-config.js";
 import {
   composeProjectOf,
   ensureDocker,
+  firstFoldersOf,
   listStack,
   listRepositoryFiles,
   pauseServices,
@@ -768,10 +769,11 @@ export class SandboxManager {
       // The command runs at the root, not at the default working directory. An adapter defaults
       // the working directory to the workspace path, and that directory is what this command
       // creates. A missing working directory fails the command before it starts.
-      const mkdir = await sandbox.exec(ref, { file: "mkdir", args: ["-p", ref.workspacePath], cwd: "/" });
+      const folders = firstFoldersOf(ref.workspacePath);
+      const mkdir = await sandbox.exec(ref, { file: "mkdir", args: ["-p", ...folders], cwd: "/" });
       if (mkdir.exitCode !== 0) {
         throw new Error(
-          `the command "mkdir -p ${ref.workspacePath}" failed with exit code ${mkdir.exitCode}: ` +
+          `the command "mkdir -p ${folders.join(" ")}" failed with exit code ${mkdir.exitCode}: ` +
             withoutUrlCredentials(mkdir.stderr.trim()),
         );
       }

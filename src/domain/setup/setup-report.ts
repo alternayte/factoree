@@ -469,6 +469,17 @@ export const renderSetupReport = (report: SetupReport): string => {
 const FIRST_ERROR = /\b(error|exception|fatal|failed)\b|\[FAIL\]/i;
 
 /**
+ * DI-21.728. A failure message with the output of a command in it, for a reason of one paragraph. The
+ * first line says what failed, and an install log before the error must not push the error out.
+ */
+export const shortFailure = (message: string, maxChars = 1_000): string => {
+  if (message.length <= maxChars) return message;
+  const end = message.indexOf("\n");
+  if (end === -1) return `${message.slice(0, maxChars / 2)}\n…\n${message.slice(-maxChars / 2)}`;
+  return `${message.slice(0, Math.min(end, 300))}\n…\n${failureExcerpt(message.slice(end + 1), 25, 15, maxChars)}`;
+};
+
+/**
  * DI-21.14. The excerpt of a failed command in the setup report. A test runner prints the reason
  * of the first failure and then a list of every failed test, so the tail alone holds only names:
  * the anthology setup of 2026-11-05 reported 28 failed tests and no reason. The excerpt keeps the

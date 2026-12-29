@@ -514,6 +514,18 @@ describe("SandboxManager.prepare skills", () => {
   });
 });
 
+describe("SandboxManager.prepare, the runtime folder of the sandbox user", () => {
+  // DI-21.728. XDG_RUNTIME_DIR names it in every command, and .NET fails when it is not there.
+  it("exists before the bootstrap, also in a repository with no services", async () => {
+    const sandbox = sandboxWithConfig(BOOTSTRAP_CONFIG_YAML);
+    const create = sandbox.create.bind(sandbox);
+    sandbox.create = async (request) => ({ ...(await create(request)), workspacePath: "/home/agent/workspace" });
+    await new SandboxManager({ sandbox }).prepare(input).catch(() => undefined);
+    const made = sandbox.commands.find((command) => command.file === "mkdir" && command.args.includes("/home/agent/workspace"));
+    expect(made?.args).toContain("/home/agent/.docker/run");
+  });
+});
+
 describe("SandboxManager.prepare, a bootstrap that fails inside a pipeline", () => {
   it("fails the Run and reports the output of both streams", async () => {
     const sandbox = sandboxWithConfig(BOOTSTRAP_CONFIG_YAML);
