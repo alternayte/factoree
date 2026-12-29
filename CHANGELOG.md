@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.3] - 2026-12-29
+
 ### Fixed
 
 - A repair of a failed CI check does not delete a file that a person pushed to the pull request (DI-21.724). Factoree gives a patch without that file back to the implementer. Before, the repair could remove the file, and the check passed because the work of the person was gone.
