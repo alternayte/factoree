@@ -125,7 +125,13 @@ const ACCOUNT_HTML = `<!doctype html><html><body><p id="who"></p>
 // qa-sweep.md. A page that breaks when a key is pressed or an option is selected.
 const BREAKS_HTML = `<!doctype html><html><body>
   <input id="name" /><select id="plan"><option value="free">Free</option><option value="pro">Pro plan</option></select>
+  <button id="open">Open</button>
   <script>
+    document.getElementById("open").addEventListener("click", function () {
+      console.error("no title 17");
+      console.warn(new TypeError("title 17 is old"));
+      try { null.map(); } catch (error) { console.error("%o", new TypeError("title 17 has no map")); }
+    });
     document.getElementById("name").addEventListener("keydown", function (event) {
       if (event.key === "Enter") setTimeout(function () { throw new TypeError("order 17 has no total"); }, 200);
     });
@@ -422,6 +428,12 @@ describe("PlaywrightBrowserDriver", () => {
       { kind: "server_error", route: "/api/broken", method: "GET", status: 500 },
       { kind: "page_error", route: "/breaks", message: "TypeError: order 17 has no total" },
     ]);
+  });
+
+  it("records an error that the page catches and logs, and no plain message or warning", async () => {
+    const result = await driver.run({ ...scenario, settleMs: 1_000, steps: [{ action: "goto", path: "/breaks" }, { action: "click", selector: "#open" }] });
+    expect(result.passed).toBe(true);
+    expect(result.faults).toEqual([{ kind: "caught_error", route: "/breaks", message: "TypeError: title 17 has no map" }]);
   });
 
   it("records no fault for a request that Factoree makes fail", async () => {

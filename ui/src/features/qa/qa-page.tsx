@@ -83,6 +83,7 @@ export function QaPage({ search }: { search: QaSearch }) {
                 ["Fixed", counts.fixed],
                 ["Dismissed", counts.dismissed],
                 ["Flaky", counts.flaky],
+                ["Step failed", counts.stepFailed],
                 ["Not reproduced", counts.notReproduced],
               ] as const
             ).map(([label, count]) => (

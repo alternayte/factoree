@@ -118,6 +118,17 @@ Spec: [`docs/specs/by-eye-criteria-and-selector-recheck.md`](../specs/by-eye-cri
 | 3 | A browser entry that fails with a strict-mode violation gets one selector re-check. The worker log shows the re-check and its result. The run's repair count does not change. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
 | 4 | A corrected entry that also changes an `expectText` value is rejected, and the original failure stands. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 3812c8a01814a92fe3ccd41bb1c8b1b15f3e526e |
 
+## caught-crash
+
+Spec: [`docs/specs/caught-crash.md`](../specs/caught-crash.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A sweep of anthology shows the crash of `/library/not-a-uuid` as a proven fault, with the error message in its reason. | not run | by hand |  |  |  |  |  |
+| 2 | The fix run of that finding shows the same check failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 3 | A planted page that logs an error and works correctly gives no proven fault. | not run | by hand |  |  |  |  |  |
+| 4 | A finding whose steps failed 3 times with no error in the console names the failed step in its reason. | not run | by hand |  |  |  |  |  |
+
 ## change-sets
 
 Spec: [`docs/specs/change-sets.md`](../specs/change-sets.md).

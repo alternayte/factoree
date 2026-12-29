@@ -85,7 +85,7 @@ export const FINDING_KINDS = ["fault", "expectation", "look"] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
 /** `shown`: a look with its screenshot. `not_checked`: the reproduction could not run. */
-export const FINDING_RESULTS = ["proven", "flaky", "not_reproduced", "not_checked", "shown"] as const;
+export const FINDING_RESULTS = ["proven", "flaky", "step_failed", "not_reproduced", "not_checked", "shown"] as const;
 export type FindingResult = (typeof FINDING_RESULTS)[number];
 
 /** `counted`: the finding counts on another one. */

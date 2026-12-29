@@ -790,6 +790,19 @@ describe("the check of a fault (qa-sweep.md)", () => {
     expect(browser.calls).toHaveLength(1);
   });
 
+  // docs/specs/caught-crash.md. Other code can log an error while the page works.
+  it("counts an error that the page caught only when a step failed", async () => {
+    const caught = [{ kind: "caught_error" as const, route: "/", message: "TypeError: x is undefined" }];
+    const browser = new FakeBrowserDriver();
+    browser.result = { ...passingBrowserResult, faults: caught };
+    const passed = await runUserValidation(buildDeps({ browser }), buildInput({ contract: frozen, planText }));
+    expect(passed.outcomes[0]!.result).toBe("PASS");
+    expect(passed.outcomes[0]).not.toHaveProperty("faults");
+    browser.result = { ...passingBrowserResult, passed: false, failureReason: "The selector `role=main` never matched within 30 s.", faults: caught };
+    const failed = await runUserValidation(buildDeps({ browser }), buildInput({ contract: frozen, planText }));
+    expect(failed.outcomes[0]).toMatchObject({ result: "FAIL", faults: caught });
+  });
+
   it("leaves the result of a normal check as it is", async () => {
     const browser = new FakeBrowserDriver();
     browser.result = { ...passingBrowserResult, faults };

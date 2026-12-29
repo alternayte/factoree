@@ -10514,6 +10514,7 @@ export type ListQaSweepsResponses = {
       fixed: number;
       dismissed: number;
       flaky: number;
+      stepFailed: number;
       notReproduced: number;
     };
   };
@@ -10614,7 +10615,7 @@ export type ListQaFindingsResponses = {
       kind: "fault" | "expectation" | "look";
       title: string;
       route: string | null;
-      result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+      result: "proven" | "flaky" | "step_failed" | "not_reproduced" | "not_checked" | "shown" | null;
       verdict: "real" | "not_a_bug" | "unsure" | null;
       state: "open" | "issue" | "fixed" | "dismissed" | "counted";
       seen: number;
@@ -10668,7 +10669,7 @@ export type ReadQaFindingResponses = {
     kind: "fault" | "expectation" | "look";
     title: string;
     route: string | null;
-    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    result: "proven" | "flaky" | "step_failed" | "not_reproduced" | "not_checked" | "shown" | null;
     verdict: "real" | "not_a_bug" | "unsure" | null;
     state: "open" | "issue" | "fixed" | "dismissed" | "counted";
     seen: number;
@@ -10816,7 +10817,7 @@ export type CreateQaFindingIssueResponses = {
     kind: "fault" | "expectation" | "look";
     title: string;
     route: string | null;
-    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    result: "proven" | "flaky" | "step_failed" | "not_reproduced" | "not_checked" | "shown" | null;
     verdict: "real" | "not_a_bug" | "unsure" | null;
     state: "open" | "issue" | "fixed" | "dismissed" | "counted";
     seen: number;
@@ -10915,7 +10916,7 @@ export type DismissQaFindingResponses = {
     kind: "fault" | "expectation" | "look";
     title: string;
     route: string | null;
-    result: "proven" | "flaky" | "not_reproduced" | "not_checked" | "shown" | null;
+    result: "proven" | "flaky" | "step_failed" | "not_reproduced" | "not_checked" | "shown" | null;
     verdict: "real" | "not_a_bug" | "unsure" | null;
     state: "open" | "issue" | "fixed" | "dismissed" | "counted";
     seen: number;

@@ -59,6 +59,10 @@ The SHA-256 of the bootstrap command, the warm command and the effective bootstr
 
 The workflow that builds a new warm snapshot when the bootstrap key changes, before any run needs it.
 
+### Caught crash
+
+An error that the app catches itself and answers with an error page, so the browser reports no uncaught error.
+
 ### Cause trailer
 
 The Factoree-Cause git trailer on a commit that Factoree pushes, which names the finding, check, human or base that the commit answers.

@@ -42,17 +42,20 @@ At most 3 explorers work at the same time. New and changed areas usually come fi
 
 | Kind | Meaning | How Factoree checks it |
 |---|---|---|
-| Fault | The product broke: a page crash, a page error or a server error. | Repeats the steps in 3 new sandboxes |
+| Fault | The product broke: a page crash, a page error, a server error or an error page of the app. | Repeats the steps in 3 new sandboxes |
 | Expectation | The product contradicts a quoted source: the product goal, a document or a Linear issue. | Checks that the quote exists, then repeats the steps |
 | Look | Something looks wrong. | No check. It has a screenshot. |
 
 An expectation becomes a fault when the product answers 500 or more in all three runs.
 
+A product can catch its own crash and show an error page, such as "Something went wrong!". Factoree calls that a fault when the browser console holds the error and the same step fails in all three runs.
+
 The result of the three runs is one of these:
 
 - **Failed 3 of 3**: every run failed in the same way. The finding is proven.
 - **Flaky**: the runs did not agree.
-- **Not reproduced**: no run showed the defect.
+- **Step failed**: a step failed, but nothing shows that the product broke. The step itself can be wrong. The finding names the step.
+- **Not reproduced**: every step passed in every run.
 - **Not checked**: Factoree could not finish the runs.
 
 The refuter answers **Real**, **Not a bug** or **Unsure**. It must cite lines of code. When no cited line exists, Factoree records **Unsure**.

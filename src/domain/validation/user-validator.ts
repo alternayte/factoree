@@ -507,7 +507,7 @@ const redactedFaults = (redactor: Redactor, faults: readonly FaultSignal[]): Fau
   faults.map((signal) =>
     signal.kind === "crash"
       ? { ...signal, message: redactor.redactText(signal.message) }
-      : signal.kind === "page_error"
+      : signal.kind === "page_error" || signal.kind === "caught_error"
         ? { ...signal, route: redactor.redactText(signal.route), message: redactor.redactText(signal.message) }
         : { ...signal, route: redactor.redactText(signal.route) },
   );
@@ -596,11 +596,14 @@ const runBrowserAssertion = async (
     ...(options.signal === undefined ? {} : { signal: options.signal }),
     ...(options.storageState === undefined ? {} : { storageState: options.storageState }),
   });
-  const faults = redactedFaults(dependencies.redactor, driven.faults ?? []);
+  // docs/specs/caught-crash.md. An error that the page caught is a sign only of a check that failed.
+  const signs = (driven.faults ?? []).filter((signal) => signal.kind !== "caught_error" || (entry.failOnFault === true && !driven.passed));
+  const faults = redactedFaults(dependencies.redactor, signs);
+  const broke = faults.filter((signal) => signal.kind !== "caught_error");
   // DI-21.616. The check of a fault fails when the app broke, and its selectors are then not at fault.
   const run: BrowserRunResult =
-    entry.failOnFault === true && faults.length > 0
-      ? { ...driven, passed: false, failureReason: faults.map(describeSignal).join(" "), selectorFailure: null }
+    entry.failOnFault === true && broke.length > 0
+      ? { ...driven, passed: false, failureReason: broke.map(describeSignal).join(" "), selectorFailure: null }
       : driven;
 
   const artifacts: EvidenceArtifact[] = [];

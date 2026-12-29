@@ -84,7 +84,8 @@ describe("the result of the runs of a reproduction", () => {
     expect(judge(run("failed", "s"), run("failed", "t", "s"), run("failed", "s"))).toBe("proven");
     expect(judge(run("failed", "s"), run("failed", "t"), run("failed", "s"))).toBe("flaky");
     expect(judge(run("passed"), run("failed", "s"), run("passed"))).toBe("flaky");
-    expect(judge(run("passed"), run("other"), run("passed"))).toBe("not_reproduced");
+    expect(judge(run("passed"), run("passed"), run("passed"))).toBe("not_reproduced");
+    expect(judge(run("other"), run("other"), run("other"))).toBe("step_failed");
     expect(judge(run("blocked"))).toBe("not_checked");
   });
 
@@ -102,6 +103,36 @@ describe("the result of the runs of a reproduction", () => {
     const once = judgeReplays(page, [replay(broke), replay(), replay()]);
     expect(once).toMatchObject({ result: "proven", signature: expect.stringMatching(/^expectation /) as string });
     expect(once).not.toHaveProperty("kind");
+  });
+});
+
+// docs/specs/caught-crash.md. The app shows "Something went wrong!", and the browser reports no uncaught error.
+describe("a crash that the app catches", () => {
+  const steps = [{ action: "goto", path: "/library/17" }, { action: "expectVisible", selector: "role=main" }];
+  const page = { kind: "browser", steps };
+  const caught = (message: string): FaultSignal => ({ kind: "caught_error", route: "/library/17", message });
+  const replay = (step: number, ...faults: FaultSignal[]): ReplayRun =>
+    replayOf("fault", page, {
+      result: "FAIL",
+      reason: "The selector `role=main` never matched within 30 s.",
+      faults,
+      artifacts: [{ kind: "assertion-log", metadata: { steps: [{ index: step, action: steps[step]!.action, passed: false, detail: "" }] } }],
+    } as unknown as AssertionOutcome);
+  const judge = (...runs: ReplayRun[]) => judgeReplays(page, runs);
+
+  it("is proven when the same error and the same failed step show in all 3 runs", () => {
+    const crash = replay(1, caught("TypeError: title 17 has no map"));
+    expect(judge(crash, replay(1, caught("TypeError: title 18 has no map")), crash)).toEqual({
+      result: "proven",
+      signature: "caught_error /library/# TypeError: title # has no map, expectVisible role=main",
+    });
+    expect(crash.reason).toContain("TypeError: title 17 has no map");
+    expect(judge(crash, replay(0, caught("TypeError: title 17 has no map")), crash)?.result).toBe("flaky");
+  });
+
+  it("is not proven by a failed step alone, and an uncaught error comes first", () => {
+    expect(judge(replay(1), replay(1), replay(1))?.result).toBe("step_failed");
+    expect(replay(1, caught("TypeError: a"), { kind: "page_error", route: "/library/17", message: "TypeError: b" }).signatures).toEqual(["page_error /library/# TypeError: b"]);
   });
 });
 

@@ -515,7 +515,7 @@ export class PrismaQaSweepStore {
   }
 
   /** How the findings of a tenant or of one product ended. A finding that counts on another one is not counted. */
-  async counts(tenantId: string, productId: string | undefined): Promise<Record<"open" | "issue" | "fixed" | "dismissed" | "flaky" | "notReproduced", number>> {
+  async counts(tenantId: string, productId: string | undefined): Promise<Record<"open" | "issue" | "fixed" | "dismissed" | "flaky" | "stepFailed" | "notReproduced", number>> {
     const rows = await this.prisma.qaFinding.groupBy({ by: ["state", "result"], where: { tenantId, state: { not: "counted" }, ...(productId === undefined ? {} : { productId }) }, _count: { _all: true } });
     const sum = (of: (row: { state: string; result: string | null }) => boolean): number => rows.filter(of).reduce((total, row) => total + row._count._all, 0);
     return {
@@ -524,6 +524,7 @@ export class PrismaQaSweepStore {
       fixed: sum((row) => row.state === "fixed"),
       dismissed: sum((row) => row.state === "dismissed"),
       flaky: sum((row) => row.result === "flaky"),
+      stepFailed: sum((row) => row.result === "step_failed"),
       notReproduced: sum((row) => row.result === "not_reproduced"),
     };
   }
