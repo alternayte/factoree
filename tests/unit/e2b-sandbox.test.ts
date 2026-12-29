@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import { Context } from "@temporalio/activity";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { describe, expect, it, vi } from "vitest";
+import { SandboxNotRunningError, TimeoutError } from "e2b";
+import { repeatFileCalls } from "~/adapters/sandbox/e2b/e2b-client.js";
 import type { E2BGateway, E2BRunOptions, E2BRunResult, E2BSandboxRequest, E2BTemplateRequest } from "~/adapters/sandbox/e2b/e2b-client.js";
 import { commandLine, E2BSandbox, processWrapperScript } from "~/adapters/sandbox/e2b/e2b-sandbox.js";
 import { SandboxError } from "~/domain/runs/sandbox.js";
@@ -266,6 +268,39 @@ describe("E2BSandbox (docs/specs/e2b-sandbox-provider.md)", () => {
     const sandbox = new E2BSandbox({ gateway, image: IMAGE });
     const ref = await sandbox.create(input);
     await expect(sandbox.exposeService(ref, 3000)).resolves.toEqual({ port: 3000, url: "https://3000-sb1.e2b.app" });
+  });
+});
+
+// DI-21.725. Live in QA sweep 82f43bfc: one `exists` call that timed out ended an explorer session.
+describe("a file call to E2B that fails once", () => {
+  const readAfter = async (failures: Error[]) => {
+    const calls: string[] = [];
+    const { gateway, files } = fakeGateway();
+    const answering = { ...gateway };
+    gateway.exists = (...input) => {
+      calls.push(input[1]);
+      const failure = failures.shift();
+      return failure === undefined ? answering.exists(...input) : Promise.reject(failure);
+    };
+    const sandbox = new E2BSandbox({ gateway: repeatFileCalls(gateway, [0, 0]), image: IMAGE });
+    const ref = await sandbox.create({ runId: "run-1", tenantId: "tenant-1", productId: "product-1" });
+    const process = await sandbox.startProcess(ref, { file: "opencode", args: [] });
+    const read = sandbox.readProcess(ref, process);
+    return { calls, files, read };
+  };
+
+  it("reads the process of the session again", async () => {
+    const { read, calls } = await readAfter([new TimeoutError("[canceled] exceeding 'requestTimeoutMs'"), new TimeoutError("again")]);
+    await expect(read).resolves.toMatchObject({ running: true, exitCode: null });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("does not repeat a call to a sandbox that is gone, and ends when each attempt failed", async () => {
+    const gone = await readAfter([new SandboxNotRunningError("the sandbox was killed")]);
+    await expect(gone.read).rejects.toThrow("the sandbox was killed");
+    expect(gone.calls).toHaveLength(1);
+    const down = await readAfter([new TimeoutError("1"), new TimeoutError("2"), new TimeoutError("3")]);
+    await expect(down.read).rejects.toThrow("3");
   });
 });
 

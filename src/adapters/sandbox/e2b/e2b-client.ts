@@ -1,8 +1,12 @@
 import {
   ALL_TRAFFIC,
+  AuthenticationError,
   CommandExitError,
+  InvalidArgumentError,
+  NotEnoughSpaceError,
   NotFoundError,
   Sandbox as E2BSdkSandbox,
+  SandboxNotRunningError,
   Template,
   TimeoutError,
   type ConnectionOpts,
@@ -80,6 +84,39 @@ export interface E2BConnection {
 
 const TEMPLATE_POLL_MS = 5_000;
 const TEMPLATE_WAIT_MS = 30 * 60_000;
+
+/** The delays between the attempts of a file call, about one minute in all. */
+const FILE_CALL_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+
+/** An answer that a repeat does not change: the sandbox or the file is gone, or E2B refuses the call. */
+const finalFailure = (error: unknown): boolean =>
+  [NotFoundError, SandboxNotRunningError, AuthenticationError, InvalidArgumentError, NotEnoughSpaceError].some((type) => error instanceof type);
+
+/**
+ * DI-21.725. The SDK repeats the calls to the E2B API, but not the file calls to the sandbox. An agent
+ * session reads its output files for its whole life, so one lost request ended the session. Each file
+ * call reads, or writes the same content again, so it repeats on a transient failure, as on Kiln.
+ */
+export const repeatFileCalls = (gateway: E2BGateway, delaysMs: number[] = FILE_CALL_DELAYS_MS): E2BGateway => {
+  const repeat = async <T>(call: () => Promise<T>): Promise<T> => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await call();
+      } catch (error) {
+        const delay = delaysMs[attempt];
+        if (delay === undefined || finalFailure(error)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  };
+  return {
+    ...gateway,
+    readFile: (...input) => repeat(() => gateway.readFile(...input)),
+    writeFile: (...input) => repeat(() => gateway.writeFile(...input)),
+    makeDirectory: (...input) => repeat(() => gateway.makeDirectory(...input)),
+    exists: (...input) => repeat(() => gateway.exists(...input)),
+  };
+};
 
 /** The gateway over the E2B SDK. It keeps one connected SDK object per sandbox. */
 export const createE2BGateway = (connection: E2BConnection): E2BGateway => {

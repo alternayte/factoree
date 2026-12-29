@@ -32,7 +32,7 @@ import { isBackgroundSandboxRunId } from "~/domain/runs/background-sandbox.js";
 import type { Logger } from "~/telemetry/logger.js";
 import { KilnClient } from "./kiln/kiln-client.js";
 import { KilnSandbox } from "./kiln/kiln-sandbox.js";
-import { createE2BGateway } from "./e2b/e2b-client.js";
+import { createE2BGateway, repeatFileCalls } from "./e2b/e2b-client.js";
 import { E2BSandbox } from "./e2b/e2b-sandbox.js";
 import { buildInfo } from "~/config/build-info.js";
 import { FlySpriteSandbox } from "./fly-sprites/fly-sprite-sandbox.js";
@@ -156,10 +156,12 @@ export class SettingsSandbox implements Sandbox {
       case "e2b":
         // docs/specs/e2b-sandbox-provider.md. A self-hosted E2B names its domain by its URL.
         return new E2BSandbox({
-          gateway: createE2BGateway({
-            apiKey: requireSetting(provider.apiKey, `E2B API key of the sandbox provider ${provider.name}`),
-            ...(provider.url === null ? {} : { domain: new URL(provider.url).hostname }),
-          }),
+          gateway: repeatFileCalls(
+            createE2BGateway({
+              apiKey: requireSetting(provider.apiKey, `E2B API key of the sandbox provider ${provider.name}`),
+              ...(provider.url === null ? {} : { domain: new URL(provider.url).hostname }),
+            }),
+          ),
           image: requireSetting(settings.image ?? buildInfo.sandboxImageDefault, "sandbox image"),
           size: kilnSandboxSize(provider),
           stopSignal: this.options.stopSignal,
