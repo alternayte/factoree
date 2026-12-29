@@ -23,7 +23,7 @@ import { applyPatch, capturePatch, PatchError, scanCapturedPatch, setPatchSha256
 import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
 import type { SecretHit } from "~/domain/security/secret-scan.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
-import { removedPersonFileFinding, removedPersonFiles } from "~/domain/publishing/person-files.js";
+import { personFilesOf, removedPersonFileFinding, removedPersonFiles } from "~/domain/publishing/person-files.js";
 import { PERSON_FILE_REMOVED_TYPE } from "~/domain/publishing/person-files-failure.js";
 import { recordSecretHits, secretInPatchFailure } from "./secret-hits.js";
 import { checkDefiningFilesOf } from "~/domain/runs/check-defining-files.js";
@@ -209,8 +209,8 @@ export interface PrepareSandboxActivityInput {
    * every other run.
    */
   pullRequestHead?: string;
-  /** DI-21.724. The last verified commit of Factoree. The patch may not remove a file that a person added after it. */
-  verifiedHead?: string;
+  /** DI-21.724. True when the patch may not remove a file that a person added to the pull request. */
+  keepPersonFiles?: boolean;
   /**
    * docs/specs/pr-review-merge-and-deploy.md, slice 4, DI-21.119. True for the work sprite of a PR
    * follow-up run that finishes a bring-current update: the base is the new base, and the sprite
@@ -229,8 +229,6 @@ export interface TargetInput extends RepositorySpec {
    * sprite of a set PR follow-up run, or of a sibling in the check sprite of a set bring-current run.
    */
   pullRequestHead?: string;
-  /** DI-21.724. As `verifiedHead` of a run with one target. */
-  verifiedHead?: string;
   /** DI-21.119 per target. The work sprite merges the head into a new base. */
   pullRequestMerge?: boolean;
 }
@@ -239,7 +237,6 @@ export interface TargetInput extends RepositorySpec {
 const withoutPullRequestHead = (target: TargetInput): TargetInput => {
   const stripped = { ...target };
   delete stripped.pullRequestHead;
-  delete stripped.verifiedHead;
   delete stripped.pullRequestMerge;
   return stripped;
 };
@@ -263,6 +260,12 @@ export interface CheckedTarget extends SandboxTarget {
 /** docs/specs/change-sets.md. The targets of a sandbox, or null for a sandbox of one target. */
 export const setTargetsOf = (prepared: { targets?: SandboxTarget[] }): SandboxTarget[] | null =>
   prepared.targets !== undefined && prepared.targets.length > 1 ? prepared.targets : null;
+
+/** DI-21.726. The files that people added to the pull request of one repository. */
+export interface PersonFiles {
+  repository: string;
+  files: string[];
+}
 
 export interface PrepareSandboxActivityOutput {
   spriteId: string;
@@ -304,6 +307,8 @@ export interface PrepareSandboxActivityOutput {
    * Absent in a history recorded before the self-check existed.
    */
   selfCheckReady?: boolean;
+  /** DI-21.726. The work sprite of a PR follow-up run: the files that people added, for each repository with one. */
+  personFiles?: PersonFiles[];
   /**
    * docs/specs/external-context-delivery.md. One prompt line per context file of the work sprite.
    * A check sprite gets none. Absent in a history recorded before the delivery existed.
@@ -348,6 +353,8 @@ export interface PrepareCheckSandboxActivityInput extends PrepareSandboxActivity
    * check sprite must capture the same patch. Absent for the first check sprite.
    */
   expectedPatchSha256?: string;
+  /** DI-21.724. The files of people that the patch may not remove. Absent when a person can ask for it. */
+  personFiles?: PersonFiles[];
   /**
    * docs/specs/openspec.md. The frozen OpenSpec changes of the run. The capture renders and archives
    * each one into its target. Absent when the run writes none.
@@ -967,16 +974,13 @@ const refuseSecrets = async (
 const refuseRemovedPersonFiles = async (
   dependencies: SandboxActivityDependencies,
   input: PrepareCheckSandboxActivityInput,
-  target: { repository: string; path: string; pullRequestHead?: string | undefined; verifiedHead?: string | undefined },
+  target: { repository: string; path: string; pullRequestHead?: string | undefined },
 ): Promise<void> => {
-  const { pullRequestHead, verifiedHead } = target;
-  if (input.expectedPatchSha256 !== undefined || pullRequestHead === undefined || verifiedHead === undefined) return;
+  const { pullRequestHead } = target;
+  const personFiles = input.personFiles?.find((candidate) => candidate.repository === target.repository)?.files ?? [];
+  if (input.expectedPatchSha256 !== undefined || pullRequestHead === undefined || personFiles.length === 0) return;
   const ref = { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath };
-  const files = await removedPersonFiles({ sandbox: dependencies.sandbox, redactor: dependencies.redactor }, { ref, primaryPath: target.path, verifiedHead, pullRequestHead });
-  if (files === null) {
-    dependencies.logger.warn("the pull request head does not hold the verified commit, so Factoree cannot see what a person added", { run_id: input.runId, repository: target.repository });
-    return;
-  }
+  const files = await removedPersonFiles({ sandbox: dependencies.sandbox, redactor: dependencies.redactor }, { ref, primaryPath: target.path, personFiles, pullRequestHead });
   if (files.length === 0) return;
   const message = `The implementer removed ${files.join(", ")} in ${target.repository}, which a person added to the pull request.`;
   await recordRunEvent(dependencies.events, {
@@ -1027,7 +1031,7 @@ const prepareSetCheckSandbox = async (
     lastPatches.set(target.repository, capture.lastPatch);
     openSpecCapabilities.set(target.repository, capture.capabilities);
     const spec = input.targets?.find((candidate) => candidate.repository === target.repository);
-    await refuseRemovedPersonFiles(dependencies, input, { repository: target.repository, path: target.path, pullRequestHead: spec?.pullRequestHead, verifiedHead: spec?.verifiedHead });
+    await refuseRemovedPersonFiles(dependencies, input, { repository: target.repository, path: target.path, pullRequestHead: spec?.pullRequestHead });
     await refuseUnreachableSubmoduleCommits(dependencies.sandbox, workRef, target.path, target.baseSha);
   }
   // docs/specs/run-recovery.md. A follow-up run reads what each target last tried. A failed write
@@ -1293,7 +1297,19 @@ const prepare = async (
     step: "prepare",
   });
 
-  return { ...toOutput(prepared), contextFiles, imageFiles };
+  // DI-21.726. No agent ran in the sandbox yet, so its git history is the history of GitHub.
+  const personFiles: PersonFiles[] = [];
+  for (const target of prepared.targets) {
+    const pullRequestHead = input.targets === undefined ? input.pullRequestHead : input.targets.find((candidate) => candidate.repository === target.repository)?.pullRequestHead;
+    if (pullRequestHead === undefined) continue;
+    const files = await personFilesOf(
+      { sandbox: dependencies.sandbox, redactor: dependencies.redactor },
+      { ref: prepared.ref, primaryPath: target.checkout.path, baseSha: target.checkout.baseSha, pullRequestHead },
+    );
+    if (files.length > 0) personFiles.push({ repository: target.repository, files });
+  }
+
+  return { ...toOutput(prepared), contextFiles, imageFiles, ...(personFiles.length === 0 ? {} : { personFiles }) };
 };
 
 /** docs/specs/refiner-context-search.md. The context files of the work sprite, written again after the contract changed. */
@@ -1400,7 +1416,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
             { repository: primaryRepository, path: input.work.primaryPath, baseSha: input.work.baseSha },
             openSpecChangeOf(input.openSpec, primaryRepository),
           );
-          await refuseRemovedPersonFiles(dependencies, input, { repository: primaryRepository, path: input.work.primaryPath, pullRequestHead: input.pullRequestHead, verifiedHead: input.verifiedHead });
+          await refuseRemovedPersonFiles(dependencies, input, { repository: primaryRepository, path: input.work.primaryPath, pullRequestHead: input.pullRequestHead });
           await refuseUnreachableSubmoduleCommits(
             dependencies.sandbox,
             { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },

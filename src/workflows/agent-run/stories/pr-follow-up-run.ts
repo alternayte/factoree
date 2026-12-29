@@ -124,11 +124,11 @@ const droppedPlaceOf = (source: ReviewAppFinding | undefined): string => `${sour
  */
 const pullRequestStartPoint =
   (followUp: PrFollowUpInput) =>
-  (base: PrepareInput): PrepareInput => {
-    const members = followUp.changeSet?.members;
+  (start: PrepareInput): PrepareInput => {
     // DI-21.724. A human decision can ask to remove a file, and a base update moves the files of the base.
     const keeps = (followUp.decisions ?? []).length === 0 && followUp.baseUpdate === undefined;
-    const verifiedHeadOf = (of: { verifiedHeadSha?: string }) => (keeps && of.verifiedHeadSha !== undefined ? { verifiedHead: of.verifiedHeadSha } : {});
+    const base = keeps ? { ...start, keepPersonFiles: true } : start;
+    const members = followUp.changeSet?.members;
     if (members !== undefined && base.targets !== undefined) {
       return {
         ...base,
@@ -136,11 +136,11 @@ const pullRequestStartPoint =
           const member = members.find((candidate) => candidate.repositoryFullName.toLowerCase() === target.repository.toLowerCase());
           if (member === undefined || member.state !== "open") return target;
           const merges = followUp.baseUpdate !== undefined && member.pullRequestId === followUp.pullRequestId;
-          return { ...target, pullRequestHead: member.headSha, ...verifiedHeadOf(member), ...(merges ? { pullRequestMerge: true } : {}) };
+          return { ...target, pullRequestHead: member.headSha, ...(merges ? { pullRequestMerge: true } : {}) };
         }),
       };
     }
-    return { ...base, pullRequestHead: followUp.headSha, ...verifiedHeadOf(followUp), ...(followUp.baseUpdate === undefined ? {} : { pullRequestMerge: true }) };
+    return { ...base, pullRequestHead: followUp.headSha, ...(followUp.baseUpdate === undefined ? {} : { pullRequestMerge: true }) };
   };
 
 /**

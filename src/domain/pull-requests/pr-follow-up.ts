@@ -58,8 +58,6 @@ export interface PrSetMember {
   headBranch: string;
   /** The head the run read. A new commit's parent. */
   headSha: string;
-  /** DI-21.724. As `verifiedHeadSha` of the pull request of the run. */
-  verifiedHeadSha?: string;
   /** The verified base of an open member, or the merge commit of a merged member. */
   baseSha: string;
   baseBranch: string;
@@ -199,8 +197,6 @@ export interface PrFollowUpInput {
    */
   baseSha: string;
   baseBranch: string;
-  /** DI-21.724. The last verified commit of Factoree, when a person pushed after it. Absent otherwise, and in an older history. */
-  verifiedHeadSha?: string;
   /** The contract revision this run freezes. The proof pack names it, and the record takes it at publication. */
   contractRevision: number;
   trigger: PrFollowUpTrigger;
@@ -540,13 +536,6 @@ export const renderPrFollowUpDescription = (input: {
     `This run changes the open pull request ${followUp.url} at its head ${followUp.headSha.slice(0, 12)}. ` +
       "The work starts from the full change of the pull request. Keep every part of it that the review below does not ask to change.",
     "",
-    ...(followUp.verifiedHeadSha === undefined
-      ? []
-      : [
-          `A person pushed to this pull request after ${followUp.verifiedHeadSha.slice(0, 12)}, the last commit of Factoree. ` +
-            "Keep what the person added. When a check fails because of it, complete the work of the person. Never remove it to make the check pass.",
-          "",
-        ]),
     ...(followUp.changeSet === undefined ? [] : changeSetSection(followUp.changeSet)),
   ];
   if (followUp.trigger === "base" && followUp.baseUpdate !== undefined) {

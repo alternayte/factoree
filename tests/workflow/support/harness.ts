@@ -203,6 +203,8 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
   const contextDeliveryRefs = new Map<string, string[]>();
   /** A run id in this map makes the `prepareSandbox` double throw. The function reads the call number, from one. */
   const prepareFailures = new Map<string, (call: number) => Error | null>();
+  /** DI-21.726. The files of people that the `prepareSandbox` double finds, per run. */
+  const personFiles = new Map<string, NonNullable<PrepareCheckSandboxActivityInput["personFiles"]>>();
   /** docs/specs/check-isolation.md. The check sprite preparations, and the check sprites released. */
   const checkPrepared: PrepareCheckSandboxActivityInput[] = [];
   /** docs/specs/secret-in-patch.md. An error the `prepareCheckSandbox` double throws for a run, or null. */
@@ -776,6 +778,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
         preview: null,
         repositoryInstructions: "Use the existing test idiom.",
         ...(mergeConflictsOf.has(activityInput.runId) ? { mergeConflicts: mergeConflictsOf.get(activityInput.runId) } : {}),
+        ...(personFiles.has(activityInput.runId) ? { personFiles: personFiles.get(activityInput.runId) } : {}),
       };
     },
     // docs/specs/check-isolation.md. Every attempt gets its own check sprite, named after the
@@ -1508,6 +1511,7 @@ export const createWorkflowHarness = (environment: () => TestWorkflowEnvironment
     statusFailures,
     prepareFailures,
     checkPrepared,
+    personFiles,
     checkPrepareErrors,
     releasedChecks,
     refinerCalls,
