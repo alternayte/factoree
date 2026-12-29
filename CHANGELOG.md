@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.2] - 2026-12-29
+
 ### Changed
 
 - A QA sweep proves a crash that the app catches itself, such as a page that shows "Something went wrong!" (`docs/specs/caught-crash.md`, DI-21.720). The browser console must hold the error, and the same step must fail in all 3 runs. Before, the sweep called it "Not reproduced".
