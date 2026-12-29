@@ -1,5 +1,6 @@
 import { describeDecision } from "~/domain/runs/factoree-decision.js";
-import { evidenceLinksOf, type ProofPackInput } from "~/domain/evidence/proof-pack.js";
+import { evidenceLinksOf, labelOf, type ProofPackInput } from "~/domain/evidence/proof-pack.js";
+import { notProvenReason } from "~/domain/validation/base-run.js";
 import { cleanSaysoLines, contestedSaysoLines, listedSaysoLines, missingEarlyReviewLines, openMajorLines } from "~/domain/review/sayso.js";
 
 /**
@@ -341,7 +342,14 @@ export const bodyFactsOfProofPack = (
   const impliedOf = (statement: string): string | null => implied.find((item) => same(item.statement, statement))?.quote ?? null;
   const notBuilt = decisions.filter((decision) => decision.kind === "not_built").map((decision) => quoted(decision.statement, /^did not build /));
   const unproven = input.draft === undefined ? input.assertions.filter((assertion) => assertion.result !== "PASS") : [];
+  // DI-21.732. This is why the pull request is a draft, so the text of the pull request says it too.
+  const heldBefore = input.assertions.flatMap((assertion) =>
+    labelOf(input, assertion) !== "Not proven" || assertion.onBase === undefined || assertion.base === undefined
+      ? []
+      : [`No check shows that the change made this pass: ${oneLine(assertion.statement, 250)} (${notProvenReason(assertion.onBase, assertion.base.outcome)})`],
+  );
   const notProven = [
+    ...heldBefore,
     ...openMajorLines(input.earlyReview),
     ...contestedSaysoLines(input.earlyReview?.contests ?? []),
     // docs/specs/sayso-integration.md, DI-21.677. The commit answers these findings, and Sayso did not close them.

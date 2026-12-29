@@ -28,6 +28,7 @@ import {
   baseOutcomeOf,
   BASE_OUTCOME_WORDS,
   BUILD_COMMAND_NAME,
+  otherTestFiles,
   readsBaseTestFiles,
   runsWithoutTestFiles,
   type BaseOutcome,
@@ -338,14 +339,15 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
         const passedIds = new Set(outcome.outcomes.filter((result) => result.result === "PASS").map((result) => result.assertionId));
         const reread = input.patchHasOnlyTestFiles === true ? assertions.filter((assertion) => passedIds.has(assertion.id) && readsBaseTestFiles(assertion)) : [];
         const aside = [...(buildFailed === true ? rerun : []), ...reread];
-        const alone = new Map<string, AssertionOutcome>();
-        if (testFiles.length > 0 && aside.length > 0) {
+        const alone = new Map<string, { outcome: AssertionOutcome; setAside: string[] }>();
+        const runWithout = async (files: string[], checks: ValidationAssertion[]): Promise<void> => {
+          if (files.length === 0 || checks.length === 0) return;
           const registryMappings = await dependencies.registryMappings?.forRun(input.tenantId, input.productId, input.runId);
           const worktree = { ref, path: input.sprite.primaryPath };
           try {
-            await withFilesAtHead({ sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings }, worktree, testFiles, async () => {
+            await withFilesAtHead({ sandbox: dependencies.sandbox, redactor: dependencies.redactor, registryMappings }, worktree, files, async () => {
               const present: ValidationAssertion[] = [];
-              for (const assertion of aside) {
+              for (const assertion of checks) {
                 if (assertion.testPath === undefined) {
                   present.push(assertion);
                   continue;
@@ -356,15 +358,23 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               if (present.length === 0) return;
               // The build output still holds the test files of the change, or nothing.
               await runBuild();
-              for (const result of (await validate(present)).outcomes) alone.set(result.assertionId, result);
+              for (const result of (await validate(present)).outcomes) alone.set(result.assertionId, { outcome: result, setAside: files });
             });
           } catch (error) {
             // A sandbox fault here proves nothing about the check, so its first result stands.
             if (!(error instanceof SandboxFaultError)) throw error;
           }
+        };
+        await runWithout(testFiles, aside);
+        // DI-21.731. Another test file of the patch can fail the command of a check that must fail on
+        // base. The check runs again with its own test file only, and a pass there is no proof.
+        for (const assertion of assertions) {
+          if (failedIds.has(assertion.id) && !absentTests.has(assertion.id)) await runWithout(otherTestFiles(assertion, testFiles), [assertion]);
         }
         const results = outcome.outcomes.map((first) => {
-          const again = alone.get(first.assertionId);
+          const second = alone.get(first.assertionId);
+          const again = second?.outcome;
+          const ownFileOnly = second !== undefined && second.setAside.length < testFiles.length;
           // A check that failed there counts only with a pass, and a check that passed only with a fail.
           const result = again !== undefined && again.result === (first.result === "PASS" ? "FAIL" : "PASS") ? again : first;
           const absent = absentTests.has(result.assertionId);
@@ -373,13 +383,15 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           const reason = absent
             ? `The test path ${assertions.find((assertion) => assertion.id === result.assertionId)?.testPath ?? ""} is not in the base sprite, so the check cannot show on base that it depends on the change.`
             : kind === "did_not_build_on_base"
-              ? `${result.reason} The verify command "${BUILD_COMMAND_NAME}" also failed on base, so the test did not build there.${again === undefined ? "" : ` It also did not pass there without the test files of the change: ${again.reason}`}`
+              ? `${result.reason} The verify command "${BUILD_COMMAND_NAME}" also failed on base, so the test did not build there.${again === undefined || ownFileOnly ? "" : ` It also did not pass there without the test files of the change: ${again.reason}`}`
               : kind === "base_did_not_run"
                 ? `The check gave no result on base: ${result.reason}`
                 : buildNotChecked
                   ? `${result.reason} The repository has no verify command named "${BUILD_COMMAND_NAME}", so the build was not checked.`
                   : result !== again
                     ? result.reason
+                    : ownFileOnly
+                      ? `The check failed on base only because of other test files of the change (${second.setAside.join(", ")}), so Factoree ran it again there with its own test file only. ${result.reason}`
                     : first.result === "PASS"
                       ? `The change changes only test files, so Factoree ran the check again on base with the base version of them. ${result.reason}`
                       : `The old code does not build with the test files of the change, so Factoree ran the check again on base without them. ${result.reason}`;
@@ -391,7 +403,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             evidence: {
               ...evidenceOf(result),
               ...(result.method === "test" && buildEvidence !== null ? { build: buildEvidence } : {}),
-              ...(again === undefined ? {} : { setAside: testFiles, ...(result === again ? { withTestFiles: evidenceOf(first) } : { withoutTestFiles: evidenceOf(again) }) }),
+              ...(second === undefined || again === undefined ? {} : { setAside: second.setAside, ...(result === again ? { withTestFiles: evidenceOf(first) } : { withoutTestFiles: evidenceOf(again) }) }),
             },
           };
         });

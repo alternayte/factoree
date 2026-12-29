@@ -194,6 +194,31 @@ describe("runBaseChecks of a check that needs the output of the build", { timeou
   });
 });
 
+/** DI-21.731. `go test ./rates` runs each test file of the package, so an edited one fails on base for a new one too. */
+describe("runBaseChecks of a test beside another edited test", { timeout: 30_000 }, () => {
+  const RUN_ALL = 'use() { :; }; for t in tests/*.sh; do . "./$t" || exit 1; done';
+  const NEEDS_CHANGE = '[ "$(cat value.txt)" = two ]\n';
+  const run = async (own: string, other: string) => {
+    const files = { "tests/new.sh": own, "tests/old.sh": other };
+    const held = await setUp({ files, staged: false, assertions: [testAssertion("VAL-NEW", "fails", "tests/new.sh")], plan: { version: 1, entries: [commandEntry("VAL-NEW", RUN_ALL)] } });
+    const input: RunBaseChecksInput = { ...IDENTITY, sprite: { ...held.sprite, verifyCommands: [] }, round: 1, testFiles: Object.keys(files) };
+    const output: RunBaseChecksOutput = await new MockActivityEnvironment().run((value: RunBaseChecksInput) => held.activities.runBaseChecks(value), input);
+    expect(readFileSync(join(held.path, "tests/old.sh"), "utf8")).toBe(other);
+    return { result: output.results[0], saved: held.saved[0] };
+  };
+
+  it("takes no failure of the other test for a proof", async () => {
+    const { result, saved } = await run("true\n", NEEDS_CHANGE);
+    expect(result?.outcome).toBe("passes_on_base");
+    expect(result?.reason).toContain("tests/old.sh");
+    expect(saved?.evidence).toMatchObject({ result: "PASS", setAside: ["tests/old.sh"], withTestFiles: { result: "FAIL" } });
+  });
+
+  it("keeps the proof of a test that also fails with its own file only", async () => {
+    expect((await run(NEEDS_CHANGE, NEEDS_CHANGE)).result?.outcome).toBe("fails_on_base");
+  });
+});
+
 /** docs/specs/proof-without-a-page.md, "Base run". DI-21.696. */
 describe("runBaseChecks when the base sprite holds the whole change", { timeout: 30_000 }, () => {
   const TWO_LINES = 'test "$(wc -l < tests/old.sh)" -eq 2';
