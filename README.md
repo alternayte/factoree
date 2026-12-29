@@ -44,9 +44,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 
 <!-- preview-features:start -->
 - `benchmark`: [Benchmark](docs/specs/benchmark.md)
-- `check-file-policy`: [Check file policy](docs/specs/check-file-policy.md)
 - `clear-visual-evidence`: [Clear visual evidence](docs/specs/clear-visual-evidence.md)
-- `commit-format`: [Commit format](docs/specs/commit-format.md)
 - `docs-site`: [Docs site](docs/specs/docs-site.md)
 - `error-watch`: [Error watch](docs/specs/error-watch.md)
 - `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
@@ -59,7 +57,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
 - `sayso-integration`: [Sayso integration](docs/specs/sayso-integration.md)
-- `session-progress`: [Session progress](docs/specs/session-progress.md)
 - `signal-source-headers`: [Signal source headers](docs/specs/signal-source-headers.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)
 - `test-review`: [Test review](docs/specs/test-review.md)

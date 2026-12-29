@@ -79,7 +79,7 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 | 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
 | 4 | A past run whose ticket text changed is refused, and the page names the item. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-126 changed after its run, check of 08:32 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 5 | A run where a person answered a question is refused with that reason. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-146, run 56f75ab1: "A person answered a question of the run.", check of 12:33 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
-| 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
+| 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | passed | by hand |  | 2026-12-29 | 0.52.5 | benchmark 87e10d58 with a cap of 0.06 USD: it ended with "The benchmark reached its cost cap.", 10 of 12 trials are not run, and the 2 finished ones keep their results | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 56f75ab1 continued at 11:17:05 UTC while a trial of benchmark 339f16bb ran, and its refiner started at 11:17:24 | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 8 | The Runs list and the results show the same numbers before and after a benchmark. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no trial is in the Runs list, and the ended runs rose from 53 to 84, the 31 real runs that ended and were not cancelled | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 9 | The first real run after a benchmark starts from the same warm snapshot as before. | passed | by hand |  | 2026-12-27 | 0.51.0 | run 95b3e76e, alternayte/c-dash#52: each of its 4 sandboxes started from the snapshot that the repository had before benchmark 339f16bb, while the trials used others | 17862591a369bd29c875d91929a42d424a4fb936 |
@@ -171,7 +171,7 @@ Spec: [`docs/specs/check-file-policy.md`](../specs/check-file-policy.md).
 | 6 | A patch that only reformats a test file is not marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-133, c-dash#38, run db624019 | c825895e811372e5926057335384e583c1690613 |
 | 7 | A patch that deletes a test file that still passes is marked. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-134, c-dash#40, run b4debcd6 | c825895e811372e5926057335384e583c1690613 |
 | 8 | A patch that adds a new test file has no `original_tests` row. | passed | by hand |  | 2026-12-27 | 0.50.6 | anthology#47, run e60d47f0 (adds `CopyListTests.cs`) | c825895e811372e5926057335384e583c1690613 |
-| 9 | A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command. | not run | by hand |  |  |  |  |  |
+| 9 | A patch that only reformats a test file is not marked in a repository whose `test` command needs the output of its `build` command. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-191, run 5c151990, alternayte/factoree-live-fixture#18: the change reformats `PriceTests.cs`, the `test` command is `dotnet test --no-build`, and no file is marked | c825895e811372e5926057335384e583c1690613 |
 
 ## check-isolation
 
@@ -214,7 +214,7 @@ Spec: [`docs/specs/commit-format.md`](../specs/commit-format.md).
 |---|---|---|---|---|---|---|---|---|
 | 1 | c-dash has `commits: { subject: "{type}: {title} ({key})" }`. A delegated FAC issue with the Bug label opens a PR titled `fix: <issue title> (FAC-NN)`, and its commit subject is the same. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44, run 605bd3e6 (FAC-138, label Bug): the title and the commit subject are the same `fix: … (FAC-138)` | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 2 | The run page shows the frozen type with the label rule or the cited ticket sentence. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74: the decisions of the run name the type feat and the label Feature | 654bd80e79f5d90939d0b62e476b64d90538914b |
-| 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | not run | by hand |  |  |  |  |  |
+| 3 | A change that removes an exported function gives `feat!: ...` and a `BREAKING CHANGE:` paragraph, and the reviewer output cites the line. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-190, run c020c5aa, alternayte/factoree-live-fixture#19: the title is `refactor!: …`, the type that the ticket gives, and the commit holds a `BREAKING CHANGE:` paragraph that names `Delivery.Days`. Factoree writes both only when the reviewer cites a line of the diff | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 4 | After a squash merge on c-dash, `npx release-please release-pr --dry-run` lists the change in the changelog. | passed | by hand |  | 2026-12-27 | 0.50.6 | c-dash#44 squashed as b07f7441: the dry run lists it under Bug Fixes | 654bd80e79f5d90939d0b62e476b64d90538914b |
 | 6 | A setup run on a repository with `commitlint.config.js` and `release-please-config.json` proposes a `commits` key, and the setup report names both files. | passed | by hand |  | 2026-12-27 | 0.51.1 | setup b7b5c910, alternayte/factoree-live-fixture#6: the proposed config holds commits, and the report names commitlint.config.js and release-please-config.json | 654bd80e79f5d90939d0b62e476b64d90538914b |
 
@@ -772,11 +772,11 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
 | 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257: VAL-API-003, frozen with onBase passes, passed on both, outcome Holds | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | passed | by hand |  | 2026-12-29 | 0.52.0 | FAC-173, run e44c8736, alternayte/anthology#60: both criteria read "This already held before the change", and the pull request opened as a draft | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
-| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
+| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | passed | by hand |  | 2026-12-29 | 0.52.5 | runs daae1716 (Go, alternayte/factoree-live-fixture#17) and 1ea38254 (.NET, alternayte/factoree-live-fixture#16): each new test of the added `Refund` has the base outcome `did not build on base` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
-| 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |
-| 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | not run | by hand |  |  |  |  |  |
-| 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
+| 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-192, run 98d20bc3, alternayte/factoree-live-fixture#21: the page server of the base commit stops at its start, each of the 3 checks reads `Base did not run`, and the run ended READY_FOR_HUMAN | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
+| 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-189, run d3f77952, alternayte/factoree-live-fixture#15: on base the command printed `ERROR: zone 3 has no name` and exited 0, and the check with `expectOutputContains: "OK"` failed there. On the change it printed `OK` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
+| 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-29 | 0.52.5 | setup 1264b0f5, alternayte/anthology#67: the report lists the probe `db` and the coverage command under Proven. The probe asks PostgreSQL of the compose file through `docker compose exec` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 13 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
 | 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
 
@@ -1160,7 +1160,7 @@ Spec: [`docs/specs/session-progress.md`](../specs/session-progress.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run whose implementer session takes more than 30 minutes shows a progress line at 15 and at 30 minutes in Linear, and the issue never shows that the agent stopped responding. | not run | by hand |  |  |  |  |  |
+| 1 | A run whose implementer session takes more than 30 minutes shows a progress line at 15 and at 30 minutes in Linear, and the issue never shows that the agent stopped responding. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-193, run 7594190c: the implementer session took 32 minutes, and Linear shows "The Implementer step has run for 15 minutes" and "for 30 minutes". No gap between two posts reached 30 minutes | f53df648b5bd9dcd421aa62afdf57c45abcdb04d |
 
 ## setup-app-change-issues
 
@@ -1252,11 +1252,11 @@ Spec: [`docs/specs/test-review.md`](../specs/test-review.md).
 | 1 | With the switch on, a retro over a repository whose `test` command takes 8 minutes starts one test review. The next retro in the same month starts none. | not run | by hand |  |  |  |  |  |
 | 2 | The review page lists the slowest tests and the time that no test explains. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: the page lists the 25 slowest of 392 tests, and the row "Time no test explains" | 518938060aa70315ea8bce9523818f4c2424785e |
 | 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: 3 speed-ups stand. The first went from 1m 2s, 1m 7s and 50 s to 38 s, 36 s and 40 s (-38%), with 392 tests before and after | 518938060aa70315ea8bce9523818f4c2424785e |
-| 4 | A repository with a copied test gets a removal finding with its count of caught faults. | not run | by hand |  |  |  |  |  |
+| 4 | A repository with a copied test gets a removal finding with its count of caught faults. | passed | by hand |  | 2026-12-29 | 0.52.4 | test review fe4d771c of alternayte/factoree-live-fixture (Go): the removal of `TestPriceList`, a copy of `TestPrice`, stands with 20 of 20 faults caught in 1 file, and the median time falls by 23% | 518938060aa70315ea8bce9523818f4c2424785e |
 | 5 | A test that alone catches a fault gets no removal finding, and the review names the fault. | not run | by hand |  |  |  |  |  |
-| 6 | A Go repository and a .NET repository both get a fault check, with no mutation tool installed. | not run | by hand |  |  |  |  |  |
+| 6 | A Go repository and a .NET repository both get a fault check, with no mutation tool installed. | passed | by hand |  | 2026-12-29 | 0.52.4 | test reviews fe4d771c (Go) and ba923330 (.NET) of alternayte/factoree-live-fixture: a removal of each got a fault check with 20 of 20 faults caught, and neither repository holds a mutation tool | 518938060aa70315ea8bce9523818f4c2424785e |
 | 7 | A test review never holds a sandbox slot that a waiting run needs to start. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: runs 87220499 and 92714737 needed a sandbox while it ran. Each time its sandbox was deleted, the run started, and the review went on later | 518938060aa70315ea8bce9523818f4c2424785e |
-| 8 | "Create issue" on a removal finding opens a pull request that stays open for a person under `hold`. | not run | by hand |  |  |  |  |  |
+| 8 | "Create issue" on a removal finding opens a pull request that stays open for a person under `hold`. | passed | by hand |  | 2026-12-29 | 0.52.4 | FAC-186, run 1ca462bc, alternayte/factoree-live-fixture#10, from the removal of test review fe4d771c: the run had L4, and the pull request stayed open because the change deletes a test file | 518938060aa70315ea8bce9523818f4c2424785e |
 
 ## unattended-runs
 

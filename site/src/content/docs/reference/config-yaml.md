@@ -261,7 +261,7 @@ Optional.
 
 ## `commits`
 
-The format of the pull request titles and the commit subjects. Without it, the subject is `{title} ({key})`. **Preview.**
+The format of the pull request titles and the commit subjects. Without it, the subject is `{title} ({key})`.
 
 Optional.
 
