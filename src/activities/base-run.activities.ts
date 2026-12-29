@@ -186,8 +186,9 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
      * docs/specs/proof-without-a-page.md. Runs the validation plan of the last passed attempt, as
      * stored, in the base sprite, with no agent and no model call. The preview starts first: one
      * that does not start gives `base did not run` for every check, so a broken base never looks
-     * like a failing check. A `test` check that fails on base runs the repository's `build` command
-     * there, to tell a compile error from a failed assertion. Each result is stored once.
+     * like a failing check. The repository's `build` command runs before the checks, as it does in the
+     * check sprite: a check can need its output, and it tells a compile error from a failed assertion.
+     * Each result is stored once.
      */
     async runBaseChecks(input: RunBaseChecksInput): Promise<RunBaseChecksOutput> {
       await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
@@ -239,9 +240,32 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
       const ref = refOf(input.sprite);
       const environment = await testSecretsOf(dependencies.secrets, input.tenantId, input.productId);
       const context = Context.current();
+      const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
+      const runBuild = async () =>
+        build === undefined
+          ? undefined
+          : (
+              await runVerification({
+                sandbox: dependencies.sandbox,
+                ref,
+                workingDirectory: input.sprite.primaryPath,
+                commands: [{ name: build.name, run: build.run }],
+                environment,
+                timeoutMs: input.timeoutMs,
+                redactor: dependencies.redactor,
+              })
+            ).checks[0];
       let handle: PreviewHandle | null = null;
       try {
         const preview = input.sprite.preview;
+        // DI-21.729. A check such as `dotnet test --no-build` runs what the build wrote.
+        let built: Awaited<ReturnType<typeof runBuild>>;
+        try {
+          built = await runBuild();
+        } catch (error) {
+          if (!(error instanceof SandboxFaultError)) throw error;
+          return await didNotRun(`the base sprite stopped on a sandbox fault: ${dependencies.redactor.redactText(error.message)}`);
+        }
         if (plan.entries.some(entryNeedsPreview) && preview !== null && preview.enabled) {
           try {
             handle = await startPreview({
@@ -294,23 +318,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
           return await didNotRun(`the base sprite stopped on a sandbox fault: ${dependencies.redactor.redactText(error.message)}`);
         }
         const failedTests = outcome.outcomes.some((result) => result.result === "FAIL" && result.method === "test");
-        const build = input.sprite.verifyCommands.find((command) => command.name === BUILD_COMMAND_NAME);
-        let buildFailed: boolean | null = null;
-        let buildEvidence: Record<string, unknown> | null = null;
-        if (failedTests && build !== undefined) {
-          const verified = await runVerification({
-            sandbox: dependencies.sandbox,
-            ref,
-            workingDirectory: input.sprite.primaryPath,
-            commands: [{ name: build.name, run: build.run }],
-            environment,
-            timeoutMs: input.timeoutMs,
-            redactor: dependencies.redactor,
-          });
-          const check = verified.checks[0];
-          buildFailed = check === undefined ? null : !check.passed;
-          buildEvidence = check === undefined ? null : { command: check.command, exitCode: check.exitCode, log: check.log };
-        }
+        const buildFailed = built === undefined ? null : !built.passed;
+        const buildEvidence = !failedTests || built === undefined ? null : { command: built.command, exitCode: built.exitCode, log: built.log };
         // DI-21.345. A test check whose frozen test file is not in the base sprite proves nothing there.
         const absentTests = new Set<string>();
         for (const assertion of assertions) {
@@ -345,6 +354,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
                 if (read.exitCode === 0) present.push(assertion);
               }
               if (present.length === 0) return;
+              // The build output still holds the test files of the change, or nothing.
+              await runBuild();
               for (const result of (await validate(present)).outcomes) alone.set(result.assertionId, result);
             });
           } catch (error) {

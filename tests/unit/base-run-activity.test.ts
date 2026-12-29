@@ -173,6 +173,27 @@ describe("runBaseChecks when the old code does not build with the new test files
   });
 });
 
+/** DI-21.729. `dotnet test --no-build` runs what the verify command `build` wrote. */
+describe("runBaseChecks of a check that needs the output of the build", { timeout: 30_000 }, () => {
+  const BUILD_TO_FILE = `rm -f built.txt; ${BUILD}; cat tests/*.sh > built.txt`;
+  const RUN_BUILT = "grep -q '^use import$' built.txt";
+  const run = async (assertion: ValidationAssertion, files: Record<string, string>) => {
+    const held = await setUp({ files, staged: false, assertions: [assertion], plan: { version: 1, entries: [commandEntry(assertion.id, RUN_BUILT)] } });
+    const input: RunBaseChecksInput = { ...IDENTITY, sprite: { ...held.sprite, verifyCommands: [{ name: "build", run: BUILD_TO_FILE }] }, round: 1, testFiles: Object.keys(files) };
+    const output: RunBaseChecksOutput = await new MockActivityEnvironment().run((value: RunBaseChecksInput) => held.activities.runBaseChecks(value), input);
+    return output.results[0]?.outcome;
+  };
+
+  it("builds the old code first, as the check sprite does", async () => {
+    const assertion: ValidationAssertion = { id: "VAL-CMD", requirement: "AC-1", statement: "The import passes.", method: "command", evidence: ["command-output"], preconditions: [], onBase: "passes" };
+    expect(await run(assertion, {})).toBe("passes_on_base");
+  });
+
+  it("builds it again without the new test files that stop the build", async () => {
+    expect(await run(testAssertion("VAL-OLD", "passes", "tests/old.sh"), { "tests/new.sh": "use ambiguousLines\n" })).toBe("passes_on_base");
+  });
+});
+
 /** docs/specs/proof-without-a-page.md, "Base run". DI-21.696. */
 describe("runBaseChecks when the base sprite holds the whole change", { timeout: 30_000 }, () => {
   const TWO_LINES = 'test "$(wc -l < tests/old.sh)" -eq 2';
