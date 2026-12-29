@@ -603,10 +603,10 @@ Spec: [`docs/specs/outside-failures.md`](../specs/outside-failures.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A pull request whose preview check fails because the preview host is full gets no commit, and the comment and the Linear response hold the line from the job log. | not run | by hand |  |  |  |  |  |
-| 2 | The state check of that head says that a CI check failed for a reason outside the change. | not run | by hand |  |  |  |  |  |
+| 1 | A pull request whose preview check fails because the preview host is full gets no commit, and the comment and the Linear response hold the line from the job log. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69, run 6b9bf703: the preview host held 6 templates at a cap of 6. The run pushed no commit and ended ANSWERED. The comment and the Linear response hold the refusal line of the job log | 523a11094b49f9de381b999e45041398fc53fa09 |
+| 2 | The state check of that head says that a CI check failed for a reason outside the change. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: the state check of the head says "No commit: a CI check failed for a reason outside this change, so a person must run it again" | 523a11094b49f9de381b999e45041398fc53fa09 |
 | 3 | A later review with no new finding on the same head starts no run. | not run | by hand |  |  |  |  |  |
-| 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | not run | by hand |  |  |  |  |  |
+| 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: one template was freed and the check ran again. It passed, and no run started in the 12 minutes after it | 523a11094b49f9de381b999e45041398fc53fa09 |
 | 5 | A pull request with a failed unit test still gets a repair commit. | not run | by hand |  |  |  |  |  |
 
 ## own-proposals-and-parallel-runs
@@ -1303,7 +1303,7 @@ Spec: [`docs/specs/waiting-slot.md`](../specs/waiting-slot.md).
 | 1 | With `maxConcurrentRuns` 2 and two runs in `WAITING_FOR_INPUT`, a third ticket starts at once and opens its pull request. | passed | by hand |  | 2026-12-28 | 0.52.0 | FAC-169 and FAC-170 (runs 0473f567 and 06d5dfc4) waited in WAITING_FOR_INPUT with a limit of 2. FAC-171, run 48cc223c, started at once and opened alternayte/c-dash#63 | 4127bc6bb0828676ede599b12449435673f6c752 |
 | 2 | An answer while both run slots are in use shows "Queued" in Linear, and the run starts before a run that was delegated after it. | passed | by hand |  | 2026-12-29 | 0.52.0 | FAC-170, run 06d5dfc4: after the answer Linear showed "Queued: 2 runs ahead." and then "Queued: 1 runs ahead." The run started before four runs that were delegated after it, and opened alternayte/c-dash#67 | 4127bc6bb0828676ede599b12449435673f6c752 |
 | 3 | An answer with free slots continues the run in the same work sprite. | not run | by hand |  |  |  |  |  |
-| 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | not run | by hand |  |  |  |  |  |
+| 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | passed | by hand |  | 2026-12-29 | 0.52.1 | FAC-169, run 1db595f2: another run took its work sprite during the wait. After the answer the run said in Linear that its sandbox ended and that it prepares a new one, and it opened alternayte/c-dash#70 | 4127bc6bb0828676ede599b12449435673f6c752 |
 
 ## webhook-recovery
 
