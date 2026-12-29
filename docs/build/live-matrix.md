@@ -79,7 +79,7 @@ Spec: [`docs/specs/benchmark.md`](../specs/benchmark.md).
 | 3 | `git log --all` in the sandbox of a trial shows one commit. | not run | by hand |  |  |  |  |  |
 | 4 | A past run whose ticket text changed is refused, and the page names the item. | passed | by hand |  | 2026-12-27 | 0.50.6 | FAC-126 changed after its run, check of 08:32 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 5 | A run where a person answered a question is refused with that reason. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-146, run 56f75ab1: "A person answered a question of the run.", check of 12:33 UTC | 17862591a369bd29c875d91929a42d424a4fb936 |
-| 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | not run | by hand |  |  |  |  |  |
+| 6 | With the cap reached, the open cells read "not run" and the finished ones keep their numbers. | passed | by hand |  | 2026-12-29 | 0.52.5 | benchmark 87e10d58 with a cap of 0.06 USD: it ended with "The benchmark reached its cost cap.", 10 of 12 trials are not run, and the 2 finished ones keep their results | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 7 | A real run that starts during a benchmark gets its sandbox without a wait for a trial. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 56f75ab1 continued at 11:17:05 UTC while a trial of benchmark 339f16bb ran, and its refiner started at 11:17:24 | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 8 | The Runs list and the results show the same numbers before and after a benchmark. | passed | by hand |  | 2026-12-27 | 0.50.6 | benchmark 339f16bb: no trial is in the Runs list, and the ended runs rose from 53 to 84, the 31 real runs that ended and were not cancelled | 17862591a369bd29c875d91929a42d424a4fb936 |
 | 9 | The first real run after a benchmark starts from the same warm snapshot as before. | passed | by hand |  | 2026-12-27 | 0.51.0 | run 95b3e76e, alternayte/c-dash#52: each of its 4 sandboxes started from the snapshot that the repository had before benchmark 339f16bb, while the trials used others | 17862591a369bd29c875d91929a42d424a4fb936 |
@@ -776,7 +776,7 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
 | 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-192, run 98d20bc3, alternayte/factoree-live-fixture#21: the page server of the base commit stops at its start, each of the 3 checks reads `Base did not run`, and the run ended READY_FOR_HUMAN | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-189, run d3f77952, alternayte/factoree-live-fixture#15: on base the command printed `ERROR: zone 3 has no name` and exited 0, and the check with `expectOutputContains: "OK"` failed there. On the change it printed `OK` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
-| 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
+| 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-29 | 0.52.5 | setup 1264b0f5, alternayte/anthology#67: the report lists the probe `db` and the coverage command under Proven. The probe asks PostgreSQL of the compose file through `docker compose exec` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 13 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
 | 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
 
@@ -1160,7 +1160,7 @@ Spec: [`docs/specs/session-progress.md`](../specs/session-progress.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run whose implementer session takes more than 30 minutes shows a progress line at 15 and at 30 minutes in Linear, and the issue never shows that the agent stopped responding. | not run | by hand |  |  |  |  |  |
+| 1 | A run whose implementer session takes more than 30 minutes shows a progress line at 15 and at 30 minutes in Linear, and the issue never shows that the agent stopped responding. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-193, run 7594190c: the implementer session took 32 minutes, and Linear shows "The Implementer step has run for 15 minutes" and "for 30 minutes". No gap between two posts reached 30 minutes | f53df648b5bd9dcd421aa62afdf57c45abcdb04d |
 
 ## setup-app-change-issues
 
