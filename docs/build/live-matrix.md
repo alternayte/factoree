@@ -790,7 +790,7 @@ Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 | 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
 | 8 | A repository with no preview shows its reason on the QA page. | passed | by hand |  | 2026-12-28 | 0.51.3 | QA sweep 1c444d76: alternayte/factoree-live-fixture shows "The repository has no preview, so there is no running app to use." | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 9 | A run that starts during a sweep gets its sandbox. | passed | by hand |  | 2026-12-28 | 0.51.3 | FAC-168, run c1acf178: it started during QA sweep 1c444d76, left PREPARING after 10 seconds and opened alternayte/c-dash#62 | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
-| 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | not run | by hand |  |  |  |  |  |
+| 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | passed | by hand |  | 2026-12-29 | 0.52.0 | with a cap of 1, finding 7820511e (anthology, first seen on 2026-12-27) waited, and Factoree created and delegated FAC-172 at 00:01 UTC on 2026-12-29. No other automatic issue came that day | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
 | 12 | A sweep after a dismissal does not show the same finding again. | passed | by hand |  | 2026-12-28 | 0.51.3 | finding 55d705e3 of the area About, dismissed on 2026-12-27: QA sweep 1c444d76 explored About again at a new commit and did not show it | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 
