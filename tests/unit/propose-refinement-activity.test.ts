@@ -157,6 +157,13 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(runner.runs[0]?.prompt).toContain("git -C /workspace/primary show HEAD:<path>");
   });
 
+  // DI-21.727. Live on alternayte/c-dash#75: the refiner decided to remove the route of a person.
+  it("names the files that people added to the open pull request", async () => {
+    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
+    await run(activities, { ...input, onOpenPullRequest: true, personFiles: 'A person added "api/health.ts".' });
+    expect(runner.runs[0]?.prompt).toContain('A person added "api/health.ts". Unless a human decision asks for it, propose no criterion, question or decision that removes one of them.');
+  });
+
   it("says nothing of a pull request in a run that has none", async () => {
     const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: PROPOSAL });
     await run(activities, input);
@@ -219,7 +226,7 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(output.status).toBe("proposed");
     expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(2);
-    expect(runner.runs[1]?.promptVersion).toBe("refiner@24+refiner-limit-correction@1");
+    expect(runner.runs[1]?.promptVersion).toBe("refiner@25+refiner-limit-correction@1");
     expect(recorded.map((entry) => entry.idempotencyKey)).toContain("run:run-1:refiner:limit-correction");
   });
 

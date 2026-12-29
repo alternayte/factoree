@@ -260,6 +260,8 @@ export interface ProposeRefinementActivityInput {
    * change of its pull request. Absent for every other run, and in an older history.
    */
   onOpenPullRequest?: boolean;
+  /** DI-21.727. The line that names the files that people added to the pull request. Absent when there is none. */
+  personFiles?: string;
   /**
    * docs/specs/refiner-context-search.md. Set when the product has a context source to search: the
    * session then gets the context gateway. Absent otherwise, and in an older history.
@@ -660,6 +662,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
         ...((input.failedChecks ?? []).length === 0 ? {} : { failedChecks: (input.failedChecks ?? []).map(({ key, name }) => ({ key, name })) }),
         ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
+        ...(input.personFiles === undefined ? {} : { personFiles: input.personFiles }),
         ...(input.asksMissingFacts === true ? { asksMissingFacts: true } : {}),
         ...(contextGateway === null || input.contextSearch === undefined
           ? {}

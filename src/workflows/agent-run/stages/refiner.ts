@@ -7,6 +7,7 @@ import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
 import { answerDecision, MISSING_FACT_ID } from "../../../domain/runs/factoree-decision.js";
 import { factAnswerRequirement, missingFactPost, type FactAnswer, type MissingFact } from "../../../domain/refinement/missing-facts.js";
+import { personFilesLine } from "../../../domain/publishing/person-files-line.js";
 import { mergeOrderDecision } from "../../../domain/runs/merge-order.js";
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
 import { activities, buildSandboxActivities, buildSessionActivities } from "../activities.js";
@@ -58,6 +59,8 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
   const { input } = run;
   const work = workspace.work;
   const content = source.workItem.content;
+  // DI-21.727. Without it the refiner can freeze a decision that removes the file of a person.
+  const personFiles = personFilesLine(work.personFiles ?? []);
   await run.enter("REFINING");
   let proposal: ProposeRefinementActivityOutput | null = null;
   try {
@@ -101,6 +104,7 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...((source.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: source.humanDecisions }),
           // DI-21.695. The worktree holds the change of the pull request, and the base run reads the base alone.
           ...(source.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
+          ...(personFiles === null ? {} : { personFiles }),
           // docs/specs/missing-facts.md. The pull request of a PR follow-up run is open, so it takes each proposal.
           ...(source.onOpenPullRequest === true ? {} : { asksMissingFacts: true }),
           ...(factAnswers.length === 0 ? {} : { factAnswers }),
