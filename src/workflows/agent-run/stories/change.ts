@@ -1,5 +1,6 @@
 import type { Run } from "../run.js";
 import type { EarlyFinding } from "~/domain/review/sayso.js";
+import { personFilesLine } from "../../../domain/publishing/person-files-line.js";
 import { runAttempts } from "../stages/attempts.js";
 import type { EarlyPullRequest } from "../stages/early-review.js";
 import { pinTargetBases, resolveFirstContext } from "../stages/context.js";
@@ -117,11 +118,13 @@ export const runChange = async (run: Run, plan: ChangePlan): Promise<never> => {
   // docs/specs/openspec.md. Each check sprite capture renders the frozen changes.
   workspace.openSpec = validation.openSpec ?? [];
   const edges = refiner.edges ?? plan.edges;
+  // DI-21.726. The implementer, the reviewer and Sayso read which files are the work of a person.
+  const personFiles = personFilesLine(workspace.work.personFiles ?? []);
   const verified = await runAttempts(run, {
     workspace,
     context: refiner.context,
     validation,
-    brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: [...refined.constraints, ...refiner.factRequirements], unchecked: refiner.unchecked, forYourEye: refiner.forYourEye, edges },
+    brief: { goal: refined.goal, contextContract: refiner.context.document, constraints: [...refined.constraints, ...refiner.factRequirements, ...(personFiles === null ? [] : [personFiles])], unchecked: refiner.unchecked, forYourEye: refiner.forYourEye, edges },
     initialFindings: plan.initialFindings,
     earlyReview: refined.autonomyLevel === "L1" ? null : { pullRequests: changedPullRequestsOf(input.prFollowUp), criteria: refiner.contractCriteria.map((criterion) => criterion.statement), findings: plan.saysoFindings ?? [] },
   });

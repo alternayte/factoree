@@ -143,25 +143,32 @@ describe("the human decisions of a PR follow-up run", () => {
   it("repairs a change that removes a file a person added, and holds only a run with no human decision to it", async () => {
     const finding = "You removed api/health.ts, which a person added to the pull request.";
     const removed = () => ApplicationFailure.create({ message: "The implementer removed api/health.ts.", type: "PERSON_FILE_REMOVED", nonRetryable: true, details: [[finding]] });
-    const verifiedHeadSha = "e".repeat(40);
+    const personFiles = [{ repository: "acme/primary", files: ["api/health.ts"] }];
+    harness.personFiles.set("run-person-file", personFiles);
+    harness.personFiles.set("run-person-file-asked", personFiles);
     harness.refinerOutcomes.set("run-person-file", proposed([]));
+    harness.earlyReviewOutcomes.set("run-person-file", { read: () => ({ kind: "done", findings: [] }) });
     harness.checkPrepareErrors.set("run-person-file", (input) => (input.attempt === 1 ? removed() : null));
     harness.refinerOutcomes.set("run-person-file-asked", proposed([{ key: change.key, changeRequested: true, answer: "" }]));
 
     const results = await harness.runWorker(async () => [
-      await (await harness.start("person-file", { prFollowUp: { ...followUp([]), trigger: "automatic", ciFindings: [unit], verifiedHeadSha } })).result(),
-      await (await harness.start("person-file-asked", { prFollowUp: { ...followUp([change]), verifiedHeadSha } })).result(),
+      await (await harness.start("person-file", { prFollowUp: { ...followUp([]), trigger: "automatic", ciFindings: [unit] } })).result(),
+      await (await harness.start("person-file-asked", { prFollowUp: { ...followUp([change]) } })).result(),
     ]);
 
     expect(results.map((result) => result.status)).toEqual(["READY_FOR_HUMAN", "READY_FOR_HUMAN"]);
     const attempts = harness.implementCalls.filter((call) => call.runId === "run-person-file");
     expect(attempts).toHaveLength(2);
-    expect(attempts[0]?.goal).toContain("Never remove it to make the check pass.");
+    // DI-21.726. Each role reads that the file is the work of a person, so no review calls it unrequested.
+    const named: unknown = expect.arrayContaining([expect.stringContaining('"api/health.ts"')]);
+    expect(attempts[0]?.requirements).toEqual(named);
+    expect(harness.reviewCalls.find((call) => call.runId === "run-person-file")?.constraints).toEqual(named);
+    expect(harness.earlyReviewRequests.find((call) => call.runId === "run-person-file")?.intent?.constraints).toEqual(named);
     expect(attempts[1]?.repairFindings).toEqual([finding]);
     const checked = (runId: string) => harness.checkPrepared.find((call) => call.runId === runId);
-    expect(checked("run-person-file")).toMatchObject({ pullRequestHead: "f".repeat(40), verifiedHead: verifiedHeadSha });
+    expect(checked("run-person-file")).toMatchObject({ pullRequestHead: "f".repeat(40), personFiles });
     expect(checked("run-person-file-asked")).toMatchObject({ pullRequestHead: "f".repeat(40) });
-    expect(checked("run-person-file-asked")).not.toHaveProperty("verifiedHead");
+    expect(checked("run-person-file-asked")).not.toHaveProperty("personFiles");
   });
 
   // Issue #157, DI-21.316, DI-21.363 and DI-21.370. A label in a decision is a reference. Every open

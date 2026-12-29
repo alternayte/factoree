@@ -28,13 +28,15 @@ export const prepareCheckSprite = (
   expectedPatchSha256?: string,
 ): Promise<PrepareCheckSandboxActivityOutput | null> => {
   const work = workspace.work;
+  // DI-21.283, DI-21.724. The capture reads what the pull request head already holds.
+  const input = workspace.workInput(false);
   return run.withSandboxSlot((budgetMs) =>
     buildSandboxActivities(budgetMs).prepareCheckSandbox({
-      // DI-21.283, DI-21.724. The capture reads what the pull request head already holds.
-      ...workspace.workInput(false),
+      ...input,
       work: { ...spriteOf(work), baseSha: work.baseSha, ...setTargetsInput(work) },
       previous: previous === null ? null : { spriteId: previous.spriteId, adapter: previous.adapter, workspacePath: previous.workspacePath },
       attempt,
+      ...(input.keepPersonFiles === true && work.personFiles !== undefined ? { personFiles: work.personFiles } : {}),
       ...(expectedPatchSha256 === undefined ? {} : { expectedPatchSha256 }),
       ...(workspace.openSpec.length === 0 ? {} : { openSpec: workspace.openSpec }),
     }),
