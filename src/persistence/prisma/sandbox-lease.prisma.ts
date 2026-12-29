@@ -17,6 +17,9 @@ const UNBOUND_LEASE_MS = 15 * 60_000;
 /** An eviction mark whose worker stopped before the delete ended. */
 const STALE_EVICTION_MS = 10 * 60_000;
 
+/** DI-21.730. A run asks for its slots every 30 seconds. One that is silent this long asks no more. */
+const SLOT_WAIT_MS = 90_000;
+
 /** The first part of the run id of every sandbox of a test review. */
 const TEST_REVIEW = "test-review:%";
 /** The first part of the run id of every sandbox of an error investigation. */
@@ -245,27 +248,63 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     });
   }
 
+  /**
+   * DI-21.730. True when a run that was delegated earlier still asks this provider for its slots. The
+   * free slots are for that run: without this, a run that starts just after a slot is free takes it first.
+   */
+  private async olderRunAsks(tx: Transaction, input: { adapter: string; runId: string }, now: number): Promise<boolean> {
+    const rows = await tx.$queryRaw<Array<{ asks: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1 FROM "sandbox_slot_wait" w
+        JOIN "Run" older ON older."id" = w."runId"
+        JOIN "Run" mine ON mine."id" = ${input.runId}
+        WHERE w."adapter" = ${input.adapter} AND w."runId" <> mine."id" AND w."asked_at" > ${new Date(now - SLOT_WAIT_MS)}
+          AND older."status" NOT IN (${TERMINAL})
+          AND (older."createdAt", older."id") < (mine."createdAt", mine."id")
+      ) AS "asks"`;
+    return rows[0]?.asks === true;
+  }
+
+  /** DI-21.730. Notes that the run asked and holds no slots yet. Background work gives way to each run already. */
+  private async noteAsk(tx: Transaction, input: { adapter: string; runId: string }, now: number): Promise<void> {
+    if (isBackgroundSandboxRunId(input.runId)) return;
+    await tx.$executeRaw`
+      INSERT INTO "sandbox_slot_wait" ("tenant_id", "runId", "adapter", "asked_at")
+      SELECT "tenantId", "id", ${input.adapter}, ${new Date(now)} FROM "Run" WHERE "id" = ${input.runId}
+      ON CONFLICT ("runId", "adapter") DO UPDATE SET "asked_at" = EXCLUDED."asked_at"`;
+  }
+
   async hold(input: { adapter: string; runId: string; count: number } & SlotLimits): Promise<SandboxReservation> {
     return await this.prisma.$transaction(async (tx) => {
-      await this.lock(tx, input.adapter);
-      const now = Date.now();
-      await this.sweep(tx, input.adapter, now);
-      // docs/specs/waiting-slot.md. A sprite that another run took during a question is no slot of this run.
-      const owned = await tx.sandboxLease.count({ where: { adapter: input.adapter, runId: input.runId, evictingSince: null } });
-      const missing = input.count - owned;
-      if (missing <= 0) return { kind: "granted", leaseId: "" };
-      const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
-      if (isBenchmarkRunId(input.runId) && !(await this.trialFits(tx, input, missing, used))) return { kind: "full", live: used.live, memoryMb: used.memoryMb };
-      const next = slotsFit(input, used.live, used.memoryMb, missing) ? "freed" : await this.victim(tx, input, missing, now, used);
-      if (next !== "freed") return next;
-      await tx.sandboxLease.createMany({
-        data: Array.from({ length: missing }, () => ({ adapter: input.adapter, runId: input.runId, held: true, memoryMb: input.memoryMb })),
-      });
-      // docs/specs/waiting-slot.md. The run holds its slots again, so no other run can take its sprite.
-      const { count: resumed } = await tx.run.updateMany({ where: { id: input.runId, slotsReturnedAt: { not: null } }, data: { slotsReturnedAt: null } });
-      if (resumed > 0) await tx.sandboxLease.updateMany({ where: { adapter: input.adapter, runId: input.runId, sandboxId: { not: null }, evictingSince: null }, data: { held: true } });
-      return { kind: "granted", leaseId: "" };
+      const answer = await this.tryHold(tx, input);
+      // An eviction ends before the run asks again, and no later run may take the freed slot in between.
+      if (answer.kind === "granted") await tx.sandboxSlotWait.deleteMany({ where: { runId: input.runId } });
+      else await this.noteAsk(tx, input, Date.now());
+      return answer;
     });
+  }
+
+  private async tryHold(tx: Transaction, input: { adapter: string; runId: string; count: number } & SlotLimits): Promise<SandboxReservation> {
+    await this.lock(tx, input.adapter);
+    const now = Date.now();
+    await this.sweep(tx, input.adapter, now);
+    // docs/specs/waiting-slot.md. A sprite that another run took during a question is no slot of this run.
+    const owned = await tx.sandboxLease.count({ where: { adapter: input.adapter, runId: input.runId, evictingSince: null } });
+    const missing = input.count - owned;
+    if (missing <= 0) return { kind: "granted", leaseId: "" };
+    const used = await this.used(tx, input.adapter, input.fallbackMemoryMb);
+    if (isBenchmarkRunId(input.runId) && !(await this.trialFits(tx, input, missing, used))) return { kind: "full", live: used.live, memoryMb: used.memoryMb };
+    // DI-21.730. No victim either: the older run deletes what it needs.
+    if (await this.olderRunAsks(tx, input, now)) return { kind: "full", live: used.live, memoryMb: used.memoryMb };
+    const next = slotsFit(input, used.live, used.memoryMb, missing) ? "freed" : await this.victim(tx, input, missing, now, used);
+    if (next !== "freed") return next;
+    await tx.sandboxLease.createMany({
+      data: Array.from({ length: missing }, () => ({ adapter: input.adapter, runId: input.runId, held: true, memoryMb: input.memoryMb })),
+    });
+    // docs/specs/waiting-slot.md. The run holds its slots again, so no other run can take its sprite.
+    const { count: resumed } = await tx.run.updateMany({ where: { id: input.runId, slotsReturnedAt: { not: null } }, data: { slotsReturnedAt: null } });
+    if (resumed > 0) await tx.sandboxLease.updateMany({ where: { adapter: input.adapter, runId: input.runId, sandboxId: { not: null }, evictingSince: null }, data: { held: true } });
+    return { kind: "granted", leaseId: "" };
   }
 
   async heldProviderOf(runId: string): Promise<string | null> {

@@ -177,6 +177,7 @@ model Run {
   // slot and its unused sandbox slots, until it holds its sandbox slots again. Another run can take
   // its work sprite in that time.
   slotsReturnedAt           DateTime?                   @map("slots_returned_at")
+  slotWaits                 SandboxSlotWait[]
   // docs/specs/egress-honesty-and-issue-status.md, DI-21.49. The Linear state the run moved its
   // issue from, and the state it set. Both null when the run moved nothing.
   issueStateFromId          String?                     @map("issue_state_from_id")
@@ -717,6 +718,21 @@ model SandboxLease {
   @@index([adapter, createdAt])
   @@index([runId])
   @@index([destroyFailedAt])
+}
+
+// DI-21.730. A run that asked a sandbox provider for its slots and did not get them. While it asks, a
+// run delegated later leaves the free slots of that provider to it.
+model SandboxSlotWait {
+  tenantId String   @map("tenant_id")
+  runId    String
+  run      Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  // The sandbox provider id, as in SandboxLease.
+  adapter  String
+  askedAt  DateTime @map("asked_at")
+
+  @@id([runId, adapter])
+  @@index([adapter, askedAt])
+  @@map("sandbox_slot_wait")
 }
 
 // docs/specs/sandbox-provider-spillover.md. One sandbox provider of the install: a Kiln host, an E2B

@@ -273,6 +273,34 @@ describe("held slots", () => {
     await expect(slots().acquire(id, second, live(4))).rejects.toBeInstanceOf(SandboxSlotUnavailableError);
   });
 
+  // DI-21.730. A run delegated later started just after two runs ended, and took their slots each time.
+  it("gives free slots to the run that was delegated first, while it asks for them", async () => {
+    const id = provider();
+    const productId = await product(5);
+    const working = await run(productId, 40, "IMPLEMENTING");
+    const older = await run(productId, 30, "PREPARING");
+    const younger = await run(productId, 20, "PREPARING");
+    expect(await slots().hold(id, working, 3, live(3))).toBe(true);
+    expect(await slots().hold(id, older, 3, live(3))).toBe(false);
+    await new PrismaRunRepository(prisma).updateStatus(working, "READY_FOR_HUMAN");
+
+    expect(await slots().hold(id, younger, 3, live(3))).toBe(false);
+    // Another provider that the older run never asked is free for the younger one.
+    expect(await slots().hold(provider(), younger, 3, live(3))).toBe(true);
+    expect(await slots().hold(id, older, 3, live(3))).toBe(true);
+  });
+
+  it("does not keep slots free for a run that stopped asking", async () => {
+    const id = provider();
+    const productId = await product(5);
+    const older = await run(productId, 30, "PREPARING");
+    const younger = await run(productId, 20, "PREPARING");
+    expect(await slots().hold(id, older, 3, live(2))).toBe(false);
+    expect(await slots().hold(id, younger, 3, live(3))).toBe(false);
+    await prisma.sandboxSlotWait.updateMany({ where: { runId: older }, data: { askedAt: new Date(Date.now() - 2 * 60_000) } });
+    expect(await slots().hold(id, younger, 3, live(3))).toBe(true);
+  });
+
   it("holds the memory of each slot against the memory budget, and counts a lease with no memory as the provider size", async () => {
     // docs/specs/sandbox-memory-and-size.md. A 24576 MB budget takes one run of 8192 MB sandboxes.
     const id = provider();
