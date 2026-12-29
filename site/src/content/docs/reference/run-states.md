@@ -30,7 +30,7 @@ A run has one state at a time. The run page and the API show the names below. A 
 | `WAITING_FOR_BLOCKERS` | An open Linear issue blocks this one. | Finish the blocker or remove the relation. Factoree then starts the run. | Nothing |
 | `WAITING_FOR_UPDATE` | Drain mode was on when the run arrived. | Turn off drain mode or upgrade the worker. Factoree then starts the run. | Nothing |
 | `WAITING_FOR_BUDGET` | The product spent its monthly budget. | Raise the monthly budget on the product page, or wait for the next month in UTC. | Nothing |
-| `WAITING_FOR_RECOVERY` | Factoree starts this run by itself after a fault outside the issue. It starts at once, or 10 minutes after the model provider was unreachable. **Preview.** | Nothing. Factoree continues by itself. | Nothing |
+| `WAITING_FOR_RECOVERY` | Factoree starts this run by itself after a fault outside the issue. It starts at once, or 10 minutes after the model provider was unreachable. | Nothing. Factoree continues by itself. | Nothing |
 
 ## States of an ended run
 

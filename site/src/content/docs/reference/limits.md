@@ -19,7 +19,7 @@ The word "Fixed" means that no setting changes the limit. The [product settings]
 | Criteria of a run | 20. Range: 1 to 50 | **Refiner criteria limit** on the product page |
 | Question rounds of a run | 5 | Fixed |
 | Wait for one answer | 24 hours | Fixed |
-| Wait before a recovery run after an unreachable model provider | 10 minutes **Preview.** | Fixed |
+| Wait before a recovery run after an unreachable model provider | 10 minutes | Fixed |
 | Cost of a run in USD | None. Range: more than 0, at most 1000000 | **Cost cap per run (USD)** on the product page |
 | Cost of a product in one month in USD | None. Range: more than 0, at most 1000000 | **Monthly budget (USD)** on the product page |
 | Share of the monthly budget at which the UI warns | 80% | Fixed |
