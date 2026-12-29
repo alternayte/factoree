@@ -1,7 +1,7 @@
 import { isCancellation, log, patched, proxyActivities } from "@temporalio/workflow";
 import type { Activities } from "~/activities/index.js";
 import type { StateCheckIntent } from "~/activities/pull-request.activities.js";
-import { L4_GATE_PATCH, STATE_CHECK_PATCH } from "./pr-workflow-patches.js";
+import { L4_GATE_PATCH, OUTSIDE_FAILURE_STATE_PATCH, STATE_CHECK_PATCH } from "./pr-workflow-patches.js";
 
 /** DI-21.404. A state check write goes again a few times. A failure after that costs only the state. */
 const stateCheckActivities = proxyActivities<Activities>({
@@ -30,6 +30,8 @@ export const stateCheckWriter =
 export interface ShownState {
   resting: StateCheckIntent | null;
   hold: string | null;
+  /** DI-21.723. A run answered a failed check of this head as an outside failure. */
+  outsideFailure?: boolean;
 }
 
 /**
@@ -45,12 +47,18 @@ export const holdWriter = (write: (intent: StateCheckIntent) => Promise<void>, s
       if (intent.kind === "waiting" || intent.kind === "handover" || intent.kind === "run_ended") shown.resting = intent;
       // A run that pushed the new head shows on it, and the activity compares the heads.
       else if (intent.kind === "new_head" && shown.resting?.kind !== "run_ended") shown.resting = null;
+      if (intent.kind === "new_head") shown.outsideFailure = false;
+      else if (intent.kind === "run_ended" && intent.result?.noCommit === "outside_failure") shown.outsideFailure = true;
       return write(intent);
     },
     steered: (next: string | null): void => {
       hold = next;
     },
     holdChanged: (): boolean => hold !== shown.hold,
+    /** DI-21.723. A check passed on a head with an outside failure, so what the state check says may be over. */
+    checkPassed: async (): Promise<void> => {
+      if (shown.outsideFailure === true && patched(OUTSIDE_FAILURE_STATE_PATCH)) await write(shown.resting ?? { kind: "waiting" });
+    },
     refresh: async (): Promise<void> => {
       if (!patched(L4_GATE_PATCH)) return;
       shown.hold = hold;

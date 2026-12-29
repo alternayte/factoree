@@ -13,14 +13,16 @@ export const movesSetStatus = (event: PullRequestEvent): boolean => event.kind =
 export const mayConflict = (event: PullRequestEvent): boolean =>
   event.kind === "base_pushed" || event.kind === "synchronized" || event.kind === "reopened" || event.kind === "edited";
 
+/** A check run or a commit status that passed. */
+export const isPassedCheck = (event: PullRequestEvent): boolean =>
+  (event.kind === "check_run" && event.status === "completed" && event.conclusion === "success") || (event.kind === "commit_status" && event.state === "success");
+
 /**
  * DI-21.123. The events that listed themselves in the proof pack in a history from before the patch
  * `no-comment-amendments`: a submitted comment review, and a check run or commit status that passed.
  */
 export const mayAmend = (event: PullRequestEvent): boolean =>
-  (event.kind === "review" && event.action === "submitted" && event.state === "commented") ||
-  (event.kind === "check_run" && event.status === "completed" && event.conclusion === "success") ||
-  (event.kind === "commit_status" && event.state === "success");
+  (event.kind === "review" && event.action === "submitted" && event.state === "commented") || isPassedCheck(event);
 
 /**
  * DI-21.104. The trigger of the L4 merge for one taken event. A close ends the workflow, and a deploy

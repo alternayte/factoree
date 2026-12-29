@@ -14,7 +14,8 @@ import type { PublishedPullRequest, PullRequestStore } from "~/domain/pull-reque
 import type { CheckOnCommit } from "~/domain/pull-requests/review-apps.js";
 import type { ChangeSet } from "~/domain/pull-requests/change-set-status.js";
 import { checkFileHoldLine } from "~/domain/pull-requests/auto-merge.js";
-import { stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
+import { NEXT_EVENT, stateCheckView, type StateCheckPort, type StateCheckState } from "~/domain/pull-requests/state-check.js";
+import { outsideFailureFingerprint } from "~/domain/refinement/outside-failures.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
 
@@ -188,7 +189,7 @@ const checkRun = (appSlug: string, completed: boolean): CheckOnCommit => ({
   detailsUrl: null,
 });
 
-const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string; checks?: CheckOnCommit[] } = {}) => {
+const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequest["state"]; inSet?: boolean; hold?: string; checks?: CheckOnCommit[]; answered?: string[] } = {}) => {
   const events: NewRunEvent[] = [];
   const store: RunEventStore = {
     record: (event) => {
@@ -207,7 +208,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const activities = createPullRequestActivities({
     pullRequests: {
-      find: () => Promise.resolve({ ...record, state: options.state ?? "open", ...(options.hold === undefined ? {} : { autonomyLevel: "L4", autoMergeReason: options.hold }) }),
+      find: () => Promise.resolve({ ...record, state: options.state ?? "open", answeredFindingFingerprints: options.answered ?? [], ...(options.hold === undefined ? {} : { autonomyLevel: "L4", autoMergeReason: options.hold }) }),
       originFacts: () =>
         Promise.resolve({
           productId: "product-1",
@@ -310,6 +311,23 @@ describe("writeStateCheck", () => {
       "Factoree does not merge this pull request now: The check lint failed on the head commit.",
       "Handed over to a human: the limit is reached",
     ]);
+  });
+
+  // docs/specs/outside-failures.md, DI-21.723. A later review and a passed re-run each change what holds.
+  it("names an outside failure as long as the answered check still fails on the head, and no longer", async () => {
+    const failed: CheckOnCommit = { ...checkRun("github-actions", true), id: 7, name: "preview", conclusion: "failure" };
+    const answered = [outsideFailureFingerprint(HEAD, "check-7")];
+    const ended: StateCheckIntent = { kind: "run_ended", workflowId: "pr-follow-up:1", headSha: HEAD, result: { runId: "run-2", status: "ANSWERED", noCommit: "outside_failure" } };
+    const titles = async (checks: CheckOnCommit[]) => {
+      const { writes, port } = recording();
+      const { activities } = build(port, { checks, answered });
+      await write(activities, { kind: "waiting" });
+      await write(activities, ended);
+      return writes.map((entry) => [entry.title, entry.conclusion]);
+    };
+    const outside = ["No commit: a CI check failed for a reason outside this change, so a person must run it again", "neutral"];
+    expect(await titles([failed])).toEqual([outside, outside]);
+    expect(await titles([{ ...failed, id: 8, conclusion: "success" }])).toEqual([[NEXT_EVENT, "success"], [NEXT_EVENT, "success"]]);
   });
 
   // DI-21.408. No state stays queued or in progress on a merged or closed pull request.

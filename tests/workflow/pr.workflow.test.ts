@@ -818,6 +818,46 @@ describe("pullRequestWorkflow state check", () => {
     });
     expect(intents).toEqual(["waiting", "settling", "waiting"]);
   });
+
+  // docs/specs/outside-failures.md, DI-21.723. A person ran the check again, and it passed.
+  it("writes the state again when a check passes after an outside failure, and not after a new head", async () => {
+    const taskQueue = `pr-${randomUUID()}`;
+    const intents: string[] = [];
+    const taken: string[] = [];
+    const passed = (id: number): PullRequestEvent => ({
+      kind: "check_run",
+      deliveryId: `github:check-${String(id)}`,
+      action: "completed",
+      checkRunId: id,
+      name: "preview",
+      status: "completed",
+      conclusion: "success",
+      headSha: "head-1",
+      appSlug: "github-actions",
+      detailsUrl: null,
+    });
+    const worker = await Worker.create({
+      connection: environment.nativeConnection,
+      taskQueue,
+      workflowsPath: new URL("../../src/workflows/pr.workflow.ts", import.meta.url).pathname,
+      activities: workerActivities(intents, taken),
+    });
+    await worker.runUntil(async () => {
+      const handle = await environment.client.workflow.start(pullRequestWorkflow, {
+        taskQueue,
+        workflowId: `pr:tenant-1:acme/api#${randomUUID()}`,
+        args: [{ tenantId: "tenant-1", pullRequestId: "pr-outside", pending: [passed(1)], shown: { resting: { kind: "waiting" }, hold: null, outsideFailure: true } }],
+      });
+      await waitFor(() => intents.length === 1, "the state after the passed check");
+      await handle.signal(pullRequestEventSignal, { kind: "synchronized", deliveryId: "github:push-1", beforeSha: "head-1", headSha: "head-2", senderLogin: "dana" });
+      await waitFor(() => taken.length === 2, "the push");
+      await handle.signal(pullRequestEventSignal, passed(2));
+      await waitFor(() => taken.length === 3, "the check of the new head");
+      await waitForIdle(handle);
+      await handle.terminate("test done");
+    });
+    expect(intents).toEqual(["waiting", "new_head"]);
+  });
 });
 
 /**
