@@ -94,7 +94,7 @@ export const renderExplorerPrompt = (fields: ExplorerPromptFields): string => {
             `Open the app as one of them with \`agent-browser --session ${first.name} --state ${first.stateFile} open ${fields.baseUrl}/\`, then use \`agent-browser --session ${first.name}\` for each next command.`,
           ]),
       "",
-      "- Use `agent-browser` for the pages. `agent-browser --help` lists its commands. `snapshot -i` shows the elements, `errors` shows the page errors, `console` shows the console, and `network requests` shows the requests.",
+      "- Use `agent-browser` for the pages. `agent-browser --help` lists its commands. `snapshot -i` shows the elements, `errors --json` shows the page errors with their text, `console` shows the console, and `network requests` shows the requests.",
       "- Use `curl` for an HTTP endpoint.",
       `- Send requests to ${fields.baseUrl} only. Do not connect to a database, a queue or another port, and do not look for the source code. You must see the app as a user does.`,
       "- Do not read the JavaScript of the app to find out what it should do.",
