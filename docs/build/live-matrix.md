@@ -603,10 +603,10 @@ Spec: [`docs/specs/outside-failures.md`](../specs/outside-failures.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A pull request whose preview check fails because the preview host is full gets no commit, and the comment and the Linear response hold the line from the job log. | not run | by hand |  |  |  |  |  |
-| 2 | The state check of that head says that a CI check failed for a reason outside the change. | not run | by hand |  |  |  |  |  |
-| 3 | A later review with no new finding on the same head starts no run. | not run | by hand |  |  |  |  |  |
-| 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | not run | by hand |  |  |  |  |  |
+| 1 | A pull request whose preview check fails because the preview host is full gets no commit, and the comment and the Linear response hold the line from the job log. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69, run 6b9bf703: the preview host held 6 templates at a cap of 6. The run pushed no commit and ended ANSWERED. The comment and the Linear response hold the refusal line of the job log | 523a11094b49f9de381b999e45041398fc53fa09 |
+| 2 | The state check of that head says that a CI check failed for a reason outside the change. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: the state check of the head says "No commit: a CI check failed for a reason outside this change, so a person must run it again" | 523a11094b49f9de381b999e45041398fc53fa09 |
+| 3 | A later review with no new finding on the same head starts no run. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#73, run 749cb857: it ended ANSWERED with no commit. A second review with no finding came on the same head at 13:00 UTC, and no run started in the 10 minutes after it | 523a11094b49f9de381b999e45041398fc53fa09 |
+| 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: one template was freed and the check ran again. It passed, and no run started in the 12 minutes after it | 523a11094b49f9de381b999e45041398fc53fa09 |
 | 5 | A pull request with a failed unit test still gets a repair commit. | not run | by hand |  |  |  |  |  |
 
 ## own-proposals-and-parallel-runs
@@ -794,15 +794,15 @@ Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).
 |---|---|---|---|---|---|---|---|---|
 | 1 | "Run now" on a product with two unrelated repositories explores areas of both, and each issue names one repository. | passed | by hand |  | 2026-12-28 | 0.51.3 | QA sweep 1c444d76 ("Run now"): 19 areas of alternayte/anthology and alternayte/c-dash, 39 findings. FAC-171, the issue of finding 02ae23d5, names alternayte/c-dash only | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 2 | A planted 500 on a settings save gets one delegated issue with 3 failed replays. The proof pack shows the same entry failing on the base and passing on the change. | passed | by hand |  | 2026-12-28 | 0.52.0 | finding 02ae23d5 of QA sweep 1c444d76: PUT /api/settings answered 500 in 3 of 3 sandboxes. FAC-171, run 48cc223c, alternayte/c-dash#63: the same check gives 500 on the base and 200 with the change | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
-| 3 | A planted page error that leaves every step passing becomes a `fault`. | not run | by hand |  |  |  |  |  |
+| 3 | A planted page error that leaves every step passing becomes a `fault`. | passed | by hand |  | 2026-12-29 | 0.52.1 | finding 916c819a of QA sweep 94422ad6 (alternayte/c-dash): every step passed, and the page raised an uncaught TypeError in 3 of 3 sandboxes. The kind is fault and the result is proven | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 4 | A planted fault that appears in 1 of 3 replays shows as `flaky` and gets no issue. | not run | by hand |  |  |  |  |  |
 | 5 | An `expectation` with no source does not appear, and one that cites a doc waits for a person. | not run | by hand |  |  |  |  |  |
 | 6 | With a cap that pays for one area, three sweeps after new commits explore three different areas. | not run | by hand |  |  |  |  |  |
-| 7 | A second scheduled sweep with no new commit and every area explored starts no session. | not run | by hand |  |  |  |  |  |
+| 7 | A second scheduled sweep with no new commit and every area explored starts no session. | passed | by hand |  | 2026-12-29 | 0.52.1 | QA sweep 5683b5f7 (trigger: schedule, 13:00 UTC): all 11 areas of alternayte/anthology were explored at its head 505c32a6 by QA sweep 94422ad6. It ended after 2 seconds with no area, no session and 0 USD | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 8 | A repository with no preview shows its reason on the QA page. | passed | by hand |  | 2026-12-28 | 0.51.3 | QA sweep 1c444d76: alternayte/factoree-live-fixture shows "The repository has no preview, so there is no running app to use." | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 9 | A run that starts during a sweep gets its sandbox. | passed | by hand |  | 2026-12-28 | 0.51.3 | FAC-168, run c1acf178: it started during QA sweep 1c444d76, left PREPARING after 10 seconds and opened alternayte/c-dash#62 | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 10 | With the daily issue cap at 1, a second fault waits, and its issue appears the next day. | passed | by hand |  | 2026-12-29 | 0.52.0 | with a cap of 1, finding 7820511e (anthology, first seen on 2026-12-27) waited, and Factoree created and delegated FAC-172 at 00:01 UTC on 2026-12-29. No other automatic issue came that day | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
-| 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | not run | by hand |  |  |  |  |  |
+| 11 | On an L4 product, the pull request of a sweep fix opens with auto-merge off. | passed | by hand |  | 2026-12-29 | 0.52.1 | FAC-183, run 3bcdc6f7: the product was on L4, the issue of finding 916c819a has the label qa-sweep with the risk cap L3, and alternayte/c-dash#73 opened with auto-merge off | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 | 12 | A sweep after a dismissal does not show the same finding again. | passed | by hand |  | 2026-12-28 | 0.51.3 | finding 55d705e3 of the area About, dismissed on 2026-12-27: QA sweep 1c444d76 explored About again at a new commit and did not show it | 956e6fce0d9f7330a27d6962c6bc07dd4b78d45e |
 
 ## read-transcripts
@@ -1250,12 +1250,12 @@ Spec: [`docs/specs/test-review.md`](../specs/test-review.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | With the switch on, a retro over a repository whose `test` command takes 8 minutes starts one test review. The next retro in the same month starts none. | not run | by hand |  |  |  |  |  |
-| 2 | The review page lists the slowest tests and the time that no test explains. | not run | by hand |  |  |  |  |  |
-| 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | not run | by hand |  |  |  |  |  |
+| 2 | The review page lists the slowest tests and the time that no test explains. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: the page lists the 25 slowest of 392 tests, and the row "Time no test explains" | 518938060aa70315ea8bce9523818f4c2424785e |
+| 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: 3 speed-ups stand. The first went from 1m 2s, 1m 7s and 50 s to 38 s, 36 s and 40 s (-38%), with 392 tests before and after | 518938060aa70315ea8bce9523818f4c2424785e |
 | 4 | A repository with a copied test gets a removal finding with its count of caught faults. | not run | by hand |  |  |  |  |  |
 | 5 | A test that alone catches a fault gets no removal finding, and the review names the fault. | not run | by hand |  |  |  |  |  |
 | 6 | A Go repository and a .NET repository both get a fault check, with no mutation tool installed. | not run | by hand |  |  |  |  |  |
-| 7 | A test review never holds a sandbox slot that a waiting run needs to start. | not run | by hand |  |  |  |  |  |
+| 7 | A test review never holds a sandbox slot that a waiting run needs to start. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: runs 87220499 and 92714737 needed a sandbox while it ran. Each time its sandbox was deleted, the run started, and the review went on later | 518938060aa70315ea8bce9523818f4c2424785e |
 | 8 | "Create issue" on a removal finding opens a pull request that stays open for a person under `hold`. | not run | by hand |  |  |  |  |  |
 
 ## unattended-runs
@@ -1303,7 +1303,7 @@ Spec: [`docs/specs/waiting-slot.md`](../specs/waiting-slot.md).
 | 1 | With `maxConcurrentRuns` 2 and two runs in `WAITING_FOR_INPUT`, a third ticket starts at once and opens its pull request. | passed | by hand |  | 2026-12-28 | 0.52.0 | FAC-169 and FAC-170 (runs 0473f567 and 06d5dfc4) waited in WAITING_FOR_INPUT with a limit of 2. FAC-171, run 48cc223c, started at once and opened alternayte/c-dash#63 | 4127bc6bb0828676ede599b12449435673f6c752 |
 | 2 | An answer while both run slots are in use shows "Queued" in Linear, and the run starts before a run that was delegated after it. | passed | by hand |  | 2026-12-29 | 0.52.0 | FAC-170, run 06d5dfc4: after the answer Linear showed "Queued: 2 runs ahead." and then "Queued: 1 runs ahead." The run started before four runs that were delegated after it, and opened alternayte/c-dash#67 | 4127bc6bb0828676ede599b12449435673f6c752 |
 | 3 | An answer with free slots continues the run in the same work sprite. | not run | by hand |  |  |  |  |  |
-| 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | not run | by hand |  |  |  |  |  |
+| 4 | When a third run took the work sprite of a waiting run, the answered run says in Linear that it prepares a new one, and it opens its pull request. | passed | by hand |  | 2026-12-29 | 0.52.1 | FAC-169, run 1db595f2: another run took its work sprite during the wait. After the answer the run said in Linear that its sandbox ended and that it prepares a new one, and it opened alternayte/c-dash#70 | 4127bc6bb0828676ede599b12449435673f6c752 |
 
 ## webhook-recovery
 
