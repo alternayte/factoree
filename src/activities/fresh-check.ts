@@ -14,6 +14,7 @@ import { SandboxFaultError } from "~/domain/runs/sandbox-fault.js";
 import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-manager.js";
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
+import { shortFailure } from "~/domain/setup/setup-report.js";
 import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import type { HttpValidationFetch } from "~/domain/validation/http-validation.js";
 import { runUserValidation } from "~/domain/validation/user-validator.js";
@@ -120,7 +121,7 @@ export const prepareFreshSandbox = async (dependencies: FreshSandboxDependencies
     if (await input.taken()) throw new SandboxSlotUnavailableError(`a run took the sandbox slot of ${input.owner} while it started`);
     if (refused !== null) return { blocked: refused };
     if (failure instanceof RunConfigurationError && !failure.message.includes("failed with exit code -1")) {
-      return { blocked: redactor.redactText(`The repository did not start in a sandbox: ${failure.message}`).slice(0, 1_000) };
+      return { blocked: shortFailure(redactor.redactText(`The repository did not start in a sandbox: ${failure.message}`)) };
     }
     throw failure;
   }

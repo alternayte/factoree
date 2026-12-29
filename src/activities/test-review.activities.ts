@@ -27,6 +27,7 @@ import type { PreparedSandbox, SandboxManager } from "~/domain/runs/sandbox-mana
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
 import type { Sandbox } from "~/domain/runs/sandbox.js";
 import { DEFAULT_WORKSPACE_PATH } from "~/domain/runs/sprite-reaper.js";
+import { shortFailure } from "~/domain/setup/setup-report.js";
 import { isProductFile, lostLinesOf, productCoverageOf, runsNoProductCode, unmatchedLine, type ProductCoverage } from "~/domain/test-review/covered-lines.js";
 import { checkFaults, tooManyFilesLine } from "~/domain/test-review/fault-check.js";
 import { baselineTestsOf, cannotSaveEnough, differenceOf, MEASURED_RUNS, savesEnough, testCountsOf, testTimesOf, totalOf } from "~/domain/test-review/measurement.js";
@@ -207,7 +208,7 @@ export const createTestReviewActivities = (dependencies: TestReviewActivityDepen
       // The bootstrap of the unchanged commit passed for the baseline, so the patch broke it. No command
       // exits with -1: the provider gives it when the sandbox went away, so the activity tries again.
       if (error instanceof RunConfigurationError && !error.message.includes("failed with exit code -1")) {
-        const reason = redactor.redactText(error.message).slice(0, 1_000);
+        const reason = shortFailure(redactor.redactText(error.message));
         throw options.patch === undefined ? new ReviewEndedError(`The repository did not start in a sandbox: ${reason}`) : new ProposalDroppedError(`The repository did not start with the patch: ${reason}`);
       }
       throw error;
