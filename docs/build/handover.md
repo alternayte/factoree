@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.52.5 makes the runtime folder of the sandbox user before the first command, keeps the error in a cut failure reason, and tells the refiner which files a person added to a pull request (DI-21.727 and DI-21.728, no migration, no drain mode).
+
 Release 0.52.4 tells the implementer, the reviewer and Sayso which files a person added to a Factoree pull request, and protects them for the life of the pull request (DI-21.726, no migration, no drain mode).
 
 Release 0.52.3 keeps each file that a person pushed to a Factoree pull request, and repeats a file call to an E2B sandbox on a transient failure (DI-21.724 and DI-21.725, no migration, no drain mode).
