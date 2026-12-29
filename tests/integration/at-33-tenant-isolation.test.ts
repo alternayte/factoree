@@ -188,6 +188,8 @@ describe("AT-33 tenant isolation", () => {
         "benchmark_past_run",
         "benchmark_trial",
         "benchmark_snapshot",
+        // DI-21.730. The runs of one tenant that wait for the slots of a sandbox provider.
+        "sandbox_slot_wait",
       ].sort(),
     );
   });
