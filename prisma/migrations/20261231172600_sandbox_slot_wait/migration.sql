@@ -1,5 +1,6 @@
 -- DI-21.730. A run that asked a sandbox provider for its slots and did not get them.
 CREATE TABLE "sandbox_slot_wait" (
+    "tenant_id" TEXT NOT NULL,
     "runId" TEXT NOT NULL,
     "adapter" TEXT NOT NULL,
     "asked_at" TIMESTAMP(3) NOT NULL,

@@ -269,8 +269,8 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
   private async noteAsk(tx: Transaction, input: { adapter: string; runId: string }, now: number): Promise<void> {
     if (isBackgroundSandboxRunId(input.runId)) return;
     await tx.$executeRaw`
-      INSERT INTO "sandbox_slot_wait" ("runId", "adapter", "asked_at")
-      SELECT "id", ${input.adapter}, ${new Date(now)} FROM "Run" WHERE "id" = ${input.runId}
+      INSERT INTO "sandbox_slot_wait" ("tenant_id", "runId", "adapter", "asked_at")
+      SELECT "tenantId", "id", ${input.adapter}, ${new Date(now)} FROM "Run" WHERE "id" = ${input.runId}
       ON CONFLICT ("runId", "adapter") DO UPDATE SET "asked_at" = EXCLUDED."asked_at"`;
   }
 

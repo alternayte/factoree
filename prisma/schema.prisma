@@ -723,11 +723,12 @@ model SandboxLease {
 // DI-21.730. A run that asked a sandbox provider for its slots and did not get them. While it asks, a
 // run delegated later leaves the free slots of that provider to it.
 model SandboxSlotWait {
-  runId   String
-  run     Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
+  tenantId String   @map("tenant_id")
+  runId    String
+  run      Run      @relation(fields: [runId], references: [id], onDelete: Cascade)
   // The sandbox provider id, as in SandboxLease.
-  adapter String
-  askedAt DateTime @map("asked_at")
+  adapter  String
+  askedAt  DateTime @map("asked_at")
 
   @@id([runId, adapter])
   @@index([adapter, askedAt])
