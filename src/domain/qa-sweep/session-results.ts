@@ -106,10 +106,6 @@ export const withExistingPaths = (areas: readonly MappedArea[], files: readonly 
 /** True when one of the changed files belongs to an area. */
 export const isAreaChanged = (sourcePaths: readonly string[], changedFiles: readonly string[]): boolean => sourcePaths.some((path) => existsIn(path, changedFiles));
 
-const flat = (text: string): string => text.toLowerCase().replace(/[\s*_`>#-]+/g, " ").trim();
-/** True when a text holds the quote, whatever its line breaks and its Markdown marks are. */
-export const holdsQuote = (text: string, wanted: string): boolean => flat(wanted) !== "" && flat(text).includes(flat(wanted));
-
 /**
  * DI-21.711. The paths of the repository that a cited doc can mean, the literal one first. The explorer
  * reads the docs in a copy, so it can name a file by its place in that copy.
