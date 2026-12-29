@@ -77,6 +77,19 @@ describe("gateSpecChanges", () => {
     ]);
   });
 
+  // DI-21.718. FAC-169 failed, because OpenSpec refuses a modified requirement that drops a scenario.
+  it("refuses a modified requirement that drops a scenario of the base spec", () => {
+    const modified = { ...requirement("The system SHALL send one invoice on the first day of each month."), name: "Monthly invoice", keep: [] };
+    const change = (added: (typeof modified)[], changed: (typeof modified)[]) =>
+      gate({ why: "Customers need a file copy.", capabilities: [{ capability: "billing", purpose: null, added, modified: changed, removed: [] }] });
+    const gated = change([], [modified]);
+    expect(gated.changes[0]?.capabilities).toEqual([]);
+    expect(gated.faults.map((fault) => fault.problem).join("\n")).toContain('drops the scenario "First of the month"');
+    // A new text under the same scenario name replaces it, and OpenSpec takes that.
+    const rewritten = { ...modified, scenarios: modified.scenarios.map((scenario) => ({ ...scenario, name: "First of the month" })) };
+    expect(change([], [rewritten]).faults).toEqual([]);
+  });
+
   it("writes a skip_specs change when no requirement freezes", () => {
     const gated = gate({ why: "The build gets faster.", capabilities: [] });
     const rendered = renderChange(gated.changes[0]!);

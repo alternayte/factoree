@@ -403,6 +403,15 @@ export const gateSpecChanges = (input: SpecGateInput): GatedSpecChanges => {
         }
         const fresh = scenariosOf(where, statement, proposed.scenarios);
         problems.push(...fresh.problems);
+        // DI-21.718. OpenSpec refuses a modified requirement without each scenario name of the base spec.
+        const names = new Set([...kept.map((scenario) => scenario.name), ...proposed.scenarios.map((scenario) => scenario.name.trim())]);
+        for (const scenario of kind === "modified" ? (current?.scenarios ?? []) : []) {
+          if (names.has(scenario.name)) continue;
+          problems.push(
+            `${where} drops the scenario "${scenario.name}". Name it in \`keep\`, or give a new scenario that same name to replace it. ` +
+              "When it no longer holds under that name, put the requirement under `removed` and add one with a new name.",
+          );
+        }
         const scenarios = fresh.scenarios;
         if (scenarios.length === 0 && problems.length === 0) problems.push(`${where} has no new scenario. Each added or modified requirement needs one that cites a frozen criterion.`);
         const total = proposed.scenarios.length + (proposed.keep ?? []).length;

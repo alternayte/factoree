@@ -150,11 +150,25 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
   return proposal;
 };
 
+const MISSING_FACT_ID = "missing-fact-";
+
+/**
+ * DI-21.719. The facts that a person gave to the failed run. The refiner of the recovery run words its
+ * questions anew, so it gets the answers before it asks, and nobody answers twice.
+ */
+const takeCarriedFacts = (run: Run): FactAnswer[] => {
+  const facts = run.carried.filter((decision) => decision.questionId.startsWith(MISSING_FACT_ID));
+  if (facts.length === 0 || !patched(PATCH.carriedFacts)) return [];
+  for (const fact of facts) run.carried.splice(run.carried.indexOf(fact), 1);
+  run.decisions.push(...facts);
+  return facts.map(({ question, answer }) => ({ question, answer }));
+};
+
 /** docs/specs/missing-facts.md. One question per fact. The wait, its limit and the question cap are those of every human question. */
 const askMissingFacts = async (run: Run, facts: MissingFact[], answers: FactAnswer[]): Promise<void> => {
   for (const fact of facts) {
     const answer = await run.ask(
-      { id: `missing-fact-${answers.length + 1}`, question: fact.question, post: missingFactPost(fact) },
+      { id: `${MISSING_FACT_ID}${answers.length + 1}`, question: fact.question, post: missingFactPost(fact) },
       {
         reason: "REFINEMENT_UNRESOLVED",
         message: `Factoree could not start, because the ticket needs a fact that only a person has: ${fact.question} Factoree must not invent it, so it published nothing.`,
@@ -251,7 +265,7 @@ export const runRefiner = async (
   workspace: Workspace,
 ): Promise<RefinerOutcome> => {
   let context = firstContext;
-  const factAnswers: FactAnswer[] = [];
+  const factAnswers = takeCarriedFacts(run);
   let proposal: Proposal;
   for (;;) {
     proposal = await propose(run, source, context, workspace, [...factAnswers]);

@@ -91,6 +91,24 @@ describe("the refiner in the Run workflow", () => {
     expect(harness.implementCalls.find((entry) => entry.runId === "run-ref-fact")?.requirements).toContain('A person answered "What is the number?" with "555 0100".');
   });
 
+  // DI-21.719. A new refiner asks for the same fact in other words, so the text of the question cannot find the answer.
+  it("gives the refiner of a recovery run the facts that a person already answered", async () => {
+    harness.refinerOutcomes.set("run-ref-carried", { status: "proposed", accepted: [stated], decisions: [], visualEvidenceGap: null, reason: "", hang: null });
+    const carriedDecisions = [
+      { questionId: "missing-fact-1", question: "What is the number?", answer: "555 0100" },
+      { questionId: "Q-1", question: "Which channel do we use?", answer: "Email." },
+    ];
+    await harness.runWorker(async () => {
+      const handle = await harness.start("ref-carried", { recoveryOfRunId: "run-first", carriedDecisions });
+      await waitFor(() => harness.implementCalls.some((entry) => entry.runId === "run-ref-carried"), "the Implementer of ref-carried");
+      await handle.signal(stopSignal);
+      await handle.result();
+    });
+    const calls = harness.refinerCalls.filter((entry) => entry.runId === "run-ref-carried");
+    expect(calls.map((entry) => entry.factAnswers)).toEqual([[{ question: "What is the number?", answer: "555 0100" }]]);
+    expect(harness.implementCalls.find((entry) => entry.runId === "run-ref-carried")?.requirements).toContain('A person answered "What is the number?" with "555 0100".');
+  });
+
   it("ends the Run with REFINEMENT_UNAVAILABLE and starts no Implementer when the refiner changed the worktree", async () => {
     harness.refinerOutcomes.set("run-ref-dirty", {
       status: "worktree_changed",

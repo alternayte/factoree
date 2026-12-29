@@ -185,7 +185,7 @@ export class Run {
   repairs = 0;
   reviewVerdict: string | null = null;
   /** DI-21.512. The answers of the failed run that no question of this recovery run took yet. */
-  private readonly carried: RecordedDecision[];
+  readonly carried: RecordedDecision[];
   /** docs/specs/unattended-runs.md and docs/specs/waiting-slot.md. The work sprite around a wait for a human. Set once one exists. */
   workspace: { giveBackSlots: () => Promise<boolean>; resume: (gaveBackSlots: boolean) => Promise<void> } | null = null;
   /** docs/specs/change-sets.md. A stop or timeout message must not claim that nothing was published. */
