@@ -1250,12 +1250,12 @@ Spec: [`docs/specs/test-review.md`](../specs/test-review.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | With the switch on, a retro over a repository whose `test` command takes 8 minutes starts one test review. The next retro in the same month starts none. | not run | by hand |  |  |  |  |  |
-| 2 | The review page lists the slowest tests and the time that no test explains. | not run | by hand |  |  |  |  |  |
-| 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | not run | by hand |  |  |  |  |  |
+| 2 | The review page lists the slowest tests and the time that no test explains. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: the page lists the 25 slowest of 392 tests, and the row "Time no test explains" | 518938060aa70315ea8bce9523818f4c2424785e |
+| 3 | A speed-up finding shows the 3 times before, the 3 times after, and the same test count. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: 3 speed-ups stand. The first went from 1m 2s, 1m 7s and 50 s to 38 s, 36 s and 40 s (-38%), with 392 tests before and after | 518938060aa70315ea8bce9523818f4c2424785e |
 | 4 | A repository with a copied test gets a removal finding with its count of caught faults. | not run | by hand |  |  |  |  |  |
 | 5 | A test that alone catches a fault gets no removal finding, and the review names the fault. | not run | by hand |  |  |  |  |  |
 | 6 | A Go repository and a .NET repository both get a fault check, with no mutation tool installed. | not run | by hand |  |  |  |  |  |
-| 7 | A test review never holds a sandbox slot that a waiting run needs to start. | not run | by hand |  |  |  |  |  |
+| 7 | A test review never holds a sandbox slot that a waiting run needs to start. | passed | by hand |  | 2026-12-29 | 0.52.1 | test review 638575f8 of alternayte/anthology: runs 87220499 and 92714737 needed a sandbox while it ran. Each time its sandbox was deleted, the run started, and the review went on later | 518938060aa70315ea8bce9523818f4c2424785e |
 | 8 | "Create issue" on a removal finding opens a pull request that stays open for a person under `hold`. | not run | by hand |  |  |  |  |  |
 
 ## unattended-runs
