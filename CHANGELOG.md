@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The explorer of a QA sweep reads the text of a page error (DI-21.716). Before, `agent-browser errors` printed an empty line for it, so a sweep missed a page that broke and still looked fine.
 - A criterion that the ticket states in bold, in code marks or with a link freezes (DI-21.717). Before, Factoree could drop it and list it under "Not built", because its quote left out the Markdown.
+- A spec change that drops a scenario of an existing requirement goes back to the refiner (DI-21.718). Before, OpenSpec refused it after the implementation, and the run failed.
+- A recovery run gets the facts that a person already gave (DI-21.719). Before, it could ask for the same fact again in other words.
 
 ## [0.52.0] - 2026-12-28
 

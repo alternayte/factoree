@@ -94,7 +94,7 @@ const openSpecSection = (repositories: OpenSpecRepositoryLine[]): string =>
       "- Add one `specChanges` entry per repository above. `why` is one sentence on why the change exists.",
       "- A requirement states product behaviour a user or a caller sees. A build, lint, migration or refactor criterion is no requirement.",
       "- Read the spec of a capability before you change it. Reuse an existing capability path. A new capability needs a `purpose` of one or two sentences; an existing one gets `purpose` null.",
-      "- `added` holds a requirement the spec does not hold. `modified` holds an existing requirement by its exact name, with its whole new statement; `keep` names each existing scenario it keeps unchanged. `removed` names an existing requirement, with a `reason` and a `migration`.",
+      "- `added` holds a requirement the spec does not hold. `modified` holds an existing requirement by its exact name, with its whole new statement; `keep` names each existing scenario it keeps unchanged. Each existing scenario must be in `keep` or be rewritten in `scenarios` under its same name; when neither fits, put the requirement under `removed` and add one with a new name. `removed` names an existing requirement, with a `reason` and a `migration`.",
       "- Each new scenario sets `criterion` to the position, from 1, of the criterion in your `criteria` list that proves it. Only a criterion that freezes counts.",
       "- Leave `capabilities` empty when the Work Item changes no product behaviour.",
       `- Write ASD-STE100 prose: one statement per sentence, active voice, present tense, simple words.`,

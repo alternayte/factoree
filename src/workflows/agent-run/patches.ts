@@ -160,6 +160,11 @@ export const PATCH = {
    */
   waitingSlot: "waiting-slot",
   /**
+   * DI-21.719. A `patched` gate, read only in a recovery run that carries an answer to a missing fact:
+   * the first refiner session gets that answer. A history from before it asks the question again.
+   */
+  carriedFacts: "carried-facts",
+  /**
    * docs/specs/sayso-early-review.md. A `patched` gate: after verification passes, the run asks Sayso
    * for an early review of the patch beside its own reviewer, and the acting findings join the repair.
    * A history from before it adds no activity, no timer and no await.
