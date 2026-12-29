@@ -124,10 +124,10 @@ Spec: [`docs/specs/caught-crash.md`](../specs/caught-crash.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A sweep of anthology shows the crash of `/library/not-a-uuid` as a proven fault, with the error message in its reason. | not run | by hand |  |  |  |  |  |
-| 2 | The fix run of that finding shows the same check failing on the base and passing on the change. | not run | by hand |  |  |  |  |  |
+| 1 | A sweep of anthology shows the crash of `/library/not-a-uuid` as a proven fault, with the error message in its reason. | passed | by hand |  | 2026-12-29 | 0.52.2 | QA sweep 82f43bfc on alternayte/anthology at 8e4e3411, finding 7aeb96ca: `/library/not-a-title`, a title id that is no UUID, is a proven fault in 3 of 3 sandboxes. Its reason names the caught TypeError `(c ?? []).map is not a function` | 075078a4b323aa7fb28205fa301bb49fc59cacd0 |
+| 2 | The fix run of that finding shows the same check failing on the base and passing on the change. | passed | by hand |  | 2026-12-29 | 0.52.2 | FAC-185, run c7ad7dbc, alternayte/anthology#66: the check of finding 7aeb96ca (VAL-UI-003) fails on the base 8e4e3411 and passes on the change | 075078a4b323aa7fb28205fa301bb49fc59cacd0 |
 | 3 | A planted page that logs an error and works correctly gives no proven fault. | not run | by hand |  |  |  |  |  |
-| 4 | A finding whose steps failed 3 times with no error in the console names the failed step in its reason. | not run | by hand |  |  |  |  |  |
+| 4 | A finding whose steps failed 3 times with no error in the console names the failed step in its reason. | passed | by hand |  | 2026-12-29 | 0.52.2 | QA sweep 82f43bfc, finding 99154055: not proven. Its reason says that a step failed in 3 of 3 sandboxes and names the selector that never matched | 075078a4b323aa7fb28205fa301bb49fc59cacd0 |
 
 ## change-sets
 
