@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.4] - 2026-12-29
+
 ### Fixed
 
 - The implementer, the reviewer and Sayso read which files a person added to the pull request (DI-21.726). Before, a review could call such a file unrequested. The repair then removed the file, and the run failed.
