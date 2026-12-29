@@ -65,7 +65,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `signal-source-headers`: [Signal source headers](docs/specs/signal-source-headers.md)
 - `system-packages`: [System packages](docs/specs/system-packages.md)
 - `test-review`: [Test review](docs/specs/test-review.md)
-- `unattended-runs`: [Unattended runs](docs/specs/unattended-runs.md)
 - `waiting-slot`: [Waiting slot](docs/specs/waiting-slot.md)
 <!-- preview-features:end -->
 
