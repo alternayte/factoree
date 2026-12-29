@@ -1,3 +1,4 @@
+import { holdsQuote } from "~/domain/context/quote.js";
 import { z } from "zod";
 import type { ValidationCriterion } from "~/domain/validation/validation-contract-builder.js";
 import { VALIDATION_METHODS, type ValidationMethod } from "~/domain/validation/validation-contract.js";
@@ -244,8 +245,6 @@ export const REFINER_PROPOSAL_SCHEMA = [
   "}",
 ].join("\n");
 
-const normalize = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
-
 const HTTP_TARGET = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) \/\S*$/;
 
 /** A target that names something runnable for its method. Otherwise the method is not executable. */
@@ -333,7 +332,6 @@ export const gateRefinerProposal = (
   ticketText: string,
   repository: GateRepository,
 ): GatedRefinement => {
-  const ticket = normalize(ticketText);
   const accepted: ValidationCriterion[] = [];
   const implied: ValidationCriterion[] = [];
   const notBuilt: string[] = [];
@@ -345,7 +343,7 @@ export const gateRefinerProposal = (
   proposal.criteria.forEach((criterion, index) => {
     const statement = criterion.statement.trim();
     const quote = criterion.quote === null ? "" : criterion.quote.trim();
-    const cited = quote !== "" && ticket.includes(normalize(quote));
+    const cited = holdsQuote(ticketText, quote);
     // DI-21.454. Each decision key once, in the order the refiner named them.
     const decisions = [...new Set((criterion.decisions ?? []).map((key) => key.trim()).filter((key) => key !== ""))];
     const fate = (value: DecisionCriterion["fate"]) => {
@@ -634,7 +632,7 @@ export const gateCommitType = (
     };
   }
   const quote = proposed === null ? "" : proposed.quote.trim();
-  if (proposed !== null && quote !== "" && normalize(ticketText).includes(normalize(quote))) {
+  if (proposed !== null && holdsQuote(ticketText, quote)) {
     return {
       type: proposed.type,
       decision: { kind: "commit_type", statement: `chose the commit type "${proposed.type}"`, reason: `the ticket says "${bare(quote)}"` },

@@ -1,4 +1,4 @@
-const normalize = (text: string): string => text.toLowerCase().replace(/\s+/g, " ").trim();
+import { holdsQuote } from "~/domain/context/quote.js";
 
 /** docs/specs/missing-facts.md. A fact only a person has, with the ticket sentence that needs it. */
 export interface MissingFact {
@@ -20,12 +20,11 @@ export const splitMissingFacts = <Question extends { question: string; missingFa
   questions: readonly Question[],
   ticketText: string,
 ): { facts: MissingFact[]; questions: Question[] } => {
-  const ticket = normalize(ticketText);
   const facts: MissingFact[] = [];
   const rest: Question[] = [];
   for (const question of questions) {
     const quote = question.missingFact?.trim() ?? "";
-    if (quote !== "" && ticket.includes(normalize(quote))) facts.push({ question: question.question.trim(), quote });
+    if (holdsQuote(ticketText, quote)) facts.push({ question: question.question.trim(), quote });
     else rest.push(question);
   }
   return { facts, questions: rest };

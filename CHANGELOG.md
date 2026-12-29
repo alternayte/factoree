@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A criterion that the ticket states in bold, in code marks or with a link freezes (DI-21.717). Before, Factoree could drop it and list it under "Not built", because its quote left out the Markdown.
+
 ## [0.52.0] - 2026-12-28
 
 ### Changed

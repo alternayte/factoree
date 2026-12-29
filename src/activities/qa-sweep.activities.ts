@@ -3,6 +3,7 @@ import { prepareFreshSandbox, runFreshCheck } from "~/activities/fresh-check.js"
 import { readCredential } from "~/activities/repository-credential.js";
 import { destroySandboxes, MAX_ARCHIVE_BYTES, messageOf, runSourceSession, runWithHangRetry, sessionSetupOf, unfinishedNote, type SessionFile, type SessionSetup } from "~/activities/source-session.js";
 import type { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
+import { holdsQuote } from "~/domain/context/quote.js";
 import { removeHiddenText } from "~/domain/context/hidden-text.js";
 import { FACTOREE_CONFIG_PATH, parseFactoreeConfig } from "~/domain/products/factoree-config.js";
 import type { GitHubTokenProvider } from "~/domain/products/github-token-provider.js";
@@ -34,7 +35,7 @@ import {
   type SweptRepository,
 } from "~/domain/qa-sweep/qa-sweep.js";
 import { judgeReplays, lookSignature, replayOf, replayPlan, routeOfEntry, type ReplayRun } from "~/domain/qa-sweep/replay.js";
-import { docPathsOf, holdsQuote, isAreaChanged, MAX_FINDINGS, parseAreas, parseFinding, parseVerdict, withExistingPaths, type ClaimedSource, type ExplorerFinding } from "~/domain/qa-sweep/session-results.js";
+import { docPathsOf, isAreaChanged, MAX_FINDINGS, parseAreas, parseFinding, parseVerdict, withExistingPaths, type ClaimedSource, type ExplorerFinding } from "~/domain/qa-sweep/session-results.js";
 import { DEFAULT_RISK_CAPS } from "~/domain/refinement/risk.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
 import type { BackgroundLeases } from "~/domain/runs/background-sandbox.js";

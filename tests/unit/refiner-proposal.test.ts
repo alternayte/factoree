@@ -103,6 +103,25 @@ describe("gateRefinerProposal (docs/specs/refiner-agent.md, own-proposals-and-pa
     expect(refinementDecisions(gated)).toEqual([]);
   });
 
+  // DI-21.717. FAC-172 lost its stated criterion, and the pull request said "Not built".
+  it.each([
+    ["bold", "**Expected:** POST /api/register answers 400.", "Expected: POST /api/register answers 400."],
+    ["bold before a comma", "With **no password**, the answer is 400.", "With no password, the answer is 400."],
+    ["code", "`POST /api/register` answers `400`.", "POST /api/register answers 400."],
+    ["a link", "The [register page](<https://app.test/register>) shows an error.", "The register page shows an error."],
+    ["an escape and a hidden character", "The field user\\_name is\u200b required.", "The field user_name is required."],
+  ])("freezes a stated criterion whose quote leaves out the Markdown of the ticket: %s", (_, sentence, quote) => {
+    const criterion = { statement: "It answers 400.", origin: "stated", quote, method: "test", target: "t.test.ts" };
+    const gated = gateRefinerProposal(parseRefinerProposal(proposal([criterion])), `## Goal\n\n${sentence}\n`, NO_PREVIEW);
+    expect(gated.accepted).toHaveLength(1);
+    expect(gated.notBuilt).toEqual([]);
+  });
+
+  it("does not freeze a criterion whose quote is only Markdown marks", () => {
+    const criterion = { statement: "It answers 400.", origin: "stated", quote: "**", method: "test", target: "t.test.ts" };
+    expect(gateRefinerProposal(parseRefinerProposal(proposal([criterion])), TICKET, NO_PREVIEW).notBuilt).toEqual(["It answers 400."]);
+  });
+
   it("freezes an implied criterion with its cited sentence, and Factoree decides it without a question", () => {
     const gated = gateRefinerProposal(
       parseRefinerProposal(
