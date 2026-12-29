@@ -11,6 +11,7 @@ import type {
   PullRequestStore,
   RecordPublishedPullRequestInput,
 } from "~/domain/pull-requests/pull-request-store.js";
+import { answeredFactsOf, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
 import { publishBranchName } from "~/domain/publishing/pull-request.js";
 import type { ChangeSet, ChangeSetLock, ChangeSetMember, ChangeSetStore } from "~/domain/pull-requests/change-set-status.js";
@@ -446,7 +447,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
       select: {
         repository: { select: { productId: true, githubInstallationId: true } },
         originRun: {
-          select: { temporalWorkflowId: true, linearAgentSessionId: true, linearIssueId: true, workItemTitle: true, workItemUrl: true },
+          select: { temporalWorkflowId: true, linearAgentSessionId: true, linearIssueId: true, workItemTitle: true, workItemUrl: true, decisions: true },
         },
       },
     });
@@ -459,6 +460,7 @@ export class PrismaPullRequestStore implements PullRequestStore, ChangeSetStore 
       linearIssueId: row.originRun.linearIssueId,
       workItemTitle: row.originRun.workItemTitle,
       workItemUrl: row.originRun.workItemUrl,
+      answeredFacts: answeredFactsOf((row.originRun.decisions as unknown as FactoreeDecision[] | null) ?? []),
     };
   }
 

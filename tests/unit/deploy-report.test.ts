@@ -132,6 +132,7 @@ const build = (options: { previousSuccess?: string | null; failIssueMoveWrites?:
         linearIssueId: "issue-1",
         workItemTitle: "Title",
         workItemUrl: null,
+          answeredFacts: [],
       }),
     listDeploys: () => Promise.resolve([...deploys]),
     recordDeploy: (input: RecordDeployInput) => {

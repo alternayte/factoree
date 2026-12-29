@@ -5,6 +5,7 @@ import type { DecisionAnswer } from "~/domain/refinement/refiner-proposal.js";
 import type { FailedCheck, OutsideFailure } from "~/domain/refinement/outside-failures.js";
 import type { RefinerDecisionLine } from "~/prompts/refiner.js";
 // The workflow bundler resolves a relative path only, so value imports do not use the `~/` alias.
+import { answerDecision, MISSING_FACT_ID } from "../../../domain/runs/factoree-decision.js";
 import { factAnswerRequirement, missingFactPost, type FactAnswer, type MissingFact } from "../../../domain/refinement/missing-facts.js";
 import { mergeOrderDecision } from "../../../domain/runs/merge-order.js";
 import { buildRepositoryUrl } from "../../../domain/products/repository-url.js";
@@ -150,10 +151,8 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
   return proposal;
 };
 
-const MISSING_FACT_ID = "missing-fact-";
-
 /**
- * DI-21.719. The facts that a person gave to the failed run. The refiner of the recovery run words its
+ * DI-21.719. The facts that a person gave to an earlier run of the work item. The refiner of this run words its
  * questions anew, so it gets the answers before it asks, and nobody answers twice.
  */
 const takeCarriedFacts = (run: Run): FactAnswer[] => {
@@ -278,6 +277,8 @@ export const runRefiner = async (
     if (facts.length === 0) break;
     await askMissingFacts(run, facts, factAnswers);
   }
+  // DI-21.722. Before the contract freezes, so the design record and the pull request hold the answers.
+  if (factAnswers.length > 0 && patched(PATCH.answerDecisions)) for (const fact of factAnswers) await run.takeDecision(answerDecision(fact));
   for (const decision of proposal.decisions) await run.takeDecision(decision);
   let edges: RefinerOutcome["edges"] = null;
   if (workspace.targetsOpen) ({ context, edges } = await joinAddedTargets(run, source, proposal, context, workspace));

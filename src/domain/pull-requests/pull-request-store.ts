@@ -1,3 +1,4 @@
+import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import type { PullRequestState } from "~/domain/runs/issue-status.js";
 import type { PullRequestEvent } from "./pull-request-event.js";
 import type { DeployIssueMoveState, OpenDeployFailure, PullRequestDeployRecord, RecordDeployInput } from "./deploys.js";
@@ -85,6 +86,8 @@ export interface PullRequestOriginFacts {
   linearIssueId: string | null;
   workItemTitle: string | null;
   workItemUrl: string | null;
+  /** DI-21.722. The missing facts that a person answered in the origin run. */
+  answeredFacts: RecordedDecision[];
 }
 
 /** DI-21.104. What the L4 merge reads beside the record: the product, the installation and the Linear session. */

@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import type { FactoreePrismaClient } from "./client.js";
 import type { ActiveRunCount } from "~/telemetry/metrics.js";
-import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
+import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
+import { answeredFactsOf, type FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import type { DeliveredContextEntry } from "~/domain/context/context-delivery.js";
 import type {
   CreateRunInput,
@@ -487,6 +488,12 @@ export class PrismaRunRepository implements RunRepository {
         await tx.runTarget.update({ where: { id: targetOf(place.repositoryId) }, data: { mergeOrder: place.place } });
       }
     });
+  }
+
+  /** DI-21.722. A later run of the same work item carries these answers. */
+  async answeredFacts(tenantId: string, runId: string): Promise<RecordedDecision[]> {
+    const row = await this.prisma.run.findFirst({ where: { id: runId, tenantId }, select: { decisions: true } });
+    return answeredFactsOf((row?.decisions as unknown as FactoreeDecision[] | null | undefined) ?? []);
   }
 
   async appendDecision(tenantId: string, runId: string, decision: FactoreeDecision): Promise<void> {

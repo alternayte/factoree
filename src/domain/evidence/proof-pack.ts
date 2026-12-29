@@ -572,6 +572,8 @@ export const needsAttention = (input: ProofPackInput): string[] => {
     );
   }
   for (const decision of input.decisions ?? []) {
+    // A person gave this answer, so nobody has to check it.
+    if (decision.kind === "answer") continue;
     items.push(decision.kind === "not_built" ? `Not built: ${decision.statement.replace(/^did not build /, "")}.` : describeDecision(decision));
   }
   for (const finding of input.findings.filter((candidate) => !candidate.blocking)) {

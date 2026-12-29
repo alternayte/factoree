@@ -106,6 +106,7 @@ const build = (
         linearIssueId: null,
         workItemTitle: "Name the loading state",
         workItemUrl: null,
+        answeredFacts: [{ questionId: "missing-fact-1", question: "What are the opening hours?", answer: "9:00 to 17:00" }],
       }),
     markReviewerHandled: (_tenantId: string, _id: string, key: string) => {
       if (record.reviewerHandledKey === key) return Promise.resolve(false);
@@ -328,6 +329,8 @@ describe("planSettledFollowUp", () => {
     const planned = await plan();
     expect(planned.kind).toBe("start");
     if (planned.kind !== "start") return;
+    // FAC-169. Without the answer, the reviewer of the follow-up run called the value of the ticket's author invented.
+    expect(planned.input.carriedDecisions).toEqual([{ questionId: "missing-fact-1", question: "What are the opening hours?", answer: "9:00 to 17:00" }]);
     const followUp = planned.input.prFollowUp;
     expect(followUp?.trigger).toBe("automatic");
     expect(followUp?.reviewAppFindings?.map((finding) => finding.key)).toEqual(["comment-7", "annotation-1-0"]);

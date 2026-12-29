@@ -217,6 +217,7 @@ const build = (stateChecks: StateCheckPort, options: { state?: PublishedPullRequ
           linearIssueId: null,
           workItemTitle: null,
           workItemUrl: null,
+          answeredFacts: [],
         }),
     } as unknown as PullRequestStore,
     close: { closeOfRecord: reject, afterFailedDeploy: reject },
