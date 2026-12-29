@@ -92,6 +92,15 @@ describe("a criterion with angle brackets", () => {
   });
 });
 
+// FAC-169. Sayso read "Ask me for the opening hours" in the ticket and called the hours of the answer invented.
+describe("a fact that a person gave (DI-21.722)", () => {
+  it("stands in the pull request with its question", () => {
+    const answers = [{ question: "What are the opening hours?", answer: "9:00 to 17:00" }];
+    const body = buildPullRequestBody(facts({ proof: { ...facts().proof!, answers } }));
+    expect(body).toContain("a person answered them in Linear:\n\n- What are the opening hours? **9:00 to 17:00**");
+  });
+});
+
 describe("the owned block (DI-21.217)", () => {
   it("replaces only the owned block and keeps a human's text outside it", () => {
     const first = `Human note above.\n\n${renderOwnedBlock(facts({ repairCount: 0 }))}\n\nHuman note below.`;

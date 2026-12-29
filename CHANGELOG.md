@@ -11,6 +11,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A QA sweep proves a crash that the app catches itself, such as a page that shows "Something went wrong!" (`docs/specs/caught-crash.md`, DI-21.720). The browser console must hold the error, and the same step must fail in all 3 runs. Before, the sweep called it "Not reproduced".
 - A QA finding whose steps fail with no sign of a broken app has the result "Step failed" and names the step (DI-21.721). Before, it said "Not reproduced".
 
+### Fixed
+
+- The fact that a person gave in Linear stays with the work item (DI-21.722). The pull request and the design record name the question and the answer, and each follow-up run gets them. Before, a review app and the reviewer of the follow-up run could call the value invented, and the follow-up run failed.
+
 ## [0.52.1] - 2026-12-29
 
 ### Fixed

@@ -636,6 +636,7 @@ const runStartOf = async (
         productPageUrl: dependencies.productPageUrl === undefined ? null : dependencies.productPageUrl(product.id),
       }),
       followUpOfRunId: record.verifiedRunId ?? record.originRunId,
+      ...(origin.answeredFacts.length === 0 ? {} : { carriedDecisions: origin.answeredFacts }),
       delegatedAt: new Date().toISOString(),
       ...input.extra,
     },

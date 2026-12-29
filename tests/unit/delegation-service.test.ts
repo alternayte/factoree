@@ -158,6 +158,7 @@ const build = (
     sessionRuns: {
       findByAgentSession: () => Promise.resolve(overrides.latest ?? null),
       listRunTargets: () => Promise.resolve([{ repositoryId: "repository-1", pullRequestUrl: overrides.latest?.pullRequestUrl ?? null }]),
+      answeredFacts: () => Promise.resolve([{ questionId: "missing-fact-1", question: "What is the number?", answer: "555 0100" }]),
       lastPatches: () =>
         Promise.resolve([{ repositoryFullName: "acme/web", patchBase64: Buffer.from("diff --git a/x b/x\n").toString("base64") }]),
     },
@@ -499,6 +500,7 @@ describe("the delegation service and the organization skills repository", () => 
       expect(started?.args[0].workItem.description).toContain("- VAL-UI-001: Shows Loading configs...");
       expect(started?.args[0].workItem.description).toContain("diff --git a/x b/x");
       expect(started?.args[0].followUpBrowserAssertions).toEqual(["VAL-UI-001"]);
+      expect(started?.args[0].carriedDecisions).toEqual([{ questionId: "missing-fact-1", question: "What is the number?", answer: "555 0100" }]);
     });
 
     // docs/specs/unattended-runs.md. The newest run of the session is the pending recovery run.

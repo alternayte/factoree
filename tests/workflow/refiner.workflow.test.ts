@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { ApplicationFailure } from "@temporalio/common";
+import { answeredFactsOf } from "~/domain/runs/factoree-decision.js";
 import { humanInputSignal, stopSignal } from "~/workflows/agent-run.workflow.js";
 import { createWorkflowHarness, waitFor } from "./support/harness.js";
 
@@ -86,7 +87,13 @@ describe("the refiner in the Run workflow", () => {
       ],
     ]);
     // The first proposal froze nothing, so its decisions never reach the run.
-    expect(harness.decisionCalls.filter((entry) => entry.runId === "run-ref-fact")).toEqual([]);
+    // The answers do, so the pull request and each later run of the work item hold them.
+    const answered = harness.decisionCalls.filter((entry) => entry.runId === "run-ref-fact").map((entry) => entry.decision);
+    expect(answeredFactsOf(answered)).toEqual([
+      { questionId: "missing-fact-1", question: "What is the number?", answer: "555 0100" },
+      { questionId: "missing-fact-2", question: "What is the name?", answer: "Support" },
+    ]);
+    expect(answered).toHaveLength(2);
     expect(validationsOf("run-ref-fact")[0]?.acceptanceCriteria).toEqual([stated]);
     expect(harness.implementCalls.find((entry) => entry.runId === "run-ref-fact")?.requirements).toContain('A person answered "What is the number?" with "555 0100".');
   });

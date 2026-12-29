@@ -95,6 +95,8 @@ export interface PullRequestBodyFacts {
     testEdits?: Array<{ path: string; reason: string }>;
     criteria: BodyCriterion[];
     implied: Array<{ statement: string; quote: string }>;
+    /** DI-21.722. What the ticket left open and a person answered in Linear. */
+    answers?: Array<{ question: string; answer: string }>;
     notBuilt: string[];
     forYourEye: BodyForYourEye[];
     /** DI-21.220. The pull request preview of the head, from its successful deployment, or null. */
@@ -217,6 +219,9 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
           ...proof.implied.map((item) => `- ${prose(item.statement, 300)} (the ticket says "${prose(item.quote, 300)}")`),
           "",
         );
+      }
+      if (proof.answers !== undefined && proof.answers.length > 0) {
+        lines.push("The ticket left these open, and a person answered them in Linear:", "", ...proof.answers.map((item) => `- ${prose(item.question, 300)} **${prose(item.answer, 300)}**`), "");
       }
       if (proof.notBuilt.length > 0) {
         lines.push("Not built, because no ticket sentence states or implies it:", "", ...proof.notBuilt.map((item) => `- ${prose(item, 300)}`), "");
@@ -392,6 +397,7 @@ export const bodyFactsOfProofPack = (
       })),
       // An implied criterion with an assertion shows on its line. One without stays in the list.
       implied: implied.filter((item) => !input.assertions.some((assertion) => same(assertion.statement, item.statement))),
+      answers: decisions.flatMap((decision) => (decision.answered === undefined ? [] : [decision.answered])),
       notBuilt,
       forYourEye: (input.needsYourEye ?? []).map((item) => ({
         statement: item.statement,

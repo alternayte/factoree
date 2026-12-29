@@ -51,6 +51,8 @@ export interface SessionRuns {
   ): Promise<{ id: string; status: RunStatus; temporalWorkflowId: string } | null>;
   /** docs/specs/change-sets.md. The targets of a run, whose pull requests a reply is pointed to. */
   listRunTargets(tenantId: string, runId: string): Promise<Array<{ repositoryId: string; pullRequestUrl: string | null }>>;
+  /** DI-21.722. The missing facts that a person answered in a run. */
+  answeredFacts(tenantId: string, runId: string): Promise<RecordedDecision[]>;
   /** docs/specs/change-sets.md. The last patch of each target of a run. */
   lastPatches(tenantId: string, runId: string): Promise<Array<{ repositoryFullName: string; patchBase64: string }>>;
 }
@@ -61,6 +63,7 @@ import type {
   AgentRunWorkItemInput,
   AgentRunWorkflowInput,
 } from "~/workflows/agent-run.workflow.js";
+import type { RecordedDecision } from "~/domain/refinement/refinement-engine.js";
 import { resolveProduct } from "~/domain/routing/resolve-product.js";
 import { assertRepositorySlug } from "~/domain/products/repository-url.js";
 import { agentRunProductInput } from "~/domain/runs/agent-run-product.js";
@@ -524,6 +527,7 @@ export class DelegationService {
       followUp === null
         ? []
         : ((await this.dependencies.sessionRuns?.listRunTargets(tenantId, followUp.failedRunId)) ?? []).map((target) => target.repositoryId);
+    const answeredFacts = followUp === null ? [] : ((await this.dependencies.sessionRuns?.answeredFacts(tenantId, followUp.failedRunId)) ?? []);
     const startInput: AgentRunWorkflowInput = {
       tenantId,
       workspaceId: workspaceId,
@@ -538,6 +542,7 @@ export class DelegationService {
         ? {}
         : { followUpOfRunId: followUp.failedRunId, followUpReply: followUp.reply, followUpBrowserAssertions: followUp.browserAssertions }),
       ...(followUpTargets.length === 0 ? {} : { followUpTargets }),
+      ...(answeredFacts.length === 0 ? {} : { carriedDecisions: answeredFacts }),
       ...(followUp?.deploy === undefined
         ? {}
         : {
