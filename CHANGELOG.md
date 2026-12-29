@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.1] - 2026-12-29
+
 ### Fixed
 
 - The explorer of a QA sweep reads the text of a page error (DI-21.716). Before, `agent-browser errors` printed an empty line for it, so a sweep missed a page that broke and still looked fine.
