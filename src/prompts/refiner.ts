@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@24";
+export const REFINER_PROMPT_VERSION = "refiner@25";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -48,6 +48,8 @@ export interface RefinerPromptFields {
    * pull request over the base commit. Absent for every other run.
    */
   onOpenPullRequest?: boolean;
+  /** DI-21.727. The line that names the files that people added to that pull request. Absent when there is none. */
+  personFiles?: string;
   /** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run. Absent or empty for every other run. */
   failedChecks?: Array<{ key: string; name: string }>;
   /** docs/specs/missing-facts.md. True when Factoree can ask a person for a fact. Absent for a PR follow-up run. */
@@ -181,7 +183,7 @@ const failedChecksSection = (checks: Array<{ key: string; name: string }>): stri
  * docs/specs/proof-without-a-page.md, DI-21.695. A PR follow-up run starts from the base commit with the
  * diff of the pull request staged, and the base run reads the base commit alone.
  */
-const openPullRequestSection = (paths: string[]): string =>
+const openPullRequestSection = (paths: string[], personFiles: string | undefined): string =>
   section(
     "The base of this open pull request",
     [
@@ -190,6 +192,7 @@ const openPullRequestSection = (paths: string[]): string =>
       "Before you set `onBase`, look at the base:",
       ...paths.map((path) => `- \`git -C ${path} diff HEAD\` shows what the pull request changed so far, and \`git -C ${path} show HEAD:<path>\` shows a file on the base.`),
       "Behaviour that the pull request already added or repaired does not exist on the base, so its criterion gets `fails`. Only behaviour that `HEAD` already has gets `passes`.",
+      ...(personFiles === undefined ? [] : [`${personFiles} Unless a human decision asks for it, propose no criterion, question or decision that removes one of them.`]),
     ].join("\n"),
   );
 
@@ -256,7 +259,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
             ].join("\n"),
           ),
         ]),
-    ...(fields.onOpenPullRequest === true ? [openPullRequestSection(fields.targetRepositories?.map((target) => target.path) ?? [fields.primaryRepositoryPath])] : []),
+    ...(fields.onOpenPullRequest === true ? [openPullRequestSection(fields.targetRepositories?.map((target) => target.path) ?? [fields.primaryRepositoryPath], fields.personFiles)] : []),
     ...decisionsSection(fields.humanDecisions ?? []),
     ...failedChecksSection(fields.failedChecks ?? []),
     ...((fields.openSpec ?? []).length === 0 ? [] : [openSpecSection(fields.openSpec ?? [])]),

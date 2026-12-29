@@ -161,6 +161,7 @@ describe("the human decisions of a PR follow-up run", () => {
     expect(attempts).toHaveLength(2);
     // DI-21.726. Each role reads that the file is the work of a person, so no review calls it unrequested.
     const named: unknown = expect.arrayContaining([expect.stringContaining('"api/health.ts"')]);
+    expect(harness.refinerCalls.find((call) => call.runId === "run-person-file")?.personFiles).toContain('"api/health.ts"');
     expect(attempts[0]?.requirements).toEqual(named);
     expect(harness.reviewCalls.find((call) => call.runId === "run-person-file")?.constraints).toEqual(named);
     expect(harness.earlyReviewRequests.find((call) => call.runId === "run-person-file")?.intent?.constraints).toEqual(named);
