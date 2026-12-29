@@ -219,6 +219,15 @@ describe("runBaseChecks of a test beside another edited test", { timeout: 30_000
   });
 });
 
+/** DI-21.733. The agents write bash, and Debian's `sh` stops at `set -o pipefail`. */
+it("runs a check that is written in bash", { timeout: 30_000 }, async () => {
+  const assertion: ValidationAssertion = { id: "VAL-CMD", requirement: "AC-1", statement: "The import works.", method: "command", evidence: ["command-output"], preconditions: [], onBase: "passes" };
+  const held = await setUp({ files: {}, staged: false, assertions: [assertion], plan: { version: 1, entries: [commandEntry("VAL-CMD", "set -euo pipefail; read -r name < <(cat functions.txt); [[ $name == import ]]")] } });
+  const input: RunBaseChecksInput = { ...IDENTITY, sprite: held.sprite, round: 1, testFiles: [] };
+  const output: RunBaseChecksOutput = await new MockActivityEnvironment().run((value: RunBaseChecksInput) => held.activities.runBaseChecks(value), input);
+  expect(output.results[0]).toMatchObject({ outcome: "passes_on_base" });
+});
+
 /** docs/specs/proof-without-a-page.md, "Base run". DI-21.696. */
 describe("runBaseChecks when the base sprite holds the whole change", { timeout: 30_000 }, () => {
   const TWO_LINES = 'test "$(wc -l < tests/old.sh)" -eq 2';

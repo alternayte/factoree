@@ -255,7 +255,8 @@ const runCommandCheck = (
     {
       exec: (command, environment) =>
         dependencies.sandbox.exec(input.ref, {
-          file: "sh",
+          // DI-21.733. The agents write bash. With `sh`, a check stopped at `set -o pipefail` before it tested anything.
+          file: "bash",
           args: ["-c", command],
           cwd: input.primaryPath,
           env: { ...input.environment, ...environment },

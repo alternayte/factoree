@@ -222,10 +222,10 @@ describe("runSetUserValidation (DI-21.146, DI-21.149)", () => {
     const order = lines.filter((line) => line.includes("compose -p") || line.includes("npm run check-"));
     expect(order.map((line) => line.replace(/ -f .*?(up|stop).*/, " $1"))).toEqual([
       "/workspace/targets/acme/api|docker compose -p acme-api up",
-      "/workspace/targets/acme/api|sh -c npm run check-api",
+      "/workspace/targets/acme/api|bash -c npm run check-api",
       "/workspace/targets/acme/api|docker compose -p acme-api stop",
       "/workspace/targets/acme/web|docker compose -p acme-web up",
-      "/workspace/targets/acme/web|sh -c npm run check-web",
+      "/workspace/targets/acme/web|bash -c npm run check-web",
       "/workspace/targets/acme/web|docker compose -p acme-web stop",
       // The in-between check: the consumer at its base, its bootstrap and its verify commands.
       "/workspace/targets/acme/web|docker compose -p acme-web up",
