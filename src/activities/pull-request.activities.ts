@@ -495,6 +495,7 @@ const setRunOf = (
       url: record.url,
       headBranch: record.headBranch,
       headSha: record.headSha,
+      ...personPushedAfter(record),
       baseSha,
       baseBranch: record.baseBranch,
       state: record.state === "merged" ? "merged" : "open",
@@ -644,6 +645,10 @@ const runStartOf = async (
     },
   };
 };
+
+/** DI-21.724. The last verified commit of Factoree, when the head is a later push of a person. */
+const personPushedAfter = (record: PublishedPullRequest): { verifiedHeadSha?: string } =>
+  record.verifiedHeadSha === null || record.verifiedHeadSha === record.headSha ? {} : { verifiedHeadSha: record.verifiedHeadSha };
 
 /** The key of a failed CI check: its check run, or its commit status. */
 const ciKeyOf = (check: CheckOnCommit): string => (check.kind === "check_run" ? `check-${String(check.id)}` : `status-${check.name}`);
@@ -2423,6 +2428,7 @@ const planSettled = async (dependencies: PullRequestActivityDependencies, input:
       url: record.url,
       headBranch: record.headBranch,
       headSha: record.headSha,
+      ...personPushedAfter(record),
       baseSha: record.verifiedBaseSha,
       baseBranch: record.baseBranch,
       contractRevision: record.contractRevision + 1,

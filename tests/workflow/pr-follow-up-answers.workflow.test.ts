@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/activity";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import type { PrFollowUpInput } from "~/domain/pull-requests/pr-follow-up.js";
@@ -136,6 +137,31 @@ describe("the human decisions of a PR follow-up run", () => {
     expect(goal).toContain("expected 2 to be 3");
     expect(goal).toContain("No change of this repository repairs this check.");
     expect(goal).not.toContain("port 3000 was refused");
+  });
+
+  // DI-21.724. Live on alternayte/c-dash#75: the repair deleted the route of a person, so the check passed.
+  it("repairs a change that removes a file a person added, and holds only a run with no human decision to it", async () => {
+    const finding = "You removed api/health.ts, which a person added to the pull request.";
+    const removed = () => ApplicationFailure.create({ message: "The implementer removed api/health.ts.", type: "PERSON_FILE_REMOVED", nonRetryable: true, details: [[finding]] });
+    const verifiedHeadSha = "e".repeat(40);
+    harness.refinerOutcomes.set("run-person-file", proposed([]));
+    harness.checkPrepareErrors.set("run-person-file", (input) => (input.attempt === 1 ? removed() : null));
+    harness.refinerOutcomes.set("run-person-file-asked", proposed([{ key: change.key, changeRequested: true, answer: "" }]));
+
+    const results = await harness.runWorker(async () => [
+      await (await harness.start("person-file", { prFollowUp: { ...followUp([]), trigger: "automatic", ciFindings: [unit], verifiedHeadSha } })).result(),
+      await (await harness.start("person-file-asked", { prFollowUp: { ...followUp([change]), verifiedHeadSha } })).result(),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(["READY_FOR_HUMAN", "READY_FOR_HUMAN"]);
+    const attempts = harness.implementCalls.filter((call) => call.runId === "run-person-file");
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]?.goal).toContain("Never remove it to make the check pass.");
+    expect(attempts[1]?.repairFindings).toEqual([finding]);
+    const checked = (runId: string) => harness.checkPrepared.find((call) => call.runId === runId);
+    expect(checked("run-person-file")).toMatchObject({ pullRequestHead: "f".repeat(40), verifiedHead: verifiedHeadSha });
+    expect(checked("run-person-file-asked")).toMatchObject({ pullRequestHead: "f".repeat(40) });
+    expect(checked("run-person-file-asked")).not.toHaveProperty("verifiedHead");
   });
 
   // Issue #157, DI-21.316, DI-21.363 and DI-21.370. A label in a decision is a reference. Every open

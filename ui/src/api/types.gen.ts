@@ -4032,6 +4032,19 @@ export type GetRunResponses = {
             stage: string;
             attempt: number;
             role: string | null;
+            kind: "person_file_removed";
+            message: string;
+            detail: {
+              repository: string;
+              files: Array<string>;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
             kind: "openspec_failed";
             message: string;
             detail: {
@@ -4671,6 +4684,19 @@ export type ListRunEventsResponses = {
           message: string;
           detail: {
             repository: string;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
+          kind: "person_file_removed";
+          message: string;
+          detail: {
+            repository: string;
+            files: Array<string>;
           };
           createdAt: string;
         }
@@ -5734,6 +5760,19 @@ export type ListRepositorySetupEventsResponses = {
           stage: string;
           attempt: number;
           role: string | null;
+          kind: "person_file_removed";
+          message: string;
+          detail: {
+            repository: string;
+            files: Array<string>;
+          };
+          createdAt: string;
+        }
+      | {
+          id: string;
+          stage: string;
+          attempt: number;
+          role: string | null;
           kind: "openspec_failed";
           message: string;
           detail: {
@@ -6206,6 +6245,19 @@ export type ListRepositorySetupHistoryResponses = {
             message: string;
             detail: {
               repository: string;
+            };
+            createdAt: string;
+          }
+        | {
+            id: string;
+            stage: string;
+            attempt: number;
+            role: string | null;
+            kind: "person_file_removed";
+            message: string;
+            detail: {
+              repository: string;
+              files: Array<string>;
             };
             createdAt: string;
           }

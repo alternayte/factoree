@@ -154,6 +154,8 @@ export const runEventDetailSchemas = {
   openspec_schema_changed: z.object({ repository: z.string() }),
   /** docs/specs/openspec.md. The implementer changed `openspec/`, so the attempt repairs. */
   openspec_edit: z.object({ repository: z.string() }),
+  /** DI-21.724. The implementer removed files that a person added to the pull request, so the attempt repairs. */
+  person_file_removed: z.object({ repository: z.string(), files: z.array(z.string()) }),
   /** docs/specs/openspec.md. Factoree's own render, archive or validation of the OpenSpec change failed. */
   openspec_failed: z.object({ repository: z.string(), step: z.enum(["render", "archive", "validate"]), error: z.string() }),
   run_ended: z.object({
@@ -183,6 +185,7 @@ export const FAULT_KINDS: readonly RunEventKind[] = [
   "cost_cap_reached",
   "secret_in_patch",
   "openspec_edit",
+  "person_file_removed",
   "openspec_failed",
 ];
 

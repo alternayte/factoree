@@ -75,7 +75,7 @@ Factoree also starts a follow-up run by itself when a CI check fails or when the
 
 Factoree also reads other [review apps](/reference/glossary/#review-app). It acts only on a finding with a concrete defect, and it answers each finding that it drops with the reason. When the check of the app passed, Factoree does not answer its findings. To make it act on one finding, mention the app and the label, for example `@factoree-acme fix S-1`.
 
-A failed CI check starts a follow-up run when the same check does not fail on the base branch.
+A failed CI check starts a follow-up run when the same check does not fail on the base branch. When a person pushed to the pull request, the repair keeps each file that the person added. If the check cannot pass with that file, the run fails and a person decides.
 
 A check can fail for a reason that no change repairs, such as a preview host that is full. Factoree then changes nothing for it. A comment on the pull request and a post in Linear quote the line of the log. Remove the cause, and run the check again.
 

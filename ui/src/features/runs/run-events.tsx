@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/utils";
 export type RunEventItem = ListRunEventsResponse["items"][number];
 export type DiagnosisView = NonNullable<GetRunResponse["diagnosis"]>;
 
-const FAULT_KINDS = new Set(["session_failed", "session_hung", "provider_unreachable", "command_failed", "sandbox_out_of_memory", "sandbox_disk_full", "plan_rejected", "proposal_rejected", "cost_cap_reached", "secret_in_patch", "openspec_edit", "openspec_failed"]);
+const FAULT_KINDS = new Set(["session_failed", "session_hung", "provider_unreachable", "command_failed", "sandbox_out_of_memory", "sandbox_disk_full", "plan_rejected", "proposal_rejected", "cost_cap_reached", "secret_in_patch", "openspec_edit", "person_file_removed", "openspec_failed"]);
 
 const kindLabel: Record<RunEventItem["kind"], string> = {
   session_failed: "session failed",
@@ -32,6 +32,7 @@ const kindLabel: Record<RunEventItem["kind"], string> = {
   context_gateway_unreachable: "context gateway unreachable",
   openspec_schema_changed: "OpenSpec schema changed",
   openspec_edit: "OpenSpec edited by the implementer",
+  person_file_removed: "file of a person removed",
   openspec_failed: "OpenSpec change failed",
   state_check_refused: "state check refused",
   early_review_missing: "early review missing",
