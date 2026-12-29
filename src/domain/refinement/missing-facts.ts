@@ -1,4 +1,4 @@
-import { holdsQuote } from "~/domain/context/quote.js";
+import { holdsQuote } from "../context/quote.js";
 
 /** docs/specs/missing-facts.md. A fact only a person has, with the ticket sentence that needs it. */
 export interface MissingFact {
