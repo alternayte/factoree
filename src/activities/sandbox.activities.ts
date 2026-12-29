@@ -1,3 +1,4 @@
+import { ApplicationFailure } from "@temporalio/activity";
 import { testPathsIn } from "~/domain/validation/original-tests.js";
 import { readTestFileChanges } from "~/domain/validation/read-test-file-changes.js";
 import { captureWithOpenSpec, openSpecChangeOf, validateOpenSpecInCheckSprite, type OpenSpecCaptureContext } from "./openspec-capture.js";
@@ -21,7 +22,9 @@ import type { VerifiedPatch } from "~/domain/publishing/patch.js";
 import { applyPatch, capturePatch, PatchError, scanCapturedPatch, setPatchSha256 } from "~/domain/publishing/patch.js";
 import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
 import type { SecretHit } from "~/domain/security/secret-scan.js";
-import type { RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
+import { removedPersonFileFinding, removedPersonFiles } from "~/domain/publishing/person-files.js";
+import { PERSON_FILE_REMOVED_TYPE } from "~/domain/publishing/person-files-failure.js";
 import { recordSecretHits, secretInPatchFailure } from "./secret-hits.js";
 import { checkDefiningFilesOf } from "~/domain/runs/check-defining-files.js";
 import { baseSpriteFiles } from "~/domain/validation/base-run.js";
@@ -206,6 +209,8 @@ export interface PrepareSandboxActivityInput {
    * every other run.
    */
   pullRequestHead?: string;
+  /** DI-21.724. The last verified commit of Factoree. The patch may not remove a file that a person added after it. */
+  verifiedHead?: string;
   /**
    * docs/specs/pr-review-merge-and-deploy.md, slice 4, DI-21.119. True for the work sprite of a PR
    * follow-up run that finishes a bring-current update: the base is the new base, and the sprite
@@ -224,6 +229,8 @@ export interface TargetInput extends RepositorySpec {
    * sprite of a set PR follow-up run, or of a sibling in the check sprite of a set bring-current run.
    */
   pullRequestHead?: string;
+  /** DI-21.724. As `verifiedHead` of a run with one target. */
+  verifiedHead?: string;
   /** DI-21.119 per target. The work sprite merges the head into a new base. */
   pullRequestMerge?: boolean;
 }
@@ -232,6 +239,7 @@ export interface TargetInput extends RepositorySpec {
 const withoutPullRequestHead = (target: TargetInput): TargetInput => {
   const stripped = { ...target };
   delete stripped.pullRequestHead;
+  delete stripped.verifiedHead;
   delete stripped.pullRequestMerge;
   return stripped;
 };
@@ -953,6 +961,39 @@ const refuseSecrets = async (
 };
 
 /**
+ * DI-21.724. Refuses a captured patch that removes a file a person added to the pull request. The
+ * capture staged the worktree, so the index says what the patch holds.
+ */
+const refuseRemovedPersonFiles = async (
+  dependencies: SandboxActivityDependencies,
+  input: PrepareCheckSandboxActivityInput,
+  target: { repository: string; path: string; pullRequestHead?: string | undefined; verifiedHead?: string | undefined },
+): Promise<void> => {
+  const { pullRequestHead, verifiedHead } = target;
+  if (input.expectedPatchSha256 !== undefined || pullRequestHead === undefined || verifiedHead === undefined) return;
+  const ref = { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath };
+  const files = await removedPersonFiles({ sandbox: dependencies.sandbox, redactor: dependencies.redactor }, { ref, primaryPath: target.path, verifiedHead, pullRequestHead });
+  if (files === null) {
+    dependencies.logger.warn("the pull request head does not hold the verified commit, so Factoree cannot see what a person added", { run_id: input.runId, repository: target.repository });
+    return;
+  }
+  if (files.length === 0) return;
+  const message = `The implementer removed ${files.join(", ")} in ${target.repository}, which a person added to the pull request.`;
+  await recordRunEvent(dependencies.events, {
+    tenantId: input.tenantId,
+    subject: { runId: input.runId },
+    stage: "IMPLEMENTING",
+    attempt: input.attempt,
+    role: "implementer",
+    kind: "person_file_removed",
+    message: `${message} The attempt repairs.`,
+    detail: { repository: target.repository, files },
+    idempotencyKey: `run:${input.runId}:person_file_removed:${String(input.attempt)}:${target.repository}`,
+  });
+  throw ApplicationFailure.create({ message, type: PERSON_FILE_REMOVED_TYPE, nonRetryable: true, details: [files.map(removedPersonFileFinding)] });
+};
+
+/**
  * docs/specs/change-sets.md, docs/specs/check-isolation.md. The check sprite of a change set: each
  * target's patch is captured in the work sprite, applied to the same target in a new check sprite
  * before its bootstrap, and proven to be the same patch there. The set patch hash (DI-21.133) names
@@ -985,6 +1026,8 @@ const prepareSetCheckSandbox = async (
     captured.push({ ...target, ...capture.captured });
     lastPatches.set(target.repository, capture.lastPatch);
     openSpecCapabilities.set(target.repository, capture.capabilities);
+    const spec = input.targets?.find((candidate) => candidate.repository === target.repository);
+    await refuseRemovedPersonFiles(dependencies, input, { repository: target.repository, path: target.path, pullRequestHead: spec?.pullRequestHead, verifiedHead: spec?.verifiedHead });
     await refuseUnreachableSubmoduleCommits(dependencies.sandbox, workRef, target.path, target.baseSha);
   }
   // docs/specs/run-recovery.md. A follow-up run reads what each target last tried. A failed write
@@ -1357,6 +1400,7 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
             { repository: primaryRepository, path: input.work.primaryPath, baseSha: input.work.baseSha },
             openSpecChangeOf(input.openSpec, primaryRepository),
           );
+          await refuseRemovedPersonFiles(dependencies, input, { repository: primaryRepository, path: input.work.primaryPath, pullRequestHead: input.pullRequestHead, verifiedHead: input.verifiedHead });
           await refuseUnreachableSubmoduleCommits(
             dependencies.sandbox,
             { id: input.work.spriteId, adapter: input.work.adapter, workspacePath: input.work.workspacePath },

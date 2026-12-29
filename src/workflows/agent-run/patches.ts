@@ -128,6 +128,8 @@ export const PATCH = {
   sandboxUrl: "sandbox-url",
   /** docs/specs/openspec.md. A `patched` gate: an implementer edit of `openspec/` is a repair finding. */
   openSpecEdit: "openspec-edit",
+  /** DI-21.724. A `patched` gate: a patch that removes a file a person added to the pull request is a repair finding. */
+  personFiles: "person-files",
   /**
    * docs/specs/check-file-policy.md. A `patched` gate: after a review with no blocker, the run runs the
    * original version of each edited or deleted test file in the reviewer's check sprite. Only a change

@@ -14,7 +14,7 @@ import { contestedSaysoLines } from "../../../domain/review/sayso.js";
 import { describeSpentRepairBudget } from "../../../domain/runs/repair-budget.js";
 import { targetResultsSentence } from "../../../domain/publishing/change-set.js";
 import { buildVerifyActivities, cancelActivities, validationActivities } from "../activities.js";
-import { causeOf, openSpecEditFindingsOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
+import { causeOf, openSpecEditFindingsOf, personFileFindingsOf, SANDBOX_FAULT_SENTENCE, secretFindingsOf } from "../failures.js";
 import { PATCH } from "../patches.js";
 import { CostCapReached, type Run } from "../run.js";
 import {
@@ -441,6 +441,17 @@ export const runAttempts = async (run: Run, plan: AttemptPlan): Promise<Verified
           "VERIFICATION",
           "the implementer changed openspec/, which Factoree writes itself",
           openSpecFindings,
+        );
+        continue;
+      }
+      // DI-21.724. A check that passes because the work of a person is gone is not repaired.
+      const personFindings = personFileFindingsOf(error);
+      if (personFindings !== null && patched(PATCH.personFiles)) {
+        await state.repair(
+          { reason: "VERIFICATION_FAILED", sentence: "The change removes a file that a person added to the pull request", detail: `${personFindings.join(" ")} ` },
+          "VERIFICATION",
+          "the change removes a file that a person added to the pull request",
+          personFindings,
         );
         continue;
       }

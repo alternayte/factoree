@@ -5,6 +5,7 @@ import { withCauseText } from "../../domain/runs/failure-cause.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
 import { COST_CAP_REACHED_TYPE } from "../../domain/runs/cost-limits.js";
 import { SECRET_IN_PATCH_TYPE } from "../../domain/security/secret-in-patch-type.js";
+import { PERSON_FILE_REMOVED_TYPE } from "../../domain/publishing/person-files-failure.js";
 import { OPENSPEC_EDIT_TYPE } from "../../domain/openspec/openspec-failure-types.js";
 
 /**
@@ -80,13 +81,10 @@ export const publicationRecovers = (error: unknown): boolean => {
 /** docs/specs/secret-in-patch.md. The sentence of a publication the secret scan refused. */
 export const SECRET_IN_PATCH_SENTENCE = "The patch holds a secret, so Factoree pushed nothing. Check each place below, and rotate the credential if it is real.";
 
-/**
- * docs/specs/secret-in-patch.md. The repair findings of a captured patch that holds a secret, or null
- * for any other failure. The activity puts one redacted finding per hit in the failure details.
- */
-export const secretFindingsOf = (error: unknown): string[] | null => {
+/** The findings an activity put in the details of a failure of this type, or null for any other failure. */
+const editFindingsOf = (error: unknown, type: string): string[] | null => {
   for (let current: unknown = error; current instanceof Error; current = current.cause) {
-    if (current instanceof ApplicationFailure && current.type === SECRET_IN_PATCH_TYPE) {
+    if (current instanceof ApplicationFailure && current.type === type) {
       const findings = current.details?.[0];
       return Array.isArray(findings) ? findings.filter((finding): finding is string => typeof finding === "string") : [current.message];
     }
@@ -94,16 +92,17 @@ export const secretFindingsOf = (error: unknown): string[] | null => {
   return null;
 };
 
+/**
+ * docs/specs/secret-in-patch.md. The repair findings of a captured patch that holds a secret, or null
+ * for any other failure. The activity puts one redacted finding per hit in the failure details.
+ */
+export const secretFindingsOf = (error: unknown): string[] | null => editFindingsOf(error, SECRET_IN_PATCH_TYPE);
+
 /** docs/specs/openspec.md. The repair findings of an implementer edit of `openspec/`, or null for any other error. */
-export const openSpecEditFindingsOf = (error: unknown): string[] | null => {
-  for (let current: unknown = error; current instanceof Error; current = current.cause) {
-    if (current instanceof ApplicationFailure && current.type === OPENSPEC_EDIT_TYPE) {
-      const findings = current.details?.[0];
-      return Array.isArray(findings) ? findings.filter((finding): finding is string => typeof finding === "string") : [current.message];
-    }
-  }
-  return null;
-};
+export const openSpecEditFindingsOf = (error: unknown): string[] | null => editFindingsOf(error, OPENSPEC_EDIT_TYPE);
+
+/** DI-21.724. The repair findings of a patch that removes a file a person added, or null for any other error. */
+export const personFileFindingsOf = (error: unknown): string[] | null => editFindingsOf(error, PERSON_FILE_REMOVED_TYPE);
 
 /** A Linear post or another best-effort call must not abort the workflow after the durable state is written. */
 export const notify = async (send: () => Promise<unknown>): Promise<void> => {

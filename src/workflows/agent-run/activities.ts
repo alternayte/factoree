@@ -6,6 +6,7 @@ import type { AgentSessionRef } from "~/domain/runs/agent-runner.js";
 import { RUN_CONFIGURATION_ERROR_TYPE } from "../../domain/runs/run-configuration-error.js";
 import { SANDBOX_PROVIDER_DOWN_TYPE, SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../../domain/runs/sandbox-slot-error.js";
 import { SECRET_IN_PATCH_TYPE } from "../../domain/security/secret-in-patch-type.js";
+import { PERSON_FILE_REMOVED_TYPE } from "../../domain/publishing/person-files-failure.js";
 import { OPENSPEC_DEFECT_TYPE, OPENSPEC_EDIT_TYPE } from "../../domain/openspec/openspec-failure-types.js";
 
 /** The activity options of the run workflow. Each proxy names the steps it serves. */
@@ -71,6 +72,7 @@ export const buildSandboxActivities = (budgetMs: number) =>
       SECRET_IN_PATCH_TYPE,
       OPENSPEC_EDIT_TYPE,
       OPENSPEC_DEFECT_TYPE,
+      PERSON_FILE_REMOVED_TYPE,
     ]),
   });
 

@@ -30,7 +30,8 @@ export const prepareCheckSprite = (
   const work = workspace.work;
   return run.withSandboxSlot((budgetMs) =>
     buildSandboxActivities(budgetMs).prepareCheckSandbox({
-      ...workspace.prepareInput,
+      // DI-21.283, DI-21.724. The capture reads what the pull request head already holds.
+      ...workspace.workInput(false),
       work: { ...spriteOf(work), baseSha: work.baseSha, ...setTargetsInput(work) },
       previous: previous === null ? null : { spriteId: previous.spriteId, adapter: previous.adapter, workspacePath: previous.workspacePath },
       attempt,
