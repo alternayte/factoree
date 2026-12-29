@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.5] - 2026-12-29
+
 ### Fixed
 
+- A .NET repository with no services installs in a Kiln and an E2B sandbox (DI-21.728). Before, `dotnet restore` failed with an `IOException`, because the runtime folder of the sandbox user did not exist.
+- The reason of a test review, a QA sweep and an error reproduction whose repository does not start names the error (DI-21.728). Before, a long install log pushed the error out.
 - The refiner of a PR follow-up run reads which files a person added, and proposes nothing that removes one (DI-21.727). Before, the design record could say that Factoree removes a file that the change keeps.
 
 ## [0.52.4] - 2026-12-29
