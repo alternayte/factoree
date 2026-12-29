@@ -607,7 +607,7 @@ Spec: [`docs/specs/outside-failures.md`](../specs/outside-failures.md).
 | 2 | The state check of that head says that a CI check failed for a reason outside the change. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: the state check of the head says "No commit: a CI check failed for a reason outside this change, so a person must run it again" | 523a11094b49f9de381b999e45041398fc53fa09 |
 | 3 | A later review with no new finding on the same head starts no run. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#73, run 749cb857: it ended ANSWERED with no commit. A second review with no finding came on the same head at 13:00 UTC, and no run started in the 10 minutes after it | 523a11094b49f9de381b999e45041398fc53fa09 |
 | 4 | A person frees the host and runs the check again: it passes, and Factoree does nothing more. | passed | by hand |  | 2026-12-29 | 0.52.1 | alternayte/c-dash#69: one template was freed and the check ran again. It passed, and no run started in the 12 minutes after it | 523a11094b49f9de381b999e45041398fc53fa09 |
-| 5 | A pull request with a failed unit test still gets a repair commit. | not run | by hand |  |  |  |  |  |
+| 5 | A pull request with a failed unit test still gets a repair commit. | passed | by hand |  | 2026-12-29 | 0.52.4 | alternayte/c-dash#75, run 31757101: the `unit` check failed because `docs/api.md` did not name a route that a person pushed. The run pushed the repair commit 1fd51762, which adds the route to the docs and keeps the file of the person, and `unit` passed | 523a11094b49f9de381b999e45041398fc53fa09 |
 
 ## own-proposals-and-parallel-runs
 
