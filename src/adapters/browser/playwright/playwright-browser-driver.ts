@@ -245,6 +245,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
     const consoleLines: string[] = [];
     const network: BrowserNetworkEntry[] = [];
     const faults: FaultSignal[] = [];
+    const caught: Array<Promise<void>> = [];
     const artifacts: BrowserArtifact[] = [];
     const steps: BrowserStepResult[] = [];
     let failureReason: string | null = null;
@@ -269,12 +270,26 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
       }
 
       const page = await context.newPage();
+      // DI-21.616. A host other than the preview says nothing about the app.
+      const previewOrigin = new URL(scenario.baseUrl).origin;
       page.on("console", (message) => {
         consoleLines.push(`${message.type()}: ${message.text()}`);
+        if (message.type() !== "error" || !page.url().startsWith(`${previewOrigin}/`)) return;
+        // docs/specs/caught-crash.md. React, Vue and Angular write an error that they catch to the
+        // console as an error object. A plain message is no crash. A page that is gone answers nothing.
+        const route = routeOf(page.url());
+        for (const argument of message.args()) {
+          caught.push(
+            argument
+              .evaluate((value: unknown) => (value instanceof Error && typeof value.stack === "string" ? `${value.name}: ${value.message}` : null))
+              .then((error) => {
+                if (error !== null) faults.push({ kind: "caught_error", route, message: error });
+              })
+              .catch(() => undefined),
+          );
+        }
       });
-      // DI-21.616. A step that Factoree makes fail, and a host other than the preview, say nothing
-      // about the app.
-      const previewOrigin = new URL(scenario.baseUrl).origin;
+      // DI-21.616. A step that Factoree makes fail says nothing about the app.
       const injected = new Set<string>();
       page.on("pageerror", (error) => {
         faults.push({ kind: "page_error", route: routeOf(page.url()), message: `${error.name}: ${error.message}` });
@@ -384,6 +399,7 @@ export class PlaywrightBrowserDriver implements BrowserDriver {
         await page.waitForLoadState("networkidle", { timeout: scenario.settleMs }).catch(() => undefined);
         await page.waitForTimeout(SETTLE_FLOOR_MS).catch(() => undefined);
       }
+      await Promise.all(caught);
       // Issue #44, DI-21.71. A stopped scenario proves nothing, so it returns no result.
       signal?.throwIfAborted();
 

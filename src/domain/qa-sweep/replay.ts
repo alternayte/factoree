@@ -30,7 +30,26 @@ export const routeOfEntry = (entry: Record<string, unknown>, end = Number.POSITI
 };
 
 /** The order in which a signal names a fault: the strongest one first. */
-const STRENGTH: Record<FaultSignal["kind"], number> = { crash: 0, page_error: 1, server_error: 2 };
+const STRENGTH: Record<FaultSignal["kind"], number> = { crash: 0, page_error: 1, server_error: 2, caught_error: 3 };
+
+const failedStepOf = (outcome: AssertionOutcome): Record<string, unknown> | undefined =>
+  recordsOf(outcome.artifacts.find((artifact) => artifact.kind === "assertion-log")?.metadata["steps"]).find((step) => step["passed"] === false);
+const planStepOf = (entry: Record<string, unknown>, failed: Record<string, unknown>): { index: number; step: Record<string, unknown> } => {
+  const index = typeof failed["index"] === "number" ? failed["index"] : 0;
+  return { index, step: recordsOf(entry["steps"])[index] ?? {} };
+};
+
+/**
+ * docs/specs/caught-crash.md. The app caught its own crash and shows an error page. It needs both
+ * signs: the error in the console and the step that failed. Null without one of them.
+ */
+const caughtCrash = (entry: Record<string, unknown>, outcome: AssertionOutcome, faults: readonly FaultSignal[]): Pick<ReplayRun, "signatures" | "reason"> | null => {
+  const failed = failedStepOf(outcome);
+  if (faults.length === 0 || failed === undefined) return null;
+  const { step } = planStepOf(entry, failed);
+  const at = `${text(failed["action"])} ${withoutValues(text(step["selector"]))}`.trim();
+  return { signatures: [...new Set(faults.map((fault) => `${signatureOf(fault)}, ${at}`))], reason: [...new Set(faults.map(describeSignal))].join(" ") };
+};
 
 /** The expectation that a check broke, or null when it failed before it could look. */
 const expectationSignature = (entry: Record<string, unknown>, outcome: AssertionOutcome): string | null => {
@@ -40,10 +59,9 @@ const expectationSignature = (entry: Record<string, unknown>, outcome: Assertion
     const status = observed["status"] === observed["expectStatus"] ? "body" : String(observed["status"]);
     return `expectation ${text(observed["method"])} ${withoutValues(routeOfEntry(entry))} ${status}`;
   }
-  const failed = recordsOf(outcome.artifacts.find((artifact) => artifact.kind === "assertion-log")?.metadata["steps"]).find((step) => step["passed"] === false);
+  const failed = failedStepOf(outcome);
   if (failed === undefined || !text(failed["action"]).startsWith("expect")) return null;
-  const index = typeof failed["index"] === "number" ? failed["index"] : 0;
-  const step = recordsOf(entry["steps"])[index] ?? {};
+  const { index, step } = planStepOf(entry, failed);
   return `expectation ${withoutValues(routeOfEntry(entry, index))} ${text(failed["action"])} ${withoutValues(text(step["selector"]))} ${withoutValues(text(failed["detail"]))}`.trim();
 };
 
@@ -58,8 +76,12 @@ export const replayOf = (kind: Exclude<FindingKind, "look">, entry: Record<strin
   if (outcome.result === "UNSTABLE") return { result: "unstable", signatures: [], reason };
   if (outcome.result !== "FAIL") return { result: "blocked", signatures: [], reason };
   if (kind === "fault") {
-    const faults = [...(outcome.faults ?? [])].sort((left, right) => STRENGTH[left.kind] - STRENGTH[right.kind]);
-    if (faults.length === 0) return { result: "other", signatures: [], reason };
+    const signs = [...(outcome.faults ?? [])].sort((left, right) => STRENGTH[left.kind] - STRENGTH[right.kind]);
+    const faults = signs.filter((fault) => fault.kind !== "caught_error");
+    if (faults.length === 0) {
+      const crash = caughtCrash(entry, outcome, signs);
+      return crash === null ? { result: "other", signatures: [], reason } : { result: "failed", ...crash };
+    }
     return { result: "failed", signatures: [...new Set(faults.map((fault) => signatureOf(fault)))], reason: [...new Set(faults.map(describeSignal))].join(" ") };
   }
   const errors = (outcome.faults ?? []).filter((fault) => fault.kind === "server_error");
@@ -94,7 +116,8 @@ export const judgeReplays = (entry: Record<string, unknown>, runs: readonly Repl
   const [first, ...others] = runs;
   const same = first!.signatures.find((candidate) => others.every((run) => run.signatures.includes(candidate)));
   if (same !== undefined) return { result: "proven", signature: same, ...(isServerError(same) ? { kind: "fault" as const } : {}) };
-  return { result: runs.some((run) => run.result === "failed" || run.result === "unstable") ? "flaky" : "not_reproduced", signature };
+  if (runs.some((run) => run.result === "failed" || run.result === "unstable")) return { result: "flaky", signature };
+  return { result: runs.some((run) => run.result === "other") ? "step_failed" : "not_reproduced", signature };
 };
 
 /** A look has no reproduction, so its place on the page names it. */

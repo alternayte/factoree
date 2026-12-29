@@ -289,7 +289,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
         security: SESSION_SECURITY,
         querystring: schemaOf(pageQuerySchema),
         response: {
-          200: schemaOf(z.object({ sweeps: z.array(sweepSchema), counts: z.object({ open: z.number(), issue: z.number(), fixed: z.number(), dismissed: z.number(), flaky: z.number(), notReproduced: z.number() }) })),
+          200: schemaOf(z.object({ sweeps: z.array(sweepSchema), counts: z.object({ open: z.number(), issue: z.number(), fixed: z.number(), dismissed: z.number(), flaky: z.number(), stepFailed: z.number(), notReproduced: z.number() }) })),
           400: errorSchema,
           404: errorSchema,
         },

@@ -41,6 +41,10 @@ const verdictOf = (finding: Finding): string => {
       return `Probably a defect. ${proof}. The refuter did not judge it yet.`;
     case "flaky":
       return `Flaky. It did not fail the same way in each of the ${RUNS} new sandboxes, so no check can prove a fix.`;
+    case "step_failed": {
+      const failed = finding.replays.filter((run) => run.result === "other");
+      return `Not proven. A step failed in ${String(failed.length)} of ${RUNS} new sandboxes, and nothing shows that the app broke, so the step itself can be wrong. ${sentence((failed[0]?.reason ?? "").replace(/^The browser scenario for "[^"]*" failed: /, ""))}`;
+    }
     case "not_reproduced":
       return `Not reproduced. None of the ${RUNS} new sandboxes showed it.`;
     case "not_checked":

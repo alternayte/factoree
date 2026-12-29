@@ -44,6 +44,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 
 <!-- preview-features:start -->
 - `benchmark`: [Benchmark](docs/specs/benchmark.md)
+- `caught-crash`: [Caught crash](docs/specs/caught-crash.md)
 - `check-file-policy`: [Check file policy](docs/specs/check-file-policy.md)
 - `clear-visual-evidence`: [Clear visual evidence](docs/specs/clear-visual-evidence.md)
 - `commit-format`: [Commit format](docs/specs/commit-format.md)

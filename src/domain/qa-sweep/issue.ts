@@ -24,6 +24,7 @@ const inline = (text: string): string =>
 const RESULT_LINES: Record<NonNullable<QaFindingRecord["result"]>, string> = {
   proven: `Factoree ran the check below ${String(REPLAYS)} times, each time in a new sandbox. It failed the same way each time.`,
   flaky: `Factoree ran the check below ${String(REPLAYS)} times, each time in a new sandbox. It did not fail the same way each time, so no fix can be proven against it.`,
+  step_failed: `Factoree ran the check below ${String(REPLAYS)} times, each time in a new sandbox. A step failed, and nothing shows that the app broke.`,
   not_reproduced: `Factoree ran the check below ${String(REPLAYS)} times, each time in a new sandbox. It never showed the finding.`,
   not_checked: "Factoree could not run the check below, so nothing proves this finding.",
   shown: "This is a finding about how the page looks. No check proves it.",

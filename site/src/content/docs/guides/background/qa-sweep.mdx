@@ -71,7 +71,7 @@ An open finding has the section **Decide**. It says what the finding waits for.
 | Fault, **Failed 3 of 3**, refuter says **Real** | Creates and delegates the issue, up to the limit per day | The same, at once |
 | Fault, **Failed 3 of 3**, any other verdict | Nothing | Creates and delegates the issue |
 | Expectation, **Failed 3 of 3** | Nothing | Creates and delegates the issue |
-| Look, **Flaky**, **Not reproduced** or **Not checked** | Nothing | Creates the issue and does not delegate it |
+| Look, **Flaky**, **Step failed**, **Not reproduced** or **Not checked** | Nothing | Creates the issue and does not delegate it |
 
 Each issue has the label `qa-sweep`, which sets the risk cap of its run. Factoree creates the label when Linear lets it. When Linear does not, the finding says so. Create a label with that name in the Linear team, then click **Create issue**.
 

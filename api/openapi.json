@@ -42666,6 +42666,9 @@
                         "flaky": {
                           "type": "number"
                         },
+                        "stepFailed": {
+                          "type": "number"
+                        },
                         "notReproduced": {
                           "type": "number"
                         }
@@ -42676,6 +42679,7 @@
                         "fixed",
                         "dismissed",
                         "flaky",
+                        "stepFailed",
                         "notReproduced"
                       ]
                     }
@@ -42992,6 +42996,7 @@
                                 "enum": [
                                   "proven",
                                   "flaky",
+                                  "step_failed",
                                   "not_reproduced",
                                   "not_checked",
                                   "shown"
@@ -43218,6 +43223,7 @@
                           "enum": [
                             "proven",
                             "flaky",
+                            "step_failed",
                             "not_reproduced",
                             "not_checked",
                             "shown"
@@ -43742,6 +43748,7 @@
                           "enum": [
                             "proven",
                             "flaky",
+                            "step_failed",
                             "not_reproduced",
                             "not_checked",
                             "shown"
@@ -44213,6 +44220,7 @@
                           "enum": [
                             "proven",
                             "flaky",
+                            "step_failed",
                             "not_reproduced",
                             "not_checked",
                             "shown"

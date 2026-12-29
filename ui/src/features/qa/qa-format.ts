@@ -25,6 +25,7 @@ const RUNNING = { label: "Repeating", tone: "accent" } as const;
 const RESULT: Record<NonNullable<FindingSummary["result"]>, { label: string; tone: Tone }> = {
   proven: { label: "Failed 3 of 3", tone: "danger" },
   flaky: { label: "Flaky", tone: "warning" },
+  step_failed: { label: "Step failed", tone: "neutral" },
   not_reproduced: { label: "Not reproduced", tone: "neutral" },
   not_checked: { label: "Not checked", tone: "neutral" },
   shown: { label: "Screenshot", tone: "neutral" },
