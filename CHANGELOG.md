@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - The fact that a person gave in Linear stays with the work item (DI-21.722). The pull request and the design record name the question and the answer, and each follow-up run gets them. Before, a review app and the reviewer of the follow-up run could call the value invented, and the follow-up run failed.
+- The `Factoree` check of a pull request names a CI check that failed for a reason outside the change until that check passes (DI-21.723). Before, a later review hid it, and after a passed re-run it still asked a person to run the check again.
 
 ## [0.52.1] - 2026-12-29
 

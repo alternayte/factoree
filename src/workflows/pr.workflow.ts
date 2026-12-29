@@ -32,7 +32,7 @@ import {
 } from "../domain/pull-requests/pr-follow-up.js";
 import { DEPLOY_WINDOW_MS } from "../domain/pull-requests/deploys.js";
 import { releaseMemo } from "./release.js";
-import { autoMergeTriggerOf, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
+import { autoMergeTriggerOf, isPassedCheck, mayAmend, mayConflict, movesSetStatus } from "./pr-workflow-events.js";
 import {
   PR_FOLLOW_UP_PATCH, BRING_CURRENT_PATCH, DEPLOYS_PATCH, REVIEW_APPS_SETTLE_PATCH, DRAIN_MODE_PATCH, CHANGE_SET_STATUS_PATCH,
   SET_RUN_PATCH, NO_COMMENT_AMENDMENTS_PATCH, PREVIEW_LINK_PATCH, PR_REREAD_PATCH, PENDING_REVIEW_PATCH, ENDED_MENTION_PATCH, SET_DECISIONS_PATCH,
@@ -767,6 +767,7 @@ export const pullRequestWorkflow = async (input: PullRequestWorkflowInput): Prom
       if (attention !== null && decisions.length === 0 && queue.length === 0 && (await settleIsComplete(input.tenantId, input.pullRequestId, attention))) await settle(true);
       // DI-21.520. While the reviews settle, the check run shows the settle, and its end names the hold.
       if (attention === null && stateCheck.holdChanged()) await stateCheck.refresh();
+      else if (attention === null && isPassedCheck(event)) await stateCheck.checkPassed();
     }
     // A pull request with many check runs takes many events. The history starts again before it
     // grows too large, and the events not yet taken move to the new run.

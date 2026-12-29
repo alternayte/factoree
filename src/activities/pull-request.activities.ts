@@ -309,6 +309,8 @@ const reviewStateOf = async (
   return { pending, complete: openedBy !== null && known.includes(openedBy) && others.length === 0 && reviewsComplete(apps, checks, sayso) };
 };
 
+const OUTSIDE_FAILURE_REASON = "a CI check failed for a reason outside this change, so a person must run it again";
+
 /**
  * DI-21.404. The reason a run ended with no commit, or null when a human decides the next step.
  * DI-21.408: a run that ended READY_FOR_HUMAN and pushed nothing here is a set run that changed
@@ -316,7 +318,7 @@ const reviewStateOf = async (
  */
 const noCommitReason = (result: AgentRunWorkflowResult, baseBranch: string, inSet: boolean): string | null => {
   if (result.noCommit === "triage_kept_none") return "triage kept no finding";
-  if (result.noCommit === "outside_failure") return "a CI check failed for a reason outside this change, so a person must run it again";
+  if (result.noCommit === "outside_failure") return OUTSIDE_FAILURE_REASON;
   if (result.noCommit === "sayso_withdrew") return "the implementer contested each Sayso finding, and Sayso withdrew them";
   if (result.status === "ANSWERED") return "Factoree answered the question in its thread";
   if (result.status === "READY_FOR_HUMAN") return inSet ? "the change set pushed no commit to this pull request" : "the run pushed no commit to this pull request";
@@ -1224,6 +1226,20 @@ export const createPullRequestActivities = (dependencies: PullRequestActivityDep
         break;
       case "ended":
         break;
+    }
+
+    // docs/specs/outside-failures.md, DI-21.723. The outside failure shows as long as the check it answered fails
+    // on the head: a later review does not hide it, and a passed re-run ends it. A failed read keeps the state.
+    const resting = writes.find(({ headSha, state }) => headSha === record.headSha && (state.kind === "waiting" || (state.kind === "no_commit" && state.reason === OUTSIDE_FAILURE_REASON)));
+    const answered = new Set(record.answeredFindingFingerprints.filter((fingerprint) => fingerprint.startsWith(outsideFailureFingerprint(record.headSha, ""))));
+    if (record.state === "open" && resting !== undefined && answered.size > 0) {
+      try {
+        const failed = failedCiChecks({ head: await dependencies.reviews.checksOnCommit(slug, record.headSha, installationId), base: [], reviewApps: [], factoreeSlug: null });
+        const outside = failed.some((check) => answered.has(outsideFailureFingerprint(record.headSha, ciKeyOf(check))));
+        resting.state = outside ? { kind: "no_commit", reason: OUTSIDE_FAILURE_REASON } : { kind: "waiting" };
+      } catch (error) {
+        dependencies.logger.warn("the outside failures of the state check were not read", { ...log, error: String(error) });
+      }
     }
 
     const autoMergeHold = autoMergeHoldOf(record);

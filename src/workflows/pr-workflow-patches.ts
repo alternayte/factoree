@@ -99,3 +99,6 @@ export const ENDED_MENTION_PATCH = "pr-ended-mention";
  * each review event. After it, the workflow plans as soon as each review app completed its check on the head.
  */
 export const SETTLE_COMPLETE_PATCH = "pr-settle-complete";
+
+/** docs/specs/outside-failures.md, DI-21.723. A history from before it keeps the outside failure on the state check after the check passed. */
+export const OUTSIDE_FAILURE_STATE_PATCH = "pr-outside-failure-state";
