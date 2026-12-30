@@ -778,7 +778,7 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-189, run d3f77952, alternayte/factoree-live-fixture#15: on base the command printed `ERROR: zone 3 has no name` and exited 0, and the check with `expectOutputContains: "OK"` failed there. On the change it printed `OK` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-29 | 0.52.5 | setup 1264b0f5, alternayte/anthology#67: the report lists the probe `db` and the coverage command under Proven. The probe asks PostgreSQL of the compose file through `docker compose exec` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 13 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
-| 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
+| 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | passed | by hand |  | 2026-12-30 | 0.52.5 | FAC-216, run c68ffef3 with one repair after a failed verify command. The stages of the run, which the API reads from run_stage, hold two implementer rows and one base_run row, at attempt 2 | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 
 ## provider-unreachable
 
