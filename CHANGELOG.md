@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A run that waits for a sandbox goes ahead of each run that was delegated later (DI-21.730). Before, a later run could take the slots of a run that just ended.
 - A new test that checks nothing no longer reads `Proven` because another edited test fails on the old code (DI-21.731). Factoree runs such a check again on the old code with its own test file only.
 - The pull request names each criterion that is Not proven, with its reason (DI-21.732). Before, only the proof pack in Linear named it.
+- Factoree runs the commands of a check with `bash` (DI-21.733). Before, it ran them with `sh`, so a check with `set -o pipefail` failed at its first line, and the run spent its repairs on code that no check had tested.
 
 ## [0.52.5] - 2026-12-29
 
