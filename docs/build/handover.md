@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.52.7 names the probes to the refiner and runs the app for each probe check, keeps a review whose low finding names no requirement, and freezes no command check that the shell cannot parse (DI-21.736 to DI-21.738, no migration, no drain mode).
+
 Release 0.52.6 builds the old code before the checks of a base run, gives free sandbox slots to the run that was delegated first, runs the commands of a check with `bash`, names each Not proven criterion in the pull request, and counts an ambiguous selector as no proof (DI-21.729 to DI-21.734, one migration, no drain mode).
 
 Release 0.52.5 makes the runtime folder of the sandbox user before the first command, keeps the error in a cut failure reason, and tells the refiner which files a person added to a pull request (DI-21.727 and DI-21.728, no migration, no drain mode).
