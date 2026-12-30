@@ -539,11 +539,11 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A c-dash ticket that says "The ticket does not hold the number. Ask me for it." posts one Linear question with that sentence, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
-| 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-156, run e7173026, alternayte/c-dash#56: the reply continued the run, and VAL-UI-001 holds the number | f931b464c49ca0742fb26581c4ac4435399de029 |
-| 3 | The proof pack lists the answer in the context as a human decision. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-156, run e7173026: the context of the proof pack holds linear:decision:missing-fact-1, "a human answered" | f931b464c49ca0742fb26581c4ac4435399de029 |
-| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-157, run 31dcdb74, alternayte/c-dash#53: the ticket left the place of a line open, and the run asked nothing | f931b464c49ca0742fb26581c4ac4435399de029 |
-| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | passed | by hand |  | 2026-12-28 | 0.51.2 | FAC-165, run 304566a3: the question of 2026-12-27 19:08 UTC got no reply. The run ended REFINEMENT_UNRESOLVED at 19:09 UTC the next day, and no recovery run started | f931b464c49ca0742fb26581c4ac4435399de029 |
+| 1 | A c-dash ticket that needs a phone number and says "The ticket does not hold the number. Ask me for it." posts one Linear question that quotes the sentence that needs the number, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
+| 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | not run | by hand |  |  |  |  |  |
+| 3 | The proof pack lists the answer in the context as a human decision. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | not run | by hand |  |  |  |  |  |
+| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
 
 ## model-picker
 
@@ -1027,10 +1027,10 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
-| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 8175415a (FAC-73) | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
-| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | passed | by hand |  | 2026-12-27 | 0.50.6 | run e60d47f0, and 404 with no sign-in | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
-| 4 | The Temporal UI shows no terminate or signal action. | passed | by hand |  | 2026-12-30 | 0.52.5 | Temporal UI 2.56.0 on the install with DisableWriteActions true: the page of a running agentRunWorkflow shows no terminate and no signal action. The buttons Request Cancellation and More Actions are disabled, and the menu does not open | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
+| 1 | The Runs list shows FAC-72 and FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
+| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | not run | by hand |  |  |  |  |  |
+| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
 
 ## run-workflow-structure
 
