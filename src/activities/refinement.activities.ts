@@ -36,6 +36,7 @@ import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
 import {
   DEFAULT_REFINER_CRITERIA_LIMIT,
   gateRefinerProposal,
+  shellTargetsOf,
   gateCommitType,
   overLimitMessage,
   proposalOverLimitOf,
@@ -826,6 +827,42 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
       }
     }
+    // DI-21.738. No change can pass a check that the shell cannot parse, so it goes back to the refiner once.
+    // `bash -n` reads the text and runs nothing.
+    const unparseableOf = async (text: string): Promise<Map<string, string>> => {
+      const faults = new Map<string, string>();
+      let targets: string[];
+      try {
+        targets = shellTargetsOf(parseRefinerProposal(text, criteriaLimit));
+      } catch {
+        return faults;
+      }
+      for (const target of targets) {
+        const parsedBy = await agent.sandbox.exec(ref, { file: "bash", args: ["-n", "-c", target] });
+        if (parsedBy.exitCode === 2) faults.set(target, parsedBy.stderr.trim());
+      }
+      return faults;
+    };
+    const unparseable = read.exitCode === 0 ? await unparseableOf(read.stdout) : new Map<string, string>();
+    if (unparseable.size > 0 && live() && firstSession !== null) {
+      dependencies.logger.warn("the shell cannot parse a check of the refiner; asking the refiner to correct it", {
+        tenant_id: input.tenantId,
+        run_id: input.runId,
+        step: "propose_refinement",
+        checks: unparseable.size,
+      });
+      const last = cliSessionOf(invocations.at(-1)!) ?? firstSession;
+      invocations.push(
+        await resumeStep(
+          "command-correction",
+          last,
+          `bash cannot parse these \`command\` targets, so no change could pass them:\n\n${[...unparseable].map(([target, fault]) => `- ${target}\n  ${fault}`).join("\n")}\n\n` +
+            "Correct each target. Prefer a simple command with no nested quotes. " +
+            `Rewrite ${currentPath} with the whole proposal. Write the file and nothing else.`,
+        ),
+      );
+      read = await agent.sandbox.exec(ref, { file: "cat", args: [currentPath] });
+    }
     // docs/specs/openspec.md. Spec deltas that break the writing limits, or that do not match the
     // base spec, go back to the refiner once. What still breaks a rule after that does not freeze.
     if (read.exitCode === 0 && openSpecWrites.length > 0 && live() && firstSession !== null) {
@@ -918,7 +955,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
     let parsed;
     try {
       parsed = parseRefinerProposal(read.stdout, criteriaLimit);
-      gated = gateRefinerProposal(parsed, input.workItemText, repository);
+      gated = gateRefinerProposal(parsed, input.workItemText, repository, new Set((await unparseableOf(read.stdout)).keys()));
     } catch (error) {
       // Issue #39. Still over a cap after the correction round: the human splits the Work Item
       // or raises the limit, so the message names that and not the schema.
