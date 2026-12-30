@@ -189,7 +189,7 @@ export const renderOwnedBlock = (facts: PullRequestBodyFacts): string => {
   const proof = facts.proof;
   const lines: string[] = [OWNED_BLOCK_START];
   if (facts.draftWarning !== undefined) lines.push(facts.draftWarning, "");
-  if (facts.summary.trim() !== "") lines.push("### Summary", "", oneLine(facts.summary, 800), "");
+  if (facts.summary.trim() !== "") lines.push("### Summary", "", prose(facts.summary, 800), "");
   const guide = facts.whereToLook.slice(0, MAX_WHERE_TO_LOOK);
   if (guide.length > 0) {
     lines.push(

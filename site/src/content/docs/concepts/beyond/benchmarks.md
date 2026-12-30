@@ -52,7 +52,7 @@ The [stored checks](/reference/glossary/) of the past run judge every trial of t
 |---|---|
 | Passed | The change passed the checks and the review. |
 | Failed | The implementation, a check or the review failed, the patch was empty or held a secret, or the trial reached its time or cost limit. |
-| Not run | A fault outside the configuration stopped the trial, or the benchmark ended first. |
+| Not run | A fault that is not the work of the model stopped the trial, such as a fault of the sandbox, the provider or the configuration. Or the benchmark ended first. |
 
 A trial that did not run says nothing about the configuration, so it is not a failure.
 

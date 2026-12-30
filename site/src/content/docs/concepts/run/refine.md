@@ -53,7 +53,7 @@ The implementer and the reviewer get such a criterion as a requirement. The revi
 | The issue asks only for a look | The same as the first case | The refiner adds one check that the page still shows the element, so the run goes on. |
 | Factoree accepted no criterion | Linear | Factoree uses the criteria or the sentences of the issue, and chooses a check for each one by its words. When it finds no check for one of them, the run ends with [`VALIDATION_MANUAL_REQUIRED`](/reference/end-reasons/#validation_manual_required) before any code is written. |
 
-Borders, colours, fonts, spacing and sizes are always the first case, because a browser check reads only text and whether an element shows.
+Borders, colours, fonts, spacing and sizes belong to the first case, because a browser check reads only text and whether an element shows.
 
 ## Questions
 

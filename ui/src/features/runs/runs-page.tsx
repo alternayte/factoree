@@ -24,7 +24,7 @@ import {
 } from "./run-format";
 import { PreviewTitle } from "@/components/preview-badge";
 
-const METRICS = ["delegated", "counted", "failed", "pr_follow_up", "unmerged_work", "touched"] as const;
+const METRICS = ["delegated", "counted", "failed", "pr_follow_up", "recovery", "recovery_succeeded", "unmerged_work", "touched"] as const;
 type Metric = (typeof METRICS)[number];
 
 /**

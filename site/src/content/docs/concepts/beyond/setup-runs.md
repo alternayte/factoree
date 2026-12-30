@@ -76,7 +76,7 @@ Some parts need a change to the app itself, such as a hard-coded API URL. The se
 
 After a person merges the setup pull request, Factoree creates a Linear issue for each app change and delegates it by itself. Each issue then starts a [new run](/concepts/beyond/run-kinds/), which costs money. An `unchanged` setup has no pull request, so its issues start when it ends. A skipped setup creates no issue. Factoree creates no second issue for a change that an open issue already requests. You can choose one issue for all changes in **App change issues** on the product page.
 
-When all these issues ended and at least one pull request merged, a follow-up setup starts and tries the missing parts again.
+When all these issues ended and at least one pull request merged, a follow-up setup tries the missing parts again. Factoree checks this at each push to the default branch, so the follow-up starts at the first push after the last issue ended.
 
 ## A setup with the same inputs costs nothing
 

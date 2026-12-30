@@ -89,6 +89,7 @@ describe("a criterion with angle brackets", () => {
   it("keeps <n> visible on GitHub, and leaves a code span as it is", () => {
     const body = buildPullRequestBody(facts({ proof: { ...facts().proof!, notBuilt: ["Shows <n> titles in `<b>`"] } }));
     expect(body).toContain("- Shows \\<n> titles in `<b>`");
+    expect(buildPullRequestBody(facts({ summary: "Keeps the <n> titles line." }))).toContain("Keeps the \\<n> titles line.");
   });
 });
 

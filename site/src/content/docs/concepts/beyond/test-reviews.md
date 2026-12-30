@@ -58,7 +58,7 @@ A removal deletes tests that other tests already cover. It is the riskier kind, 
 - no line of the product code loses its coverage
 - it passes the [fault check](/reference/glossary/).
 
-A removal whose tests run no product code needs only the first rule and one passing run with the change.
+A removal whose tests run no product code needs only the first rule and one passing run with the change. Factoree reads that from the coverage reports, so the repository needs a coverage command and the agent must name a command that runs only those tests. Without them, every rule applies.
 
 Line coverage alone is not enough. A test can run a line and check nothing about it. When Factoree cannot compare the coverage, the proposal says so and gives the reason.
 

@@ -29,6 +29,8 @@ kubectl logs deployment/factoree-api
 kubectl logs deployment/factoree-worker
 ```
 
+Helm deletes the job `factoree-migrate` when the migration succeeds. When the job does not exist, read the logs of the API and the worker.
+
 </TabItem>
 </Tabs>
 

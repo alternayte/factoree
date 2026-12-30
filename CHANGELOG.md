@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - Factoree resolves a merge conflict in an OpenSpec spec itself (DI-21.739). Before, two open pull requests that added to one spec conflicted, and the follow-up run failed, because no agent may change `openspec/`.
+- The numbers "Recovery runs" and "Recovery runs that succeeded" on the Results page open the runs behind them. Before, the link opened the unfiltered list.
+- The summary of a pull request keeps a text such as `<n>`. Before, GitHub dropped it as an HTML tag.
 
 ## [0.52.7] - 2026-12-30
 

@@ -16,7 +16,7 @@ Click **Floor** in the sidebar, or open `/floor`. The page shows the runs of one
 - A [line](/reference/glossary/#line) is one product.
 - A [crate](/reference/glossary/#crate) is one run.
 - A station is one stage of the run.
-- The colour of a crate shows its state. Cyan: agents or checks work on it. Yellow: it needs a person. Red: it failed. Green: it is published or merged.
+- The colour of a crate shows its state. Cyan: agents or checks work on it. Yellow: it needs a person, such as an open pull request that waits for a review. Red: it failed or somebody cancelled it. Green: it is merged, or it ended with a report or an answer.
 - A label such as "implementer · edit" names the agent at work and its present tool.
 - The card of a line shows its merged pull requests of all time and the next building. A line gets a building at 5, 25, 100 and 250 merged pull requests. The buildings have no other meaning.
 - **Running** counts the runs at work. **In** and **Merged** count the new work items and the merged pull requests of the last 7 days.
@@ -45,7 +45,7 @@ How long an ended crate stays depends on its state:
 | Its pull request is open | PR yard | Until the pull request closes |
 | Its pull request is merged | Deploy gate | 1 hour, or 1 minute after a successful deploy |
 | The run failed or was cancelled, or its pull request closed with no merge | The reject bin, beside the belt | 24 hours after the run ended |
-| The run ended with a report, an answer or a draft of a failed run | Shipping dock | 24 hours after the run ended |
+| The run ended with a report or an answer | Shipping dock | 24 hours after the run ended |
 
 One exception: when a pull request merges or closes more than 24 hours after its run ended, the crate leaves the live floor at once.
 
@@ -60,11 +60,11 @@ One exception: when a pull request merges or closes more than 24 hours after its
 
 <Shot name="floor-run" alt="The panel of a run that needs a person: its pull request is open. The panel shows the facts, the stages and the sessions." />
 
-The panel shows the status, the cost, the repairs and the stages. Scroll down for the sessions, the events and, for a failed run, the diagnosis. It changes nothing. Click **Open page** for the [run page](/guides/work/follow-a-run/), where an admin can stop the run.
+The panel shows the status, the cost, the repairs and the stages. A failed run also shows its diagnosis at the top. Scroll down for the sessions and the events. It changes nothing. Click **Open page** for the [run page](/guides/work/follow-a-run/), where an admin can stop the run.
 
 You can click other parts too:
 
-- A station shows the runs that are there now, the agents at work, and how many runs it passed on or sent back for a repair.
+- A station shows the runs that are there now, the agents at work, and how many runs it passed on or sent back for a repair. The deploy gate shows its deploys instead of these counts.
 - The name of a line shows its repositories, its runs, its merges and the runs that need a person.
 - The label of a setup run opens the report of that setup.
 

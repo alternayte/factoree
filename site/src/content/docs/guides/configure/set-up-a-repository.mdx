@@ -51,7 +51,7 @@ Keep features out of the skeleton. Each feature is an issue. See [Delegate work]
 <Steps>
 
 1. Install the GitHub App on the repository. It then shows in **Repositories** on the product page with the badge **no config**.
-2. Add each test secret that the checks need to **Secrets**. See [Secrets](/guides/configure/secrets-and-host-credentials/).
+2. Add each test secret that the checks need to **Secrets**, and turn on **Give the secret to the implementer**. Without that switch, the checks do not get the secret. See [Secrets](/guides/configure/secrets-and-host-credentials/).
 3. Click **Set up** beside the repository. When the files of the repository name hosts that no setting covers, Factoree lists them first. Without such a host, the setup starts at once, and you continue with step 6.
 
    <Shot name="products-setup-hosts" alt="The hosts that the files of a repository name, shown before the setup starts, with the choice to add them to the allow list." />
