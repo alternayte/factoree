@@ -41,13 +41,13 @@ At the autonomy levels `L0` and `L1`, the output is a report in Linear and no pu
 4. It runs the implementer in a sandbox with an allow list of hosts.
 5. It runs the verify commands of the repository, the check of each criterion and an independent review.
 6. It gives a failure back to the implementer, 2 times by default.
-7. For a change in one repository, it runs the checks once more on the base commit, to see whether they depend on the change.
+7. For a change in one repository, it runs the checks once more on the base commit, to see whether they depend on the change. A product setting turns this off.
 8. It publishes the patch that it checked.
 9. It follows the pull request: review apps, failed CI checks, requests of a person and conflicts with the base branch.
 
 ## What stays with a person
 
-- **The work.** A person writes the issue and delegates it. [Error watch](/concepts/beyond/error-watch/) and [QA sweeps](/concepts/beyond/qa-sweeps/) can also create issues, when you set them up. A merged repository setup creates an issue for each app change that it needs.
+- **The work.** A person writes the issue and delegates it. [Error watch](/concepts/beyond/error-watch/) and [QA sweeps](/concepts/beyond/qa-sweeps/) can also create issues, when you set them up. A merged repository setup creates issues for the app changes that it needs, one per change or one for all.
 - **Open questions.** Factoree asks in the Linear thread when no rule and no cited source decides. It waits 24 hours for an answer.
 - **The merge.** At `L2` and `L3`, a person merges. At `L4`, Factoree turns on GitHub auto-merge, or merges the pull request itself when GitHub can merge it at once. See [Autonomy levels](/concepts/system/autonomy-levels/).
 - **The limits.** An admin sets the autonomy level, the risk caps, the allowed hosts and the cost limits.

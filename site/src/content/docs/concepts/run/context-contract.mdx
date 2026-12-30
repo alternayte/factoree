@@ -30,7 +30,7 @@ flowchart TD
 
 ## What Factoree does
 
-1. **It pins the commit.** Each repository gets the commit SHA of its default branch. A follow-up run on an open pull request keeps the base commit of that pull request. When it repairs a conflict with the base branch, it starts from the new base commit. The whole run works from this commit, also when the branch moves.
+1. **It pins the commit.** Each repository gets the commit SHA of its default branch. A follow-up run on an open pull request keeps the base commit of that pull request. When it repairs a conflict with the base branch, or a check that failed after an update from the base branch, it starts from the new base commit. The whole run works from this commit, also when the branch moves.
 2. **It collects the sources:** the issue, `.factoree/config.yaml`, the root README, Markdown in `docs/`, accepted decision records, API contracts such as OpenAPI, AsyncAPI, Protocol Buffers and GraphQL files, tests, and OpenSpec specs. It also takes each source file whose path contains a topic word. A topic word is a word of 4 letters or more from the goal or the criteria of the issue, without common words such as "about". It leaves out a decision record that is superseded, deprecated or rejected.
 3. **It adds reference repositories, when the repository allows it.** With `context.referenceRepositories.automaticDiscovery: true` in `.factoree/config.yaml`, it adds at most 3 repositories that a Backstage catalog names, to read only. The default is `false`.
 4. **It classifies each item.** At most 20 items, with at most 64 KiB in total, are `required`: the agents get them first. Images of the issue, and documents that the refiner selects, are also `required` and do not count toward this limit. The others are `reference`: the agents get their names and can open them. The repository itself and each entry under `References` in the issue are `discoverable`: the agents can look them up.
@@ -59,7 +59,7 @@ Factoree compares sources of the same kind only. The first one in each row wins:
 | How the system is built | An accepted decision record, an approved architecture spec, architecture documents, the README |
 | What an interface looks like | The machine-readable contract, API documents, other text |
 
-Architecture documents are the Markdown files that `context.authority` in `.factoree/config.yaml` names, and the OpenSpec specs of the repository. The agents can read the other files in `docs/`, but such a file is never one side of a conflict. Source code and tests are never one side either. They are evidence of what the code does now.
+Architecture documents are the Markdown files that `context.authority` in `.factoree/config.yaml` names, and the OpenSpec specs of the repository. A Markdown file in a folder named `adr`, `adrs`, `decisions` or `architecture` is a decision record instead, also when `context.authority` names it. It counts only with an accepted status. The agents can read the other files in `docs/`, but such a file is never one side of a conflict. Source code and tests are never one side either. They are evidence of what the code does now.
 
 A [conflict](/reference/glossary/#context-conflict) exists only when the refiner quotes both items and Factoree finds both quotes in the pinned files. An opinion of the refiner is not enough. When both have the same authority, Factoree asks you which one governs.
 

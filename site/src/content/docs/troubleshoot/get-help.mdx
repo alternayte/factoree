@@ -69,8 +69,6 @@ done | grep -E '"level":"(warn|error)"' > factoree-log.txt
 
 A process that stops at its start can print plain text instead of JSON. Then copy the last lines without the filter.
 
-`FACTOREE_LOG_LEVEL=debug` gives more lines. Set it, start the processes again, repeat the problem, then set it back to `info`.
-
 ### The install
 
 State how you installed Factoree, with Docker Compose or Helm. Give the type of the sandbox provider and the last upgrade. State what changed before the problem started.

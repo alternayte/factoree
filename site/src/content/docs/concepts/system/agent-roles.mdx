@@ -53,7 +53,7 @@ A reviewer session also does the triage of a pull request. It reads the findings
 |---|---|---|---|
 | Setup agent | In a [setup run](/concepts/beyond/setup-runs/) | Writes the configuration of one repository. Factoree proves each part. | Files in `.factoree/` only |
 | Retro agent | In a [retro](/concepts/beyond/retro/), on a schedule or on request | Reads ended runs and proposes improvements. A person decides which ones become issues. | Nothing |
-| Investigator (Preview) | In [error watch](/concepts/beyond/error-watch/), for a chosen production error | Reads the code at the deployed commit, names the cause and can propose a check that shows the error | Nothing |
+| Investigator (Preview) | In [error watch](/concepts/beyond/error-watch/), for a chosen production error | Reads the code at the deployed commit, or at the default branch when the error names no commit, names the cause and can propose a check that shows the error | Nothing |
 | Mapper | In a [QA sweep](/concepts/beyond/qa-sweeps/), when a repository has a new commit | Reads the code and lists the areas of the app | Nothing |
 | Explorer | In a QA sweep, once per area and commit | Uses the running app and reports defects. It cannot open the source code. | Nothing |
 | Refuter | In a QA sweep, for a finding that failed 3 of 3 times | Reads the code and tries to disprove the finding | Nothing |
@@ -75,9 +75,9 @@ A product that uses Claude Code for a role needs `ANTHROPIC_API_KEY` or `ANTHROP
 
 A session that writes no output for 10 minutes is hung. You can change this **Silence limit (minutes)** for each product. A silent session that still works, for example on a long test, gets at least 35 minutes.
 
-Factoree stops a hung session and tries once more. A second hang in the same step ends the run as `AGENT_HUNG`. For the implementer, the second try uses one repair. With no repair left, the first hang ends the run.
+Factoree stops a hung session and tries once more. A second hang in the same step ends the run as `AGENT_HUNG`. For the implementer, the second try uses one repair. With no repair left, the first hang ends the run. The extra validator session for a "Not proven" check gets no second try, and the run goes on without it.
 
-When the model provider does not answer, Factoree starts at most 3 sessions for the step. After the third, the run ends as `PROVIDER_UNREACHABLE`.
+When the model provider does not answer, Factoree starts at most 3 sessions for the step. After the third, the run ends as `PROVIDER_UNREACHABLE`. The extra validator session is again the exception.
 
 ## Read what a session did
 

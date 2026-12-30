@@ -74,7 +74,7 @@ One install can serve several Linear workspaces. In a workspace, one Linear team
 
 ## Where the configuration lives
 
-The environment holds only the infrastructure: the database URL, the master key, the Temporal connection, the ports and the public URL. Some variables can also lock an install setting. All other settings are in the database. You change them in the UI, with no restart.
+The environment holds only the infrastructure: the database URL, the master key, the Temporal connection, the ports and the public URL. Some variables can also lock an install setting. The other settings of the install and of each product are in the database. You change them in the UI, with no restart. Each repository keeps its own settings in `.factoree/config.yaml`.
 
 ## The release
 

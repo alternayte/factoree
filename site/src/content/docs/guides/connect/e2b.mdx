@@ -58,7 +58,7 @@ The name, the priority and the largest sandbox are only in **Install settings > 
 
 Factoree builds one E2B template for each image digest and size, in your E2B account. It starts the build at the first need and waits at most 30 minutes for it. The [sandbox image](/guides/connect/kiln/#the-sandbox-image-and-its-template) is one setting for every provider.
 
-Factoree also keeps one [warm snapshot](/reference/glossary/) per repository, taken after the clone and the bootstrap. A new image, a new size or a new bootstrap needs a new one. Factoree builds it ahead in the background.
+Factoree also keeps one [warm snapshot](/reference/glossary/) per repository, taken after the clone and the bootstrap. A new image, a new size or a new bootstrap needs a new one. Factoree builds it ahead in the background. When only the `sandbox` size in `.factoree/config.yaml` changed, the next run builds it instead.
 
 ## Pauses
 

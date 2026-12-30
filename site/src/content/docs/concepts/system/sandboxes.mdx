@@ -7,7 +7,7 @@ sidebar:
 
 import Shot from "../../../../components/Shot.astro";
 
-Agents and checks run only in sandboxes. A sandbox is an isolated Linux machine at a sandbox provider. It never runs on the machine of the worker.
+Agents and checks run only in sandboxes. A sandbox is an isolated Linux machine at a sandbox provider. It does not run on the machine of the worker. The only exception is the `local` provider for a developer machine. It isolates nothing, and Factoree refuses it unless `FACTOREE_UNSAFE_LOCAL_SANDBOX` is `1`.
 
 A run has a work sprite, check sprites and a base sprite. A sprite is a sandbox of a run. The UI also uses the names work sandbox and check sandbox.
 

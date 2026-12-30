@@ -64,7 +64,7 @@ The issue has no title and no goal.
 
 - Every question counts toward the 5, also one with a clear answer. When a sixth is necessary, the run ends. So write an issue with few open questions.
 - The wait does not use the run time limit.
-- A run that waits for an answer holds no [run slot](/concepts/system/queues-and-limits/), so other issues continue. After your reply, the run is first in line for the next free slot.
+- A run that waits for an answer holds no [run slot](/concepts/system/queues-and-limits/), so other issues continue. After your reply, the run waits for a free slot in the order of delegation, so it goes before every issue that you delegated later.
 - Write visible text. Factoree does not use a reply that holds only a hidden comment.
 
 ## Reply after a run ends

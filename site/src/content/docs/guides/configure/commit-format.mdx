@@ -82,13 +82,13 @@ The keys are `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `
 
 ## Breaking changes
 
-When the reviewer finds a breaking change and cites it, Factoree adds `!` after the type and its scope, and a paragraph `BREAKING CHANGE:` with the reason to the commit. A template without `{type}` gets only the paragraph.
+With a `commits` block in the config, Factoree marks a breaking change. When the reviewer finds one and cites it, Factoree adds `!` after the type and its scope, and a paragraph `BREAKING CHANGE:` with the reason to the commit. A template without `{type}` gets only the paragraph.
 
 ## What else uses the format
 
 - A follow-up commit on a pull request has a suffix, such as `(contract revision 2)`. It keeps the type of the pull request. When the repository allows no squash merge, it uses `chore`, so that one change makes one release entry.
 - The commits of a setup run use `chore` when the template has a type. A merge of the base branch with no conflict does too. Without a template, its subject is `Merge main into` and the name of the branch.
-- A commit ends with the trailer `Factoree-Run`, which links the run. A commit that answers a finding, a failed check, a person or the base branch also has `Factoree-Cause`.
+- A commit ends with the trailer `Factoree-Run`, which links the run. In the commit of a setup, it links the setup history. A commit that answers a finding, a failed check, a person or the base branch also has `Factoree-Cause`.
 
 The author of the commits in your code repositories is one setting of the install: **Install settings > Git author**. The commit of a skill proposal has the GitHub credential as its author.
 

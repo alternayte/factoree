@@ -88,7 +88,7 @@ A [change to a check](/guides/configure/check-file-policy/) can also hold the me
 
 A [change set](/reference/glossary/#change-set) has linked pull requests in several repositories. Merge the provider, the repository whose interface changes, first. The status `factoree/change-set` on a consumer, a repository that calls it, waits for that merge.
 
-After each pull request of the issue merges, Factoree moves the issue to the first completed state. If all of them close with no merge, it moves the issue back. It leaves an issue whose status a person changed, or that the run did not move at its start. Factoree then follows the GitHub deployments for 14 days. A failed deploy shows as "Needs your attention" in Linear, and a reply there starts a follow-up run.
+After each pull request of the issue merges, Factoree moves the issue to the first completed state. If all of them close with no merge, it moves the issue back. It leaves an issue whose status a person changed, or that was in triage, completed or canceled when the run started. Factoree then follows the GitHub deployments for 14 days. A failed deploy shows as "Needs your attention" in Linear, and a reply there starts a follow-up run.
 
 A mention on a merged or closed pull request starts no run. Delegate a new issue.
 

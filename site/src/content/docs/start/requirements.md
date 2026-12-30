@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-You need one machine with Docker, or a Kubernetes cluster. The Docker Compose file brings PostgreSQL and Temporal. On Kubernetes, you bring both. You also need a public HTTPS URL, a Linear workspace, a GitHub account, a sandbox provider and a model key. Collect them before you start, because the setup wizard asks for each one.
+You need one machine with Docker, or a Kubernetes cluster. The Docker Compose file brings PostgreSQL and Temporal. On Kubernetes, you bring both. You also need a public HTTPS URL, a Linear workspace, a GitHub account, a sandbox provider and a model key. Collect them before you start. You set the URL before the install, and the setup wizard asks for the rest.
 
 ## Machine or cluster
 

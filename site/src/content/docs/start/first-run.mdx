@@ -53,7 +53,7 @@ Factoree posts its progress in Linear. **Runs** in the Factoree UI shows more: t
 
 Watch for three things:
 
-- **A question.** The state is `WAITING_FOR_INPUT`. Answer in the Linear thread. Without an answer in 24 hours, the run ends.
+- **A question.** The state is `WAITING_FOR_INPUT`, or `BLOCKED_TARGET` when Factoree asks which repository to change. Answer in the Linear thread. Without an answer in 24 hours, the run ends.
 - **A repair.** The state is `REPAIRING`. A check failed, and the agent gets the failure and tries again. This is normal. A run has 2 repairs by default.
 - **A wait.** `QUEUED` means that the product already runs its maximum, which is 2 by default. A run that stays in `PREPARING` waits for a sandbox. See [Runs that wait](/troubleshoot/runs-that-wait/).
 

@@ -53,7 +53,7 @@ A product can catch its own crash and show an error page, such as "Something wen
 The result of the three runs is one of these:
 
 - **Failed 3 of 3**: every run failed in the same way. The finding is proven.
-- **Flaky**: the runs did not agree.
+- **Flaky**: at least one run showed a defect, and the runs did not agree on it.
 - **Step failed**: a step failed, but nothing shows that the product broke. The step itself can be wrong. The finding names the step.
 - **Not reproduced**: every step passed in every run.
 - **Not checked**: Factoree could not finish the runs.

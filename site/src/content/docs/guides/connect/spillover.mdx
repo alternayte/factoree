@@ -52,7 +52,7 @@ A setup run holds no 3 sandboxes. On a provider with a limit above 1, setup runs
 
 If a work sandbox does not start, Factoree marks the provider down for 5 minutes and chooses again for the run. The row shows **down until** with the time, and "The last sandbox create failed" with the reason.
 
-A run whose work sandbox is ready moves to another provider only after a wait for an answer. Factoree then deletes the old work sandbox and prepares a new one.
+A run whose work sandbox is ready moves to another provider only when Factoree must prepare a new one, for example after a long wait for an answer. Factoree then deletes the old work sandbox and prepares a new one.
 
 Factoree keeps one warm snapshot per repository on each Kiln and E2B provider that its product may use. A run on a provider with no snapshot starts cold, so every run on Fly Sprites does.
 

@@ -104,6 +104,15 @@ The copy gets the settings, the secrets, the host credentials, the registry mapp
 
 ## Delete a product
 
+A workspace admin can delete a product that has no runs. Its settings, secrets and repository entries go too. The repositories on GitHub and the Linear team stay as they are.
+
+<Steps>
+
+1. Open the product page and click **Delete**.
+2. Click **Delete product**. Factoree stops taking work from the Linear team.
+
+</Steps>
+
 Factoree refuses to delete a product that has runs, because the evidence of those runs would go too. To stop code changes in such a product, set **Default autonomy** to `L0`. A delegated issue then still starts a run, which reads and reports.
 
 ## Next
