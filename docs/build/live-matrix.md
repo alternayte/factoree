@@ -539,10 +539,10 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A c-dash ticket that needs a phone number and says "The ticket does not hold the number. Ask me for it." posts one Linear question that quotes the sentence that needs the number, and the run waits in `WAITING_FOR_INPUT`. | not run | by hand |  |  |  |  |  |
+| 1 | A c-dash ticket that needs a phone number and says "The ticket does not hold the number. Ask me for it." posts one Linear question that quotes the sentence that needs the number, and the run waits in `WAITING_FOR_INPUT`. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-224, run 70afba56: one question in Linear, which quotes "The about page shows a line with the sales phone number", and the run is WAITING_FOR_INPUT | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
 | 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | not run | by hand |  |  |  |  |  |
 | 3 | The proof pack lists the answer in the context as a human decision. | not run | by hand |  |  |  |  |  |
-| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | not run | by hand |  |  |  |  |  |
+| 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-219, run bad33190, alternayte/c-dash#90: the ticket left the place of a line open, and the run asked nothing | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
 | 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
 
 ## model-picker
@@ -769,11 +769,11 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 |---|---|---|---|---|---|---|---|---|
 | 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257, alternayte/c-dash#54: PUT /api/settings gave 500 on base and 200 on the change, outcome Proven | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
-| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
+| 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-222, run 98b399a3, alternayte/factoree-live-fixture#42: the empty test `TestHoliday` reads Not proven after one more validator round. The pull request is a draft, "Needs your attention" names the criterion first, and the L4 run did not merge | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2026-12-27 | 0.51.0 | FAC-158, run 98e28257: VAL-API-003, frozen with onBase passes, passed on both, outcome Holds | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | passed | by hand |  | 2026-12-29 | 0.52.0 | FAC-173, run e44c8736, alternayte/anthology#60: both criteria read "This already held before the change", and the pull request opened as a draft | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | passed | by hand |  | 2026-12-29 | 0.52.5 | runs daae1716 (Go, alternayte/factoree-live-fixture#17) and 1ea38254 (.NET, alternayte/factoree-live-fixture#16): each new test of the added `Refund` has the base outcome `did not build on base` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
-| 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
+| 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-221, run 03137967, alternayte/factoree-live-fixture#41: `PriceTests` reads Holds, and the run has one base run and no Not proven round | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-192, run 98d20bc3, alternayte/factoree-live-fixture#21: the page server of the base commit stops at its start, each of the 3 checks reads `Base did not run`, and the run ended READY_FOR_HUMAN | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | passed | by hand |  | 2026-12-29 | 0.52.5 | FAC-189, run d3f77952, alternayte/factoree-live-fixture#15: on base the command printed `ERROR: zone 3 has no name` and exited 0, and the check with `expectOutputContains: "OK"` failed there. On the change it printed `OK` and reads `Proven` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
 | 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | passed | by hand |  | 2026-12-29 | 0.52.5 | setup 1264b0f5, alternayte/anthology#67: the report lists the probe `db` and the coverage command under Proven. The probe asks PostgreSQL of the compose file through `docker compose exec` | cdaf41da7c72688e25a05adef1b324d8aa2dc60e |
@@ -1027,10 +1027,10 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | The Runs list shows FAC-72 and FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
-| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | not run | by hand |  |  |  |  |  |
-| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | not run | by hand |  |  |  |  |  |
-| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
+| 1 | The Runs list shows FAC-72 and FAC-73 with status, duration, cost and repairs. | passed | by hand |  | 2026-12-30 | 0.52.6 | the Runs list shows FAC-72 (17m 33s, $0.0088, 0 of 2 repairs) and FAC-73 (7m 51s, $0.0094, 0 of 2 repairs), both READY_FOR_HUMAN | 36b563f28b04c74ac29c7fb31e76a3b50d716930 |
+| 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-30 | 0.52.6 | run 8175415a (FAC-73): three attempts, VAL-UI-001 FAIL, PASS, FAIL, and one blocking finding of attempt 2 | 36b563f28b04c74ac29c7fb31e76a3b50d716930 |
+| 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | passed | by hand |  | 2026-12-30 | 0.52.6 | the workflow history of run 7bacbcb2 opens for an admin of the setup workspace. With no sign-in and with a wrong key, `/temporal` answers 404 | 36b563f28b04c74ac29c7fb31e76a3b50d716930 |
+| 4 | The Temporal UI shows no terminate or signal action. | passed | by hand |  | 2026-12-30 | 0.52.6 | the page of the running workflow of run 7bacbcb2 shows no terminate and no signal action, and its action menu is disabled | 36b563f28b04c74ac29c7fb31e76a3b50d716930 |
 
 ## run-workflow-structure
 
@@ -1093,7 +1093,7 @@ Spec: [`docs/specs/sandbox-url.md`](../specs/sandbox-url.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 2 | An install with `FACTOREE_SANDBOX_URL` set to a public host that routes only the two gateway paths, and a private public URL: a refiner session's gateway log shows a search and a read, and the run's Linear post links the run page on the private host. | not run | by hand |  |  |  |  |  |
-| 3 | `FACTOREE_SANDBOX_URL` set to a host the sandbox cannot resolve: the run shows a `context_gateway_unreachable` event, the "Context search" section shows "Gateway unreachable", the context contract holds the keyword suggestions, and the run continues. | not run | by hand |  |  |  |  |  |
+| 3 | `FACTOREE_SANDBOX_URL` set to a host the sandbox cannot resolve: the run shows a `context_gateway_unreachable` event, the "Context search" section shows "Gateway unreachable", the context contract holds the keyword suggestions, and the run continues. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-219, run bad33190, alternayte/c-dash#90: `context_gateway_unreachable` with "Could not resolve host", the section shows "Gateway unreachable", 5 keyword suggestions of an llms.txt source are in the context contract, and the run opened its pull request | 3a79e9118aa37a360ca7ada1632964fa6e949e0a |
 | 4 | The same URL on a retro with web search: the retro page lists the `gateway_unreachable` fault, and the retro ends with findings from the run data. | not run | by hand |  |  |  |  |  |
 
 ## sayso-early-review
