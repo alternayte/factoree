@@ -193,6 +193,61 @@ const archivedAsOf = (stdout: string): string | null => {
   return null;
 };
 
+const SPEC_FILE = /^openspec\/specs\/.+\/spec\.md$/;
+
+/** The paths under the archive and the main specs that HEAD holds, which is the base. */
+const pathsAtHead = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string): Promise<Set<string>> => {
+  const tracked = await trustedGit(sandbox, ref, ["-C", repositoryPath, "ls-tree", "-d", "--name-only", "HEAD", "openspec/changes/archive/", "openspec/specs"]);
+  if (tracked.exitCode !== 0) fail("Listing openspec/ at HEAD", tracked);
+  return new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
+};
+
+/** Puts the main specs back to the base. */
+const resetSpecs = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string, atHead: ReadonlySet<string>): Promise<void> => {
+  const removed = await shell(sandbox, ref, repositoryPath, "rm -rf openspec/specs");
+  if (removed.exitCode !== 0) fail("Clearing openspec/specs", removed);
+  if (!atHead.has("openspec/specs")) return;
+  const checkout = await trustedGit(sandbox, ref, ["-C", repositoryPath, "checkout", "HEAD", "--", "openspec/specs"]);
+  if (checkout.exitCode !== 0) fail("Restoring openspec/specs at HEAD", checkout);
+};
+
+/** Archives the change `name` into the main specs, as the folder `wanted`. */
+const archiveAs = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string, name: string, wanted: string): Promise<void> => {
+  const result = await openspec(sandbox, ref, repositoryPath, ["archive", name, "-y", "--json"]);
+  if (result.exitCode !== 0) fail(`openspec archive ${name}`, result);
+  const archivedAs = archivedAsOf(result.stdout);
+  if (archivedAs === null) throw new OpenSpecWorkspaceError(`openspec archive ${name} named no archive folder.`);
+  if (archivedAs === wanted) return;
+  // Every capture of the run holds the same folder name, so the patch hash reproduces.
+  const move = await shell(sandbox, ref, repositoryPath, 'test ! -e "$2" && mv "$1" "$2"', [`openspec/changes/archive/${archivedAs}`, `openspec/changes/archive/${wanted}`]);
+  if (move.exitCode !== 0) fail("Naming the archive folder", move);
+};
+
+/**
+ * DI-21.739. Resolves the conflicts of the main specs in a merge of a pull request into a new base,
+ * and answers the files that still conflict. No agent may change `openspec/`, and two pull requests
+ * that add to one spec always conflict there. The main specs go back to the base, and the archived
+ * change of the pull request archives into them again. A repository where Factoree writes no OpenSpec
+ * change keeps its conflicts for the implementer.
+ */
+export const resolveSpecConflicts = async (sandbox: Sandbox, ref: SandboxRef, repositoryPath: string, files: readonly string[]): Promise<string[]> => {
+  if (!files.some((file) => SPEC_FILE.test(file))) return [...files];
+  const state = await readOpenSpecState(sandbox, ref, repositoryPath);
+  if (modeOf(state) !== "write") return [...files];
+  const atHead = await pathsAtHead(sandbox, ref, repositoryPath);
+  const own = state.archiveFolders.filter((folder) => !atHead.has(`openspec/changes/archive/${folder}`)).sort();
+  if (own.length === 0) return [...files];
+  await resetSpecs(sandbox, ref, repositoryPath, atHead);
+  for (const folder of own) {
+    // An archive folder is `YYYY-MM-DD-<name>`.
+    const name = folder.slice(11);
+    const open = await shell(sandbox, ref, repositoryPath, 'test ! -e "$2" && mv "$1" "$2"', [`openspec/changes/archive/${folder}`, `openspec/changes/${name}`]);
+    if (open.exitCode !== 0) fail(`Opening the archived change ${folder}`, open);
+    await archiveAs(sandbox, ref, repositoryPath, name, folder);
+  }
+  return files.filter((file) => !SPEC_FILE.test(file));
+};
+
 /** One prepared render of a change in the work sprite, which `restore` undoes. */
 export interface PreparedRender {
   rendered: RenderedChange;
@@ -233,9 +288,7 @@ export const renderInWorkSprite = async (
   if (backup.exitCode !== 0) fail("Saving openspec/", backup);
 
   try {
-    const tracked = await trustedGit(sandbox, ref, ["-C", repositoryPath, "ls-tree", "-d", "--name-only", "HEAD", "openspec/changes/archive/", "openspec/specs"]);
-    if (tracked.exitCode !== 0) fail("Listing openspec/ at HEAD", tracked);
-    const trackedPaths = new Set(tracked.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
+    const trackedPaths = await pathsAtHead(sandbox, ref, repositoryPath);
     // An archived folder that HEAD does not hold came from the pull request, and only Factoree
     // writes openspec/ there: it is the earlier change of this pull request, whatever its name.
     const untracked = first.archiveFolders.filter((folder) => !trackedPaths.has(`openspec/changes/archive/${folder}`));
@@ -272,11 +325,7 @@ export const renderInWorkSprite = async (
     if (reset.exitCode !== 0) fail("Clearing the earlier change", reset);
     if (untracked.length > 0) {
       // The main specs go back to the base, and the merged change archives into them again.
-      await shell(sandbox, ref, repositoryPath, "rm -rf openspec/specs");
-      if (trackedPaths.has("openspec/specs")) {
-        const checkout = await trustedGit(sandbox, ref, ["-C", repositoryPath, "checkout", "HEAD", "--", "openspec/specs"]);
-        if (checkout.exitCode !== 0) fail("Restoring openspec/specs at HEAD", checkout);
-      }
+      await resetSpecs(sandbox, ref, repositoryPath, trackedPaths);
     }
     const directories = [...new Set(Object.keys(rendered.files).map((path) => `${folder}/${path}`.split("/").slice(0, -1).join("/")))];
     const mkdir = await shell(sandbox, ref, repositoryPath, 'for dir in "$@"; do mkdir -p "$dir" || exit 1; done', directories);
@@ -286,18 +335,7 @@ export const renderInWorkSprite = async (
     const validate = await openspec(sandbox, ref, repositoryPath, ["validate", name, "--type", "change", "--strict", "--json", "--no-interactive"]);
     if (validate.exitCode !== 0) fail(`openspec validate ${name}`, validate);
 
-    const archive = async (): Promise<void> => {
-      const result = await openspec(sandbox, ref, repositoryPath, ["archive", name, "-y", "--json"]);
-      if (result.exitCode !== 0) fail(`openspec archive ${name}`, result);
-      const archivedAs = archivedAsOf(result.stdout);
-      if (archivedAs === null) throw new OpenSpecWorkspaceError(`openspec archive ${name} named no archive folder.`);
-      const wanted = `${change.archiveDate}-${name}`;
-      if (archivedAs !== wanted) {
-        // Every capture of the run holds the same folder name, so the patch hash reproduces.
-        const move = await shell(sandbox, ref, repositoryPath, 'test ! -e "$2" && mv "$1" "$2"', [`openspec/changes/archive/${archivedAs}`, `openspec/changes/archive/${wanted}`]);
-        if (move.exitCode !== 0) fail("Naming the archive folder", move);
-      }
-    };
+    const archive = (): Promise<void> => archiveAs(sandbox, ref, repositoryPath, name, `${change.archiveDate}-${name}`);
     return { rendered, archive, restore };
   } catch (error) {
     await restore().catch(() => undefined);
