@@ -112,7 +112,7 @@ The word "Fixed" means that no setting changes the limit. The [product settings]
 | Spike of a known error | At least 50 events, and at least 10 times the usual count | Fixed |
 | Duration of one investigation | 4 hours | Fixed |
 
-## QA sweep (Preview)
+## QA sweep
 
 | Limit | Value | Where you change it |
 |---|---|---|

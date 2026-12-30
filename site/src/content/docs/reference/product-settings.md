@@ -128,13 +128,13 @@ Each role can have its own runner, model and effort. In the API, the key of the 
 
 | Setting | API field | Type and limits | Default | Meaning |
 |---|---|---|---|---|
-| **Schedule** | `schedule` | `off`, `daily`, `weekly` | `off` | When it runs: `off`, `daily` or `weekly`. **Preview.** |
-| **Day** | `weekday` | whole number; 1 to 7 | `1` | The day of a weekly schedule. `1` is Monday and `7` is Sunday. **Preview.** |
-| **Time** | `hour` | whole number; 0 to 23 | `2` | The hour at which it starts. **Preview.** |
-| **Time zone** | `timeZone` | text | `UTC` | The IANA time zone of the hour, for example `Europe/London`. **Preview.** |
-| **Cost cap per sweep (USD)** | `costCapUsd` | number; 1 to 1000 | `10` | The cost at which no new agent session of the sweep starts. The cost counts toward the monthly budget. **Preview.** |
-| **Issues per day** | `dailyIssueCap` | whole number; 0 to 100 | `5` | The most Linear issues that Factoree creates by itself in one day. More faults wait for the next day. **Preview.** |
-| **Repositories** | `excludedRepositories` | list of text; at most 200; each: at most 200 characters | Empty | The repositories that a sweep skips. In the UI, turn off the switch of the repository. **Preview.** |
+| **Schedule** | `schedule` | `off`, `daily`, `weekly` | `off` | When it runs: `off`, `daily` or `weekly`. |
+| **Day** | `weekday` | whole number; 1 to 7 | `1` | The day of a weekly schedule. `1` is Monday and `7` is Sunday. |
+| **Time** | `hour` | whole number; 0 to 23 | `2` | The hour at which it starts. |
+| **Time zone** | `timeZone` | text | `UTC` | The IANA time zone of the hour, for example `Europe/London`. |
+| **Cost cap per sweep (USD)** | `costCapUsd` | number; 1 to 1000 | `10` | The cost at which no new agent session of the sweep starts. The cost counts toward the monthly budget. |
+| **Issues per day** | `dailyIssueCap` | whole number; 0 to 100 | `5` | The most Linear issues that Factoree creates by itself in one day. More faults wait for the next day. |
+| **Repositories** | `excludedRepositories` | list of text; at most 200; each: at most 200 characters | Empty | The repositories that a sweep skips. In the UI, turn off the switch of the repository. |
 
 ## Retro
 

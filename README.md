@@ -51,7 +51,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `missing-facts`: [Missing facts](docs/specs/missing-facts.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
-- `qa-sweep`: [QA sweep](docs/specs/qa-sweep.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `run-visibility`: [Run visibility](docs/specs/run-visibility.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
