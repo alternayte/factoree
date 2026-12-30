@@ -72,7 +72,7 @@ The setup agent takes its commands from the CI workflows first, then from the de
 
 ## Read the report
 
-**Proven** lists the parts that passed in a new sandbox. **Not proven, so left out** gives the reason for each other part. The pull request holds only the proven parts.
+**Proven** lists the parts that passed in a new sandbox. **Not proven, so left out** gives the reason for each other part. The `config.yaml` in the pull request holds only the proven parts. Other files of a failed part, such as `.factoree/compose.yaml`, can still be in the pull request.
 
 | Result | What to do |
 |---|---|

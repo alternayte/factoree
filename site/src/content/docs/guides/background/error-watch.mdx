@@ -84,10 +84,10 @@ A workspace admin decides in these cases:
 
 ## Check the fix
 
-The column **After the deploy** compares the events of the 24 hours before and after the deploy of the fix.
+The column **After the deploy** compares the events of the 24 hours before and after the deploy of the fix. It measures only a fix from a run of Factoree.
 
 - **Stopped**: at most 10 percent of the events are left.
-- **Continues**: the fix did not work. Factoree reopens the issue and starts one follow-up run by itself. If the error continues again, or if no run of Factoree worked on the issue, it asks for your attention.
+- **Continues**: the fix did not work. Factoree reopens the issue and starts one follow-up run by itself. If the error continues again, it asks for your attention.
 - **Not enough data**: fewer than 5 events came before the deploy.
 - **Not checked**: Factoree saw no deploy in 14 days. GitHub must hold a successful deployment to an environment of the source.
 

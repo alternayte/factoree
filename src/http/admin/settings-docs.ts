@@ -58,7 +58,7 @@ export const PRODUCT_SETTING_DOCS: Record<ProductSetting, SettingDoc> = {
   allowedDomains: {
     label: "Allowed domains",
     section: "Policy",
-    meaning: "The hosts that a sandbox of the product can reach, one for each line. Include the host of the model provider. A repository can only narrow the list.",
+    meaning: "The hosts that a sandbox of the product can reach, one for each line. For opencode, include the host of the model provider. Factoree adds the host of Claude Code itself. A repository can only narrow the list.",
   },
   maxConcurrentRuns: { label: "Parallel runs", section: "Limits", meaning: "The most runs at one time. More runs wait as `QUEUED`, in the order of delegation." },
   maxRunMinutes: {

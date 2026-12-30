@@ -60,7 +60,7 @@ worker:
     limits: { memory: 2Gi }
 ```
 
-The worker writes its checkouts to `/tmp`. It needs no volume that survives a restart.
+The worker writes its checkouts to `/tmp`. It needs no volume that survives a restart, except with the evidence store `filesystem`. Then put `FACTOREE_EVIDENCE_LOCAL_ROOT` on a persistent volume, because its default is `/tmp/factoree-evidence`.
 
 ## The database
 

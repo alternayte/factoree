@@ -102,7 +102,7 @@ Delegate a small issue. The section **Recent agent sessions** of the product pag
 | Message or symptom | Repair |
 |---|---|
 | "it holds no Anthropic credential" | A role uses Claude Code and the product has no key. Add `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` as a runner credential. |
-| The run ends with `PROVIDER_UNREACHABLE` | The sandbox did not reach the model provider 3 times in one step. Factoree starts one recovery run after 10 minutes. Check the status of the provider and, for opencode, **Allowed domains**. |
+| The run ends with `PROVIDER_UNREACHABLE` | The sandbox did not reach the model provider 3 times in one step. Factoree usually starts one [recovery run](/concepts/beyond/run-kinds/#recovery-run) after 10 minutes. Check the status of the provider and, for opencode, **Allowed domains**. |
 | A session has the outcome `hung` | It wrote no output for the silence limit. Factoree tries once more. Check the quota and the model. |
 | A provider refuses the key | Click **Replace** at the secret and enter a new value. |
 

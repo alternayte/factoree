@@ -22,8 +22,8 @@ flowchart TD
     E -->|yes| G["Factoree runs the reproduction twice"]
     G -->|"fails both times"| H["Issue, delegated"]
     G -->|"no proof"| I["Issue, not delegated"]
-    H --> J["Fix deployed"]
-    I --> J
+    H --> J["Fix of a Factoree run deployed"]
+    I -->|"a person delegates it"| J
     J --> K["Compare the error 24 hours before and after"]
 ```
 
@@ -61,12 +61,14 @@ The issue has the label `production-error`. When you add the first error source,
 
 ## How it measures the fix
 
-Factoree waits until every merged pull request of the issue is deployed to an environment of the source. It then waits 24 hours and compares the events of the 24 hours before and after the deploy.
+Factoree measures only a fix from its own run. It does not measure a fix that a person made without Factoree.
+
+It waits until every merged pull request of the issue is deployed to an environment of the source. It then waits 24 hours and compares the events of the 24 hours before and after the deploy.
 
 | Result | Rule | What follows |
 |---|---|---|
 | Stopped | At most 10 percent of the events are left. | Nothing |
-| Continues | More than 10 percent are left. | Factoree reopens the issue and starts one follow-up run. A person must act after a second **Continues**, or when no run of Factoree worked on the issue. |
+| Continues | More than 10 percent are left. | Factoree reopens the issue and starts one follow-up run. A person must act after a second **Continues**. |
 | Not enough data | Fewer than 5 events before the deploy. | Nothing |
 | Not checked | No deploy in 14 days. | Nothing |
 

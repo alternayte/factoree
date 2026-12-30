@@ -46,7 +46,7 @@ The skill registry as one object. Send `null` to remove it. Store the service ke
 | **Default autonomy** | `defaultAutonomy` | `L0`, `L1`, `L2`, `L3`, `L4` | `L0` | How far a run goes by itself. `L0` reports only. `L1` implements and opens no pull request. `L2` opens a draft. `L3` opens a pull request that is ready for review. `L4` also turns on GitHub auto-merge. A product that is pending runs at `L0`. |
 | **Risk caps** | `riskCaps` | map; each: `L0`, `L1`, `L2`, `L3`, `L4` | `security`: `L2`, `authentication`: `L2`, `authorization`: `L2`, `payments`: `L2`, `billing`: `L2`, `cryptography`: `L2`, `database-migration`: `L2`, `infrastructure`: `L2`, `secrets`: `L2` | The highest autonomy level for an issue with a Linear label. A label that is not in the list has no cap. The label `self-improvement` never goes above `L2`. |
 | **Changes to checks** | `checkFilePolicy` | `hold`, `draft`, `allow` | `hold` | What a change to a file that defines a check, or a weaker test, does. `hold` (**Hold the merge**) keeps auto-merge off. `draft` (**Open a draft**) opens a draft. `allow` (**Allow**) only lists the files. |
-| **Allowed domains** | `allowedDomains` | list of text | Empty | The hosts that a sandbox of the product can reach, one for each line. Include the host of the model provider. A repository can only narrow the list. |
+| **Allowed domains** | `allowedDomains` | list of text | Empty | The hosts that a sandbox of the product can reach, one for each line. For opencode, include the host of the model provider. Factoree adds the host of Claude Code itself. A repository can only narrow the list. |
 
 ## Cost limits
 

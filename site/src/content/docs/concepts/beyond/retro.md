@@ -77,7 +77,7 @@ It differs from a retro in these ways:
 
 Sharing is off by default. With no shared run, no session starts.
 
-Each self finding must cite a run, a line of the running source, a known class of failure, and a prediction. The prediction names a number, a direction and an amount. After a change is merged and released, Factoree measures that number again, after 20 runs or 14 days. The page then shows if the prediction held. If it did not, Factoree proposes to revert the change.
+Each self finding must cite a run, a line of the running source, a known class of failure, and a prediction. The prediction names a number, a direction and an amount. After a change is merged and released, Factoree measures that number again, after 20 runs or 14 days. The page then shows if the prediction held. If it did not, Factoree proposes to revert the change. With fewer than 20 runs before or after the release, the page shows "too few runs" instead.
 
 An install admin sees the full text of each self finding, except secrets. Before the text goes into a Linear issue or a report, Factoree replaces names, ids, URLs and copied sentences with `[removed]`. You can report a finding to the Factoree project: Factoree opens a filled GitHub issue form in your browser. It sends nothing itself, and you submit the form with your own GitHub account.
 

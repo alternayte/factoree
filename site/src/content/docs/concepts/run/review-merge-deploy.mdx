@@ -7,53 +7,51 @@ sidebar:
 
 import Shot from "../../../../components/Shot.astro";
 
-The run ends when the pull request opens, but Factoree stays with the pull request. One [PR workflow](/reference/glossary/#pr-workflow) per pull request takes each later event: reviews, failed checks, conflicts, the merge and the deploys. It holds no run slot while it waits.
+The run ends when the pull request opens, but Factoree stays with the pull request. One [PR workflow](/reference/glossary/#pr-workflow) per pull request takes each later event: reviews, failed checks, conflicts, the merge and the deploys. It holds no [run slot](/concepts/system/queues-and-limits/) while it waits.
 
-**In:** an open pull request with a verified head. **Out:** a merged change and a completed issue, or a pull request that a person closed.
+**In:** an open pull request whose head, its latest commit, passed the checks. **Out:** a merged change and a completed issue, or a pull request that a person closed.
 
 ```mermaid
 flowchart TD
     accTitle: The life of a pull request after the run
-    accDescr: Factoree waits. A finding, a failed check or a human decision starts a PR follow-up run, which pushes a verified commit. A merge moves the issue to completed, and Factoree watches the deploys.
-    A["Pull request waits"] -->|"review or failed check"| B["Settle"]
+    accDescr: Factoree waits. A finding, a failed check or a human decision starts a PR follow-up run, which pushes a verified commit, and the wait starts again. A merge moves the issue to completed, and Factoree watches the deploys. A close moves the issue back.
+    A["Pull request waits"] -->|"review, failed check"| B["Wait for reviews to settle"]
     A -->|"base conflict"| D["Bring the branch current"]
     B --> C["PR follow-up run"]
-    D -->|"conflict or failed check"| C
+    D -->|"it fails"| C
     C --> P["New verified commit or an answer"]
-    D -->|"clean and checked"| P
-    P -->|"the wait starts again"| Q{"What does the person do?"}
-    Q -->|merge| E["Issue completed, Factoree watches the deploys"]
-    Q -->|close| G["Issue back to its earlier status"]
+    D -->|"it passes"| P
+    P -->|"wait again"| A
+    A -->|"merged or closed"| E["Linear issue moves"]
+    E -->|"merged"| W["Factoree watches the deploys"]
 ```
 
-## The state check
-
-Factoree writes one check named `Factoree` on each head commit: the [state check](/reference/glossary/#state-check). It says what Factoree does now, why, and what comes next. It never fails, so it never blocks a merge. It needs the GitHub App permission `checks: write`. Without it, everything else works and the check is missing.
-
-<Shot
-  name="live/github-state-check"
-  alt="The check named Factoree on the pull request of FAC-107."
-/>
+A person merges or closes the pull request. At `L4`, Factoree can merge it.
 
 ## Reviews and failed checks
 
-**Settle.** After a review or a failed check, Factoree waits until no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event. Each new event starts the 2 minutes again. A review app check that stays pending holds the wait for at most 30 minutes. Factoree skips the 2 minutes when a review app started the wait, every review app is done, nothing else is pending or failed, and no person asked for something. So one run can answer the findings together.
+Factoree first waits for the reviews to [settle](/reference/glossary/#settle), so one run can answer all findings together:
+
+- The wait ends when no [review app](/reference/glossary/#review-app) check is pending and 2 minutes pass without a new event. Each new event starts the 2 minutes again.
+- A review app check that stays pending holds the wait for at most 30 minutes.
+- Factoree skips the 2 minutes when a review app started the wait, every review app is done, nothing else is pending or failed, and no person asked for something.
+
+A [human decision](/reference/glossary/#human-decision) is a review that requests changes, a mention of Factoree, or a reply in Linear while the pull request is open. On GitHub it counts only from a person with write access.
 
 | Event | What Factoree does |
 |---|---|
-| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. A finding that Sayso proved needs no triage. When a person requests a change and names a finding, the person decides, whatever the triage says. |
+| A finding of a review app | A fresh reviewer agent does the [finding triage](/reference/glossary/#finding-triage). It keeps a finding only with a concrete defect, a rule and evidence. Factoree answers each dropped finding on the pull request. A proven finding of [Sayso](/guides/connect/sayso/), a review app that Factoree can connect to, needs no triage. |
+| A finding that a person names in a request | The person decides, whatever the triage says. |
 | A failed CI check | The run gets the output of the check. A check that also fails on the base starts nothing. |
-| A [human decision](/reference/glossary/#human-decision) | It goes to the run without triage and has no limit. |
+| A human decision | It goes to the run without triage. It does not count toward the limit of automatic follow-ups. |
 
-A human decision is a review that requests changes, a mention of Factoree, or a reply in Linear while the pull request is open. On GitHub it counts only from a person with write access.
-
-A [PR follow-up run](/reference/glossary/#pr-follow-up-run) then works on the branch of the pull request. It freezes a new contract, passes every check of a normal run and pushes one new commit. It never force-pushes. When a comment only asks a question, the run answers and ends as `ANSWERED`.
+A [PR follow-up run](/reference/glossary/#pr-follow-up-run) then works on the branch of the pull request. It freezes a new [validation contract](/concepts/run/validation-contract/), passes every check of a normal run and pushes one new commit. It never force-pushes. When a comment only asks a question, the run answers and ends as `ANSWERED`.
 
 **Automatic follow-ups per PR** limits the runs that review findings and failed CI checks start: 3 by default. A run for a base conflict does not count. At the limit, Factoree asks for your attention in Linear and on the pull request.
 
 ## Conflicts with the base branch
 
-When GitHub reports a conflict with the base branch, Factoree first tries a merge without an agent, and runs the stored checks on the result. When both succeed, it pushes the merge commit. When one fails, a PR follow-up run starts to resolve it. At `L4`, Factoree does the same when a rule asks for a branch that is up to date. It updates the branch only while the head is a commit that Factoree verified.
+When GitHub reports a conflict with the base branch, Factoree first tries a merge without an agent, and runs the stored checks on the result. When both succeed, it pushes the merge commit. When one fails, a PR follow-up run starts to resolve it. At the [autonomy level](/concepts/system/autonomy-levels/) `L4`, Factoree does the same when a rule asks for a branch that is up to date. It updates the branch only while the head is a commit that Factoree verified.
 
 ## Merge
 
@@ -75,10 +73,19 @@ Factoree moves an issue only while it still has the status that Factoree gave it
 
 Factoree never deploys, approves a deploy or rolls one back. For 14 days after the merge it reads the deployment status that GitHub reports. The deploy job must name an `environment:`, and the deployed commit must be on the base branch and contain the merge.
 
-- **Success:** Factoree posts it once per environment, "Deployed to `<env>` at commit `<sha>`.", and updates the proof pack.
-- **Failure:** Factoree posts the commit range and a link to the log, and moves the issue back from completed. Reply there to start a follow-up run.
+- **Success:** Factoree posts "Deployed to `<env>` at commit `<sha>`." in the agent session of the Linear issue, once per environment, and updates the [proof pack](/reference/glossary/#proof-pack).
+- **Failure:** Factoree posts the commit range and a link to the log in the same session, and moves the issue back from completed. Reply in the session to start a follow-up run.
 
-A deployment of the open pull request gives a [preview link](/reference/glossary/#pull-request-preview) in its text. The link is for people and is never evidence.
+When the CI of the repository deploys the open pull request, Factoree adds the [preview link](/reference/glossary/#pull-request-preview) to the text of the pull request. The link is for people and is never evidence.
+
+## See what Factoree is doing
+
+Factoree writes one check named `Factoree` on each head commit: the [state check](/reference/glossary/#state-check). It says what Factoree does now, why, and what comes next. It never fails, so it never blocks a merge. It needs the GitHub App permission `checks: write`. Without it, everything else works and the check is missing.
+
+<Shot
+  name="live/github-state-check"
+  alt="The check named Factoree on the pull request of FAC-107."
+/>
 
 ## What can go wrong
 
@@ -87,17 +94,8 @@ A deployment of the open pull request gives a [preview link](/reference/glossary
 | A follow-up run fails | It pushes nothing. Factoree posts the reason. |
 | Someone pushes to the branch during a follow-up run | The run stops. Factoree looks at the new head, and starts a new run when there is still something to answer. |
 | The pull request closes during a follow-up run | Factoree stops the run. |
+| GitHub refuses the state check | The check is missing, and the run does not fail. An owner must accept the permission `checks: write` on the installation page of the GitHub App. |
 | A webhook is lost | Factoree reads the pull request again after 6 hours without an event. |
-
-## In FAC-107
-
-The pull request of FAC-107 opened at `L3`, so a person merges it.
-
-At first, GitHub refused the state check, because an owner had not yet accepted a new permission of the GitHub App. The run did not fail. It recorded this event:
-
-> The GitHub App installation refused the Factoree check run on alternayte/anthology#36. An owner must accept the checks: write permission on the installation page.
-
-When a person merges the pull request, Factoree moves the issue to completed and starts to watch the deploys. If the person closes it instead, the issue goes back to its earlier status.
 
 ## Next
 

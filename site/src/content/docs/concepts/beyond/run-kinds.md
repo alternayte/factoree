@@ -13,9 +13,9 @@ One rule covers all of them: an agent claim is never evidence. Factoree runs the
 
 | Kind | What starts it | What it leaves when it succeeds |
 |---|---|---|
-| New run | A person delegates a Linear issue to Factoree. Error watch and QA sweeps also delegate an issue that they proved. | A new pull request. At L0 and L1, a report. |
+| New run | A person delegates a Linear issue to Factoree. Error watch and QA sweeps also delegate an issue that they proved. A merged setup delegates its [app-change issues](/reference/glossary/#app-change-issue). | A new pull request. At L0 and L1, a report. |
 | Follow-up run | A person replies in the agent session of a failed run, or after a failed deploy. Also error watch, when an error continues after its fix. | The same as a new run. |
-| Recovery run (Preview) | Factoree starts it by itself, once, after a fault outside the issue, the configuration and the change. | The same as a new run. |
+| Recovery run | Factoree starts it by itself, once, after a fault outside the issue, the configuration and the change. | The same as a new run. |
 | PR follow-up run | A finding of a review app, a failed CI check, a human decision, or a base conflict on an open Factoree pull request. | One new verified commit on that pull request, or an answer. |
 | Bring-current run | GitHub reports a merge conflict, or an L4 merge needs an up-to-date branch. | A merge commit of the base. No agent runs. |
 | Trial (Preview) | A workspace admin starts a benchmark. | A result on the benchmark page. It publishes nothing and posts nothing. |
@@ -51,6 +51,7 @@ A recovery run starts after these end reasons: `INTERNAL_ERROR`, `PROVIDER_UNREA
 
 It takes the human answers of the failed run and what is left of its cost cap. Factoree starts none when:
 
+- the failed run was a PR follow-up run or a bring-current run
 - the failed run was itself a recovery run
 - a human reply already started another run
 - the run has a pull request
@@ -95,7 +96,7 @@ A person can publish the last patch of a failed run as a draft pull request. Thi
 | [Retro](/concepts/beyond/retro/) | A schedule or a person | Nothing. It proposes findings. |
 | [Self retro](/concepts/beyond/retro/#self-retro) | A schedule or an install admin | Nothing. It proposes findings about Factoree. |
 | [Error watch](/concepts/beyond/error-watch/) (Preview) | Factoree, every 15 minutes, for an active product with an enabled error source | Creates Linear issues. It delegates the reproduced ones. |
-| [QA sweep](/concepts/beyond/qa-sweeps/) (Preview) | A schedule or a person | Creates and delegates Linear issues for proven, confirmed faults |
+| [QA sweep](/concepts/beyond/qa-sweeps/) | A schedule or a person | Creates and delegates Linear issues for proven, confirmed faults |
 | [Test review](/concepts/beyond/test-reviews/) (Preview) | A person, or a retro when the product allows it | Nothing. It proposes findings. |
 | Build-ahead | A new bootstrap key on the default branch, an accepted repository, a changed allow list or host credential, or a changed sandbox image, size or provider | A new warm snapshot. No agent runs. |
 
