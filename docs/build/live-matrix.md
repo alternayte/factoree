@@ -811,9 +811,9 @@ Spec: [`docs/specs/read-transcripts.md`](../specs/read-transcripts.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A run of a product with "Keep transcripts" on lists one transcript for each session that ended, with its role, attempt, size and time. | not run | by hand |  |  |  |  |  |
+| 1 | A run of a product with "Keep transcripts" on lists one transcript for each session that ended, with its role, attempt, size and time. | passed | by hand |  | 2026-12-30 | 0.52.5 | FAC-217, run fc467b99 with "Keep transcripts" on: the refiner, the implementer, the validator and the reviewer each ended one session, and the run page lists four transcripts with role, attempt, size and time | 0a0dc0a227bf336cf1a640ac6908ee6b40e8dac8 |
 | 2 | A Claude Code transcript opens as a timeline, and each tool call shows its time and how long it ran. | not run | by hand |  |  |  |  |  |
-| 3 | An opencode transcript opens as a timeline, and each tool call shows its time and how long it ran. | not run | by hand |  |  |  |  |  |
+| 3 | An opencode transcript opens as a timeline, and each tool call shows its time and how long it ran. | passed | by hand |  | 2026-12-30 | 0.52.5 | FAC-217, run fc467b99 on opencode: each tool call of the four transcripts shows its time and its duration, from 5 ms to 9.6 s in the implementer transcript | 0a0dc0a227bf336cf1a640ac6908ee6b40e8dac8 |
 | 4 | A transcript in the object store opens. After its object is deleted by hand, the page says that the stored object is gone. | not run | by hand |  |  |  |  |  |
 
 ## refiner-agent
@@ -1030,7 +1030,7 @@ Spec: [`docs/specs/run-visibility.md`](../specs/run-visibility.md).
 | 1 | The Runs list shows FAC-71 to FAC-73 with status, duration, cost and repairs. | not run | by hand |  |  |  |  |  |
 | 2 | The FAC-73 detail page shows three attempts, the browser assertion FAIL, PASS, FAIL, and the blocking finding of attempt 2. | passed | by hand |  | 2026-12-27 | 0.50.6 | run 8175415a (FAC-73) | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
 | 3 | An admin of the setup workspace opens `/temporal` and sees the run's workflow history. Everybody else gets 404. | passed | by hand |  | 2026-12-27 | 0.50.6 | run e60d47f0, and 404 with no sign-in | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
-| 4 | The Temporal UI shows no terminate or signal action. | not run | by hand |  |  |  |  |  |
+| 4 | The Temporal UI shows no terminate or signal action. | passed | by hand |  | 2026-12-30 | 0.52.5 | Temporal UI 2.56.0 on the install with DisableWriteActions true: the page of a running agentRunWorkflow shows no terminate and no signal action. The buttons Request Cancellation and More Actions are disabled, and the menu does not open | 29abe6e612e6a29da9b95d38fd2a907171d6c4c1 |
 
 ## run-workflow-structure
 
