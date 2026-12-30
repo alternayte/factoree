@@ -84,4 +84,4 @@ A sweep ends after 12 hours at the latest. The next one goes on with the areas t
 
 - [Run a QA sweep](/guides/background/qa-sweep/)
 - [Accounts for signed-in checks](/guides/configure/accounts/)
-- [Limits of a QA sweep](/reference/limits/#qa-sweep-preview)
+- [Limits of a QA sweep](/reference/limits/#qa-sweep)
