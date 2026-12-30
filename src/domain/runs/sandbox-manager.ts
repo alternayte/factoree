@@ -18,7 +18,8 @@ import { renderSkillLines, SKILL_DIRECTORIES, type SkillScope, type SkillSet } f
 import type { SkillResolution } from "./skill-registry.js";
 import type { SkillRoot } from "./skill-source.js";
 import { discoverSkills } from "./skill-source.js";
-import { RunConfigurationError } from "./run-configuration-error.js";
+import { OpenSpecWorkspaceError, resolveSpecConflicts } from "~/domain/openspec/openspec-workspace.js";
+import { MERGE_PREPARATION_MARK, RunConfigurationError } from "./run-configuration-error.js";
 import type { PreviewConfig, ProjectDefaults, ProjectRuntimeConfig, VerificationCommand } from "./project-runtime-config.js";
 import { toProjectRuntimeConfig } from "./project-runtime-config.js";
 import { readRepositoryConfig, readRepositoryInstructions } from "./repository-config-source.js";
@@ -1098,12 +1099,18 @@ export class SandboxManager {
       // installed from the head. The instructions, the skills and the baseline checkpoint read it.
       for (const { target, merge } of conflicted) {
         await applyConflictedMerge(sandbox, ref, merge);
+        try {
+          merge.files = await resolveSpecConflicts(sandbox, ref, merge.checkout.path, merge.files);
+        } catch (error) {
+          if (!(error instanceof OpenSpecWorkspaceError)) throw error;
+          throw new RunConfigurationError(`${MERGE_PREPARATION_MARK} ${error.message}`);
+        }
         // The merge tree replaces the worktree, so it takes the forward rewrite again.
         await rewriteRegistrySources(sandbox, ref, merge.checkout.path, mappings, "forward");
         const targetSpec = setTargets?.find((entry) => entry.repository === target.repository);
         await syncSubmodules(sandbox, ref, merge.checkout, targetSpec?.credential ?? input.repositoryCredential);
       }
-      const mergeConflicts: MergeConflict[] = conflicted.map(({ target, merge }) => ({
+      const mergeConflicts: MergeConflict[] = conflicted.filter(({ merge }) => merge.files.length > 0).map(({ target, merge }) => ({
         repository: target.repository,
         path: target.checkout.path,
         files: merge.files,

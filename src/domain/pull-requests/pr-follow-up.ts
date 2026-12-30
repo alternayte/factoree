@@ -611,6 +611,11 @@ const changeSetSection = (changeSet: PrChangeSet): string[] => [
   "",
 ];
 
+/** DI-21.739. A main spec of OpenSpec. Factoree resolves its conflict before the agent starts, when it writes `openspec/` there. */
+const isOpenSpecSpec = (file: string): boolean => /^openspec\/specs\/.+\/spec\.md$/.test(file);
+
+const OPENSPEC_CONFLICT_LINE = "Factoree resolves a conflict under openspec/specs/ itself. Change such a file only when it still holds a conflict marker.";
+
 /** Slice 4. The work item section of a PR follow-up run that finishes a bring-current update. */
 const baseUpdateSection = (baseBranch: string, baseSha: string, update: PrBaseUpdate): string[] => [
   `## The base branch ${baseBranch} moved`,
@@ -622,6 +627,7 @@ const baseUpdateSection = (baseBranch: string, baseSha: string, update: PrBaseUp
     ? [
         "The merge conflicts in these files. Each one holds conflict markers. Resolve every conflict, and keep the intent of both sides:",
         ...update.conflicts.map((file) => `- ${file}`),
+        ...(update.conflicts.some(isOpenSpecSpec) ? ["", OPENSPEC_CONFLICT_LINE] : []),
       ]
     : [
         "The merge is clean, and the frozen checks failed on it. Repair the change so that every check passes on the new base:",
@@ -633,7 +639,7 @@ const baseUpdateSection = (baseBranch: string, baseSha: string, update: PrBaseUp
 /** Slice 4. The repair finding lines the first implementer attempt of a base follow-up receives. */
 export const baseUpdateFindingLines = (update: PrBaseUpdate): string[] =>
   update.conflicts.length > 0
-    ? update.conflicts.map((file) => `The merge of the new base conflicts in ${file}. Resolve the conflict in it.`)
+    ? update.conflicts.map((file) => `The merge of the new base conflicts in ${file}. ${isOpenSpecSpec(file) ? OPENSPEC_CONFLICT_LINE : "Resolve the conflict in it."}`)
     : [`The frozen checks failed after the merge of the new base: ${oneLine(update.failure ?? "A check failed.", MAX_FINDING_BODY_CHARACTERS)}`];
 
 /** DI-21.303. The conflicted merge a PR follow-up run starts on: the pull request, the base branch and the conflicted files. */
