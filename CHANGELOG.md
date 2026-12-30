@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.6] - 2026-12-30
+
 ### Fixed
 
 - Factoree runs the verify command `build` on the old code before the checks, as it does on the change (DI-21.729). Before, a check that needs the build output, such as `dotnet test --no-build`, failed on the old code for the missing build, and started a Not proven round.
