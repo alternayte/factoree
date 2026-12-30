@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A criterion about the state of a service, such as a database row, is checked with the probe of the repository (DI-21.736). Before, the refiner did not know the probes and wrote a shell script of its own. Factoree now also starts the app before each probe check.
+
 ## [0.52.6] - 2026-12-30
 
 ### Fixed

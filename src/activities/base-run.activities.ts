@@ -19,7 +19,6 @@ import type { ValidationContract, ValidationAssertion } from "~/domain/validatio
 import type { ValidationContractStore, ValidationPlanStore, StoredValidationContract } from "~/domain/validation/validation-contract-store.js";
 import {
   checkNotProvenRewrite,
-  isCommandSetupStep,
   planKindForMethod,
   type ValidationPlan,
   type ValidationPlanEntry,
@@ -150,9 +149,8 @@ export const testSecretsOf = async (secrets: SecretStore, tenantId: string, prod
   return environment;
 };
 
-/** True when an entry needs the preview: an http or browser entry, or a probe with an http setup step. */
-const entryNeedsPreview = (entry: ValidationPlanEntry): boolean =>
-  entry.kind === "http" || entry.kind === "browser" || (entry.kind === "probe" && (entry.setup ?? []).some((step) => !isCommandSetupStep(step)));
+/** True when an entry needs the running app: an http or a browser entry, or a probe, whose state the app writes (DI-21.736). */
+const entryNeedsPreview = (entry: ValidationPlanEntry): boolean => entry.kind !== "command";
 
 /** The redacted base evidence of one outcome: its result, its reason and the metadata of each artefact. */
 const evidenceOf = (outcome: AssertionOutcome): Record<string, unknown> => ({

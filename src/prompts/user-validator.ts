@@ -5,7 +5,7 @@ import { imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@19";
+export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@20";
 
 export interface UserValidatorPromptFields {
   goal: string;
@@ -191,6 +191,8 @@ export const renderUserValidatorPrompt = (fields: UserValidatorPromptFields): st
             "Each probe reads the state of a service of this sandbox. A probe entry names one and gives its input. Read its description for what the input is.",
             ...(fields.probes ?? []).map((line) => `- ${line}`),
             "Use a probe entry, not a command, to observe a service state: a row, a key or a message. Do not guess how to read a service yourself.",
+            "When the check of an assertion is `probe <name>: ...`, write a probe entry with that probe.",
+            "Factoree starts the app before a probe entry when the repository has an enabled preview, so start no app in a setup step.",
           ].join("\n"),
     ),
     section(

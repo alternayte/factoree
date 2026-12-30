@@ -245,6 +245,8 @@ export interface ProposeRefinementActivityInput {
   egress?: EgressFacts | null;
   /** GitHub issue 93, DI-21.192. The proven verify commands. Absent in an old history. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /** DI-21.736. The probes a check may name. Absent in an old history and when none. */
+  probes?: Array<{ name: string; description: string }>;
   /**
    * Issue #39, DI-21.66. The most criteria the proposal may hold, the Product setting. Absent in
    * a history recorded before the setting existed, where the cap was 20.
@@ -659,6 +661,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         skills: input.skills,
         egress: input.egress ?? null,
         ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: input.verifyCommands }),
+        ...((input.probes ?? []).length === 0 ? {} : { probes: (input.probes ?? []).map((probe) => `${probe.name}: ${probe.description}`) }),
         ...((input.humanDecisions ?? []).length === 0 ? {} : { humanDecisions: input.humanDecisions }),
         ...((input.failedChecks ?? []).length === 0 ? {} : { failedChecks: (input.failedChecks ?? []).map(({ key, name }) => ({ key, name })) }),
         ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),

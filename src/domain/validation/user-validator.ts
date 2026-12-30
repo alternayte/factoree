@@ -831,10 +831,8 @@ const validate = async (
     forYourEye.length > 0 ||
     pendingAssertions.some((assertion) => {
       const kind = planKindForMethod(assertion.method);
-      // docs/specs/proof-without-a-page.md. A probe entry with an http setup step sends it to the preview.
-      const entry = planEntries.get(assertion.id);
-      const probeHttp = entry?.kind === "probe" && (entry.setup ?? []).some((step) => !isCommandSetupStep(step));
-      return needsPreview(kind) || probeHttp;
+      // docs/specs/proof-without-a-page.md, DI-21.736. The app writes the state that a probe reads, so it runs for every probe entry.
+      return needsPreview(kind) || planEntries.get(assertion.id)?.kind === "probe";
     });
 
   const previewMisconfigured = input.preview === null || !input.preview.enabled;
@@ -903,7 +901,7 @@ const validate = async (
         let attachedLog = false;
         for (const assertion of remainingAssertions) {
           const kind = planKindForMethod(assertion.method);
-          if (!needsPreview(kind)) continue;
+          if (!needsPreview(kind) && planEntries.get(assertion.id)?.kind !== "probe") continue;
           const artifacts: EvidenceArtifact[] = [];
           if (!attachedLog) {
             artifacts.push(consoleArtifact(`preview:${assertion.id}`, redactedLog));
