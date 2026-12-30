@@ -1215,7 +1215,7 @@ Spec: [`docs/specs/signal-source-headers.md`](../specs/signal-source-headers.md)
 | 2 | A Sentry source with `Authorization: Sentry-Bearer {secret:...}` passes the connection test. | not run | by hand |  |  |  |  |  |
 | 3 | A Datadog source with two key headers passes the connection test. | not run | by hand |  |  |  |  |  |
 | 4 | A bearer source from 0.45.0 works after the upgrade with no edit, and its form shows the `Authorization` header. | not run | by hand |  |  |  |  |  |
-| 5 | A query with `{since_epoch_ms}` and `{until_epoch_ms}` shows both as numbers in the connection test. | not run | by hand |  |  |  |  |  |
+| 5 | A query with `{since_epoch_ms}` and `{until_epoch_ms}` shows both as numbers in the connection test. | passed | by hand |  | 2026-12-30 | 0.52.5 | Connection test on the install with a query of a public MCP server and the arguments {since_epoch_ms} and {until_epoch_ms}: the test shows 1798586173951 and 1798598872450 as numbers, and the server reports both as integers. The tool takes no such argument, so the query itself answers an error | 37a7743c81240b679099b2fbe94b3664661b7f61 |
 | 6 | The secret value appears in no retro event, no worker log line, no API answer and no file of the sandbox. | not run | by hand |  |  |  |  |  |
 
 ## skill-registry
