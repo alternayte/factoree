@@ -26,7 +26,7 @@ Some tickets need a fact that only a person has, such as a phone number. The ref
 - A question about a choice that Factoree can make with a reason.
 
 ## How I know it works
-- A c-dash ticket that says "The ticket does not hold the number. Ask me for it." posts one Linear question with that sentence, and the run waits in `WAITING_FOR_INPUT`.
+- A c-dash ticket that needs a phone number and says "The ticket does not hold the number. Ask me for it." posts one Linear question that quotes the sentence that needs the number, and the run waits in `WAITING_FOR_INPUT`.
 - After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it.
 - The proof pack lists the answer in the context as a human decision.
 - A ticket that leaves only a choice open, such as the place of a line on a page, posts no question.
