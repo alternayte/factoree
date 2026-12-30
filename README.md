@@ -52,7 +52,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
-- `run-visibility`: [Run visibility](docs/specs/run-visibility.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)
 - `sayso-integration`: [Sayso integration](docs/specs/sayso-integration.md)
