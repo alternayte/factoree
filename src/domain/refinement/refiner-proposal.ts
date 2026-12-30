@@ -256,6 +256,11 @@ const runnable = (method: ValidationMethod, target: string | null): boolean => {
   return method === "command" || method === "test";
 };
 
+/** DI-21.738. The `command` targets of a proposal that are shell text. A probe target names a probe, so no shell reads it. */
+export const shellTargetsOf = (proposal: Pick<RefinerProposal, "criteria">): string[] => [
+  ...new Set(proposal.criteria.filter((criterion) => criterion.method === "command").map((criterion) => (criterion.target ?? "").trim()).filter((target) => target !== "" && !target.startsWith("probe "))),
+];
+
 export interface GatedRefinement {
   /**
    * Criteria that freeze: each stated one whose quote the ticket holds, and each implied one whose
@@ -331,6 +336,8 @@ export const gateRefinerProposal = (
   proposal: RefinerProposal,
   ticketText: string,
   repository: GateRepository,
+  /** DI-21.738. The `command` targets that the shell of the sandbox cannot parse. None of them runs. */
+  unparseable: ReadonlySet<string> = new Set(),
 ): GatedRefinement => {
   const accepted: ValidationCriterion[] = [];
   const implied: ValidationCriterion[] = [];
@@ -363,7 +370,7 @@ export const gateRefinerProposal = (
       fate("for_your_eye");
       return;
     }
-    if (!runnable(criterion.method, criterion.target)) {
+    if (!runnable(criterion.method, criterion.target) || (criterion.method === "command" && unparseable.has(route))) {
       unverifiable.push(statement);
       unchecked.push(statement);
       if (criterion.visible) unproven.push(statement);

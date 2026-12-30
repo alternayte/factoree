@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A criterion about the state of a service, such as a database row, is checked with the probe of the repository (DI-21.736). Before, the refiner did not know the probes and wrote a shell script of its own. Factoree now also starts the app before each probe check.
 - A review is not lost when a medium or low finding names no requirement (DI-21.737). Before, the run ended `REVIEW_UNAVAILABLE`.
+- Factoree checks that the shell can parse each command check before it freezes (DI-21.738). Before, a check with an unbalanced quote used the whole repair budget, because no change could pass it.
 
 ## [0.52.6] - 2026-12-30
 

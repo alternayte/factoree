@@ -201,6 +201,29 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(recorded[0]?.idempotencyKey).toBe("run:run-1:refiner:answers-1");
   });
 
+  // DI-21.738. Live on movie-go-graph: a check with an unbalanced quote froze, and no change could pass it.
+  it("asks once for a check that the shell can parse, and never freezes one that it cannot", async () => {
+    const broken = 'node -e "if(/[`]/.test(s))process.exit(1)"';
+    const withTarget = (target: string) =>
+      JSON.stringify({ criteria: [{ statement: "A failed delivery is retried.", origin: "stated", quote: "is never retried", method: "command", target }], questions: [], patterns: [] });
+    const start = (corrected: string) => {
+      const runner = new FakeRunner("claude");
+      const built = build({ trees: ["a".repeat(40)], proposal: () => (runner.resumes.length === 0 ? withTarget(broken) : withTarget(corrected)) }, runner);
+      const answer = built.sandbox.onExec!;
+      built.sandbox.onExec = (command) =>
+        command.file === "bash" && command.args[2] === broken ? { exitCode: 2, stdout: "", stderr: "unexpected EOF while looking for matching ``'" } : answer(command);
+      return built;
+    };
+    const fixed = start("npm run check");
+    expect((await run(fixed.activities, input)).accepted.map((criterion) => criterion.target)).toEqual(["npm run check"]);
+    expect(fixed.runner.resumes).toHaveLength(1);
+    expect(fixed.runner.resumes[0]?.prompt).toContain("unexpected EOF");
+
+    const kept = start(broken);
+    expect((await run(kept.activities, input)).accepted).toEqual([]);
+    expect(kept.runner.resumes).toHaveLength(1);
+  });
+
   it("names the probes of the repository to the refiner", async () => {
     const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: proposalOf(1) });
     await run(activities, { ...input, probes: [{ name: "db", description: "Runs one SQL query." }] });
