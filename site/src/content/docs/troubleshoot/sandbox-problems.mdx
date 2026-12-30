@@ -14,7 +14,7 @@ Open **Install settings > Sandbox providers** first. Each provider shows its bad
 
 ### Every provider is full
 
-**What you see.** A run stays in `PREPARING`, and Linear shows "Every sandbox provider this run may use runs its limit of live sandboxes".
+**What you see.** A run stays in `PREPARING`, and Linear shows "No sandbox provider this run may use can start a sandbox now".
 
 **What it means.** A run reserves 3 slots of its provider, and 3 times its sandbox memory when the provider has a memory budget. A provider with a limit below 3 never takes a run. Factoree already deletes retained sandboxes, the oldest first, to make room.
 

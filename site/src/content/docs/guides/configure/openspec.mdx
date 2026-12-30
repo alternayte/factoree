@@ -2,7 +2,7 @@
 title: Use OpenSpec
 description: "Keep a specification in the repository that each run reads, and that each run updates with what it proved."
 since: 0.42.0
-specs: [openspec, openspec-design-record]
+specs: [openspec]
 sidebar:
   order: 12
 ---
@@ -42,7 +42,7 @@ No agent writes these files. The proof pack lists each scenario with the criteri
 |---|---|
 | `proposal.md` | The link to the issue, one sentence with the reason, and the list of requirements |
 | `specs/<capability>/spec.md` | The requirements that the change adds, modifies or removes |
-| `design.md` | The context, the goals and non-goals, the decisions and the risks. It exists only when there is something to write: a decision, a risk, a non-goal, or a document with authority that the run read |
+| `design.md` (Preview) | The context, the goals and non-goals, the decisions and the risks. It exists only when there is something to write: a decision, a risk, a non-goal, or a document with authority that the run read |
 
 A follow-up run on the pull request updates the same change. One pull request gives one entry in the archive.
 

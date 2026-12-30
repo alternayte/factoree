@@ -8,31 +8,18 @@ import { Steps } from "@astrojs/starlight/components";
 
 You give Factoree work when you delegate a Linear issue to it. Factoree builds the [validation contract](/reference/glossary/#validation-contract) of the [run](/reference/glossary/#run) from the text of that issue. The quality of the issue decides the quality of the pull request.
 
-## Delegate an issue
+## What not to delegate
 
-<Steps>
-
-1. Create the issue in the Linear team of the [product](/reference/glossary/#product). The team decides the product.
-2. Write the goal and the acceptance criteria.
-3. Add a "blocks" relation for each issue that must merge first.
-4. Delegate the issue to Factoree, the app user in the list of assignees.
-
-5. Read the first messages in the agent session. When the product has several repositories, Factoree names the one that it chose from the issue and the reason.
-
-</Steps>
-
-Factoree moves the issue to the first started state of the team. It does not move an issue that is already started, or that is in triage, completed or canceled.
+Do not delegate a whole new app. Factoree verifies a change with the checks of the repository, and an empty repository has none. Build a small skeleton first. See [Set up a repository](/guides/configure/set-up-a-repository/).
 
 ## What a good issue holds
 
 - **A goal.** State the behavior that must change. The title is part of the goal.
 - **Acceptance criteria.** A test, a command, an HTTP request or a browser page must be able to check each one.
 - **The source of each criterion.** When a design doc exists, quote each criterion from it, with the section.
-- **A small number of requirements.** The default limit is 20 criteria for one run.
+- **A small number of acceptance criteria.** The default limit is 20 for one run.
 - **One repository**, when the work allows it.
 - **No open question.** Each open question stops the run until a person answers.
-
-Factoree freezes a criterion only when a sentence of the issue states it or directly implies it. It drops a criterion that adds new behavior, and lists it in the pull request as not built. So write each behavior that you want. A criterion that no automatic check can prove does not freeze. The implementer and the reviewer still get it as a requirement. When no other criterion is left, Factoree uses the criteria of the issue as they are, and the run ends with `VALIDATION_MANUAL_REQUIRED` if no check can prove one of them. For a criterion about the look of a page, the pull request also shows a screenshot, and you judge it.
 
 Use these headings. Factoree reads each one as a section:
 
@@ -53,27 +40,37 @@ The library page shows the wrong count of titles.
 
 The section `Open questions` also exists. Factoree asks each item of it in Linear. It also asks each line that ends with a question mark in the goal section, the constraints or the acceptance criteria. Remove a question that already has an answer.
 
-Without a section for acceptance criteria, the refiner derives the criteria from the goal, and each one must still come from a sentence of the issue.
+Without a section for acceptance criteria, the [refiner](/reference/glossary/#refiner), the agent that turns the issue into criteria, derives them from the goal.
 
 Factoree reads the images, the links and the comments that exist when you delegate. It removes HTML comments and invisible characters from the text first. Write each requirement as visible text.
 
-## What not to delegate
+### What becomes of each criterion
 
-Do not delegate a whole new app. Factoree verifies a change with the checks of the repository, and an empty repository has none. Build a small skeleton first. See [Set up a repository](/guides/configure/set-up-a-repository/).
+Factoree freezes the criteria before the work starts: they become part of the contract that it checks the run against.
 
-## From a design doc to issues
+| The criterion | What Factoree does |
+|---|---|
+| A sentence of the issue states it or directly implies it | Freezes it |
+| It adds new behavior | Does not build it, and lists it in the pull request as not built. So write each behavior that you want. |
+| No automatic check can prove it | Gives it to the implementer and the reviewer as a requirement |
+| It is about the look of a page | Also shows a screenshot in the pull request, and you judge it. The repository needs a [preview](/guides/configure/write-config-yaml/) for this. |
 
-1. Review the design doc until a builder can build from it with no question to the author.
-2. Commit the doc in the repository.
-3. Split the doc into issues with a small number of requirements each.
-4. Add the "blocks" relations.
-5. Delegate every issue. A blocked one waits.
-6. Review and merge each pull request.
-7. Check each merged pull request against the requirements of its issue.
+When no criterion with a check is left, Factoree uses the criteria of the issue as they are. If it finds no check for one of them, the run ends with `VALIDATION_MANUAL_REQUIRED`. Rewrite that criterion as a command, an HTTP response or a page state, and delegate the issue again.
 
-[Speccy](https://github.com/alternayte/speccy) is one example of a tool for this work. It reviews a design doc, splits it into work items, sends them to Linear and checks the code against each requirement.
+## Delegate an issue
 
-The last step is not a repeat of the work of Factoree. Factoree proves that the patch passes the checks of the repository and the frozen contract. A check against the design doc proves that the code covers each requirement of the doc. You need both.
+<Steps>
+
+1. Create the issue in the Linear team of the [product](/reference/glossary/#product). The team decides the product.
+2. Write the goal and the acceptance criteria under the [headings above](#what-a-good-issue-holds).
+3. Add a "blocks" relation for each issue that must merge first.
+4. Open the assignee menu of the issue and choose Factoree, the app user. Linear then shows Factoree as the delegate, and you stay the assignee.
+
+5. Open the agent session of Factoree in the activity of the issue, and read the first messages. When the product has several repositories, Factoree names the one that it chose from the issue and the reason. If the repository is wrong, [stop the run](/guides/work/stop-draft-retry/), name the correct one in the issue and delegate it again.
+
+</Steps>
+
+Factoree moves the issue to the first started state of the team. It does not move an issue that is already started, or that is in triage, completed or canceled.
 
 ## How Factoree chooses the repository
 
@@ -94,13 +91,35 @@ Merge the pull requests in the order that Factoree gives. The provider of an int
 
 ## Delegate a blocked issue
 
-You can delegate an issue before its blockers are done. The run waits as `WAITING_FOR_BLOCKERS`. It holds no run slot and no sandbox. Linear shows "Waiting for FAC-106 to complete. Factoree starts this issue when it does."
+You can delegate an issue before its blockers are done. The run waits as `WAITING_FOR_BLOCKERS`. It holds no [run slot](/concepts/system/queues-and-limits/) and no sandbox. Linear shows "Waiting for FAC-106 to complete. Factoree starts this issue when it does."
 
 The run starts when each blocker is completed or canceled. Factoree reads the blockers each minute. To start now, remove the relation in Linear. When the pull request of a blocker closes without a merge, Factoree says so and continues to wait.
 
 ## Lower the autonomy of one issue
 
-Add the label `factoree:l0`, `factoree:l1` or `factoree:l2` before you delegate. A label can only lower the level. With `factoree:l0`, Factoree reads the code and writes a report, and it changes nothing. See [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/).
+Add one of these labels before you delegate. A label can only lower the level.
+
+| Label | What Factoree does |
+|---|---|
+| `factoree:l0` | Reads the issue and collects the context, and posts a report. It changes nothing. |
+| `factoree:l1` | Makes and checks the change, and posts the result. It opens no pull request. |
+| `factoree:l2` | Makes and checks the change, and opens a draft pull request. |
+
+See [Autonomy and risk caps](/guides/configure/autonomy-and-risk-caps/).
+
+## From a design doc to issues
+
+1. Review the design doc until a builder can build from it with no question to the author.
+2. Commit the doc in the repository.
+3. Split the doc into issues with a small number of requirements each.
+4. Add the "blocks" relations.
+5. Delegate every issue. A blocked one waits.
+6. Review and merge each pull request.
+7. Check each merged pull request against the requirements of its issue.
+
+[Speccy](https://github.com/alternayte/speccy) is one example of a tool for this work. It reviews a design doc, splits it into work items, sends them to Linear and checks the code against each requirement.
+
+The last step is not a repeat of the work of Factoree. Factoree proves that the patch passes the checks of the repository and the frozen criteria. A check against the design doc proves that the code covers each requirement of the doc. You need both.
 
 ## Next
 

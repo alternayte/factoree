@@ -11,15 +11,15 @@ The example is the issue FAC-107, "Library count is wrong for one title and for 
 
 ## 1. A person delegates the issue
 
-A person opens the issue in Linear and delegates it to Factoree. Factoree answers in the thread of the issue: "Factoree accepted the work and started a Run." It then moves the issue to the first started status of the team. An issue in triage stays where it is.
+A person opens the issue in Linear and delegates it to Factoree. Factoree answers in the thread of the issue: "Factoree accepted the work and started a Run." It then moves the issue to the first status of the team with the type "started", such as In Progress. It does not move an issue in triage.
 
 ## 2. Factoree reports its progress in Linear
 
-Factoree reads the issue and the code, and freezes the criteria before the implementer starts. It posts each step in the same thread. It also asks there, when only a person can decide.
+Factoree reads the issue and the code, and writes the acceptance criteria: the statements that the change must meet. It freezes them before the implementer, the agent that writes the code, starts. It posts each step in the same thread. It also asks there, when only a person can decide.
 
 ## 3. The run page shows the work
 
-An agent changes the code in a sandbox. Factoree then checks the change in a new sandbox that the agent did not touch. The run page shows the facts of the run and each stage. This run needed no repair and cost $0.04 in model fees.
+An agent changes the code in a sandbox. Factoree then checks the change in a new sandbox that the agent did not touch. The run page shows the facts of the run and the time of each stage. For example, `prepare_check_sprite` is the preparation of the new sandbox, and `base_run` runs the checks on the code before the change. This run needed no repair and cost $0.04 in model fees.
 
 <Shot
   name="run-page"
@@ -29,17 +29,17 @@ An agent changes the code in a sandbox. Factoree then checks the change in a new
 
 ## 4. Each criterion has a result
 
-Factoree runs the check of each criterion and records the result per attempt. In this run, all five criteria passed in attempt 1. Factoree also ran the same checks on the base commit. Four of them failed there, so they prove the change. The fifth passed there, because the text "2 titles" was correct before. When a check fails after the change, Factoree gives the failure to the implementer for a [repair](/concepts/run/repair/).
+Factoree runs the check of each criterion and records the result per attempt. The run page calls these checks assertions. In this run, all five criteria passed in attempt 1. Factoree also ran the same checks on the base commit. Four of them failed there, so they prove the change. The fifth passed there, because the text "2 titles" was correct before. When a check fails after the change, Factoree gives the failure to the implementer for a [repair](/concepts/run/repair/).
 
 <Shot
   name="run-criteria"
   alt="The five assertions of the run for FAC-107, each with its statement and the result PASS."
-  caption="Each criterion has a result and evidence."
+  caption="The result of each criterion in attempt 1."
 />
 
 ## 5. Factoree opens the pull request
 
-When all checks pass, Factoree publishes the patch that it checked. The body of the pull request says what changed, where to look first, each criterion with its result, and what Factoree did not prove.
+When all checks pass, Factoree publishes the patch that it checked. The body of the pull request says what changed, where to look first, each criterion with its result, and what Factoree did not prove. In this run, that part names five fakes: services that stand in for an external API in the sandbox.
 
 <Shot
   name="live/github-pr"
@@ -49,11 +49,11 @@ When all checks pass, Factoree publishes the patch that it checked. The body of 
 
 ## 6. The proof pack arrives in Linear
 
-The proof pack starts with the description of the change and the link of the pull request. The items that need your attention come next, then the visual evidence and the checks. A link opens `proof-pack.json`, which holds all facts.
+The [proof pack](/reference/glossary/#proof-pack) is the report of Factoree on the Linear issue: what changed, and the evidence that it works. It starts with the description of the change and the link of the pull request. The items that need your attention come next, then the visual evidence and the checks. A link opens `proof-pack.json`, which holds all facts.
 
 ## 7. Factoree follows the pull request
 
-The check `Factoree` on the pull request says what Factoree does now, why, and what comes next. It never fails, so it never blocks a merge. A finding of a review app, a failed CI check, a request of a person or a conflict with the base branch can start a follow-up run. That run pushes a new verified commit to the same pull request, or it answers and pushes nothing.
+The check `Factoree` on the pull request says what Factoree does now, why, and what comes next. It never fails, so it never blocks a merge. A finding of a review app, a failed CI check, a request of a person or a conflict with the base branch can start a follow-up run, a new run on the same pull request. A review app is a GitHub App that reviews pull requests, such as Sayso. The follow-up run pushes a new verified commit, or it answers and pushes nothing.
 
 <Shot
   name="live/github-state-check"
@@ -65,7 +65,7 @@ The check `Factoree` on the pull request says what Factoree does now, why, and w
 
 A person reviews the pull request and merges it. Factoree then moves the issue to a completed status, if nobody changed the status in the meantime. It reports the deploys of the merged change for 14 days.
 
-The page **Pull requests** lists the pull requests that Factoree published, with the state, the time from the delegation and the cost up to the merge.
+The page **Pull requests** lists the pull requests that Factoree published, with the state and the time from the delegation.
 
 <Shot
   name="pull-requests-list"
@@ -76,5 +76,5 @@ The page **Pull requests** lists the pull requests that Factoree published, with
 ## Next
 
 - [How a run works](/concepts/run/overview/): the same path with each rule.
-- [First run](/start/first-run/): do it on your own install.
+- [Delegate the first issue](/start/first-run/): do it on your own install.
 - [Review a pull request](/guides/work/review-a-pull-request/): what to read before you merge.

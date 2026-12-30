@@ -7,7 +7,7 @@ sidebar:
   order: 1
 ---
 
-`.factoree/config.yaml` tells Factoree how to build, start and check one repository. A setup run writes it and opens a pull request with it. A run reads the file from the commit that it starts from. An unknown key makes the file invalid, and the message names the key.
+`.factoree/config.yaml` tells Factoree how to build, start and check one repository. A setup run writes it and opens a pull request with it. A run reads the file from the commit that it starts from. An unknown key makes the file invalid, and the message names the key. The block `agents` is the exception: Factoree accepts it and ignores it.
 
 ## Example
 

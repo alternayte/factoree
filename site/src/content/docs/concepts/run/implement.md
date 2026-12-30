@@ -48,7 +48,7 @@ It must not:
 - push to a git remote,
 - write to a reference repository,
 - work around a host that the sandbox refuses, for example with a copy of a package,
-- change files in `openspec/`, when OpenSpec is on. Factoree writes them. (Preview)
+- change files in `openspec/`, when OpenSpec is on. Factoree writes them.
 
 When the change also needs a repository outside the run, the implementer names it. Factoree lists it as not built.
 

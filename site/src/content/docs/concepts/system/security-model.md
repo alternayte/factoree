@@ -27,7 +27,7 @@ flowchart LR
 | Boundary | What holds it |
 |---|---|
 | Internet to API | Factoree checks the signature of each Linear and GitHub webhook before it uses the content. |
-| Person to UI and API | Sign-in with Linear. Only a member of a connected workspace gets in. Factoree reads the membership at sign-in, so [remove a person who leaves](/operate/manage-access/). |
+| Person to UI and API | Sign-in with Linear. Only a member of a connected workspace gets in. Factoree reads the members at each sign-in and every 15 minutes, so a person who [leaves the workspace](/operate/manage-access/) loses access. |
 | Agent to the control plane | The agent runs at the sandbox provider, not on the machine of the worker. |
 | Agent to the network | The sandbox provider blocks each host that is not on the [allow list](/concepts/system/egress-and-credentials/). |
 | Agent to GitHub | No credential with write access enters a sandbox, and the checkout there has no push URL. The worker pushes from its own clean checkout. |
@@ -80,7 +80,7 @@ A person who can write in an issue, a comment or a linked page can try to give i
 - Change the frozen criteria after the implementer starts.
 - Raise the autonomy level with a label or a text.
 - Make Factoree follow a link to any site. It follows only a Linear issue, an issue, pull request or file on GitHub in a repository of the product, and a link to a configured context source.
-- Hide text from you in an issue, a comment on it, or an issue or pull request that it links. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. (Preview) It does not do this for a linked file on GitHub, a document of a context source, or a review or comment on a pull request of Factoree.
+- Hide text from you in an issue, a comment on it, or an issue or pull request that it links. Factoree removes HTML comments and invisible characters before an agent reads the text, and reports what it removed. It does not do this for a linked file on GitHub, a document of a context source, or a review or comment on a pull request of Factoree.
 
 **What the attacker can do**
 
@@ -98,7 +98,7 @@ For these reasons, a person must read the change. Keep the default level at `L2`
 - **The preview is public.** The address of a preview has a random name and no sign-in while the sandbox lives. Use test data.
 - **An open link has no end date.** With the object store, a screenshot or a video opens for each person who has its link. Evidence retention deletes videos, and never screenshots.
 - **On Fly Sprites, the coding agents are not owned by root.** A session there can change them in its own sandbox. On Kiln and E2B it cannot.
-- **The scripts of a check come from the patch.** Factoree marks a change to such a file. By default, it then holds the automatic merge. With **Changes to checks** on **Allow**, it only lists the file. (Preview)
+- **The scripts of a check come from the patch.** Factoree marks a change to such a file. By default, it then holds the automatic merge. With **Changes to checks** on **Allow**, it only lists the file.
 - **At `L4`, a change can merge with no person.** Your branch rules are then the last gate. See [Autonomy levels](/concepts/system/autonomy-levels/).
 
 ## What you protect

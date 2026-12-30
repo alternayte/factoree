@@ -32,7 +32,7 @@ To keep the work of the failed run, reply `publish as draft` or click **Publish 
 
 **What you see.** Linear says that Factoree starts one recovery run and that you do not need to reply.
 
-**What it means.** The fault is outside the issue, the configuration and the change. This feature is a preview. When Linear names no recovery run, first read the message: it can name something that a person must change, such as a configuration that blocked a check. Factoree also starts none for a change set, for a run that has a pull request, and for a run that spent its cost cap.
+**What it means.** The fault is outside the issue, the configuration and the change. When Linear names no recovery run, first read the message: it can name something that a person must change, such as a configuration that blocked a check. Factoree also starts none for a change set, for a run that has a pull request, and for a run that spent its cost cap.
 
 **What to do.** Wait for the recovery run if Linear names one. When it fails too, Linear says "The run failed, and its recovery run failed too. Factoree starts no third run." Then read the cause on the run page:
 
@@ -56,9 +56,9 @@ The message names the key and the rule. Correct the file on the default branch. 
 
 The message holds the output of the command. When the output names a host, check the hosts in the box "Why it ended". A bootstrap that runs longer than 30 minutes fails too. Run the command in a clean checkout with the same tools to repeat the failure.
 
-### `Repair validator_runner in .factoree/config.yaml`
+### `The Product selects the validator runner "…", which is not registered.`
 
-Also with `reviewer_runner`. Ignore this part of the message. The product selects the runner of each role, and Factoree ignores the `agents` block of the file. Read the rest of the message, and correct the runner, the model or its credential on the product page.
+Also with `reviewer runner`. The message lists the registered runners. Choose one of them for the role in **Agents per role** on the product page.
 
 ### `Factoree could not mint a GitHub credential for installation …`
 

@@ -31,7 +31,7 @@ A workspace admin starts a setup from the product page. Factoree also starts one
 - **After app changes.** Every app-change issue of a setup ended, and at least one of their pull requests merged.
 - **After a sandbox fault.** A preparation step or a check of a run ran out of memory or disk.
 
-One setup runs per repository at a time. A setup waits up to 6 hours for room on a sandbox provider. It does not count toward **Parallel runs**.
+One setup runs per repository at a time. A setup waits up to 6 hours for room on a sandbox provider before the agent session, and up to 6 hours again before the proof. It does not count toward **Parallel runs**.
 
 ## The agent proposes
 

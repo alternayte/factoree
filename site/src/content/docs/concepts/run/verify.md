@@ -28,7 +28,7 @@ flowchart TD
 
 1. It deletes the [check sandbox](/reference/glossary/#check-sprite) of the attempt before, if there was one.
 2. It builds a new one from the base commit, with `.factoree/config.yaml` of the base commit. So the patch cannot change the commands that judge it.
-3. It applies the patch, captures it again in this sandbox and compares the hash. So the checks judge exactly the captured change.
+3. It applies the patch, captures it again in this sandbox and compares the hash. So the checks judge exactly the captured change, and Factoree later publishes that same patch.
 4. It starts the services and runs the bootstrap.
 5. It runs each command of `verify`, in the order of the configuration (`VERIFYING`). It runs all of them, also after a failure, so a repair gets every problem at once.
 

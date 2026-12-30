@@ -14,22 +14,18 @@ After the checks pass, Factoree publishes exactly the patch that passed them. It
 ```mermaid
 flowchart TD
     accTitle: From the verified patch to the pull request
-    accDescr: Factoree applies the patch in a clean checkout and compares the hash. When it is equal and holds no secret, Factoree pushes a branch, opens the pull request and posts the proof pack.
-    A["Patch from the check sandbox"] --> B["Clean checkout of the base commit"]
-    B --> C{"Same SHA-256?"}
-    C -- no --> X["PATCH_HASH_MISMATCH"]
-    C -- yes --> D{"Secret or empty?"}
-    D -- yes --> Y["Nothing published"]
-    D -- no --> E["Push the branch"]
-    E --> F["Open the pull request"]
-    F --> G["Post the proof pack in Linear"]
-    G --> H["READY_FOR_HUMAN"]
+    accDescr: At L1 the run ends with a report. At a higher level, Factoree applies the patch in a clean checkout and examines it. A different hash, a secret or an empty patch ends the run. Otherwise Factoree opens the pull request and posts the proof pack.
+    A["All checks passed"] -->|"L1"| R["REPORTED"]
+    A -->|"L2 to L4"| B["Patch in a clean checkout"]
+    B -->|"hash differs, secret found or no change"| X["The run fails, nothing published"]
+    B -->|"same hash"| F["Pull request, then proof pack"]
+    F --> H["READY_FOR_HUMAN"]
 ```
 
 ## What Factoree does
 
-1. It confirms that each condition holds: both contracts are frozen, the verify commands passed, and no finding blocks.
-2. At `L1` it stops here and posts a report in Linear. The run ends as `REPORTED`.
+1. It confirms that each condition holds: the [context contract](/concepts/run/context-contract/) and the [validation contract](/concepts/run/validation-contract/) are frozen, the verify commands passed, and no [review finding](/concepts/run/validate-and-review/) blocks.
+2. At the [autonomy level](/concepts/system/autonomy-levels/) `L1` it stops here and posts a report in Linear. The run ends as `REPORTED`.
 3. It captures the patch from the check sandbox and applies it in a clean checkout outside every sandbox (`PUBLISHING`).
 4. It compares the SHA-256 with the hash of the verified patch, and scans for secrets again.
 5. It pushes one commit to a new branch, `factoree/run-` plus the id of the run, and opens the pull request.
@@ -43,19 +39,20 @@ If the base branch moved during the run, Factoree still publishes. The proof pac
 The pull request opens ready for review at `L3` and `L4`. It opens as a draft in these cases:
 
 - The level is `L2`.
-- An assertion is unstable, or a check is **Not proven**.
-- The patch changes a file that defines a check, and the [check file policy](/guides/configure/check-file-policy/) is `draft`. (Preview)
+- A check is [unstable](/concepts/system/evidence/#an-unstable-check): it gave two different results.
+- A check is [Not proven](/concepts/system/evidence/#the-base-run): its result on the base commit is not the predicted one.
+- The patch changes a file that defines a check, and the [check file policy](/guides/configure/check-file-policy/) is **Open a draft**.
 
 ## The pull request
 
-The title is the title of the issue with its key. A repository can set another [commit format](/guides/configure/commit-format/). (Preview) The text answers what a reviewer asks first:
+The title is the title of the issue with its key. A repository can set another [commit format](/guides/configure/commit-format/). The text answers what a reviewer asks first:
 
 | Section | Content |
 |---|---|
 | **Summary** | What the change does |
 | **Where to look** | At most 8 places in the changed files, in reading order |
 | **What was asked** | Each criterion with its result, the implied criteria, and what Factoree did not build |
-| **Needs your eye** | Screenshots of what only a person can judge |
+| **Needs your eye** | Screenshots of what only a person can judge, and the preview link. Only when the run has one of them. |
 | **What Factoree did not prove** | Each open point, or "Nothing." |
 
 The reviewer agent writes the summary and the places. They are a guide and not evidence. Factoree writes the rest from its records. Text that you add outside the block of Factoree stays.
@@ -63,11 +60,25 @@ The reviewer agent writes the summary and the places. They are a guide and not e
 <Shot
   name="live/github-pr"
   alt="The pull request that Factoree opened for FAC-107 on GitHub."
+  caption="The pull request of FAC-107. No criterion of this run needed the eye of a person, so it has no section Needs your eye."
 />
 
 ## The proof pack
 
-The proof pack is the record of the run in Linear. It starts with the summary and the link to the pull request. **Needs your attention** follows: each decision that Factoree took for you. **Visual evidence** shows one check: the page before the change, the page after it, and the video. With more than one visible change, it says "1 of 4 visible changes". A finished [Sayso review](/guides/connect/sayso/) that found nothing that blocks has its own line, with its link and cost. (Preview) **Checks** lists each check with its label, its result on the base commit and links to all its evidence, also the other screenshots and videos. It ends with the total cost and tokens of the run, the autonomy level and the number of repairs. The full data, with the cost per agent role, is in `proof-pack.json`, which the proof pack links.
+The proof pack is the record of the run in Linear. It has these parts, in this order:
+
+| Part | Content |
+|---|---|
+| Start | The summary of the reviewer and the link to the pull request |
+| **Needs your attention** | Each decision that Factoree took for you |
+| **Needs your eye** | The screenshots that only a person can judge. Only when the run has one. |
+| **Visual evidence** | One check: the page before the change, the page after it, and the video. With more than one visible change, it says "1 of 4 visible changes". |
+| **Checks** | Each check with its label, its result on the base commit and links to all its evidence, also the other screenshots and videos |
+| End | The total cost and tokens of the run, the autonomy level and the number of repairs |
+
+The proof pack links `proof-pack.json`, which holds the full data, with the cost per agent role.
+
+With a [Sayso connection](/guides/connect/sayso/) (Preview), the review app Sayso reads the patch before the pull request opens. A finished review that found nothing that blocks has its own line, with its link and cost.
 
 ## What can go wrong
 
@@ -86,15 +97,11 @@ A failed run publishes nothing by itself. A person can ask for its last patch as
 
 ## In FAC-107
 
-Publication took 7 seconds. The clean checkout gave the same hash as the check sandbox, `2ec788022c2e…`. The level was `L3`, so the pull request opened ready for review. Its title:
+FAC-107 is the example issue of these pages: the library page shows a wrong count of titles.
 
-> Library count is wrong for one title and for a search (FAC-107)
+Publication took 7 seconds. The clean checkout gave the same hash as the check sandbox, `2ec788022c2e…`. The level was `L3`, so the pull request opened ready for review.
 
-The reviewer agent named one place to read, lines 131 to 135 of the library page:
-
-> Check that the count renders filtered.length with singular/plural wording while still appearing whenever the unfiltered library has items.
-
-The proof pack followed two seconds after the publication ended. **Needs your attention** held four lines: the choice of the repository, two implied criteria, and the answer about "0 titles". Under **Checks** it listed three verify commands and five assertions, four **Proven** and one **Holds**.
+The proof pack followed two seconds after the publication ended. **Needs your attention** held four lines: the choice of the repository, two implied criteria, and the answer about "0 titles". Under **Checks** it listed three verify commands and five assertions. Four were **Proven**: they failed before the change and passed after it. One was **Holds**: it passed before and after.
 
 ## Next
 

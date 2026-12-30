@@ -15,13 +15,13 @@ Factoree builds the contract itself, before a sandbox starts. It reads the files
 ```mermaid
 flowchart TD
     accTitle: How the context contract freezes
-    accDescr: Factoree pins the commit, collects items, ranks them and freezes the first version. The refiner can add a document or cite a conflict. Authority resolves a conflict, or a person answers. A new version then freezes.
+    accDescr: Factoree pins the commit, collects items, ranks them and freezes the first version. The refiner can add a document or a target, get an answer from a person, or cite a conflict. Authority resolves a conflict, or a person answers. A new version then freezes.
     A["Pin the base commit"] --> B["Collect and classify the sources"]
     B --> C["Freeze the first version"]
     C --> D["Refiner reads the code and the sources"]
-    D --> E{"New document, conflict or target?"}
+    D --> E{"Something new to freeze?"}
     E -- no --> Z["The first version stays"]
-    E -- "document or target" --> N["Freeze a new version"]
+    E -- "document, target or answer" --> N["Freeze a new version"]
     E -- conflict --> F{"One source has more authority?"}
     F -- yes --> N
     F -- no --> Q["Ask in Linear"]
@@ -32,8 +32,8 @@ flowchart TD
 
 1. **It pins the commit.** Each repository gets the commit SHA of its default branch. A follow-up run on an open pull request keeps the base commit of that pull request. When it repairs a conflict with the base branch, it starts from the new base commit. The whole run works from this commit, also when the branch moves.
 2. **It collects the sources:** the issue, `.factoree/config.yaml`, the root README, Markdown in `docs/`, accepted decision records, API contracts such as OpenAPI, AsyncAPI, Protocol Buffers and GraphQL files, tests, and OpenSpec specs. It also takes each source file whose path contains a topic word. A topic word is a word of 4 letters or more from the goal or the criteria of the issue, without common words such as "about". It leaves out a decision record that is superseded, deprecated or rejected.
-3. **It adds reference repositories.** It can select at most 3 other repositories by itself, to read only.
-4. **It classifies each item.** At most 20 items, with at most 64 KiB in total, are `required`: the agents get them first. Images of the issue, and documents that the refiner selects, are also `required` and do not count toward this limit. The others are `reference`: the agents get their names and can open them. The repository itself is `discoverable`.
+3. **It adds reference repositories, when the repository allows it.** With `context.referenceRepositories.automaticDiscovery: true` in `.factoree/config.yaml`, it adds at most 3 repositories that a Backstage catalog names, to read only. The default is `false`.
+4. **It classifies each item.** At most 20 items, with at most 64 KiB in total, are `required`: the agents get them first. Images of the issue, and documents that the refiner selects, are also `required` and do not count toward this limit. The others are `reference`: the agents get their names and can open them. The repository itself and each entry under `References` in the issue are `discoverable`: the agents can look them up.
 5. **It freezes the contract.** The contract holds the goal of the issue, and the hash of each required item. It stores no text of the other items, except the quotes of a conflict.
 6. **It checks the identity.** `.factoree/config.yaml` at the pinned commit must name the product of the run. If it names another product, the run ends with `BLOCKED_ROUTING`.
 

@@ -71,7 +71,7 @@ A retained sandbox of an ended run counts against the limit. When a run needs th
 5. It starts with the best priority. `1` is the best. With equal priority, it takes the provider with the most free slots.
 6. When that provider has no 3 free slots, it tries the next one. This is [spillover](/guides/connect/spillover/).
 
-A run stays on its provider until it ends.
+A run stays on its provider until it ends, with one exception. When its provider has no room after a wait for an answer, the run moves to another one with a new work sandbox.
 
 ## Background work
 

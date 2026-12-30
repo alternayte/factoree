@@ -70,7 +70,7 @@ Open the product and go to **Context sources**.
 
 Two sources need one more step:
 
-- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, Factoree suggests nothing from the catalog. The refiner can still search and read the catalog when the product also has a source of another kind, but no document of the catalog then reaches the implementer.
+- **Backstage:** set `context.backstage.enabled: true` in the `.factoree/config.yaml` of each repository that uses it. Without it, Factoree suggests nothing from the catalog. The refiner can still search and read the catalog when the product also has a source of another kind, but nothing that it selects there reaches the implementer. A catalog entity that the issue links still does.
 - **GitHub repository:** install the GitHub App on that repository. The installation must belong to this workspace. Factoree reads with a read-only token for that repository only, so you add no credential.
 
 The files that **Architecture documentation (optional)** names get architecture authority. A `context.authority` list in the `.factoree/config.yaml` of that repository adds to them.

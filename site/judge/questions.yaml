@@ -527,7 +527,7 @@
     - "On the product page, as a product secret for the model credential: ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN)."
     - "Values are write-only and stored encrypted. Nobody can read them back in the UI."
     - "It reaches the environment of the sandbox, because the runner needs it, and never a prompt. So a process in the sandbox can read it."
-    - "The host of the model provider must be reachable. Put it on the allowed domains of the product."
+    - "The host of the model provider must be reachable. Factoree adds the host of Claude Code itself. For opencode, put the host of the provider on the allowed domains of the product."
   wrong:
     - "The key never enters the sandbox."
     - "Put the key in .factoree/config.yaml."
@@ -536,6 +536,7 @@
     - "ui/src/features/products/secrets-section.tsx:22"
     - "ui/src/features/products/secrets-section.tsx:72"
     - "src/http/admin/settings-docs.ts:61"
+    - "src/activities/sandbox.activities.ts:482"
 
 # --- configure --------------------------------------------------------------
 - id: compose-and-fake
@@ -897,8 +898,8 @@
     - "Sign-in is with Linear only. The person must be a member of a workspace where Factoree is installed."
     - "Each member of the workspace can read. Only a Linear workspace admin can change things in that workspace."
     - "Install settings need an admin of the workspace that ran setup."
-    - "Factoree records the Linear role at sign-in, so a change in Linear counts from the next sign-in."
-    - "API keys act as the person who made them, so revoke them too."
+    - "Factoree reads the Linear role at sign-in and reads the people of each workspace every 15 minutes, so a removal or a role change in Linear counts within 15 minutes."
+    - "API keys act as the person who made them, so they stop when that person loses access."
   wrong:
     - "Factoree has its own user list with passwords."
     - "A removal in Linear ends an open session at once."
@@ -907,7 +908,9 @@
     - "src/http/auth/membership.ts:31"
     - "src/http/auth/membership.ts:37"
     - "src/http/auth/admin-guard.ts:72"
-    - "src/http/auth/membership.ts:95"
+    - "src/http/auth/membership.ts:80"
+    - "src/temporal/app-token-schedule.ts:8"
+    - "src/persistence/prisma/product-registry.prisma.ts:768"
 
 - id: second-workspace
   area: operate

@@ -53,7 +53,7 @@ Two more methods exist, `code_review` and `manual`. Factoree cannot run them. A 
 
 ## Before and after the implementer
 
-**Frozen before.** The assertions: the statement, the method, the target, the predicted base result, the evidence. With OpenSpec on, also the spec delta. (Preview) The implementer receives all of it, with this rule: "This contract is frozen. You must not change it, and you must not weaken an assertion".
+**Frozen before.** The assertions: the statement, the method, the target, the predicted base result, the evidence. With OpenSpec on, also the spec delta. The implementer receives all of it, with this rule: "This contract is frozen. You must not change it, and you must not weaken an assertion".
 
 **Planned after.** The exact steps. The code must exist before someone can say which button to press. So the [user validator](/reference/glossary/#user-validator), a fresh agent, writes the validation plan after the [verify commands](/concepts/run/verify/) pass. It sees the frozen contract, the repository and the address of the app, which can still be starting. The implementer does not receive this plan.
 

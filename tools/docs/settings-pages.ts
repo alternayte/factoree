@@ -78,7 +78,7 @@ export const configPage = (): Page => {
     title: "The config.yaml file",
     description: "Every key of .factoree/config.yaml, with its type, default, limits and meaning, and a complete example.",
     body: blocks(
-      "`.factoree/config.yaml` tells Factoree how to build, start and check one repository. A setup run writes it and opens a pull request with it. A run reads the file from the commit that it starts from. An unknown key makes the file invalid, and the message names the key.",
+      "`.factoree/config.yaml` tells Factoree how to build, start and check one repository. A setup run writes it and opens a pull request with it. A run reads the file from the commit that it starts from. An unknown key makes the file invalid, and the message names the key. The block `agents` is the exception: Factoree accepts it and ignores it.",
       "## Example",
       fence("yaml", CONFIG_EXAMPLE),
       ...sections,

@@ -81,7 +81,7 @@ Factoree reads JUnit XML, TRX and the output of `go test -json`. A setup run pro
 
 <Steps>
 
-1. Read **Edited and deleted tests** in the pull request. It gives each file and the reason of the reviewer.
+1. Read **Edited and deleted tests** in the pull request. It gives the reason of the reviewer for each file. A file without a reason is not in the list, so also look at the test files in the diff.
 2. Read **What Factoree did not prove** in the pull request, or **Needs your attention** in the proof pack. Both name the files that hold the merge.
 3. Compare each named file with the issue. Did the issue ask for this change?
 4. Merge the pull request yourself, or ask for a correction with a **Request changes** review.

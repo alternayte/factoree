@@ -35,7 +35,7 @@ A new run meets the first three holds in this order: blockers, update, budget. W
 
 ### No blocker is named
 
-The run page says "Factoree has not read the blockers of this issue from Linear yet. It reads them again every minute." After some minutes, the cause is a fault and not a blocker. Two log lines confirm it:
+The run page says "Factoree could not read the blockers of this issue from Linear. It reads them again every minute." After some minutes, the cause is a fault and not a blocker. Two log lines confirm it:
 
 - In the worker log, each minute: `the blocker sweep of a tenant failed; its runs keep waiting`
 - In the API log, once for the delegation: `the blockers of the work item were not read; the run waits`
@@ -62,7 +62,7 @@ When Linear shows "Factoree cannot read this issue in Linear, so it keeps waitin
 
 ## `WAITING_FOR_RECOVERY`
 
-**What it means.** A run failed on a fault outside the issue, and Factoree planned one new run by itself. This feature is a preview.
+**What it means.** A run failed on a fault outside the issue, and Factoree planned one new run by itself.
 
 **What to do.** Nothing. The run starts within a minute, or 10 minutes after the failed run when the model provider was unreachable. A reply or a stop in Linear cancels it.
 
@@ -76,7 +76,7 @@ When Linear shows "Factoree cannot read this issue in Linear, so it keeps waitin
 
 ## `PREPARING` does not end
 
-**What you see.** Linear shows "Every sandbox provider this run may use runs its limit of live sandboxes, and none of them is retained for inspection. Factoree waits for a free sandbox."
+**What you see.** Linear shows "No sandbox provider this run may use can start a sandbox now: each one is at its limit of live sandboxes or did not answer. Factoree waits for a free sandbox."
 
 **What it means.** No provider has room for the three slots and the memory of the run. The same message appears when every provider is marked down.
 

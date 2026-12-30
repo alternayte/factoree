@@ -18,7 +18,9 @@ flowchart TD
     B --> C["Speed-up"]
     B --> D["Removal"]
     C --> E{"Same tests, 10 percent faster?"}
-    D --> F{"Faster, and no coverage lost?"}
+    D --> K{"Tests run product code?"}
+    K -->|no| H
+    K -->|yes| F{"Faster, and no coverage lost?"}
     F -->|yes| G{"Other tests catch 20 faults?"}
     E -->|yes| H["Stands: a person decides"]
     G -->|yes| H
@@ -55,6 +57,8 @@ A removal deletes tests that other tests already cover. It is the riskier kind, 
 - the median time is at least 10 percent lower
 - no line of the product code loses its coverage
 - it passes the [fault check](/reference/glossary/).
+
+A removal whose tests run no product code needs only the first rule and one passing run with the change.
 
 Line coverage alone is not enough. A test can run a line and check nothing about it. When Factoree cannot compare the coverage, the proposal says so and gives the reason.
 

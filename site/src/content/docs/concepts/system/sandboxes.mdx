@@ -84,7 +84,7 @@ A check that the kernel stopped because of memory, or that hit a full disk, is a
 
 On Kiln and E2B, the coding agents in the image belong to root, so a session cannot replace them. On Fly Sprites, they do not.
 
-One install can have several providers, each with a priority and its own limit. A run stays on one provider. [Queues and limits](/concepts/system/queues-and-limits/) explains the choice.
+One install can have several providers, each with a priority and its own limit. A run stays on one provider, unless that provider has no room after a wait for an answer. [Queues and limits](/concepts/system/queues-and-limits/) explains the choice.
 
 <Shot
   name="settings-sandbox-providers"
