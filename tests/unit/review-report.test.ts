@@ -36,6 +36,13 @@ describe("parseReviewReport", () => {
     expect(parseReviewReport(JSON.stringify({ ...pass, testEdits: "none" })).testEdits).toEqual([]);
   });
 
+  // DI-21.737. A low finding with no requirement cost a run its whole review.
+  it("takes a blank requirement of a finding that cannot block, and refuses it for a high one", () => {
+    const report = (severity: string) => JSON.stringify({ version: 1, verdict: "pass", changeDescription: "The change adds the health endpoint.", findings: [{ ...finding, severity, requirement: "" }] });
+    expect(parseReviewReport(report("low")).findings[0]?.requirement).toBe("none named");
+    expect(() => parseReviewReport(report("high"))).toThrow(/requirement: must not be blank/);
+  });
+
   it("refuses text that is not JSON", () => {
     expect(() => parseReviewReport("not json")).toThrow(ReviewReportInvalidError);
   });

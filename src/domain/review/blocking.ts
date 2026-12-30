@@ -1,13 +1,5 @@
-import type {
-  ReviewCategory,
-  ReviewFinding,
-  ReviewReport,
-  ReviewSeverity,
-} from "~/domain/review/review-report.js";
+import { BLOCKING_SEVERITIES, type ReviewCategory, type ReviewFinding, type ReviewReport } from "~/domain/review/review-report.js";
 import type { ValidationContract } from "~/domain/validation/validation-contract.js";
-
-/** SDD section 41. Only these two severities can block. */
-const BLOCKING_SEVERITIES = new Set<ReviewSeverity>(["blocker", "high"]);
 
 /**
  * SDD section 41. A style preference does not block, whatever severity the Reviewer gave it.

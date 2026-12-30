@@ -5,6 +5,9 @@ export const REVIEW_SEVERITIES = ["blocker", "high", "medium", "low"] as const;
 
 export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
 
+/** SDD section 41. Only these severities can block a change. */
+export const BLOCKING_SEVERITIES: ReadonlySet<ReviewSeverity> = new Set(["blocker", "high"]);
+
 /**
  * The closed category list. SDD section 41 shows `correctness` and says style preferences do not
  * block, so the list must hold a `style` value the blocking rules can recognise. A closed list
@@ -102,11 +105,14 @@ const findingSchema = z
     id: nonBlank,
     severity: z.enum(REVIEW_SEVERITIES),
     category: z.enum(REVIEW_CATEGORIES),
-    requirement: nonBlank,
+    requirement: z.string(),
     evidence: nonBlank,
     description: nonBlank,
   })
-  .strict();
+  .strict()
+  // DI-21.737. A finding that cannot block needs no requirement, and its blank one must not cost the verdict.
+  .refine((finding) => finding.requirement.trim() !== "" || !BLOCKING_SEVERITIES.has(finding.severity), { path: ["requirement"], message: "must not be blank" })
+  .transform((finding) => (finding.requirement.trim() === "" ? { ...finding, requirement: "none named" } : finding));
 
 const testEditSchema = z.object({ path: nonBlank, reason: nonBlank });
 
