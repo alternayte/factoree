@@ -104,6 +104,16 @@ describe("the result of the runs of a reproduction", () => {
     expect(once).toMatchObject({ result: "proven", signature: expect.stringMatching(/^expectation /) as string });
     expect(once).not.toHaveProperty("kind");
   });
+
+  // DI-21.734. The page always holds two status elements, so this check fails after a correct fix too.
+  it("proves no expectation with a selector that matches two elements", () => {
+    const page = { kind: "browser", steps: [{ action: "goto", path: "/settings" }, { action: "expectText", selector: "role=status", text: "Saved" }] };
+    const detail = "locator.textContent: Error: strict mode violation: locator('role=status') resolved to 2 elements:";
+    const outcome = { result: "FAIL", reason: detail, faults: [], artifacts: [{ kind: "assertion-log", metadata: { steps: [{ index: 1, action: "expectText", passed: false, detail }] } }] } as unknown as AssertionOutcome;
+    const run = replayOf("expectation", page, outcome);
+
+    expect(judgeReplays(page, [run, run, run])).toMatchObject({ result: "step_failed" });
+  });
 });
 
 // docs/specs/caught-crash.md. The app shows "Something went wrong!", and the browser reports no uncaught error.
