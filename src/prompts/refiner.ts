@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@25";
+export const REFINER_PROMPT_VERSION = "refiner@26";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -33,6 +33,8 @@ export interface RefinerPromptFields {
   skills: string[];
   /** GitHub issue 93, DI-21.192. The proven verify commands of the repository. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /** DI-21.736. The probes of the repository, one line each: the name and what its input is. */
+  probes?: string[];
   /**
    * docs/specs/egress-honesty-and-issue-status.md. The effective allow list of the work sprite and
    * the hosts only the bootstrap reached. Absent in a history recorded before it existed.
@@ -313,6 +315,13 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
               `Factoree runs these verify commands on every attempt, and a failed one fails the attempt: ${(fields.verifyCommands ?? []).map((command) => `${command.name}: \`${command.run}\``).join("; ")}.`,
               "Write no criterion that says only that the build, the lint or the whole test suite passes: the verify commands already prove it.",
               "A `command` check that runs a test tool starts from the verify command that runs it: keep its variables, its filter and its arguments, and add a narrower filter, such as one test class.",
+            ]),
+        ...((fields.probes ?? []).length === 0
+          ? []
+          : [
+              `The repository names these probes. Each one reads the state of a service: ${(fields.probes ?? []).join("; ")}.`,
+              "When a criterion names the state of a service, such as a row, a key or a message, give it the method `command`. Write its target as `probe <name>: <the state that must show>`, such as `probe db: orders holds the row within 10 seconds`, and write no script. " +
+                "Factoree starts the services and the app before a probe check, and the check can first run commands or send requests.",
             ]),
         "Ask a question only for a decision the Work Item and the code leave open. Give your proposed answer and its reason. Factoree takes your answer without asking a human, and the reviewer reads the reason, so give a reason the code or the Work Item supports.",
         ...(fields.asksMissingFacts === true

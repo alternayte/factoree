@@ -231,6 +231,25 @@ describe("runUserValidation", () => {
     expect(outcome.outcomes[0]!.artifacts.some((a) => a.kind === "console")).toBe(true);
   });
 
+  // DI-21.736. The app moves the row that the probe reads, so without the app the check can never pass.
+  it("runs the app for a probe entry whose setup is a command, and blocks it when the app does not start", async () => {
+    const assertion: ValidationAssertion = { id: "VAL-CMD-001", requirement: "AC-1", statement: "A queued note is stored.", method: "command", evidence: ["command-output"], preconditions: [] };
+    const input = buildInput({
+      contract: { ...contract, assertions: [assertion] },
+      planText: JSON.stringify({
+        version: 1,
+        entries: [{ assertionId: assertion.id, kind: "probe", probe: "db", input: "SELECT text FROM notes", expectOutputContains: "note", setup: [{ command: "make queue-note" }] }],
+      }),
+      probes: [{ name: "db", run: "read-db", description: "Runs one SQL query." }],
+    });
+    const sandbox = new FakeSandbox();
+    await runUserValidation(buildDeps({ sandbox }), input);
+    expect(sandbox.calls.some((call) => call.startsWith("startProcess"))).toBe(true);
+
+    const stopped = await runUserValidation(buildDeps({ probe: () => Promise.resolve(null) }), { ...input, preview: { ...previewConfig, timeoutSeconds: 0 } });
+    expect(stopped.outcomes[0]!.result).toBe("BLOCKED");
+  });
+
   it("stops the preview even when a step throws", async () => {
     const sandbox = new FakeSandbox();
     const browser = new FakeBrowserDriver();

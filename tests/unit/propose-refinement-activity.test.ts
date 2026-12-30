@@ -201,6 +201,12 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(recorded[0]?.idempotencyKey).toBe("run:run-1:refiner:answers-1");
   });
 
+  it("names the probes of the repository to the refiner", async () => {
+    const { activities, runner } = build({ trees: ["a".repeat(40)], proposal: proposalOf(1) });
+    await run(activities, { ...input, probes: [{ name: "db", description: "Runs one SQL query." }] });
+    expect(runner.runs[0]?.prompt).toContain("db: Runs one SQL query.");
+  });
+
   it("resumes the session once to correct a proposal over the criteria limit, and takes the corrected file", async () => {
     const { activities, runner } = build({
       trees: ["a".repeat(40)],
@@ -226,7 +232,7 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(output.status).toBe("proposed");
     expect(runner.resumes).toHaveLength(0);
     expect(runner.runs).toHaveLength(2);
-    expect(runner.runs[1]?.promptVersion).toBe("refiner@25+refiner-limit-correction@1");
+    expect(runner.runs[1]?.promptVersion).toBe("refiner@26+refiner-limit-correction@1");
     expect(recorded.map((entry) => entry.idempotencyKey)).toContain("run:run-1:refiner:limit-correction");
   });
 

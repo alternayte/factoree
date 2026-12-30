@@ -95,6 +95,8 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...(work.verifyCommands.length === 0
             ? {}
             : { verifyCommands: work.verifyCommands.map((command) => ({ name: command.name, run: command.run })) }),
+          // DI-21.736. The refiner names a probe for a criterion about the state of a service. A change set has none.
+          ...((work.targets ?? []).length > 1 || (work.runtime.probes ?? []).length === 0 ? {} : { probes: work.runtime.probes }),
           timeoutMs: run.remainingMs(),
           // docs/specs/agent-reattach.md. Every attempt of the activity waits until the Run deadline.
           deadline: run.deadline,
