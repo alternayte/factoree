@@ -1118,7 +1118,7 @@ Spec: [`docs/specs/sayso-integration.md`](../specs/sayso-integration.md).
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | The Sayso page of an early review shows the goal and the criteria of the ticket. | not run | by hand |  |  |  |  |  |
-| 2 | A run with a wrong Sayso finding leaves the code, and its proof pack shows the answer and that Sayso withdrew the finding. | not run | by hand |  |  |  |  |  |
+| 2 | A run with a wrong Sayso finding leaves the code, and its proof pack shows the answer and that Sayso withdrew the finding. | passed | by hand |  | 2026-12-26 | 0.50.5 | FAC-124, run af38e678, alternayte/anthology#43: Sayso reported a blocker at ImportList.cs:345-367. The implementer answered that the ticket forbids the proposed fallback, and that code has none. The proof pack holds the answer, and that Sayso withdrew the finding | 525c12b400f23e3e03f0c653323bfd694e22f755 |
 | 3 | A run with a right finding that the implementer contests repairs it after Sayso keeps it. | not run | by hand |  |  |  |  |  |
 | 4 | A pull request with a Sayso finding that is still open holds no "Fixed in" reply for it, and the next follow-up run takes it. | passed | by hand |  | 2026-12-26 | 0.50.1 | anthology#39, run 03db906c | 525c12b400f23e3e03f0c653323bfd694e22f755 |
 | 5 | A run with a clean Sayso review says so in its proof pack, with the link and the cost. | passed | by hand |  | 2026-12-26 | 0.50.0 | c-dash#31, run b9cc8746 | 525c12b400f23e3e03f0c653323bfd694e22f755 |
