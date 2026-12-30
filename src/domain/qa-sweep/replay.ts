@@ -61,6 +61,8 @@ const expectationSignature = (entry: Record<string, unknown>, outcome: Assertion
   }
   const failed = failedStepOf(outcome);
   if (failed === undefined || !text(failed["action"]).startsWith("expect")) return null;
+  // DI-21.734. The selector matched two elements, so the check looked at neither and fails after a fix too.
+  if (/strict mode violation/i.test(text(failed["detail"]))) return null;
   const { index, step } = planStepOf(entry, failed);
   return `expectation ${withoutValues(routeOfEntry(entry, index))} ${text(failed["action"])} ${withoutValues(text(step["selector"]))} ${withoutValues(text(failed["detail"]))}`.trim();
 };

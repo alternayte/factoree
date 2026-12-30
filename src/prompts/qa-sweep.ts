@@ -5,7 +5,7 @@ import { PAGE_ENTRY_RULES } from "~/domain/validation/user-validator-input.js";
 
 /** SDD section 56 requires prompt versioning. Change a value whenever its template below changes. */
 export const MAPPER_PROMPT_VERSION = "mapper@1";
-export const EXPLORER_PROMPT_VERSION = "explorer@4";
+export const EXPLORER_PROMPT_VERSION = "explorer@5";
 export const REFUTER_PROMPT_VERSION = "refuter@1";
 
 const section = (title: string, body: string[]): string => `## ${title}\n\n${body.join("\n")}\n`;
@@ -129,6 +129,7 @@ export const renderExplorerPrompt = (fields: ExplorerPromptFields): string => {
       "- The entry states the right behaviour. For an `expectation`, the last steps are the `expectText` or `expectVisible` that fails now and passes after a fix. For an http entry, `expectStatus` and `expectBodyContains` hold the right answer.",
       "- For a `fault`, the steps lead to the place where the app breaks, and one step after it lets the error happen, such as an `expectVisible` of what the page shows after a success. When the app shows an error page of its own, that last step must look for what the working page shows, never for the error page, because a step that finds the error page passes. Factoree sees page errors, answers of 500 or more and a stop of the app by itself. Never put a 500 in `expectStatus`.",
       "- `failRequest` makes a request fail. A server error that you make with it is no defect. A page that breaks because of it is one.",
+      "- Each selector matches exactly one element. A selector that matches two elements proves nothing.",
       "- Use no text that changes by itself, such as a date, a random id or a counter.",
       "- Before you write a finding, start a new browser session and follow your own steps once. Drop the finding when it does not happen again.",
       ...(first === undefined ? [] : [`- "as" names one of the accounts, in a browser entry and in an http entry: ${fields.accounts.map((account) => account.name).join(", ")}.`]),
