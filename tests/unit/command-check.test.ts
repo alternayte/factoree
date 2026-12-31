@@ -38,6 +38,13 @@ describe("a command check (docs/specs/proof-without-a-page.md)", () => {
     expect(ran.matchedLine).toBe("status: OK");
   });
 
+  it("reads the output without its colour codes", async () => {
+    const vitest = "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m";
+    const ran = await executeCommandCheck({ exec: () => Promise.resolve(result(0, vitest)), sendHttp: null, redactor }, check({ expectOutputContains: "Test Files  1 passed (1)" }));
+    expect(ran.result).toBe("PASS");
+    expect(ran.matchedLine).toBe("Test Files  1 passed (1)");
+  });
+
   it("checks the exit code alone for a plan of an older run", async () => {
     const ran = await executeCommandCheck({ exec: () => Promise.resolve(result(0, "ERROR")), sendHttp: null, redactor }, check({ expectOutputContains: null }));
     expect(ran.result).toBe("PASS");
