@@ -78,9 +78,9 @@ At this point Factoree asks you, and waits, in two cases only. Two sources of th
 | The session writes no output for the [silence limit](/reference/glossary/#silence-limit) | Factoree starts one new session. A second silence ends the run with [`AGENT_HUNG`](/reference/end-reasons/#agent_hung). |
 | The model provider does not answer | Factoree tries 3 sessions, then ends the run with [`PROVIDER_UNREACHABLE`](/reference/end-reasons/#provider_unreachable). |
 
-## In FAC-107
+## The example issue
 
-FAC-107 is the example issue of these pages: "Library count is wrong for one title and for a search". It asked for two things:
+The [example issue](/concepts/run/overview/#the-example-issue) of these pages, "Library count is wrong for one title and for a search", asked for two things:
 
 > With one title in the library, the page says "1 titles". It must say "1 title".
 >

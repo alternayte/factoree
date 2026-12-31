@@ -19,14 +19,14 @@ version: 1
 identity:
   product: anthology
   linear:
-    teamKey: FAC
+    teamKey: ENG
 verify:
   commands:
     - name: test
       run: npm test
 ```
 
-- `identity.product` is the slug of the product. `teamKey` is the key of its Linear team. Both must belong to the same product.
+- `identity.product` is the slug of the product. `teamKey` is the key of its Linear team, for example `ENG` for issues such as ENG-42. Both must belong to the same product.
 - Factoree runs each verify command itself on the captured patch. Exit code `0` passes.
 - Each command name must be unique. Use the name `test` for the tests and `build` for the compile step. Factoree treats these two names in a special way: `test` gives the test report, and `build` tells a missing symbol from a failed test.
 
@@ -37,7 +37,7 @@ version: 1
 identity:
   product: anthology
   linear:
-    teamKey: FAC
+    teamKey: ENG
 bootstrap:
   command: |
     mise install

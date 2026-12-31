@@ -8,10 +8,10 @@ sidebar:
 ---
 import Shot from "../../../../components/Shot.astro";
 
-Factoree writes the titles of its pull requests and the subjects of its commits itself. By default, a new pull request and its first commit have the title of the issue and its key:
+Factoree writes the titles of its pull requests and the subjects of its commits itself. By default, a new pull request and its first commit have the title of the issue and its key. For an example issue `ENG-42`:
 
 ```text
-Library count is wrong for one title and for a search (FAC-107)
+Library count is wrong for one title and for a search (ENG-42)
 ```
 
 When a repository has a different convention, for example for commitlint or a release tool, set it in `commits` of `.factoree/config.yaml`.
@@ -35,10 +35,10 @@ commits:
     src/search/**: search
 ```
 
-For FAC-107, with the label Bug and a change in `src/library/` only, the subject is:
+For the example issue `ENG-42`, with the label Bug and a change in `src/library/` only, the subject is:
 
 ```text
-fix(library): Library count is wrong for one title and for a search (FAC-107)
+fix(library): Library count is wrong for one title and for a search (ENG-42)
 ```
 
 ### The placeholders

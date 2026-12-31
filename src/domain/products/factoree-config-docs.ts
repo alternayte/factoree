@@ -11,7 +11,7 @@ export const CONFIG_DOCS: Record<ConfigPath, string> = {
   identity: "The product that owns the repository. Factoree compares it with the product on the product page.",
   "identity.product": "The slug of the product, in lower case.",
   "identity.linear": "The Linear side of the binding.",
-  "identity.linear.teamKey": "The key of the Linear team of the product, for example `FAC`.",
+  "identity.linear.teamKey": "The key of the Linear team of the product, for example `ENG`.",
   "identity.linear.projects":
     "The names of the Linear projects whose issues change this repository. Factoree then asks no question about the target of these issues.",
   bootstrap: "How a fresh checkout becomes ready to build. Without it, Factoree runs no bootstrap.",
