@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.9] - 2026-12-31
+
 ### Changed
 
 - Factoree repeats the check of a waiting QA finding on the current default branch before it creates the issue, when the branch has a new commit (DI-21.741). A defect that is gone becomes Fixed and gets no issue and no run. This also holds for "Create issue" on the QA page, which now answers at once and shows the check while it runs.
