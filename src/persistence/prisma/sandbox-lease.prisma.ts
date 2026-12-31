@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 import { INVESTIGATION_DURATION_MS, parseErrorSandboxRunId } from "~/domain/error-watch/error-watch.js";
-import { parseQaSandboxRunId, SWEEP_DURATION_MS } from "~/domain/qa-sweep/qa-sweep.js";
+import { parseQaSandboxRunId, RECHECK_DURATION_MS, SWEEP_DURATION_MS } from "~/domain/qa-sweep/qa-sweep.js";
 import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import { isBackgroundSandboxRunId } from "~/domain/runs/background-sandbox.js";
 import { parseTestReviewSandboxRunId } from "~/domain/test-review/test-review.js";
@@ -81,7 +81,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
 
   /**
    * docs/specs/test-review.md, DI-21.551. True when a test review, an error investigation or a QA sweep may take one
-   * more sandbox: it still runs, and no run waits for a slot.
+   * more sandbox: it still runs, and no run waits for a slot. A re-check of a QA finding carries the id of the finding.
    */
   private async backgroundMayTake(tx: Transaction, runId: string): Promise<boolean> {
     const reviewId = parseTestReviewSandboxRunId(runId)?.reviewId ?? "";
@@ -92,7 +92,8 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
           OR EXISTS (SELECT 1 FROM "error_investigation" e WHERE e."id" = ${investigationId} AND e."status" = 'running'
             AND e."started_at" > ${new Date(Date.now() - INVESTIGATION_DURATION_MS)})
           OR EXISTS (SELECT 1 FROM "qa_sweep" q WHERE q."id" = ${sweepId} AND q."status" = 'running'
-            AND q."started_at" > ${new Date(Date.now() - SWEEP_DURATION_MS)})) AS "may"`;
+            AND q."started_at" > ${new Date(Date.now() - SWEEP_DURATION_MS)})
+          OR EXISTS (SELECT 1 FROM "qa_finding" f WHERE f."id" = ${sweepId} AND f."recheck_started_at" > ${new Date(Date.now() - RECHECK_DURATION_MS)})) AS "may"`;
     return rows[0]?.may === true && !(await this.runWaits(tx));
   }
 
@@ -144,14 +145,15 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     if (!slotsFit(limits, used.live - Number(background?.live ?? 0), used.memoryMb - Number(background?.memory ?? 0), count)) return null;
     // The rest of a trial that a run already took goes first, then the newest.
     const [victim] = await tx.$queryRaw<Array<{ leaseId: string; sandboxId: string | null; runId: string; tenantId: string }>>`
-      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id", q."tenant_id", r."tenantId", '') AS "tenantId"
+      SELECT l."id" AS "leaseId", l."sandboxId", l."runId", coalesce(t."tenant_id", e."tenant_id", q."tenant_id", f."tenant_id", r."tenantId", '') AS "tenantId"
       FROM "SandboxLease" l
       LEFT JOIN "test_review" t ON l."runId" LIKE ${TEST_REVIEW} AND t."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "error_investigation" e ON l."runId" LIKE ${ERROR_WATCH} AND e."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "qa_sweep" q ON l."runId" LIKE ${QA_SWEEP} AND q."id" = split_part(l."runId", ':', 2)
+      LEFT JOIN "qa_finding" f ON l."runId" LIKE ${QA_SWEEP} AND f."id" = split_part(l."runId", ':', 2)
       LEFT JOIN "Run" r ON l."runId" LIKE ${BENCHMARK} AND r."id" = l."runId"
       WHERE l."adapter" = ${limits.adapter}
-        AND (l."runId" LIKE ${BENCHMARK} OR (l."sandboxId" IS NOT NULL AND (t."id" IS NOT NULL OR e."id" IS NOT NULL OR q."id" IS NOT NULL)))
+        AND (l."runId" LIKE ${BENCHMARK} OR (l."sandboxId" IS NOT NULL AND (t."id" IS NOT NULL OR e."id" IS NOT NULL OR q."id" IS NOT NULL OR f."id" IS NOT NULL)))
         AND (l."evictingSince" IS NULL OR l."evictingSince" < ${new Date(now - STALE_EVICTION_MS)})
       ORDER BY (l."runId" LIKE ${BENCHMARK} AND NOT l."held") DESC, l."createdAt" DESC, l."id" DESC
       LIMIT 1`;
@@ -169,6 +171,7 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
     await tx.testReview.updateMany({ where: { id: parseTestReviewSandboxRunId(victim.runId)?.reviewId ?? "" }, data: { evictions: { increment: 1 } } });
     await tx.errorInvestigation.updateMany({ where: { id: parseErrorSandboxRunId(victim.runId)?.investigationId ?? "" }, data: { evictions: { increment: 1 } } });
     await tx.qaSweep.updateMany({ where: { id: parseQaSandboxRunId(victim.runId)?.sweepId ?? "" }, data: { evictions: { increment: 1 } } });
+    await tx.qaFinding.updateMany({ where: { id: parseQaSandboxRunId(victim.runId)?.sweepId ?? "" }, data: { recheckEvictions: { increment: 1 } } });
     return { kind: "evict", victim: { ...victim, sandboxId: victim.sandboxId, adapter: limits.adapter } };
   }
 
@@ -389,7 +392,8 @@ export class PrismaSandboxLeaseStore implements SandboxLeaseStore {
         OR (l."runId" LIKE ${ERROR_WATCH} AND NOT EXISTS (
           SELECT 1 FROM "error_investigation" e WHERE e."id" = split_part(l."runId", ':', 2) AND e."status" = 'running'))
         OR (l."runId" LIKE ${QA_SWEEP} AND NOT EXISTS (
-          SELECT 1 FROM "qa_sweep" q WHERE q."id" = split_part(l."runId", ':', 2) AND q."status" = 'running'))
+          SELECT 1 FROM "qa_sweep" q WHERE q."id" = split_part(l."runId", ':', 2) AND q."status" = 'running')
+          AND NOT EXISTS (SELECT 1 FROM "qa_finding" f WHERE f."id" = split_part(l."runId", ':', 2) AND f."recheck_started_at" IS NOT NULL))
         OR (l."runId" LIKE ${BENCHMARK} AND NOT EXISTS (
           SELECT 1 FROM "Run" r WHERE r."id" = l."runId" AND r."status" NOT IN (${TERMINAL})))
       )

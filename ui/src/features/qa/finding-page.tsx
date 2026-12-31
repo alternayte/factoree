@@ -72,7 +72,7 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
             {crumb} / {data.id.slice(0, 8)}
           </>
         }
-        title={<PreviewTitle features={["qa-sweep", "clear-visual-evidence"]}>{data.title}</PreviewTitle>}
+        title={<PreviewTitle features={["qa-sweep", "qa-finding-recheck", "clear-visual-evidence"]}>{data.title}</PreviewTitle>}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone={STATE[data.state].tone}>{STATE[data.state].label}</Badge>
@@ -99,6 +99,11 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
             ) : null}
           </dl>
         </Section>
+        {data.state === "fixed" && data.recheckNote ? (
+          <Section title="Fixed">
+            <p className="max-w-[75ch] text-sm break-words text-ink">{data.recheckNote}</p>
+          </Section>
+        ) : null}
         <Decision finding={data} linearWorkspaceId={linearWorkspaceId} canEdit={workspace.admin} />
         {data.hasVideo ? (
           <Section title="Video" description="The first run that failed. The labels name the steps.">
@@ -160,7 +165,7 @@ export function FindingPage({ findingId, ws }: { findingId: string; ws?: string 
           </Section>
         ) : null}
         {data.verdict ? (
-          <Section title="Refuter" description="A fresh agent reads the code and tries to disprove the finding.">
+          <Section title="Refuter" description={`A fresh agent reads the code and tries to disprove the finding.${data.verdictSha ? ` It read the commit ${data.verdictSha.slice(0, 7)}.` : ""}`}>
             <div className="flex min-w-0 flex-col gap-3">
               <span>
                 <Badge tone={VERDICT[data.verdict].tone}>{VERDICT[data.verdict].label}</Badge>
@@ -196,10 +201,13 @@ const Pre = ({ children }: { children: ReactNode }) => (
 
 type DismissReason = NonNullable<FindingDetail["dismissReason"]>;
 
+const isAutomatic = (finding: FindingDetail): boolean => finding.kind === "fault" && finding.result === "proven" && finding.verdict === "real";
+
 /** What an open finding waits for. */
 function waitsFor(finding: FindingDetail): string {
   if (finding.result === null) return "Factoree still repeats this finding.";
-  if (finding.kind === "fault" && finding.result === "proven" && finding.verdict === "real") return "Factoree creates the issue itself, at the latest on the next day that the daily issue cap allows it.";
+  if (finding.recheck) return "Factoree creates the issue when the default branch still has this defect.";
+  if (isAutomatic(finding)) return "Factoree creates the issue itself, at the latest on the next day that the daily issue cap allows it.";
   return finding.delegated ? "Create the issue, and Factoree starts the fix. Or dismiss the finding." : "Create the issue, and a person fixes it, because no check proves this finding. Or dismiss the finding.";
 }
 
@@ -219,11 +227,16 @@ function Decision({ finding, linearWorkspaceId, canEdit }: { finding: FindingDet
   if (finding.state !== "open") return null;
   return (
     <Section title="Decide" description={waitsFor(finding)}>
-      {finding.issueProblem ? <p className="mb-3 max-w-[75ch] text-sm break-words text-ink">Factoree could not create the issue, and tries again each day. {finding.issueProblem}</p> : null}
-      {finding.result === null ? null : canEdit ? (
+      {finding.issueProblem ? <p className="mb-3 max-w-[75ch] text-sm break-words text-ink">Factoree could not create the issue{isAutomatic(finding) ? ", and tries again each day" : ""}. {finding.issueProblem}</p> : null}
+      {finding.recheckNote ? <p className="mb-3 max-w-[75ch] text-sm break-words text-ink">{finding.recheckNote}</p> : null}
+      {finding.recheck ? (
+        <p role="status" className="text-sm text-ink">
+          Checking on {finding.recheck.branch}. {finding.recheck.runs} of 3 runs ended.
+        </p>
+      ) : finding.result === null ? null : canEdit ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" disabled={create.isPending} onClick={() => create.mutate()}>
-            {create.isPending ? "Creating…" : "Create issue"}
+            {create.isPending ? "Starting…" : "Create issue"}
           </Button>
           <Button variant="secondary" disabled={create.isPending} onClick={() => setDismissing(true)}>
             Dismiss

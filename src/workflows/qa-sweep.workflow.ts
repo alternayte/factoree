@@ -1,7 +1,7 @@
-import { CancellationScope, condition, isCancellation, log, ParentClosePolicy, proxyActivities, sleep, startChild } from "@temporalio/workflow";
+import { CancellationScope, condition, isCancellation, log, ParentClosePolicy, proxyActivities, sleep, startChild, workflowInfo } from "@temporalio/workflow";
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/common";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
-import { qaIssuesWorkflowId, SWEEP_DURATION_MS, SWEEP_LANES, utcDayStart, type SweepTrigger } from "../domain/qa-sweep/qa-sweep.js";
+import { qaIssuesWorkflowId, RECHECK_DURATION_MS, SWEEP_DURATION_MS, SWEEP_LANES, utcDayStart, type SweepTrigger } from "../domain/qa-sweep/qa-sweep.js";
 import { SANDBOX_SLOT_UNAVAILABLE_TYPE } from "../domain/runs/sandbox-slot-error.js";
 import { messageOf, SESSION_STARTS, SLOT_POLL_MS, withSandbox } from "./sandbox-slot.js";
 
@@ -32,6 +32,61 @@ const WAIT_LIMIT = "10 minutes";
 /** The days that the issues over the daily cap wait. The next sweep starts the wait again. */
 const MAX_ISSUE_DAYS = 30;
 const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * docs/specs/qa-finding-recheck.md. The issue of one finding. When the default branch moved since the
+ * proof, Factoree repeats the check there first. `by`: the person who asked for the issue. Only a
+ * "recheck" answer reaches the new steps, so an older history replays.
+ */
+const settleIssue = async (findingId: string, by?: string): Promise<Awaited<ReturnType<typeof record.createQaIssue>> | "ended"> => {
+  const owner = workflowInfo().workflowId;
+  const request = { findingId, owner, ...(by === undefined ? {} : { by }) };
+  const first = await record.createQaIssue(request);
+  if (first !== "recheck") return first;
+  const end = (reason: string | null): Promise<void> => CancellationScope.nonCancellable(() => record.endQaRecheck({ findingId, owner, reason }));
+  const scope = new CancellationScope({ cancellable: true, timeout: RECHECK_DURATION_MS });
+  let step: "issue" | "ended";
+  try {
+    step = await scope.run(async () => {
+      for (;;) {
+        const next = await withSandbox(() => checks.recheckQaFinding({ findingId, owner }));
+        if (next !== "again") return next;
+      }
+    });
+  } catch (error) {
+    if (!isCancellation(error)) {
+      log.warn("a QA finding was not checked again", { finding_id: findingId, error: messageOf(error) });
+      await end(`Factoree could not repeat the check. ${messageOf(error)}`);
+      return "ended";
+    }
+    const stopped = CancellationScope.current().consideredCancelled;
+    await end(stopped ? "The re-check was cancelled." : "Factoree got no sandbox for the re-check in 12 hours.");
+    if (stopped) throw error;
+    return "ended";
+  }
+  if (step !== "issue") return "ended";
+  try {
+    return await record.createQaIssue({ ...request, checked: true });
+  } catch (error) {
+    // The finding shows why Linear refused the issue.
+    await end(null);
+    throw error;
+  }
+};
+
+/** docs/specs/qa-finding-recheck.md. "Create issue" of a person on a proven finding. */
+export const qaRecheckWorkflow = async (input: { findingId: string; by: string }): Promise<void> => {
+  const { findingId, by } = input;
+  try {
+    await settleIssue(findingId, by);
+  } catch (error) {
+    if (isCancellation(error)) throw error;
+    log.warn("the issue of a QA finding was not created", { finding_id: findingId, error: messageOf(error) });
+  } finally {
+    // The request of the person opened the re-check, so it ends here whatever came of it.
+    await CancellationScope.nonCancellable(() => record.endQaRecheck({ findingId, owner: workflowInfo().workflowId, reason: null }));
+  }
+};
 
 /** docs/specs/qa-sweep.md. The work of one sweep. It returns why no more sessions started, or null when no area was left. */
 const sweep = async (sweepId: string): Promise<string | null> => {
@@ -98,7 +153,7 @@ const sweep = async (sweepId: string): Promise<string | null> => {
         await condition(() => ended !== seen, WAIT_LIMIT);
       }
     }
-    await record.createQaIssue({ findingId });
+    await settleIssue(findingId);
   };
 
   const lane = async (): Promise<void> => {
@@ -178,7 +233,7 @@ export const qaIssuesWorkflow = async (input: { productId: string }): Promise<vo
   for (let day = 0; day < MAX_ISSUE_DAYS; day += 1) {
     for (const findingId of await record.waitingQaIssues(input)) {
       try {
-        if ((await record.createQaIssue({ findingId })) === "waiting") break;
+        if ((await settleIssue(findingId)) === "waiting") break;
       } catch (error) {
         if (isCancellation(error)) throw error;
         log.warn("the issue of a QA finding was not created", { finding_id: findingId, error: messageOf(error) });

@@ -43719,6 +43719,40 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "recheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "branch": {
+                              "type": "string"
+                            },
+                            "runs": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "branch",
+                            "runs"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recheckNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verdictSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -43754,7 +43788,10 @@
                     "delegated",
                     "hasImage",
                     "hasVideo",
-                    "countedOnId"
+                    "countedOnId",
+                    "recheck",
+                    "recheckNote",
+                    "verdictSha"
                   ]
                 }
               }
@@ -43896,7 +43933,7 @@
         "tags": [
           "qa"
         ],
-        "description": "A proven finding also starts a run. You must be an admin of the Linear workspace.",
+        "description": "A proven finding also starts a run. When the default branch moved since the proof, Factoree repeats the check there first. You must be an admin of the Linear workspace.",
         "requestBody": {
           "required": true,
           "content": {
@@ -44244,6 +44281,40 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "recheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "branch": {
+                              "type": "string"
+                            },
+                            "runs": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "branch",
+                            "runs"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recheckNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verdictSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -44279,7 +44350,10 @@
                     "delegated",
                     "hasImage",
                     "hasVideo",
-                    "countedOnId"
+                    "countedOnId",
+                    "recheck",
+                    "recheckNote",
+                    "verdictSha"
                   ]
                 }
               }
@@ -44334,6 +44408,22 @@
             }
           },
           "502": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {}
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -44716,6 +44806,40 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "recheck": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "branch": {
+                              "type": "string"
+                            },
+                            "runs": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "branch",
+                            "runs"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "recheckNote": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verdictSha": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -44751,7 +44875,10 @@
                     "delegated",
                     "hasImage",
                     "hasVideo",
-                    "countedOnId"
+                    "countedOnId",
+                    "recheck",
+                    "recheckNote",
+                    "verdictSha"
                   ]
                 }
               }

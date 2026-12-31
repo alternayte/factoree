@@ -2521,6 +2521,18 @@ model QaFinding {
   // DI-21.709. Why Factoree could not create the issue at its last try.
   issueProblem          String?          @map("issue_problem")
   delegated             Boolean          @default(false)
+  // docs/specs/qa-finding-recheck.md. The commit that the refuter read, when a re-check moved the finding to a newer one.
+  verdictSha            String?          @map("verdict_sha")
+  // Set while a re-check runs. The owner is the id of its workflow, and only that one works on it.
+  recheckStartedAt      DateTime?        @map("recheck_started_at")
+  recheckOwner          String?          @map("recheck_owner")
+  // The person who asked for the issue. Null when Factoree did.
+  recheckBy             String?          @map("recheck_by")
+  recheckSha            String?          @map("recheck_sha")
+  recheckReplays        Json             @default("[]") @map("recheck_replays")
+  // What the last re-check showed, in words.
+  recheckNote           String?          @map("recheck_note")
+  recheckEvictions      Int              @default(0) @map("recheck_evictions")
   createdAt             DateTime         @default(now()) @map("created_at")
   images                QaFindingImage[]
   refutations           QaSession[]      @relation("refuted")
