@@ -1,0 +1,152 @@
+version: 1
+identity:
+  product: factoree
+  linear:
+    teamKey: FTR
+bootstrap:
+  command: mise install && npm ci && npm ci --prefix ui && npm install --no-save
+    @vitest/coverage-v8@4.1.11 &&
+    FACTOREE_DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder
+    npx prisma generate && ./.factoree/install-browser.sh &&
+    ./.factoree/install-temporal.sh && (docker image inspect postgres:16
+    >/dev/null 2>&1 || docker pull postgres:16) && (docker image inspect
+    testcontainers/ryuk:0.14.0 >/dev/null 2>&1 || docker pull
+    testcontainers/ryuk:0.14.0)
+  keyFiles:
+    - .factoree/mise.toml
+    - package-lock.json
+    - ui/package-lock.json
+  systemPackages: []
+  allowedDomains:
+    - "*.data.mcr.microsoft.com"
+    - "*.quay.io"
+    - aka.ms
+    - api.adoptium.net
+    - api.nuget.org
+    - astral.sh
+    - auth.docker.io
+    - binaries.prisma.sh
+    - builds.dotnet.microsoft.com
+    - bun.sh
+    - cache-redirector.jetbrains.com
+    - cache.ruby-lang.org
+    - cdn.azul.com
+    - cdn.functions.azure.com
+    - cdn.playwright.dev
+    - ci.dot.net
+    - codeload.github.com
+    - conda.anaconda.org
+    - corretto.aws
+    - crates.io
+    - deno.land
+    - dl.deno.land
+    - dl.google.com
+    - dot.net
+    - dotnetcli.azureedge.net
+    - dotnetcli.blob.core.windows.net
+    - download.cypress.io
+    - download.java.net
+    - download.jetbrains.com
+    - download.visualstudio.microsoft.com
+    - downloads.gradle.org
+    - files.pythonhosted.org
+    - gcr.io
+    - getcomposer.org
+    - ghcr.io
+    - github.com
+    - globalcdn.nuget.org
+    - go.dev
+    - golang.org
+    - index.crates.io
+    - index.rubygems.org
+    - install.python-poetry.org
+    - jsr.io
+    - maven.google.com
+    - mcr.microsoft.com
+    - mise-java.jdx.dev
+    - mise-versions.jdx.dev
+    - mise.jdx.dev
+    - nodejs.org
+    - npm.jsr.io
+    - objects.githubusercontent.com
+    - pkg-containers.githubusercontent.com
+    - playwright.azureedge.net
+    - playwright.download.prss.microsoft.com
+    - plugins-artifacts.gradle.org
+    - plugins.gradle.org
+    - production.cloudflare.docker.com
+    - production.cloudfront.docker.com
+    - proxy.golang.org
+    - public.ecr.aws
+    - pypi.org
+    - quay.io
+    - raw.githubusercontent.com
+    - registry-1.docker.io
+    - registry.npmjs.org
+    - registry.yarnpkg.com
+    - release-assets.githubusercontent.com
+    - releases.astral.sh
+    - repo.anaconda.com
+    - repo.maven.apache.org
+    - repo.packagist.org
+    - repo.yarnpkg.com
+    - repo1.maven.org
+    - rubygems.org
+    - services.gradle.org
+    - sh.rustup.rs
+    - static.crates.io
+    - static.rust-lang.org
+    - sum.golang.org
+    - tuf-repo-cdn.sigstore.dev
+    - vuln.go.dev
+warm:
+  command: npm run build && npm run ui:build
+verify:
+  commands:
+    - name: build
+      run: NODE_OPTIONS=--max-old-space-size=3072 npm run typecheck && npm run build
+    - name: lint
+      run: NODE_OPTIONS=--max-old-space-size=3072 npm run lint
+    - name: test
+      run: npm test
+    - name: ui-lint
+      run: npm run ui:lint
+    - name: ui-build
+      run: npm run ui:build
+    - name: gen-check
+      run: npm run gen:check
+    - name: test-workflow
+      run: npm run test:workflow
+  coverage:
+    run: npx vitest run --config vitest.config.ts --coverage
+      --coverage.reporter=lcov --coverage.reportsDirectory=dist/coverage
+    report: dist/coverage/lcov.info
+  testReport:
+    run: mkdir -p dist && npx vitest run --config vitest.config.ts --reporter=junit
+      --outputFile=dist/test-report.xml
+    report: dist/test-report.xml
+probes:
+  db:
+    run: docker compose -f docker-compose.yml -f .factoree/compose.yaml exec -T
+      postgres psql -U factoree -d factoree -At -c "$FACTOREE_PROBE_INPUT"
+    description: Runs one SQL query on the postgres service (PostgreSQL) and prints
+      each row on a line, with columns split by |.
+services:
+  compose: docker-compose.yml
+  seed: ./.factoree/seed.sh
+  waitTimeoutSeconds: 180
+preview:
+  enabled: true
+  command: ./.factoree/preview.sh
+  readyUrl: http://localhost:3000/
+  timeoutSeconds: 180
+docker: true
+context:
+  authority:
+    - docs/factoree-sdd.md
+    - docs/specs/**
+sandbox:
+  allowedDomains: []
+  memoryMb: 5120
+commits:
+  subject: "{type}({scope}): {title} ({key})"
