@@ -1,8 +1,8 @@
 import { ScheduleNotFoundError, ScheduleOverlapPolicy, WorkflowExecutionAlreadyStartedError, type Client } from "@temporalio/client";
 import type { QaSettings } from "~/domain/qa-sweep/qa-settings.js";
-import { manualQaSweepWorkflowId, qaSweepScheduleId, scheduledQaSweepWorkflowId } from "~/domain/qa-sweep/qa-sweep.js";
+import { manualQaSweepWorkflowId, qaRecheckWorkflowId, qaSweepScheduleId, scheduledQaSweepWorkflowId } from "~/domain/qa-sweep/qa-sweep.js";
 import { retroCalendarOf } from "~/domain/retro/retro-settings.js";
-import { qaSweepWorkflow } from "~/workflows/qa-sweep.workflow.js";
+import { qaRecheckWorkflow, qaSweepWorkflow } from "~/workflows/qa-sweep.workflow.js";
 
 /**
  * docs/specs/qa-sweep.md. The one Temporal Schedule `qa-sweep-<productId>` per product. Each save of the
@@ -15,6 +15,8 @@ export interface QaSweepScheduler {
   nextRun(productId: string): Promise<Date | null>;
   /** Starts a sweep now. It ends at once when another sweep of the product runs. */
   startNow(product: { tenantId: string; productId: string }, at: Date): Promise<{ started: boolean; workflowId: string }>;
+  /** docs/specs/qa-finding-recheck.md. Creates the issue of a proven finding for a person, after a re-check when the code moved. */
+  startRecheck(findingId: string, by: string): Promise<void>;
 }
 
 export const createQaSweepScheduler = (client: Client, taskQueue: string): QaSweepScheduler => ({
@@ -70,5 +72,9 @@ export const createQaSweepScheduler = (client: Client, taskQueue: string): QaSwe
       if (error instanceof WorkflowExecutionAlreadyStartedError) return { started: false, workflowId };
       throw error;
     }
+  },
+
+  async startRecheck(findingId, by) {
+    await client.workflow.start(qaRecheckWorkflow, { taskQueue, workflowId: qaRecheckWorkflowId(findingId), args: [{ findingId, by }] });
   },
 });

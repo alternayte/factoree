@@ -786,6 +786,19 @@ Spec: [`docs/specs/provider-unreachable.md`](../specs/provider-unreachable.md).
 
 No live line.
 
+## qa-finding-recheck
+
+Spec: [`docs/specs/qa-finding-recheck.md`](../specs/qa-finding-recheck.md).
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A proven fault waits for the daily cap, and its defect is fixed on the default branch. On the next day the finding shows `fixed` with the commit, no issue appears, and the next waiting finding gets the slot. | not run | by hand |  |  |  |  |  |
+| 2 | A proven fault waits for the daily cap, and another commit lands on the default branch. On the next day its issue names the new commit and 3 failed runs on it. | not run | by hand |  |  |  |  |  |
+| 3 | "Create issue" on an expectation that the default branch still breaks shows "Checking on main", and then one delegated issue with the name of the person. | not run | by hand |  |  |  |  |  |
+| 4 | "Create issue" on an expectation that the default branch no longer breaks shows `fixed`, and no issue and no run appear. | not run | by hand |  |  |  |  |  |
+| 5 | "Create issue" on a finding whose repository has no new commit creates the issue with no new sandbox. | not run | by hand |  |  |  |  |  |
+| 6 | With a default branch whose app does not start, the finding stays open and shows the reason. | not run | by hand |  |  |  |  |  |
+
 ## qa-sweep
 
 Spec: [`docs/specs/qa-sweep.md`](../specs/qa-sweep.md).

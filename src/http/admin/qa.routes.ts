@@ -7,7 +7,7 @@ import type { TenantRegistry } from "~/domain/products/tenant-registry.js";
 import { findingWords } from "~/domain/qa-sweep/finding-words.js";
 import { createFindingIssue, type QaIssuePort } from "~/domain/qa-sweep/issue.js";
 import { qaSettingsInputSchema, type QaSettings } from "~/domain/qa-sweep/qa-settings.js";
-import { DISMISS_REASONS, FINDING_KINDS, FINDING_RESULTS, FINDING_STATES, isDelegable, VERDICTS } from "~/domain/qa-sweep/qa-sweep.js";
+import { DISMISS_REASONS, FINDING_KINDS, FINDING_RESULTS, FINDING_STATES, isDelegable, isRechecking, qaRecheckWorkflowId, VERDICTS } from "~/domain/qa-sweep/qa-sweep.js";
 import { routeOfEntry } from "~/domain/qa-sweep/replay.js";
 import type { PrismaQaSweepStore, QaFindingView } from "~/persistence/prisma/qa-sweep.prisma.js";
 import type { Logger } from "~/telemetry/logger.js";
@@ -117,6 +117,12 @@ const findingDetailSchema = findingSummarySchema.extend({
   hasImage: z.boolean(),
   hasVideo: z.boolean(),
   countedOnId: z.string().nullable(),
+  /** Set while Factoree repeats the check before it creates the issue, with the runs that ended. */
+  recheck: z.object({ branch: z.string(), runs: z.number() }).nullable(),
+  /** What the last re-check showed. */
+  recheckNote: z.string().nullable(),
+  /** The commit that the refuter read, when a re-check moved the finding to a newer one. */
+  verdictSha: z.string().nullable(),
 });
 
 const listQuerySchema = z.object({
@@ -158,7 +164,7 @@ const toSummary = (finding: QaFindingView): z.infer<typeof findingSummarySchema>
   createdAt: finding.createdAt.toISOString(),
 });
 
-const toDetail = (finding: QaFindingView): z.infer<typeof findingDetailSchema> => ({
+const toDetail = (finding: QaFindingView, defaultBranch: string): z.infer<typeof findingDetailSchema> => ({
   ...toSummary(finding),
   words: findingWords(finding),
   description: finding.description,
@@ -177,6 +183,9 @@ const toDetail = (finding: QaFindingView): z.infer<typeof findingDetailSchema> =
   hasImage: finding.hasImage,
   hasVideo: finding.hasVideo,
   countedOnId: finding.countedOnId,
+  recheck: isRechecking(finding, new Date()) ? { branch: defaultBranch, runs: finding.recheckReplays.length } : null,
+  recheckNote: finding.recheckNote,
+  verdictSha: finding.verdictSha,
 });
 
 const SCHEDULE_NOT_SAVED = "Factoree saved the settings, and Temporal did not save the schedule. The worker saves it at its next start.";
@@ -208,6 +217,10 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
   const viewOf = async (linearWorkspaceId: string, findingId: string): Promise<QaFindingView | null> => {
     const tenant = await tenantOf(linearWorkspaceId);
     return tenant ? sweeps.view(tenant.id, findingId) : null;
+  };
+  const detailOf = async (finding: QaFindingView): Promise<z.infer<typeof findingDetailSchema>> => {
+    const repository = (await dependencies.repositories.listByProduct(finding.productId)).find(({ fullName }) => fullName === finding.repositoryFullName);
+    return toDetail(finding, repository?.defaultBranch ?? "the default branch");
   };
   const nameOf = async (request: FastifyRequest): Promise<string> => (await dependencies.userName(principalOf(request).userId)) ?? "a workspace admin";
 
@@ -360,7 +373,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
     { schema: { tags: TAGS, operationId: "readQaFinding", summary: "Read a QA finding", security: SESSION_SECURITY, params: idParams, querystring: workspaceQuery, response: { 200: schemaOf(findingDetailSchema), 404: errorSchema } } },
     async (request, reply) => {
       const finding = await viewOf(request.query.linearWorkspaceId, request.params.id);
-      return finding === null ? reply.code(404).send({ error: "finding not found" }) : reply.send(toDetail(finding));
+      return finding === null ? reply.code(404).send({ error: "finding not found" }) : reply.send(await detailOf(finding));
     },
   );
 
@@ -397,7 +410,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
   app.post<{ Params: { id: string } }>(
     "/admin/qa/findings/:id/issue",
     {
-      schema: { tags: TAGS, operationId: "createQaFindingIssue", summary: "Create an issue from a QA finding", description: "A proven finding also starts a run.", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema } },
+      schema: { tags: TAGS, operationId: "createQaFindingIssue", summary: "Create an issue from a QA finding", description: "A proven finding also starts a run. When the default branch moved since the proof, Factoree repeats the check there first.", security: SESSION_SECURITY, params: idParams, body: schemaOf(workspaceBodySchema), response: { ...changed, 502: errorSchema, 503: errorSchema } },
     },
     async (request, reply) => {
       const body = workspaceBodySchema.safeParse(request.body);
@@ -407,6 +420,21 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       if (finding.state !== "open" || finding.result === null) return reply.code(409).send({ error: "only an open finding with a result takes an issue" });
       const product = await dependencies.products.findById(finding.tenantId, finding.productId);
       if (product === null) return reply.code(404).send({ error: "product not found" });
+      if (isRechecking(finding, new Date())) return reply.code(409).send({ error: "Factoree repeats the check of this finding now" });
+      // docs/specs/qa-finding-recheck.md. A run can start from it, so the check must still fail on the default branch.
+      if (isDelegable(finding)) {
+        if (dependencies.scheduler === null) return reply.code(503).send({ error: "Temporal is unreachable" });
+        const [by, owner] = [await nameOf(request), qaRecheckWorkflowId(finding.id)];
+        if (!(await sweeps.requestRecheck(finding.tenantId, finding.id, { by, owner }, new Date()))) return reply.code(409).send({ error: "Factoree repeats the check of this finding now" });
+        try {
+          await dependencies.scheduler.startRecheck(finding.id, by);
+        } catch (failure) {
+          await sweeps.endRecheck(finding.id, owner, null);
+          logger.warn("the re-check of a QA finding did not start", { finding_id: finding.id, error: String(failure) });
+          return reply.code(503).send({ error: "Temporal is unreachable" });
+        }
+        return reply.send(await detailOf((await viewOf(body.data.linearWorkspaceId, finding.id))!));
+      }
       try {
         await createFindingIssue(
           { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadFile, publicUrl: dependencies.publicUrl, logger, now: new Date() },
@@ -416,7 +444,7 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
         logger.warn("the issue of a QA finding was not created", { finding_id: finding.id, error: String(failure) });
         return reply.code(502).send({ error: `Linear did not create the issue: ${failure instanceof Error ? failure.message : String(failure)}` });
       }
-      return reply.send(toDetail((await viewOf(body.data.linearWorkspaceId, finding.id))!));
+      return reply.send(await detailOf((await viewOf(body.data.linearWorkspaceId, finding.id))!));
     },
   );
 
@@ -428,8 +456,8 @@ export const registerQaRoutes = (app: FastifyInstance, dependencies: QaRouteDepe
       if (!body.success) return reply.code(400).send({ error: body.error.flatten() });
       const finding = await viewOf(body.data.linearWorkspaceId, request.params.id);
       if (finding === null) return reply.code(404).send({ error: "finding not found" });
-      if (!(await sweeps.dismiss(finding.tenantId, finding.id, body.data.reason, await nameOf(request), new Date()))) return reply.code(409).send({ error: "only an open finding with a result and no issue can be dismissed" });
-      return reply.send(toDetail((await viewOf(body.data.linearWorkspaceId, finding.id))!));
+      if (!(await sweeps.dismiss(finding.tenantId, finding.id, body.data.reason, await nameOf(request), new Date()))) return reply.code(409).send({ error: "only an open finding with a result, no issue and no running check can be dismissed" });
+      return reply.send(await detailOf((await viewOf(body.data.linearWorkspaceId, finding.id))!));
     },
   );
 };

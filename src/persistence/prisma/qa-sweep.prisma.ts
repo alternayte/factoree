@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { chooseWork, sessionBudgetOf, unfinishedWorkReason, usedOf } from "~/domain/qa-sweep/choose-work.js";
 import { defaultQaSettings, type QaSettings, type QaSettingsInput } from "~/domain/qa-sweep/qa-settings.js";
-import { SWEEP_DURATION_MS, utcDayStart, type CitedLine, type DismissReason, type ExpectationSource, type FindingKind, type FindingResult, type FindingState, type QaAreaRecord, type QaFindingRecord, type QaRole, type QaSessionRecord, type QaSessionStatus, type QaSweepRecord, type SweepStatus, type SweepTrigger, type SweptRepository, type Verdict } from "~/domain/qa-sweep/qa-sweep.js";
+import { staleRecheckBefore, SWEEP_DURATION_MS, utcDayStart, type CitedLine, type DismissReason, type ExpectationSource, type FindingKind, type FindingResult, type FindingState, type QaAreaRecord, type QaFindingRecord, type QaRole, type QaSessionRecord, type QaSessionStatus, type QaSweepRecord, type SweepStatus, type SweepTrigger, type SweptRepository, type Verdict } from "~/domain/qa-sweep/qa-sweep.js";
 import type { ReplayRun, SettledFinding } from "~/domain/qa-sweep/replay.js";
 import type { MappedArea } from "~/domain/qa-sweep/session-results.js";
 import type { RetroSchedule } from "~/domain/retro/retro-settings.js";
@@ -50,6 +50,7 @@ const toFinding = (row: Prisma.QaFindingGetPayload<object>): QaFindingRecord => 
   source: row.source as unknown as ExpectationSource | null,
   entry: row.entry as unknown as QaFindingRecord["entry"],
   replays: row.replays as unknown as ReplayRun[],
+  recheckReplays: row.recheckReplays as unknown as ReplayRun[],
   result: row.result as FindingResult | null,
   verdict: row.verdict as Verdict | null,
   citations: row.citations as unknown as CitedLine[],
@@ -70,6 +71,12 @@ export interface NewFinding {
   known: { result: FindingResult; signature: string } | null;
 }
 
+/** What one run showed. Null: nothing new. */
+export interface FindingEvidence {
+  image: Uint8Array | null;
+  video: Uint8Array | null;
+}
+
 export type WorkClaim = { kind: "map" | "explore"; sessionId: string } | { kind: "wait" } | { kind: "none"; reason: string | null };
 
 export interface QaSweepView extends QaSweepRecord {
@@ -81,6 +88,11 @@ export interface QaSweepView extends QaSweepRecord {
   notes: Array<{ area: string | null; repositoryFullName: string; note: string }>;
 }
 
+const RECHECK_ENDED = { recheckStartedAt: null, recheckOwner: null, recheckBy: null } as const;
+const notRechecking = (now: Date) => ({ OR: [{ recheckStartedAt: null }, { recheckStartedAt: { lt: staleRecheckBefore(now) } }] });
+
+/** The origin of the screenshot of the first run that failed. */
+const REPLAY = "replay";
 /** The origin of the video of a finding, beside its screenshots. */
 const VIDEO = "video";
 /** A larger video stays out of the database. */
@@ -367,12 +379,16 @@ export class PrismaQaSweepStore {
     return rows.map((row) => row.id);
   }
 
-  async saveReplays(findingId: string, runs: readonly ReplayRun[], evidence: { image: Uint8Array | null; video: Uint8Array | null }): Promise<void> {
-    const { tenantId } = await this.prisma.qaFinding.update({ where: { id: findingId }, data: { replays: json(runs) }, select: { tenantId: true } });
-    const { image, video } = evidence;
+  async saveReplays(findingId: string, runs: readonly ReplayRun[], evidence: FindingEvidence): Promise<void> {
+    await this.prisma.qaFinding.update({ where: { id: findingId }, data: { replays: json(runs) } });
+    await this.saveEvidence(findingId, evidence);
+  }
+
+  private async saveEvidence(findingId: string, { image, video }: FindingEvidence): Promise<void> {
+    const { tenantId } = await this.prisma.qaFinding.findUniqueOrThrow({ where: { id: findingId }, select: { tenantId: true } });
     // Each origin is unique per finding, so the files of the first run that failed stay.
     const data = [
-      ...(image === null ? [] : [{ tenantId, findingId, origin: "replay", contentType: "image/png", bytes: Uint8Array.from(image) }]),
+      ...(image === null ? [] : [{ tenantId, findingId, origin: REPLAY, contentType: "image/png", bytes: Uint8Array.from(image) }]),
       ...(video === null || video.byteLength > MAX_VIDEO_BYTES ? [] : [{ tenantId, findingId, origin: VIDEO, contentType: "video/webm", bytes: Uint8Array.from(video) }]),
     ];
     if (data.length > 0) await this.prisma.qaFindingImage.createMany({ data, skipDuplicates: true });
@@ -452,7 +468,74 @@ export class PrismaQaSweepStore {
   async recordIssue(findingId: string, issue: { id: string; identifier: string; url: string; createdBy: string | null; delegated: boolean }, now: Date): Promise<void> {
     await this.prisma.qaFinding.update({
       where: { id: findingId },
-      data: { linearIssueId: issue.id, linearIssueIdentifier: issue.identifier, linearIssueUrl: issue.url, issueCreatedAt: now, issueCreatedBy: issue.createdBy, issueProblem: null, delegated: issue.delegated, state: "issue", stateAt: now },
+      data: { linearIssueId: issue.id, linearIssueIdentifier: issue.identifier, linearIssueUrl: issue.url, issueCreatedAt: now, issueCreatedBy: issue.createdBy, issueProblem: null, delegated: issue.delegated, state: "issue", stateAt: now, ...RECHECK_ENDED, recheckNote: null },
+    });
+  }
+
+  // Re-checks, docs/specs/qa-finding-recheck.md.
+
+  /** A person asks for the issue of a proven finding. False when the finding ended or a re-check runs. */
+  async requestRecheck(tenantId: string, findingId: string, request: { by: string; owner: string }, now: Date): Promise<boolean> {
+    const changed = await this.prisma.qaFinding.updateMany({
+      where: { id: findingId, tenantId, state: "open", result: "proven", ...notRechecking(now) },
+      data: { recheckStartedAt: now, recheckOwner: request.owner, recheckBy: request.by, recheckSha: null, recheckReplays: [], recheckNote: null, issueCreatedAt: null, issueProblem: null },
+    });
+    return changed.count > 0;
+  }
+
+  /** The default branch moved, so the runs start at its head. */
+  async beginRecheck(findingId: string, recheck: { owner: string; sha: string }, now: Date): Promise<boolean> {
+    const changed = await this.prisma.qaFinding.updateMany({
+      where: { id: findingId, state: "open", OR: [...notRechecking(now).OR, { recheckOwner: recheck.owner }] },
+      data: { recheckStartedAt: now, recheckOwner: recheck.owner, recheckSha: recheck.sha, recheckReplays: [], recheckNote: null },
+    });
+    return changed.count > 0;
+  }
+
+  async saveRecheckRuns(findingId: string, runs: readonly ReplayRun[]): Promise<void> {
+    await this.prisma.qaFinding.update({ where: { id: findingId }, data: { recheckReplays: json(runs) } });
+  }
+
+  async recheckEvictions(findingId: string): Promise<number> {
+    return (await this.prisma.qaFinding.findUnique({ where: { id: findingId }, select: { recheckEvictions: true } }))?.recheckEvictions ?? 0;
+  }
+
+  /** The newer commit still shows the finding, so its proof moves there. The re-check stays open until the issue exists. */
+  async moveProof(finding: QaFindingRecord, evidence: FindingEvidence): Promise<void> {
+    await this.prisma.qaFinding.update({
+      where: { id: finding.id },
+      data: { sha: finding.recheckSha!, replays: json(finding.recheckReplays), ...(finding.verdict === null ? {} : { verdictSha: finding.verdictSha ?? finding.sha }) },
+    });
+    await this.replaceEvidence(finding.id, evidence);
+  }
+
+  private async replaceEvidence(findingId: string, evidence: FindingEvidence): Promise<void> {
+    const origins = [...(evidence.image === null ? [] : [REPLAY]), ...(evidence.video === null || evidence.video.byteLength > MAX_VIDEO_BYTES ? [] : [VIDEO])];
+    await this.prisma.qaFindingImage.deleteMany({ where: { findingId, origin: { in: origins } } });
+    await this.saveEvidence(findingId, evidence);
+  }
+
+  /** Ends the re-check of one owner with no issue, and gives the issue slot of the day back. */
+  async endRecheck(findingId: string, owner: string, note: string | null, end: Prisma.QaFindingUpdateManyMutationInput = {}): Promise<void> {
+    await this.prisma.qaFinding.updateMany({
+      where: { id: findingId, recheckOwner: owner, state: "open" },
+      data: { ...RECHECK_ENDED, issueCreatedAt: null, recheckNote: note, ...end },
+    });
+  }
+
+  /** The check passed on the default branch, so the defect is gone. */
+  async endRecheckFixed(findingId: string, owner: string, note: string, now: Date): Promise<void> {
+    await this.endRecheck(findingId, owner, note, { state: "fixed", stateAt: now });
+  }
+
+  /** The newer commit gives another result. A finding that fails in another way has no verdict of the refuter for it. */
+  async endRecheckChanged(finding: QaFindingRecord, owner: string, note: string, settled: SettledFinding): Promise<void> {
+    await this.endRecheck(finding.id, owner, note, {
+      sha: finding.recheckSha!,
+      replays: json(finding.recheckReplays),
+      result: settled.result,
+      ...(finding.verdict === null ? {} : { verdictSha: finding.verdictSha ?? finding.sha }),
+      ...(settled.result === "proven" ? { signature: settled.signature, verdict: "unsure", verdictReason: "The check fails in another way since the refuter read the code.", citations: [] } : {}),
     });
   }
 
@@ -548,7 +631,7 @@ export class PrismaQaSweepStore {
 
   async dismiss(tenantId: string, findingId: string, reason: DismissReason, by: string, now: Date): Promise<boolean> {
     const changed = await this.prisma.qaFinding.updateMany({
-      where: { id: findingId, tenantId, state: "open", result: { not: null }, issueCreatedAt: null },
+      where: { id: findingId, tenantId, state: "open", result: { not: null }, issueCreatedAt: null, ...notRechecking(now) },
       data: { state: "dismissed", stateAt: now, dismissReason: reason, dismissedBy: by },
     });
     return changed.count > 0;

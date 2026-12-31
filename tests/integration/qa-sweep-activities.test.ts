@@ -7,13 +7,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createQaSweepActivities, type QaSweepActivityDependencies } from "~/activities/qa-sweep.activities.js";
 import { GitRepositoryReader } from "~/adapters/github/git-repository-reader.js";
 import { LocalProcessSandbox } from "~/adapters/sandbox/local/local-process-sandbox.js";
+import { qaSandboxRunId } from "~/domain/qa-sweep/qa-sweep.js";
 import { withFindingCriterion } from "~/domain/qa-sweep/replay.js";
 import { SandboxManager } from "~/domain/runs/sandbox-manager.js";
 import type { SandboxCreateInput, SandboxRef } from "~/domain/runs/sandbox.js";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import { PrismaProductRegistry } from "~/persistence/prisma/product-registry.prisma.js";
 import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
-import { PrismaBackgroundLeases } from "~/persistence/prisma/sandbox-lease.prisma.js";
+import { PrismaBackgroundLeases, PrismaSandboxLeaseStore } from "~/persistence/prisma/sandbox-lease.prisma.js";
 import { createLogger } from "~/telemetry/logger.js";
 import { Redactor } from "~/telemetry/redaction.js";
 import { MemorySecretStore } from "../support/memory-secret-store.js";
@@ -259,7 +260,7 @@ describe("the activities of a QA sweep", () => {
 
       // The cap of this day is used, so another fault waits for the next one.
       const waiting = await prisma.qaFinding.create({
-        data: { ...(await prisma.qaFinding.findUniqueOrThrow({ where: { id: proven.id }, omit: { id: true, source: true, entry: true, replays: true, citations: true } })), entry: get("/other"), replays: [], citations: [], signature: "other", state: "open", linearIssueId: null, linearIssueIdentifier: null, issueCreatedAt: null },
+        data: { ...(await prisma.qaFinding.findUniqueOrThrow({ where: { id: proven.id }, omit: { id: true, source: true, entry: true, replays: true, citations: true, recheckReplays: true } })), entry: get("/other"), replays: [], citations: [], signature: "other", state: "open", linearIssueId: null, linearIssueIdentifier: null, issueCreatedAt: null },
       });
       expect(await activities.createQaIssue({ findingId: waiting.id })).toBe("waiting");
       run.setNow(new Date(Date.now() + 24 * 60 * 60_000));
@@ -267,6 +268,88 @@ describe("the activities of a QA sweep", () => {
       expect(await activities.createQaIssue({ findingId: waiting.id })).toBe("created");
     });
   }, 120_000);
+
+  // docs/specs/qa-finding-recheck.md.
+  it("repeats a waiting finding on the moved default branch before its issue", async () => {
+    await withDatabase(async (prisma) => {
+      const run = await setUp(prisma, (area) =>
+        area === "cart"
+          ? [fault("The save breaks"), { kind: "expectation", title: "Ana stays", description: "Ana is in the list.", source: { kind: "doc", path: "docs/teams.md", quote: "A removed person leaves the list at once." }, entry: get("/members", "[]") }]
+          : [],
+      );
+      const { tenantId, name, sha, store, activities, sweep, issues } = run;
+      await sweep();
+      expect(issues).toHaveLength(1);
+      const { findings } = await store.list(tenantId, { limit: 10, offset: 0 });
+      const save = findings.find((finding) => finding.kind === "fault")!;
+      const ana = findings.find((finding) => finding.kind === "expectation")!;
+      const reopen = (id: string) => prisma.qaFinding.update({ where: { id }, data: { state: "open", linearIssueId: null, linearIssueIdentifier: null, linearIssueUrl: null, issueCreatedAt: null, delegated: false } });
+      const recheck = async (findingId: string, owner: string): Promise<string> => {
+        let step = await activities.recheckQaFinding({ findingId, owner });
+        while (step === "again") step = await activities.recheckQaFinding({ findingId, owner });
+        return step;
+      };
+
+      // Another commit that does not touch the defect: the issue names it, and the refuter keeps its own.
+      const moved = commit(name, { "README.md": "# Shop, moved\n" });
+      await reopen(save.id);
+      expect(await activities.createQaIssue({ findingId: save.id, owner: "w1" })).toBe("recheck");
+      expect(await activities.createQaIssue({ findingId: save.id, owner: "w2" })).toBe("none");
+      expect(await store.dismiss(tenantId, save.id, "duplicate", "Ana", new Date())).toBe(false);
+      expect(await recheck(save.id, "w1")).toBe("issue");
+      expect(await activities.createQaIssue({ findingId: save.id, owner: "w1", checked: true })).toBe("created");
+      expect(issues[1]!.description).toContain(`- Commit: \`${moved.slice(0, 12)}\``);
+      expect(issues[1]!.description).toContain(`The refuter read the commit \`${sha.slice(0, 12)}\``);
+      expect(await store.finding(save.id)).toMatchObject({ state: "issue", sha: moved, verdictSha: sha, recheckStartedAt: null });
+
+      // The fix of the fault is on the branch: no issue, and the day has its place back.
+      const server = readFileSync(join(originOf(name), "server.js"), "utf8");
+      commit(name, { "server.js": server.replace('request.url === "/save" ||', "") });
+      await reopen(save.id);
+      expect(await activities.createQaIssue({ findingId: save.id, owner: "w1" })).toBe("recheck");
+      expect(await recheck(save.id, "w1")).toBe("ended");
+      expect(await store.finding(save.id)).toMatchObject({ state: "fixed", issueCreatedAt: null, recheckNote: expect.stringContaining("on main at") as string });
+      expect(issues).toHaveLength(2);
+
+      // A person asks for the expectation, which now breaks in another way: it waits for the person again.
+      commit(name, { "server.js": server.replace('request.url === "/save" ||', 'request.url === "/members" ||') });
+      expect(await store.requestRecheck(tenantId, ana.id, { by: "Ana", owner: "p1" }, new Date())).toBe(true);
+      expect(await store.requestRecheck(tenantId, ana.id, { by: "Bo", owner: "p2" }, new Date())).toBe(false);
+      expect(await activities.createQaIssue({ findingId: ana.id, owner: "p1", by: "Ana" })).toBe("recheck");
+      expect(await recheck(ana.id, "p1")).toBe("ended");
+      expect(await store.finding(ana.id)).toMatchObject({ state: "open", result: "proven", verdict: "unsure", recheckStartedAt: null });
+
+      // The proof is at the head now, so the next request of the person creates the issue at once.
+      expect(await store.requestRecheck(tenantId, ana.id, { by: "Ana", owner: "p1" }, new Date())).toBe(true);
+      expect(await activities.createQaIssue({ findingId: ana.id, owner: "p1", by: "Ana" })).toBe("created");
+      expect(await store.finding(ana.id)).toMatchObject({ state: "issue", issueCreatedBy: "Ana", delegated: true });
+
+      // An app that does not start says nothing about the defect.
+      const before = commit(name, { "server.js": server });
+      await prisma.qaFinding.update({ where: { id: ana.id }, data: { sha: before } });
+      commit(name, { "server.js": "process.exit(1);\n" });
+      await reopen(ana.id);
+      await store.requestRecheck(tenantId, ana.id, { by: "Ana", owner: "p1" }, new Date());
+      expect(await activities.createQaIssue({ findingId: ana.id, owner: "p1", by: "Ana" })).toBe("recheck");
+      expect(await recheck(ana.id, "p1")).toBe("ended");
+      expect(await store.finding(ana.id)).toMatchObject({ state: "open", result: "proven", sha: before, recheckNote: expect.stringContaining("could not repeat the check on main") as string });
+      expect(await prisma.sandboxLease.count()).toBe(0);
+
+      // A re-check gets a slot only while it runs, and a run takes it. The reaper keeps its sandbox until it ends.
+      const leases = new PrismaSandboxLeaseStore(prisma);
+      const slot = { adapter: "kiln", runId: qaSandboxRunId(ana.id, "recheck-1"), maxLive: 1, memoryBudgetMb: null, memoryMb: 1024, fallbackMemoryMb: 1024 };
+      expect(await leases.reserve(slot)).toMatchObject({ kind: "full" });
+      await store.requestRecheck(tenantId, ana.id, { by: "Ana", owner: "p1" }, new Date());
+      const lease = await leases.reserve(slot);
+      if (lease.kind !== "granted") throw new Error(lease.kind);
+      await leases.bind(lease.leaseId, "sandbox-1");
+      expect(await leases.failedDestroys(10)).toEqual([]);
+      expect(await leases.reserve({ ...slot, runId: "a-run" })).toMatchObject({ kind: "evict", victim: { sandboxId: "sandbox-1", tenantId } });
+      expect(await store.recheckEvictions(ana.id)).toBe(1);
+      await store.endRecheck(ana.id, "p1", null);
+      expect(await leases.failedDestroys(10)).toEqual([{ adapter: "kiln", sandboxId: "sandbox-1" }]);
+    });
+  }, 180_000);
 
   it("explores an area once per commit, and shows no dismissed finding again", async () => {
     await withDatabase(async (prisma) => {

@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { qaIssuesWorkflowId } from "~/domain/qa-sweep/qa-sweep.js";
+import { qaIssuesWorkflowId, qaRecheckWorkflowId } from "~/domain/qa-sweep/qa-sweep.js";
 import { SandboxSlotUnavailableError } from "~/domain/runs/sandbox-slot-error.js";
-import { qaIssuesWorkflow, qaSweepWorkflow } from "~/workflows/qa-sweep.workflow.js";
+import { qaIssuesWorkflow, qaRecheckWorkflow, qaSweepWorkflow } from "~/workflows/qa-sweep.workflow.js";
 
 let environment: TestWorkflowEnvironment;
 
@@ -92,6 +92,46 @@ describe("qaSweepWorkflow (docs/specs/qa-sweep.md)", () => {
     const { activities, finished } = base(["a"]);
     await sweep({ ...activities, exploreQaArea: () => Promise.reject(new SandboxSlotUnavailableError("full")) });
     expect(finished).toMatchObject([{ status: "finished", reason: expect.stringContaining("12 hours") as string }]);
+  });
+
+  // docs/specs/qa-finding-recheck.md.
+  it("repeats a finding on the moved branch before its issue, and gives its place back when it ends without one", async () => {
+    const recheck = async (runs: Array<"again" | "issue" | "ended" | Error>, by?: string): Promise<{ log: string[]; ends: Array<string | null> }> => {
+      const { activities } = base([]);
+      const log: string[] = [];
+      const ends: Array<string | null> = [];
+      let open = true;
+      await withWorker(
+        {
+          ...activities,
+          waitingQaIssues: () => Promise.resolve(open ? ["f"] : []),
+          createQaIssue: ({ checked, by: person }: { checked?: boolean; by?: string }) => {
+            if (checked !== true) return Promise.resolve("recheck");
+            log.push(`issue ${person ?? "Factoree"}`);
+            open = false;
+            return Promise.resolve("created");
+          },
+          recheckQaFinding: () => {
+            const next = runs.shift()!;
+            log.push(next instanceof Error ? "full" : next);
+            if (next === "ended") open = false;
+            return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+          },
+          endQaRecheck: ({ reason }: { reason: string | null }) => Promise.resolve(void ends.push(reason)),
+        },
+        (taskQueue) =>
+          by === undefined
+            ? environment.client.workflow.execute(qaIssuesWorkflow, { taskQueue, workflowId: qaIssuesWorkflowId(taskQueue), args: [{ productId: "p1" }] })
+            : environment.client.workflow.execute(qaRecheckWorkflow, { taskQueue, workflowId: qaRecheckWorkflowId(taskQueue), args: [{ findingId: "f", by }] }),
+      );
+      return { log, ends };
+    };
+    expect(await recheck(["again", new SandboxSlotUnavailableError("a run waits"), "again", "issue"])).toEqual({ log: ["again", "full", "again", "issue", "issue Factoree"], ends: [] });
+    expect(await recheck(["again", "again", "ended"])).toEqual({ log: ["again", "again", "ended"], ends: [] });
+    expect((await recheck(["issue"], "Ana")).log).toEqual(["issue", "issue Ana"]);
+    // No sandbox for 12 hours ends the re-check of a person with its reason.
+    const { ends } = await recheck(Array.from({ length: 2_000 }, () => new SandboxSlotUnavailableError("full")), "Ana");
+    expect(ends[0]).toContain("12 hours");
   });
 
   it("creates the issues over the daily cap on the next day", async () => {

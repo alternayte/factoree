@@ -81,6 +81,7 @@ export const findingIssueDescription = ({ finding, areaName, pageUrl, imageUrl, 
     ...(finding.verdict === null
       ? []
       : [
+          ...(finding.verdictSha === null ? [] : [`The refuter read the commit ${span(finding.verdictSha.slice(0, 12))}. Factoree repeated the check at the newer commit above.`, ""]),
           VERDICT_LINES[finding.verdict],
           "",
           block(finding.verdictReason ?? ""),

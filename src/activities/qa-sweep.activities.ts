@@ -19,6 +19,8 @@ import { createFindingIssue, type QaIssuePort } from "~/domain/qa-sweep/issue.js
 import { localStorageState } from "~/domain/qa-sweep/local-storage-state.js";
 import {
   isAutomaticIssue,
+  isDelegable,
+  isRechecking,
   QA_SWEEP_LABEL,
   QA_SWEEP_RISK_CAP,
   qaSandboxPrefix,
@@ -34,7 +36,7 @@ import {
   type SweepTrigger,
   type SweptRepository,
 } from "~/domain/qa-sweep/qa-sweep.js";
-import { judgeReplays, lookSignature, replayOf, replayPlan, routeOfEntry, type ReplayRun } from "~/domain/qa-sweep/replay.js";
+import { judgeRecheck, judgeReplays, lookSignature, replayOf, replayPlan, routeOfEntry, type ReplayRun } from "~/domain/qa-sweep/replay.js";
 import { docPathsOf, isAreaChanged, MAX_FINDINGS, parseAreas, parseFinding, parseVerdict, withExistingPaths, type ClaimedSource, type ExplorerFinding } from "~/domain/qa-sweep/session-results.js";
 import { DEFAULT_RISK_CAPS } from "~/domain/refinement/risk.js";
 import type { AgentRunnerRegistry } from "~/domain/runs/agent-runner.js";
@@ -54,7 +56,7 @@ import type { BrowserDriver } from "~/domain/validation/browser-driver.js";
 import type { HttpValidationFetch } from "~/domain/validation/http-validation.js";
 import { signInStepsOf } from "~/domain/validation/user-validator.js";
 import { parseValidationPlan, ValidationPlanInvalidError } from "~/domain/validation/validation-plan.js";
-import type { NewFinding, PrismaQaSweepStore, WorkClaim } from "~/persistence/prisma/qa-sweep.prisma.js";
+import type { FindingEvidence, NewFinding, PrismaQaSweepStore, WorkClaim } from "~/persistence/prisma/qa-sweep.prisma.js";
 import { EXPLORER_PROMPT_VERSION, MAPPER_PROMPT_VERSION, REFUTER_PROMPT_VERSION, renderExplorerPrompt, renderMapperPrompt, renderRefuterPrompt } from "~/prompts/qa-sweep.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -104,6 +106,7 @@ const MAX_KNOWN_FINDINGS = 30;
 const MAX_FINDING_BYTES = 60_000;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const DOCS_LIMIT = 200;
+const NO_EVIDENCE: FindingEvidence = { image: null, video: null };
 
 /** Copies the README files and the docs folder of the checkout $0 into $1. It prints the number of files. */
 const COPY_DOCS = [
@@ -198,6 +201,13 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       return files === undefined || files === null || isAreaChanged(sourcePaths, files);
     };
   };
+
+  const headOf = (repository: RepositoryRecord): Promise<string> =>
+    reading(repository, async (url) => {
+      const head = await repositoryReader.commitOf(url, await repositoryReader.resolveRef(url, `refs/heads/${repository.defaultBranch}`));
+      if (head === null) throw new Error(`Factoree could not read the branch ${repository.defaultBranch} of ${repository.fullName}.`);
+      return head;
+    });
 
   /** Why a sweep cannot cover a repository, or its commit. It marks the areas whose files changed. */
   const prepareRepository = async (repository: RepositoryRecord, areas: readonly QaAreaRecord[], excluded: readonly string[]): Promise<SweptRepository> => {
@@ -313,12 +323,45 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       return checked;
     });
 
-  const createIssue = async (finding: QaFindingRecord, product: ProductRecord): Promise<void> => {
+  const createIssue = async (finding: QaFindingRecord, product: ProductRecord, createdBy: string | null): Promise<void> => {
     const area = (await sweeps.areas(finding.tenantId, finding.productId, false)).find((candidate) => candidate.id === finding.areaId);
     await createFindingIssue(
       { findings: sweeps, linear: await dependencies.linearIssues(finding.tenantId), upload: dependencies.uploadFile, publicUrl: dependencies.publicUrl, logger, now: now() },
-      { finding, areaName: area?.name ?? null, teamId: product.linearTeamId, createdBy: null },
+      { finding, areaName: area?.name ?? null, teamId: product.linearTeamId, createdBy },
     );
+  };
+
+  /** One run of the check of a finding at one commit, in its own new sandbox. */
+  const repeat = async (
+    finding: QaFindingRecord,
+    input: { runId: string; sha: string; product: ProductRecord; repository: RepositoryRecord; owner: string; evictions: () => Promise<number> },
+  ): Promise<{ run: ReplayRun; evidence: FindingEvidence }> => {
+    const { runId, sha, product, repository, owner } = input;
+    const { kind, entry } = finding;
+    if (kind === "look" || entry === null) throw new Error(`the finding ${finding.id} has no check to repeat`);
+    const evictions = await input.evictions();
+    const ran = await runFreshCheck(dependencies, {
+      runId,
+      product,
+      repository,
+      sha,
+      testFile: null,
+      environment: await testSecretsOf(dependencies.secrets, product.tenantId, product.id),
+      owner,
+      taken: async () => (await input.evictions()) !== evictions,
+      ...replayPlan(finding, runId),
+      timeoutMs: REPLAY_TIMEOUT_MS,
+      recordVideo: true,
+    });
+    const run: ReplayRun = "blocked" in ran ? { result: "blocked", signatures: [], reason: ran.blocked } : replayOf(kind, entry, ran.outcome);
+    const shown = "outcome" in ran && run.result === "failed" ? ran.outcome.artifacts : [];
+    return {
+      run: { ...run, reason: clean(run.reason, 1_000) },
+      evidence: {
+        image: shown.findLast((artifact) => artifact.kind === "screenshot" && artifact.contentType === "image/png")?.bytes ?? null,
+        video: shown.find((artifact) => artifact.kind === "video" && artifact.contentType === "video/webm")?.bytes ?? null,
+      },
+    };
   };
 
   const background = { leases: dependencies.leases, sandbox, providerSelector: dependencies.providerSelector, runners: dependencies.runners, modelCatalog: dependencies.modelCatalog, secrets: dependencies.secrets, redactor, logger };
@@ -605,26 +648,9 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       }
       const { product, repository } = subject;
       const runId = qaSandboxRunId(input.sweepId, `${finding.id}-${String(finding.replays.length + 1)}`);
-      const evictions = await sweeps.evictions(input.sweepId);
-      const ran = await runFreshCheck(dependencies, {
-        runId,
-        product,
-        repository,
-        sha: finding.sha,
-        testFile: null,
-        environment: await testSecretsOf(dependencies.secrets, product.tenantId, product.id),
-        owner: "the QA sweep",
-        taken: async () => (await sweeps.evictions(input.sweepId)) !== evictions,
-        ...replayPlan(finding, runId),
-        timeoutMs: REPLAY_TIMEOUT_MS,
-        recordVideo: true,
-      });
-      const run: ReplayRun = "blocked" in ran ? { result: "blocked", signatures: [], reason: ran.blocked } : replayOf(kind, entry, ran.outcome);
-      const shown = "outcome" in ran && run.result === "failed" ? ran.outcome.artifacts : [];
-      const image = shown.findLast((artifact) => artifact.kind === "screenshot" && artifact.contentType === "image/png")?.bytes ?? null;
-      const video = shown.find((artifact) => artifact.kind === "video" && artifact.contentType === "video/webm")?.bytes ?? null;
-      const runs = [...finding.replays, { ...run, reason: clean(run.reason, 1_000) }];
-      await sweeps.saveReplays(finding.id, runs, { image, video });
+      const { run, evidence } = await repeat(finding, { runId, sha: finding.sha, product, repository, owner: "the QA sweep", evictions: () => sweeps.evictions(input.sweepId) });
+      const runs = [...finding.replays, run];
+      await sweeps.saveReplays(finding.id, runs, evidence);
       return settle(runs);
     },
 
@@ -633,7 +659,7 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       const finding = await sweeps.finding(input.findingId);
       if (finding === null || finding.result !== null || finding.entry === null) return;
       const runs: ReplayRun[] = [...finding.replays, { result: "blocked", signatures: [], reason: clean(input.reason, 1_000) }];
-      await sweeps.saveReplays(finding.id, runs, { image: null, video: null });
+      await sweeps.saveReplays(finding.id, runs, NO_EVIDENCE);
       await sweeps.settle(finding.id, judgeReplays(finding.entry, runs)!, now());
     },
 
@@ -693,21 +719,89 @@ export const createQaSweepActivities = (dependencies: QaSweepActivityDependencie
       return end === "taken" ? "taken" : "ended";
     },
 
-    /** The issue of a proven fault that the refuter confirmed. `waiting`: the day has its cap. */
-    async createQaIssue(input: { findingId: string }): Promise<"created" | "waiting" | "none"> {
-      const finding = await sweeps.finding(input.findingId);
-      if (finding === null || !isAutomaticIssue(finding)) return "none";
+    /**
+     * The issue of a proven fault that the refuter confirmed, or of a finding that a person chose with
+     * `by`. `waiting`: the day has its cap. docs/specs/qa-finding-recheck.md: `recheck`: the default branch
+     * moved since the proof, so the check runs there first. `checked`: it did, and it still fails.
+     */
+    async createQaIssue(input: { findingId: string; owner?: string; by?: string; checked?: boolean }): Promise<"created" | "waiting" | "recheck" | "none"> {
+      const { findingId, by, checked, owner = "qa-issues" } = input;
+      const finding = await sweeps.finding(findingId);
+      if (finding === null || finding.state !== "open") return "none";
+      const rechecking = isRechecking(finding, now());
+      if (by === undefined ? !isAutomaticIssue(finding) || (rechecking && finding.recheckOwner !== owner) : finding.recheckOwner !== owner) return "none";
       const product = await dependencies.products.findById(finding.tenantId, finding.productId);
       if (product === null) return "none";
-      const { dailyIssueCap } = await sweeps.settings(finding.tenantId, finding.productId);
-      if (!(await sweeps.takeIssueSlot(finding.id, dailyIssueCap, now()))) return "waiting";
+      if (by === undefined) {
+        const { dailyIssueCap } = await sweeps.settings(finding.tenantId, finding.productId);
+        if (!(await sweeps.takeIssueSlot(finding.id, dailyIssueCap, now()))) return "waiting";
+      }
       try {
-        await createIssue(finding, product);
+        if (checked !== true && isDelegable(finding)) {
+          // The answer of the last call was lost.
+          if (rechecking && finding.recheckSha !== null) return "recheck";
+          const { repository } = await subjectOf(finding);
+          const head = await headOf(repository);
+          if (head !== finding.sha) return (await sweeps.beginRecheck(finding.id, { owner, sha: head }, now())) ? "recheck" : "none";
+        }
+        await createIssue(finding, product, by ?? null);
       } catch (failure) {
-        await sweeps.giveIssueSlotBack(finding.id, clean(failure instanceof Error ? failure.message : String(failure), 1_000));
+        await sweeps.giveIssueSlotBack(finding.id, clean(messageOf(failure), 1_000));
+        if (failure instanceof SubjectGoneError) return "none";
         throw failure;
       }
       return "created";
+    },
+
+    /**
+     * docs/specs/qa-finding-recheck.md. One run of the check at the head of the default branch, in its own
+     * new sandbox. Each call stores its run, so a retry goes on from the last one. `issue`: the head
+     * still shows the finding.
+     */
+    async recheckQaFinding(input: { findingId: string; owner: string }): Promise<"again" | "issue" | "ended"> {
+      const { findingId, owner } = input;
+      const finding = await sweeps.finding(findingId);
+      if (finding === null || finding.state !== "open" || finding.recheckStartedAt === null || finding.recheckOwner !== owner) return "ended";
+      const { kind, entry, recheckSha: sha } = finding;
+      if (kind === "look" || entry === null || sha === null) throw new Error(`the finding ${findingId} has no check to repeat`);
+      let subject;
+      try {
+        subject = await subjectOf(finding);
+      } catch (failure) {
+        if (!(failure instanceof SubjectGoneError)) throw failure;
+        await sweeps.endRecheck(findingId, owner, failure.message);
+        return "ended";
+      }
+      const { product, repository } = subject;
+      const place = `${repository.defaultBranch} at ${sha.slice(0, 7)}`;
+      const settle = async (runs: readonly ReplayRun[], evidence: FindingEvidence): Promise<"again" | "issue" | "ended"> => {
+        const judged = judgeRecheck(entry, finding.signature, runs);
+        if (judged === null) return "again";
+        logger.info("QA finding checked again", { finding_id: findingId, sha, result: judged.kind, step: "qa_sweep" });
+        const checked = { ...finding, recheckReplays: [...runs] };
+        if (judged.kind === "still") {
+          await sweeps.moveProof(checked, evidence);
+          return "issue";
+        }
+        if (judged.kind === "fixed") await sweeps.endRecheckFixed(findingId, owner, `The check passed in ${String(REPLAYS)} of ${String(REPLAYS)} new sandboxes on ${place}, so the defect is gone. Factoree created no issue.`, now());
+        else if (judged.kind === "blocked") await sweeps.endRecheck(findingId, owner, `Factoree could not repeat the check on ${place}. ${judged.reason}`);
+        else await sweeps.endRecheckChanged(checked, owner, `Factoree repeated the check on ${place}, and its result changed.`, judged.settled);
+        return "ended";
+      };
+      const done = finding.recheckReplays;
+      // A worker that stopped between the last run and the result.
+      if (done.length >= REPLAYS || done.some((run) => run.result === "blocked")) return settle(done, NO_EVIDENCE);
+      const runId = qaSandboxRunId(findingId, `recheck-${String(done.length + 1)}`);
+      const { run, evidence } = await repeat(finding, { runId, sha, product, repository, owner: "the re-check", evictions: () => sweeps.recheckEvictions(findingId) });
+      const runs = [...done, run];
+      await sweeps.saveRecheckRuns(findingId, runs);
+      return settle(runs, evidence);
+    },
+
+    /** A re-check that could not go on. A finding keeps its earlier proof. */
+    async endQaRecheck(input: { findingId: string; owner: string; reason: string | null }): Promise<void> {
+      await destroySandboxes(background, await dependencies.leases.sandboxesOf(qaSandboxPrefix(input.findingId)));
+      await sweeps.endRecheck(input.findingId, input.owner, input.reason === null ? null : clean(input.reason, 1_000));
     },
 
     /** The findings of the product that wait for an issue. */

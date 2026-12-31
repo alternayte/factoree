@@ -10766,6 +10766,12 @@ export type ReadQaFindingResponses = {
     hasImage: boolean;
     hasVideo: boolean;
     countedOnId: string | null;
+    recheck: {
+      branch: string;
+      runs: number;
+    } | null;
+    recheckNote: string | null;
+    verdictSha: string | null;
   };
 };
 
@@ -10851,6 +10857,12 @@ export type CreateQaFindingIssueErrors = {
   502: {
     error: unknown;
   };
+  /**
+   * Default Response
+   */
+  503: {
+    error: unknown;
+  };
 };
 
 export type CreateQaFindingIssueError = CreateQaFindingIssueErrors[keyof CreateQaFindingIssueErrors];
@@ -10914,6 +10926,12 @@ export type CreateQaFindingIssueResponses = {
     hasImage: boolean;
     hasVideo: boolean;
     countedOnId: string | null;
+    recheck: {
+      branch: string;
+      runs: number;
+    } | null;
+    recheckNote: string | null;
+    verdictSha: string | null;
   };
 };
 
@@ -11013,6 +11031,12 @@ export type DismissQaFindingResponses = {
     hasImage: boolean;
     hasVideo: boolean;
     countedOnId: string | null;
+    recheck: {
+      branch: string;
+      runs: number;
+    } | null;
+    recheckNote: string | null;
+    verdictSha: string | null;
   };
 };
 

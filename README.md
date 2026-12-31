@@ -50,6 +50,7 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
+- `qa-finding-recheck`: [QA finding re-check](docs/specs/qa-finding-recheck.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)

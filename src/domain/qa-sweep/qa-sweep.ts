@@ -148,7 +148,24 @@ export interface QaFindingRecord {
   issueProblem: string | null;
   delegated: boolean;
   createdAt: Date;
+  /** The commit that the refuter read, when it is not `sha`. */
+  verdictSha: string | null;
+  /** Set while a re-check runs, with the workflow that runs it. */
+  recheckStartedAt: Date | null;
+  recheckOwner: string | null;
+  recheckBy: string | null;
+  recheckSha: string | null;
+  recheckReplays: ReplayRun[];
+  recheckNote: string | null;
 }
+
+/** docs/specs/qa-finding-recheck.md. A re-check ends this long after it starts, the waits for a sandbox included. */
+export const RECHECK_DURATION_MS = 12 * HOUR_MS;
+/** A re-check that started before this moment lost its workflow. */
+export const staleRecheckBefore = (now: Date): Date => new Date(now.getTime() - RECHECK_DURATION_MS - HOUR_MS);
+
+export const isRechecking = (finding: Pick<QaFindingRecord, "recheckStartedAt">, now: Date): boolean =>
+  finding.recheckStartedAt !== null && finding.recheckStartedAt >= staleRecheckBefore(now);
 
 /** True when Factoree creates the issue of a finding without a person. */
 export const isAutomaticIssue = (finding: Pick<QaFindingRecord, "kind" | "result" | "verdict" | "state">): boolean =>
@@ -160,7 +177,10 @@ export const isDelegable = (finding: Pick<QaFindingRecord, "kind" | "result" | "
 
 const SANDBOX_RUN_ID = "qa-sweep:";
 
-/** Where a run sandbox carries its run id, a sandbox of a sweep carries the sweep and its session or replay. */
+/**
+ * Where a run sandbox carries its run id, a sandbox of a sweep carries the sweep and its session or
+ * replay. A sandbox of a re-check carries the finding in place of the sweep.
+ */
 export const qaSandboxRunId = (sweepId: string, part: string): string => `${SANDBOX_RUN_ID}${sweepId}:${part}`;
 export const qaSandboxPrefix = (sweepId: string): string => `${SANDBOX_RUN_ID}${sweepId}:`;
 export const isQaSandboxRunId = (runId: string): boolean => runId.startsWith(SANDBOX_RUN_ID);
@@ -176,6 +196,9 @@ export const scheduledQaSweepWorkflowId = (productId: string): string => `qa-swe
 export const manualQaSweepWorkflowId = (productId: string, at: Date): string => `qa-sweep-${productId}-${at.toISOString()}`;
 /** The one workflow that creates the issues over the daily cap on the next day. */
 export const qaIssuesWorkflowId = (productId: string): string => `qa-issues-${productId}`;
+
+/** The one workflow that repeats a finding and creates its issue for a person. */
+export const qaRecheckWorkflowId = (findingId: string): string => `qa-recheck-${findingId}`;
 
 /** The first moment of the UTC day of `at`. The daily issue cap counts from it. */
 export const utcDayStart = (at: Date): Date => new Date(`${at.toISOString().slice(0, 10)}T00:00:00.000Z`);

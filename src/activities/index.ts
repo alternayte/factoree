@@ -160,6 +160,8 @@ const NO_QA_SWEEP_ACTIVITIES: QaSweepActivities = {
   exploreQaArea: noQaSweep,
   replayQaFinding: noQaSweep,
   failQaFinding: noQaSweep,
+  recheckQaFinding: noQaSweep,
+  endQaRecheck: noQaSweep,
   claimQaRefuter: noQaSweep,
   refuteQaFinding: noQaSweep,
   createQaIssue: noQaSweep,
@@ -570,6 +572,7 @@ export const HEARTBEAT_ACTIVITIES = [
   "mapQaAreas",
   "exploreQaArea",
   "replayQaFinding",
+  "recheckQaFinding",
   "refuteQaFinding",
   // docs/specs/benchmark.md. A past run is read again from Linear, GitHub and the sources, and a sandbox is deleted.
   "listPastRuns",

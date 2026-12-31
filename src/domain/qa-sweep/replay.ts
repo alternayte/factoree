@@ -122,6 +122,23 @@ export const judgeReplays = (entry: Record<string, unknown>, runs: readonly Repl
   return { result: runs.some((run) => run.result === "other") ? "step_failed" : "not_reproduced", signature };
 };
 
+/**
+ * docs/specs/qa-finding-recheck.md. What the runs of a re-check decide, or null while a run is missing.
+ * `still`: each run failed with the signature of the finding. `fixed`: each run passed.
+ */
+export const judgeRecheck = (
+  entry: Record<string, unknown>,
+  signature: string | null,
+  runs: readonly ReplayRun[],
+): { kind: "still" } | { kind: "fixed" } | { kind: "blocked"; reason: string } | { kind: "changed"; settled: SettledFinding } | null => {
+  const blocked = runs.find((run) => run.result === "blocked");
+  if (blocked !== undefined) return { kind: "blocked", reason: blocked.reason };
+  const settled = judgeReplays(entry, runs);
+  if (settled === null) return null;
+  if (signature !== null && runs.every((run) => run.signatures.includes(signature))) return { kind: "still" };
+  return runs.every((run) => run.result === "passed") ? { kind: "fixed" } : { kind: "changed", settled };
+};
+
 /** A look has no reproduction, so its place on the page names it. */
 export const lookSignature = (route: string, element: string): string => withoutValues(`look ${route.split(/[?#]/)[0] || "/"} ${element.toLowerCase()}`);
 

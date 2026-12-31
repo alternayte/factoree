@@ -13,6 +13,7 @@ const finding = (overrides: Partial<QaFindingRecord>): QaFindingRecord => ({
   replays: [run('The browser scenario for "AC-Q1" failed: Expected role=status[name="Total"] to contain text "73.50", but after 30 s it held "97.50".')],
   result: "proven", signature: "s", verdict: "real", verdictReason: "It is old.", citations: [], state: "open", stateAt: new Date(0), countedOnId: null, seen: 1, lastSeenAt: new Date(0),
   dismissReason: null, dismissedBy: null, linearIssueId: null, linearIssueIdentifier: null, linearIssueUrl: null, issueCreatedAt: null, issueCreatedBy: null, issueProblem: null, delegated: false, createdAt: new Date(0),
+  verdictSha: null, recheckStartedAt: null, recheckOwner: null, recheckBy: null, recheckSha: null, recheckReplays: [], recheckNote: null,
   ...overrides,
 });
 

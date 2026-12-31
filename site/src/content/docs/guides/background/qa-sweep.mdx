@@ -68,10 +68,19 @@ An open finding has the section **Decide**. It says what the finding waits for.
 
 | Finding | What Factoree does by itself | What **Create issue** does |
 |---|---|---|
-| Fault, **Failed 3 of 3**, refuter says **Real** | Creates and delegates the issue, up to the limit per day | The same, at once |
+| Fault, **Failed 3 of 3**, refuter says **Real** | Creates and delegates the issue, up to the limit per day | The same, with no wait for the next day |
 | Fault, **Failed 3 of 3**, any other verdict | Nothing | Creates and delegates the issue |
 | Expectation, **Failed 3 of 3** | Nothing | Creates and delegates the issue |
 | Look, **Flaky**, **Step failed**, **Not reproduced** or **Not checked** | Nothing | Creates the issue and does not delegate it |
+
+Before it creates the issue of a **Failed 3 of 3** finding, Factoree looks at your default branch. When the branch has a new commit since the proof, Factoree repeats the check there in three new sandboxes. This also happens after you click **Create issue**. The finding shows **Checking on** and the branch name until the check ends.
+
+| Result of the check | What Factoree does |
+|---|---|
+| Fails the same way three times | Creates the issue, with the new commit |
+| Passes three times | Marks the finding **Fixed** and creates no issue |
+| Any other result | Leaves the finding open with the new result, for you to decide |
+| The app does not start | Leaves the finding open with the reason |
 
 Each issue has the label `qa-sweep`, which sets the risk cap of its run. Factoree creates the label when Linear lets it. When Linear does not, the finding says so. Create a label with that name in the Linear team, then click **Create issue**.
 

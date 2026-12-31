@@ -4047,7 +4047,7 @@ export const readQaFindingVideoOptions = (options: Options<ReadQaFindingVideoDat
 /**
  * Create an issue from a QA finding
  *
- * A proven finding also starts a run. You must be an admin of the Linear workspace.
+ * A proven finding also starts a run. When the default branch moved since the proof, Factoree repeats the check there first. You must be an admin of the Linear workspace.
  */
 export const createQaFindingIssueMutation = (
   options?: Partial<Options<CreateQaFindingIssueData>>,
