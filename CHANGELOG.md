@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - A run that fails because the refiner session failed now names the cause in Linear, such as "Insufficient Balance" of the model account (DI-21.743). Before, the message said only "The refiner wrote no proposal", and only the run page showed the cause.
+- A check that expects a text in the output of a command now passes when the tool puts colour codes inside that text, as vitest does (DI-21.744). Before, a passed test counted as failed, and the run spent a repair on it.
 
 ## [0.52.9] - 2026-12-31
 
