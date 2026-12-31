@@ -10,7 +10,7 @@
   "scripts": {
     "lint": "eslint . && bash checks/run-kind.sh && bash checks/linear-names.sh && bash checks/readme-version.sh && bash checks/live-matrix.sh",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config vitest.config.ts",
+    "test": "vitest run --config vitest.config.ts --no-color",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:workflow": "vitest run --config vitest.workflow.config.ts",
     "acceptance:live": "node --experimental-transform-types --no-warnings --import ./tests/live/register-loader.mjs tests/live/live.ts",
