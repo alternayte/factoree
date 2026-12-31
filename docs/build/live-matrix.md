@@ -267,7 +267,7 @@ Spec: [`docs/specs/docs-site.md`](../specs/docs-site.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | not run | by hand |  |  |  |  |  |
+| 1 | `https://factoree-docs.pages.dev` shows the landing page in the dark and the light theme, on a wide and a narrow screen. | passed | by hand |  | 2026-12-31 | 0.52.8 | The landing page of the 0.52.8 site at 1440 and 390 pixels, in the dark and the light theme: no broken picture and no sideways scroll | 6dd169d571a91950ded28656ef75ab3650566487 |
 | 4 | `just docs-judge` passes its 3 checks. | not run | by hand |  |  |  |  |  |
 | 5 | A person installs Factoree on a clean machine with the site alone, up to the first setup screen. | not run | by hand |  |  |  |  |  |
 
@@ -543,7 +543,7 @@ Spec: [`docs/specs/missing-facts.md`](../specs/missing-facts.md).
 | 2 | After the reply "+44 20 7946 0000", the same run continues, its pull request shows that number, and a frozen criterion holds it. | passed | by hand |  | 2026-12-30 | 0.52.7 | FAC-224, run 70afba56, alternayte/c-dash#91: after the reply in Linear the same run continued, over a deploy from 0.52.6 to 0.52.7. The page shows "Sales: +44 20 7946 0000", and the frozen criterion VAL-UI-001 holds that line | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
 | 3 | The proof pack lists the answer in the context as a human decision. | passed | by hand |  | 2026-12-30 | 0.52.7 | FAC-224, run 70afba56: the context of the proof pack holds `linear:decision:missing-fact-1` with the authority `work_item_decision` and the reason that a human answered the question | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
 | 4 | A ticket that leaves only a choice open, such as the place of a line on a page, posts no question. | passed | by hand |  | 2026-12-30 | 0.52.6 | FAC-219, run bad33190, alternayte/c-dash#90: the ticket left the place of a line open, and the run asked nothing | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
-| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | not run | by hand |  |  |  |  |  |
+| 5 | A question with no reply for 24 hours ends the run `REFINEMENT_UNRESOLVED`, and no recovery run starts. | passed | by hand |  | 2026-12-31 | 0.52.8 | Run 1dbde4f7 (FAC-225) asked for the press phone number and got no reply. It ended `REFINEMENT_UNRESOLVED` 24 hours later, across the update from 0.52.7 to 0.52.8, and no recovery run started | 353978f22438dafd5d244fbbd6bbe9e8f5fa069c |
 
 ## model-picker
 
