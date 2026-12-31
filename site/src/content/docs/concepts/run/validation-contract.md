@@ -76,7 +76,9 @@ The validator gets all errors at once and one chance to correct them. An asserti
 | An assertion needs a person | [`VALIDATION_MANUAL_REQUIRED`](/reference/end-reasons/#validation_manual_required), before any code changes |
 | The second plan also breaks a rule | [`VALIDATION_BLOCKED`](/reference/end-reasons/#validation_blocked) |
 
-## In FAC-107
+## The example issue
+
+The [example issue](/concepts/run/overview/#the-example-issue) of these pages asks a demo app to show the right count of titles.
 
 The contract held five assertions, all with the method `browser` and the page `/library/`:
 

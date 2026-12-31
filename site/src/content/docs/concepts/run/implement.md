@@ -72,7 +72,9 @@ A repair uses the same work sandbox, so it continues from the current files.
 | The run reaches its cost cap | [`COST_CAP_REACHED`](/reference/end-reasons/#cost_cap_reached) |
 | The patch still holds a secret and no repair is left | [`SECRET_IN_PATCH`](/reference/end-reasons/#secret_in_patch) |
 
-## In FAC-107
+## The example issue
+
+The [example issue](/concepts/run/overview/#the-example-issue) of these pages asks a demo app to show the right count of titles.
 
 The implementer worked for 13 seconds, in 5 turns, and its session cost $0.0055. It ran on opencode with the effort `max`. The patch changed one line of the library page:
 

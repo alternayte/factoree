@@ -58,7 +58,9 @@ You define the commands in `.factoree/config.yaml`. See [Write config.yaml](/gui
 
 A repository whose tests fail on its default branch fails here too: repair the default branch first. The [setup run](/concepts/beyond/setup-runs/) proves the commands before the first run.
 
-## In FAC-107
+## The example issue
+
+The [example issue](/concepts/run/overview/#the-example-issue) of these pages asks a demo app to show the right count of titles.
 
 The check sandbox was ready 39 seconds after the implementer ended. The repository has three verify commands, and all passed on the first attempt:
 

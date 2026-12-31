@@ -81,7 +81,7 @@ Required.
 |---|---|---|---|
 | `identity.product` | text; matches `^[a-z0-9][a-z0-9-]*$` | Required | The slug of the product, in lower case. |
 | `identity.linear` | block | Required | The Linear side of the binding. |
-| `identity.linear.teamKey` | text; at most 10 characters; matches `^[A-Za-z][A-Za-z0-9]*$` | Required | The key of the Linear team of the product, for example `FAC`. |
+| `identity.linear.teamKey` | text; at most 10 characters; matches `^[A-Za-z][A-Za-z0-9]*$` | Required | The key of the Linear team of the product, for example `ENG`. |
 | `identity.linear.projects` | list of text; at most 50; each: at most 200 characters | Empty | The names of the Linear projects whose issues change this repository. Factoree then asks no question about the target of these issues. |
 
 ## `bootstrap`

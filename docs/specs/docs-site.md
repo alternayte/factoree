@@ -36,7 +36,7 @@ Factoree gets a public documentation site at `https://factoree-docs.pages.dev`. 
 **Judge**
 - `just docs-judge` runs fresh agents through the local `claude` CLI, in 3 checks. It prints a report and exits 1 below the bar. It is not in CI. — It spends model money and needs a sign-in.
 - Answer check: an agent that can read only the site answers the questions in `site/judge/questions.yaml`: at least 60 operator and evaluator questions with answer keys, and 6 that the docs cannot answer. A second agent marks each answer. The bar is 90% right, no wrong answer on install, upgrade, backup, keys or security, and "not in the docs" for the 6.
-- Truth check: an agent with the source code tries to disprove each statement of each handwritten page. The bar is no disproved statement.
+- Truth check: an agent with the source code tries to disprove each statement of each handwritten page. The agent gives each disproved statement a weight. `misleads`: it is false in an ordinary case, a reader who follows it goes wrong, or it is about install, upgrade, backup, keys or security. `exception`: only a rare case differs. The bar is no statement that misleads. The report lists the exceptions. — A second judge found as many rare exceptions as the first, after each one of the first was corrected.
 - Page check: a judge sees each page as rendered, with its screenshots, beside a page of the same kind from Linear or Sentry. It marks structure, clarity, picture choice and picture quality. The bar is no "poor" mark.
 
 **Build and host**

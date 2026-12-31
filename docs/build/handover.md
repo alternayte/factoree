@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.52.8 resolves a merge conflict in an OpenSpec spec itself, opens the right runs from the two recovery numbers on the Results page, and keeps a text such as `<n>` in the summary of a pull request (DI-21.739, no migration, no drain mode).
+
 Release 0.52.7 names the probes to the refiner and runs the app for each probe check, keeps a review whose low finding names no requirement, and freezes no command check that the shell cannot parse (DI-21.736 to DI-21.738, no migration, no drain mode).
 
 Release 0.52.6 builds the old code before the checks of a base run, gives free sandbox slots to the run that was delegated first, runs the commands of a check with `bash`, names each Not proven criterion in the pull request, and counts an ambiguous selector as no proof (DI-21.729 to DI-21.734, one migration, no drain mode).

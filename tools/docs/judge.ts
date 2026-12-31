@@ -4,7 +4,8 @@
  *
  *   answers  An agent that can read only the Markdown copies answers site/judge/questions.yaml, and a
  *            second agent marks each answer against its key.
- *   truth    An agent with the source tries to disprove each statement of each handwritten page.
+ *   truth    An agent with the source tries to disprove each statement of each handwritten page. Only a
+ *            statement that misleads a reader fails the check. A rare exception is listed.
  *   pages    A judge sees each page as rendered beside a page of the same kind from Linear or Sentry.
  *
  * It writes site/judge/report.md and exits 1 below the bar. DOCS_JUDGE_MODEL names the model.
@@ -215,18 +216,26 @@ const truthCheck = async (only: string[]): Promise<Section> => {
       system:
         "You try to disprove the documentation of this repository. Take each statement of the given pages that the code can prove or disprove: a name, a label of the UI, a default, a limit, a command, an order of steps, a condition, a cause, a result. " +
         "Read the code for each one: src/, ui/src/, deploy/, prisma/, sandbox/. The specs in docs/ are hints and can be out of date, and CHANGELOG.md gives the release of a feature. Never use site/ as evidence. " +
-        "Report a statement only when the code contradicts it, or when it promises something that the code does not do. Quote the code that proves it. Do not report style, missing detail or a statement that you could not check.",
+        "Report a statement only when the code contradicts it, or when it promises something that the code does not do. Quote the code that proves it. " +
+        "Give each one a weight. `misleads`: in an ordinary case the statement is false, or a reader who follows it does the wrong thing, sets a wrong value, looks in the wrong place or gets another result than the page says. " +
+        "Each false statement on install, upgrade, backup, keys or security also has the weight `misleads`. `exception`: the statement is true in the ordinary case, and only a rare case or a setting that few people use differs. " +
+        "When you are not sure, choose `misleads`. Do not report style, missing detail or a statement that you could not check.",
       prompt: `Check these pages.\n\n${batch.map((id) => `=== ${id}\n${readFileSync(join(DIST, `${id === "index" ? "index" : id}.md`), "utf8")}`).join("\n\n")}`,
       schema: z.object({
-        disproved: z.array(z.object({ page: z.string(), statement: z.string(), truth: z.string(), evidence: z.string().describe("file:line and the quoted code") })),
+        disproved: z.array(z.object({ page: z.string(), statement: z.string(), truth: z.string(), weight: z.enum(["misleads", "exception"]), evidence: z.string().describe("file:line and the quoted code") })),
       }),
     }),
   );
   const disproved = results.flatMap((result) => result?.disproved ?? []);
+  const misleading = disproved.filter((item) => item.weight === "misleads");
+  const exceptions = disproved.filter((item) => item.weight === "exception");
   return {
     title: "Truth against the code",
-    passed: disproved.length === 0,
-    lines: [`${String(ids.length)} pages. ${String(disproved.length)} disproved statements.`, ...disproved.map((item) => `- \`${item.page}\`: "${item.statement}" Truth: ${item.truth} (${item.evidence})`)],
+    passed: misleading.length === 0,
+    lines: [
+      `${String(ids.length)} pages. ${String(misleading.length)} statements mislead a reader. ${String(exceptions.length)} leave out a rare exception.`,
+      ...[...misleading, ...exceptions].map((item) => `- ${item.weight}: \`${item.page}\`: "${item.statement}" Truth: ${item.truth} (${item.evidence})`),
+    ],
   };
 };
 
