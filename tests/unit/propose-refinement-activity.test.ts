@@ -135,6 +135,13 @@ describe("the proposeRefinement activity (docs/specs/refiner-agent.md)", () => {
     expect(runner.resumes).toHaveLength(1);
   });
 
+  // DI-21.743. Live on 2026-12-31: the model account was empty, and Linear said only "wrote no proposal".
+  it("names what the session reported when it failed before the proposal", async () => {
+    const runner = new FakeRunner("claude", { completed: false, exitCode: 1, outcome: "failed", summary: "Insufficient Balance (request_id: 1)" });
+    const { activities } = build({ trees: ["a".repeat(40)], proposal: null }, runner);
+    expect((await run(activities, input)).reason).toBe("The refiner wrote no proposal. The session ended as failed: Insufficient Balance (request_id: 1).");
+  });
+
   it("reports unavailable for a proposal that does not match the schema", async () => {
     const { activities } = build({ trees: ["a".repeat(40)], proposal: "{\"criteria\": 1}" });
     const output: ProposeRefinementActivityOutput = await new MockActivityEnvironment().run((value: ProposeRefinementActivityInput) => activities.proposeRefinement(value), input);

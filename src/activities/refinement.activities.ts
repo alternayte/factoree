@@ -23,6 +23,7 @@ import {
   type AgentHang,
   type AgentProviderUnreachable,
 } from "./agent-session-recording.js";
+import { unfinishedNote } from "./source-session.js";
 import { UnknownAgentRunnerError } from "~/domain/runs/agent-runner.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
@@ -949,7 +950,9 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
       return { status: "unavailable", ...empty, providerUnreachable, reason: "The refiner session could not reach the model provider." };
     }
     if (read.exitCode !== 0) {
-      return { status: "unavailable", ...empty, reason: "The refiner wrote no proposal." };
+      // DI-21.743. The reason reaches Linear, so it names the fault of a session that did not finish.
+      const note = unfinishedNote(agent.redactor, invocations.at(-1)!);
+      return { status: "unavailable", ...empty, reason: `The refiner wrote no proposal.${note === "" ? "" : `${note.replace(/\.$/, "")}.`}` };
     }
     let gated;
     let parsed;
