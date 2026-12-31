@@ -49,6 +49,25 @@ describe("loadEnv", () => {
     expect(Object.keys(env).every((key) => key.startsWith("FACTOREE_"))).toBe(true);
   });
 
+  it("keeps the production Linear endpoints when the URL variables are unset", () => {
+    const env = loadEnv(base);
+    expect(env.FACTOREE_LINEAR_AUTHORIZE_URL).toBe("https://linear.app/oauth/authorize");
+    expect(env.FACTOREE_LINEAR_TOKEN_URL).toBe("https://api.linear.app/oauth/token");
+    expect(env.FACTOREE_LINEAR_GRAPHQL_URL).toBe("https://api.linear.app/graphql");
+  });
+
+  it("reads the Linear endpoint URLs from the environment", () => {
+    const env = loadEnv({
+      ...base,
+      FACTOREE_LINEAR_AUTHORIZE_URL: "https://linear.test/oauth/authorize",
+      FACTOREE_LINEAR_TOKEN_URL: "https://linear.test/oauth/token",
+      FACTOREE_LINEAR_GRAPHQL_URL: "https://linear.test/graphql",
+    });
+    expect(env.FACTOREE_LINEAR_AUTHORIZE_URL).toBe("https://linear.test/oauth/authorize");
+    expect(env.FACTOREE_LINEAR_TOKEN_URL).toBe("https://linear.test/oauth/token");
+    expect(env.FACTOREE_LINEAR_GRAPHQL_URL).toBe("https://linear.test/graphql");
+  });
+
   it("accepts the filesystem and s3 evidence stores and rejects an unknown one", () => {
     expect(loadEnv({ ...base, FACTOREE_EVIDENCE_STORAGE: "filesystem" }).FACTOREE_EVIDENCE_STORAGE).toBe("filesystem");
     expect(loadEnv({ ...base, FACTOREE_EVIDENCE_STORAGE: "s3" }).FACTOREE_EVIDENCE_STORAGE).toBe("s3");

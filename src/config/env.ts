@@ -22,6 +22,16 @@ const masterKeyFields = {
 const previousDiffers = (env: { FACTOREE_MASTER_KEY: string; FACTOREE_MASTER_KEY_PREVIOUS?: string | undefined }): boolean =>
   env.FACTOREE_MASTER_KEY_PREVIOUS === undefined || env.FACTOREE_MASTER_KEY_PREVIOUS.toLowerCase() !== env.FACTOREE_MASTER_KEY.toLowerCase();
 
+export const DEFAULT_LINEAR_AUTHORIZE_URL = "https://linear.app/oauth/authorize";
+export const DEFAULT_LINEAR_TOKEN_URL = "https://api.linear.app/oauth/token";
+export const DEFAULT_LINEAR_GRAPHQL_URL = "https://api.linear.app/graphql";
+
+const endpoint = (fallback: string) =>
+  z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().url().default(fallback),
+  );
+
 const PREVIOUS_EQUALS = {
   message: "FACTOREE_MASTER_KEY_PREVIOUS equals FACTOREE_MASTER_KEY. Set it to the old key, or leave it empty",
   path: ["FACTOREE_MASTER_KEY_PREVIOUS"],
@@ -89,6 +99,11 @@ const fields = z.object({
   // name (default ANTHROPIC_API_KEY). The value wins over the install setting and locks it.
   FACTOREE_SELF_RETRO_CREDENTIAL: z.string().min(1).optional(),
   FACTOREE_SELF_RETRO_CREDENTIAL_NAME: z.string().regex(/^[A-Z][A-Z0-9_]{1,63}$/).optional(),
+  // The Linear OAuth and GraphQL endpoints. The setup and sign-in flows use these so an install
+  // can point them at a fake Linear provider.
+  FACTOREE_LINEAR_AUTHORIZE_URL: endpoint(DEFAULT_LINEAR_AUTHORIZE_URL),
+  FACTOREE_LINEAR_TOKEN_URL: endpoint(DEFAULT_LINEAR_TOKEN_URL),
+  FACTOREE_LINEAR_GRAPHQL_URL: endpoint(DEFAULT_LINEAR_GRAPHQL_URL),
 });
 
 const schema = fields.refine(previousDiffers, PREVIOUS_EQUALS);
@@ -99,6 +114,20 @@ export const ENV_FIELDS = fields.shape;
 export type Env = z.infer<typeof schema>;
 
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => schema.parse(source);
+
+const endpointOf = (source: NodeJS.ProcessEnv, name: string, fallback: string): string => {
+  const value = source[name];
+  return value === undefined || value === "" ? fallback : value;
+};
+
+export const linearAuthorizeUrl = (source: NodeJS.ProcessEnv = process.env): string =>
+  endpointOf(source, "FACTOREE_LINEAR_AUTHORIZE_URL", DEFAULT_LINEAR_AUTHORIZE_URL);
+
+export const linearTokenUrl = (source: NodeJS.ProcessEnv = process.env): string =>
+  endpointOf(source, "FACTOREE_LINEAR_TOKEN_URL", DEFAULT_LINEAR_TOKEN_URL);
+
+export const linearGraphqlUrl = (source: NodeJS.ProcessEnv = process.env): string =>
+  endpointOf(source, "FACTOREE_LINEAR_GRAPHQL_URL", DEFAULT_LINEAR_GRAPHQL_URL);
 
 /** The master keys of the process: the current key, then the previous key while it is set. */
 /** docs/specs/sandbox-url.md. The base URL of the gateways for a sandbox: the sandbox URL, else the public URL. */

@@ -1,11 +1,13 @@
 import { createHash, hkdfSync } from "node:crypto";
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { APIError } from "better-auth/api";
+import { refreshAccessToken as refreshOAuthAccessToken, validateAuthorizationCode } from "better-auth/oauth2";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { apiKey } from "@better-auth/api-key";
 import type { FactoreePrismaClient } from "~/persistence/prisma/client.js";
 import type { InstallSettingsStore } from "~/domain/settings/install-settings.js";
 import { readLinearViewer } from "~/adapters/linear/linear-app-flows.js";
+import { linearAuthorizeUrl, linearTokenUrl } from "~/config/env.js";
 import type { Logger } from "~/telemetry/logger.js";
 import { admitLinearAccount, admitUser, NotAMemberError, recordLinearMember } from "./membership.js";
 
@@ -36,12 +38,33 @@ const refuse = async (body: () => Promise<void>): Promise<void> => {
 };
 
 /**
+ * better-auth's Linear provider hard-codes its token endpoint. This plugin replaces the code
+ * exchange with the endpoint named by FACTOREE_LINEAR_TOKEN_URL, which the built-in provider
+ * does not expose as an option.
+ */
+const linearTokenEndpointPlugin = (linear: { clientId: string; clientSecret: string }): BetterAuthPlugin => ({
+  id: "factoree-linear-endpoints",
+  init: (ctx) => {
+    const provider = ctx.socialProviders.find((entry) => entry.id === "linear");
+    if (provider === undefined) return;
+    provider.validateAuthorizationCode = async ({ code, redirectURI }) =>
+      validateAuthorizationCode({
+        code,
+        redirectURI,
+        options: linear,
+        tokenEndpoint: linearTokenUrl(),
+      });
+  },
+});
+
+/**
  * docs/specs/release-0-1-0.md. Sign-in with Linear through better-auth, its Prisma adapter and
  * its API keys. The Linear app install (actor=app) is a separate grant, and Factoree code keeps
  * it. The sign-in grant asks for `read` only and acts as the person.
  */
-export const createAuth = (options: AuthOptions) =>
-  betterAuth({
+export const createAuth = (options: AuthOptions) => {
+  const linear = options.linear;
+  return betterAuth({
     appName: "Factoree",
     baseURL: options.publicUrl,
     basePath: AUTH_BASE_PATH,
@@ -50,13 +73,22 @@ export const createAuth = (options: AuthOptions) =>
     database: prismaAdapter(options.prisma, { provider: "postgresql", transaction: true }),
     emailAndPassword: { enabled: false },
     socialProviders:
-      options.linear === null
+      linear === null
         ? {}
         : {
             linear: {
-              clientId: options.linear.clientId,
-              clientSecret: options.linear.clientSecret,
+              clientId: linear.clientId,
+              clientSecret: linear.clientSecret,
               overrideUserInfoOnSignIn: true,
+              get authorizationEndpoint(): string {
+                return linearAuthorizeUrl();
+              },
+              refreshAccessToken: (refreshToken) =>
+                refreshOAuthAccessToken({
+                  refreshToken,
+                  options: { clientId: linear.clientId, clientSecret: linear.clientSecret },
+                  tokenEndpoint: linearTokenUrl(),
+                }),
               // The default read names no workspace and no admin flag. This read names both, and
               // records them before better-auth writes any row, so the hooks below can decide.
               getUserInfo: async (token) => {
@@ -114,8 +146,10 @@ export const createAuth = (options: AuthOptions) =>
         rateLimit: { enabled: false },
         enableSessionForAPIKeys: false,
       }),
+      ...(linear === null ? [] : [linearTokenEndpointPlugin({ clientId: linear.clientId, clientSecret: linear.clientSecret })]),
     ],
   });
+};
 
 export type FactoreeAuth = ReturnType<typeof createAuth>;
 
