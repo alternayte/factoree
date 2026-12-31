@@ -66,7 +66,7 @@ import { signInStepsOf } from "~/domain/validation/user-validator.js";
 import { parseCoverageReport } from "~/domain/validation/coverage.js";
 import { parseTestReport } from "~/domain/validation/test-report.js";
 import { TEST_COMMAND } from "~/domain/test-review/test-review.js";
-import { renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
+import { renderSetupConfigFixPrompt, renderSetupPrompt, SETUP_PROMPT_VERSION, type SetupPromptFields } from "~/prompts/setup.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
 import { commitTimestampOf } from "~/domain/publishing/commit-timestamp.js";
@@ -209,6 +209,8 @@ const PROOF_REST_MS = 15 * 60_000;
 const TEST_REPORT_MIN_MS = 5 * 60_000;
 /** GitHub issue 84. The least session time a retry after a hang needs to write a config. */
 const SETUP_HANG_RETRY_MIN_MS = 10 * 60_000;
+/** DI-21.742. The least session time that a correction of an invalid config needs. */
+const SETUP_CONFIG_FIX_MIN_MS = 2 * 60_000;
 /** docs/specs/proof-without-a-page.md. The longest one probe may run in the proof. */
 const PROBE_PROOF_TIMEOUT_MS = 60_000;
 const CONFIG = ".factoree/config.yaml";
@@ -265,6 +267,18 @@ const proofTimeoutMs = (): number => {
 const readText = async (sandbox: Sandbox, ref: SandboxRef, path: string): Promise<string | null> => {
   const result = await sandbox.exec(ref, { file: "cat", args: [path], cwd: "/" });
   return result.exitCode === 0 ? result.stdout : null;
+};
+
+/** Why Factoree cannot read a proposed config, or null. Factoree writes the bootstrap allow list itself, so a missing one is no fault. */
+const configProblem = (text: string): string | null => {
+  try {
+    const document = parseDocument(text);
+    if (document.get("bootstrap") !== undefined) document.setIn(["bootstrap", "allowedDomains"], ["none.invalid"]);
+    parseFactoreeConfig(document.toString());
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 };
 
 /**
@@ -1330,7 +1344,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
         const leftOutPath = `${ref.workspacePath}/setup-left-out.txt`;
         const probeInputsPath = `${ref.workspacePath}/setup-probe-inputs.txt`;
         const runner = dependencies.runners.get(runnerName);
-        const startSession = (timeoutMs: number) => runner.run({
+        const startSession = (timeoutMs: number, text = renderSetupPrompt({ ...prompt, primaryRepositoryPath: primary.path, appChangesPath, sourcesPath, leftOutPath, probeInputsPath })) => runner.run({
           runId: setupSandboxRunId(setup.id),
           tenantId: setup.tenantId,
           role: "setup",
@@ -1338,7 +1352,7 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           ref,
           workingDirectory: primary.path,
           repositoryPath: primary.path,
-          prompt: renderSetupPrompt({ ...prompt, primaryRepositoryPath: primary.path, appChangesPath, sourcesPath, leftOutPath, probeInputsPath }),
+          prompt: text,
           promptVersion: SETUP_PROMPT_VERSION,
           environment: {},
           actionPolicy: buildActionPolicy({ role: "setup" }),
@@ -1353,6 +1367,14 @@ export const createSetupActivities = (dependencies: SetupActivityDependencies) =
           if (results[0]?.outcome === "hung" && left >= SETUP_HANG_RETRY_MIN_MS) {
             dependencies.logger.warn("the setup agent session hung, so Factoree starts it once more", { setup_id: setup.id });
             results.push(await startSession(left));
+          }
+          // DI-21.742. The sandbox holds the work of the session, so the agent corrects its config here.
+          const written = await readText(dependencies.sandbox, ref, `${primary.path}/${CONFIG}`);
+          const problem = written === null || written.trim() === "" ? null : configProblem(written);
+          const rest = SETUP_SESSION_TIMEOUT_MS - (Date.now() - started);
+          if (problem !== null && rest >= SETUP_CONFIG_FIX_MIN_MS) {
+            dependencies.logger.warn("the setup agent wrote an invalid config, so Factoree gives it back once", { setup_id: setup.id, problem: dependencies.redactor.redactText(problem).slice(0, 500) });
+            results.push(await startSession(rest, renderSetupConfigFixPrompt({ configPath: CONFIG, problem })));
           }
         } catch (error) {
           // docs/specs/run-diagnostics.md. A runner that cannot start the session names why.

@@ -3,7 +3,17 @@ import { registryMappingsBody } from "./registry-mappings.js";
 import { PREVIEW_TIMEOUT_MAX_SECONDS, SERVICES_WAIT_TIMEOUT_MAX_SECONDS } from "~/domain/products/factoree-config.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const SETUP_PROMPT_VERSION = "setup@23";
+export const SETUP_PROMPT_VERSION = "setup@24";
+
+/** DI-21.742. The one more session of a setup whose config Factoree cannot read. */
+export const renderSetupConfigFixPrompt = (fields: { configPath: string; problem: string }): string =>
+  [
+    `You wrote ${fields.configPath}, and Factoree cannot read it:`,
+    "",
+    fields.problem,
+    "",
+    "Correct only what this message names, in that file. Keep each command and each other part as it is. When you rename a part, rename it in every file that you wrote. Change no file outside `.factoree/`, commit nothing, and then stop.",
+  ].join("\n");
 
 export interface SetupPromptFields {
   repository: string;
@@ -114,7 +124,7 @@ warm:                     # optional: fills build caches before a warm snapshot
   command: dotnet build
 verify:
   commands:
-    - name: build
+    - name: build         # lower case letters, digits, dot, underscore and hyphen, so the script ui:lint is ui-lint
       run: dotnet build
     - name: test
       run: dotnet test

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Factoree repeats the check of a waiting QA finding on the current default branch before it creates the issue, when the branch has a new commit (DI-21.741). A defect that is gone becomes Fixed and gets no issue and no run. This also holds for "Create issue" on the QA page, which now answers at once and shows the check while it runs.
 
+### Fixed
+
+- A setup whose agent writes an invalid config no longer fails at once (DI-21.742). The agent gets the message and corrects the config in the same sandbox. Before, a command name such as `ui:lint` lost the whole session.
+
 ## [0.52.8] - 2026-12-31
 
 ### Fixed
