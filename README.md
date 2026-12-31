@@ -48,7 +48,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `docs-site`: [Docs site](docs/specs/docs-site.md)
 - `error-watch`: [Error watch](docs/specs/error-watch.md)
 - `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
-- `missing-facts`: [Missing facts](docs/specs/missing-facts.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
