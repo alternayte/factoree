@@ -794,10 +794,10 @@ Spec: [`docs/specs/qa-finding-recheck.md`](../specs/qa-finding-recheck.md).
 |---|---|---|---|---|---|---|---|---|
 | 1 | A proven fault waits for the daily cap, and its defect is fixed on the default branch. On the next day the finding shows `fixed` with the commit, no issue appears, and the next waiting finding gets the slot. | not run | by hand |  |  |  |  |  |
 | 2 | A proven fault waits for the daily cap, and another commit lands on the default branch. On the next day its issue names the new commit and 3 failed runs on it. | not run | by hand |  |  |  |  |  |
-| 3 | "Create issue" on an expectation that the default branch still breaks shows "Checking on main", and then one delegated issue with the name of the person. | not run | by hand |  |  |  |  |  |
-| 4 | "Create issue" on an expectation that the default branch no longer breaks shows `fixed`, and no issue and no run appear. | not run | by hand |  |  |  |  |  |
-| 5 | "Create issue" on a finding whose repository has no new commit creates the issue with no new sandbox. | not run | by hand |  |  |  |  |  |
-| 6 | With a default branch whose app does not start, the finding stays open and shows the reason. | not run | by hand |  |  |  |  |  |
+| 3 | "Create issue" on an expectation that the default branch still breaks shows "Checking on main", and then one delegated issue with the name of the person. | passed | by hand |  | 2026-12-31 | 0.52.9 | Finding 333daf69 of `alternayte/c-dash`, on the QA page: "Checking on main. 0 of 3 runs ended.", then FAC-237 with the name of the person, delegated, at commit d38fef8 with 3 failed runs. Its run opened alternayte/c-dash#94. | ee0cace596fa8060017bbc7d5afd4ef5fb2cce03 |
+| 4 | "Create issue" on an expectation that the default branch no longer breaks shows `fixed`, and no issue and no run appear. | passed | by hand |  | 2026-12-31 | 0.52.9 | Finding d1271754, after alternayte/c-dash#93 removed the defect: Fixed, "The check passed in 3 of 3 new sandboxes on main at edfbe79". No issue and no run. | ee0cace596fa8060017bbc7d5afd4ef5fb2cce03 |
+| 5 | "Create issue" on a finding whose repository has no new commit creates the issue with no new sandbox. | passed | by hand |  | 2026-12-31 | 0.52.9 | Finding dec15ba0, proven at edfbe79, the head of `main`: FAC-238 two seconds after the click, with no new sandbox. | ee0cace596fa8060017bbc7d5afd4ef5fb2cce03 |
+| 6 | With a default branch whose app does not start, the finding stays open and shows the reason. | passed | by hand |  | 2026-12-31 | 0.52.9 | Finding 8eb586d5, while alternayte/anthology#80 stopped the app at its start: the finding stayed open with "Factoree could not repeat the check on main at a05f9c7" and the reason of the preview. alternayte/anthology#81 reverts the change. | ee0cace596fa8060017bbc7d5afd4ef5fb2cce03 |
 
 ## qa-sweep
 
