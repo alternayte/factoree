@@ -143,6 +143,19 @@ describe("runSetupSession (repository-setup-and-services.md)", () => {
     });
   });
 
+  it("gives an invalid config back to the agent once, while its sandbox lives (DI-21.742)", async () => {
+    // factoree 2026-12-31: verify commands named after npm scripts, such as `ui:lint`, lost a session of 36 minutes.
+    const config = (name: string): string =>
+      `version: 1\nidentity:\n  product: anthology\n  linear:\n    teamKey: FAC\nbootstrap:\n  command: npm ci\nverify:\n  commands:\n    - name: ${name}\n      run: npm run ui:lint\n`;
+    const { session, sandbox, runs, prompts } = build("");
+    const exec = sandbox.onExec;
+    sandbox.onExec = (command) =>
+      command.args.some((arg) => arg.endsWith(".factoree/config.yaml")) ? { exitCode: 0, stdout: config(runs.length > 1 ? "ui-lint" : "ui:lint"), stderr: "" } : (exec?.(command) ?? { exitCode: 0, stdout: "", stderr: "" });
+    expect(await session()).toMatchObject({ kind: "proposed", proposal: expect.stringContaining("name: ui-lint") as string });
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain("verify.commands.0.name: must be lower case letters, digits, dot, underscore, or hyphen");
+  });
+
   it("reaches only the repository, the ecosystem host list and the product allow list", async () => {
     const { session, sandbox } = build("");
     await session();
