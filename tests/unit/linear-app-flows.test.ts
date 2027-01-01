@@ -9,6 +9,9 @@ import {
   readLinearViewer,
 } from "~/adapters/linear/linear-app-flows.js";
 import { createLinearOAuthClient } from "~/adapters/linear/linear-oauth.js";
+import { createLinearIssues } from "~/adapters/linear/linear-issues.js";
+import { createLinearIssueStatus } from "~/adapters/linear/linear-issue-status.js";
+import { createLinearWorkItemReader } from "~/adapters/linear/linear-work-item-content.js";
 
 const AUTHORIZE_URL = "https://linear.fake.test/oauth/authorize";
 const TOKEN_URL = "https://linear.fake.test/oauth/token";
@@ -125,5 +128,118 @@ describe("Linear app flow endpoints", () => {
 
     expect(call.mock.calls[0]?.[0]).toBe(TOKEN_URL);
     expect(refreshed.accessToken).toBe("new-access");
+  });
+  it("sends every Linear issue GraphQL request to FACTOREE_LINEAR_GRAPHQL_URL", async () => {
+    const createdIssue = {
+      id: "issue-1",
+      identifier: "FAC-1",
+      url: "https://linear.app/acme/issue/FAC-1",
+    };
+    const delegatedCall = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: { viewer: { id: "app-user" } } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { issueCreate: { success: true, issue: createdIssue } } }));
+
+    const issues = createLinearIssues("access-1", delegatedCall);
+    await expect(
+      issues.createDelegatedIssue({
+        teamId: "team-1",
+        title: "Add the endpoint",
+        description: "Details",
+      }),
+    ).resolves.toMatchObject({ id: "issue-1" });
+    expect(delegatedCall).toHaveBeenCalledTimes(2);
+    for (const [url] of delegatedCall.mock.calls) expect(url).toBe(GRAPHQL_URL);
+
+    const labeledCall = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: { issue: null } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { issueLabels: { nodes: [] } } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { issueLabelCreate: { success: true, issueLabel: { id: "label-1" } } } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { issueCreate: { success: true, issue: createdIssue } } }));
+    const labeledIssues = createLinearIssues("access-1", labeledCall);
+    await expect(
+      labeledIssues.createIssue({
+        id: "issue-uuid",
+        teamId: "team-1",
+        title: "Add the endpoint",
+        description: "Details",
+        delegate: false,
+        labels: ["risk:high"],
+      }),
+    ).resolves.toMatchObject({ id: "issue-1" });
+    expect(labeledCall).toHaveBeenCalledTimes(4);
+    for (const [url] of labeledCall.mock.calls) expect(url).toBe(GRAPHQL_URL);
+
+    const commentCall = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: { comment: null } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { commentCreate: { success: true } } }));
+    await createLinearIssues("access-1", commentCall).comment({ id: "comment-uuid", issueId: "issue-1", body: "hello" });
+    expect(commentCall).toHaveBeenCalledTimes(2);
+    for (const [url] of commentCall.mock.calls) expect(url).toBe(GRAPHQL_URL);
+  });
+
+  it("sends Linear issue-status GraphQL requests to FACTOREE_LINEAR_GRAPHQL_URL", async () => {
+    const state = { id: "state-1", name: "Todo", type: "unstarted", position: 1 };
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ data: { issue: { state, team: { states: { nodes: [state] } } } } }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ data: { issueUpdate: { success: true } } }))
+      .mockResolvedValueOnce(jsonResponse({ data: { attachmentCreate: { success: true } } }));
+
+    const status = createLinearIssueStatus("access-1", call);
+    await expect(status.read("issue-1")).resolves.toMatchObject({ state: { id: "state-1" } });
+    await status.move("issue-1", "state-2");
+    await status.attachPullRequest("issue-1", { url: "https://github.com/acme/repo/pull/1", title: "PR", subtitle: "run" });
+
+    expect(call).toHaveBeenCalledTimes(3);
+    for (const [url] of call.mock.calls) expect(url).toBe(GRAPHQL_URL);
+  });
+
+  it("sends Linear work-item GraphQL requests to FACTOREE_LINEAR_GRAPHQL_URL and keeps image downloads on the image URL", async () => {
+    const imageUrl = "https://uploads.linear.app/org/image.png";
+    const call = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            issue: {
+              comments: {
+                nodes: [
+                  {
+                    id: "comment-1",
+                    body: "hello",
+                    createdAt: "2026-01-01T00:00:00.000Z",
+                    parent: null,
+                    agentSession: null,
+                    botActor: null,
+                    user: { name: "Ada", displayName: "Ada", app: false },
+                    externalUser: null,
+                  },
+                ],
+                pageInfo: { hasNextPage: false, endCursor: null },
+              },
+            },
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: { issue: { identifier: "FAC-1", title: "Fix it", description: "Details" } },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "image/png" } }));
+
+    const reader = createLinearWorkItemReader("access-1", call);
+    await expect(reader.comments("issue-1")).resolves.toHaveLength(1);
+    await expect(reader.issue("FAC-1")).resolves.toMatchObject({ title: "FAC-1 Fix it" });
+    await expect(reader.downloadImage(imageUrl, 1024)).resolves.toEqual(new Uint8Array([1, 2, 3]));
+
+    expect(call.mock.calls[0]?.[0]).toBe(GRAPHQL_URL);
+    expect(call.mock.calls[1]?.[0]).toBe(GRAPHQL_URL);
+    expect(call.mock.calls[2]?.[0]).toBe(imageUrl);
   });
 });
