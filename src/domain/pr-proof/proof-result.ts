@@ -88,8 +88,7 @@ export const criteriaWithoutCheck = (remarks: FrozenRemarks, pictures: ReadonlyM
     const url = pictures.get(item.id);
     return without(item.statement, "Needs a person", `A person judges this by eye on the page ${item.route}.`, url === undefined ? [] : [{ label: "screenshot", url }]);
   }),
-  // The refiner lists a criterion for the eye of a person among the unchecked ones too.
-  ...remarks.unchecked.filter((statement) => !remarks.forYourEye.some((item) => item.statement === statement)).map((statement) => without(statement, "Needs a person", "No check can prove this.")),
+  ...remarks.unchecked.map((statement) => without(statement, "Needs a person", "No check can prove this.")),
   ...remarks.unclear.map((fact) => without(fact.quote, "Unclear", fact.question)),
 ];
 

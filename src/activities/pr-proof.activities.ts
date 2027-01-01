@@ -151,7 +151,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
 
   /** The issue as Factoree can read it, with its identity. */
   const readIssue = async (repository: PrProofRepository, pullRequest: ProofPullRequest): Promise<{ facts: ProofIssue } | null> => {
-    const link = linkedIssue({ title: pullRequest.title, branch: pullRequest.branch, description: pullRequest.description, repository: repository.fullName }, [repository.teamKey]);
+    const link = linkedIssue({ title: pullRequest.title, branch: pullRequest.branch, description: pullRequest.description, repository: repository.fullName }, { teamKeys: [repository.teamKey], repositories: (await ownRepositories(repository)).map(({ fullName }) => fullName) });
     if (link === null) return null;
     const issue = await trackedIssue(repository, link.tracker === "workspace" ? link.reference : `${link.repository}#${String(link.number)}`, link.tracker);
     if (issue === null) return null;
@@ -170,11 +170,13 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     };
   };
 
+  const ownRepositories = async (repository: PrProofRepository) => (await dependencies.repositories.listByProduct(repository.productId)).filter(({ membership }) => membership === "accepted");
+
   /** Only an issue of the product counts, because its text goes to everyone who can read the pull request. */
   const trackedIssue = async (repository: PrProofRepository, reference: string, tracker: ProofIssue["tracker"]): Promise<TrackedIssue | null> => {
     if (tracker === "workspace") return dependencies.workspaceIssue(repository.tenantId, reference);
     const [slug = "", number = ""] = reference.split("#");
-    const owner = (await dependencies.repositories.listByProduct(repository.productId)).find((candidate) => candidate.fullName.toLowerCase() === slug.toLowerCase() && candidate.membership === "accepted");
+    const owner = (await ownRepositories(repository)).find((candidate) => candidate.fullName.toLowerCase() === slug.toLowerCase());
     return owner === undefined ? null : github.issue(owner.fullName, Number(number), owner.githubInstallationId);
   };
 
@@ -236,7 +238,8 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     const shown: FrozenRemarks = {
       unclear: remarks.unclear.map(({ question, quote }) => ({ question: redact(question), quote: redact(quote) })),
       forYourEye: remarks.forYourEye.map((item) => ({ ...item, statement: redact(item.statement), route: redact(item.route) })),
-      unchecked: remarks.unchecked.map(redact),
+      // The refiner lists a criterion for the eye of a person among the unchecked ones too.
+      unchecked: remarks.unchecked.filter((statement) => !remarks.forYourEye.some((item) => item.statement === statement)).map(redact),
       notes: remarks.notes.map(redact),
     };
     const checked = assertions.map((assertion): CriterionResult => {
