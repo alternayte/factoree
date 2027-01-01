@@ -221,7 +221,7 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
   interface Live {
     proofId: string;
     stopped: boolean;
-    /** True while the workflow of a start runs. */
+    /** True from the call that starts it until that start ended. The workflow does not begin anew in between. */
     started: boolean;
     done: boolean;
   }
@@ -232,13 +232,14 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
     try {
       while (!proof.stopped) {
         const runId = prProofRunId(uuid4());
+        proof.started = true;
         const next = await steps.startPrProof({ proofId: proof.proofId, runId });
         if (next.kind === "end") return;
         if (next.kind === "wait") {
+          proof.started = false;
           await condition(() => proof.stopped, SLOT_POLL_MS);
           continue;
         }
-        proof.started = true;
         const child = await startChild(prProofRunWorkflow, { workflowId: prProofRunWorkflowId(runId), args: [{ runId }], memo: releaseMemo(), parentClosePolicy: ParentClosePolicy.ABANDON });
         void condition(() => proof.stopped || !proof.started)
           .then(() => (proof.started ? child.signal(stopSignal) : undefined))

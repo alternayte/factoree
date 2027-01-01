@@ -147,7 +147,7 @@ describe("PR proofs", () => {
     await prisma.agentSession.create({ data: { tenantId, runId, role: "validator", attempt: 1, runner: "claude", outcome: "finished", costUsd: 0.5, idempotencyKey: randomUUID() } });
     await activities.freezePrProof({ runId, remarks: { unclear: [], forYourEye: [], unchecked: [], notes: [] }, contractRunId: runId });
     await prisma.run.update({ where: { id: runId }, data: { status: "READY_FOR_HUMAN" } });
-    expect(await activities.finishPrProof({ runId, fault: null, facts: { results: [{ assertionId: "VAL-1", result: "FAIL", reason: "No total on the page." }], testFiles: ["tests/cart.test.ts"], weakened: [] } })).toEqual({ again: false });
+    expect(await activities.finishPrProof({ runId, fault: null, facts: { results: [{ assertionId: "VAL-1", result: "FAIL", reason: "No total on the page." }], testFiles: ["tests/s3cr3t-of-the-shop.test.ts"], weakened: [] } })).toEqual({ again: false });
     expect(checks).toEqual(["in_progress: Factoree proves the requirements", "failure: 0 of 1 requirement proven: 1 failed"]);
     expect(comments.map((comment) => comment.id)).toEqual([null, "9001"]);
     expect(comments[1]?.body).toContain("Send `GET /cart`");
@@ -163,7 +163,7 @@ describe("PR proofs", () => {
     const third = await start(await planned("asked"));
     expect((await activities.openPrProof({ runId: third }))?.frozen).toBeNull();
     expect((await page()).proofs.map((proof) => proof.status)).toEqual(["running", "cancelled", "finished"]);
-    // The old start ends after the new one began, and says nothing any more.
+    // The old start ends after the new one began on the same head, and says nothing any more.
     const before = comments.length;
     expect(await activities.finishPrProof({ runId: second, facts: null, fault: null })).toEqual({ again: false });
     expect(comments).toHaveLength(before);
@@ -217,6 +217,21 @@ describe("PR proofs", () => {
     await planned();
     await planned("asked");
     expect((await page()).proofs.map((proof) => proof.status)).toEqual(["waiting", "cancelled"]);
+  });
+
+  it("closes the check of an old head that a new proof replaces, or whose stop did not reach GitHub", async () => {
+    const { planned, start, activities, repository, pullRequest, gitHub, checks, comments } = await setup();
+    await planned();
+    Object.assign(pullRequest, { headSha: "e".repeat(40) });
+    const runId = await start(await planned());
+    expect(checks).toEqual(["in_progress: Factoree proves the requirements", "neutral: Stopped", "in_progress: Factoree proves the requirements"]);
+    gitHub.down = true;
+    await expect(activities.cancelPrProof({ repositoryId: repository.id, number: 7, reason: "The pull request closed." })).rejects.toThrow("502");
+    gitHub.down = false;
+    await proofs.markTaken(runId);
+    expect(await activities.finishPrProof({ runId, facts: null, fault: null })).toEqual({ again: false });
+    expect(checks.at(-1)).toBe("neutral: Stopped");
+    expect(comments.at(-1)?.body).toContain("The pull request closed.");
   });
 
   it("lists nothing for a cursor of another repository", async () => {

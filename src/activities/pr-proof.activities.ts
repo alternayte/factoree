@@ -128,11 +128,13 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
   /** Writes the check of the head, and the one comment of the pull request. */
   const write = async (repository: PrProofRepository, proof: { id: string; number: number; headSha: string; commentId: string | null }, view: PrProofView, comments: boolean): Promise<void> => {
     const tag = await mention();
+    // Every field is redacted where it is read. A test path and a link are not, so the whole text is too.
+    const checkView = proofCheck(view, tag);
     const check = await github.writeCheck({
       slug: repository.fullName,
       headSha: proof.headSha,
       installationId: repository.githubInstallationId,
-      view: proofCheck(view, tag),
+      view: { ...checkView, title: redactor.redactText(checkView.title), summary: redactor.redactText(checkView.summary) },
       detailsUrl: dependencies.pageUrl(repository.productId, repository.id),
     });
     if (check.kind === "refused") logger.warn("GitHub refused the check of a PR proof", { tenant_id: repository.tenantId, product_id: repository.productId, proof_id: proof.id, error: check.message });
@@ -141,7 +143,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       slug: repository.fullName,
       number: proof.number,
       commentId: proof.commentId,
-      body: proofComment(view, tag),
+      body: redactor.redactText(proofComment(view, tag)),
       installationId: repository.githubInstallationId,
     });
     if (commentId !== proof.commentId) await proofs.setComment(proof.id, commentId);
@@ -182,7 +184,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
    */
   const finish = async (proof: PrProofRecord, end: { conclusion: PrProofConclusion; result: string; report: PrProofReport | null }): Promise<boolean> => {
     if (await proofs.finish(proof.id, end)) return true;
-    const newest = (await proofs.ofPullRequest(proof.repositoryId, proof.number))[0];
+    const newest = await proofs.newest(proof.repositoryId, proof.number);
     return newest?.id === proof.id && newest.status === "finished" && newest.conclusion === end.conclusion && newest.result === end.result;
   };
 
@@ -197,6 +199,14 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     // An automatic proof with no issue leaves a check only. A comment on each such pull request tells nobody anything.
     await write(repository, proof, { kind: "not_proven", headSha, issue, reason }, trigger === "asked" || proof.commentId !== null || issue !== null);
     return { kind: "ended" };
+  };
+
+  /** Shows on GitHub that a proof stopped. A newer proof owns the comment, and the check of its own head. */
+  const showStopped = async (proof: PrProofRecord): Promise<void> => {
+    const newest = await proofs.newest(proof.repositoryId, proof.number);
+    const own = newest === null || newest.id === proof.id;
+    if (!own && newest.headSha === proof.headSha) return;
+    await write(await repositoryOf(proof.repositoryId), proof, { kind: "stopped", headSha: proof.headSha, reason: proof.result ?? "" }, own);
   };
 
   /** Ends a proof with no result. */
@@ -299,6 +309,10 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
         mergeBaseSha = await github.mergeBase(repository.fullName, pullRequest.baseBranch, pullRequest.headSha, repository.githubInstallationId);
         if ((await dependencies.discoveryClient.readConfig(repository.fullName, mergeBaseSha, repository.githubInstallationId)) === null) refusal = NO_SETUP;
       }
+      // An open proof of an old head can have no workflow that ends it. The new row ends it, so its check says so first.
+      for (const old of earlier) {
+        if ((old.status === "waiting" || old.status === "running") && old.headSha !== pullRequest.headSha) await write(repository, old, { kind: "stopped", headSha: old.headSha, reason: "A newer proof of this pull request started." }, false);
+      }
       const proof = {
         id: request.proofId,
         tenantId: repository.tenantId,
@@ -330,11 +344,11 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       let proof = await proofs.cancelLive(input.repositoryId, input.number, input.reason);
       if (proof === null) {
         // An earlier call can have ended the proof and then not reached GitHub.
-        const newest = (await proofs.ofPullRequest(input.repositoryId, input.number))[0];
+        const newest = await proofs.newest(input.repositoryId, input.number);
         if (newest?.status !== "cancelled" || newest.result !== input.reason) return;
         proof = newest;
       }
-      await write(await repositoryOf(proof.repositoryId), proof, { kind: "stopped", headSha: proof.headSha, reason: input.reason }, true);
+      await showStopped({ ...proof, result: input.reason });
     },
 
     /**
@@ -449,9 +463,14 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       const end = await proofs.endOf(runId);
       logger.info("a start of a PR proof ended", { run_id: runId, proof_id: proof.id, status: end.status, taken: end.taken, step: "pr_proof" });
       // A run can take the sandbox of the old code after the new code passed. That start says nothing either.
-      if (end.taken && end.starts < PR_PROOF_STARTS && proof.status !== "finished") {
+      if (end.taken && end.starts < PR_PROOF_STARTS && (end.proof.status === "waiting" || end.proof.status === "running")) {
         await proofs.waitAgain(proof.id);
         return { again: true };
+      }
+      // The step that stopped the proof can have failed to reach GitHub.
+      if (end.proof.status === "cancelled") {
+        await showStopped(end.proof);
+        return { again: false };
       }
       if (input.facts === null || end.status !== "READY_FOR_HUMAN") {
         await endWithout(proof, end.taken ? TAKEN_REASON : (end.failureMessage ?? "The proof stopped without a result."));

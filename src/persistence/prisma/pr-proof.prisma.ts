@@ -136,9 +136,14 @@ export class PrismaPrProofStore {
     return run?.prProof ? toRecord(run.prProof) : null;
   }
 
-  /** Every proof of one pull request, newest first. */
-  async ofPullRequest(repositoryId: string, number: number): Promise<PrProofRecord[]> {
-    return (await this.prisma.prProof.findMany({ where: { repositoryId, number }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] })).map(toRecord);
+  /** Every proof of one pull request without its report, newest first. */
+  async ofPullRequest(repositoryId: string, number: number): Promise<Array<Omit<PrProofRecord, "report">>> {
+    return (await this.prisma.prProof.findMany({ where: { repositoryId, number }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], omit: { report: true } })).map((row) => toRecord({ ...row, report: null }));
+  }
+
+  async newest(repositoryId: string, number: number): Promise<PrProofRecord | null> {
+    const row = await this.prisma.prProof.findFirst({ where: { repositoryId, number }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    return row === null ? null : toRecord(row);
   }
 
   /** Writes a new proof and ends each other live one of the pull request. */
