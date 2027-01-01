@@ -16,6 +16,9 @@ import { createLinearWorkItemReader } from "~/adapters/linear/linear-work-item-c
 const AUTHORIZE_URL = "https://linear.fake.test/oauth/authorize";
 const TOKEN_URL = "https://linear.fake.test/oauth/token";
 const GRAPHQL_URL = "https://linear.fake.test/graphql";
+const PRODUCTION_AUTHORIZE_URL = "https://linear.app/oauth/authorize";
+const PRODUCTION_TOKEN_URL = "https://api.linear.app/oauth/token";
+const PRODUCTION_GRAPHQL_URL = "https://api.linear.app/graphql";
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -241,5 +244,98 @@ describe("Linear app flow endpoints", () => {
     expect(call.mock.calls[0]?.[0]).toBe(GRAPHQL_URL);
     expect(call.mock.calls[1]?.[0]).toBe(GRAPHQL_URL);
     expect(call.mock.calls[2]?.[0]).toBe(imageUrl);
+  });
+});
+
+const defaultEndpointCases: Array<[string, string | undefined]> = [
+  ["unset", undefined],
+  ["empty", ""],
+];
+
+describe.each(defaultEndpointCases)("Linear app flow endpoints when the variables are %s", (_label, value) => {
+  beforeEach(() => {
+    vi.stubEnv("FACTOREE_LINEAR_AUTHORIZE_URL", value);
+    vi.stubEnv("FACTOREE_LINEAR_TOKEN_URL", value);
+    vi.stubEnv("FACTOREE_LINEAR_GRAPHQL_URL", value);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("uses the production Linear addresses in the setup flows", async () => {
+    const install = new URL(
+      linearInstallUrl({
+        clientId: "client-1",
+        redirectUri: "https://factoree.example.test/api/linear/callback",
+        state: "state-1",
+      }),
+    );
+    expect(`${install.origin}${install.pathname}`).toBe(PRODUCTION_AUTHORIZE_URL);
+    expect(install.searchParams.get("state")).toBe("state-1");
+
+    const exchange = mockFetch({ access_token: "access-1", refresh_token: "refresh-1", expires_in: 3600, scope: "read" });
+    await exchangeLinearCode(
+      {
+        clientId: "client-1",
+        clientSecret: "secret-1",
+        redirectUri: "https://factoree.example.test/api/linear/callback",
+        code: "code-1",
+      },
+      exchange,
+    );
+    expect(exchange.mock.calls[0]?.[0]).toBe(PRODUCTION_TOKEN_URL);
+
+    const organization = mockFetch({ data: { organization: { id: "org-1", name: "Acme" }, viewer: { id: "app-user" } } });
+    await readLinearOrganization("access-1", organization);
+    expect(organization.mock.calls[0]?.[0]).toBe(PRODUCTION_GRAPHQL_URL);
+
+    const accepts = mockFetch({ data: { viewer: { id: "user-1" } } });
+    await expect(linearAcceptsToken("access-1", accepts)).resolves.toBe(true);
+    expect(accepts.mock.calls[0]?.[0]).toBe(PRODUCTION_GRAPHQL_URL);
+
+    const refresh = mockFetch({ access_token: "new-access", refresh_token: "refresh-2", expires_in: 3600 });
+    await createLinearOAuthClient({ clientId: "client-1", clientSecret: "secret-1", fetch: refresh }).refresh("refresh-1");
+    expect(refresh.mock.calls[0]?.[0]).toBe(PRODUCTION_TOKEN_URL);
+
+    const issuesCall = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: { viewer: { id: "app-user" } } }))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          data: {
+            issueCreate: {
+              success: true,
+              issue: { id: "issue-1", identifier: "FAC-1", url: "https://linear.app/acme/issue/FAC-1" },
+            },
+          },
+        }),
+      );
+    await createLinearIssues("access-1", issuesCall).createDelegatedIssue({
+      teamId: "team-1",
+      title: "Add the endpoint",
+      description: "Details",
+    });
+    for (const [url] of issuesCall.mock.calls) expect(url).toBe(PRODUCTION_GRAPHQL_URL);
+
+    const state = { id: "state-1", name: "Todo", type: "unstarted", position: 1 };
+    const statusCall = mockFetch({ data: { issue: { state, team: { states: { nodes: [state] } } } } });
+    await createLinearIssueStatus("access-1", statusCall).read("issue-1");
+    expect(statusCall.mock.calls[0]?.[0]).toBe(PRODUCTION_GRAPHQL_URL);
+
+    const contentCall = mockFetch({
+      data: {
+        issue: {
+          comments: {
+            nodes: [],
+            pageInfo: { hasNextPage: false, endCursor: null },
+          },
+        },
+      },
+    });
+    await createLinearWorkItemReader("access-1", contentCall).comments("issue-1");
+    expect(contentCall.mock.calls[0]?.[0]).toBe(PRODUCTION_GRAPHQL_URL);
   });
 });
