@@ -170,7 +170,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     };
   };
 
-  const ownRepositories = async (repository: PrProofRepository) => (await dependencies.repositories.listByProduct(repository.productId)).filter(({ membership }) => membership === "accepted");
+  const ownRepositories = async (repository: PrProofRepository) => (await dependencies.repositories.listByProduct(repository.productId)).filter(({ membership, absentSince }) => membership === "accepted" && absentSince === null);
 
   /** Only an issue of the product counts, because its text goes to everyone who can read the pull request. */
   const trackedIssue = async (repository: PrProofRepository, reference: string, tracker: ProofIssue["tracker"]): Promise<TrackedIssue | null> => {
