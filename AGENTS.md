@@ -178,3 +178,4 @@ It is a Temporal worker and a Fastify API in TypeScript on Node, with PostgreSQL
 - missing fact: a value that the ticket needs and only a person has, which Factoree asks for in Linear. Avoid: open question, unknown.
 - outside failure: a failed CI check that no change of the repository repairs, proven by a quote from its output. Avoid: flaky check, infra failure, external failure.
 - caught crash: an error that the app catches itself and answers with an error page, so the browser reports no uncaught error. Avoid: handled error, soft crash.
+- PR proof: the background workflow that proves the criteria of the linked issue on a pull request that Factoree did not open. Avoid: PR check, verify-only mode, external review.
