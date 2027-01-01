@@ -324,7 +324,7 @@ export const renderSelectorRecheckPrompt = (fields: SelectorRecheckPromptFields)
   ].join("\n");
 
 /** SDD section 56. Change this value whenever the Not proven template below changes. docs/specs/proof-without-a-page.md. */
-export const USER_VALIDATOR_NOT_PROVEN_VERSION = "user-validator-not-proven@3";
+export const USER_VALIDATOR_NOT_PROVEN_VERSION = "user-validator-not-proven@4";
 
 export interface NotProvenPromptFields {
   /** One block per Not proven entry. */
@@ -378,7 +378,7 @@ export const renderNotProvenPrompt = (fields: NotProvenPromptFields): string =>
       "exact status or body the statement names, a command entry with expectOutputContains, a probe " +
       "entry that observes the state the statement names, or a browser entry with expectHidden when the statement says that something is gone. A check may assert only what its statement states.",
     "",
-    "The sharper check must fail on base because the behaviour that the statement names is wrong or absent there. " +
+    "When the refiner predicted that the check fails on base, it must fail there because the behaviour that the statement names is wrong or absent. " +
       "A check that fails on base only because a file, a function or a name of the change does not exist there proves " +
       "nothing: never add a step that copies, lists, greps or documents what the change adds to get that result. " +
       "When the statement says that a test passes, and that test asserts nothing about the behaviour, no sharper check " +

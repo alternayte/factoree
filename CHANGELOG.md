@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - A PR proof no longer takes its requirements from a GitHub issue of a repository whose Factoree config is gone.
-- A test that asserts nothing no longer reads Proven after the Not proven round, because that round may not add a step that fails on the old code only for a missing file or function (DI-21.755).
+- The Not proven round tells the validator to add no step that fails on the old code only for a missing file or function. Such a step made a test that asserts nothing read Proven (DI-21.755).
 
 ## [0.53.0] - 2027-01-01
 
