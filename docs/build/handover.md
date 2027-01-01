@@ -18,6 +18,8 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
+Release 0.52.11 predicts the base result of a check from the code of the base commit, and reads the Linear addresses from the environment (DI-21.745, DI-21.746, no migration, no drain mode).
+
 Release 0.52.10 names the cause of a failed refiner session in Linear, and reads the output of a command check without its colour codes (DI-21.743, DI-21.744, no migration, no drain mode).
 
 Release 0.52.9 repeats the check of a waiting QA finding on the current default branch before its issue, and gives an invalid config back to the setup agent once (DI-21.741, DI-21.742, one migration, no drain mode).
