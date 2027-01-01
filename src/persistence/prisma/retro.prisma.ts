@@ -24,6 +24,7 @@ import {
 } from "~/domain/retro/transcript.js";
 import type { ObjectStore } from "~/adapters/s3/s3-object-store.js";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 /** docs/specs/retro-agent.md. The retro settings of a tenant. A tenant with no row has the defaults. */
 export class PrismaRetroSettingsStore {
@@ -506,7 +507,7 @@ export class PrismaRetroStore {
       where: {
         tenantId,
         productId,
-        benchmarkTrialId: null,
+        ...NO_BACKGROUND_RUN,
         status: { in: [...TERMINAL_RUN_STATUSES] },
         completedAt: { lte: windowEnd, gt: since },
       },

@@ -18,6 +18,7 @@ import type { FactoreeBuild } from "~/domain/runs/run-repository.js";
 import { TERMINAL_RUN_STATUSES, type RunFailureReason, type RunStatus } from "~/domain/runs/run-status.js";
 import type { WarmSnapshot, WarmSnapshotStore } from "~/domain/runs/warm-snapshot.js";
 import type { FactoreePrismaClient } from "./client.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 type Transaction = Prisma.TransactionClient;
 
@@ -172,7 +173,7 @@ export class PrismaBenchmarkStore {
   /** The first run of each work item. A trial is no run of one. */
   private async firstRuns(tenantId: string, issueIds: string[]): Promise<Map<string, string>> {
     const rows = await this.prisma.run.findMany({
-      where: { tenantId, linearIssueId: { in: issueIds }, benchmarkTrialId: null },
+      where: { tenantId, linearIssueId: { in: issueIds }, ...NO_BACKGROUND_RUN },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       distinct: ["linearIssueId"],
       select: { id: true, linearIssueId: true },
@@ -186,7 +187,7 @@ export class PrismaBenchmarkStore {
       where: {
         tenantId,
         productId,
-        benchmarkTrialId: null,
+        ...NO_BACKGROUND_RUN,
         status: "READY_FOR_HUMAN",
         createdAt: { gte: new Date(now.getTime() - PAST_RUN_DAYS * DAY_MS) },
         ...(runIds === undefined ? {} : { id: { in: [...runIds] } }),
@@ -212,7 +213,7 @@ export class PrismaBenchmarkStore {
   /** The stored input of a past run, or why the database alone refuses it. */
   async pastRun(tenantId: string, runId: string): Promise<PastRunFacts | { refusal: string }> {
     const row = await this.prisma.run.findFirst({
-      where: { id: runId, tenantId, benchmarkTrialId: null, status: "READY_FOR_HUMAN" },
+      where: { id: runId, tenantId, ...NO_BACKGROUND_RUN, status: "READY_FOR_HUMAN" },
       select: {
         ...candidateFields,
         productId: true,

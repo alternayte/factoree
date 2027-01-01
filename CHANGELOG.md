@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- PR proofs: Factoree proves the requirements of pull requests that it did not open, from a person or from another agent (DI-21.747 to DI-21.754). Each criterion comes from the linked issue, and its check runs on the old code and on the new code. The result is the GitHub check `Factoree proof` and one comment. Turn it on for each repository with "Prove other pull requests" on the new PR proofs page. It starts off.
+
 ## [0.52.11] - 2027-01-01
 
 ### Added

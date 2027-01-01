@@ -124,6 +124,11 @@ export interface UserValidationInput {
   /** GitHub issue 93, DI-21.192. The verify commands a command entry must keep the variables of. */
   verifyCommands?: readonly VerifyCommandText[];
   /**
+   * docs/specs/pr-proof.md. Runs each failed http, command and probe check once more, as a failed
+   * browser check always does. A second result that passes makes the check UNSTABLE.
+   */
+  rerunFailed?: boolean;
+  /**
    * docs/specs/proof-without-a-page.md. The probes of the repository. A base sprite takes the probes
    * of the check sprite's config. Absent: the plan may name no probe.
    */
@@ -940,6 +945,8 @@ const validate = async (
       const entry = planEntries.get(assertion.id)!;
 
       let outcome: AssertionOutcome;
+      /** The second run of a failed check, for the kinds that do not run twice by themselves. */
+      let runAgain: (() => Promise<AssertionOutcome>) | null = null;
       const assertionStarted = Date.now();
       if ((entry.kind === "browser" || entry.kind === "http") && entry.as !== undefined && !(await signInAs(entry.as)).signedIn) {
         // docs/specs/repository-setup-and-services.md. A sign-in that fails proves nothing about
@@ -953,17 +960,19 @@ const validate = async (
       } else if (entry.kind === "http") {
         // Rule 7.
         const signedIn = entry.as === undefined ? undefined : await signInAs(entry.as);
-        outcome = await executeHttpAssertion({
-          assertion,
-          request: entry.request,
-          setup: entry.setup,
-          poll: entry.poll,
-          failOnFault: entry.failOnFault,
-          storageState: signedIn?.signedIn === true ? signedIn.storageState : undefined,
-          baseUrl: handle!.baseUrl,
-          fetchImpl: dependencies.fetchImpl,
-          redactor: dependencies.redactor,
-        });
+        runAgain = () =>
+          executeHttpAssertion({
+            assertion,
+            request: entry.request,
+            setup: entry.setup,
+            poll: entry.poll,
+            failOnFault: entry.failOnFault,
+            storageState: signedIn?.signedIn === true ? signedIn.storageState : undefined,
+            baseUrl: handle!.baseUrl,
+            fetchImpl: dependencies.fetchImpl,
+            redactor: dependencies.redactor,
+          });
+        outcome = await runAgain();
       } else if (entry.kind === "browser") {
         // Rule 8.
         const signedIn = entry.as === undefined ? undefined : await signInAs(entry.as);
@@ -1025,13 +1034,28 @@ const validate = async (
       } else if (entry.kind === "probe") {
         // docs/specs/proof-without-a-page.md. A probe runs as a command entry with exit code 0.
         const probe = (input.probes ?? []).find((candidate) => candidate.name === entry.probe)!;
-        outcome = await executeProbeAssertion(dependencies, input, assertion, entry, probe, handle);
+        runAgain = () => executeProbeAssertion(dependencies, input, assertion, entry, probe, handle);
+        outcome = await runAgain();
       } else {
         // Rule 9.
-        const frozen = await withFrozenTestFile(dependencies.sandbox, input.ref, input.primaryPath, assertion.check?.testFile ?? null, () =>
-          executeCommandAssertion(dependencies, input, assertion, entry, handle),
-        );
-        outcome = "ran" in frozen ? frozen.ran : blockedOutcome(assertion, frozen.problem);
+        runAgain = async () => {
+          const frozen = await withFrozenTestFile(dependencies.sandbox, input.ref, input.primaryPath, assertion.check?.testFile ?? null, () =>
+            executeCommandAssertion(dependencies, input, assertion, entry, handle),
+          );
+          return "ran" in frozen ? frozen.ran : blockedOutcome(assertion, frozen.problem);
+        };
+        outcome = await runAgain();
+      }
+
+      if (input.rerunFailed === true && outcome.result === "FAIL" && runAgain !== null) {
+        input.signal?.throwIfAborted();
+        if ((await runAgain()).result === "PASS") {
+          outcome = {
+            ...outcome,
+            result: "UNSTABLE",
+            reason: `The check failed once and passed when Factoree ran it again in the same sandbox, so Factoree cannot prove it. The failed run said: ${outcome.reason}`,
+          };
+        }
       }
 
       if ((entry.kind === "browser" || entry.kind === "http") && entry.failOnFault === true) {

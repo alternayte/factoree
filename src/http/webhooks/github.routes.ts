@@ -1,3 +1,5 @@
+import { asksForProof, type PrProofEvent, type PrProofMode } from "~/domain/pr-proof/pr-proof.js";
+import type { SendPrProofEvent } from "~/temporal/pr-proof-starter.js";
 import type { FastifyInstance } from "fastify";
 import { SETUP_BRANCH_PREFIX } from "~/domain/setup/repository-setup.js";
 import type { BuildAheadTrigger } from "~/domain/runs/build-ahead.js";
@@ -77,6 +79,11 @@ export interface GitHubWebhookDependencies {
    * from its DRAFT_PUBLISHED run target. True when it recorded one.
    */
   recordDraftPullRequest?: (tenantId: string, repositoryFullName: string, number: number) => Promise<boolean>;
+  /** docs/specs/pr-proof.md. The pull requests that Factoree did not open. Absent in a server that starts no workflow. */
+  prProof?: {
+    modeOf: (tenantId: string, repositoryFullName: string) => Promise<{ repositoryId: string; mode: PrProofMode } | null>;
+    send: SendPrProofEvent;
+  };
   /** docs/specs/webhook-recovery.md, DI-21.253. The last accepted delivery and the last 401. */
   webhookHealth?: Pick<WebhookDeliveryRecorder, "accepted" | "unauthorized">;
 }
@@ -90,6 +97,25 @@ const REVIEW_ACTIONS = ["submitted", "edited", "dismissed"] as const;
 /** docs/specs/pr-feedback-loop.md. A comment by Factoree's own app bot is no event of the PR workflow. */
 const byFactoree = (login: string, appSlug: string | null): boolean => appSlug !== null && login.toLowerCase() === `${appSlug.toLowerCase()}[bot]`;
 const REVIEW_STATES = ["approved", "changes_requested", "commented", "dismissed"] as const;
+
+/** The actions of a pull request that can give its head a proof. */
+const PROOF_ACTIONS = ["opened", "reopened", "ready_for_review", "synchronize", "edited"];
+
+/** docs/specs/pr-proof.md. Tells the workflow of a pull request's proofs what happened to it. True when it did. */
+const sendToProof = async (
+  dependencies: GitHubWebhookDependencies,
+  tenantId: string,
+  pullRequest: { repositoryFullName: string; number: number; authorLogin: string; branch: string | null },
+  eventIn: (mode: PrProofMode) => PrProofEvent | null,
+): Promise<boolean> => {
+  if (dependencies.prProof === undefined || pullRequest.branch?.startsWith(SETUP_BRANCH_PREFIX) === true) return false;
+  const repository = await dependencies.prProof.modeOf(tenantId, pullRequest.repositoryFullName);
+  const event = repository === null || repository.mode === "off" ? null : eventIn(repository.mode);
+  // A run proves its own pull request.
+  if (repository === null || event === null || byFactoree(pullRequest.authorLogin, (await dependencies.factoreeAppSlug?.()) ?? null)) return false;
+  await dependencies.prProof.send({ repositoryId: repository.repositoryId, number: pullRequest.number }, event);
+  return true;
+};
 
 /** docs/specs/pr-comments.md, DI-21.453. True when an edit turned a comment with no mention of Factoree into one with it. */
 const addsMention = (body: string, before: string, appSlug: string | null): boolean => mentionsApp(body, appSlug) && !mentionsApp(before, appSlug);
@@ -353,9 +379,18 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
           senderLogin: parsed.data.sender?.login ?? null,
         };
       }
-      if (routedEvent === null) return reply.code(200).send({ status: "ignored", reason: "unsupported action" });
+      const concernsProof = dependencies.prProof !== undefined && (action === "closed" || PROOF_ACTIONS.includes(action));
+      if (routedEvent === null && !concernsProof) return reply.code(200).send({ status: "ignored", reason: "unsupported action" });
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
+      const proved =
+        concernsProof &&
+        (await sendToProof(dependencies, tenantId, { repositoryFullName: repository.full_name, number, authorLogin: pullRequest.user?.login ?? "", branch: pullRequest.head.ref ?? null }, (mode) => {
+          if (action === "closed") return { kind: "closed" };
+          if (mode === "automatic") return { kind: "automatic", pushed: action === "synchronize" };
+          return action === "synchronize" ? { kind: "pushed" } : null;
+        }));
+      if (routedEvent === null) return reply.code(200).send(proved ? { status: "handled" } : { status: "ignored", reason: "unsupported action" });
       if (dependencies.pullRequestEvents !== undefined) {
         const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, number, routedEvent);
         if (routed !== "unmatched") return reply.code(200).send(routedReply(routed));
@@ -374,7 +409,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       // A pull request with no record: a run published it before the PR workflow existed, or a
       // failed-run draft. A close without a merge makes no push, so only this event says it ended.
       if (routedEvent.kind !== "closed" || dependencies.pullRequestClosed === undefined) {
-        return reply.code(200).send({ status: "ignored", reason: "no run published this pull request" });
+        return reply.code(200).send(proved ? { status: "handled" } : { status: "ignored", reason: "no run published this pull request" });
       }
       const outcome = await dependencies.pullRequestClosed({
         tenantId,
@@ -487,6 +522,13 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const tenantId = await resolveTenantId(dependencies, parsed.data.installation.id, undefined);
       if (tenantId === null) return reply.code(200).send({ status: "handled" });
       const body = comment.body ?? "";
+      const login = comment.user.login;
+      if (
+        asksForProof(body, appSlug) &&
+        (await sendToProof(dependencies, tenantId, { repositoryFullName: repository.full_name, number: issue.number, authorLogin: issue.user?.login ?? "", branch: null }, () => ({ kind: "asked", login })))
+      ) {
+        return reply.code(200).send({ status: "handled" });
+      }
       const routed = await byNumber(dependencies.pullRequestEvents, tenantId, repository.full_name, issue.number, {
         kind: "comment",
         deliveryId: deliveryIdOr(`issue_comment:${repository.full_name}#${String(issue.number)}:${String(comment.id)}${action === "edited" ? ":edited" : ""}`),

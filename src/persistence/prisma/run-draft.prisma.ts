@@ -9,6 +9,7 @@ import {
   type DraftSubject,
   type RunDraftStore,
 } from "~/domain/runs/run-draft.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 /**
  * docs/specs/draft-of-failed-run.md. The facts that decide a draft request, read from what the
@@ -20,7 +21,7 @@ export class PrismaRunDraftStore implements RunDraftStore {
   async facts(tenantId: string, runId: string): Promise<DraftFacts | null> {
     const run = await this.prisma.run.findFirst({
       // docs/specs/benchmark.md. A trial opens no pull request.
-      where: { tenantId, id: runId, benchmarkTrialId: null },
+      where: { tenantId, id: runId, ...NO_BACKGROUND_RUN },
       select: {
         id: true,
         status: true,

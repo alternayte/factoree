@@ -10,6 +10,7 @@ import type {
   StartAgentSessionInput,
 } from "~/domain/runs/agent-session.js";
 import type { RunCost } from "~/domain/runs/cost-limits.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 /** docs/specs/agent-session-usage-and-hangs.md. The `AgentSession` table. */
 export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentSessionReader {
@@ -141,7 +142,7 @@ export class PrismaAgentSessionStore implements AgentSessionStore, ProductAgentS
   async listRecentForProduct(tenantId: string, productId: string, limit: number): Promise<AgentSessionRecord[]> {
     // The tenant filter sits on the session and on its Run. SDD section 52.
     const rows = await this.prisma.agentSession.findMany({
-      where: { tenantId, run: { tenantId, productId, benchmarkTrialId: null } },
+      where: { tenantId, run: { tenantId, productId, ...NO_BACKGROUND_RUN } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit,
     });

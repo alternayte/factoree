@@ -16,7 +16,6 @@ import {
 import type { PullRequestStore } from "~/domain/pull-requests/pull-request-store.js";
 import type { ReviewGuideEntry, ReviewTestEdit } from "~/domain/review/review-report.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
-import { NOT_CHECKED_REASON } from "~/domain/runs/run-draft.js";
 import { ApplicationFailure } from "@temporalio/activity";
 import { canonicalEvidenceHash, type EvidenceStore } from "~/domain/evidence/evidence.js";
 import { forYourEyeSource, type ForYourEyeCapture, type ForYourEyeCriterion } from "~/domain/validation/for-your-eye.js";
@@ -44,17 +43,16 @@ import {
   hashProofPack,
   PROOF_PACK_DOCUMENT_NAME,
   renderProofPack,
-  type ProofPackAssertion,
   type ProofPackBaseMove,
   type ProofPackTargetResult,
   type ProofPackCheck,
-  type ProofPackEvidenceRef,
   type ProofPackAfterPublication,
   type ProofPackForYourEye,
   type ProofPackInput,
   type ProofPackPullRequestFollowUp,
   type ProofPackRouting,
 } from "~/domain/evidence/proof-pack.js";
+import { BASE_SOURCE, metadataNumber, proofPackAssertions } from "~/domain/evidence/proof-pack-assertions.js";
 
 export interface EvidencePersistenceDependencies {
   evidence: EvidenceStore;
@@ -94,7 +92,6 @@ export interface PersistBasePicturesInput {
 }
 
 /** The source prefix of an evidence row of the base side, so it never counts as evidence of the change. */
-const BASE_SOURCE = "base:";
 
 export interface EvidencePersistence {
   persistAssertionOutcome(input: PersistAssertionOutcomeInput): Promise<void>;
@@ -428,10 +425,6 @@ export interface PublishProofPackActivityOutput {
   postedAt: string;
 }
 
-/** Reads one number out of evidence metadata. An absent value becomes -1, never a silent 0. */
-const metadataNumber = (metadata: Record<string, unknown>, key: string): number =>
-  typeof metadata[key] === "number" ? metadata[key] : -1;
-
 const metadataText = (metadata: Record<string, unknown>, key: string): string =>
   typeof metadata[key] === "string" ? metadata[key] : "";
 
@@ -577,53 +570,7 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
     const findingRows = await dependencies.reviewFindings.listForRun(input.tenantId, input.runId);
     const sessionRows = await dependencies.sessions.listForRun(input.tenantId, input.runId);
 
-    // SDD section 42. The last attempt of one assertion is its outcome. An earlier repair
-    // attempt is history, and it must not decide what the Proof Pack reports.
     const draft = input.draft;
-    const latest = new Map<string, (typeof resultRows)[number]>();
-    for (const row of resultRows) {
-      if (draft !== undefined && row.attempt !== draft.attempt) continue;
-      const held = latest.get(row.assertionKey);
-      if (held === undefined || row.attempt >= held.attempt) latest.set(row.assertionKey, row);
-    }
-
-    // SDD section 42. A repair leaves the artefacts of the failed attempt beside those of the
-    // passing one. Only the last attempt describes the change Factoree published, so a failure
-    // screenshot must never sit next to a PASS. A row that carries no attempt yields -1, and
-    // every row of that assertion then matches, so nothing is ever silently dropped.
-    const lastAttemptByAssertion = new Map<string, number>();
-    for (const row of evidenceRows) {
-      if (row.validationAssertionId === null) continue;
-      const attempt = metadataNumber(row.metadata, "attempt");
-      if (draft !== undefined && attempt !== draft.attempt) continue;
-      const held = lastAttemptByAssertion.get(row.validationAssertionId);
-      if (held === undefined || attempt > held) {
-        lastAttemptByAssertion.set(row.validationAssertionId, attempt);
-      }
-    }
-
-    const evidenceByAssertion = new Map<string, ProofPackEvidenceRef[]>();
-    // docs/specs/browser-network-control.md. The assertion log of the last attempt records whether
-    // the plan injected a failed request.
-    const injectedFailure = new Set<string>();
-    for (const row of evidenceRows) {
-      if (row.validationAssertionId === null) continue;
-      if (metadataNumber(row.metadata, "attempt") !== lastAttemptByAssertion.get(row.validationAssertionId)) {
-        continue;
-      }
-      if (row.kind === "assertion-log" && row.metadata["injectedFailure"] === true) {
-        injectedFailure.add(row.validationAssertionId);
-      }
-      const list = evidenceByAssertion.get(row.validationAssertionId) ?? [];
-      list.push({
-        kind: row.kind,
-        source: row.source,
-        sha256: row.sha256,
-        storageRef: row.storageRef,
-      });
-      evidenceByAssertion.set(row.validationAssertionId, list);
-    }
-
     // docs/specs/by-eye-criteria-and-selector-recheck.md. The screenshot of the last validation
     // attempt, outside every assertion total. Every pass writes a result row, so the highest
     // result attempt is the last pass.
@@ -656,54 +603,7 @@ export const createProofPackActivities = (dependencies: ProofPackActivityDepende
       draft === undefined && dependencies.baseOutcomes !== undefined
         ? latestBaseOutcomes(await dependencies.baseOutcomes.list(input.tenantId, input.runId))
         : new Map<string, BaseOutcomeRecord>();
-    const assertions: ProofPackAssertion[] = contract.assertions.map((assertion) => {
-      const outcome = latest.get(assertion.id);
-      const base = baseRows.get(assertion.id);
-      // A check the Not proven round rewrote shows what the rewritten entry observed on the change.
-      const changeRows = evidenceRows.filter(
-        (row) => row.validationAssertionId === assertion.rowId && metadataNumber(row.metadata, "attempt") === lastAttemptByAssertion.get(assertion.rowId),
-      );
-      const rewritten = changeRows.filter((row) => row.source.startsWith("not-proven:"));
-      const changeObserved = observedOf((base !== undefined && base.round > 1 && rewritten.length > 0 ? rewritten : changeRows.filter((row) => !row.source.startsWith("not-proven:"))).map((row) => row.metadata));
-      const baseObserved = base === undefined ? null : observedOf(baseArtifactMetadata(base.evidence));
-      const change = base === undefined ? undefined : (base.evidence["change"] as { result?: string; reason?: string } | undefined);
-      return {
-        id: assertion.id,
-        requirement: assertion.requirement,
-        statement: assertion.statement,
-        method: assertion.method,
-        requiredEvidence: assertion.evidence,
-        // An assertion with no result row proved nothing. BLOCKED is the honest report, and
-        // SDD section 68 then refuses the completion.
-        result: outcome?.result ?? "BLOCKED",
-        reason: outcome?.reason ?? (draft === undefined ? "No result row exists for this assertion." : NOT_CHECKED_REASON),
-        evidence: evidenceByAssertion.get(assertion.rowId) ?? [],
-        injectedFailure: injectedFailure.has(assertion.rowId),
-        ...(assertion.onBase === undefined ? {} : { onBase: assertion.onBase }),
-        ...(base === undefined
-          ? {}
-          : {
-              base: {
-                outcome: base.outcome,
-                reason: base.reason,
-                buildNotChecked: base.buildNotChecked,
-                evidence: base.evidence,
-                pictures: allEvidenceRows
-                  .filter(
-                    (row) =>
-                      row.validationAssertionId === assertion.rowId &&
-                      row.source.startsWith(BASE_SOURCE) &&
-                      metadataNumber(row.metadata, "attempt") === base.attempt &&
-                      metadataNumber(row.metadata, "round") === base.round,
-                  )
-                  .map((row) => ({ kind: row.kind, source: row.source, sha256: row.sha256, storageRef: row.storageRef })),
-              },
-              observed: { base: baseObserved, change: changeObserved },
-            }),
-        // The rewritten entry of the Not proven round replaces the reason of the change side.
-        ...(change?.reason === undefined ? {} : { reason: `After the Not proven round: ${change.reason}` }),
-      };
-    });
+    const assertions = proofPackAssertions({ assertions: contract.assertions, results: resultRows, evidence: allEvidenceRows, bases: baseRows, attempt: input.draft?.attempt ?? null });
 
     // SDD section 42. `verify` writes one evidence row per check PER ATTEMPT, so a Run that
     // repaired holds the failing rows of the earlier attempt as well. Only the last attempt
@@ -1028,33 +928,3 @@ export interface AmendProofPackActivityInput {
   afterPublication: { amendedFor: string } & Partial<Omit<ProofPackAfterPublication, "amendedFor">>;
 }
 
-/**
- * docs/specs/proof-without-a-page.md. What one side of a check observed, from the metadata of its
- * artefacts: the status of an http check, the matched line of a probe or a command with an expected
- * output, or the exit code of a command. Null when the metadata names none of them.
- */
-export const observedOf = (metadata: ReadonlyArray<Record<string, unknown>>): string | null => {
-  for (const item of metadata) {
-    if (typeof item["status"] === "number" && typeof item["method"] === "string") return String(item["status"]);
-  }
-  for (const item of metadata) {
-    if (typeof item["matchedLine"] === "string") return `"${item["matchedLine"]}"`;
-    // A check that expected an output and found no line holding it says so, never only its exit code.
-    if (typeof item["probe"] === "string" || typeof item["expectOutputContains"] === "string") return "no matching line";
-  }
-  for (const item of metadata) {
-    if (typeof item["exitCode"] === "number" && typeof item["command"] === "string") return `exit ${String(item["exitCode"])}`;
-  }
-  return null;
-};
-
-/** The artefact metadata of a stored base outcome. */
-const baseArtifactMetadata = (evidence: Record<string, unknown>): Array<Record<string, unknown>> => {
-  const artifacts = evidence["artifacts"];
-  if (!Array.isArray(artifacts)) return [];
-  return artifacts.flatMap((artifact): Array<Record<string, unknown>> => {
-    if (typeof artifact !== "object" || artifact === null) return [];
-    const metadata = (artifact as { metadata?: Record<string, unknown> | null }).metadata;
-    return typeof metadata === "object" && metadata !== null ? [metadata] : [];
-  });
-};

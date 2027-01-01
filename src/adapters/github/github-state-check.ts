@@ -18,6 +18,8 @@ export interface GitHubStateCheckOptions {
   tokens: GitHubTokenProvider;
   /** The slug of Factoree's own GitHub App, from the install settings. Only its check run is the state check. */
   appSlug: () => Promise<string | null>;
+  /** The name of the check run. Absent, the state check. docs/specs/pr-proof.md names its own. */
+  name?: string;
   fetch?: typeof fetch;
 }
 
@@ -29,9 +31,11 @@ export interface GitHubStateCheckOptions {
  */
 export class GitHubStateCheck implements StateCheckPort {
   private readonly http: GitHubRest;
+  private readonly name: string;
 
   constructor(private readonly options: GitHubStateCheckOptions) {
     this.http = new GitHubRest(options);
+    this.name = options.name ?? STATE_CHECK_NAME;
   }
 
   async write(input: Parameters<StateCheckPort["write"]>[0]): Promise<StateCheckWriteResult> {
@@ -70,18 +74,18 @@ export class GitHubStateCheck implements StateCheckPort {
     return typeof commit.message === "string" ? commit.message : "";
   }
 
-  /** The id of the newest `Factoree` check run of Factoree's App on the head, or null. */
+  /** The id of the newest check run of this name of Factoree's App on the head, or null. */
   private async find(slug: string, sha: string, installationId: string, self: string): Promise<number | null> {
     const body = await this.http.repository(
       slug,
-      `/commits/${sha}/check-runs?${new URLSearchParams({ check_name: STATE_CHECK_NAME, filter: "latest", per_page: "100" }).toString()}`,
+      `/commits/${sha}/check-runs?${new URLSearchParams({ check_name: this.name, filter: "latest", per_page: "100" }).toString()}`,
       { method: "GET" },
       installationId,
       CHECKS_SCOPE,
     );
     const runs = isRecord(body) && Array.isArray(body.check_runs) ? body.check_runs : [];
     for (const run of runs) {
-      if (!isRecord(run) || typeof run.id !== "number" || run.name !== STATE_CHECK_NAME) continue;
+      if (!isRecord(run) || typeof run.id !== "number" || run.name !== this.name) continue;
       const app = isRecord(run.app) && typeof run.app.slug === "string" ? run.app.slug.toLowerCase() : null;
       if (app === self) return run.id;
     }
@@ -92,7 +96,7 @@ export class GitHubStateCheck implements StateCheckPort {
     await this.http.repository(
       slug,
       "/check-runs",
-      { method: "POST", body: JSON.stringify({ name: STATE_CHECK_NAME, head_sha: sha, ...body }) },
+      { method: "POST", body: JSON.stringify({ name: this.name, head_sha: sha, ...body }) },
       installationId,
       CHECKS_SCOPE,
     );

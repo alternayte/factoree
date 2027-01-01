@@ -9955,6 +9955,116 @@ export type DismissProductionErrorResponses = {
 
 export type DismissProductionErrorResponse = DismissProductionErrorResponses[keyof DismissProductionErrorResponses];
 
+export type ListPrProofsData = {
+  body?: never;
+  path: {
+    id: string;
+    repositoryId: string;
+  };
+  query: {
+    linearWorkspaceId: string;
+    cursor?: string;
+  };
+  url: "/admin/products/{id}/repositories/{repositoryId}/pr-proofs";
+};
+
+export type ListPrProofsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type ListPrProofsError = ListPrProofsErrors[keyof ListPrProofsErrors];
+
+export type ListPrProofsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    repository: {
+      id: string;
+      fullName: string;
+      mode: "off" | "asked" | "automatic";
+      failsCheck: boolean;
+      ready: boolean;
+    };
+    proofs: Array<{
+      id: string;
+      number: number;
+      title: string;
+      url: string;
+      headSha: string;
+      trigger: "automatic" | "asked";
+      askedBy: string | null;
+      status: "waiting" | "running" | "finished" | "cancelled";
+      conclusion: "success" | "neutral" | "failure" | null;
+      result: string | null;
+      issue: {
+        reference: string;
+        url: string;
+      } | null;
+      costUsd: number | null;
+      createdAt: string;
+      endedAt: string | null;
+    }>;
+    nextCursor: string | null;
+  };
+};
+
+export type ListPrProofsResponse = ListPrProofsResponses[keyof ListPrProofsResponses];
+
+export type UpdatePrProofSettingsData = {
+  body: {
+    mode?: "off" | "asked" | "automatic";
+    failsCheck?: boolean;
+    linearWorkspaceId: string;
+  };
+  path: {
+    id: string;
+    repositoryId: string;
+  };
+  query?: never;
+  url: "/admin/products/{id}/repositories/{repositoryId}/pr-proof-settings";
+};
+
+export type UpdatePrProofSettingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: unknown;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: unknown;
+  };
+};
+
+export type UpdatePrProofSettingsError = UpdatePrProofSettingsErrors[keyof UpdatePrProofSettingsErrors];
+
+export type UpdatePrProofSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    mode?: "off" | "asked" | "automatic";
+    failsCheck?: boolean;
+  };
+};
+
+export type UpdatePrProofSettingsResponse = UpdatePrProofSettingsResponses[keyof UpdatePrProofSettingsResponses];
+
 export type ReadBenchmarkSetupData = {
   body?: never;
   path: {

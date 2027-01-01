@@ -203,6 +203,10 @@ model Run {
   // every list and number of runs leaves a run with it out.
   benchmarkTrialId          String?                     @map("benchmark_trial_id")
   benchmarkTrial            BenchmarkTrial?             @relation(fields: [benchmarkTrialId], references: [id], onDelete: Cascade)
+  // docs/specs/pr-proof.md. The PR proof that this run is one start of. Null on every other run, and
+  // every list and number of runs leaves a run with it out.
+  prProofId                 String?                     @map("pr_proof_id")
+  prProof                   PrProof?                    @relation(fields: [prProofId], references: [id], onDelete: Cascade)
   // docs/specs/benchmark.md. The messages of a person that reached the run while it was open, written at
   // its end. Null on a run from before the count.
   humanMessages             Int?                        @map("human_messages")
@@ -235,6 +239,7 @@ model Run {
 
   @@index([tenantId])
   @@index([benchmarkTrialId])
+  @@index([prProofId])
   @@index([productId, status])
   @@index([spriteRetainUntil])
   @@index([linearAgentSessionId, createdAt])
@@ -962,8 +967,13 @@ model Repository {
   sandboxVcpus         Int?          @map("sandbox_vcpus")
   sandboxMemoryMb      Int?          @map("sandbox_memory_mb")
   sandboxDiskMb        Int?          @map("sandbox_disk_mb")
+  // docs/specs/pr-proof.md. "Prove other pull requests": off, asked or automatic.
+  prProofMode          String        @default("off") @map("pr_proof_mode")
+  // docs/specs/pr-proof.md. "Fail the check when a requirement fails".
+  prProofFailsCheck    Boolean       @default(false) @map("pr_proof_fails_check")
   runTargets           RunTarget[]
   pullRequests         PullRequest[]
+  prProofs             PrProof[]
 
   @@unique([tenantId, fullName])
   @@index([productId])
@@ -2638,6 +2648,54 @@ model BenchmarkTrial {
   @@index([benchmarkId, status])
   @@index([tenantId])
   @@map("benchmark_trial")
+}
+
+// docs/specs/pr-proof.md. One PR proof of one head of a pull request that Factoree did not open.
+model PrProof {
+  id              String     @id @default(uuid())
+  tenantId        String     @map("tenant_id")
+  productId       String     @map("product_id")
+  repositoryId    String     @map("repository_id")
+  repository      Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  number          Int
+  title           String
+  url             String
+  headSha         String     @map("head_sha")
+  // The old code: the merge base of the head and the base branch. Null when GitHub gave none.
+  mergeBaseSha    String?    @map("merge_base_sha")
+  // automatic or asked.
+  trigger         String
+  // The GitHub login that asked for it. Null for an automatic proof.
+  askedBy         String?    @map("asked_by")
+  // The linked issue: reference, url, title, author, editedAt, sha256 and whole. Null when the pull
+  // request links none.
+  issue           Json?
+  // True when the issue changed after the criteria of the proof before it froze.
+  issueEdited     Boolean    @default(false) @map("issue_edited")
+  // waiting, running, finished or cancelled.
+  status          String
+  // success, neutral or failure. Null until it ended.
+  conclusion      String?
+  // The title of the check, and why it did not finish.
+  result          String?
+  // The result of each criterion, and the edited test files.
+  report          Json?
+  // The criteria that no check proves, frozen with the contract. Null until the criteria froze.
+  remarks         Json?
+  // The run whose frozen checks the proof used. A later push of the same issue adopts them. Null when
+  // the issue gave no criterion that a check can prove.
+  contractRunId   String?    @map("contract_run_id")
+  // The one comment that Factoree updates in place, by its GitHub id.
+  commentId       String?    @map("comment_id")
+  // The run whose sandbox a run of the product took.
+  takenRunId      String?    @map("taken_run_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  endedAt         DateTime?  @map("ended_at")
+  runs            Run[]
+
+  @@index([repositoryId, number, createdAt])
+  @@index([tenantId])
+  @@map("pr_proof")
 }
 
 // docs/specs/benchmark.md. The sandbox snapshot of one past run at its base commit, on one sandbox

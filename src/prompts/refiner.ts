@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@27";
+export const REFINER_PROMPT_VERSION = "refiner@28";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -56,6 +56,11 @@ export interface RefinerPromptFields {
   failedChecks?: Array<{ key: string; name: string }>;
   /** docs/specs/missing-facts.md. True when Factoree can ask a person for a fact. Absent for a PR follow-up run. */
   asksMissingFacts?: boolean;
+  /**
+   * docs/specs/pr-proof.md. True in a PR proof: another author already wrote the change, so nobody
+   * writes a test, and a missing fact becomes an unclear requirement in the comment.
+   */
+  proof?: boolean;
   /**
    * docs/specs/refiner-context-search.md. The tool prefix of the context gateway, and the context
    * suggestions of the upfront pass. Absent when the session has no gateway.
@@ -233,9 +238,13 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
   [
     "# Refiner instructions",
     "",
-    "You are the Refiner. You run in a fresh context before any code changes. Read the " +
-      "repository, then propose the acceptance criteria of this Work Item and the check that " +
-      "proves each one.",
+    fields.proof === true
+      ? "You are the Refiner. You run in a fresh context. Another author already wrote a change for this Work Item in a pull request. " +
+        "You do not see that change: the repository below is the old code. Read it, then propose the acceptance criteria of this Work Item and " +
+        "the check that proves each one on the new code. Take every criterion from the Work Item, and none from what you think the author did."
+      : "You are the Refiner. You run in a fresh context before any code changes. Read the " +
+        "repository, then propose the acceptance criteria of this Work Item and the check that " +
+        "proves each one.",
     "",
     section("Work Item", fields.workItem),
     section("Goal", fields.goal),
@@ -290,6 +299,13 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "Set `origin` to \"implied\" for an edge case that one sentence of the Work Item directly implies, and set `quote` to that exact sentence. \"Export the table to CSV\" implies \"the export includes the header row\".",
         "Set `origin` to \"new\" and `quote` to null for a criterion that adds behaviour no sentence implies. Factoree does not build it, and lists it for the human.",
         "Give each criterion the check that proves it: `test` with a test file path, `command` with a shell command, `http` with \"METHOD /path\", or `browser` with a route that starts with \"/\".",
+        ...(fields.proof === true
+          ? [
+              "Nobody writes a test in this run. Use `test` only for a test file that exists in the repository now and already covers the criterion. Prefer `browser`, `http` and `command`. " +
+                "A `command` may write a temporary file outside the repository, run it against the code and remove it.",
+              "The author chose the names that the Work Item leaves open, such as a route, a function or a file. Propose a check that works with any such name, or one that uses only names the Work Item or the repository already holds.",
+            ]
+          : []),
         "A `test` target is the path of one test file, or of one test directory, relative to the repository root. Factoree reads it as a path, so write no command and no test name there.",
         "Set `onBase` for each criterion from what its check actually gives on the base commit, not from what the ticket calls the defect. " +
           "Read the base commit's code for each criterion before you set it. " +
@@ -328,7 +344,10 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         ...(fields.asksMissingFacts === true
           ? [
               "Set `missingFact` to null, except for a fact that only a person has: a value such as a phone number, an address or a price that the Work Item needs, that neither the Work Item, the context nor the code holds, and that no reason can decide. " +
-                "Then set `missingFact` to the exact Work Item sentence that needs the fact, ask for that one fact in `question`, and write \"none\" as the `proposal`. Factoree asks a person in Linear and starts you again with the answer. " +
+                "Then set `missingFact` to the exact Work Item sentence that needs the fact, ask for that one fact in `question`, and write \"none\" as the `proposal`. " +
+                (fields.proof === true
+                  ? "Factoree reports the requirement as unclear, with your question, and does not start you again. Still propose the other criteria. "
+                  : "Factoree asks a person in Linear and starts you again with the answer. ") +
                 "A choice you can make with a reason is no missing fact. Never ask for a password, a token or a key. Ask for no fact under \"Answers from a person\" again.",
             ]
           : ["Leave `missingFact` null. Factoree cannot ask a person in this run."]),

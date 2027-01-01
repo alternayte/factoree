@@ -11,6 +11,7 @@ import type { DismissalExport, SelfRunExport } from "~/domain/self-retro/self-ex
 import type { GroupedSelfMetrics, MetricRun } from "~/domain/self-retro/metrics.js";
 import { ECOSYSTEM_HOSTS } from "~/domain/setup/ecosystem-hosts.js";
 import { PrismaResultsStore } from "./results.prisma.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 const ROW_ID = "install";
 
@@ -468,7 +469,7 @@ export class PrismaSelfRetroStore {
   async exportRuns(tenantIds: readonly string[], windowStart: Date, windowEnd: Date, limit: number): Promise<Array<Omit<SelfRunExport, "transcripts"> & { tenantId: string }>> {
     if (tenantIds.length === 0) return [];
     const rows = await this.prisma.run.findMany({
-      where: { tenantId: { in: [...tenantIds] }, benchmarkTrialId: null, status: { in: [...TERMINAL_RUN_STATUSES] }, completedAt: { lte: windowEnd, gt: windowStart } },
+      where: { tenantId: { in: [...tenantIds] }, ...NO_BACKGROUND_RUN, status: { in: [...TERMINAL_RUN_STATUSES] }, completedAt: { lte: windowEnd, gt: windowStart } },
       orderBy: { completedAt: "desc" },
       take: limit,
       include: {
@@ -650,7 +651,7 @@ export class PrismaSelfRetroStore {
   async metricRuns(tenantIds: readonly string[], since: Date, limit: number): Promise<MetricRun[]> {
     if (tenantIds.length === 0) return [];
     const rows = await this.prisma.run.findMany({
-      where: { tenantId: { in: [...tenantIds] }, benchmarkTrialId: null, status: { in: [...TERMINAL_RUN_STATUSES] }, completedAt: { gt: since } },
+      where: { tenantId: { in: [...tenantIds] }, ...NO_BACKGROUND_RUN, status: { in: [...TERMINAL_RUN_STATUSES] }, completedAt: { gt: since } },
       orderBy: { completedAt: "desc" },
       take: limit,
       select: {

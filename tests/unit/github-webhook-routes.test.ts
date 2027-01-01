@@ -1,3 +1,4 @@
+import type { PrProofMode } from "~/domain/pr-proof/pr-proof.js";
 import type { PullRequestEvent } from "~/domain/pull-requests/pull-request-event.js";
 import Fastify, { type FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
@@ -69,7 +70,7 @@ class FakeDiscoveryService {
 
 const TENANT: TenantRecord = { id: "tenant-1", linearWorkspaceId: "ws-1", name: "Acme" };
 
-const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}) => {
+const build = (options: { signatureValid?: boolean; tenantBound?: boolean; proofMode?: PrProofMode } = {}) => {
   const signatureValid = options.signatureValid ?? true;
   const tenantBound = options.tenantBound ?? true;
   const discovery = new FakeDiscoveryService();
@@ -85,6 +86,7 @@ const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}
   // GitHub issue 144. Pull request 9 is a failed-run draft with no record until its first event.
   const recordedNumbers = new Set([12]);
   const draftsRecorded: number[] = [];
+  const proofs: string[] = [];
 
   const app: FastifyInstance = Fastify({ logger: false });
   app.addContentTypeParser("application/json", { parseAs: "buffer" }, (request, body, done) => {
@@ -151,10 +153,14 @@ const build = (options: { signatureValid?: boolean; tenantBound?: boolean } = {}
       recordedNumbers.add(number);
       return Promise.resolve(true);
     },
+    prProof: {
+      modeOf: () => Promise.resolve({ repositoryId: "r1", mode: options.proofMode ?? "off" }),
+      send: ({ number }, event) => Promise.resolve(void proofs.push(`${String(number)} ${event.kind}${event.kind === "automatic" && event.pushed ? " push" : ""}${event.kind === "asked" ? ` ${event.login}` : ""}`)),
+    },
     logger,
   });
 
-  return { app, synced: discovery.synced, absent: discovery.absent, logger, discovery, started, previews, pushes, closes, routed, draftsRecorded };
+  return { app, proofs, synced: discovery.synced, absent: discovery.absent, logger, discovery, started, previews, pushes, closes, routed, draftsRecorded };
 };
 
 describe("GitHub webhook route", () => {
@@ -495,6 +501,45 @@ describe("GitHub webhook route", () => {
       repository: { full_name: "Acme/API", default_branch: "main" },
       installation: { id: 42 },
     },
+  });
+
+  // docs/specs/pr-proof.md. Only the pull requests that Factoree did not open get a proof.
+  it("sends the pull requests of other authors to their proofs, as the repository setting permits", async () => {
+    const send = (app: FastifyInstance, action: string, author: string, headRef?: string) => {
+      const request = pullRequest(action, 30, false, headRef);
+      return app.inject({ ...request, payload: { ...request.payload, pull_request: { ...request.payload.pull_request, user: { login: author } } } });
+    };
+    const ask = (app: FastifyInstance, author: string, body: string) =>
+      app.inject({
+        method: "POST",
+        url: "/webhooks/github",
+        headers: { "x-github-event": "issue_comment", "x-github-delivery": "delivery-p" },
+        payload: {
+          action: "created",
+          issue: { number: 30, user: { login: author }, pull_request: { url: "https://api.github.com/x" } },
+          comment: { id: 1, body, user: { login: "dana", type: "User" } },
+          repository: { full_name: "Acme/API" },
+          installation: { id: 42 },
+        },
+      });
+    const automatic = build({ proofMode: "automatic" });
+    for (const action of ["opened", "synchronize", "ready_for_review", "labeled", "closed"]) await send(automatic.app, action, "copilot[bot]", "feature");
+    await send(automatic.app, "opened", "factoreetemp[bot]", "feature");
+    await send(automatic.app, "opened", "dana", "factoree/setup-abc");
+    expect(automatic.proofs).toEqual(["30 automatic", "30 automatic push", "30 automatic", "30 closed"]);
+
+    const asked = build({ proofMode: "asked" });
+    await send(asked.app, "opened", "dana", "feature");
+    await send(asked.app, "synchronize", "dana", "feature");
+    await ask(asked.app, "dana", "@factoreetemp check");
+    await ask(asked.app, "dana", "@factoreetemp rename it");
+    await ask(asked.app, "factoreetemp[bot]", "@factoreetemp check");
+    expect(asked.proofs).toEqual(["30 pushed", "30 asked dana"]);
+
+    const off = build({});
+    await send(off.app, "opened", "dana", "feature");
+    await ask(off.app, "dana", "@factoreetemp check");
+    expect(off.proofs).toEqual([]);
   });
 
   // GitHub issue 198, DI-21.488. A setup pull request has no run record, so its close, merged or

@@ -707,8 +707,6 @@ Spec: [`docs/specs/pr-live-state.md`](../specs/pr-live-state.md).
 
 Spec: [`docs/specs/pr-proof.md`](../specs/pr-proof.md).
 
-Not built.
-
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
 | 1 | A pull request with no linked issue shows a grey `Factoree proof` with "No requirements found", and its proof has no cost. | not run | by hand |  |  |  |  |  |

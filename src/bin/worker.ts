@@ -16,6 +16,9 @@ import { LinearEvidenceStorage } from "~/adapters/linear/linear-evidence-storage
 import { parseQaSandboxRunId } from "~/domain/qa-sweep/qa-sweep.js";
 import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
 import type { TrialSandboxes } from "~/domain/benchmark/trial-sandbox.js";
+import { GitHubPrProof } from "~/adapters/github/github-pr-proof.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
+import { PrismaPrProofStore } from "~/persistence/prisma/pr-proof.prisma.js";
 import { PrismaBenchmarkStore } from "~/persistence/prisma/benchmark.prisma.js";
 import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
 import { createQaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
@@ -306,7 +309,7 @@ const transcriptStore = new PrismaTranscriptStore(prisma, objectStore);
 // session has no run row, and its owner holds a colon.
 const transcriptSink: TranscriptSink = {
   keep: async ({ tenantId, owner, role, invocation, text }) => {
-    if (owner.includes(":") && !isBenchmarkRunId(owner)) return;
+    if (owner.includes(":") && !isBackgroundRunId(owner)) return;
     const run = await prisma.run.findUnique({ where: { id: owner }, select: { productId: true, product: { select: { keepTranscripts: true } } } });
     if (run === null || !run.product.keepTranscripts) return;
     await transcriptStore
@@ -682,6 +685,7 @@ const benchmarkTrials: TrialSandboxes = {
   isTaken: (runId) => benchmarkStore.isTaken(runId),
   snapshotsOf: (pastRunId) => benchmarkStore.snapshotsOf(pastRunId, warmSnapshots),
 };
+const prProofs = new PrismaPrProofStore(prisma);
 const testReviews = new PrismaTestReviewStore(prisma);
 // docs/specs/pr-review-merge-and-deploy.md and docs/specs/change-sets.md. One store holds the pull
 // request records and the change sets they form.
@@ -863,6 +867,30 @@ const worker = await Worker.create({
       },
       selector: providerSelector,
       discoveryClient,
+      leases: backgroundLeases,
+      sandbox,
+      budget: monthlyBudget,
+      drainMode,
+      redactor,
+      logger,
+    },
+    // docs/specs/pr-proof.md.
+    prProof: {
+      proofs: prProofs,
+      github: new GitHubPrProof({ apiBaseUrl: githubApiBaseUrl(settings), tokens: githubTokens, appSlug: async () => (await settings.read()).github.appSlug }),
+      workspaceIssue: async (tenantId, reference) => await withLinearToken(await linearWorkspaceOf(tenantId), (token) => createLinearWorkItemReader(token).tracked(reference)),
+      appSlug: async () => (await settings.read()).github.appSlug,
+      products,
+      repositories,
+      repositoryBaseUrl: githubBaseUrl(settings),
+      pageUrl: (productId, repositoryId) => `${env.FACTOREE_PUBLIC_URL.replace(/\/+$/, "")}/products/${productId}/proofs?repository=${repositoryId}`,
+      discoveryClient,
+      runs,
+      validationContracts,
+      validationResults: new PrismaValidationResultStore(prisma),
+      evidence: new PrismaEvidenceStore(prisma),
+      baseOutcomes: new PrismaBaseOutcomeStore(prisma),
+      selector: providerSelector,
       leases: backgroundLeases,
       sandbox,
       budget: monthlyBudget,

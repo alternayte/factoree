@@ -16,6 +16,7 @@ import { reviewFindingSourceOf } from "~/domain/review/review-finding-store.js";
 import { decideDraft } from "~/domain/runs/run-draft.js";
 import { PrismaRunDraftStore } from "./run-draft.prisma.js";
 import { blockersFromJson } from "./waiting-run.prisma.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -132,7 +133,7 @@ export class PrismaRunViewReader implements RunViewReader {
     const filter = {
       tenantId: query.tenantId,
       // docs/specs/benchmark.md. A trial has its own page.
-      benchmarkTrialId: null,
+      ...NO_BACKGROUND_RUN,
       ...(query.productId === undefined ? {} : { productId: query.productId }),
       ...(query.status === undefined ? {} : { status: query.status }),
       ...(query.failureCategory === undefined ? {} : { failureCategory: query.failureCategory }),

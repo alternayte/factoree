@@ -1,4 +1,4 @@
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import { createHash } from "node:crypto";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { Logger } from "~/telemetry/logger.js";
@@ -289,7 +289,7 @@ export const createVerificationActivities = (dependencies: VerificationActivityD
 
     if (sandboxFault !== null) throw new RunConfigurationError(sandboxFault);
 
-    if (!isBenchmarkRunId(input.runId)) metrics.verificationDuration.observe(
+    if (!isBackgroundRunId(input.runId)) metrics.verificationDuration.observe(
       { tenant_id: input.tenantId, product_id: input.productId },
       (Date.now() - startedAt) / 1000,
     );

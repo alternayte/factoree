@@ -519,6 +519,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
       probes: ProbeConfig[];
       egress?: EgressFacts | null;
       notProven: Array<{ assertionId: string; onChange: string; onBase: string }>;
+      /** docs/specs/pr-proof.md. True in a PR proof, as in `UserValidateActivityInput`. */
+      proof?: boolean;
     }): Promise<
       | { kind: "rejected"; problem: string }
       | { kind: "ran"; results: Array<{ assertionId: string; result: AssertionResult; reason: string; entry: ValidationPlanEntry }>; failures: string[] }
@@ -581,6 +583,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             accounts: input.sprite.accounts.map((account) => account.name),
             egress: input.egress ?? null,
             verifyCommands: input.sprite.verifyCommands,
+            ...(input.proof === true ? { verifyNotRun: true } : {}),
             probes: input.probes,
           });
           const byId = new Map(stored.assertions.map((assertion) => [assertion.id, assertion]));
@@ -699,6 +702,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               ...(input.sprite.browserLimits === undefined ? {} : { browserLimits: input.sprite.browserLimits }),
               signal: Context.current().cancellationSignal,
               probes: input.probes,
+              ...(input.proof === true ? { rerunFailed: true } : {}),
             },
           );
           for (const result of outcome.outcomes) {
@@ -723,7 +727,8 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
             );
           }
           // A plan whose rewritten entries all pass on the change is the passing plan of the run now.
-          if (outcome.outcomes.every((result) => result.result === "PASS")) {
+          // A PR proof keeps it also with a failure, because its comment shows the steps of each check.
+          if (input.proof === true || outcome.outcomes.every((result) => result.result === "PASS")) {
             await dependencies.plans.savePassingPlan(input.tenantId, input.runId, checked.plan);
           }
           const summary = outcome.outcomes.map((result) => `${result.assertionId} ${result.result}`).join(", ");

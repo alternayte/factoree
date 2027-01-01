@@ -188,6 +188,8 @@ describe("AT-33 tenant isolation", () => {
         "benchmark_past_run",
         "benchmark_trial",
         "benchmark_snapshot",
+        // docs/specs/pr-proof.md. The proofs of the pull requests of one tenant's repositories.
+        "pr_proof",
         // DI-21.730. The runs of one tenant that wait for the slots of a sandbox provider.
         "sandbox_slot_wait",
       ].sort(),

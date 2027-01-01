@@ -80,6 +80,7 @@ import {
   listProductionErrors,
   listProducts,
   listProductSecrets,
+  listPrProofs,
   listPullRequests,
   listQaAreas,
   listQaFindings,
@@ -146,6 +147,7 @@ import {
   updateErrorWatch,
   updateInstallSettings,
   updateProduct,
+  updatePrProofSettings,
   updateQaSettings,
   updateSandboxProvider,
   updateSignalSource,
@@ -354,6 +356,9 @@ import type {
   ListProductSecretsResponse,
   ListProductsError,
   ListProductsResponse,
+  ListPrProofsData,
+  ListPrProofsError,
+  ListPrProofsResponse,
   ListPullRequestsData,
   ListPullRequestsError,
   ListPullRequestsResponse,
@@ -545,6 +550,9 @@ import type {
   UpdateProductData,
   UpdateProductError,
   UpdateProductResponse,
+  UpdatePrProofSettingsData,
+  UpdatePrProofSettingsError,
+  UpdatePrProofSettingsResponse,
   UpdateQaSettingsData,
   UpdateQaSettingsError,
   UpdateQaSettingsResponse,
@@ -3604,6 +3612,99 @@ export const dismissProductionErrorMutation = (
   > = {
     mutationFn: async (fnOptions) => {
       const { data } = await dismissProductionError({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+export const listPrProofsQueryKey = (options: Options<ListPrProofsData>) => createQueryKey("listPrProofs", options);
+
+/**
+ * List the PR proofs
+ *
+ * Lists the proofs of the pull requests that Factoree did not open, newest first, with the two settings of the repository. You must be a member of the Linear workspace.
+ */
+export const listPrProofsOptions = (options: Options<ListPrProofsData>) =>
+  queryOptions<ListPrProofsResponse, ListPrProofsError, ListPrProofsResponse, ReturnType<typeof listPrProofsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await listPrProofs({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: listPrProofsQueryKey(options),
+  });
+
+export const listPrProofsInfiniteQueryKey = (options: Options<ListPrProofsData>): QueryKey<Options<ListPrProofsData>> =>
+  createQueryKey("listPrProofs", options, true);
+
+/**
+ * List the PR proofs
+ *
+ * Lists the proofs of the pull requests that Factoree did not open, newest first, with the two settings of the repository. You must be a member of the Linear workspace.
+ */
+export const listPrProofsInfiniteOptions = (options: Options<ListPrProofsData>) => {
+  const opts = infiniteQueryOptions<
+    ListPrProofsResponse,
+    ListPrProofsError,
+    InfiniteData<ListPrProofsResponse>,
+    QueryKey<Options<ListPrProofsData>>,
+    string | Pick<QueryKey<Options<ListPrProofsData>>[0], "body" | "headers" | "path" | "query">
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<QueryKey<Options<ListPrProofsData>>[0], "body" | "headers" | "path" | "query"> =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  cursor: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await listPrProofs({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: listPrProofsInfiniteQueryKey(options),
+    },
+  );
+  return opts as Omit<typeof opts, "initialData">;
+};
+
+/**
+ * Change the PR proof settings
+ *
+ * Sets when Factoree proves the pull requests that it did not open, and whether a failed requirement fails the check. You must be an admin of the Linear workspace.
+ */
+export const updatePrProofSettingsMutation = (
+  options?: Partial<Options<UpdatePrProofSettingsData>>,
+): UseMutationOptions<
+  UpdatePrProofSettingsResponse,
+  UpdatePrProofSettingsError,
+  Options<UpdatePrProofSettingsData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdatePrProofSettingsResponse,
+    UpdatePrProofSettingsError,
+    Options<UpdatePrProofSettingsData>
+  > = {
+    mutationFn: async (fnOptions) => {
+      const { data } = await updatePrProofSettings({
         ...options,
         ...fnOptions,
         throwOnError: true,

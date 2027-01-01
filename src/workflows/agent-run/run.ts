@@ -118,7 +118,7 @@ export interface RunEnding {
   failureNote: string | null;
   /** The internal error path offers a draft of the last patch. */
   draftOnInternalError: boolean;
-  /** docs/specs/benchmark.md. A trial: the run posts nothing at all, and starts no recovery run. */
+  /** docs/specs/benchmark.md and docs/specs/pr-proof.md. The run posts nothing at all, asks nobody and starts no recovery run. */
   silent?: true;
 }
 
@@ -612,7 +612,7 @@ export class Run {
       this.decisions.push(carried);
       return carried.answer;
     }
-    const answered = await this.askAndWait(question);
+    const answered = this.ending.silent === true ? false : await this.askAndWait(question);
     if (this.stopped) await this.cancel();
     if (!answered) {
       await this.ensureTime();

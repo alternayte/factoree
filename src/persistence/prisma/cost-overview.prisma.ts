@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { BackgroundSessionRole } from "~/domain/runs/agent-session.js";
 import type { FactoreePrismaClient } from "./client.js";
 import type { CostLimitChange, CostOverviewReader, SessionCostSample } from "~/domain/runs/cost-overview.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -21,7 +22,7 @@ export class PrismaCostOverview implements CostOverviewReader {
   async newestFinishedSession(tenantId: string, productId: string, role: string, runner: string, model: string | null): Promise<SessionCostSample | null> {
     // The tenant filter sits on the session and on its Run. SDD section 52. The models of a benchmark are not the ones of the product.
     const rows = await this.prisma.agentSession.findMany({
-      where: { tenantId, run: { tenantId, productId, benchmarkTrialId: null }, runner, outcome: "finished", ...(model === null ? { role } : {}) },
+      where: { tenantId, run: { tenantId, productId, ...NO_BACKGROUND_RUN }, runner, outcome: "finished", ...(model === null ? { role } : {}) },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: SAMPLE,
       select: { model: true, costUsd: true, createdAt: true },
