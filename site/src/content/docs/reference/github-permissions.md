@@ -16,10 +16,10 @@ Setup creates the GitHub App with these permissions and events. When a release a
 | `contents` | `write` | Clones the repository, reads its files and pushes the branch of a run. |
 | `pull_requests` | `write` | Opens and updates pull requests, reads reviews, and answers comments. |
 | `workflows` | `write` | Pushes a change to a file in `.github/workflows`. GitHub refuses that push without it. |
-| `issues` | `read` | Reads a GitHub issue that the Linear issue links to. |
+| `issues` | `read` | Reads a GitHub issue that the Linear issue links to, and the issue that a pull request links for its proof. |
 | `deployments` | `read` | Reads the deployments, for the link to the preview and for the deploys after a merge. |
 | `metadata` | `read` | Lists the repositories of the installation. GitHub requires it for each App. |
-| `checks` | `write` | Reads the checks of a pull request, and writes the `Factoree` check that shows what Factoree does now. |
+| `checks` | `write` | Reads the checks of a pull request, and writes the `Factoree` check that shows what Factoree does now and the `Factoree proof` check. |
 | `statuses` | `write` | Reads the commit statuses of a pull request, and sets `factoree/change-set` when a run changes several repositories. |
 | `actions` | `read` | Reads the end of the log of a failed GitHub Actions job, so that a follow-up run can repair it. |
 
@@ -31,7 +31,7 @@ GitHub sends the events to `https://factoree.example.com/webhooks/github`.
 |---|---|
 | `push` | Reads a changed `.factoree/config.yaml`, updates the warm snapshot, and brings open pull requests up to date. |
 | `deployment_status` | Adds the preview link to the run, and follows the deploy after a merge. |
-| `pull_request` | Follows a merge, a close, a reopen, a new push and a change of the base branch. |
+| `pull_request` | Follows a merge, a close, a reopen, a new push and a change of the base branch. Starts the proof of a pull request that Factoree did not open. |
 | `pull_request_review` | Takes the verdict of a review app, and a request for changes from a person. |
 | `check_run` | Follows the checks on the newest commit. A failed check can start a follow-up run. |
 | `status` | Follows the commit statuses on the newest commit. |

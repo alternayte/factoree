@@ -312,7 +312,7 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
       }
       wanted = null;
       try {
-        const planned = await calls.planPrProof(due.request);
+        const planned = await calls.planPrProof({ ...due.request, proofId: uuid4() });
         if (planned.kind !== "skip") await stopLive();
         if (planned.kind === "start") begin(planned.proofId);
       } catch (error) {

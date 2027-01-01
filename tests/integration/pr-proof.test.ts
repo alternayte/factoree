@@ -51,6 +51,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
   const issue: TrackedIssue = { id: null, reference: `${repository.fullName}#12`, url: `https://github.com/${repository.fullName}/issues/12`, title: "Show the total", description: "The cart page shows the total.", author: "writer", editedAt: "2027-01-01T10:00:00Z" };
   const checks: string[] = [];
   const comments: Array<{ id: string | null; body: string }> = [];
+  const gitHub = { down: false };
   const logger = createLogger({ level: "error", redactor: new Redactor() });
   const dependencies: PrProofActivityDependencies = {
     proofs,
@@ -60,6 +61,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
       canWrite: (_slug, login) => Promise.resolve(login === "writer"),
       issue: () => Promise.resolve(issue),
       writeCheck: ({ view }) => {
+        if (gitHub.down) return Promise.reject(new Error("GitHub answered 502"));
         checks.push(`${view.conclusion ?? view.status}: ${view.title}`);
         return Promise.resolve({ kind: "written" });
       },
@@ -74,7 +76,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
     repositories: new PrismaRepositoryRegistry(prisma),
     repositoryBaseUrl: () => Promise.resolve("https://github.com"),
     pageUrl: () => null,
-    discoveryClient: { readConfig: () => Promise.resolve({ content: "version: 1", sha: "c" }) } as unknown as PrProofActivityDependencies["discoveryClient"],
+    discoveryClient: { readConfig: () => Promise.resolve({ content: "version: 1", sha: "c" }) },
     runs: new PrismaRunRepository(prisma),
     validationContracts: new PrismaValidationContractStore(prisma, logger),
     validationResults: new PrismaValidationResultStore(prisma),
@@ -86,7 +88,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
     logger,
   };
   const activities = createPrProofActivities(dependencies);
-  const plan = (trigger: "automatic" | "asked" = "automatic") => activities.planPrProof({ repositoryId: repository.id, number: 7, trigger, askedBy: trigger === "asked" ? "writer" : null });
+  const plan = (trigger: "automatic" | "asked" = "automatic", proofId: string = randomUUID()) => activities.planPrProof({ proofId, repositoryId: repository.id, number: 7, trigger, askedBy: trigger === "asked" ? "writer" : null });
   const start = async (proofId: string): Promise<string> => {
     const runId = prProofRunId(randomUUID());
     expect(await activities.startPrProof({ proofId, runId })).toEqual({ kind: "started" });
@@ -98,7 +100,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
     return answer.proofId;
   };
   const page = () => proofs.list({ tenantId, productId, repositoryId: repository.id, cursor: null });
-  return { repository, pullRequest, issue, checks, comments, activities, plan, planned, start, page };
+  return { repository, pullRequest, issue, gitHub, checks, comments, activities, plan, planned, start, page };
 };
 
 describe("PR proofs", () => {
@@ -162,6 +164,29 @@ describe("PR proofs", () => {
     const before = comments.length;
     expect(await activities.finishPrProof({ runId: second, facts: null, fault: null })).toEqual({ again: false });
     expect(comments).toHaveLength(before);
+  });
+
+  // GitHub is written after the row, so the retry of a step finds a row that says the step is done.
+  it("starts, stops and ends a proof whose first write to GitHub failed", async () => {
+    const { plan, start, activities, repository, gitHub, checks } = await setup();
+    const refused = async (step: () => Promise<unknown>): Promise<void> => {
+      gitHub.down = true;
+      await expect(step()).rejects.toThrow("502");
+      gitHub.down = false;
+    };
+    const proofId = randomUUID();
+    await refused(() => plan("automatic", proofId));
+    expect(await plan("automatic", proofId)).toEqual({ kind: "start", proofId });
+    const cancel = () => activities.cancelPrProof({ repositoryId: repository.id, number: 7, reason: "A new push replaced this commit." });
+    await refused(cancel);
+    await cancel();
+    const again = randomUUID();
+    await plan("asked", again);
+    const runId = await start(again);
+    const finish = () => activities.finishPrProof({ runId, facts: null, fault: "the worker stopped" });
+    await refused(finish);
+    await finish();
+    expect(checks).toEqual(["in_progress: Factoree proves the requirements", "neutral: Stopped", "in_progress: Factoree proves the requirements", "neutral: No result"]);
   });
 
   it("starts again after a run took its sandbox, and gives up after the last start", async () => {

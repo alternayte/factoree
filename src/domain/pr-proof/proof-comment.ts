@@ -93,7 +93,7 @@ const bodyOf = (view: PrProofView, mention: string): { title: string; lines: str
     case "stopped":
       return { title: "Stopped", lines: [`The proof of ${short(view.headSha)} stopped. ${view.reason}`] };
     case "not_proven":
-      return { title: view.reason === NO_REQUIREMENTS ? "No requirements found" : "No result", lines: [...(view.issue === null ? [] : [issueLine(view.issue), ""]), `Commit ${short(view.headSha)}. ${safe(view.reason, 2_000)}`, "", again] };
+      return { title: view.reason === NO_REQUIREMENTS ? NO_REQUIREMENTS_TITLE : "No result", lines: [...(view.issue === null ? [] : [issueLine(view.issue), ""]), `Commit ${short(view.headSha)}. ${safe(view.reason, 2_000)}`, "", again] };
     case "finished":
       return {
         title: view.title,
@@ -110,6 +110,7 @@ const bodyOf = (view: PrProofView, mention: string): { title: string; lines: str
   }
 };
 
+export const NO_REQUIREMENTS_TITLE = "No requirements found";
 /** What the check says when the pull request links no issue. */
 export const NO_REQUIREMENTS =
   "The pull request links no issue that Factoree can read. Write `Fixes #12`, `Part of #12` or a key such as `FAC-12` in its description, or put the key in its title or its branch name.";

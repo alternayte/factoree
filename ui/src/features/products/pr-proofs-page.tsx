@@ -28,7 +28,7 @@ function outcome(proof: Proof): { tone: "success" | "danger" | "accent" | "neutr
   if (proof.status === "cancelled") return { tone: "neutral", label: "stopped" };
   if (proof.conclusion === "success") return { tone: "success", label: "proven" };
   if (proof.conclusion === "failure") return { tone: "danger", label: "failed" };
-  return { tone: "neutral", label: "not proven" };
+  return { tone: "neutral", label: "neutral" };
 }
 
 function durationOf(proof: Proof): number | null {
@@ -158,7 +158,7 @@ export function PrProofsPage({ productId, ws, repositoryId }: { productId: strin
                         <Badge tone={tone}>{label}</Badge>
                         {proof.result ? <span className="mt-1 block text-xs text-mute">{proof.result}</span> : null}
                       </td>
-                      <td className="t-value text-right">{formatDuration(durationOf(proof))}</td>
+                      <td className="t-value whitespace-nowrap text-right">{formatDuration(durationOf(proof))}</td>
                       <td className="t-value text-right">{formatCost(proof.costUsd)}</td>
                     </tr>
                   );

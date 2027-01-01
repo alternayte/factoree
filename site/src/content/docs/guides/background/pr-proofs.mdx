@@ -7,6 +7,7 @@ sidebar:
   order: 8
 ---
 import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
 
 A [PR proof](/reference/glossary/) checks a pull request that Factoree did not open. Factoree takes the requirements from the linked issue, writes a check for each one, and runs each check on the old code and on the new code. The result is the GitHub check `Factoree proof` and one comment on the pull request.
 
@@ -35,6 +36,8 @@ Factoree does not review the code, push a commit, approve or merge.
 3. To let a failed requirement turn the check red, turn on **Fail the check when a requirement fails**. Without it, the check is green or grey.
 
 </Steps>
+
+<Shot name="products-pr-proofs" alt="The PR proofs of one repository: the setting Automatic, and four pull requests with their issue, result, time and cost." />
 
 Use the name of your own GitHub App in the comment, for example `@acme-factoree check`.
 

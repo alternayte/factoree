@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { buildInfo } from "~/config/build-info.js";
 import { visibleIssueText } from "~/domain/context/hidden-text.js";
 import type { EvidenceStore } from "~/domain/evidence/evidence.js";
@@ -6,8 +6,8 @@ import { evidenceLinksOf } from "~/domain/evidence/proof-pack.js";
 import { metadataNumber, proofPackAssertions } from "~/domain/evidence/proof-pack-assertions.js";
 import { linkedIssue } from "~/domain/pr-proof/linked-issue.js";
 import type { ProofGitHubPort, ProofPullRequest, ReadWorkspaceIssue, TrackedIssue } from "~/domain/pr-proof/ports.js";
-import { BUDGET_REASON, PR_PROOF_STARTS, TAKEN_REASON, type FrozenRemarks, type PrProofTrigger, type ProofIssue } from "~/domain/pr-proof/pr-proof.js";
-import { NO_REQUIREMENTS, proofCheck, proofComment, type PrProofView } from "~/domain/pr-proof/proof-comment.js";
+import { BUDGET_REASON, PR_PROOF_STARTS, TAKEN_REASON, type FrozenRemarks, type PrProofConclusion, type PrProofTrigger, type ProofIssue } from "~/domain/pr-proof/pr-proof.js";
+import { NO_REQUIREMENTS, NO_REQUIREMENTS_TITLE, proofCheck, proofComment, type PrProofView } from "~/domain/pr-proof/proof-comment.js";
 import { conclusionOf, criteriaWithoutCheck, criterionOf, type CriterionResult, type PrProofReport } from "~/domain/pr-proof/proof-result.js";
 import { repeatSteps } from "~/domain/pr-proof/repeat-steps.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
@@ -68,6 +68,9 @@ export interface ProofRequest {
   trigger: PrProofTrigger;
   askedBy: string | null;
 }
+
+/** The workflow chooses the id of a proof, so a retry finds the row that the first call wrote. */
+export type PlanProofInput = ProofRequest & { proofId: string };
 
 export type PlannedProof =
   /** Nothing changes: this head needs no proof, or has one. */
@@ -164,10 +167,33 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     return owner === undefined ? null : github.issue(owner.fullName, Number(number), owner.githubInstallationId);
   };
 
+  /**
+   * Writes the end of a proof. True when GitHub must show it: now, or because an earlier call wrote the
+   * same end and then did not reach GitHub.
+   */
+  const finish = async (proof: PrProofRecord, end: { conclusion: PrProofConclusion; result: string; report: PrProofReport | null }): Promise<boolean> => {
+    if (await proofs.finish(proof.id, end)) return true;
+    const newest = (await proofs.ofPullRequest(proof.repositoryId, proof.number))[0];
+    return newest?.id === proof.id && newest.status === "finished" && newest.conclusion === end.conclusion && newest.result === end.result;
+  };
+
+  /** Shows a planned proof on GitHub: it starts, or the check says why it does not. */
+  const announce = async (repository: PrProofRepository, proof: Pick<PrProofRecord, "id" | "number" | "headSha" | "commentId" | "issue" | "trigger" | "status" | "result">): Promise<PlannedProof> => {
+    const { id, headSha, issue, trigger } = proof;
+    if (proof.status === "waiting" && issue !== null) {
+      await write(repository, proof, { kind: "running", headSha, issue, trigger }, true);
+      return { kind: "start", proofId: id };
+    }
+    const reason = proof.result === null || proof.result === NO_REQUIREMENTS_TITLE ? NO_REQUIREMENTS : proof.result;
+    // An automatic proof with no issue leaves a check only. A comment on each such pull request tells nobody anything.
+    await write(repository, proof, { kind: "not_proven", headSha, issue, reason }, trigger === "asked" || proof.commentId !== null || issue !== null);
+    return { kind: "ended" };
+  };
+
   /** Ends a proof with no result. */
   const endWithout = async (proof: PrProofRecord, reason: string): Promise<void> => {
     const text = redact(reason);
-    if (!(await proofs.finish(proof.id, { conclusion: "neutral", result: text, report: null }))) return;
+    if (!(await finish(proof, { conclusion: "neutral", result: text, report: null }))) return;
     await write(await repositoryOf(proof.repositoryId), proof, { kind: "not_proven", headSha: proof.headSha, issue: proof.issue, reason: text }, true);
   };
 
@@ -225,9 +251,12 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
     },
 
     /** Reads the pull request and its issue now, and decides what its head needs. */
-    async planPrProof(request: ProofRequest): Promise<PlannedProof> {
+    async planPrProof(request: PlanProofInput): Promise<PlannedProof> {
       const repository = await proofs.repository(request.repositoryId);
-      if (repository === null || !repository.ready || repository.mode === "off") return { kind: "skip" };
+      if (repository === null) return { kind: "skip" };
+      const planned = await proofs.proof(request.proofId);
+      if (planned !== null) return announce(repository, planned);
+      if (!repository.ready || repository.mode === "off") return { kind: "skip" };
       const automatic = request.trigger === "automatic";
       if (automatic && repository.mode !== "automatic") return { kind: "skip" };
       const pullRequest = await github.pullRequest(repository.fullName, request.number, repository.githubInstallationId);
@@ -254,7 +283,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
         if ((await dependencies.discoveryClient.readConfig(repository.fullName, mergeBaseSha, repository.githubInstallationId)) === null) refusal = NO_SETUP;
       }
       const proof = {
-        id: randomUUID(),
+        id: request.proofId,
         tenantId: repository.tenantId,
         productId: repository.productId,
         repositoryId: repository.id,
@@ -270,22 +299,24 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
         commentId,
       };
       if (refusal !== null || issue === null) {
-        const reason = refusal ?? NO_REQUIREMENTS;
-        await proofs.create({ ...proof, ended: { conclusion: "neutral", result: reason === NO_REQUIREMENTS ? "No requirements found" : reason } });
-        // An automatic proof with no issue leaves a check only. A comment on each such pull request tells nobody anything.
-        await write(repository, proof, { kind: "not_proven", headSha: proof.headSha, issue, reason }, !automatic || commentId !== null || issue !== null);
-        return { kind: "ended" };
+        const result = refusal === null || refusal === NO_REQUIREMENTS ? NO_REQUIREMENTS_TITLE : refusal;
+        await proofs.create({ ...proof, ended: { conclusion: "neutral", result } });
+        return announce(repository, { ...proof, status: "finished", result });
       }
       await proofs.create(proof);
-      await write(repository, proof, { kind: "running", headSha: proof.headSha, issue, trigger: request.trigger }, true);
       logger.info("a PR proof was planned", { tenant_id: proof.tenantId, product_id: proof.productId, proof_id: proof.id, pull_request: proof.url, step: "pr_proof" });
-      return { kind: "start", proofId: proof.id };
+      return announce(repository, { ...proof, status: "waiting", result: null });
     },
 
     /** Ends the open proof of a pull request, because its head is old or it closed. */
     async cancelPrProof(input: { repositoryId: string; number: number; reason: string }): Promise<void> {
-      const proof = await proofs.cancelLive(input.repositoryId, input.number, input.reason);
-      if (proof === null) return;
+      let proof = await proofs.cancelLive(input.repositoryId, input.number, input.reason);
+      if (proof === null) {
+        // An earlier call can have ended the proof and then not reached GitHub.
+        const newest = (await proofs.ofPullRequest(input.repositoryId, input.number))[0];
+        if (newest?.status !== "cancelled" || newest.result !== input.reason) return;
+        proof = newest;
+      }
       await write(await repositoryOf(proof.repositoryId), proof, { kind: "stopped", headSha: proof.headSha, reason: input.reason }, true);
     },
 
@@ -411,7 +442,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       const report = await reportOf(proof, runId, remarks, input.facts);
       const { conclusion, title } = conclusionOf(report.criteria, repository.failsCheck);
       // A new push ended the proof in between. Its check says so, and this result is old.
-      if (!(await proofs.finish(proof.id, { conclusion, result: title, report }))) return { again: false };
+      if (!(await finish(proof, { conclusion, result: title, report }))) return { again: false };
       await write(repository, proof, { kind: "finished", headSha: proof.headSha, mergeBaseSha, issue, issueEdited: proof.issueEdited, conclusion, title, report }, true);
       return { again: false };
     },
