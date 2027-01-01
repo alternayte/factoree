@@ -1,4 +1,5 @@
 import { AgentActivitySignal, LinearClient } from "@linear/sdk";
+import { linearGraphqlUrl } from "~/config/env.js";
 import type { AgentSessionPort, WorkItemFacts } from "~/domain/runs/ports.js";
 
 export type AgentActivityContent =
@@ -107,4 +108,4 @@ export class LinearAgentClient implements AgentSessionPort {
 }
 
 export const createLinearAgentClient = (accessToken: string): LinearAgentClient =>
-  new LinearAgentClient(new LinearClient({ accessToken }));
+  new LinearAgentClient(new LinearClient({ accessToken, apiUrl: linearGraphqlUrl() }));

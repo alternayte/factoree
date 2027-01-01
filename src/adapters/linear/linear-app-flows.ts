@@ -5,9 +5,8 @@
  * body ever reaches an error message (SDD section 60).
  */
 
-const AUTHORIZE_URL = "https://linear.app/oauth/authorize";
-const TOKEN_URL = "https://api.linear.app/oauth/token";
-const GRAPHQL_URL = "https://api.linear.app/graphql";
+import { linearAuthorizeUrl, linearGraphqlUrl, linearTokenUrl } from "~/config/env.js";
+
 const TIMEOUT_MS = 15_000;
 
 /** `actor=app` makes the token act as the Factoree agent, not as the person who installs it. */
@@ -22,7 +21,7 @@ export const LINEAR_SCOPE_REASONS: Record<(typeof LINEAR_APP_SCOPES)[number], st
 };
 
 export const linearInstallUrl = (input: { clientId: string; redirectUri: string; state: string }): string =>
-  `${AUTHORIZE_URL}?${new URLSearchParams({
+  `${linearAuthorizeUrl()}?${new URLSearchParams({
     client_id: input.clientId,
     redirect_uri: input.redirectUri,
     response_type: "code",
@@ -44,7 +43,7 @@ export const exchangeLinearCode = async (
   input: { clientId: string; clientSecret: string; redirectUri: string; code: string },
   call: typeof fetch = fetch,
 ): Promise<LinearAppGrant> => {
-  const response = await call(TOKEN_URL, {
+  const response = await call(linearTokenUrl(), {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -68,7 +67,7 @@ export const exchangeLinearCode = async (
 };
 
 const graphql = async <T>(accessToken: string, query: string, call: typeof fetch): Promise<T> => {
-  const response = await call(GRAPHQL_URL, {
+  const response = await call(linearGraphqlUrl(), {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query }),
@@ -83,7 +82,7 @@ const graphql = async <T>(accessToken: string, query: string, call: typeof fetch
 
 /** Issue #273. False when Linear refuses the token. Another fault throws, because it says nothing about the token. */
 export const linearAcceptsToken = async (accessToken: string, call: typeof fetch = fetch): Promise<boolean> => {
-  const response = await call(GRAPHQL_URL, {
+  const response = await call(linearGraphqlUrl(), {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query: "{ viewer { id } }" }),

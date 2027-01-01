@@ -1,7 +1,5 @@
+import { linearTokenUrl } from "~/config/env.js";
 import { RefreshRefusedError, type LinearOAuthPort, type RefreshedLinearToken } from "~/domain/products/linear-token-provider.js";
-
-/** SDD section 59. The Linear token endpoint. */
-const TOKEN_URL = "https://api.linear.app/oauth/token";
 
 /** One refresh must not hang a Run. */
 const REFRESH_TIMEOUT_MS = 15_000;
@@ -29,10 +27,10 @@ interface TokenResponse {
  */
 export const createLinearOAuthClient = (options: LinearOAuthOptions): LinearOAuthPort => {
   const call = options.fetch ?? fetch;
-  const url = options.tokenUrl ?? TOKEN_URL;
 
   return {
     async refresh(refreshToken: string): Promise<RefreshedLinearToken> {
+      const url = options.tokenUrl ?? linearTokenUrl();
       const body = new URLSearchParams({
         client_id: options.clientId,
         client_secret: options.clientSecret,
