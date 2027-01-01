@@ -32,6 +32,17 @@ Passes before a spec change. The spec changed after the pass, so the row is `not
 - run-visibility lines 1 to 4: signed off by the operator of the client install on 0.38.0, 2026-12-09. The spec changed on 2026-12-25.
 - proof-without-a-page lines 1 to 6, 8, 9, 11, 13 and 14: signed off by the operator of the client install on 0.38.0, 2026-12-09, with their numbers of now. The spec changed on 2026-12-27.
 - proof-without-a-page line 4: anthology#47, run e60d47f0 on 0.50.6, 2026-12-27. The spec changed on 2026-12-27.
+- proof-without-a-page line 1: FAC-158, run 98e28257, alternayte/c-dash#54: PUT /api/settings gave 500 on base and 200 on the change, outcome Proven. Release 0.51.0, 2026-12-27. The spec changed on 2027-01-01.
+- proof-without-a-page line 2: FAC-231, run f5255e6f, alternayte/anthology#74: a probe entry puts a row in the queue table, polls `db` until the row is in `stored_notes` and out of the queue, and reads Proven. The entry with several rows needed 2 polls. Release 0.52.7, 2026-12-30. The spec changed on 2027-01-01.
+- proof-without-a-page line 3: FAC-222, run 98b399a3, alternayte/factoree-live-fixture#42: the empty test `TestHoliday` reads Not proven after one more validator round. The pull request is a draft, "Needs your attention" names the criterion first, and the L4 run did not merge. Release 0.52.6, 2026-12-30. The spec changed on 2027-01-01.
+- proof-without-a-page line 4: FAC-158, run 98e28257: VAL-API-003, frozen with onBase passes, passed on both, outcome Holds. Release 0.51.0, 2026-12-27. The spec changed on 2027-01-01.
+- proof-without-a-page line 5: FAC-173, run e44c8736, alternayte/anthology#60: both criteria read "This already held before the change", and the pull request opened as a draft. Release 0.52.0, 2026-12-29. The spec changed on 2027-01-01.
+- proof-without-a-page line 6: runs daae1716 (Go, alternayte/factoree-live-fixture#17) and 1ea38254 (.NET, alternayte/factoree-live-fixture#16): each new test of the added `Refund` has the base outcome `did not build on base` and reads `Proven`. Release 0.52.5, 2026-12-29. The spec changed on 2027-01-01.
+- proof-without-a-page line 7: FAC-221, run 03137967, alternayte/factoree-live-fixture#41: `PriceTests` reads Holds, and the run has one base run and no Not proven round. Release 0.52.6, 2026-12-30. The spec changed on 2027-01-01.
+- proof-without-a-page line 8: FAC-192, run 98d20bc3, alternayte/factoree-live-fixture#21: the page server of the base commit stops at its start, each of the 3 checks reads `Base did not run`, and the run ended READY_FOR_HUMAN. Release 0.52.5, 2026-12-29. The spec changed on 2027-01-01.
+- proof-without-a-page line 9: FAC-189, run d3f77952, alternayte/factoree-live-fixture#15: on base the command printed `ERROR: zone 3 has no name` and exited 0, and the check with `expectOutputContains: "OK"` failed there. On the change it printed `OK` and reads `Proven`. Release 0.52.5, 2026-12-29. The spec changed on 2027-01-01.
+- proof-without-a-page line 11: setup 1264b0f5, alternayte/anthology#67: the report lists the probe `db` and the coverage command under Proven. The probe asks PostgreSQL of the compose file through `docker compose exec`. Release 0.52.5, 2026-12-29. The spec changed on 2027-01-01.
+- proof-without-a-page line 14: FAC-216, run c68ffef3 with one repair after a failed verify command. The stages of the run, which the API reads from run_stage, hold two implementer rows and one base_run row, at attempt 2. Release 0.52.5, 2026-12-30. The spec changed on 2027-01-01.
 
 ## agent-reattach
 
