@@ -49,8 +49,10 @@ const keyIn = (text: string, teamKeys: ReadonlySet<string>): string | null => {
  * description. The words of the description decide whether the pull request does the whole issue,
  * also for an issue that the title or the branch names.
  */
-export const linkedIssue = (pullRequest: { title: string; branch: string; description: string; repository: string }, teamKeys: readonly string[]): IssueLink | null => {
-  const teams = new Set(teamKeys.map((key) => key.toUpperCase()));
+export const linkedIssue = (pullRequest: { title: string; branch: string; description: string; repository: string }, product: { teamKeys: readonly string[]; repositories: readonly string[] }): IssueLink | null => {
+  const teams = new Set(product.teamKeys.map((key) => key.toUpperCase()));
+  // An issue outside the product is no requirement, and it must not hide one of the product.
+  const repositories = new Set(product.repositories.map((name) => name.toLowerCase()));
   const described: IssueLink[] = [];
   for (const match of promisesIn(pullRequest.description).matchAll(LINK)) {
     const [, word = "", urlRepository, urlNumber, urlKey, shortRepository, shortNumber, plainKey] = match;
@@ -59,7 +61,8 @@ export const linkedIssue = (pullRequest: { title: string; branch: string; descri
     if (key !== undefined) {
       if (keyIn(key, teams) !== null) described.push({ tracker: "workspace", reference: key.toUpperCase(), whole });
     } else {
-      described.push({ tracker: "github", repository: urlRepository ?? shortRepository ?? pullRequest.repository, number: Number(urlNumber ?? shortNumber), whole });
+      const repository = urlRepository ?? shortRepository ?? pullRequest.repository;
+      if (repositories.has(repository.toLowerCase())) described.push({ tracker: "github", repository, number: Number(urlNumber ?? shortNumber), whole });
     }
   }
   const named = keyIn(pullRequest.title, teams) ?? keyIn(pullRequest.branch, teams);

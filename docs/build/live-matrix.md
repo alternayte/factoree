@@ -792,18 +792,18 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 
 | # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
 |---|---|---|---|---|---|---|---|---|
-| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | not run | by hand |  |  |  |  |  |
-| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
+| 1 | A FAC ticket that fixes a wrong status code gives an http entry that reads `Proven`, with 500 on base and 200 on the change. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-241, run 615e43af, alternayte/c-dash#97: GET /api/import gave 500 on base and 200 on the change | f7e4597cc5188a17d2927cb6f22e91a66489097c |
+| 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-242, run 1cccfd6b, alternayte/anthology#84: a probe entry puts a row in the queue, polls `db` and reads Proven | f7e4597cc5188a17d2927cb6f22e91a66489097c |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
-| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
-| 5 | A ticket whose behaviour already exists on the base reads `Holds`, because its criterion freezes with `onBase: "passes"`. | not run | by hand |  |  |  |  |  |
-| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
-| 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
+| 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-241, run 615e43af: VAL-API-003, frozen with onBase passes, passed on both | f7e4597cc5188a17d2927cb6f22e91a66489097c |
+| 5 | A ticket whose behaviour already exists on the base reads `Holds`, because its criterion freezes with `onBase: "passes"`. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-244, run ac21a949, alternayte/anthology#83: the base already refuses the password, and both criteria froze with onBase passes | f7e4597cc5188a17d2927cb6f22e91a66489097c |
+| 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | passed | by hand |  | 2027-01-01 | 0.52.11 | Go: FAC-245, run c4941c50. .NET: FAC-243, run c85607d0 | f7e4597cc5188a17d2927cb6f22e91a66489097c |
+| 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-243, run c85607d0, alternayte/factoree-live-fixture#43: one base run and no second validator round | f7e4597cc5188a17d2927cb6f22e91a66489097c |
 | 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |
 | 9 | A command that prints `ERROR` and exits 0, with `expectOutputContains: "OK"`, fails. | not run | by hand |  |  |  |  |  |
 | 11 | A setup run on a repository with PostgreSQL in its compose file proposes a `db` probe and a coverage command, and proves both. | not run | by hand |  |  |  |  |  |
 | 13 | A run from a contract with no `onBase` shows the base outcomes and no label. | not run | by hand |  |  |  |  |  |
-| 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | not run | by hand |  |  |  |  |  |
+| 14 | `SELECT stage FROM run_stage` shows `base_run` once for a run with one repair. | passed | by hand |  | 2027-01-01 | 0.52.11 | FAC-245, run c4941c50: one repair after a failed verify command, and one base_run row at attempt 2 | f7e4597cc5188a17d2927cb6f22e91a66489097c |
 
 ## provider-unreachable
 

@@ -145,10 +145,10 @@ describe("PR proofs", () => {
     const assertion = await prisma.validationAssertion.findFirstOrThrow({ where: { validationContract: { runId } } });
     await new PrismaBaseOutcomeStore(prisma).save(tenantId, runId, [{ assertionKey: "VAL-1", validationAssertionId: assertion.id, attempt: 1, round: 1, outcome: "fails_on_base", buildNotChecked: false, reason: "No total.", evidence: {} }]);
     await prisma.agentSession.create({ data: { tenantId, runId, role: "validator", attempt: 1, runner: "claude", outcome: "finished", costUsd: 0.5, idempotencyKey: randomUUID() } });
-    await activities.freezePrProof({ runId, remarks: { unclear: [], forYourEye: [], unchecked: [], notes: [] }, contractRunId: runId });
+    await activities.freezePrProof({ runId, remarks: { unclear: [], forYourEye: [{ id: "E-1", statement: "The total is easy to read.", route: "/cart" }], unchecked: ["The total is easy to read."], notes: [] }, contractRunId: runId });
     await prisma.run.update({ where: { id: runId }, data: { status: "READY_FOR_HUMAN" } });
     expect(await activities.finishPrProof({ runId, fault: null, facts: { results: [{ assertionId: "VAL-1", result: "FAIL", reason: "No total on the page." }], testFiles: ["tests/s3cr3t-of-the-shop.test.ts"], weakened: [] } })).toEqual({ again: false });
-    expect(checks).toEqual(["in_progress: Factoree proves the requirements", "failure: 0 of 1 requirement proven: 1 failed"]);
+    expect(checks).toEqual(["in_progress: Factoree proves the requirements", "failure: 0 of 2 requirements proven: 1 failed, 1 needs a person"]);
     expect(comments.map((comment) => comment.id)).toEqual([null, "9001"]);
     expect(comments[1]?.body).toContain("Send `GET /cart`");
     expect(comments[1]?.body).not.toContain("s3cr3t-of-the-shop");

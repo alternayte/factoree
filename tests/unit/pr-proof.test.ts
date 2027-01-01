@@ -4,7 +4,7 @@ import { asksForProof, type ProofIssue } from "~/domain/pr-proof/pr-proof.js";
 import { proofCheck, proofComment, type PrProofView } from "~/domain/pr-proof/proof-comment.js";
 import { conclusionOf, criteriaWithoutCheck, criterionOf, type CheckedCriterion, type CriterionResult } from "~/domain/pr-proof/proof-result.js";
 
-const link = (fields: { title?: string; branch?: string; description?: string }) => linkedIssue({ title: "Show the total", branch: "feature", description: "", repository: "acme/shop", ...fields }, ["FAC"]);
+const link = (fields: { title?: string; branch?: string; description?: string }) => linkedIssue({ title: "Show the total", branch: "feature", description: "", repository: "acme/shop", ...fields }, { teamKeys: ["FAC"], repositories: ["acme/shop", "acme/api"] });
 
 describe("linkedIssue", () => {
   it.each([
@@ -14,6 +14,7 @@ describe("linkedIssue", () => {
     [{ title: "FAC-12: show the total" }, { tracker: "workspace", reference: "FAC-12", whole: true }],
     [{ branch: "someone/fac-12-show-total" }, { tracker: "workspace", reference: "FAC-12", whole: true }],
     [{ title: "FAC-12 total", description: "Part of FAC-12" }, { tracker: "workspace", reference: "FAC-12", whole: false }],
+    [{ description: "Closes other/org#7. Part of #12" }, { tracker: "github", repository: "acme/shop", number: 12, whole: false }],
     [{ description: "Part of #4. Closes #5" }, { tracker: "github", repository: "acme/shop", number: 5, whole: true }],
   ])("reads %j", (fields, expected) => {
     expect(link(fields)).toEqual(expected);
@@ -26,6 +27,7 @@ describe("linkedIssue", () => {
     { description: "<!-- Fixes #12 -->" },
     { title: "Read UTF-8 files" },
     { title: "OPS-3: another team" },
+    { description: "Fixes other/org#7" },
   ])("finds no promise in %j", (fields) => {
     expect(link(fields)).toBeNull();
   });
@@ -88,7 +90,7 @@ it("writes a comment that mentions nobody and links no other issue from the text
   const issue: ProofIssue = { tracker: "github", reference: "acme/shop#12", url: "https://github.com/acme/shop/issues/12", title: "Ask @someone about #4 and evil/repo#12 | now", author: "writer", editedAt: "2027-01-01T10:00:00.000Z", sha256: "0", whole: true };
   const criteria = [
     criterionOf(checked({ statement: "Tell @someone | <b>now</b>", change: { result: "FAIL", reason: "``` no total" } }), true),
-    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [{ id: "E-1", statement: "See [the page](https://evil.example/x)", route: "/" }], unchecked: ["See [the page](https://evil.example/x)"], notes: [] }, new Map()),
+    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [{ id: "E-1", statement: "See [the page](https://evil.example/x)", route: "/" }], unchecked: [], notes: [] }, new Map()),
   ];
   const { conclusion, title } = conclusionOf(criteria, true);
   const view: PrProofView = { kind: "finished", headSha: "d".repeat(40), mergeBaseSha: "a".repeat(40), issue, issueEdited: true, conclusion, title, report: { criteria, testFiles: { files: ["tests/cart.test.ts"], weakened: [] }, notes: [] } };

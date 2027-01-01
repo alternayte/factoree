@@ -18,7 +18,7 @@ Release 0.47.0 holds `docs/specs/qa-sweep.md` (#266 and #267, issue 127). No liv
 
 Release 0.48.0 holds `docs/specs/benchmark.md` (#269, issue 137). No live check of it ran, and no deploy was made.
 
-Unreleased: PR proofs (docs/specs/pr-proof.md, DI-21.747 to DI-21.754, one migration, no drain mode). The live rows run after the release.
+Release 0.53.0 proves the requirements of pull requests that Factoree did not open (docs/specs/pr-proof.md, DI-21.747 to DI-21.754, one migration, no drain mode). The live rows run after the release.
 
 Release 0.52.11 predicts the base result of a check from the code of the base commit, and reads the Linear addresses from the environment (DI-21.745, DI-21.746, no migration, no drain mode).
 
