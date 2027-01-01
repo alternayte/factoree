@@ -24,14 +24,14 @@ docker compose up -d
 curl -s http://localhost:3000/version
 ```
 
-Set `FACTOREE_PUBLIC_URL` to the HTTPS URL where Linear and GitHub reach the API on port 3000. If that URL is private, set `FACTOREE_SANDBOX_URL` to a public URL at which a sandbox reaches the context and retro gateways. Keep `.env`: the master key in it decrypts the credentials that Factoree stores. To pin a release, add `FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.52.9` to `.env`.
+Set `FACTOREE_PUBLIC_URL` to the HTTPS URL where Linear and GitHub reach the API on port 3000. If that URL is private, set `FACTOREE_SANDBOX_URL` to a public URL at which a sandbox reaches the context and retro gateways. Keep `.env`: the master key in it decrypts the credentials that Factoree stores. To pin a release, add `FACTOREE_IMAGE=ghcr.io/alternayte/factoree:0.52.10` to `.env`.
 
 **Kubernetes** with Helm. The chart deploys the API, the worker and a migration Job. It uses your PostgreSQL and your Temporal service:
 
 ```sh
 kubectl create secret generic factoree-db --from-literal=url='postgresql://factoree:...@db:5432/factoree'
 kubectl create secret generic factoree-master-key --from-literal=key="$(openssl rand -hex 32)"
-helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.52.9 \
+helm install factoree oci://ghcr.io/alternayte/charts/factoree --version 0.52.10 \
   --set temporal.address=temporal-frontend.temporal.svc:7233 \
   --set publicURL=https://factoree.example.com
 ```
@@ -50,7 +50,6 @@ Each feature below has a live check in [docs/build/live-matrix.md](docs/build/li
 - `host-credential-health`: [Host credential health](docs/specs/host-credential-health.md)
 - `openspec-design-record`: [OpenSpec design record](docs/specs/openspec-design-record.md)
 - `proof-without-a-page`: [Proof without a page](docs/specs/proof-without-a-page.md)
-- `qa-finding-recheck`: [QA finding re-check](docs/specs/qa-finding-recheck.md)
 - `read-transcripts`: [Read transcripts](docs/specs/read-transcripts.md)
 - `sandbox-url`: [Sandbox URL](docs/specs/sandbox-url.md)
 - `sayso-early-review`: [Sayso early review](docs/specs/sayso-early-review.md)

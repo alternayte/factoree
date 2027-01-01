@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.10] - 2027-01-01
+
 ### Fixed
 
 - A run that fails because the refiner session failed now names the cause in Linear, such as "Insufficient Balance" of the model account (DI-21.743). Before, the message said only "The refiner wrote no proposal", and only the run page showed the cause.
 - The refiner reads the base commit for each criterion and sets `onBase` from what its check actually gives there (DI-21.745). When the base already holds the behaviour, the criterion freezes with `onBase: "passes"` as a regression test, never `fails`; a check whose base result differs from `onBase` proves nothing and turns the pull request into a draft.
+- A check that expects a text in the output of a command now passes when the tool puts colour codes inside that text, as vitest does (DI-21.744). Before, a passed test counted as failed, and the run spent a repair on it.
 
 ## [0.52.9] - 2026-12-31
 

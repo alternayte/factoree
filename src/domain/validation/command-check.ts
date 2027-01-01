@@ -61,6 +61,15 @@ export interface CommandCheckResult {
 export const combinedOutput = (result: Pick<CommandResult, "stdout" | "stderr">): string =>
   result.stderr === "" ? result.stdout : result.stdout === "" ? result.stderr : `${result.stdout}\n${result.stderr}`;
 
+const COLOUR_CODES = /\u001b\[[0-9;:]*m/g;
+
+/** DI-21.744. The output without its colour codes, which split a text that a reader sees as one. */
+const withoutColours = (result: CommandResult): CommandResult => ({
+  ...result,
+  stdout: result.stdout.replace(COLOUR_CODES, ""),
+  stderr: result.stderr.replace(COLOUR_CODES, ""),
+});
+
 /** True when the command matched both the exit code and the expected output. */
 export const commandMatches = (
   result: Pick<CommandResult, "exitCode" | "stdout" | "stderr">,
@@ -130,7 +139,7 @@ export const executeCommandCheck = async (dependencies: CommandCheckDependencies
   let matches: { exit: boolean; output: boolean };
   for (;;) {
     polls += 1;
-    last = await dependencies.exec(check.run, check.environment);
+    last = withoutColours(await dependencies.exec(check.run, check.environment));
     matches = commandMatches(last, check.expectExitCode, check.expectOutputContains, redactor);
     if ((matches.exit && matches.output) || check.poll === undefined) break;
     if (now() + check.poll.intervalSeconds * 1000 > deadline) break;
