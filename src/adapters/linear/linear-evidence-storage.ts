@@ -1,4 +1,5 @@
 import { LinearClient } from "@linear/sdk";
+import { linearGraphqlUrl } from "~/config/env.js";
 import type {
   EvidenceStorage,
   PutArtifactInput,
@@ -82,7 +83,7 @@ export class LinearEvidenceStorage implements EvidenceStorage {
  * The access token belongs to one Linear workspace, so the caller resolves it per tenant.
  */
 export const createLinearFileUploadApi = (accessToken: string): LinearFileUploadApi => {
-  const client = new LinearClient({ accessToken });
+  const client = new LinearClient({ accessToken, apiUrl: linearGraphqlUrl() });
   return {
     async fileUpload(contentType, filename, size) {
       const payload = await client.fileUpload(contentType, filename, size);

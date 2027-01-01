@@ -1,3 +1,4 @@
+import { linearGraphqlUrl } from "~/config/env.js";
 import type { AppChangeIssuePort } from "~/domain/setup/app-change-issues.js";
 
 /** docs/specs/retro-agent.md. An issue Factoree creates from a retro finding, delegated to Factoree or not. */
@@ -16,11 +17,10 @@ export interface LinearIssueCreator extends AppChangeIssuePort {
   comment(input: { id: string; issueId: string; body: string }): Promise<void>;
 }
 
-const GRAPHQL_URL = "https://api.linear.app/graphql";
 const TIMEOUT_MS = 15_000;
 
 const graphql = async <T>(accessToken: string, query: string, variables: Record<string, unknown>, call: typeof fetch): Promise<T> => {
-  const response = await call(GRAPHQL_URL, {
+  const response = await call(linearGraphqlUrl(), {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),

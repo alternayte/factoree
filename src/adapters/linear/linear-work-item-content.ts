@@ -1,6 +1,6 @@
+import { linearGraphqlUrl } from "~/config/env.js";
 import type { WorkItemComment } from "~/domain/context/work-item-content.js";
 
-const GRAPHQL_URL = "https://api.linear.app/graphql";
 const TIMEOUT_MS = 15_000;
 /** One image of 10 MiB on a slow link. */
 const IMAGE_TIMEOUT_MS = 60_000;
@@ -8,7 +8,7 @@ const MAX_REDIRECTS = 5;
 const COMMENT_PAGE = 100;
 
 const graphql = async <T>(accessToken: string, query: string, variables: Record<string, unknown>, call: typeof fetch): Promise<T> => {
-  const response = await call(GRAPHQL_URL, {
+  const response = await call(linearGraphqlUrl(), {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),

@@ -48,6 +48,9 @@ The environment holds the infrastructure of an install. All other settings live 
 | `FACTOREE_WEB_SEARCH_EXA_API_KEY` | Not set | `api`, `worker` | The Exa API key for the web research of the retro agent. It wins over the install setting. It locks **Install settings > Web search** in the UI. |
 | `FACTOREE_SELF_RETRO_CREDENTIAL` | Not set | `api`, `worker` | The model credential of the self retro. It wins over the install setting. It locks **Install settings > Self retro**, the credential fields in the UI. |
 | `FACTOREE_SELF_RETRO_CREDENTIAL_NAME` | Not set | `api`, `worker` | The environment name under which the self retro session gets `FACTOREE_SELF_RETRO_CREDENTIAL`. When it is not set, the name is `ANTHROPIC_API_KEY`. It has no effect alone. |
+| `FACTOREE_LINEAR_AUTHORIZE_URL` | `https://linear.app/oauth/authorize` | `api`, `worker` | The Linear OAuth authorize endpoint URL. It defaults to `https://linear.app/oauth/authorize`. |
+| `FACTOREE_LINEAR_TOKEN_URL` | `https://api.linear.app/oauth/token` | `api`, `worker` | The Linear OAuth token endpoint URL. It defaults to `https://api.linear.app/oauth/token`. |
+| `FACTOREE_LINEAR_GRAPHQL_URL` | `https://api.linear.app/graphql` | `api`, `worker` | The Linear GraphQL endpoint URL. It defaults to `https://api.linear.app/graphql`. |
 
 ## For tests only
 

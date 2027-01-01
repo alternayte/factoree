@@ -1,10 +1,10 @@
+import { linearGraphqlUrl } from "~/config/env.js";
 import type { IssueStatusPort, IssueWorkflowState } from "~/domain/runs/issue-status.js";
 
-const GRAPHQL_URL = "https://api.linear.app/graphql";
 const TIMEOUT_MS = 15_000;
 
 export const graphql = async <T>(accessToken: string, query: string, variables: Record<string, unknown>, call: typeof fetch): Promise<T> => {
-  const response = await call(GRAPHQL_URL, {
+  const response = await call(linearGraphqlUrl(), {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),

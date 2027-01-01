@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The Linear OAuth authorize, token and GraphQL endpoints are read from `FACTOREE_LINEAR_AUTHORIZE_URL`, `FACTOREE_LINEAR_TOKEN_URL` and `FACTOREE_LINEAR_GRAPHQL_URL` (DI-21.746). They default to the production Linear addresses, so the setup and sign-in flows can point at a fake Linear provider.
+
 ## [0.52.10] - 2027-01-01
 
 ### Fixed

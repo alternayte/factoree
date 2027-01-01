@@ -1,4 +1,5 @@
 import { LinearClient } from "@linear/sdk";
+import { linearGraphqlUrl } from "~/config/env.js";
 
 /**
  * Resolves a Linear team by its key or by its id. The discovery service uses this to bind a
@@ -44,4 +45,4 @@ export class LinearTeamLookupClient implements LinearTeamLookup {
 }
 
 export const createLinearTeamLookup = (accessToken: string): LinearTeamLookupClient =>
-  new LinearTeamLookupClient(new LinearClient({ accessToken }));
+  new LinearTeamLookupClient(new LinearClient({ accessToken, apiUrl: linearGraphqlUrl() }));

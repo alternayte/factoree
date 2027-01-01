@@ -116,4 +116,16 @@ export const ENV_DOCS: Record<keyof typeof ENV_FIELDS, EnvDoc> = {
       "The environment name under which the self retro session gets `FACTOREE_SELF_RETRO_CREDENTIAL`. When it is not set, the name is `ANTHROPIC_API_KEY`. It has no effect alone.",
     readBy: ["api", "worker"],
   },
+  FACTOREE_LINEAR_AUTHORIZE_URL: {
+    purpose: "The Linear OAuth authorize endpoint URL. It defaults to `https://linear.app/oauth/authorize`.",
+    readBy: ["api", "worker"],
+  },
+  FACTOREE_LINEAR_TOKEN_URL: {
+    purpose: "The Linear OAuth token endpoint URL. It defaults to `https://api.linear.app/oauth/token`.",
+    readBy: ["api", "worker"],
+  },
+  FACTOREE_LINEAR_GRAPHQL_URL: {
+    purpose: "The Linear GraphQL endpoint URL. It defaults to `https://api.linear.app/graphql`.",
+    readBy: ["api", "worker"],
+  },
 };
