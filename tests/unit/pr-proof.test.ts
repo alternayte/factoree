@@ -87,8 +87,8 @@ describe("conclusionOf", () => {
 it("writes a comment that mentions nobody and links no other issue from the text of an issue", () => {
   const issue: ProofIssue = { tracker: "github", reference: "acme/shop#12", url: "https://github.com/acme/shop/issues/12", title: "Ask @someone about #4 and evil/repo#12 | now", author: "writer", editedAt: "2027-01-01T10:00:00.000Z", sha256: "0", whole: true };
   const criteria = [
-    criterionOf(checked({ statement: "Tell @someone | <b>now</b>", change: FAIL }), true),
-    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [{ id: "E-1", statement: "See [the page](https://evil.example/x)", route: "/" }], unchecked: [], notes: [] }, new Map()),
+    criterionOf(checked({ statement: "Tell @someone | <b>now</b>", change: { result: "FAIL", reason: "``` no total" } }), true),
+    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [{ id: "E-1", statement: "See [the page](https://evil.example/x)", route: "/" }], unchecked: ["See [the page](https://evil.example/x)"], notes: [] }, new Map()),
   ];
   const { conclusion, title } = conclusionOf(criteria, true);
   const view: PrProofView = { kind: "finished", headSha: "d".repeat(40), mergeBaseSha: "a".repeat(40), issue, issueEdited: true, conclusion, title, report: { criteria, testFiles: { files: ["tests/cart.test.ts"], weakened: [] }, notes: [] } };
@@ -97,6 +97,8 @@ it("writes a comment that mentions nobody and links no other issue from the text
   expect(comment).not.toContain("<b>");
   expect(comment).not.toContain("](https://evil.example");
   expect(comment).not.toContain("repo#12");
+  expect(comment).not.toMatch(/^```/m);
+  expect(title).toBe("0 of 3 requirements proven: 1 failed, 1 unclear, 1 needs a person");
   expect(comment).toContain("| Failed | Tell @\u200bsomeone \\| &lt;b>now&lt;/b> | fails | fails |");
   expect(comment).toContain("1. Open `/cart`");
   expect(comment).toContain("**Unclear: Show the total**");

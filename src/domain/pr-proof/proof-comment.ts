@@ -34,9 +34,10 @@ const flat = (text: string, limit = MAX_TEXT): string => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length <= limit ? line : `${line.slice(0, limit - 1)}…`;
 };
-/** Text that came from an issue, a page or an agent: no HTML, no Markdown link, no mention and no cross-link of another issue. */
+/** Text that came from an issue, a page or an agent: no HTML, no Markdown link or block, no mention and no cross-link of another issue. */
 const safe = (text: string, limit?: number): string =>
   flat(text, limit)
+    .replace(/^(?=[#>*+\-=~|]|\d+[.)]|```)/, "\u200b")
     .replace(/</g, "&lt;")
     .replace(/@(?=[A-Za-z0-9])/g, "@\u200b")
     .replace(/\](?=[([:])/g, "]\u200b")

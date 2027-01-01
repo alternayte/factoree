@@ -66,6 +66,9 @@ export const criterionOf = (check: CheckedCriterion, whole: boolean): CriterionR
   if (label === "Not proven") {
     return { ...sides, label, reason: onBase === "fails" ? `The check also passes on the old code: ${ALREADY_HELD}.` : "The check fails on the old code, where it had to pass." };
   }
+  if (onBase === undefined && base !== undefined && base.outcome !== "base_did_not_run") {
+    return { ...sides, label: "Not checked", reason: "The check passes on the new code. Nobody predicted its result on the old code, so it proves nothing." };
+  }
   return { ...sides, label: "Not checked", reason: `The check passes on the new code. It gave no result on the old code${base === undefined ? "" : `: ${sentence(base.reason)}`}` };
 };
 
@@ -85,7 +88,8 @@ export const criteriaWithoutCheck = (remarks: FrozenRemarks, pictures: ReadonlyM
     const url = pictures.get(item.id);
     return without(item.statement, "Needs a person", `A person judges this by eye on the page ${item.route}.`, url === undefined ? [] : [{ label: "screenshot", url }]);
   }),
-  ...remarks.unchecked.map((statement) => without(statement, "Needs a person", "No check can prove this.")),
+  // The refiner lists a criterion for the eye of a person among the unchecked ones too.
+  ...remarks.unchecked.filter((statement) => !remarks.forYourEye.some((item) => item.statement === statement)).map((statement) => without(statement, "Needs a person", "No check can prove this.")),
   ...remarks.unclear.map((fact) => without(fact.quote, "Unclear", fact.question)),
 ];
 
