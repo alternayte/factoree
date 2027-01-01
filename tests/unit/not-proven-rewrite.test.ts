@@ -65,6 +65,6 @@ describe("the plan of the Not proven round (docs/specs/proof-without-a-page.md)"
     };
     expect(problemOf(text([stored.entries[0], browser]))).toContain('requires a "command" check');
     expect(problemOf(text([stored.entries[0]]))).toContain("Keep each assertionId");
-    expect(checkNotProvenRewrite(stored, text(stored.entries), contract, ["VAL-TEST-001"], rules)).toEqual({ problem: "the plan rewrites no Not proven entry" });
+    expect(checkNotProvenRewrite(stored, text(stored.entries), contract, ["VAL-TEST-001"], rules)).toEqual({ problem: "the validator found no sharper check" });
   });
 });

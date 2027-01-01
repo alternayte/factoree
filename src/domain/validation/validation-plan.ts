@@ -840,6 +840,6 @@ export const checkNotProvenRewrite = (
       const old = before.get(entry.assertionId);
       return old === undefined || canonicalJson(old) !== canonicalJson(entry);
     });
-  if (rewritten.length === 0) return { problem: "the plan rewrites no Not proven entry" };
+  if (rewritten.length === 0) return { problem: "the validator found no sharper check" };
   return { plan: { ...stored, entries: stored.entries.map((entry) => after.get(entry.assertionId) ?? entry) }, rewritten };
 };

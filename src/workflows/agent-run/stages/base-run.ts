@@ -257,7 +257,7 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
       if (run.stopped) await run.cancel();
       if (round === null) await run.ensureTime();
       if (round !== null && round.kind === "rejected") {
-        await run.progress(`Factoree asked the validator once to sharpen the Not proven checks, and rejected the answer: ${round.problem}.`);
+        await run.progress(`Factoree asked the validator once to sharpen the Not proven checks. The checks stay as they were: ${round.problem}.`);
       }
       if (round !== null && round.kind === "ran") {
         if (round.failures.length > 0 && input.proof !== true) return { kind: "repair", failures: round.failures, roundUsed: true };
