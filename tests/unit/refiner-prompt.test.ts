@@ -23,11 +23,10 @@ describe("refiner prompt onBase rule", () => {
     );
   });
 
-  it("keeps work whose base already holds the behaviour as a regression test", () => {
+  it("freezes work whose base already holds the behaviour as a regression test with passes, never fails", () => {
     expect(prompt).toContain(
-      "When the base already holds the required behaviour, set `onBase` to `passes` and keep the work as a regression test: the check passes on both.",
+      'When the base already holds the required behaviour, the criterion freezes with `onBase: "passes"` as a regression test, and never with `fails`: the check passes on both.',
     );
-    expect(prompt).toContain("Do not freeze a check that passes on the base as proof of behaviour the ticket says is missing.");
   });
 
   it("states that a base result differing from onBase proves nothing and turns the pull request into a draft", () => {

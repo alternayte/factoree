@@ -294,8 +294,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "Set `onBase` for each criterion from what its check actually gives on the base commit, not from what the ticket calls the defect. " +
           "Read the base commit's code for each criterion before you set it. " +
           "Set `onBase` to `fails` only when the check actually fails on the base and passes on the change. " +
-          "When the base already holds the required behaviour, set `onBase` to `passes` and keep the work as a regression test: the check passes on both. " +
-          "Do not freeze a check that passes on the base as proof of behaviour the ticket says is missing. " +
+          "When the base already holds the required behaviour, the criterion freezes with `onBase: \"passes\"` as a regression test, and never with `fails`: the check passes on both. " +
           "Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and turns the pull request into a draft.",
         "A criterion that a page action starts, such as a click, a fill or a page load, gets `browser`: no HTTP request can press a button. A criterion that needs earlier requests or a wait and no page action, such as \"after POST /orders, GET /orders lists the order once it is confirmed\", gets `http` with the check request; its plan can send the earlier requests first and poll the check.",
         "A criterion with no automated check does not freeze: Factoree drops it. Use `manual` or `code_review` only when no command, test, HTTP request or page can prove the criterion.",
