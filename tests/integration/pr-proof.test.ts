@@ -85,11 +85,12 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
     leases: { sandboxesOf: () => Promise.resolve([]) } as unknown as PrProofActivityDependencies["leases"],
     sandbox: {} as PrProofActivityDependencies["sandbox"],
     budget: { heldLineOf: () => Promise.resolve(input.budgetSpent === true ? "The budget is spent." : null) },
+    secrets: { listNames: () => Promise.resolve(["SHOP_KEY"]), get: () => Promise.resolve("s3cr3t-of-the-shop") } as unknown as PrProofActivityDependencies["secrets"],
     redactor: new Redactor(),
     logger,
   };
   const activities = createPrProofActivities(dependencies);
-  const plan = (trigger: "automatic" | "asked" = "automatic", proofId: string = randomUUID()) => activities.planPrProof({ proofId, repositoryId: repository.id, number: 7, trigger, askedBy: trigger === "asked" ? "writer" : null });
+  const plan = (trigger: "automatic" | "asked" = "automatic", proofId: string = randomUUID()) => activities.planPrProof({ proofId, liveProofId: null, repositoryId: repository.id, number: 7, trigger, askedBy: trigger === "asked" ? "writer" : null });
   const start = async (proofId: string): Promise<string> => {
     const runId = prProofRunId(randomUUID());
     expect(await activities.startPrProof({ proofId, runId })).toEqual({ kind: "started" });
@@ -138,7 +139,7 @@ describe("PR proofs", () => {
         workItem: "w",
         goal: "g",
         passingPlan: { version: 1, entries: [{ assertionId: "VAL-1", kind: "http", request: { method: "GET", path: "/cart", body: null, expectStatus: 200, expectBodyContains: "Total" } }] },
-        assertions: { create: [{ tenantId, assertionKey: "VAL-1", requirement: "AC-1", statement: "The cart page shows the total.", method: "http", evidence: [], preconditions: [], onBase: "fails" }] },
+        assertions: { create: [{ tenantId, assertionKey: "VAL-1", requirement: "AC-1", statement: "The cart page shows the total with s3cr3t-of-the-shop.", method: "http", evidence: [], preconditions: [], onBase: "fails" }] },
       },
     });
     const assertion = await prisma.validationAssertion.findFirstOrThrow({ where: { validationContract: { runId } } });
@@ -150,6 +151,7 @@ describe("PR proofs", () => {
     expect(checks).toEqual(["in_progress: Factoree proves the requirements", "failure: 0 of 1 requirement proven: 1 failed"]);
     expect(comments.map((comment) => comment.id)).toEqual([null, "9001"]);
     expect(comments[1]?.body).toContain("Send `GET /cart`");
+    expect(comments[1]?.body).not.toContain("s3cr3t-of-the-shop");
     expect((await page()).proofs).toMatchObject([{ status: "finished", conclusion: "failure", costUsd: 0.5 }]);
 
     // The next head takes the frozen criteria. A changed issue does not.
@@ -199,6 +201,22 @@ describe("PR proofs", () => {
     gitHub.down = false;
     expect(await begin()).toEqual({ kind: "end" });
     expect(checks.at(-1)).toBe("neutral: No result");
+  });
+
+  it("starts again when a run took the sandbox of the old code after the new code passed", async () => {
+    const { planned, start, activities, checks } = await setup();
+    const runId = await start(await planned());
+    await prisma.run.update({ where: { id: runId }, data: { status: "READY_FOR_HUMAN" } });
+    await proofs.markTaken(runId);
+    expect(await activities.finishPrProof({ runId, fault: null, facts: { results: [], testFiles: [], weakened: [] } })).toEqual({ again: true });
+    expect(checks).toHaveLength(1);
+  });
+
+  it("proves a head again when its open proof has no workflow", async () => {
+    const { planned, page } = await setup();
+    await planned();
+    await planned("asked");
+    expect((await page()).proofs.map((proof) => proof.status)).toEqual(["waiting", "cancelled"]);
   });
 
   it("lists nothing for a cursor of another repository", async () => {

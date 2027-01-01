@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
+import { ApplicationFailure } from "@temporalio/common";
 import type { ProofBrief, ProofFacts, ProofRequest } from "~/activities/pr-proof.activities.js";
 import type { PrProofEvent } from "~/domain/pr-proof/pr-proof.js";
 import { PR_PROOF_QUIET_MS } from "~/domain/pr-proof/pr-proof.js";
@@ -141,6 +142,11 @@ describe("prProofWorkflow (docs/specs/pr-proof.md)", () => {
 
   it("stops the open proof on a push, and proves the new head after it", async () => {
     const { calls, facts, activities } = setup();
+    // GitHub does not take the news of the stop. The proof stops all the same.
+    const cancelPrProof = async (input: { reason: string }): Promise<void> => {
+      await activities.cancelPrProof(input);
+      throw ApplicationFailure.nonRetryable("GitHub answered 502");
+    };
     let reached = (): void => undefined;
     const validating = new Promise<void>((resolve) => (reached = resolve));
     let release = (): void => undefined;
@@ -149,6 +155,7 @@ describe("prProofWorkflow (docs/specs/pr-proof.md)", () => {
     await prove(
       {
         ...activities,
+        cancelPrProof,
         prepareProofSandbox: async (input: Parameters<typeof activities.prepareProofSandbox>[0]) => {
           if (first) {
             first = false;

@@ -1,4 +1,4 @@
-import { ApplicationFailure, CancellationScope, condition, continueAsNew, defineSignal, isCancellation, log, proxyActivities, setHandler, startChild, uuid4, workflowInfo } from "@temporalio/workflow";
+import { ApplicationFailure, CancellationScope, condition, continueAsNew, defineSignal, isCancellation, log, ParentClosePolicy, proxyActivities, setHandler, startChild, uuid4, workflowInfo } from "@temporalio/workflow";
 import type { Activities, HeartbeatActivities } from "~/activities/index.js";
 import type { ProofBrief, ProofFacts, ProofRequest } from "~/activities/pr-proof.activities.js";
 import type { UserValidateActivityOutput } from "~/activities/validation.activities.js";
@@ -239,7 +239,7 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
           continue;
         }
         proof.started = true;
-        const child = await startChild(prProofRunWorkflow, { workflowId: prProofRunWorkflowId(runId), args: [{ runId }], memo: releaseMemo() });
+        const child = await startChild(prProofRunWorkflow, { workflowId: prProofRunWorkflowId(runId), args: [{ runId }], memo: releaseMemo(), parentClosePolicy: ParentClosePolicy.ABANDON });
         void condition(() => proof.stopped || !proof.started)
           .then(() => (proof.started ? child.signal(stopSignal) : undefined))
           .catch(() => undefined);
@@ -274,7 +274,13 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
     live = null;
   };
   const cancel = async (reason: string): Promise<void> => {
-    await calls.cancelPrProof({ repositoryId, number, reason });
+    try {
+      await calls.cancelPrProof({ repositoryId, number, reason });
+    } catch (error) {
+      if (isCancellation(error)) throw error;
+      // The proof stops also when GitHub does not take the news.
+      log.warn("the end of a PR proof did not reach GitHub", { repository_id: repositoryId, number, error: messageOf(error) });
+    }
     await stopLive();
   };
   const isLive = (): boolean => live !== null && !live.done;
@@ -315,7 +321,7 @@ export const prProofWorkflow = async (input: PrProofWorkflowInput): Promise<void
       }
       wanted = null;
       try {
-        const planned = await calls.planPrProof({ ...due.request, proofId: uuid4() });
+        const planned = await calls.planPrProof({ ...due.request, proofId: uuid4(), liveProofId: isLive() ? ((live as Live | null)?.proofId ?? null) : null });
         if (planned.kind !== "skip") await stopLive();
         if (planned.kind === "start") begin(planned.proofId);
       } catch (error) {

@@ -895,6 +895,7 @@ const worker = await Worker.create({
       sandbox,
       budget: monthlyBudget,
       drainMode,
+      secrets,
       redactor,
       logger,
     },

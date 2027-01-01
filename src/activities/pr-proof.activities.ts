@@ -11,6 +11,8 @@ import { NO_REQUIREMENTS, NO_REQUIREMENTS_TITLE, proofCheck, proofComment, type 
 import { conclusionOf, criteriaWithoutCheck, criterionOf, type CriterionResult, type PrProofReport } from "~/domain/pr-proof/proof-result.js";
 import { repeatSteps } from "~/domain/pr-proof/repeat-steps.js";
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
+import { registerProjectSecrets } from "~/domain/products/redaction-loader.js";
+import type { SecretStore } from "~/domain/products/secret-store.js";
 import type { RepositoryRegistry } from "~/domain/products/repository-registry.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import { agentRunProductInput } from "~/domain/runs/agent-run-product.js";
@@ -58,6 +60,8 @@ export interface PrProofActivityDependencies {
   sandbox: Sandbox;
   budget?: Pick<MonthlyBudget, "heldLineOf"> | undefined;
   drainMode?: Pick<DrainMode, "isOn"> | undefined;
+  /** The secrets of the product, which no check and no comment may show. */
+  secrets: SecretStore;
   redactor: Redactor;
   logger: Logger;
 }
@@ -70,7 +74,11 @@ export interface ProofRequest {
 }
 
 /** The workflow chooses the id of a proof, so a retry finds the row that the first call wrote. */
-export type PlanProofInput = ProofRequest & { proofId: string };
+export type PlanProofInput = ProofRequest & {
+  proofId: string;
+  /** The proof that the workflow works on. An open row that no workflow works on blocks no new proof. */
+  liveProofId: string | null;
+};
 
 export type PlannedProof =
   /** Nothing changes: this head needs no proof, or has one. */
@@ -108,6 +116,7 @@ const planOf = (stored: unknown): ValidationPlan | null =>
 export const createPrProofActivities = (dependencies: PrProofActivityDependencies) => {
   const { proofs, github, redactor, logger } = dependencies;
   const redact = (text: string): string => redactor.redactText(text).slice(0, 2_000);
+  const loadSecrets = ({ tenantId, productId }: { tenantId: string; productId: string }): Promise<number> => registerProjectSecrets(redactor, dependencies.secrets, tenantId, productId, logger);
   const mention = async (): Promise<string> => `@${(await dependencies.appSlug()) ?? "factoree"}`;
 
   const repositoryOf = async (id: string): Promise<PrProofRepository> => {
@@ -150,7 +159,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
         tracker: link.tracker,
         reference: issue.reference,
         url: issue.url,
-        title: text.title,
+        title: redact(text.title),
         author: issue.author,
         editedAt: issue.editedAt,
         sha256: createHash("sha256").update(`${text.title}\n\n${text.description}`, "utf8").digest("hex"),
@@ -192,6 +201,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
 
   /** Ends a proof with no result. */
   const endWithout = async (proof: PrProofRecord, reason: string): Promise<void> => {
+    await loadSecrets(proof);
     const text = redact(reason);
     if (!(await finish(proof, { conclusion: "neutral", result: text, report: null }))) return;
     await write(await repositoryOf(proof.repositoryId), proof, { kind: "not_proven", headSha: proof.headSha, issue: proof.issue, reason: text }, true);
@@ -213,13 +223,19 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
             attempt: null,
           });
     const whole = proof.issue?.whole ?? true;
+    const shown: FrozenRemarks = {
+      unclear: remarks.unclear.map(({ question, quote }) => ({ question: redact(question), quote: redact(quote) })),
+      forYourEye: remarks.forYourEye.map((item) => ({ ...item, statement: redact(item.statement), route: redact(item.route) })),
+      unchecked: remarks.unchecked.map(redact),
+      notes: remarks.notes.map(redact),
+    };
     const checked = assertions.map((assertion): CriterionResult => {
       // The store keeps the first result of a check. The workflow also knows the result of a rewritten one.
       const result = facts.results.find((candidate) => candidate.assertionId === assertion.id);
       const entry = plan?.entries.find((candidate) => candidate.assertionId === assertion.id);
       return criterionOf(
         {
-          statement: assertion.statement,
+          statement: redact(assertion.statement),
           onBase: assertion.onBase,
           base: assertion.base === undefined ? undefined : { outcome: assertion.base.outcome, reason: redact(assertion.base.reason) },
           change: { result: result?.result ?? assertion.result, reason: redact(result?.reason ?? assertion.reason) },
@@ -236,9 +252,9 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       if (row.storageRef !== null && /^https?:/.test(row.storageRef)) pictures.set(id, row.storageRef);
     }
     return {
-      criteria: [...checked, ...criteriaWithoutCheck(remarks, pictures)],
+      criteria: [...checked, ...criteriaWithoutCheck(shown, pictures)],
       testFiles: { files: facts.testFiles, weakened: facts.weakened.map((item) => ({ files: item.files, reason: redact(item.reason) })) },
-      notes: remarks.notes.map(redact),
+      notes: shown.notes,
     };
   };
 
@@ -257,6 +273,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       const planned = await proofs.proof(request.proofId);
       if (planned !== null) return announce(repository, planned);
       if (!repository.ready || repository.mode === "off") return { kind: "skip" };
+      await loadSecrets(repository);
       const automatic = request.trigger === "automatic";
       if (automatic && repository.mode !== "automatic") return { kind: "skip" };
       const pullRequest = await github.pullRequest(repository.fullName, request.number, repository.githubInstallationId);
@@ -272,7 +289,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
         newest !== undefined &&
         newest.headSha === pullRequest.headSha &&
         (issue === null ? newest.issue === null : newest.issue !== null && identityOf(newest.issue) === identityOf(issue) && newest.issue.whole === issue.whole);
-      if (same && (newest.status === "waiting" || newest.status === "running" || (automatic && newest.status === "finished"))) return { kind: "skip" };
+      if (same && (newest.id === request.liveProofId || (automatic && newest.status === "finished"))) return { kind: "skip" };
 
       let mergeBaseSha: string | null = null;
       let refusal: string | null = null;
@@ -418,6 +435,7 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
       const { runId } = input;
       const before = await proofs.endOf(runId);
       const { proof } = before;
+      await loadSecrets(proof);
       if (!isTerminalRunStatus(before.status)) {
         await dependencies.runs.updateStatus(runId, "FAILED", { failureReason: "INTERNAL_ERROR", failureCategory: "INTERNAL", failureMessage: redact(input.fault === null ? "The proof ended without a result." : `The proof ended without a result: ${input.fault}`), completedAt: new Date() });
       }
@@ -430,11 +448,12 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
 
       const end = await proofs.endOf(runId);
       logger.info("a start of a PR proof ended", { run_id: runId, proof_id: proof.id, status: end.status, taken: end.taken, step: "pr_proof" });
+      // A run can take the sandbox of the old code after the new code passed. That start says nothing either.
+      if (end.taken && end.starts < PR_PROOF_STARTS && proof.status !== "finished") {
+        await proofs.waitAgain(proof.id);
+        return { again: true };
+      }
       if (input.facts === null || end.status !== "READY_FOR_HUMAN") {
-        if (end.taken && end.starts < PR_PROOF_STARTS) {
-          await proofs.waitAgain(proof.id);
-          return { again: true };
-        }
         await endWithout(proof, end.taken ? TAKEN_REASON : (end.failureMessage ?? "The proof stopped without a result."));
         return { again: false };
       }
