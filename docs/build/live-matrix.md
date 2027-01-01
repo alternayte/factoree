@@ -771,7 +771,7 @@ Spec: [`docs/specs/proof-without-a-page.md`](../specs/proof-without-a-page.md).
 | 2 | A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`. | not run | by hand |  |  |  |  |  |
 | 3 | A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge. | not run | by hand |  |  |  |  |  |
 | 4 | A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`. | not run | by hand |  |  |  |  |  |
-| 5 | A ticket whose behaviour already exists on the base reads "this already held before the change". | not run | by hand |  |  |  |  |  |
+| 5 | A ticket whose behaviour already exists on the base reads `Holds`, because its criterion freezes with `onBase: "passes"`. | not run | by hand |  |  |  |  |  |
 | 6 | A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`. | not run | by hand |  |  |  |  |  |
 | 7 | A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round. | not run | by hand |  |  |  |  |  |
 | 8 | A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before. | not run | by hand |  |  |  |  |  |

@@ -295,7 +295,7 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
           "Read the base commit's code for each criterion before you set it. " +
           "Set `onBase` to `fails` only when the check actually fails on the base and passes on the change. " +
           "When the base already holds the required behaviour, the criterion freezes with `onBase: \"passes\"` as a regression test, and never with `fails`: the check passes on both. " +
-          "Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and turns the pull request into a draft.",
+          "Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and needs a human.",
         "A criterion that a page action starts, such as a click, a fill or a page load, gets `browser`: no HTTP request can press a button. A criterion that needs earlier requests or a wait and no page action, such as \"after POST /orders, GET /orders lists the order once it is confirmed\", gets `http` with the check request; its plan can send the earlier requests first and poll the check.",
         "A criterion with no automated check does not freeze: Factoree drops it. Use `manual` or `code_review` only when no command, test, HTTP request or page can prove the criterion.",
         "Set `visible` to true when the criterion names a page, a screen or a UI element a user sees. Give a visible criterion the method `browser` and the route of the page, so Factoree captures a screenshot of it, unless a person judges it by eye.",

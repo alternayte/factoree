@@ -29,10 +29,11 @@ describe("refiner prompt onBase rule", () => {
     );
   });
 
-  it("states that a base result differing from onBase proves nothing and turns the pull request into a draft", () => {
+  it("states that a base result differing from onBase proves nothing and needs a human", () => {
     expect(prompt).toContain(
-      "a check whose base result differs from `onBase` proves nothing and turns the pull request into a draft.",
+      "a check whose base result differs from `onBase` proves nothing and needs a human.",
     );
+    expect(prompt).not.toContain("turns the pull request into a draft");
   });
 
   it("bumps the prompt version above refiner@26", () => {
