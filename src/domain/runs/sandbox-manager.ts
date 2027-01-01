@@ -79,7 +79,7 @@ import {
   type CredentialBindingStore,
   type CredentialEgress,
 } from "./credential-egress.js";
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import { withoutHosts } from "~/domain/benchmark/trial-sandbox.js";
 import { recordRunEvent, type RunEventRecorder, type RunEventSubject } from "~/domain/diagnostics/run-event.js";
 import type { RegistryMapping, RegistryMappingReader } from "~/domain/products/registry-mappings.js";
@@ -136,6 +136,11 @@ export interface PrepareSandboxInput {
    * saves the warm snapshot, and is deleted. `runId` then names the build-ahead, not a run.
    */
   buildAhead?: boolean;
+  /**
+   * docs/specs/pr-proof.md. True for a sandbox that saves no warm snapshot: the merge base of a pull
+   * request can be old, and it can be on any branch.
+   */
+  savesNoSnapshot?: boolean;
   /**
    * docs/specs/claude-code-runner.md. The model hosts the agent sessions of this sandbox call, for
    * example `api.anthropic.com` for a claude session. The agent phase adds them to the allow list.
@@ -1074,7 +1079,7 @@ export class SandboxManager {
       // which serves the default branch.
       const onOldBase = input.pullRequestHead !== undefined && input.pullRequestMerge !== true;
       const keepsStored = onOldBase && (await this.warmSnapshotFor(input, input.primary.url)) !== null;
-      if (warm === null && beforeBootstrap === undefined && bootstrapKey !== null && !keepsStored) {
+      if (warm === null && beforeBootstrap === undefined && bootstrapKey !== null && !keepsStored && input.savesNoSnapshot !== true) {
         const warmCommands = targets.flatMap((target) =>
           target.runtime.warmCommand === undefined || target.runtime.warmCommand === null
             ? []
@@ -1399,7 +1404,7 @@ export class SandboxManager {
   ): Promise<string | null> {
     const subject: RunEventSubject | null = input.runId.startsWith("setup:")
       ? { setupId: input.runId.slice("setup:".length) }
-      : input.runId.includes(":") && !isBenchmarkRunId(input.runId)
+      : input.runId.includes(":") && !isBackgroundRunId(input.runId)
         ? null
         : { runId: input.runId };
     if (subject === null) return null;

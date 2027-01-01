@@ -19,7 +19,7 @@ import type { AgentRunProductRepositoryInput } from "~/domain/runs/product-repos
 import { buildSiblingCloner } from "~/domain/runs/sibling-clone.js";
 import { buildRepositoryUrl } from "~/domain/products/repository-url.js";
 import type { VerifiedPatch } from "~/domain/publishing/patch.js";
-import { applyPatch, capturePatch, PatchError, scanCapturedPatch, setPatchSha256 } from "~/domain/publishing/patch.js";
+import { applyPatch, capturePatch, EmptyPatchError, PatchError, scanCapturedPatch, setPatchSha256 } from "~/domain/publishing/patch.js";
 import { loadKnownSecrets } from "~/domain/security/known-secrets.js";
 import type { SecretHit } from "~/domain/security/secret-scan.js";
 import { recordRunEvent, type RunEventRecorder } from "~/domain/diagnostics/run-event.js";
@@ -87,6 +87,8 @@ import {
 } from "~/domain/context/work-item-content.js";
 import { linkReadersFor } from "./work-item.activities.js";
 import { createHash } from "node:crypto";
+import { isPrProofRunId } from "~/domain/pr-proof/pr-proof.js";
+import { restoreFolder } from "~/domain/publishing/worktree-files.js";
 
 /**
  * docs/specs/sandbox-provider-spillover.md. What the work sprite needs when its create fails at
@@ -96,6 +98,9 @@ export interface ProviderFailover {
   markDown(providerId: string, until: Date, reason: string): Promise<void>;
   releaseHolds(runId: string): Promise<void>;
 }
+
+/** The folder whose files say how Factoree prepares and checks a repository. */
+const FACTOREE_FOLDER = ".factoree";
 
 export interface SandboxActivityDependencies {
   sandboxManager: SandboxManager;
@@ -152,6 +157,8 @@ export interface SandboxActivityDependencies {
   events?: RunEventRecorder | undefined;
   /** docs/specs/benchmark.md. What a trial changes about its sandboxes. Absent, no run is a trial. */
   trials?: TrialSandboxes | undefined;
+  /** docs/specs/pr-proof.md. Says that a run took the sandbox of a PR proof. Absent, no run is a proof. */
+  proofs?: { isTaken(runId: string): Promise<boolean> } | undefined;
   /** The host of the install's GitHub, which an agent of a trial does not reach. */
   githubHost?: (() => Promise<string>) | undefined;
 }
@@ -447,6 +454,10 @@ const build = async (
   if (isBenchmarkRunId(input.runId) && (dependencies.trials === undefined || trial === null || trial === undefined || (await dependencies.trials.isTaken(input.runId)))) {
     throw new RunConfigurationError("A run took the sandboxes of this trial.");
   }
+  // docs/specs/pr-proof.md. The same holds for a PR proof.
+  if (isPrProofRunId(input.runId) && (dependencies.proofs === undefined || (await dependencies.proofs.isTaken(input.runId)))) {
+    throw new RunConfigurationError("A run took the sandboxes of this PR proof.");
+  }
   // SDD section 30. A model provider credential of the coding agent reaches the sandbox from the
   // Project secret store, never from a workflow argument, so no Temporal history holds its value.
   // The workflow passes an empty environment, and this activity fills it.
@@ -645,6 +656,7 @@ const build = async (
     {
     ...(provider === null ? {} : { provider }),
     ...ofTrial,
+    ...(isPrProofRunId(input.runId) ? { savesNoSnapshot: true } : {}),
     runId: input.runId,
     tenantId: input.tenantId,
     productId: input.productId,
@@ -885,7 +897,7 @@ const deliverWorkSpriteContext = async (
  */
 const deliverCheckSpriteImages = async (
   dependencies: SandboxActivityDependencies,
-  input: PrepareCheckSandboxActivityInput,
+  input: PrepareSandboxActivityInput & { attempt: number },
   ref: SandboxRef,
 ): Promise<string[]> => {
   if ((input.workItemImages ?? []).length === 0) return [];
@@ -1624,6 +1636,78 @@ export const createSandboxActivities = (dependencies: SandboxActivityDependencie
             treeSha: recaptured.treeSha,
             changedFiles: recaptured.changedFiles,
             checkDefiningFiles: checkDefiningFilesOf(recaptured.changedFiles),
+            testFiles,
+          };
+        },
+        (output) => output.spriteId,
+      );
+    } catch (error) {
+      if (error instanceof Error) {
+        error.message = dependencies.redactor.redactText(error.message);
+        if (error.stack !== undefined) error.stack = dependencies.redactor.redactText(error.stack);
+      }
+      throw error;
+    }
+  },
+
+  /**
+   * docs/specs/pr-proof.md. The check sprite of a pull request that Factoree did not open: the merge
+   * base with the diff to the head, and the `.factoree/` files of the merge base. A pull request
+   * cannot change how Factoree starts the app or what it checks. The patch goes to the run row, so the
+   * base sprite can take the test files that a frozen path names.
+   */
+  async prepareProofSandbox(input: PrepareSandboxActivityInput & { pullRequestHead: string; testPaths: string[] }): Promise<PrepareCheckSandboxActivityOutput> {
+    await registerProjectSecrets(dependencies.redactor, dependencies.secrets, input.tenantId, input.productId, dependencies.logger);
+    const patchDependencies = await patchDependenciesOf(dependencies, input);
+    const baseSha = input.primary.ref;
+    try {
+      return await timeStage(
+        dependencies.stages,
+        dependencies.logger,
+        { tenantId: input.tenantId, runId: input.runId, stage: "prepare_check_sprite", attempt: 1, sandboxId: null },
+        async () => {
+          let taken: VerifiedPatch | null = null;
+          let testFiles: string[] = [];
+          const prepared = await build(
+            dependencies,
+            input,
+            async (ref, primaryPath) => {
+              await restoreFolder(patchDependencies, { ref, path: primaryPath }, baseSha, FACTOREE_FOLDER);
+              try {
+                taken = await capturePatch(patchDependencies, { ref, primaryPath, baseSha });
+              } catch (error) {
+                if (!(error instanceof EmptyPatchError)) throw error;
+                throw new RunConfigurationError("The pull request changes nothing outside the folder `.factoree`, so there is no new code to check.");
+              }
+              const read = await readTestFileChanges(patchDependencies, { ref, path: primaryPath, baseSha, tree: taken.treeSha, testPaths: input.testPaths });
+              testFiles = read.changes.map((change) => change.path);
+            },
+            "check",
+          );
+          const patch = taken as VerifiedPatch | null;
+          if (patch === null || prepared.checkout.primary.baseSha !== baseSha) {
+            await release(dependencies, prepared.ref.id, prepared.ref.adapter, () => dependencies.sandboxManager.release(prepared));
+            throw new PatchError("the check sprite did not check out the merge base of the pull request");
+          }
+          await dependencies.runs.recordLastPatch(input.tenantId, input.runId, repositorySlugOfUrl(input.primary.url), patch.patchBase64, 1);
+          metrics.sandboxesCreated.inc({ tenant_id: input.tenantId, product_id: input.productId, adapter: prepared.ref.adapter });
+          dependencies.logger.info("PR proof check sandbox prepared", {
+            tenant_id: input.tenantId,
+            product_id: input.productId,
+            run_id: input.runId,
+            sprite_id: prepared.ref.id,
+            base_sha: baseSha,
+            pull_request_head: input.pullRequestHead,
+            step: "prepare_check",
+          });
+          const imageFiles = await deliverCheckSpriteImages(dependencies, { ...input, attempt: 1 }, prepared.ref);
+          return {
+            ...toOutput(prepared),
+            imageFiles,
+            patchSha256: patch.patchSha256,
+            treeSha: patch.treeSha,
+            changedFiles: patch.changedFiles,
+            checkDefiningFiles: checkDefiningFilesOf(patch.changedFiles),
             testFiles,
           };
         },

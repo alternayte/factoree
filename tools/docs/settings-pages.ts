@@ -1,3 +1,4 @@
+import { prProofSettingsSchema } from "~/http/admin/pr-proof.routes.js";
 import type { z } from "zod";
 import { ENV_DOCS } from "~/config/env-docs.js";
 import { FACTOREE_CONFIG_SCHEMA, PRIVILEGE_KEYS, parseFactoreeConfig } from "~/domain/products/factoree-config.js";
@@ -22,6 +23,7 @@ import { installSettingsUpdateSchema, sandboxProviderCreateSchema } from "~/http
 import {
   ERROR_WATCH_DOCS,
   INSTALL_SETTING_DOCS,
+  PR_PROOF_DOCS,
   PRODUCT_SETTING_DOCS,
   QA_SWEEP_DOCS,
   RETRO_DOCS,
@@ -180,6 +182,7 @@ export const productSettingsPage = (): Page => {
       table(["Role", "What it does"], Object.entries(ROLE_DOCS).map(([role, text]) => [code(role), text])),
       settingSections([
         { schema: errorWatchSettingsSchema, docs: ERROR_WATCH_DOCS, fallbackOf: columnOf("Product", (path) => errorColumns[path] ?? path) },
+        { schema: prProofSettingsSchema, docs: PR_PROOF_DOCS, fallbackOf: (path) => ({ mode: "off", failsCheck: false })[path] },
         { schema: qaSettingsInputSchema, docs: QA_SWEEP_DOCS, fallbackOf: (path) => qa[path as keyof typeof qa] },
         {
           intro: "These settings apply to the whole Linear workspace. You find them on the **Retro** page.",

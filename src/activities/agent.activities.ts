@@ -1,4 +1,4 @@
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import type { AgentExecutionRepository } from "~/domain/runs/agent-execution.js";
@@ -485,7 +485,7 @@ const implementOf = (dependencies: AgentActivityDependencies) =>
       }
     }
 
-    if (!isBenchmarkRunId(input.runId)) metrics.implementationDuration.observe(
+    if (!isBackgroundRunId(input.runId)) metrics.implementationDuration.observe(
       { tenant_id: input.tenantId, product_id: input.productId, runner: runner.name },
       result.durationMs / 1000,
     );

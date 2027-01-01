@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import type { FactoreePrismaClient } from "./client.js";
 import {
   ENDED_RUN_VISIBLE_MS,
@@ -18,6 +18,7 @@ import {
 } from "~/domain/runs/floor.js";
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 import { TOOL_KINDS, type ToolKind } from "~/domain/runs/session-pulse.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 /** The most runs one floor answer holds. The newest win. */
 const MAX_RUNS = 500;
@@ -111,7 +112,7 @@ export class PrismaFloorReader implements FloorReader {
     const runs = await this.prisma.run.findMany({
       where: {
         tenantId,
-        benchmarkTrialId: null,
+        ...NO_BACKGROUND_RUN,
         OR: [
           { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
           { completedAt: { gte: since } },
@@ -156,7 +157,7 @@ export class PrismaFloorReader implements FloorReader {
     const runs = await this.prisma.run.findMany({
       where: {
         tenantId,
-        benchmarkTrialId: null,
+        ...NO_BACKGROUND_RUN,
         createdAt: { lte: to },
         OR: [
           { completedAt: null },
@@ -321,7 +322,7 @@ export class PrismaFloorReader implements FloorReader {
     });
 
     // docs/specs/benchmark.md. A trial is no crate, so no pulse of one shows an agent at a machine.
-    const pulses: FloorPulse[] = pulseRows.filter((row) => row.runId === null || !isBenchmarkRunId(row.runId)).map((row) => ({
+    const pulses: FloorPulse[] = pulseRows.filter((row) => row.runId === null || !isBackgroundRunId(row.runId)).map((row) => ({
       runId: row.runId,
       setupId: row.setupId,
       retroId: row.retroId,
@@ -369,7 +370,7 @@ export class PrismaFloorReader implements FloorReader {
 
   /** Work items in and pull requests merged per UTC day of the window. */
   private async throughput(tenantId: string, from: Date, to: Date): Promise<FloorThroughputDay[]> {
-    const arrived = await this.prisma.run.findMany({ where: { tenantId, benchmarkTrialId: null, createdAt: { gte: from, lte: to } }, select: { createdAt: true } });
+    const arrived = await this.prisma.run.findMany({ where: { tenantId, ...NO_BACKGROUND_RUN, createdAt: { gte: from, lte: to } }, select: { createdAt: true } });
     const merged = await this.prisma.pullRequest.findMany({
       where: { tenantId, state: "merged", closedAt: { gte: from, lte: to } },
       select: { closedAt: true },

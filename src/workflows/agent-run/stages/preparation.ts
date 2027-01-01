@@ -222,6 +222,8 @@ export const prepareWorkspace = async (
     startPoint: StartPoint;
     targetsOpen: boolean;
     mergeConflict?: MergeConflictFacts | null;
+    /** docs/specs/pr-proof.md. Background work takes no run slot. */
+    background?: true;
   },
 ): Promise<Workspace> => {
   const { input } = run;
@@ -237,7 +239,7 @@ export const prepareWorkspace = async (
           // repository is the only defined ref. See DI-11.3.
           ref: defaultBranchOf(run, primary.fullName),
         };
-  await run.waitForRunSlot();
+  if (plan.background !== true) await run.waitForRunSlot();
   await run.enter("PREPARING");
   const prepareInput: PrepareInput = {
     runId: run.id,

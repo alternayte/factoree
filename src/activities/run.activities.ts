@@ -1,5 +1,5 @@
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import { workItemSha256 } from "~/domain/benchmark/past-run.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { Redactor } from "~/telemetry/redaction.js";
@@ -94,7 +94,7 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     if (input.status === "REPAIRING") {
       // SDD section 62. The counter belongs in the activity, not in the workflow, because a
       // workflow must stay deterministic. docs/specs/benchmark.md. A trial is no run in the metrics.
-      if (!isBenchmarkRunId(run.id)) {
+      if (!isBackgroundRunId(run.id)) {
         metrics.repairs.inc({
           tenant_id: run.tenantId,
           product_id: run.productId,
@@ -186,7 +186,7 @@ export const createRunActivities = (dependencies: RunActivityDependencies) => ({
     const labels = { tenant_id: run.tenantId, product_id: run.productId };
     const completedAt = run.completedAt ?? new Date(input.completedAt);
     // An activity retry after a successful write must not count the terminal state twice.
-    if (!alreadyTerminal && !isBenchmarkRunId(run.id)) {
+    if (!alreadyTerminal && !isBackgroundRunId(run.id)) {
       metrics.runDuration.observe(labels, Math.max(0, completedAt.getTime() - run.createdAt.getTime() - (input.waitedMs ?? 0)) / 1000);
       if (input.status === "READY_FOR_HUMAN") metrics.runsReady.inc(labels);
       else if (input.status === "REPORTED") metrics.runsReported.inc(labels);

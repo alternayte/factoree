@@ -7,15 +7,16 @@ import type { WorkItemFacts } from "./work-item.js";
 
 export type Refined = Awaited<ReturnType<Activities["refine"]>>;
 
-/**
- * SDD section 8. Refinement reads the Work Item and the Project record only, so it runs before
- * preparation. A material product question blocks the Run, and the bounded rounds end the loop.
- * SDD section 28: the capped level governs the Run, so it reaches the row. A risk is reported,
- * never blocking.
- */
-export const refine = async (run: Run, workItem: { description: string; facts: WorkItemFacts; primaryRepository: string }): Promise<Refined> => {
+interface RefinedWorkItem {
+  description: string;
+  facts: WorkItemFacts;
+  primaryRepository: string;
+}
+
+/** The input of one refinement, with the decisions of the run so far. */
+export const refinementInputOf = (run: Run, workItem: RefinedWorkItem): Parameters<Activities["refine"]>[0] => {
   const { input } = run;
-  const refinementInput = () => ({
+  return {
     runId: run.id,
     tenantId: input.tenantId,
     productId: input.productId,
@@ -31,7 +32,18 @@ export const refine = async (run: Run, workItem: { description: string; facts: W
     },
     labelsUnreadable: workItem.facts.labelsUnreadable,
     decisions: run.decisions,
-  });
+  };
+};
+
+/**
+ * SDD section 8. Refinement reads the Work Item and the Project record only, so it runs before
+ * preparation. A material product question blocks the Run, and the bounded rounds end the loop.
+ * SDD section 28: the capped level governs the Run, so it reaches the row. A risk is reported,
+ * never blocking.
+ */
+export const refine = async (run: Run, workItem: RefinedWorkItem): Promise<Refined> => {
+  const { input } = run;
+  const refinementInput = () => refinementInputOf(run, workItem);
 
   await run.enter("REFINING");
   let refined = await refineActivities.refine(refinementInput());

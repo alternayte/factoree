@@ -124,6 +124,13 @@ Each role can have its own runner, model and effort. In the API, the key of the 
 | **Issues per day** | `dailyIssueCap` | whole number; 0 to 100 | `5` | The most Linear issues that error watch creates in one UTC day. More errors wait for the next day. **Preview.** |
 | **Cost per day, USD** | `dailyCostCapUsd` | number; 0 to 10000 | `10` | When the investigations of one UTC day cost this much, no new one starts until the next day. An investigation that runs can go over it. The cost counts toward the monthly budget. **Preview.** |
 
+## PR proofs of a repository
+
+| Setting | API field | Type and limits | Default | Meaning |
+|---|---|---|---|---|
+| **Prove other pull requests** | `mode` | `off`, `asked`, `automatic` | `off` | When Factoree proves a pull request that it did not open. `off` proves none. `asked` proves one after a comment `@<app> check` by a user with write access. `automatic` also proves each ready pull request with a linked issue, two minutes after the last push. **Preview.** |
+| **Fail the check when a requirement fails** | `failsCheck` | `true` or `false` | `false` | On, a failed requirement turns the GitHub check `Factoree proof` red. Off, the check stays grey. **Preview.** |
+
 ## QA sweep
 
 | Setting | API field | Type and limits | Default | Meaning |

@@ -206,6 +206,9 @@ import type {
   ListProductSecretsResponses,
   ListProductsErrors,
   ListProductsResponses,
+  ListPrProofsData,
+  ListPrProofsErrors,
+  ListPrProofsResponses,
   ListPullRequestsData,
   ListPullRequestsErrors,
   ListPullRequestsResponses,
@@ -397,6 +400,9 @@ import type {
   UpdateProductData,
   UpdateProductErrors,
   UpdateProductResponses,
+  UpdatePrProofSettingsData,
+  UpdatePrProofSettingsErrors,
+  UpdatePrProofSettingsResponses,
   UpdateQaSettingsData,
   UpdateQaSettingsErrors,
   UpdateQaSettingsResponses,
@@ -3124,6 +3130,60 @@ export const dismissProductionError = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/admin/errors/{id}/dismiss",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List the PR proofs
+ *
+ * Lists the proofs of the pull requests that Factoree did not open, newest first, with the two settings of the repository. You must be a member of the Linear workspace.
+ */
+export const listPrProofs = <ThrowOnError extends boolean = false>(
+  options: Options<ListPrProofsData, ThrowOnError>,
+): RequestResult<ListPrProofsResponses, ListPrProofsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListPrProofsResponses, ListPrProofsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/repositories/{repositoryId}/pr-proofs",
+    ...options,
+  });
+
+/**
+ * Change the PR proof settings
+ *
+ * Sets when Factoree proves the pull requests that it did not open, and whether a failed requirement fails the check. You must be an admin of the Linear workspace.
+ */
+export const updatePrProofSettings = <ThrowOnError extends boolean = false>(
+  options: Options<UpdatePrProofSettingsData, ThrowOnError>,
+): RequestResult<UpdatePrProofSettingsResponses, UpdatePrProofSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdatePrProofSettingsResponses, UpdatePrProofSettingsErrors, ThrowOnError>({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+      {
+        in: "cookie",
+        name: "better-auth.session_token",
+        type: "apiKey",
+      },
+    ],
+    url: "/admin/products/{id}/repositories/{repositoryId}/pr-proof-settings",
     ...options,
     headers: {
       "Content-Type": "application/json",

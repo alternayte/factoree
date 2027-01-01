@@ -33,6 +33,7 @@ import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsInstallRouteImport } from './routes/_app/settings/install'
 import { Route as SetupGithubCreatedRouteImport } from './routes/setup/github/created'
 import { Route as SetupGithubInstalledRouteImport } from './routes/setup/github/installed'
+import { Route as AppProductsProductIdProofsRouteImport } from './routes/_app/products/$productId_.proofs'
 import { Route as AppProductsProductIdSetupsRouteImport } from './routes/_app/products/$productId_.setups'
 import { Route as AppRetroSignalResultsResultIdRouteImport } from './routes/_app/retro/signal-results/$resultId'
 import { Route as AppRetroTestReviewsReviewIdRouteImport } from './routes/_app/retro/test-reviews/$reviewId'
@@ -161,6 +162,12 @@ const SetupGithubInstalledRoute = SetupGithubInstalledRouteImport.update({
   path: '/setup/github/installed',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppProductsProductIdProofsRoute =
+  AppProductsProductIdProofsRouteImport.update({
+    id: '/products/$productId_/proofs',
+    path: '/products/$productId/proofs',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProductsProductIdSetupsRoute =
   AppProductsProductIdSetupsRouteImport.update({
     id: '/products/$productId_/setups',
@@ -228,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/results/': typeof AppResultsIndexRoute
   '/retro/': typeof AppRetroIndexRoute
   '/runs/': typeof AppRunsIndexRoute
+  '/products/$productId/proofs': typeof AppProductsProductIdProofsRoute
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
   '/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/retro/test-reviews/$reviewId': typeof AppRetroTestReviewsReviewIdRoute
@@ -260,6 +268,7 @@ export interface FileRoutesByTo {
   '/results': typeof AppResultsIndexRoute
   '/retro': typeof AppRetroIndexRoute
   '/runs': typeof AppRunsIndexRoute
+  '/products/$productId/proofs': typeof AppProductsProductIdProofsRoute
   '/products/$productId/setups': typeof AppProductsProductIdSetupsRoute
   '/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/retro/test-reviews/$reviewId': typeof AppRetroTestReviewsReviewIdRoute
@@ -294,6 +303,7 @@ export interface FileRoutesById {
   '/_app/results/': typeof AppResultsIndexRoute
   '/_app/retro/': typeof AppRetroIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
+  '/_app/products/$productId_/proofs': typeof AppProductsProductIdProofsRoute
   '/_app/products/$productId_/setups': typeof AppProductsProductIdSetupsRoute
   '/_app/retro/signal-results/$resultId': typeof AppRetroSignalResultsResultIdRoute
   '/_app/retro/test-reviews/$reviewId': typeof AppRetroTestReviewsReviewIdRoute
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/results/'
     | '/retro/'
     | '/runs/'
+    | '/products/$productId/proofs'
     | '/products/$productId/setups'
     | '/retro/signal-results/$resultId'
     | '/retro/test-reviews/$reviewId'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/results'
     | '/retro'
     | '/runs'
+    | '/products/$productId/proofs'
     | '/products/$productId/setups'
     | '/retro/signal-results/$resultId'
     | '/retro/test-reviews/$reviewId'
@@ -393,6 +405,7 @@ export interface FileRouteTypes {
     | '/_app/results/'
     | '/_app/retro/'
     | '/_app/runs/'
+    | '/_app/products/$productId_/proofs'
     | '/_app/products/$productId_/setups'
     | '/_app/retro/signal-results/$resultId'
     | '/_app/retro/test-reviews/$reviewId'
@@ -581,6 +594,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetupGithubInstalledRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/products/$productId_/proofs': {
+      id: '/_app/products/$productId_/proofs'
+      path: '/products/$productId/proofs'
+      fullPath: '/products/$productId/proofs'
+      preLoaderRoute: typeof AppProductsProductIdProofsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/products/$productId_/setups': {
       id: '/_app/products/$productId_/setups'
       path: '/products/$productId/setups'
@@ -652,6 +672,7 @@ interface AppRouteChildren {
   AppResultsIndexRoute: typeof AppResultsIndexRoute
   AppRetroIndexRoute: typeof AppRetroIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
+  AppProductsProductIdProofsRoute: typeof AppProductsProductIdProofsRoute
   AppProductsProductIdSetupsRoute: typeof AppProductsProductIdSetupsRoute
   AppRetroSignalResultsResultIdRoute: typeof AppRetroSignalResultsResultIdRoute
   AppRetroTestReviewsReviewIdRoute: typeof AppRetroTestReviewsReviewIdRoute
@@ -680,6 +701,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppResultsIndexRoute: AppResultsIndexRoute,
   AppRetroIndexRoute: AppRetroIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
+  AppProductsProductIdProofsRoute: AppProductsProductIdProofsRoute,
   AppProductsProductIdSetupsRoute: AppProductsProductIdSetupsRoute,
   AppRetroSignalResultsResultIdRoute: AppRetroSignalResultsResultIdRoute,
   AppRetroTestReviewsReviewIdRoute: AppRetroTestReviewsReviewIdRoute,

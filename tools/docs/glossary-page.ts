@@ -7,7 +7,6 @@ const LEFT_OUT = new Map([["sandbox image", " that sandbox/Dockerfile builds"]])
 const UNBUILT = new Map([
   ["cursor-cloud-agent-runner", ["cloud runner", "unenforced egress"]],
   ["setup-exam", ["setup exam", "answer sheet", "exam pass"]],
-  ["pr-proof", ["PR proof"]],
 ]);
 
 const unbuiltTerms = (): Set<string> => {

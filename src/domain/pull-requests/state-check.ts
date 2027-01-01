@@ -10,7 +10,8 @@ import { followUpParts, type PrFollowUpInput } from "./pr-follow-up.js";
 export const STATE_CHECK_NAME = "Factoree";
 
 export type StateCheckStatus = "queued" | "in_progress" | "completed";
-export type StateCheckConclusion = "success" | "neutral";
+/** The state check itself never fails. `failure` is for the check of docs/specs/pr-proof.md. */
+export type StateCheckConclusion = "success" | "neutral" | "failure";
 
 /** What the check run shows: its status, its conclusion when completed, a title and a markdown summary. */
 export interface StateCheckView {

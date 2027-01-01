@@ -32,6 +32,8 @@ export interface RefinerOutcome {
   edges: Array<{ provider: string; consumer: string }> | null;
   /** docs/specs/pr-feedback-loop.md, DI-21.215. One answer per human decision the run carries, or empty. */
   decisionAnswers: DecisionAnswer[];
+  /** docs/specs/pr-proof.md. The facts that nobody answers. Empty for every other run. */
+  unclear: MissingFact[];
   /** docs/specs/missing-facts.md. Each answer of a person, as a requirement. */
   factRequirements: string[];
 }
@@ -40,7 +42,7 @@ export interface RefinerOutcome {
  * The text the refiner reads. A PR follow-up run adds its human decisions (DI-21.215), and says that
  * the worktree holds the change of its pull request (DI-21.695).
  */
-export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[]; onOpenPullRequest?: boolean; failedChecks?: FailedCheckPlan };
+export type RefinerSource = ContextSource & { description: string; humanDecisions?: RefinerDecisionLine[]; onOpenPullRequest?: boolean; failedChecks?: FailedCheckPlan; /** docs/specs/pr-proof.md. Another author wrote the change, and nobody answers a question. */ proof?: boolean };
 
 /** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run, and what the run does with the ones that no change repairs. It may end the run. */
 export interface FailedCheckPlan {
@@ -112,10 +114,10 @@ const propose = async (run: Run, source: RefinerSource, context: ResolvedContext
           ...(factAnswers.length === 0 ? {} : { factAnswers }),
           ...(source.failedChecks === undefined ? {} : { failedChecks: source.failedChecks.checks }),
           // docs/specs/openspec.md. The work item names the OpenSpec change of the run.
-          workItemUrl: input.workItem.url ?? null,
-          workItemTitle: input.workItem.title,
+          // A PR proof writes none.
+          ...(source.proof === true ? { proof: true } : { workItemUrl: input.workItem.url ?? null, workItemTitle: input.workItem.title }),
           // docs/specs/commit-format.md. The repository's commit subject names a type, so the refiner proposes one.
-          ...(work.runtime.commitTypeWanted === true ? { commitType: { labels: source.workItem.labels } } : {}),
+          ...(work.runtime.commitTypeWanted === true && source.proof !== true ? { commitType: { labels: source.workItem.labels } } : {}),
           // docs/specs/refiner-context-search.md. The refiner searches the product's context sources.
           ...(context.searchable === true
             ? {
@@ -280,7 +282,7 @@ export const runRefiner = async (
     const missingHosts = proposal.missingHosts ?? [];
     if (missingHosts.length > 0) await workspace.failMissingHosts("refiner", missingHosts, context.primary.slug);
     const facts = proposal.missingFacts ?? [];
-    if (facts.length === 0) break;
+    if (facts.length === 0 || source.proof === true) break;
     await askMissingFacts(run, facts, factAnswers);
   }
   // DI-21.722. Before the contract freezes, so the design record and the pull request hold the answers.
@@ -313,12 +315,13 @@ export const runRefiner = async (
   if (selects || freezesSuggestions) await deliverSelectedContext(run, workspace, context);
   return {
     proposal,
-    contractCriteria: proposal.accepted.length === 0 ? source.refined.criteria : proposal.accepted,
+    contractCriteria: proposal.accepted.length === 0 && source.proof !== true ? source.refined.criteria : proposal.accepted,
     forYourEye: proposal.forYourEye ?? [],
     unchecked: proposal.unchecked ?? [],
     context,
     edges,
     decisionAnswers: proposal.decisionAnswers ?? [],
+    unclear: source.proof === true ? (proposal.missingFacts ?? []) : [],
     factRequirements: factAnswers.map(factAnswerRequirement),
   };
 };

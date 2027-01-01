@@ -18,6 +18,7 @@ import type { PrismaResultsStore } from "~/persistence/prisma/results.prisma.js"
 import type { ProductRegistry } from "~/domain/products/product-registry.js";
 import { resultListQuerySchema, runIdsFor, windowOf } from "./results.routes.js";
 import { diagnosisSchema, eventsQuerySchema, runEventPageSchema, toDiagnosisJson, toEventJson } from "./run-events.schemas.js";
+import { isPrProofRunId } from "~/domain/pr-proof/pr-proof.js";
 
 /** The most runs one page returns. */
 export const MAX_RUNS_PER_PAGE = 100;
@@ -479,6 +480,7 @@ export const registerRunRoutes = (
       if (!run) return reply.code(404).send({ error: "run not found" });
       if (run.terminal) return reply.code(409).send({ error: `the run already ended as ${run.status}` });
       if (isBenchmarkRunId(run.id)) return reply.code(409).send({ error: "this run is a trial of a benchmark. Stop the benchmark" });
+      if (isPrProofRunId(run.id)) return reply.code(409).send({ error: "this run is a PR proof. A new push of the pull request or its close stops it" });
       const by = await dependencies.userName(principalOf(request).userId);
       const signalled = await dependencies.stopRun({
         tenantId: tenant.id,

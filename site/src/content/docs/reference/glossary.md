@@ -295,6 +295,10 @@ The removal of install data from any self retro text that leaves the tenants it 
 
 A follow-up run that targets an existing PR branch, started by review app findings, a failed CI check, a human decision on the PR or in Linear, or a base conflict, that pushes a new verified commit or answers.
 
+### PR proof
+
+The background workflow that proves the criteria of the linked issue on a pull request that Factoree did not open.
+
 ### PR workflow
 
 The workflow that publication starts per published PR, which takes the review, check, conflict, merge and deploy events after the run ends.

@@ -96,6 +96,8 @@ export const pullRequestEventSchema = z.object({
   before: z.string().nullish(),
   changes: z.object({ base: z.unknown().optional() }).nullish(),
   pull_request: z.object({
+    /** docs/specs/pr-proof.md. The author tells a pull request of Factoree apart. */
+    user: z.object({ login: z.string() }).nullish(),
     merged: z.boolean().nullish(),
     merge_commit_sha: z.string().nullish(),
     mergeable: z.boolean().nullish(),
@@ -157,7 +159,7 @@ const commentUserSchema = z.object({ login: z.string(), type: z.string() });
  */
 export const issueCommentEventSchema = z.object({
   action: z.string(),
-  issue: z.object({ number: z.number().int(), pull_request: z.object({}).passthrough().nullish() }),
+  issue: z.object({ number: z.number().int(), user: z.object({ login: z.string() }).nullish(), pull_request: z.object({}).passthrough().nullish() }),
   comment: z.object({ id: z.number().int(), body: z.string().nullish(), html_url: z.string().nullish(), user: commentUserSchema }),
   repository: z.object({ full_name: z.string() }),
   installation: z.object({ id: z.number() }),

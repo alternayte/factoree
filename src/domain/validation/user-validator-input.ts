@@ -41,6 +41,8 @@ export interface BuildUserValidatorInput {
   setServer?: string | null;
   /** GitHub issue 93, DI-21.192. The proven verify commands of a run with one target. */
   verifyCommands?: ReadonlyArray<{ name: string; run: string }>;
+  /** docs/specs/pr-proof.md. True when Factoree did not run the verify commands in this sandbox. */
+  verifyNotRun?: boolean;
   /** docs/specs/proof-without-a-page.md. The probes of the repository, each with its description. */
   probes?: ReadonlyArray<{ name: string; description: string }>;
   /**
@@ -143,6 +145,7 @@ export const buildUserValidatorInput = (input: BuildUserValidatorInput): UserVal
       egress: input.egress ?? null,
       ...(input.targets === undefined ? {} : { targets: input.targets, setServer: input.setServer ?? null }),
       ...((input.verifyCommands ?? []).length === 0 ? {} : { verifyCommands: [...(input.verifyCommands ?? [])] }),
+      ...(input.verifyNotRun === true ? { verifyNotRun: true } : {}),
       probes: (input.probes ?? []).map((probe) => `${probe.name}: ${probe.description}`),
       registryMappings: input.registryMappings ?? [],
     }),

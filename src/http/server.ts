@@ -57,7 +57,10 @@ import { registerErrorWatchRoutes } from "./admin/error-watch.routes.js";
 import { registerErrorAlertRoutes } from "./error-alert.routes.js";
 import { openErrorTool } from "~/adapters/error-tools/index.js";
 import { PrismaBenchmarkStore } from "~/persistence/prisma/benchmark.prisma.js";
+import { PrismaPrProofStore } from "~/persistence/prisma/pr-proof.prisma.js";
+import type { SendPrProofEvent } from "~/temporal/pr-proof-starter.js";
 import type { BenchmarkStarter } from "~/temporal/benchmark-starter.js";
+import { registerPrProofRoutes } from "./admin/pr-proof.routes.js";
 import { registerBenchmarkRoutes } from "./admin/benchmark.routes.js";
 import { PrismaQaSweepStore } from "~/persistence/prisma/qa-sweep.prisma.js";
 import type { QaSweepScheduler } from "~/temporal/qa-sweep-schedule.js";
@@ -206,6 +209,8 @@ export interface ServerDependencies {
   startTestReview?: (reviewId: string) => Promise<void>;
   /** docs/specs/error-watch.md. The schedule of the checks. Absent in a server that starts no workflow. */
   errorWatch?: { scheduler: ErrorWatchScheduler };
+  /** docs/specs/pr-proof.md. Reaches the workflow of the proofs of one pull request. Absent in a server that starts no workflow. */
+  sendPrProofEvent?: SendPrProofEvent;
   /** docs/specs/benchmark.md. The workflows of the benchmarks. Absent in a server that starts no workflow. */
   benchmark?: BenchmarkStarter;
   /** docs/specs/qa-sweep.md. The schedule of the sweeps, and the upload of a screenshot to Linear. Absent in a server that starts no workflow. */
@@ -279,6 +284,9 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
       ...(dependencies.pullRequestEvents === undefined ? {} : { pullRequestEvents: dependencies.pullRequestEvents }),
       ...(dependencies.recordDraftPullRequest === undefined ? {} : { recordDraftPullRequest: dependencies.recordDraftPullRequest }),
       factoreeAppSlug: async () => (await dependencies.settings.read()).github.appSlug,
+      ...(dependencies.sendPrProofEvent === undefined
+        ? {}
+        : { prProof: { modeOf: (tenantId: string, fullName: string) => new PrismaPrProofStore(dependencies.prisma).modeOf(tenantId, fullName), send: dependencies.sendPrProofEvent } }),
       webhookHealth,
     });
 
@@ -614,6 +622,8 @@ export const buildServer = (dependencies: ServerDependencies): FastifyInstance =
         },
         logger: dependencies.logger,
       });
+      // docs/specs/pr-proof.md.
+      registerPrProofRoutes(admin, { tenants: dependencies.tenants, products: dependencies.products, proofs: new PrismaPrProofStore(dependencies.prisma) });
       // docs/specs/benchmark.md.
       registerBenchmarkRoutes(admin, {
         tenants: dependencies.tenants,

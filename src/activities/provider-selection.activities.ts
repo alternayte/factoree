@@ -1,4 +1,4 @@
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import { RunConfigurationError } from "~/domain/runs/run-configuration-error.js";
 import { repositoryNamesOf } from "~/activities/repository-credential.js";
 import type { RepositoryDiscoveryClient } from "~/adapters/github/repository-discovery-client.js";
@@ -102,9 +102,9 @@ export const createProviderSelectionActivities = (dependencies: ProviderSelectio
   async selectSandboxProvider(input: SelectSandboxProviderInput): Promise<{ providerId: string | null }> {
     const { selector } = dependencies;
     if (selector === undefined) return { providerId: null };
-    // docs/specs/benchmark.md. A trial holds its slots before it starts, and takes no others.
-    if (isBenchmarkRunId(input.runId) && !(await selector.holds(input.runId))) {
-      throw new RunConfigurationError("The trial holds no sandbox any more: a run took its room, or the sandbox provider did not create its sandbox.");
+    // docs/specs/benchmark.md and docs/specs/pr-proof.md. A trial and a PR proof hold their slots before they start, and take no others.
+    if (isBackgroundRunId(input.runId) && !(await selector.holds(input.runId))) {
+      throw new RunConfigurationError("A run took the sandbox of this background work, or the sandbox provider did not create its sandbox.");
     }
     const providerId = await holdProvider({ ...dependencies, selector }, input);
     await dependencies.runs.setSandboxProvider(input.tenantId, input.runId, providerId);

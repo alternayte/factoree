@@ -1,4 +1,4 @@
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import type { Logger } from "~/telemetry/logger.js";
 import type { RegistryMappingSource } from "~/domain/products/registry-mappings.js";
 import { metrics } from "~/telemetry/metrics.js";
@@ -857,7 +857,7 @@ const reviewOf = (dependencies: ReviewActivityDependencies) =>
         hang: null,
       };
     } finally {
-      if (!isBenchmarkRunId(input.runId)) metrics.reviewDuration.observe(labels, (Date.now() - started) / 1000);
+      if (!isBackgroundRunId(input.runId)) metrics.reviewDuration.observe(labels, (Date.now() - started) / 1000);
     }
   };
 

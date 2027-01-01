@@ -1,6 +1,7 @@
 import { TERMINAL_RUN_STATUSES } from "~/domain/runs/run-status.js";
 import type { RunSlotClaim, RunSlots } from "~/domain/runs/run-slots.js";
 import type { FactoreePrismaClient } from "./client.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 /**
  * DI-15.13. The slots of a Product live in the Run rows: a Run with `slotGrantedAt` and a status
@@ -57,7 +58,7 @@ export class PrismaRunSlots implements RunSlots {
       // A Run that ended meanwhile already gave its slots back, and its sprite is a retained one. A
       // trial of a benchmark keeps the slots that it held before its Run existed.
       const { count } = await tx.run.updateMany({
-        where: { id: runId, slotGrantedAt: { not: null }, benchmarkTrialId: null, status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+        where: { id: runId, slotGrantedAt: { not: null }, ...NO_BACKGROUND_RUN, status: { notIn: [...TERMINAL_RUN_STATUSES] } },
         data: { slotGrantedAt: null, slotsReturnedAt: new Date() },
       });
       if (count === 0) return;

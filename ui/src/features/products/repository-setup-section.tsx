@@ -484,6 +484,16 @@ function RepositoryRow(props: {
               History
             </Link>
           ) : null}
+          {membership !== null && !undecided ? (
+            <Link
+              className="link mr-2"
+              to="/products/$productId/proofs"
+              params={{ productId: props.productId }}
+              search={{ ws: props.linearWorkspaceId, repository: membership.repositoryId }}
+            >
+              PR proofs
+            </Link>
+          ) : null}
           {setup?.report || setup?.failureMessage ? (
             <Button variant="ghost" onClick={props.onOpen}>
               {props.open ? "Hide report" : "Report"}

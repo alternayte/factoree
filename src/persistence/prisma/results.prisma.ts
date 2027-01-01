@@ -17,6 +17,7 @@ import {
   type TouchRow,
   type UnmergedRunRow,
 } from "~/domain/results/results.js";
+import { isNoBackgroundRun } from "./background-run.js";
 
 /** One row of the Pull requests list. */
 export interface PullRequestListItem {
@@ -68,7 +69,6 @@ const productOf = (alias: string, productId: string | null): Prisma.Sql =>
   productId === null ? Prisma.sql`TRUE` : Prisma.sql`${Prisma.raw(`${alias}."productId"`)} = ${productId}`;
 
 /** docs/specs/benchmark.md. A trial of a benchmark is no run of the page. */
-const isNoTrial = (alias: string): Prisma.Sql => Prisma.raw(`${alias}."benchmark_trial_id" IS NULL`);
 
 const terminal = Prisma.join(TERMINAL_RUN_STATUSES.map((status) => Prisma.sql`${status}`));
 
@@ -124,7 +124,7 @@ export class PrismaResultsStore {
         COALESCE((SELECT SUM(s."cost_usd") FROM "AgentSession" s WHERE s."run_id" = r."id"), 0)::float8 AS "costUsd",
         COALESCE((SELECT array_agg(s."id") FROM "AgentSession" s WHERE s."run_id" = r."id" AND s."cost_usd" IS NULL), '{}') AS "withoutCost"
       FROM "Run" r
-      WHERE r."tenantId" = ${scope.tenantId} AND ${productOf("r", scope.productId)} AND ${isNoTrial("r")}
+      WHERE r."tenantId" = ${scope.tenantId} AND ${productOf("r", scope.productId)} AND ${isNoBackgroundRun("r")}
         AND r."status" IN (${terminal})
         AND r."completedAt" >= ${scope.window.from} AND r."completedAt" < ${scope.window.to}
         AND NOT ${isBringCurrentWithoutSession("r")}`;
@@ -146,7 +146,7 @@ export class PrismaResultsStore {
     return this.prisma.$queryRaw<DelegatedRow[]>`
       SELECT f."id" AS "runId", f."workItem", f."createdAt" FROM (
         SELECT DISTINCT ON (${workItemOf("r")}) r."id", r."productId", r."createdAt", ${workItemOf("r")} AS "workItem"
-        FROM "Run" r WHERE r."tenantId" = ${scope.tenantId} AND ${isNoTrial("r")}
+        FROM "Run" r WHERE r."tenantId" = ${scope.tenantId} AND ${isNoBackgroundRun("r")}
         ORDER BY ${workItemOf("r")}, r."createdAt", r."id"
       ) f
       WHERE ${productOf("f", scope.productId)} AND f."createdAt" >= ${scope.window.from} AND f."createdAt" < ${scope.window.to}`;
@@ -257,7 +257,7 @@ export class PrismaResultsStore {
     const rows = await this.prisma.$queryRaw<Array<{ runId: string; workItem: string; endedAt: Date; costUsd: number; withoutCost: string[] }>>`
       WITH runs AS (
         SELECT r."id", r."productId", r."status", r."createdAt", r."completedAt", r."temporalWorkflowId", ${workItemOf("r")} AS "workItem"
-        FROM "Run" r WHERE r."tenantId" = ${scope.tenantId} AND ${isNoTrial("r")}
+        FROM "Run" r WHERE r."tenantId" = ${scope.tenantId} AND ${isNoBackgroundRun("r")}
       ),
       items AS (
         SELECT "workItem", bool_or("status" NOT IN (${terminal}) OR "completedAt" IS NULL) AS "live", MAX("completedAt") AS "lastRunEnd",

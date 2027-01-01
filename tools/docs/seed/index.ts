@@ -5,6 +5,7 @@ import { seedBenchmarks } from "./benchmarks.js";
 import { seedDetailedRun } from "./detailed-run.js";
 import { FAILED_RUN } from "./failed-run.js";
 import { seedOperations } from "./operations.js";
+import { seedPrProofs } from "./pr-proofs.js";
 import { seedProducts } from "./products.js";
 import { runIdOf, seedRuns } from "./runs.js";
 import { REPAIRED_RUN } from "./repaired-run.js";
@@ -42,6 +43,7 @@ export const seedDemo = async (stack: Stack): Promise<Demo> => {
       ...(await seedErrorWatch(world, products)),
       ...(await seedQa(world, products)),
       ...(await seedBenchmarks(world, products)),
+      ...(await seedPrProofs(world, products)),
       ...(await seedOperations(world, stack.temporalAddress, OBJECT_STORE)),
     };
     return { cookie: await signIn(world), ids };

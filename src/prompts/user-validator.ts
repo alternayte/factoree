@@ -5,7 +5,7 @@ import { imageFilesBody } from "./context-files.js";
 import { egressBody } from "./egress.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@20";
+export const USER_VALIDATOR_PROMPT_VERSION = "user-validator@21";
 
 export interface UserValidatorPromptFields {
   goal: string;
@@ -38,6 +38,8 @@ export interface UserValidatorPromptFields {
   setServer?: string | null;
   /** GitHub issue 93, DI-21.192. The proven verify commands of a run with one target. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /** docs/specs/pr-proof.md. True in a PR proof: another author wrote the change, and no verify command ran. */
+  verifyNotRun?: boolean;
   /**
    * docs/specs/proof-without-a-page.md. One line per probe of the repository: its name and its
    * description. Absent or empty when the repository names none.
@@ -171,7 +173,14 @@ export const renderUserValidatorPrompt = (fields: UserValidatorPromptFields): st
     section(
       "What Factoree does",
       [
-        "Factoree already ran the verify commands of the repository in this sandbox, and they passed.",
+        ...(fields.verifyNotRun === true
+          ? [
+              "Another author wrote this change. It can miss an assertion of the contract, so a check that fails is a result, and not a reason to weaken the check.",
+              (fields.verifyCommands ?? []).length === 0
+                ? "Factoree did not run the tests of the repository in this sandbox."
+                : "Factoree did not run the verify commands of the repository in this sandbox. They are:",
+            ]
+          : ["Factoree already ran the verify commands of the repository in this sandbox, and they passed."]),
         ...((fields.verifyCommands ?? []).length === 0
           ? []
           : [

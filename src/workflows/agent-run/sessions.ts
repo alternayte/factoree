@@ -269,6 +269,8 @@ export const runUserValidate = async (
     unreachableRetry?: number;
     /** Slice 4, D1. Replays the stored passing plan of the run with no validator session. */
     replay?: boolean;
+    /** docs/specs/pr-proof.md. Another author wrote the change, and no repair follows. */
+    proof?: boolean;
   },
 ): Promise<UserValidateActivityOutput | null> => {
   const { input } = run;
@@ -300,6 +302,7 @@ export const runUserValidate = async (
       ...retryFields(pass.afterHang === true, pass.unreachableRetry ?? 0),
       ...(pass.forYourEye.length === 0 ? {} : { forYourEye: pass.forYourEye }),
       ...(pass.replay === true ? { replay: true } : {}),
+      ...(pass.proof === true ? { proof: true } : {}),
       // docs/specs/change-sets.md, slice 6. The set check: its groups, its edges and the changed targets.
       ...(prepared.setCheck === undefined
         ? {}

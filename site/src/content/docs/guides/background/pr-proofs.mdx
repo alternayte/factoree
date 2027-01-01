@@ -1,0 +1,96 @@
+---
+title: Prove other pull requests
+description: "Let Factoree check that a pull request from a person or another agent does what its linked issue asks, on the old code and on the new code."
+since: 0.53.0
+specs: [pr-proof]
+sidebar:
+  order: 8
+---
+import { Steps } from "@astrojs/starlight/components";
+import Shot from "../../../../components/Shot.astro";
+
+A [PR proof](/reference/glossary/) checks a pull request that Factoree did not open. Factoree takes the requirements from the linked issue, writes a check for each one, and runs each check on the old code and on the new code. The result is the GitHub check `Factoree proof` and one comment on the pull request.
+
+Factoree does not review the code, push a commit, approve or merge.
+
+## Before you start
+
+- The [setup of the repository](/guides/configure/set-up-a-repository/) is merged. Factoree reads `.factoree/` from the merge base, so a pull request cannot change its own checks.
+- The pull request links an issue of the product. See [Link the issue](#link-the-issue).
+- The branch is in the same repository. Factoree does not run the code of a fork.
+
+## Turn it on
+
+<Steps>
+
+1. Open the product page. In **Repositories**, click **PR proofs** on the line of the repository.
+
+2. Set **Prove other pull requests**:
+
+   | Value | What starts a proof |
+   |---|---|
+   | **Off** | Nothing. This is the default. |
+   | **When asked** | A comment `@<your app> check` from a user with write access. It also works on a draft. |
+   | **Automatic** | Each ready pull request with a linked issue, two minutes after the last push. The comment works too. |
+
+3. To let a failed requirement turn the check red, turn on **Fail the check when a requirement fails**. Without it, the check is green or grey.
+
+</Steps>
+
+<Shot name="products-pr-proofs" alt="The PR proofs of one repository: the setting Automatic, and four pull requests with their issue, result, time and cost." />
+
+Use the name of your own GitHub App in the comment, for example `@acme-factoree check`.
+
+## Link the issue
+
+| In the pull request | What Factoree reads |
+|---|---|
+| A Linear key in the title or in the branch name, such as `FAC-12` | The pull request does the whole issue. |
+| `Fixes #12`, `Closes FAC-12` in the description | The pull request does the whole issue. |
+| `Part of #12`, `Refs FAC-12` in the description | The pull request does a part of the issue. |
+| `See #12` | Nothing. A plain mention is no promise. |
+
+The issue must belong to the product: a key of its Linear team, or a GitHub issue of one of its repositories. The description of the pull request and its code are never a requirement.
+
+Factoree reads the images of a Linear issue. It does not read the images of a GitHub issue, so write in words what an image shows.
+
+Factoree freezes the requirements at the first proof, and later pushes keep them. When somebody edits the title or the description of the issue, the next proof freezes new ones and the comment says so.
+
+## Read the result
+
+| Result | What it means |
+|---|---|
+| **Proven** | The check fails on the old code and passes on the new code. |
+| **Holds** | The old code did this already, and the new code still does it. |
+| **Failed** | The check fails on the new code. The comment shows what Factoree saw and the steps to repeat it. |
+| **Not in this pull request** | The pull request does a part of the issue, and this requirement fails on both sides. |
+| **Not proven** | The check gives the same result with and without the change, so it proves nothing. |
+| **Not checked** | The check gave no clear result on one side. The comment says why. |
+| **Unclear** | The issue leaves a question open. The comment shows the question. |
+| **Needs a person** | A person judges this, for example the look of a page. |
+
+The check is green when each requirement is **Proven** or **Holds**. With no linked issue it is grey and says "No requirements found". A fault of Factoree never makes it red.
+
+When the pull request edits or deletes an existing test file, the comment lists the file and the result of its original version on the new code.
+
+## Cost and room
+
+A proof uses the refiner and the validator of the product, and its cost counts toward the monthly budget. A spent budget starts no proof. A proof is background work: it takes no run slot, and a run takes its sandbox when no other room is left. The proof then starts again.
+
+A new push stops the proof of the old commit. The page **PR proofs** lists each proof with its result, time and cost.
+
+## If there is no result
+
+| What you see | What to do |
+|---|---|
+| No check at all | Set **Prove other pull requests**. For a draft, comment `@<your app> check`. |
+| "No requirements found" | Link the issue, then comment again or push. |
+| "The merge base … holds no `.factoree/config.yaml`" | Merge the setup of the repository, then bring the branch up to date. |
+| "A run took the sandbox of this proof 3 times." | Comment again later, or add room. See [Size an install](/operate/size-an-install/). |
+
+To turn it off, set **Prove other pull requests** to **Off**. An open proof still ends.
+
+## Related
+
+- [Review a pull request of Factoree](/guides/work/review-a-pull-request/)
+- [Settings of a PR proof](/reference/product-settings/)

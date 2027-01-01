@@ -25,6 +25,7 @@ import { TERMINAL_RUN_STATUSES, type RunFailureReason, type RunStatus } from "~/
 import type { RunFailureCategory } from "~/domain/runs/failure-category.js";
 import { pullRequestNumberOf, type IssueStateRecord, type PullRequestState } from "~/domain/runs/issue-status.js";
 import type { ClosedPullRequestRun } from "~/domain/runs/run-repository.js";
+import { NO_BACKGROUND_RUN } from "./background-run.js";
 
 type RunRow = Awaited<ReturnType<FactoreePrismaClient["run"]["findFirst"]>>;
 
@@ -606,7 +607,7 @@ export class PrismaRunRepository implements RunRepository {
   }
 
   async countByProduct(tenantId: string, productId: string): Promise<number> {
-    return this.prisma.run.count({ where: { tenantId, productId, benchmarkTrialId: null } });
+    return this.prisma.run.count({ where: { tenantId, productId, ...NO_BACKGROUND_RUN } });
   }
 
   /**
@@ -619,7 +620,7 @@ export class PrismaRunRepository implements RunRepository {
       this.prisma.product.findMany({ select: { id: true, tenantId: true } }),
       this.prisma.run.groupBy({
         by: ["tenantId", "productId"],
-        where: { status: { notIn: [...TERMINAL_RUN_STATUSES] }, benchmarkTrialId: null },
+        where: { status: { notIn: [...TERMINAL_RUN_STATUSES] }, ...NO_BACKGROUND_RUN },
         _count: { _all: true },
       }),
     ]);

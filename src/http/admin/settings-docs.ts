@@ -5,6 +5,7 @@ import type { QaSettingsInput } from "~/domain/qa-sweep/qa-settings.js";
 import type { RetroSettingsInput } from "~/domain/retro/retro-settings.js";
 import type { SelfRetroSettingsInput } from "~/domain/self-retro/self-retro-settings.js";
 import type { errorWatchSettingsSchema } from "./error-watch.routes.js";
+import type { PrProofSettings } from "./pr-proof.routes.js";
 import type { productUpdateSchema } from "./products.routes.js";
 import type { InstallSettingsUpdate, sandboxProviderCreateSchema } from "./schemas.js";
 
@@ -228,6 +229,22 @@ export const ERROR_WATCH_DOCS: Record<KeyPath<z.infer<typeof errorWatchSettingsS
     section: "Error sources",
     meaning: "When the investigations of one UTC day cost this much, no new one starts until the next day. An investigation that runs can go over it. The cost counts toward the monthly budget.",
     preview: "error-watch",
+  },
+};
+
+export const PR_PROOF_DOCS: Record<KeyPath<PrProofSettings>, SettingDoc> = {
+  mode: {
+    label: "Prove other pull requests",
+    section: "PR proofs of a repository",
+    meaning:
+      "When Factoree proves a pull request that it did not open. `off` proves none. `asked` proves one after a comment `@<app> check` by a user with write access. `automatic` also proves each ready pull request with a linked issue, two minutes after the last push.",
+    preview: "pr-proof",
+  },
+  failsCheck: {
+    label: "Fail the check when a requirement fails",
+    section: "PR proofs of a repository",
+    meaning: "On, a failed requirement turns the GitHub check `Factoree proof` red. Off, the check stays grey.",
+    preview: "pr-proof",
   },
 };
 

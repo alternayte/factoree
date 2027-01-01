@@ -287,6 +287,8 @@ export interface ProposeRefinementActivityInput {
    * Absent for a PR follow-up run, and in an older history: Factoree then takes each proposal.
    */
   asksMissingFacts?: boolean;
+  /** docs/specs/pr-proof.md. True in a PR proof, where another author already wrote the change. */
+  proof?: boolean;
   /** docs/specs/missing-facts.md. The answers a person gave so far, in order. Absent for the first session. */
   factAnswers?: FactAnswer[];
   /** docs/specs/outside-failures.md. The failed CI checks of a PR follow-up run. Absent for every other run, and in an older history. */
@@ -669,6 +671,7 @@ const proposeRefinementIn = (dependencies: RefinementActivityDependencies) =>
         ...(input.onOpenPullRequest === true ? { onOpenPullRequest: true } : {}),
         ...(input.personFiles === undefined ? {} : { personFiles: input.personFiles }),
         ...(input.asksMissingFacts === true ? { asksMissingFacts: true } : {}),
+        ...(input.proof === true ? { proof: true } : {}),
         ...(contextGateway === null || input.contextSearch === undefined
           ? {}
           : { contextSearch: { tools: `mcp__${CONTEXT_GATEWAY_SERVER_NAME}__`, suggestions: input.contextSearch.suggestions } }),

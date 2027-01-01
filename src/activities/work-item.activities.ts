@@ -32,7 +32,8 @@ export interface ReadWorkItemContentActivityInput {
   tenantId: string;
   productId: string;
   runId: string;
-  issueId: string;
+  /** Null for a PR proof, which reads the text of the issue and no comment (docs/specs/pr-proof.md). */
+  issueId: string | null;
   /** The description as the author wrote it. */
   description: string;
   /** ISO 8601. A comment created later is not read. Null reads every comment. */
@@ -128,7 +129,7 @@ export const readTicketContent = async (
 ) => {
   // docs/specs/hidden-ticket-text.md. No agent reads what a reader of the comment does not see.
   const hiddenText: HiddenText[] = [];
-  const comments = keptComments(await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt)
+  const comments = keptComments(input.issueId === null ? [] : await dependencies.content.comments(input.tenantId, input.issueId), input.delegatedAt)
     .map((comment) => {
       const { text, hidden } = removeHiddenText(commentOrigin(comment), comment.body);
       if (hidden !== null) hiddenText.push(hidden);

@@ -81,6 +81,7 @@ import type { RunErrors } from "~/domain/error-watch/error-context-source.js";
 import type { ProductionErrorIssues } from "~/domain/error-watch/issue-text.js";
 import type { RunFindings } from "~/domain/qa-sweep/replay.js";
 import { createBenchmarkActivities, type BenchmarkActivities, type BenchmarkActivityDependencies } from "./benchmark.activities.js";
+import { createPrProofActivities, type PrProofActivities, type PrProofActivityDependencies } from "./pr-proof.activities.js";
 import type { TrialSandboxes } from "~/domain/benchmark/trial-sandbox.js";
 import { createQaSweepActivities, type QaSweepActivities, type QaSweepActivityDependencies } from "./qa-sweep.activities.js";
 import { createErrorWatchActivities, type ErrorWatchActivities, type ErrorWatchActivityDependencies } from "./error-watch.activities.js";
@@ -182,6 +183,18 @@ const NO_BENCHMARK_ACTIVITIES: BenchmarkActivities = {
   finishBenchmark: noBenchmark,
 };
 
+const noPrProof = (): Promise<never> => Promise.reject(new Error("this worker holds no PR proof dependencies"));
+const NO_PR_PROOF_ACTIVITIES: PrProofActivities = {
+  admitPrProof: noPrProof,
+  planPrProof: noPrProof,
+  cancelPrProof: noPrProof,
+  startPrProof: noPrProof,
+  openPrProof: noPrProof,
+  freezePrProof: noPrProof,
+  finishPrProof: noPrProof,
+  failPrProof: noPrProof,
+};
+
 const noTestReview = (): Promise<never> => Promise.reject(new Error("this worker holds no test review dependencies"));
 const NO_TEST_REVIEW_ACTIVITIES: TestReviewActivities = {
   claimTestReviews: () => Promise.resolve([]),
@@ -205,6 +218,8 @@ export interface ActivityDependencies {
   qaSweep?: QaSweepActivityDependencies | undefined;
   /** docs/specs/benchmark.md. Absent, this worker runs no benchmark. */
   benchmark?: BenchmarkActivityDependencies | undefined;
+  /** docs/specs/pr-proof.md. Absent, this worker proves no pull request. */
+  prProof?: PrProofActivityDependencies | undefined;
   /** docs/specs/benchmark.md. What a trial changes about its sandboxes, and the GitHub host that its agents do not reach. */
   trials?: TrialSandboxes | undefined;
   githubHost?: (() => Promise<string>) | undefined;
@@ -581,6 +596,10 @@ export const HEARTBEAT_ACTIVITIES = [
   "openBenchmarkTrial",
   "finishBenchmarkTrial",
   "finishBenchmark",
+  // docs/specs/pr-proof.md. A start waits for the lock of a sandbox provider, and an end deletes sandboxes.
+  "startPrProof",
+  "finishPrProof",
+  "prepareProofSandbox",
   // docs/specs/test-review.md. Each one holds a sandbox, and the fault check runs for hours.
   "proposeTestReport",
   "measureTests",
@@ -628,6 +647,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
     evidence: dependencies.evidence,
     events: dependencies.events,
     trials: dependencies.trials,
+    proofs: dependencies.prProof?.proofs,
     githubHost: dependencies.githubHost,
     ...(dependencies.contextGateway === undefined ? {} : { contextGatewayHost: new URL(dependencies.contextGateway.sandboxUrl).hostname }),
   }),
@@ -969,6 +989,7 @@ const createActivityTable = (dependencies: ActivityDependencies) => ({
   ...(dependencies.retro === undefined ? NO_RETRO_ACTIVITIES : createRetroActivities(dependencies.retro)),
   ...(dependencies.errorWatch === undefined ? NO_ERROR_WATCH_ACTIVITIES : createErrorWatchActivities(dependencies.errorWatch)),
   ...(dependencies.qaSweep === undefined ? NO_QA_SWEEP_ACTIVITIES : createQaSweepActivities(dependencies.qaSweep)),
+  ...(dependencies.prProof === undefined ? NO_PR_PROOF_ACTIVITIES : createPrProofActivities(dependencies.prProof)),
   ...(dependencies.benchmark === undefined ? NO_BENCHMARK_ACTIVITIES : createBenchmarkActivities(dependencies.benchmark)),
   ...(dependencies.testReview === undefined ? NO_TEST_REVIEW_ACTIVITIES : createTestReviewActivities(dependencies.testReview)),
   ...(dependencies.selfRetro === undefined ? NO_SELF_RETRO_ACTIVITIES : createSelfRetroActivities(dependencies.selfRetro)),

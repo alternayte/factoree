@@ -1,4 +1,4 @@
-import { isBenchmarkRunId } from "~/domain/benchmark/benchmark.js";
+import { isBackgroundRunId } from "~/domain/runs/background-run.js";
 import { designRecordOf } from "~/domain/openspec/spec-change.js";
 import type { ContextContractStore } from "~/domain/context/context-contract-store.js";
 import type { FactoreeDecision } from "~/domain/runs/factoree-decision.js";
@@ -242,6 +242,11 @@ export interface UserValidateActivityInput {
   changedTargets?: string[];
   /** GitHub issue 93, DI-21.192. The proven verify commands. Absent in an old history. */
   verifyCommands?: Array<{ name: string; run: string }>;
+  /**
+   * docs/specs/pr-proof.md. True in a PR proof: no verify command ran before, each failed check runs
+   * once more, and the plan is stored also when a check failed, because no repair follows.
+   */
+  proof?: boolean;
   /** docs/specs/proof-without-a-page.md. The probes of the config. Absent in an old history and when none. */
   probes?: ProbeConfig[];
 }
@@ -405,7 +410,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
     tenantId: string;
     runId: string;
     fromRunId: string;
-  }): Promise<{ sha256: string; goal: string; hasPlan: boolean; automatedAssertions: number; testPaths?: string[] } | null> {
+  }): Promise<{ sha256: string; goal: string; hasPlan: boolean; automatedAssertions: number; testPaths?: string[]; onBase?: Record<string, OnBase> } | null> {
     if (dependencies.plans === undefined) throw new Error("adoptValidationContract requires ValidationActivityDependencies.plans");
     const adopted = await dependencies.plans.adopt(input.tenantId, input.fromRunId, input.runId);
     if (adopted === null) return null;
@@ -417,6 +422,7 @@ export const createValidationActivities = (dependencies: ValidationActivityDepen
       automatedAssertions: adopted.contract.assertions.filter((assertion) => assertion.method !== "manual" && assertion.method !== "code_review").length,
       // docs/specs/check-file-policy.md. The frozen test paths name test files too. Absent in an older history.
       testPaths: baseFactsOf(adopted.contract.assertions).testPaths,
+      onBase: baseFactsOf(adopted.contract.assertions).onBase,
     };
   },
 
@@ -777,6 +783,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
         egress: input.egress ?? null,
         ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
         verifyCommands,
+        ...(input.proof === true ? { verifyNotRun: true } : {}),
         probes,
         registryMappings,
       });
@@ -1035,6 +1042,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
             egress: input.egress ?? null,
             ...(targetLines === undefined ? {} : { targets: targetLines, setServer: planRules?.setServer ?? null }),
             verifyCommands,
+            ...(input.proof === true ? { verifyNotRun: true } : {}),
             probes,
             registryMappings,
           });
@@ -1430,6 +1438,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
               selectorRecheck,
               verifyCommands,
               probes,
+              ...(input.proof === true ? { rerunFailed: true } : {}),
             },
           ),
       ).catch(sandboxFaultOf);
@@ -1505,7 +1514,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
 
       // docs/specs/pr-review-merge-and-deploy.md, D1, DI-21.116. The plan of a pass that passed is
       // stored for the run, so a bring-current check replays it with no agent.
-      if (outcome.passed && outcome.plan !== undefined && dependencies.plans !== undefined) {
+      if ((outcome.passed || input.proof === true) && outcome.plan !== undefined && dependencies.plans !== undefined) {
         await dependencies.plans.savePassingPlan(input.tenantId, input.runId, outcome.plan);
       }
 
@@ -1569,7 +1578,7 @@ const userValidateOf = (dependencies: ValidationActivityDependencies) =>
           .then((handle) => stopPreview(uv.sandbox, { id: input.spriteId, adapter: input.adapter, workspacePath: input.workspacePath }, handle))
           .catch(() => undefined);
       }
-      if (!isBenchmarkRunId(input.runId)) metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
+      if (!isBackgroundRunId(input.runId)) metrics.validationDuration.observe(labels, (Date.now() - started) / 1000);
     }
   };
 

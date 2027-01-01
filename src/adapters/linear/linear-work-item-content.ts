@@ -1,5 +1,6 @@
 import { linearGraphqlUrl } from "~/config/env.js";
 import type { WorkItemComment } from "~/domain/context/work-item-content.js";
+import type { TrackedIssue } from "~/domain/pr-proof/ports.js";
 
 const TIMEOUT_MS = 15_000;
 /** One image of 10 MiB on a slow link. */
@@ -48,6 +49,28 @@ const COMMENTS_QUERY = `query($id: String!, $after: String) {
     }
   }
 }`;
+
+const TRACKED_ISSUE_QUERY = `query($id: String!, $after: String) {
+  issue(id: $id) {
+    id identifier url title description createdAt
+    creator { name displayName }
+    history(first: 100, after: $after) {
+      nodes { createdAt updatedDescription toTitle }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`;
+
+interface TrackedIssueNode {
+  id: string;
+  identifier: string;
+  url: string;
+  title: string;
+  description: string | null;
+  createdAt: string;
+  creator: { name: string | null; displayName: string | null } | null;
+  history: { nodes: Array<{ createdAt: string; updatedDescription: boolean | null; toTitle: string | null }>; pageInfo: { hasNextPage: boolean; endCursor: string | null } };
+}
 
 const ISSUE_QUERY = "query($id: String!) { issue(id: $id) { identifier title description } }";
 
@@ -153,6 +176,39 @@ export const createLinearWorkItemReader = (accessToken: string, call: typeof fet
     if (data.issue === null) throw new Error(`the Linear API knows no issue ${identifier}`);
     const title = `${data.issue.identifier} ${data.issue.title}`;
     return { title, content: `# ${title}\n\n${data.issue.description ?? ""}`.trimEnd() + "\n" };
+  },
+
+  /** docs/specs/pr-proof.md. One issue with its author and the last change of its text, or null when the workspace holds none. */
+  async tracked(identifier: string): Promise<TrackedIssue | null> {
+    let after: string | null = null;
+    let editedAt: string | null = null;
+    for (;;) {
+      let issue: TrackedIssueNode | null;
+      try {
+        ({ issue } = await graphql<{ issue: TrackedIssueNode | null }>(accessToken, TRACKED_ISSUE_QUERY, { id: identifier, after }, call));
+      } catch (error) {
+        if (error instanceof Error && /entity not found/i.test(error.message)) return null;
+        throw error;
+      }
+      if (issue === null) return null;
+      for (const change of issue.history.nodes) {
+        if ((change.updatedDescription === true || change.toTitle !== null) && (editedAt === null || change.createdAt > editedAt)) editedAt = change.createdAt;
+      }
+      const page: TrackedIssueNode["history"]["pageInfo"] = issue.history.pageInfo;
+      if (page.hasNextPage && page.endCursor !== null) {
+        after = page.endCursor;
+        continue;
+      }
+      return {
+        id: issue.id,
+        reference: issue.identifier,
+        url: issue.url,
+        title: issue.title,
+        description: issue.description ?? "",
+        author: issue.creator?.displayName ?? issue.creator?.name ?? null,
+        editedAt: editedAt ?? issue.createdAt,
+      };
+    }
   },
 
   downloadImage: (url: string, maxBytes: number): Promise<Uint8Array> => download(accessToken, url, maxBytes, call),

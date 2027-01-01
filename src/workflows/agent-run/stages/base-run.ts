@@ -20,6 +20,13 @@ import type { Workspace } from "./preparation.js";
 const PUBLICATION_RESERVE_MS = 10 * 60_000;
 const BASE_STEP_FLOOR_MS = 2 * 60_000;
 
+/** The result of one check on the change. */
+export interface ChangeResult {
+  assertionId: string;
+  result: AssertionResult;
+  reason: string;
+}
+
 /** What the proof steps after the last passed review add to the verified attempt. */
 export type BaseProof =
   | { kind: "repair"; failures: string[]; roundUsed: true }
@@ -29,6 +36,8 @@ export type BaseProof =
       roundUsed: boolean;
       /** The assertions that are still Not proven. With one, a new pull request is a draft at every level. */
       notProven: string[];
+      /** docs/specs/pr-proof.md. The result of each check that the round rewrote, on the change. Only with `proof`. */
+      rewritten?: ChangeResult[];
       /** Why the run has no base run, for the proof pack. */
       baseRunNote?: string;
     };
@@ -43,9 +52,11 @@ export interface BaseProofInput {
   testPaths: string[];
   onBase: Record<string, OnBase>;
   /** The result of each check on the change, from the passing user validation. */
-  changeResults: Array<{ assertionId: string; result: AssertionResult; reason: string }>;
+  changeResults: ChangeResult[];
   /** True once the run spent its one Not proven round. */
   notProvenRoundUsed: boolean;
+  /** docs/specs/pr-proof.md. True when another author wrote the change, so no repair follows a failed check. */
+  proof?: boolean;
 }
 
 /** The budget a proof step may spend, or 0 when it must not start. */
@@ -138,7 +149,7 @@ const runOnBase = async (
 };
 
 /** The assertions whose base outcome differs from the frozen prediction, among the checks that passed on the change. */
-const notProvenOf = (input: BaseProofInput, results: ReadonlyMap<string, BaseCheckResult>): string[] =>
+const notProvenOf = (input: Pick<BaseProofInput, "changeResults" | "onBase">, results: ReadonlyMap<string, BaseCheckResult>): string[] =>
   input.changeResults
     .filter((change) => change.result === "PASS" && isNotProven(input.onBase[change.assertionId], results.get(change.assertionId)?.outcome))
     .map((change) => change.assertionId);
@@ -210,6 +221,7 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
   await run.progress(baseSummary(input, results, notProven));
 
   let roundUsed = false;
+  let rewritten: ChangeResult[] = [];
   if (notProven.length > 0 && !input.notProvenRoundUsed && patched(PATCH.notProvenRound)) {
     const budget = stepBudget(run);
     if (budget > 0) {
@@ -230,6 +242,7 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
             deadline: run.deadline,
             probes: checked.runtime.probes ?? [],
             egress: egressOf(checked),
+            ...(input.proof === true ? { proof: true } : {}),
             notProven: notProven.map((assertionId) => {
               const base = results.get(assertionId);
               return {
@@ -247,8 +260,10 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
         await run.progress(`Factoree asked the validator once to sharpen the Not proven checks, and rejected the answer: ${round.problem}.`);
       }
       if (round !== null && round.kind === "ran") {
-        if (round.failures.length > 0) return { kind: "repair", failures: round.failures, roundUsed: true };
-        const passing = round.results.filter((result) => result.result === "PASS");
+        if (round.failures.length > 0 && input.proof !== true) return { kind: "repair", failures: round.failures, roundUsed: true };
+        // docs/specs/pr-proof.md. A rewritten check that fails on the change runs on the old code too:
+        // the change does a part of the issue when it fails on both.
+        const passing = round.results.filter((result) => result.result === "PASS" || (input.proof === true && result.result === "FAIL"));
         if (passing.length > 0) {
           const again = await runOnBase(
             run,
@@ -258,13 +273,18 @@ export const proveOnBase = async (run: Run, input: BaseProofInput): Promise<Base
           );
           for (const result of again) results.set(result.assertionId, result);
         }
-        notProven = notProvenOf(input, results);
+        if (input.proof === true) rewritten = round.results.map(({ assertionId, result, reason }) => ({ assertionId, result, reason }));
+        notProven = notProvenOf({ onBase: input.onBase, changeResults: withRewritten(input.changeResults, rewritten) }, results);
         await run.progress(baseSummary(input, results, notProven));
       }
     }
   }
-  return { kind: "done", notProven, roundUsed };
+  return { kind: "done", notProven, roundUsed, ...(rewritten.length === 0 ? {} : { rewritten }) };
 };
+
+/** The result of each check on the change, with the result of a rewritten check in place of the first one. */
+export const withRewritten = (results: ChangeResult[], rewritten: readonly ChangeResult[]): ChangeResult[] =>
+  results.map((result) => rewritten.find((newer) => newer.assertionId === result.assertionId) ?? result);
 
 /** The Linear line after a base run: how many checks it proved, and which ones it did not. */
 const baseSummary = (input: BaseProofInput, results: ReadonlyMap<string, BaseCheckResult>, notProven: string[]): string => {

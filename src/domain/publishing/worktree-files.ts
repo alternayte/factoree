@@ -100,3 +100,12 @@ export const withFilesAtHead = async <T>(dependencies: WorktreeDependencies, wor
     await putFiles(dependencies, worktree, tree, { put: inWorktree, remove: files });
   }
 };
+
+/**
+ * docs/specs/pr-proof.md. Puts a folder back to what one commit holds, in the worktree and in the
+ * index. A file or a link that the worktree added there goes.
+ */
+export const restoreFolder = async (dependencies: WorktreeDependencies, worktree: Worktree, commit: string, folder: string): Promise<void> => {
+  await git(dependencies, worktree, ["rm", "-r", "-q", "-f", "--ignore-unmatch", "--", folder]);
+  await git(dependencies, worktree, ["checkout", "-q", commit, "--", folder]);
+};
