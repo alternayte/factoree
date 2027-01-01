@@ -548,7 +548,7 @@ export const createBaseRunActivities = (dependencies: BaseRunActivityDependencie
               attempt: input.attempt,
               role: "validator",
               kind: "not_proven_round",
-              message: `The Not proven round changed no check of ${ids.join(", ")}: ${redacted}`,
+              message: `The Not proven round gave no new check for ${ids.join(", ")}: ${redacted}`,
               detail: { assertionKeys: ids, result: "rejected" },
               idempotencyKey: `run:${input.runId}:not-proven:${String(input.attempt)}:rejected`,
             });
