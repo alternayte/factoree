@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.52.10] - 2027-01-01
+
 ### Fixed
 
 - A run that fails because the refiner session failed now names the cause in Linear, such as "Insufficient Balance" of the model account (DI-21.743). Before, the message said only "The refiner wrote no proposal", and only the run page showed the cause.
