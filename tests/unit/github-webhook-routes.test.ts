@@ -540,6 +540,10 @@ describe("GitHub webhook route", () => {
     await send(off.app, "opened", "dana", "feature");
     await ask(off.app, "dana", "@factoreetemp check");
     expect(off.proofs).toEqual([]);
+    // A proof that started before the switch to Off still ends.
+    await send(off.app, "synchronize", "dana", "feature");
+    await send(off.app, "closed", "dana", "feature");
+    expect(off.proofs).toEqual(["30 pushed", "30 closed"]);
   });
 
   // GitHub issue 198, DI-21.488. A setup pull request has no run record, so its close, merged or

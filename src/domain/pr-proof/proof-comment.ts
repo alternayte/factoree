@@ -34,12 +34,13 @@ const flat = (text: string, limit = MAX_TEXT): string => {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length <= limit ? line : `${line.slice(0, limit - 1)}…`;
 };
-/** Text that came from an issue, a page or an agent: no HTML, no mention and no cross-link of another issue. */
+/** Text that came from an issue, a page or an agent: no HTML, no Markdown link, no mention and no cross-link of another issue. */
 const safe = (text: string, limit?: number): string =>
   flat(text, limit)
     .replace(/</g, "&lt;")
     .replace(/@(?=[A-Za-z0-9])/g, "@\u200b")
-    .replace(/(^|[^&\w])#(?=\d)/g, "$1#\u200b");
+    .replace(/\](?=[([:])/g, "]\u200b")
+    .replace(/#(?=\d)/g, "#\u200b");
 const cell = (text: string, limit?: number): string => safe(text, limit).replace(/\|/g, "\\|");
 const short = (sha: string): string => `\`${sha.slice(0, 7)}\``;
 const utc = (iso: string): string => `${iso.slice(0, 16).replace("T", " ")} UTC`;

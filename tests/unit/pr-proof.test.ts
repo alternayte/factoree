@@ -61,6 +61,7 @@ describe("criterionOf", () => {
     // The pull request breaks what the old code did, so a part of the issue is no excuse.
     ["Failed", checked({ change: FAIL, base: { outcome: "passes_on_base", reason: "" } }), false],
     ["Not checked", checked({ change: FAIL, base: undefined }), false],
+    ["Not checked", checked({ change: FAIL, base: { outcome: "did_not_build_on_base", reason: "" } }), false],
     ["Not checked", checked({ change: { result: "UNSTABLE", reason: "Two answers." } }), true],
     ["Not checked", checked({ base: { outcome: "base_did_not_run", reason: "No sandbox." } }), true],
   ])("reads %s", (label, check, whole) => {
@@ -84,16 +85,18 @@ describe("conclusionOf", () => {
 });
 
 it("writes a comment that mentions nobody and links no other issue from the text of an issue", () => {
-  const issue: ProofIssue = { tracker: "github", reference: "acme/shop#12", url: "https://github.com/acme/shop/issues/12", title: "Ask @someone about #4 | now", author: "writer", editedAt: "2027-01-01T10:00:00.000Z", sha256: "0", whole: true };
+  const issue: ProofIssue = { tracker: "github", reference: "acme/shop#12", url: "https://github.com/acme/shop/issues/12", title: "Ask @someone about #4 and evil/repo#12 | now", author: "writer", editedAt: "2027-01-01T10:00:00.000Z", sha256: "0", whole: true };
   const criteria = [
     criterionOf(checked({ statement: "Tell @someone | <b>now</b>", change: FAIL }), true),
-    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [], unchecked: [], notes: [] }, new Map()),
+    ...criteriaWithoutCheck({ unclear: [{ question: "Which currency?", quote: "Show the total" }], forYourEye: [{ id: "E-1", statement: "See [the page](https://evil.example/x)", route: "/" }], unchecked: [], notes: [] }, new Map()),
   ];
   const { conclusion, title } = conclusionOf(criteria, true);
   const view: PrProofView = { kind: "finished", headSha: "d".repeat(40), mergeBaseSha: "a".repeat(40), issue, issueEdited: true, conclusion, title, report: { criteria, testFiles: { files: ["tests/cart.test.ts"], weakened: [] }, notes: [] } };
   const comment = proofComment(view, "@factoree");
   expect(comment).not.toContain("@someone");
   expect(comment).not.toContain("<b>");
+  expect(comment).not.toContain("](https://evil.example");
+  expect(comment).not.toContain("repo#12");
   expect(comment).toContain("| Failed | Tell @\u200bsomeone \\| &lt;b>now&lt;/b> | fails | fails |");
   expect(comment).toContain("1. Open `/cart`");
   expect(comment).toContain("**Unclear: Show the total**");

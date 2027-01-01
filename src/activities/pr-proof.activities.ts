@@ -333,6 +333,8 @@ export const createPrProofActivities = (dependencies: PrProofActivityDependencie
           return answer;
         };
         const proof = await proofs.proof(proofId);
+        // An earlier call of this activity can have ended the proof and then not reached GitHub.
+        if (proof?.status === "finished" && proof.report === null && proof.result !== null) await endWithout(proof, proof.result);
         if (proof === null || (proof.status !== "waiting" && proof.status !== "running")) return withoutRun({ kind: "end" });
         if (((await dependencies.budget?.heldLineOf(proof.productId)) ?? null) !== null) {
           await endWithout(proof, BUDGET_REASON);

@@ -42,7 +42,7 @@ afterAll(async () => {
   await stop();
 });
 
-const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsCheck?: boolean } = {}) => {
+const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsCheck?: boolean; budgetSpent?: boolean } = {}) => {
   sequence += 1;
   const repository = await prisma.repository.create({
     data: { tenantId, productId, fullName: `acme/app-${String(sequence)}`, defaultBranch: "main", configSha: "a", githubInstallationId: "1", membership: "accepted", prProofMode: "automatic", prProofFailsCheck: input.failsCheck ?? false },
@@ -84,6 +84,7 @@ const setup = async (input: { pullRequest?: Partial<ProofPullRequest>; failsChec
     baseOutcomes: new PrismaBaseOutcomeStore(prisma),
     leases: { sandboxesOf: () => Promise.resolve([]) } as unknown as PrProofActivityDependencies["leases"],
     sandbox: {} as PrProofActivityDependencies["sandbox"],
+    budget: { heldLineOf: () => Promise.resolve(input.budgetSpent === true ? "The budget is spent." : null) },
     redactor: new Redactor(),
     logger,
   };
@@ -187,6 +188,24 @@ describe("PR proofs", () => {
     await refused(finish);
     await finish();
     expect(checks).toEqual(["in_progress: Factoree proves the requirements", "neutral: Stopped", "in_progress: Factoree proves the requirements", "neutral: No result"]);
+  });
+
+  it("says that the budget is spent, also after GitHub refused the first write", async () => {
+    const { planned, activities, gitHub, checks } = await setup({ budgetSpent: true });
+    const proofId = await planned();
+    const begin = () => activities.startPrProof({ proofId, runId: prProofRunId(randomUUID()) });
+    gitHub.down = true;
+    await expect(begin()).rejects.toThrow("502");
+    gitHub.down = false;
+    expect(await begin()).toEqual({ kind: "end" });
+    expect(checks.at(-1)).toBe("neutral: No result");
+  });
+
+  it("lists nothing for a cursor of another repository", async () => {
+    const [one, other] = [await setup(), await setup()];
+    await one.planned();
+    const cursor = await other.planned();
+    expect(await proofs.list({ tenantId, productId, repositoryId: one.repository.id, cursor })).toEqual({ proofs: [], nextCursor: null });
   });
 
   it("starts again after a run took its sandbox, and gives up after the last start", async () => {

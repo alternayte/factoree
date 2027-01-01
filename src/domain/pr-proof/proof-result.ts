@@ -45,7 +45,8 @@ const sentence = (text: string): string => text.replace(/\s+/g, " ").trim();
  */
 export const criterionOf = (check: CheckedCriterion, whole: boolean): CriterionResult => {
   const { statement, steps, evidence, base, change, onBase } = check;
-  const failedOnBase = base?.outcome === "fails_on_base" || base?.outcome === "did_not_build_on_base";
+  // A build that fails says nothing about the criterion on the old code.
+  const failedOnBase = base?.outcome === "fails_on_base";
   const sides = {
     statement,
     steps,
@@ -57,7 +58,7 @@ export const criterionOf = (check: CheckedCriterion, whole: boolean): CriterionR
   if (change.result === "FAIL") {
     if (whole || base?.outcome === "passes_on_base") return { ...sides, label: "Failed", reason };
     if (failedOnBase) return { ...sides, label: "Not in this pull request", reason };
-    return { ...sides, label: "Not checked", reason: `The check fails on the new code. The old code did not run, so Factoree cannot tell whether this pull request had to change it. ${reason}` };
+    return { ...sides, label: "Not checked", reason: `The check fails on the new code. The check gave no result on the old code, so Factoree cannot tell whether this pull request had to change it. ${reason}` };
   }
   if (change.result !== "PASS") return { ...sides, label: "Not checked", reason };
   const label = proofLabelOf(onBase, base?.outcome, change.result);

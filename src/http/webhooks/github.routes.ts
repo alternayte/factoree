@@ -101,7 +101,10 @@ const REVIEW_STATES = ["approved", "changes_requested", "commented", "dismissed"
 /** The actions of a pull request that can give its head a proof. */
 const PROOF_ACTIONS = ["opened", "reopened", "ready_for_review", "synchronize", "edited"];
 
-/** docs/specs/pr-proof.md. Tells the workflow of a pull request's proofs what happened to it. True when it did. */
+/**
+ * docs/specs/pr-proof.md. Tells the workflow of a pull request's proofs what happened to it. True when it
+ * did. In the mode Off a push and a close still end a proof that started before, and nothing starts one.
+ */
 const sendToProof = async (
   dependencies: GitHubWebhookDependencies,
   tenantId: string,
@@ -110,7 +113,7 @@ const sendToProof = async (
 ): Promise<boolean> => {
   if (dependencies.prProof === undefined || pullRequest.branch?.startsWith(SETUP_BRANCH_PREFIX) === true) return false;
   const repository = await dependencies.prProof.modeOf(tenantId, pullRequest.repositoryFullName);
-  const event = repository === null || repository.mode === "off" ? null : eventIn(repository.mode);
+  const event = repository === null ? null : eventIn(repository.mode);
   // A run proves its own pull request.
   if (repository === null || event === null || byFactoree(pullRequest.authorLogin, (await dependencies.factoreeAppSlug?.()) ?? null)) return false;
   await dependencies.prProof.send({ repositoryId: repository.repositoryId, number: pullRequest.number }, event);
@@ -525,7 +528,7 @@ export const registerGitHubWebhookRoutes = (app: FastifyInstance, dependencies: 
       const login = comment.user.login;
       if (
         asksForProof(body, appSlug) &&
-        (await sendToProof(dependencies, tenantId, { repositoryFullName: repository.full_name, number: issue.number, authorLogin: issue.user?.login ?? "", branch: null }, () => ({ kind: "asked", login })))
+        (await sendToProof(dependencies, tenantId, { repositoryFullName: repository.full_name, number: issue.number, authorLogin: issue.user?.login ?? "", branch: null }, (mode) => (mode === "off" ? null : { kind: "asked", login })))
       ) {
         return reply.code(200).send({ status: "handled" });
       }

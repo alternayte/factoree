@@ -256,8 +256,11 @@ export class PrismaPrProofStore {
 
   /** One page of the proofs of a repository, newest first. `cursor` is the id of the last one that the page showed. */
   async list(input: { tenantId: string; productId: string; repositoryId: string; cursor: string | null }): Promise<{ proofs: PrProofView[]; nextCursor: string | null }> {
+    const where = { tenantId: input.tenantId, productId: input.productId, repositoryId: input.repositoryId };
+    // Prisma reads the row of a cursor by its id alone.
+    if (input.cursor !== null && (await this.prisma.prProof.count({ where: { ...where, id: input.cursor } })) === 0) return { proofs: [], nextCursor: null };
     const rows = await this.prisma.prProof.findMany({
-      where: { tenantId: input.tenantId, productId: input.productId, repositoryId: input.repositoryId },
+      where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: PAGE + 1,
       ...(input.cursor === null ? {} : { cursor: { id: input.cursor }, skip: 1 }),

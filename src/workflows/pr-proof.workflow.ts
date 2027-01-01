@@ -65,6 +65,8 @@ interface FrozenProof {
   /** Null when no criterion has a check. */
   contract: Pick<Awaited<ReturnType<typeof validationActivities.buildValidationContract>>, "testPaths" | "onBase"> | null;
   workspace: Workspace | null;
+  /** The images of the issue, which the validator of each proof sees. */
+  images: NonNullable<WorkItemFacts["content"]>["images"];
   base: TargetBase;
 }
 
@@ -76,13 +78,14 @@ const freezeCriteria = async (run: Run, brief: ProofBrief): Promise<FrozenProof>
     const base = { ...repository, slug: repository.fullName, sha: mergeBaseSha };
     if (frozen.contractRunId === null) {
       await calls.freezePrProof({ runId: run.id, remarks: frozen.remarks, contractRunId: null });
-      return { remarks: frozen.remarks, goal: input.workItem.title, contract: null, workspace: null, base };
+      return { remarks: frozen.remarks, goal: input.workItem.title, contract: null, workspace: null, images: [], base };
     }
     const adopted = await validationActivities.adoptValidationContract({ tenantId: input.tenantId, runId: run.id, fromRunId: frozen.contractRunId });
     if (adopted === null) throw ApplicationFailure.nonRetryable("the earlier proof holds no frozen Validation Contract");
     run.control.validationContractVersion = adopted.sha256;
     await calls.freezePrProof({ runId: run.id, remarks: frozen.remarks, contractRunId: run.id });
-    return { remarks: frozen.remarks, goal: adopted.goal, contract: adopted, workspace: null, base };
+    const images = (await readIssueContent(run, [])).content?.images ?? [];
+    return { remarks: frozen.remarks, goal: adopted.goal, contract: adopted, workspace: null, images, base };
   }
 
   const notes: string[] = [];
@@ -102,16 +105,16 @@ const freezeCriteria = async (run: Run, brief: ProofBrief): Promise<FrozenProof>
   const remarks: FrozenRemarks = { unclear: [...open, ...refiner.unclear], forYourEye: refiner.forYourEye, unchecked: refiner.unchecked, notes };
   const contract = refiner.contractCriteria.length === 0 ? null : await freezeValidationContract(run, refined, refiner.contractCriteria);
   await calls.freezePrProof({ runId: run.id, remarks, contractRunId: contract === null ? null : run.id });
-  return { remarks, goal: refined.goal, contract, workspace, base: bases[0] ?? { ...repository, slug: repository.fullName, sha: mergeBaseSha } };
+  return { remarks, goal: refined.goal, contract, workspace, images: workItem.content?.images ?? [], base: bases[0] ?? { ...repository, slug: repository.fullName, sha: mergeBaseSha } };
 };
 
 const proveRequirements = async (run: Run, brief: ProofBrief): Promise<ProofFacts> => {
   const { repository, mergeBaseSha, headSha } = brief;
-  const { remarks, goal, contract, workspace, base } = await freezeCriteria(run, brief);
+  const { remarks, goal, contract, workspace, images, base } = await freezeCriteria(run, brief);
   if (contract === null) return { results: [], testFiles: [], weakened: [] };
 
   const baseInput = oneOffSpriteInput(run, repository, mergeBaseSha);
-  const spriteInput = { ...(workspace === null ? baseInput : workspace.prepareInput), references: [] };
+  const spriteInput = { ...(workspace === null ? { ...baseInput, workItemImages: images } : workspace.prepareInput), references: [] };
   await run.enter("PREPARING");
   const sprite = await prepareOneOffSprite(
     run,

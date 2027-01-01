@@ -26,7 +26,7 @@ const setup = (frozen: ProofBrief["frozen"] = null) => {
   const harness = createWorkflowHarness(() => environment);
   const calls: string[] = [];
   const facts: Array<ProofFacts | null> = [];
-  const prepared: Array<{ primary: { ref: string }; pullRequestHead: string }> = [];
+  const prepared: Array<{ primary: { ref: string }; pullRequestHead: string; workItemImages?: unknown[] }> = [];
   const adopted: string[] = [];
   const activities = {
     ...harness.activities,
@@ -119,12 +119,16 @@ describe("prProofWorkflow (docs/specs/pr-proof.md)", () => {
     expect(harness.postedProgress).toEqual([]);
   });
 
-  it("takes the frozen criteria of an earlier proof, with no refiner", async () => {
+  it("takes the frozen criteria of an earlier proof and the images of the issue, with no refiner", async () => {
     const { harness, facts, prepared, adopted, activities } = setup({ remarks: { unclear: [], forYourEye: [], unchecked: [], notes: [] }, contractRunId: "pr-proof:earlier" });
-    await prove(activities, { kind: "asked", login: "writer" });
+    const image = { n: 1, url: "https://example.com/mockup.png", sha256: "0", contentType: "image/png", extension: "png", byteLength: 1, caption: "", origin: "description" };
+    await prove(
+      { ...activities, readWorkItemContent: async (input: Parameters<typeof harness.activities.readWorkItemContent>[0]) => ({ ...(await harness.activities.readWorkItemContent(input)), images: [image] }) },
+      { kind: "asked", login: "writer" },
+    );
     expect(adopted).toEqual(["pr-proof:earlier"]);
     expect(harness.refinerCalls).toHaveLength(0);
-    expect(prepared).toMatchObject([{ primary: { ref: MERGE_BASE }, pullRequestHead: HEAD }]);
+    expect(prepared).toMatchObject([{ primary: { ref: MERGE_BASE }, pullRequestHead: HEAD, workItemImages: [image] }]);
     expect(facts).toHaveLength(1);
     expect(facts[0]).not.toBeNull();
   });
