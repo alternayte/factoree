@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The run event of a Not proven round that found no sharper check no longer says that Factoree rejected the round.
+
 ## [0.53.1] - 2027-01-01
 
 ### Fixed
