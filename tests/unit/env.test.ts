@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadEnv, loadRotationEnv, masterKeysOf } from "~/config/env.js";
+import { linearAuthorizeUrl, linearGraphqlUrl, linearTokenUrl, loadEnv, loadRotationEnv, masterKeysOf } from "~/config/env.js";
 
 const base = {
   FACTOREE_DATABASE_URL: "postgresql://factoree:factoree@localhost:5432/factoree",
@@ -66,6 +66,31 @@ describe("loadEnv", () => {
     expect(env.FACTOREE_LINEAR_AUTHORIZE_URL).toBe("https://linear.test/oauth/authorize");
     expect(env.FACTOREE_LINEAR_TOKEN_URL).toBe("https://linear.test/oauth/token");
     expect(env.FACTOREE_LINEAR_GRAPHQL_URL).toBe("https://linear.test/graphql");
+  });
+
+  it("trims a trailing space on the Linear endpoint URLs in loadEnv and in the getters", () => {
+    const source = {
+      ...base,
+      FACTOREE_LINEAR_AUTHORIZE_URL: "https://linear.test/oauth/authorize ",
+      FACTOREE_LINEAR_TOKEN_URL: "https://linear.test/oauth/token ",
+      FACTOREE_LINEAR_GRAPHQL_URL: "https://linear.test/graphql ",
+    };
+    const env = loadEnv(source);
+    expect(env.FACTOREE_LINEAR_AUTHORIZE_URL).toBe("https://linear.test/oauth/authorize");
+    expect(env.FACTOREE_LINEAR_TOKEN_URL).toBe("https://linear.test/oauth/token");
+    expect(env.FACTOREE_LINEAR_GRAPHQL_URL).toBe("https://linear.test/graphql");
+    expect(linearAuthorizeUrl(source)).toBe(env.FACTOREE_LINEAR_AUTHORIZE_URL);
+    expect(linearTokenUrl(source)).toBe(env.FACTOREE_LINEAR_TOKEN_URL);
+    expect(linearGraphqlUrl(source)).toBe(env.FACTOREE_LINEAR_GRAPHQL_URL);
+  });
+
+  it("refuses an invalid Linear endpoint URL in loadEnv and in the getters", () => {
+    expect(() => loadEnv({ ...base, FACTOREE_LINEAR_AUTHORIZE_URL: "not a url" })).toThrow();
+    expect(() => loadEnv({ ...base, FACTOREE_LINEAR_TOKEN_URL: "not a url" })).toThrow();
+    expect(() => loadEnv({ ...base, FACTOREE_LINEAR_GRAPHQL_URL: "not a url" })).toThrow();
+    expect(() => linearAuthorizeUrl({ FACTOREE_LINEAR_AUTHORIZE_URL: "not a url" })).toThrow();
+    expect(() => linearTokenUrl({ FACTOREE_LINEAR_TOKEN_URL: "not a url" })).toThrow();
+    expect(() => linearGraphqlUrl({ FACTOREE_LINEAR_GRAPHQL_URL: "not a url" })).toThrow();
   });
 
   it("accepts the filesystem and s3 evidence stores and rejects an unknown one", () => {
