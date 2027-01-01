@@ -703,6 +703,22 @@ Spec: [`docs/specs/pr-live-state.md`](../specs/pr-live-state.md).
 | 5 | `git log -1 --format='%(trailers:key=Factoree-Cause)'` on a follow-up commit names the review app and the finding ids. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
 | 6 | An installation without `checks: write` still runs the PR workflow, records the run event, and the install settings show the permission to accept. | passed | by hand |  | 2026-12-09 | 0.38.0 | client install, operator sign-off | 4bf1160ab51d1aa1ac1559e2b2c68e3a618495af |
 
+## pr-proof
+
+Spec: [`docs/specs/pr-proof.md`](../specs/pr-proof.md).
+
+Not built.
+
+| # | Line | State | Mode | Scenario | Date | Release | Run or PR | Spec blob |
+|---|---|---|---|---|---|---|---|---|
+| 1 | A pull request with no linked issue shows a grey `Factoree proof` with "No requirements found", and its proof has no cost. | not run | by hand |  |  |  |  |  |
+| 2 | A pull request by another agent that does what its GitHub issue asks turns green, and the comment shows each criterion failing on the old code and passing on the new code. | not run | by hand |  |  |  |  |  |
+| 3 | The same pull request with one missing criterion is grey with the switch off and red with it on. | not run | by hand |  |  |  |  |  |
+| 4 | A "part of" pull request shows the missing criterion as "Not in this pull request" and is not red. | not run | by hand |  |  |  |  |  |
+| 5 | A push during a proof cancels it, and the comment then shows the new head. | not run | by hand |  |  |  |  |  |
+| 6 | A comment from a user with read access, and a comment on a pull request from a fork, start no proof. | not run | by hand |  |  |  |  |  |
+| 7 | A pull request that deletes a test file lists that file in the comment. | not run | by hand |  |  |  |  |  |
+
 ## pr-review-merge-and-deploy
 
 Spec: [`docs/specs/pr-review-merge-and-deploy.md`](../specs/pr-review-merge-and-deploy.md).
