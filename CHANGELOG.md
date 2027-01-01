@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A PR proof no longer takes its requirements from a GitHub issue of a repository whose Factoree config is gone.
+
 ## [0.53.0] - 2027-01-01
 
 ### Added
