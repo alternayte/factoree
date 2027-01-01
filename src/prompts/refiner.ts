@@ -5,7 +5,7 @@ import { targetRepositoriesBody, type TargetRepositoryLine } from "./implementer
 import { FILLER_WORDS, SPEC_LIMITS } from "~/domain/openspec/factoree-schema.js";
 
 /** SDD section 56 requires prompt versioning. Change this value whenever the template below changes. */
-export const REFINER_PROMPT_VERSION = "refiner@26";
+export const REFINER_PROMPT_VERSION = "refiner@27";
 
 export interface RefinerPromptFields {
   workItem: string;
@@ -291,10 +291,11 @@ export const renderRefinerPrompt = (fields: RefinerPromptFields): string =>
         "Set `origin` to \"new\" and `quote` to null for a criterion that adds behaviour no sentence implies. Factoree does not build it, and lists it for the human.",
         "Give each criterion the check that proves it: `test` with a test file path, `command` with a shell command, `http` with \"METHOD /path\", or `browser` with a route that starts with \"/\".",
         "A `test` target is the path of one test file, or of one test directory, relative to the repository root. Factoree reads it as a path, so write no command and no test name there.",
-        "Set `onBase` for each criterion: what its check gives on the base commit, before any change exists. " +
-          "`fails` for behaviour the Work Item adds or repairs: the check must fail on the base and pass on the change. " +
-          "`passes` for behaviour the Work Item must keep: the check passes on both. " +
-          "A reproduction of a reported defect is `fails`. Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and needs a human.",
+        "Set `onBase` for each criterion from what its check actually gives on the base commit, not from what the ticket calls the defect. " +
+          "Read the base commit's code for each criterion before you set it. " +
+          "Set `onBase` to `fails` only when the check actually fails on the base and passes on the change. " +
+          "When the base already holds the required behaviour, the criterion freezes with `onBase: \"passes\"` as a regression test, and never with `fails`: the check passes on both. " +
+          "Factoree runs every check on the base after the change passes, and a check whose base result differs from `onBase` proves nothing and needs a human.",
         "A criterion that a page action starts, such as a click, a fill or a page load, gets `browser`: no HTTP request can press a button. A criterion that needs earlier requests or a wait and no page action, such as \"after POST /orders, GET /orders lists the order once it is confirmed\", gets `http` with the check request; its plan can send the earlier requests first and poll the check.",
         "A criterion with no automated check does not freeze: Factoree drops it. Use `manual` or `code_review` only when no command, test, HTTP request or page can prove the criterion.",
         "Set `visible` to true when the criterion names a page, a screen or a UI element a user sees. Give a visible criterion the method `browser` and the route of the page, so Factoree captures a screenshot of it, unless a person judges it by eye.",

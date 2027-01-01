@@ -8,7 +8,7 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 ## Decisions
 
 ### Base run
-- The refiner gives each criterion `onBase: "fails"` or `onBase: "passes"`, and it freezes in the validation contract with a new refiner prompt version. `fails` is for behaviour the ticket adds or repairs. `passes` is for behaviour the ticket must keep — the prediction comes before any code exists, so the implementer cannot fit it.
+- The refiner gives each criterion `onBase: "fails"` or `onBase: "passes"`, and it freezes in the validation contract with a new refiner prompt version. `onBase` is what the check gives on the base commit, which the refiner reads in the code — not what the ticket calls the defect. When the base already holds the required behaviour, the criterion freezes with `onBase: "passes"` as a regression test, and never with `fails`.
 - A frozen `test` assertion holds its test path as the field `testPath`, not only in its statement — the base sprite needs the path as data.
 - The base run happens once, after the last attempt passes verification, user validation and review. It runs the validation plan of that attempt as stored, with no agent and no model call — a failed attempt needs no base run, and bring-current already replays a stored plan this way.
 - Factoree destroys the reviewer's check sprite before the base sprite starts — the held slot covers three sandboxes, and the validator's check sprite must live until publication.
@@ -84,7 +84,7 @@ After the last attempt passes, Factoree runs the same validation plan once more 
 - A ticket for a queue consumer in a seeded compose repository gives a probe entry that publishes a message, polls `db` and reads `Proven`.
 - A seeded implementer test that asserts nothing gives `Not proven`, one more validator round in the run events, and a draft pull request with the criterion first under "Needs your attention". An L4 run with it does not merge.
 - A criterion frozen with `onBase: "passes"` that passes on both reads `Holds`.
-- A ticket whose behaviour already exists on the base reads "this already held before the change".
+- A ticket whose behaviour already exists on the base reads `Holds`, because its criterion freezes with `onBase: "passes"`.
 - A Go fixture and a .NET fixture whose new test calls a function the patch adds read `did not build on base` and `Proven`.
 - A .NET ticket whose new test file calls a function the patch adds, with a criterion `onBase: "passes"` on an older test file, reads `Holds` for that criterion and starts no `Not proven` round.
 - A base whose preview does not start gives `Base did not run` for every entry, and the run ends READY_FOR_HUMAN as before.

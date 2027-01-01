@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The Linear OAuth authorize, token and GraphQL endpoints are read from `FACTOREE_LINEAR_AUTHORIZE_URL`, `FACTOREE_LINEAR_TOKEN_URL` and `FACTOREE_LINEAR_GRAPHQL_URL` (DI-21.746). They default to the production Linear addresses, so the setup and sign-in flows can point at a fake Linear provider.
 
+### Fixed
+
+- The refiner reads the base commit for each criterion and sets `onBase` from what its check actually gives there (DI-21.745). When the base already holds the behaviour, the criterion freezes with `onBase: "passes"` as a regression test, never `fails`; a check whose base result differs from `onBase` proves nothing and needs a human.
+
 ## [0.52.10] - 2027-01-01
 
 ### Fixed
